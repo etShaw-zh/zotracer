@@ -299,6 +299,7 @@
     "milestones-intro":
       "Personal milestones from your all-time recorded activity.",
     "milestones-badges-earned": "badges earned",
+    "milestones-none-earned": "0 badges earned",
     "milestones-footnote":
       "Kept on this device. A reflection of your practice, never a competition.",
     "milestones-suggest-prefix": "Have a milestone idea?",
@@ -334,6 +335,8 @@
     "milestone-practice-unit": "active weeks",
     "milestone-rotate": "Rotate badge. Use left and right arrow keys.",
     "milestone-recorded": "Recorded milestone: { $date }",
+    "milestone-recorded-label": "Recorded",
+    "milestone-tier-history": "Tier history",
     "milestone-in-progress": "In progress",
     "milestone-instruction": "Drag to rotate · click to flip · ← → to turn",
     "milestone-progress-to": "Progress to { $tier }",

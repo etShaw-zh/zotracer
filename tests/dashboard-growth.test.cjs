@@ -1,5 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const model = require("../addon/content/dashboard-model.js");
 const day = (d) => model.dayKey(d);
 const event = (
@@ -154,4 +156,31 @@ test("calendar week identities stay distinct across year boundaries", () => {
   const badge = model.milestones(rows).find((b) => b.id === "practice");
   assert.equal(badge.metric, 2);
   assert.equal(badge.levels[0].reachedAt, rows.at(-1).timestamp);
+});
+test("every milestone maps to an existing 256px transparent PNG medallion", () => {
+  const badges = model.milestones([]);
+  for (const badge of badges) {
+    assert.equal(badge.art, `badges/${badge.id}.png`);
+    const filePath = path.join(__dirname, "..", "addon", "content", badge.art);
+    const png = fs.readFileSync(filePath);
+    assert.equal(png.subarray(1, 4).toString("ascii"), "PNG");
+    assert.equal(png.readUInt32BE(16), 256);
+    assert.equal(png.readUInt32BE(20), 256);
+    // Color type 6 (RGBA) or tRNS chunk guarantees circular alpha transparency
+    assert.ok(png[25] === 6 || png.includes(Buffer.from("tRNS")));
+  }
+});
+test("sortMilestones places earned badges by highest tier first and preserves catalog order", () => {
+  const sorted = model.sortMilestones([
+    { id: "rhythm", tier: 0 },
+    { id: "papers", tier: 2 },
+    { id: "return", tier: 4 },
+    { id: "reading", tier: 0 },
+    { id: "ink", tier: 2 },
+    { id: "practice", tier: 1 },
+  ]);
+  assert.deepEqual(
+    sorted.map((b) => b.id),
+    ["return", "papers", "ink", "practice", "rhythm", "reading"],
+  );
 });

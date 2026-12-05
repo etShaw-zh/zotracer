@@ -776,44 +776,46 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         hidden="hidden"
         aria-label="Personal milestones"
         data-l10n-aria-label="view-milestones-title"
-        ><html:div class="milestone-intro"
-          ><html:div
-            ><html:h2 data-l10n-id="milestones-heading"
-              >A practice worth noticing.</html:h2
-            ><html:p data-l10n-id="milestones-intro"
-              >Personal milestones from your all-time recorded activity.</html:p
-            ></html:div
-          ><html:div class="milestone-total"
-            ><html:strong id="milestones-unlocked">0</html:strong
-            ><html:span>/ 6</html:span
-            ><html:small data-l10n-id="milestones-badges-earned"
-              >badges earned</html:small
-            ><html:div class="progress-track"
-              ><html:span
-                id="milestones-progress"
-              ></html:span></html:div></html:div></html:div
-        ><html:p
-          id="milestone-tier-counts"
-          class="milestone-tier-counts"
-        ></html:p
-        ><html:div id="milestone-grid" class="milestone-grid"></html:div
-        ><html:div class="milestone-footer">
-          <html:p class="milestone-footnote" data-l10n-id="milestones-footnote"
-            >Kept on this device. A reflection of your practice, never a
-            competition.</html:p
-          >
-          <html:p class="milestone-suggestion"
-            ><html:span data-l10n-id="milestones-suggest-prefix"
-              >Have a milestone idea?</html:span
+        ><html:div class="milestone-shell"
+          ><html:div class="milestone-intro"
+            ><html:div class="milestone-intro-copy"
+              ><html:h2 data-l10n-id="milestones-heading"
+                >A practice worth noticing.</html:h2
+              ><html:p data-l10n-id="milestones-intro"
+                >Personal milestones from your all-time recorded
+                activity.</html:p
+              ></html:div
+            ><html:div class="milestone-total"
+              ><html:div class="milestone-ratio"
+                ><html:strong id="milestones-unlocked">0</html:strong
+                ><html:span>/6</html:span></html:div
+              ><html:div class="progress-track"
+                ><html:span id="milestones-progress"></html:span></html:div
+              ><html:small
+                id="milestone-tier-counts"
+                class="milestone-tier-counts"
+              ></html:small></html:div></html:div
+          ><html:div id="milestone-grid" class="milestone-grid"></html:div
+          ><html:div class="milestone-footer">
+            <html:p
+              class="milestone-footnote"
+              data-l10n-id="milestones-footnote"
+              >Kept on this device. A reflection of your practice, never a
+              competition.</html:p
             >
-            <html:a
-              id="milestone-suggest"
-              href="https://github.com/etShaw-zh/zotracer/issues/new"
-              data-l10n-id="milestones-suggest-link"
-              >Suggest it on GitHub.</html:a
-            ></html:p
-          >
-        </html:div>
+            <html:p class="milestone-suggestion"
+              ><html:span data-l10n-id="milestones-suggest-prefix"
+                >Have a milestone idea?</html:span
+              >
+              <html:a
+                id="milestone-suggest"
+                href="https://github.com/etShaw-zh/zotracer/issues/new"
+                data-l10n-id="milestones-suggest-link"
+                >Suggest it on GitHub.</html:a
+              ></html:p
+            >
+          </html:div></html:div
+        >
       </html:section>
       <html:section
         id="view-subscriptions"

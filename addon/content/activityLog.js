@@ -1395,68 +1395,125 @@ const ZoTracerActivityLog = {
     }
     return this.badges;
   },
+  badgeArtUrl(milestone) {
+    if (!milestone?.art) return "";
+    if (/^(chrome|https?|data):/.test(milestone.art)) return milestone.art;
+    return globalThis.location?.protocol === "chrome:"
+      ? "chrome://zotracer/content/" + milestone.art
+      : milestone.art;
+  },
+  createMedallion(milestone, options = {}) {
+    const { fill = false } = options;
+    const medal = this.node(
+      "span",
+      "medallion" + (fill ? " medallion-fill" : ""),
+    );
+    medal.dataset.tier = String(milestone.tier || 0);
+    const face = this.node("span", "medallion-face");
+    const artUrl = this.badgeArtUrl(milestone);
+    const attachFallback = () => {
+      face.replaceChildren();
+      const core = this.node("span", "medallion-fallback");
+      core.append(this.icon(milestone.icon));
+      face.append(core);
+    };
+    if (artUrl) {
+      const img = this.node("img", "medallion-art");
+      img.src = artUrl;
+      img.alt = "";
+      img.draggable = false;
+      img.loading = fill ? "eager" : "lazy";
+      img.addEventListener("error", attachFallback, { once: true });
+      face.append(img);
+    } else {
+      attachFallback();
+    }
+    medal.append(face);
+    return medal;
+  },
   renderMilestones() {
     const milestones = this.getMilestones(),
+      ordered = this.model.sortMilestones
+        ? this.model.sortMilestones(milestones)
+        : milestones,
       unlocked = milestones.filter((m) => m.unlocked).length,
       parent = this.byId("milestone-grid");
     parent.replaceChildren();
     this.text("milestones-unlocked", unlocked);
     this.byId("milestones-progress").style.width =
       (unlocked / milestones.length) * 100 + "%";
-    this.text(
-      "milestone-tier-counts",
-      this.model.tierNames
-        .map(
-          (name, index) =>
-            `${milestones.filter((m) => m.tier === index + 1).length} ${msg(
-              "milestone-tier-" + name.toLowerCase(),
-            )}`,
-        )
-        .join(" · "),
-    );
-    for (const m of milestones) {
+    const tierSummary = this.byId("milestone-tier-counts");
+    if (tierSummary) {
+      tierSummary.replaceChildren();
+      const earnedTiers = this.model.tierNames
+        .map((name, index) => ({
+          tier: index + 1,
+          name,
+          count: milestones.filter((m) => m.tier === index + 1).length,
+        }))
+        .filter((item) => item.count > 0);
+      if (earnedTiers.length) {
+        for (const item of earnedTiers) {
+          const pill = this.node("span", "tier-count-pill");
+          pill.dataset.tier = String(item.tier);
+          pill.append(
+            this.node("span", "tier-count-dot"),
+            this.node(
+              "span",
+              "",
+              `${this.number(item.count)} ${msg(
+                "milestone-tier-" + item.name.toLowerCase(),
+              )}`,
+            ),
+          );
+          tierSummary.append(pill);
+        }
+      } else {
+        tierSummary.textContent = msg("milestones-none-earned");
+      }
+    }
+    ordered.forEach((m, index) => {
       const card = this.node(
         "button",
         "milestone" + (m.unlocked ? "" : " locked"),
       );
+      card.type = "button";
       card.dataset.tier = String(m.tier);
-      const medal = this.node("div", "medallion"),
-        core = this.node("div", "medallion-core");
-      core.append(this.icon(m.icon));
-      medal.append(core);
+      card.dataset.milestoneId = m.id;
+      card.style.setProperty("--stagger-index", String(index));
+      const unitLabel = msg("milestone-" + m.id + "-unit");
       card.append(
-        medal,
-        this.node("h3", "", msg("milestone-" + m.id + "-title")),
-        this.node(
-          "div",
-          "milestone-state",
-          msg("milestone-tier-" + m.tierName.toLowerCase()).toUpperCase(),
-        ),
+        this.createMedallion(m),
+        this.node("h3", "milestone-title", msg("milestone-" + m.id + "-title")),
+      );
+      const meta = this.node("div", "milestone-meta");
+      if (m.unlocked) {
+        meta.append(
+          this.node(
+            "span",
+            "milestone-state",
+            msg("milestone-tier-" + m.tierName.toLowerCase()).toUpperCase(),
+          ),
+        );
+      } else {
+        const track = this.node("span", "progress-track"),
+          bar = this.node("span");
+        bar.style.width = Math.round(m.progress * 100) + "%";
+        track.append(bar);
+        meta.append(track);
+      }
+      card.append(
+        meta,
         this.node(
           "p",
           "milestone-metric",
-          `${this.number(m.metric)} ${msg("milestone-" + m.id + "-unit")}`,
-        ),
-      );
-      const track = this.node("div", "progress-track"),
-        bar = this.node("span");
-      bar.style.width = m.progress * 100 + "%";
-      track.append(bar);
-      card.append(
-        track,
-        this.node(
-          "p",
-          "milestone-next",
-          m.nextTier
-            ? msg("milestone-more-to", {
-                count: this.number(m.remaining),
-                tier: msg("milestone-tier-" + m.nextTier.toLowerCase()),
-              })
-            : msg("milestone-highest-tier"),
+          m.unlocked
+            ? `${this.number(m.metric)} ${unitLabel}`
+            : `${this.number(m.metric)} / ${this.number(m.target)} ${unitLabel}`,
         ),
       );
       parent.append(card);
-    }
+    });
   },
   async fullRows(rows) {
     return await this.manager.getDashboardDetails(rows.map((r) => r.id));

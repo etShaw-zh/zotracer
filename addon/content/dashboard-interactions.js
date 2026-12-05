@@ -30,6 +30,7 @@
     pinned = false,
     anchor,
     modal,
+    modalCleanup,
     restoreFocus,
     menu;
   const reducedMotion = () =>
@@ -130,6 +131,10 @@
     ];
   }
   function closeModal() {
+    if (modalCleanup) {
+      modalCleanup();
+      modalCleanup = null;
+    }
     if (!modal) return;
     modal.remove();
     modal = null;
@@ -266,133 +271,344 @@
   }
   function milestoneDetail(m) {
     const { evidence, reached } = ui.model.milestoneEvidence(ui.activities, m),
-      panel = dialog(milestoneTitle(m)),
-      stage = make("div", "coin-stage"),
+      title = milestoneTitle(m),
+      description = milestoneDescription(m),
+      unitLabel = milestoneUnit(m),
+      tierLabel = tier(m.tierName),
+      panel = dialog(title),
+      heading = panel.querySelector(".dialog-heading"),
+      titleEl = heading?.querySelector("h2"),
+      reachedText = reached
+        ? ui.date(reached, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          })
+        : null;
+    panel.classList.add("badge-detail-dialog");
+    panel.dataset.tier = String(m.tier || 0);
+    if (heading && titleEl) {
+      const copyBox = make("div", "badge-detail-heading-copy");
+      titleEl.replaceWith(copyBox);
+      copyBox.append(titleEl, make("p", "badge-detail-desc", description));
+    }
+
+    const stage = make("div", "coin-stage"),
+      tilt = make("div", "coin-tilt"),
       coin = make("div", "badge-coin" + (m.unlocked ? "" : " locked"));
-    coin.dataset.tier = String(m.tier);
-    coin.tabIndex = 0;
-    coin.setAttribute("role", "button");
-    coin.setAttribute("aria-label", tr("milestone-rotate"));
+    stage.tabIndex = 0;
+    stage.setAttribute("role", "button");
+    stage.setAttribute("aria-label", tr("milestone-rotate"));
+    coin.dataset.tier = String(m.tier || 0);
+
+    for (const z of [-3, -1.5, 0, 1.5, 3]) {
+      const edge = make("span", "coin-edge");
+      edge.setAttribute("aria-hidden", "true");
+      edge.style.transform = `translateZ(${z}px)`;
+      coin.append(edge);
+    }
+
     const front = make("span", "coin-face coin-front"),
-      medal = make("span", "medallion"),
-      core = make("span", "medallion-core");
-    core.append(ui.icon(m.icon));
-    medal.append(core);
-    front.append(medal);
-    const back = make("span", "coin-face coin-back");
-    back.append(
-      make("strong", "", milestoneTitle(m) + " · " + tier(m.tierName)),
-      make("span", "", milestoneDescription(m)),
+      medal = ui.createMedallion
+        ? ui.createMedallion(m, { fill: true })
+        : (() => {
+            const fallback = make("span", "medallion medallion-fill");
+            fallback.append(ui.icon(m.icon));
+            return fallback;
+          })(),
+      studioFront = make("span", "coin-studio-light"),
+      sheenFront = make("span", "coin-sheen"),
+      shadeFront = make("span", "coin-shade");
+    studioFront.setAttribute("aria-hidden", "true");
+    sheenFront.setAttribute("aria-hidden", "true");
+    shadeFront.setAttribute("aria-hidden", "true");
+    front.append(medal, studioFront, sheenFront, shadeFront);
+
+    const back = make("span", "coin-face coin-back"),
+      lathe = make("span", "coin-lathe"),
+      watermark = make("span", "coin-watermark"),
+      studioBack = make("span", "coin-studio-light coin-studio-light-back"),
+      engrave = make("span", "coin-engrave"),
+      sheenBack = make("span", "coin-sheen coin-sheen-back"),
+      shadeBack = make("span", "coin-shade");
+    lathe.setAttribute("aria-hidden", "true");
+    watermark.setAttribute("aria-hidden", "true");
+    watermark.append(ui.icon(m.icon));
+    studioBack.setAttribute("aria-hidden", "true");
+    sheenBack.setAttribute("aria-hidden", "true");
+    shadeBack.setAttribute("aria-hidden", "true");
+    engrave.append(
+      make("span", "coin-engrave-kicker", tierLabel.toUpperCase()),
       make(
-        "small",
-        "",
-        reached
-          ? tr("milestone-recorded", { date: ui.date(reached) })
-          : tr("milestone-in-progress"),
+        "strong",
+        "coin-engrave-value",
+        m.unlocked ? ui.number(m.metric) : "···",
+      ),
+      make(
+        "span",
+        "coin-engrave-sub",
+        m.unlocked && reachedText ? reachedText : title,
       ),
     );
+    back.append(lathe, watermark, studioBack, engrave, sheenBack, shadeBack);
     coin.append(front, back);
-    stage.append(coin);
+
+    const groundShadow = make("span", "coin-ground-shadow");
+    groundShadow.setAttribute("aria-hidden", "true");
+    tilt.append(coin);
+    stage.append(tilt, groundShadow);
+
     let rotation = 0,
       drag = null,
-      moved = false;
-    const paint = () => {
-      coin.style.transform = `rotateY(${rotation}deg)`;
-      const flipped =
-        ((rotation % 360) + 360) % 360 > 90 &&
-        ((rotation % 360) + 360) % 360 < 270;
+      moved = false,
+      interacted = false,
+      rafId = 0;
+
+    const stopAnim = () => {
+      if (rafId) {
+        win.cancelAnimationFrame?.(rafId);
+        rafId = 0;
+      }
+    };
+
+    const paint = (deg = rotation) => {
+      rotation = deg;
+      coin.style.transform = `rotateY(${deg}deg)`;
+      const norm = ((deg % 360) + 360) % 360;
+      sheenFront.style.transform = `translateX(${(norm / 360) * 160 - 80}%)`;
+      sheenBack.style.transform = `translateX(${80 - (norm / 360) * 160}%)`;
+      const sin = Math.abs(Math.sin((deg * Math.PI) / 180));
+      const shade = Math.max(0, (sin - 0.35) / 0.65) * 0.3;
+      shadeFront.style.opacity = shade.toFixed(3);
+      shadeBack.style.opacity = shade.toFixed(3);
+      const flipped = norm > 90 && norm < 270;
       front.setAttribute("aria-hidden", String(flipped));
       back.setAttribute("aria-hidden", String(!flipped));
     };
-    coin.addEventListener("pointerdown", (e) => {
+
+    const springTo = (target, initialVelocity = 0) => {
+      stopAnim();
+      if (reducedMotion() || !win.requestAnimationFrame) {
+        paint(target);
+        return;
+      }
+      let pos = rotation,
+        vel = initialVelocity,
+        last = win.performance?.now() ?? Date.now();
+      const stiffness = 58,
+        damping = 13.5;
+      const step = (now) => {
+        const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
+        last = now;
+        const accel = -stiffness * (pos - target) - damping * vel;
+        vel += accel * dt;
+        pos += vel * dt;
+        if (Math.abs(pos - target) < 0.08 && Math.abs(vel) < 0.08) {
+          rafId = 0;
+          paint(target);
+          return;
+        }
+        paint(pos);
+        rafId = win.requestAnimationFrame(step);
+      };
+      rafId = win.requestAnimationFrame(step);
+    };
+
+    const startIdleSway = () => {
+      if (interacted || reducedMotion() || !win.requestAnimationFrame) return;
+      const start = win.performance?.now() ?? Date.now();
+      const sway = (now) => {
+        if (interacted) {
+          rafId = 0;
+          return;
+        }
+        const elapsed = (now - start) / 1000;
+        paint(Math.sin((elapsed * Math.PI * 2) / 4.5) * 14);
+        rafId = win.requestAnimationFrame(sway);
+      };
+      rafId = win.requestAnimationFrame(sway);
+    };
+
+    const runEntrance = () => {
+      if (reducedMotion() || !win.requestAnimationFrame) {
+        paint(0);
+        return;
+      }
+      const start = win.performance?.now() ?? Date.now(),
+        duration = 900;
+      paint(-360);
+      const spin = (now) => {
+        if (interacted) {
+          rafId = 0;
+          return;
+        }
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3.6);
+        paint(-360 + 360 * eased);
+        if (t < 1) {
+          rafId = win.requestAnimationFrame(spin);
+        } else {
+          rafId = 0;
+          paint(0);
+          startIdleSway();
+        }
+      };
+      rafId = win.requestAnimationFrame(spin);
+    };
+
+    stage.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
+      interacted = true;
+      stopAnim();
       drag = {
-        x: e.clientX,
-        rotation,
-        lastX: e.clientX,
-        lastTime: e.timeStamp,
-        velocity: 0,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startRot: rotation,
+        samples: [{ t: e.timeStamp, x: e.clientX }],
       };
       moved = false;
-      coin.style.transition = "none";
-      coin.setPointerCapture(e.pointerId);
+      stage.setPointerCapture?.(e.pointerId);
     });
-    coin.addEventListener("pointermove", (e) => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x;
-      drag.velocity =
-        ((e.clientX - drag.lastX) * 0.6) /
-        Math.max(1, e.timeStamp - drag.lastTime);
-      drag.lastX = e.clientX;
-      drag.lastTime = e.timeStamp;
+    stage.addEventListener("pointermove", (e) => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const dx = e.clientX - drag.startX;
       moved ||= Math.abs(dx) > 4;
-      rotation = drag.rotation + dx * 0.6;
-      paint();
+      drag.samples.push({ t: e.timeStamp, x: e.clientX });
+      if (drag.samples.length > 5) drag.samples.shift();
+      paint(drag.startRot + dx * 0.55);
     });
-    const settle = () => {
-      if (!drag) return;
-      const projection = reducedMotion()
-        ? 0
-        : Math.max(-180, Math.min(180, drag.velocity * 100));
+    const settle = (e) => {
+      if (!drag || (e.pointerId != null && drag.pointerId !== e.pointerId))
+        return;
+      const samples = drag.samples;
       drag = null;
-      coin.style.transition = reducedMotion()
-        ? "none"
-        : "transform .35s ease-out";
-      rotation = Math.round((rotation + projection) / 180) * 180;
-      paint();
+      const first = samples[0],
+        last = samples.at(-1),
+        dt = last.t - first.t;
+      const velocity = dt > 0 ? ((last.x - first.x) * 0.55 * 1000) / dt : 0;
+      const projected = reducedMotion()
+        ? rotation
+        : rotation + Math.max(-360, Math.min(360, velocity * 0.35));
+      const target = Math.round(projected / 180) * 180;
+      springTo(target, velocity);
     };
-    coin.addEventListener("pointerup", settle);
-    coin.addEventListener("pointercancel", settle);
-    coin.addEventListener("lostpointercapture", settle);
-    coin.addEventListener("click", () => {
+    stage.addEventListener("pointerup", settle);
+    stage.addEventListener("pointercancel", settle);
+    stage.addEventListener("lostpointercapture", settle);
+    stage.addEventListener("click", () => {
       if (moved) {
         moved = false;
         return;
       }
-      rotation += 180;
-      paint();
+      interacted = true;
+      const target = Math.round(rotation / 180) * 180 + 180;
+      springTo(target, 0);
     });
-    coin.addEventListener("keydown", (e) => {
+    stage.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        rotation += 180;
-        paint();
+        interacted = true;
+        springTo(Math.round(rotation / 180) * 180 + 180, 0);
       }
-
-      if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
-        rotation += e.key === "ArrowLeft" ? -30 : 30;
-        paint();
+        interacted = true;
+        springTo(rotation + (e.key === "ArrowLeft" ? -30 : 30), 0);
       }
     });
-    paint();
-    panel.append(
-      stage,
-      make("p", "coin-instruction", tr("milestone-instruction")),
-      make("p", "milestone-detail-description", milestoneDescription(m)),
-      make(
-        "strong",
-        "milestone-detail-progress",
-        `${ui.number(m.metric)} ${milestoneUnit(m)}`,
-      ),
+
+    modalCleanup = stopAnim;
+    runEntrance();
+
+    const tierRow = make("div", "badge-tier-row"),
+      tierPill = make(
+        "span",
+        "badge-tier-pill" + (m.unlocked ? "" : " locked"),
+        tierLabel.toUpperCase(),
+      );
+    tierPill.dataset.tier = String(m.tier || 0);
+    tierRow.append(tierPill);
+    if (m.unlocked && reachedText) {
+      tierRow.append(make("span", "badge-tier-date", reachedText));
+    }
+
+    const specs = make("dl", "badge-specs");
+    const valueRow = make("div", "badge-spec-row");
+    valueRow.append(
+      make("dt", "", tr("milestone-recorded-label")),
+      make("dd", "badge-spec-value", `${ui.number(m.metric)} ${unitLabel}`),
     );
-    const progress = make("progress");
-    progress.max = 1;
-    progress.value = m.progress;
-    progress.setAttribute(
-      "aria-label",
-      m.nextTier
+    specs.append(valueRow);
+
+    const progressLabel = m.nextTier
         ? tr("milestone-progress-to", { tier: tier(m.nextTier) })
         : tr("milestone-highest-tier"),
+      progressBlock = make("div", "badge-progress-block"),
+      progressHead = make("div", "badge-progress-head");
+    progressHead.append(make("span", "", progressLabel));
+    if (m.nextTier) {
+      progressHead.append(
+        make(
+          "span",
+          "badge-progress-ratio",
+          `${ui.number(m.metric)} / ${ui.number(m.target)}`,
+        ),
+      );
+    }
+    const progressTrack = make("div", "badge-progress-track"),
+      progressFill = make("span", "badge-progress-fill");
+    progressFill.dataset.tier = String(m.tier || 0);
+    progressFill.style.width = `${Math.round((m.tier >= 4 ? 1 : m.progress) * 100)}%`;
+    progressTrack.setAttribute("role", "progressbar");
+    progressTrack.setAttribute("aria-valuemin", "0");
+    progressTrack.setAttribute("aria-valuemax", "100");
+    progressTrack.setAttribute(
+      "aria-valuenow",
+      String(Math.round((m.tier >= 4 ? 1 : m.progress) * 100)),
     );
-    panel.append(progress, make("p", "milestone-next", nextText(m)));
+    progressTrack.setAttribute("aria-label", progressLabel);
+    progressTrack.append(progressFill);
+    progressBlock.append(progressHead, progressTrack);
+    specs.append(progressBlock);
+
+    const trackRow = make("div", "badge-spec-row badge-track-row"),
+      tierTrack = make("div", "tier-track");
+    m.levels.forEach((level, index) => {
+      const seg = make(
+        "span",
+        "tier-segment" + (level.reachedAt ? " reached" : ""),
+      );
+      seg.dataset.tier = String(index + 1);
+      const levelName = tier(level.name),
+        dateStr = level.reachedAt
+          ? ui.date(level.reachedAt, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })
+          : null;
+      seg.title = dateStr ? `${levelName} · ${dateStr}` : levelName;
+      tierTrack.append(seg);
+    });
+    trackRow.append(make("dt", "", tr("milestone-tier-history")), tierTrack);
+    specs.append(trackRow);
+
     const levels = make("ol", "milestone-levels");
-    for (const level of m.levels) {
+    m.levels.forEach((level, index) => {
       const row = make("li", level.reachedAt ? "reached" : "");
-      row.dataset.tier = String(m.levels.indexOf(level) + 1);
-      row.append(
+      row.dataset.tier = String(index + 1);
+      const nameWrap = make("span", "milestone-level-name");
+      nameWrap.append(
+        make("span", "tier-count-dot"),
         make("strong", "", tier(level.name)),
-        make("span", "", `${ui.number(level.threshold)} ${milestoneUnit(m)}`),
+      );
+      row.append(
+        nameWrap,
+        make(
+          "span",
+          "milestone-level-target",
+          `${ui.number(level.threshold)} ${unitLabel}`,
+        ),
         make(
           "small",
           "",
@@ -406,11 +622,11 @@
         ),
       );
       levels.append(row);
-    }
-    panel.append(levels, make("p", "subtle", tr("milestone-detail-note")));
+    });
+
     const action = make(
       "button",
-      "tooltip-action",
+      "tooltip-action badge-detail-action",
       tr("milestone-view-related"),
     );
     action.disabled = !evidence.length;
@@ -425,14 +641,20 @@
       ui.renderScopeControls();
       ui.byId("filter-type").value = "all";
       ui.evidenceIDs = new Set(evidence.map((row) => row.id));
-      ui.text(
-        "focus-label",
-        tr("focus-milestone", { label: milestoneTitle(m) }),
-      );
+      ui.text("focus-label", tr("focus-milestone", { label: title }));
       ui.setPeriod("all");
       ui.switchView("activity");
     });
-    panel.append(action);
+
+    panel.append(
+      stage,
+      make("p", "coin-instruction", tr("milestone-instruction")),
+      tierRow,
+      specs,
+      levels,
+      make("p", "subtle badge-detail-footnote", tr("milestone-detail-note")),
+      action,
+    );
   }
   const pref = "extensions.zotero.zotracer.dashboard.theme";
   let theme = "system";
@@ -755,9 +977,11 @@
   const milestones = ui.renderMilestones;
   ui.renderMilestones = function () {
     milestones.call(this);
-    const list = this.getMilestones();
+    const byId = new Map(this.getMilestones().map((m) => [m.id, m]));
     [...this.byId("milestone-grid").children].forEach((card, index) => {
-      const m = list[index];
+      const m =
+        byId.get(card.dataset.milestoneId) || this.getMilestones()[index];
+      if (!m) return;
       card.setAttribute(
         "aria-label",
         tr("milestone-card-aria", {

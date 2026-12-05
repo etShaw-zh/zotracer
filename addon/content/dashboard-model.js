@@ -464,6 +464,7 @@
       description: "Days with positive reading, annotation or note activity.",
       unit: "active days",
       icon: "calendar",
+      art: "badges/rhythm.png",
       thresholds: [7, 30, 100, 365],
     },
     {
@@ -473,6 +474,7 @@
         "Distinct articles with positive reading, annotation or note activity.",
       unit: "articles",
       icon: "book",
+      art: "badges/papers.png",
       thresholds: [10, 50, 200, 800],
     },
     {
@@ -481,6 +483,7 @@
       description: "Articles revisited on at least three distinct dates.",
       unit: "revisited articles",
       icon: "history",
+      art: "badges/return.png",
       thresholds: [3, 15, 50, 150],
     },
     {
@@ -490,6 +493,7 @@
         "Distinct articles where you created or updated annotations.",
       unit: "annotated articles",
       icon: "pen",
+      art: "badges/reading.png",
       thresholds: [5, 25, 100, 300],
     },
     {
@@ -498,6 +502,7 @@
       description: "Distinct dates when you created or updated a note.",
       unit: "note days",
       icon: "note",
+      art: "badges/ink.png",
       thresholds: [3, 15, 60, 180],
     },
     {
@@ -507,9 +512,24 @@
         "Calendar weeks with at least three active days. Weeks need not be consecutive.",
       unit: "active weeks",
       icon: "award",
+      art: "badges/practice.png",
       thresholds: [2, 8, 26, 78],
     },
   ];
+  const milestoneOrder = new Map(
+    milestoneDefinitions.map((def, index) => [def.id, index]),
+  );
+  function sortMilestones(list) {
+    return [...(list || [])].sort((a, b) => {
+      const earnedDiff = (b?.tier > 0 ? 1 : 0) - (a?.tier > 0 ? 1 : 0);
+      if (earnedDiff !== 0) return earnedDiff;
+      const tierDiff = (b?.tier || 0) - (a?.tier || 0);
+      if (tierDiff !== 0) return tierDiff;
+      return (
+        (milestoneOrder.get(a?.id) ?? 99) - (milestoneOrder.get(b?.id) ?? 99)
+      );
+    });
+  }
   function positiveActivity(row) {
     return (
       /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
@@ -764,6 +784,7 @@
     collectionIndex,
     collectionBreakdown,
     tierNames,
+    sortMilestones,
     positiveActivity,
     shiftPeriod,
     milestoneEvidence,

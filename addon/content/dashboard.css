@@ -2226,46 +2226,71 @@ select {
 #period-current {
   margin-left: 4px;
 }
-/* Four material tiers share the same badge artwork. */
+/* Four metallic material tiers + locked pewter state. */
 [data-tier="0"] {
+  --badge-rim-start: #a8ada9;
+  --badge-rim-mid: #dde1de;
+  --badge-rim-end: #7c817d;
   --badge-rim: #a8ada9;
   --badge-edge: #7c817d;
-  --badge-face: #dce2dc;
-  --badge-shade: #b3bfb4;
-  --badge-ink: #637268;
-  --tier-label: var(--muted);
+  --badge-face-start: #cdd2ce;
+  --badge-face-end: #a3a8a4;
+  --badge-face: #cdd2ce;
+  --badge-shade: #a3a8a4;
+  --badge-ink: #5a605c;
+  --tier-label: #8b908c;
 }
 [data-tier="1"] {
+  --badge-rim-start: #a06a44;
+  --badge-rim-mid: #e8c3a0;
+  --badge-rim-end: #5c3a22;
   --badge-rim: #d29a6c;
-  --badge-edge: #96602f;
-  --badge-face: #efd2b7;
-  --badge-shade: #ce9b70;
-  --badge-ink: #624025;
-  --tier-label: #ab744b;
+  --badge-edge: #5c3a22;
+  --badge-face-start: #d29a6c;
+  --badge-face-end: #96602f;
+  --badge-face: #d29a6c;
+  --badge-shade: #96602f;
+  --badge-ink: #3f2817;
+  --tier-label: #a06a44;
 }
 [data-tier="2"] {
+  --badge-rim-start: #aab3bb;
+  --badge-rim-mid: #f2f5f7;
+  --badge-rim-end: #67707b;
   --badge-rim: #d5dce1;
-  --badge-edge: #7c8995;
-  --badge-face: #f0f3f6;
-  --badge-shade: #b2bec9;
-  --badge-ink: #455461;
-  --tier-label: #7b8c9b;
+  --badge-edge: #67707b;
+  --badge-face-start: #dde2e7;
+  --badge-face-end: #9ba5ae;
+  --badge-face: #dde2e7;
+  --badge-shade: #9ba5ae;
+  --badge-ink: #39424b;
+  --tier-label: #8b959f;
 }
 [data-tier="3"] {
+  --badge-rim-start: #c9971c;
+  --badge-rim-mid: #ffe9a8;
+  --badge-rim-end: #8a6508;
   --badge-rim: #f2ca52;
-  --badge-edge: #ac851c;
-  --badge-face: #fff1bb;
-  --badge-shade: #dfbd58;
-  --badge-ink: #70551a;
-  --tier-label: #b48a21;
+  --badge-edge: #8a6508;
+  --badge-face-start: #f2ca52;
+  --badge-face-end: #cf9c26;
+  --badge-face: #f2ca52;
+  --badge-shade: #cf9c26;
+  --badge-ink: #5c430e;
+  --tier-label: #b8860b;
 }
 [data-tier="4"] {
+  --badge-rim-start: #62b1e0;
+  --badge-rim-mid: #eafcff;
+  --badge-rim-end: #7c6fd9;
   --badge-rim: #9ddded;
-  --badge-edge: #8776cc;
-  --badge-face: #e0f9fc;
-  --badge-shade: #a9b6ef;
-  --badge-ink: #4b5595;
-  --tier-label: #7e83d4;
+  --badge-edge: #7c6fd9;
+  --badge-face-start: #c8ecf6;
+  --badge-face-end: #84b4ea;
+  --badge-face: #c8ecf6;
+  --badge-shade: #84b4ea;
+  --badge-ink: #27496d;
+  --tier-label: #5a9bd8;
 }
 .milestone .medallion,
 .coin-front .medallion {
@@ -3506,4 +3531,859 @@ select {
 #dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:hover svg,
 #dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:focus-visible svg {
   opacity: 1;
+}
+
+/* ==========================================================================
+   Milestone Gallery & 3D Medallion Detail Modal (minted-coin craft)
+   ========================================================================== */
+@keyframes milestone-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.milestone-shell {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 6px 8px 18px;
+}
+
+.milestone-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 24px;
+  padding: 8px 6px 28px;
+}
+
+.milestone-intro-copy {
+  min-width: 0;
+}
+
+.milestone-intro h2 {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.75px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.milestone-intro p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.milestone-total {
+  flex-shrink: 0;
+  min-width: 112px;
+  text-align: right;
+}
+
+.milestone-ratio {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.milestone-ratio strong {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.milestone-ratio > span {
+  font-size: inherit;
+  margin-left: 1px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.milestone-total .progress-track {
+  width: 108px;
+  height: 4px;
+  margin: 9px 0 0 auto;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.milestone-total .progress-track > span {
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.milestone-total .milestone-tier-counts {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 9px 0 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.tier-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tier-count-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: linear-gradient(
+    135deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 48%,
+    var(--badge-rim-end) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(10, 15, 12, 0.12);
+}
+
+.milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 20px;
+  padding: 6px 0 20px;
+}
+
+.milestone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  padding: 18px 12px 16px;
+  border-radius: 16px;
+  color: inherit;
+  background: transparent;
+  transition:
+    background-color 200ms ease-out,
+    transform 160ms ease-out;
+  animation: milestone-enter 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(40ms + var(--stagger-index, 0) * 45ms);
+}
+
+.milestone:hover {
+  transform: none;
+  background: rgba(10, 22, 16, 0.035);
+}
+
+:root[data-theme="dark"] .milestone:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.milestone:active {
+  transform: scale(0.97);
+}
+
+.milestone:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.milestone .medallion,
+.coin-front .medallion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 112px;
+  height: 112px;
+  padding: 4px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 42%,
+    var(--badge-rim-end) 100%
+  );
+  box-shadow:
+    0 0 0 1px rgba(10, 15, 12, 0.07),
+    0 2px 5px rgba(10, 15, 12, 0.1);
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms ease-out;
+}
+
+:root[data-theme="dark"] .milestone .medallion {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 4px 12px rgba(0, 0, 0, 0.36);
+}
+
+.milestone.locked .medallion {
+  background: linear-gradient(
+    135deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 42%,
+    var(--badge-rim-end) 100%
+  );
+  box-shadow:
+    0 0 0 1px rgba(10, 15, 12, 0.06),
+    0 1px 2px rgba(10, 15, 12, 0.08);
+}
+
+.milestone:hover .medallion {
+  transform: translateY(-3px) scale(1.055);
+  box-shadow:
+    0 0 0 1px rgba(10, 15, 12, 0.08),
+    0 8px 18px rgba(10, 15, 12, 0.15);
+}
+
+:root[data-theme="dark"] .milestone:hover .medallion {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 10px 22px rgba(0, 0, 0, 0.48);
+}
+
+.medallion-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    var(--badge-face-start),
+    var(--badge-face-end)
+  );
+}
+
+.medallion-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 50%;
+  user-select: none;
+  pointer-events: none;
+}
+
+.milestone.locked .medallion-art,
+.badge-coin.locked .medallion-art {
+  filter: grayscale(1) brightness(1.06) contrast(0.92);
+  opacity: 0.54;
+}
+
+.medallion-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--badge-ink);
+}
+
+.medallion-fallback svg {
+  width: 46%;
+  height: 46%;
+  stroke-width: 1.8;
+}
+
+.milestone .milestone-title {
+  margin: 13px 0 0;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.15px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.milestone.locked .milestone-title {
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+.milestone-meta {
+  margin-top: 5px;
+  height: 16px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.milestone .milestone-state {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  color: var(--tier-label);
+}
+
+.milestone .progress-track {
+  width: 58px;
+  max-width: 58px;
+  height: 3px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.milestone .progress-track > span {
+  border-radius: 999px;
+  background: var(--green);
+  opacity: 0.78;
+}
+
+.milestone .milestone-metric {
+  margin: 4px 0 0;
+  max-width: none;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-footer {
+  max-width: 640px;
+  margin: 22px auto 12px;
+  padding: 18px 16px 0;
+}
+
+/* 3D Badge Detail Dialog */
+.dashboard-dialog.badge-detail-dialog {
+  width: min(408px, 100%);
+  max-width: 408px;
+  padding: 20px 24px 24px;
+  border-radius: 20px;
+  text-align: center;
+  box-shadow: 0 24px 64px -18px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="dark"] .dashboard-dialog.badge-detail-dialog {
+  border-top-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.68);
+}
+
+.badge-detail-dialog .dialog-heading {
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.badge-detail-heading-copy {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.badge-detail-dialog .dialog-heading h2 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  line-height: 1.25;
+}
+
+.badge-detail-desc {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.badge-detail-dialog .dialog-close {
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-detail-dialog .coin-stage {
+  position: relative;
+  perspective: 900px;
+  height: 214px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 6px auto 4px;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+  outline: none;
+  border-radius: 16px;
+}
+
+.badge-detail-dialog .coin-stage:active {
+  cursor: grabbing;
+}
+
+.badge-detail-dialog .coin-stage:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+}
+
+.coin-tilt {
+  position: relative;
+  transform: rotateX(-8deg);
+  transform-style: preserve-3d;
+}
+
+.badge-detail-dialog .badge-coin {
+  position: relative;
+  width: 178px;
+  height: 178px;
+  transform-style: preserve-3d;
+  overflow: visible;
+  cursor: inherit;
+  filter: none;
+  opacity: 1;
+}
+
+.coin-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--badge-edge);
+  pointer-events: none;
+}
+
+.badge-detail-dialog .coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.badge-detail-dialog .coin-front {
+  transform: translateZ(4px);
+}
+
+.badge-detail-dialog .coin-front .medallion.medallion-fill {
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  margin: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+.badge-detail-dialog .badge-coin:not(.locked) .coin-front .medallion-art {
+  filter: brightness(1.04) saturate(1.07);
+}
+
+.coin-studio-light {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 30% 20%,
+      rgba(255, 255, 255, 0.44),
+      rgba(255, 255, 255, 0) 42%
+    ),
+    linear-gradient(
+      172deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.08) 100%
+    );
+  box-shadow:
+    inset 0 3px 7px rgba(255, 255, 255, 0.48),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.16);
+}
+
+.coin-studio-light-back {
+  background:
+    radial-gradient(
+      circle at 70% 20%,
+      rgba(255, 255, 255, 0.38),
+      rgba(255, 255, 255, 0) 44%
+    ),
+    linear-gradient(
+      188deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.1) 100%
+    );
+  box-shadow: none;
+}
+
+.coin-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.48) 50%,
+    transparent 66%
+  );
+  will-change: transform;
+}
+
+.coin-sheen-back {
+  background: linear-gradient(
+    105deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 66%
+  );
+}
+
+.coin-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: rgba(8, 12, 10, 0.9);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.badge-detail-dialog .coin-back {
+  transform: rotateY(180deg) translateZ(4px);
+  border: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  background: linear-gradient(
+    145deg,
+    var(--badge-face-start),
+    var(--badge-face-end)
+  );
+  color: var(--badge-ink);
+  box-shadow:
+    inset 0 0 0 6px var(--badge-edge),
+    inset 0 0 0 7.5px rgba(255, 255, 255, 0.24),
+    inset 0 3px 7px rgba(255, 255, 255, 0.4),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.coin-lathe {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: repeating-radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 255, 255, 0.065) 0px,
+    rgba(255, 255, 255, 0.065) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.coin-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--badge-ink);
+  opacity: 0.14;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.3))
+    drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.35));
+}
+
+.coin-watermark svg {
+  width: 110px;
+  height: 110px;
+  stroke-width: 1.1;
+}
+
+.coin-engrave {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--badge-ink);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.28),
+    0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.coin-engrave-kicker {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.coin-engrave-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.coin-engrave-sub {
+  font-size: 11px;
+  line-height: 1.25;
+  max-width: 130px;
+}
+
+.coin-ground-shadow {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 112px;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.2);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .coin-ground-shadow {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.badge-detail-dialog .coin-instruction {
+  margin: 0 0 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.badge-tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.badge-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  background: linear-gradient(
+    120deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 55%,
+    var(--badge-rim-end) 100%
+  );
+  color: var(--badge-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.4),
+    0 0 0 1px rgba(10, 15, 12, 0.06);
+}
+
+.badge-tier-pill.locked {
+  background: rgba(128, 134, 130, 0.75);
+  color: rgba(250, 250, 250, 0.95);
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.badge-tier-date {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.badge-specs {
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  text-align: left;
+}
+
+.badge-spec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.badge-spec-row dt {
+  color: var(--muted);
+}
+
+.badge-spec-row dd {
+  margin: 0;
+}
+
+.badge-spec-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.badge-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.badge-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge-progress-ratio {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.badge-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: linear-gradient(
+    90deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 55%,
+    var(--badge-rim-end) 100%
+  );
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.badge-progress-fill[data-tier="0"] {
+  background: rgba(128, 134, 130, 0.72);
+  box-shadow: none;
+}
+
+.tier-track {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tier-segment {
+  display: inline-block;
+  width: 30px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.tier-segment.reached {
+  background: linear-gradient(
+    120deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 55%,
+    var(--badge-rim-end) 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.4),
+    0 0 0 1px rgba(10, 15, 12, 0.06);
+}
+
+.badge-detail-dialog .milestone-levels {
+  margin: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.badge-detail-dialog .milestone-levels li {
+  grid-template-columns: 88px 1fr auto;
+  padding: 9px 0;
+  font-size: 11px;
+}
+
+.milestone-level-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.badge-detail-dialog .milestone-levels li:not(.reached) .tier-count-dot {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.milestone-level-target {
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-detail-footnote {
+  margin-top: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.badge-detail-dialog .badge-detail-action {
+  margin: 16px auto 0;
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .milestone-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+  .milestone-intro {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .milestone-total {
+    text-align: left;
+  }
+  .milestone-total .progress-track {
+    margin-left: 0;
+  }
+  .milestone-tier-counts {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .milestone {
+    animation: none !important;
+  }
+  .milestone:hover .medallion {
+    transform: none;
+  }
 }
