@@ -1,3 +1,4 @@
+import { snapshotItem } from "./itemSnapshot";
 import { DatabaseManager } from "./database";
 import { isIgnored } from "./db/repository";
 import type { ActivityData, ItemData } from "./db/types";
@@ -114,61 +115,6 @@ export class ActivityLog {
     if (item) await item.loadAllData?.();
     return item;
   }
-  private static snapshot(item: any, includeText: boolean): ItemData {
-    const field = (name: string): string => item.getField(name) || "";
-    const type = item.itemType;
-    const data: ItemData = {
-      key: item.key,
-      libraryID: item.libraryID,
-      localID: item.id,
-      itemType: type,
-      title: field("title"),
-      tags: item.getTags?.(),
-      collectionIDs: item.getCollections?.(),
-      trashed: !!item.deleted,
-      deleted: false,
-    };
-    if (type === "annotation") {
-      data.color = item.annotationColor;
-      data.annotationType = item.annotationType;
-      if (includeText) {
-        data.body = item.annotationText ?? "";
-        data.comment = item.annotationComment ?? "";
-      }
-    } else if (type === "note" && includeText) data.body = item.getNote();
-    else if (!["attachment", "note", "annotation"].includes(type)) {
-      const name = field("publicationTitle");
-      data.article = {
-        doi: field("DOI"),
-        publicationDate: field("date"),
-        volume: field("volume"),
-        issue: field("issue"),
-        pages: field("pages"),
-        journal: name
-          ? {
-              name,
-              abbreviation: field("journalAbbreviation"),
-              issn: field("ISSN") || undefined,
-            }
-          : null,
-        creators: (item.getCreatorsJSON?.() || item.getCreators?.())?.map(
-          (c: any) => ({
-            firstName: c.firstName,
-            lastName: c.lastName,
-            name: c.name,
-            fieldMode: c.fieldMode,
-            creatorType:
-              c.creatorType ||
-              (c.creatorTypeID !== undefined
-                ? Zotero.CreatorTypes.getName(c.creatorTypeID)
-                : "author"),
-            creatorID: c.creatorID,
-          }),
-        ),
-      };
-    }
-    return data;
-  }
   private static async process(
     data: ActivityLogParams,
     id: string | number,
@@ -195,7 +141,7 @@ export class ActivityLog {
       article: ItemData | undefined,
       attachment: ItemData | undefined;
     if (item) {
-      subject = this.snapshot(
+      subject = snapshotItem(
         item,
         record &&
           ["add", "modify"].includes(data.event) &&
@@ -208,7 +154,7 @@ export class ActivityLog {
         if (!parent || visited.has(parent.id)) break;
         visited.add(parent.id);
         if (current.id === item.id) subject.parentKey = parent.key;
-        const snapshot = this.snapshot(parent, false);
+        const snapshot = snapshotItem(parent, false);
         if (snapshot.itemType === "attachment") attachment = snapshot;
         if (snapshot.article) article = snapshot;
         current = parent;

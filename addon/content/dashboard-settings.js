@@ -96,6 +96,7 @@
     const state = {
       tab: "personal",
       languagePending: false,
+      history: { loaded: false, busy: false, value: null, error: "" },
       update: { status: "idle", version: "", url: "", error: "", checkedAt: 0 },
       data: { status: "idle", mode: "", message: "", error: "" },
       stats: { status: "idle", value: null, error: "" },
@@ -356,6 +357,38 @@
           error: state.data.error,
         });
       else if (state.data.message) dataStatus.textContent = state.data.message;
+
+      const history = card(
+        panel,
+        "settings-history-title",
+        "settings-history-description",
+      );
+      const recheck = button(
+        tr("settings-history-check"),
+        () => void recheckHistory(),
+        "settings-button",
+      );
+      recheck.id = "settings-history-check";
+      recheck.disabled =
+        state.history.busy || state.history.value?.status === "running";
+      history.append(recheck);
+      const recoveryStatus = statusLine(history);
+      const value = state.history.value;
+      if (state.history.error || value?.status === "failed")
+        recoveryStatus.textContent = tr("settings-history-failed", {
+          error: state.history.error || value.error,
+        });
+      else if (state.history.busy || value?.status === "running")
+        recoveryStatus.textContent = tr("settings-history-running", {
+          processed: ui.number((value?.imported || 0) + (value?.skipped || 0)),
+          total: ui.number(value?.total || 0),
+        });
+      else if (value?.status === "complete")
+        recoveryStatus.textContent = tr("settings-history-complete", {
+          imported: ui.number(value.imported),
+          skipped: ui.number(value.skipped),
+        });
+      else recoveryStatus.textContent = tr("settings-history-pending");
     }
 
     function buildDeveloper(panel) {
@@ -488,6 +521,45 @@
         ui.debug?.("update check failed", state.update.error);
       }
       if (ui.view === "settings") redraw();
+    }
+
+    let historyTimer;
+    win.addEventListener?.("unload", () => root.clearTimeout(historyTimer), {
+      once: true,
+    });
+    async function loadHistory() {
+      state.history.loaded = true;
+      root.clearTimeout(historyTimer);
+      try {
+        const manager = await getManager();
+        state.history.value = await manager.getHistoryBackfillStatus();
+        state.history.error = "";
+      } catch (error) {
+        state.history.error = error?.message || String(error);
+      }
+      if (!win.closed && ui.view === "settings") {
+        redraw();
+        if (state.history.busy || state.history.value?.status === "running")
+          historyTimer = root.setTimeout(() => void loadHistory(), 1000);
+      }
+    }
+    async function recheckHistory() {
+      state.history.busy = true;
+      state.history.error = "";
+      redraw();
+      try {
+        const manager = await getManager();
+        const pending = manager.startHistoryBackfill(true);
+        void loadHistory();
+        state.history.value = await pending;
+        await ui.loadData?.();
+        await loadStats();
+      } catch (error) {
+        state.history.error = error?.message || String(error);
+      } finally {
+        state.history.busy = false;
+        redraw();
+      }
     }
 
     async function loadStats() {
@@ -633,6 +705,7 @@
     };
     ui.renderSettings = function () {
       draw.call(this);
+      void loadHistory();
       if (state.stats.status === "idle" && !state.stats.value) void loadStats();
       if (state.update.status === "idle") {
         state.update = {
@@ -645,6 +718,18 @@
     const bind = ui.bind;
     ui.bind = function () {
       bind.call(this);
+      // Ensure a newly opened dashboard gains recovered rows once startup work ends.
+      void (async () => {
+        const manager = await getManager();
+        const before = await manager.getHistoryBackfillStatus();
+        const result = await manager.startHistoryBackfill();
+        if (!win.closed && result && before?.status !== "complete") {
+          await ui.loadData?.();
+          if (ui.view === "settings") await loadHistory();
+        }
+      })().catch((error) =>
+        ui.debug?.("history recovery", error?.message || String(error)),
+      );
       if (readPref(zotero, "autoUpdate", false) === true)
         void checkUpdate({ silent: true });
     };

@@ -86,6 +86,35 @@ export class ActivityRepository extends EntityStore {
           stableJSON(next),
           subjectID,
         ]);
+      // Prefer a real observed add over an inferred historical add if they race.
+      // Metadata/state above is still synchronized, but the event remains unique.
+      if (
+        data.record !== false &&
+        data.event === "add" &&
+        data.sourceType === "item" &&
+        subjectID !== null &&
+        data.subject?.article
+      ) {
+        const inferred = await this.one(
+          "SELECT id FROM activities WHERE subject_item_id=? AND json_extract(details_json,'$.origin')='zotero-date-added' LIMIT 1",
+          [subjectID],
+        );
+        if (inferred) {
+          const ms = data.timestamp ?? Date.now();
+          await this.db.queryAsync(
+            "UPDATE activities SET occurred_at=?,timestamp=?,recorded_at=?,source_id=?,details_json=? WHERE id=?",
+            [
+              ms,
+              timestampText(ms),
+              Date.now(),
+              data.sourceID,
+              stableJSON({ itemType: data.subject.itemType }),
+              inferred.id,
+            ],
+          );
+          return;
+        }
+      }
       if (
         data.record === false ||
         ([
@@ -233,6 +262,7 @@ export class ActivityRepository extends EntityStore {
         timestamp: r.timestamp,
         activityId: r.source_id,
         activityType,
+        origin: d.origin,
         event: r.source_event,
         type: r.source_type,
         itemType: kind,

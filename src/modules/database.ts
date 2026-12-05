@@ -1,3 +1,5 @@
+import { HistoryBackfillRepository } from "./db/history-backfill";
+import { runHistoryBackfill, ZoteroHistorySource } from "./historyBackfill";
 import { readSubscriptionSources } from "./subscriptions";
 import {
   SubscriptionsRepository,
@@ -217,8 +219,54 @@ export class DatabaseManager {
     });
   }
 
+  private historyWork?: Promise<
+    import("./db/history-backfill").HistoryState | null
+  >;
+  private historyEpoch = 0;
+
+  public getHistoryBackfillStatus() {
+    return this.run(() => new HistoryBackfillRepository(this.db).read());
+  }
+
+  public startHistoryBackfill(force = false) {
+    if (this.stopping || Zotero.closing)
+      return Promise.reject(new Error("ZoTracer database is shutting down"));
+    if (this.historyWork) return this.historyWork;
+    const epoch = this.historyEpoch;
+    const stopped = () =>
+      this.stopping || !!Zotero.closing || epoch !== this.historyEpoch;
+    const task = (async () => {
+      await this.init();
+      if (stopped()) return null;
+      const repository = new HistoryBackfillRepository(this.db);
+      return runHistoryBackfill(
+        {
+          read: () => this.run(() => repository.read()),
+          save: (state) => this.run(() => repository.save(state)),
+          commit: (entries) => this.run(() => repository.commit(entries)),
+        },
+        new ZoteroHistorySource(),
+        { force, isStopped: stopped },
+      );
+    })();
+    this.historyWork = task;
+    void task.then(
+      () => {
+        if (this.historyWork === task) this.historyWork = undefined;
+      },
+      () => {
+        if (this.historyWork === task) this.historyWork = undefined;
+      },
+    );
+    return task;
+  }
+
   public async cleanup() {
     this.stopping = true;
+    this.historyEpoch++;
+    // Native reads may still be resolving. Invalidate them without delaying quit;
+    // accepted database writes are drained by the existing queue below.
+    this.historyWork = undefined;
     this.subscriptionEpoch++;
     if (!this.cleanupPromise) {
       this.cleanupPromise = (async () => {

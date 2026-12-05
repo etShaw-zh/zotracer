@@ -416,6 +416,18 @@
     "settings-update-failed": "Update check failed. { $error }",
     "settings-update-last": "Last checked { $time }",
     "settings-data-title": "Local data",
+    "settings-history-title": "Library history",
+    "settings-history-description":
+      "Recover document additions from Zotero’s stored added dates. Personal and group libraries only; reading, notes and annotations are not reconstructed.",
+    "settings-history-check": "Recheck library history",
+    "settings-history-running":
+      "Recovering library history: { $processed } / { $total } items checked.",
+    "settings-history-complete":
+      "History checked: { $imported } additions recovered; { $skipped } items skipped.",
+    "settings-history-pending": "Library history has not been checked yet.",
+    "settings-history-failed":
+      "History recovery failed: { $error }. Recheck to resume safely.",
+    "activity-origin-date-added": "Recovered from Zotero’s added date",
     "settings-data-description":
       "Everything stays on this device. Export a copy, or merge data from another computer.",
     "settings-data-export": "Export local data",
@@ -894,6 +906,18 @@
     "settings-update-failed": "检查更新失败：{ $error }",
     "settings-update-last": "上次检查：{ $time }",
     "settings-data-title": "本地数据",
+    "settings-history-title": "文库历史",
+    "settings-history-description":
+      "根据 Zotero 保存的添加日期补录文献入库历史。仅包含个人与协作文库，不重建阅读、笔记或批注活动。",
+    "settings-history-check": "重新检查文库历史",
+    "settings-history-running":
+      "正在补录文库历史：已检查 { $processed } / { $total } 个条目。",
+    "settings-history-complete":
+      "历史检查完成：补录 { $imported } 条添加活动，跳过 { $skipped } 个条目。",
+    "settings-history-pending": "尚未检查文库历史。",
+    "settings-history-failed":
+      "历史补录失败：{ $error }。可重新检查以安全继续。",
+    "activity-origin-date-added": "根据 Zotero 添加日期补录",
     "settings-data-description":
       "所有数据都保存在本机。可以导出一份副本，或合并其它电脑的数据。",
     "settings-data-export": "导出本地数据",

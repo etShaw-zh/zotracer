@@ -1672,6 +1672,10 @@ const ZoTracerActivityLog = {
     title.disabled = !row.articleId;
     title.addEventListener("click", () => this.openArticle(row));
     content.append(actions, title);
+    if (group.rows.some((row) => row.origin === "zotero-date-added"))
+      content.append(
+        this.node("p", "activity-origin", msg("activity-origin-date-added")),
+      );
     const previews = [
       ...new Set(group.rows.flatMap((row) => this.activityTexts(row))),
     ];
@@ -1715,6 +1719,14 @@ const ZoTracerActivityLog = {
               this.activityTime(operation.timestamp),
             ),
           );
+          if (operation.origin === "zotero-date-added")
+            item.append(
+              this.node(
+                "p",
+                "activity-origin",
+                msg("activity-origin-date-added"),
+              ),
+            );
           for (const text of this.activityTexts(operation, Infinity))
             item.appendChild(this.node("p", "operation-excerpt", text));
           operations.appendChild(item);

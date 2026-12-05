@@ -484,3 +484,12 @@ share-text-cta = Get ZoTracer (open-source Zotero plugin): { $url }
 activity-group-details = Show { $count } operations
 
 activity-group-page-range = { $from }–{ $to } of { $total } groups
+
+settings-history-title = Library history
+settings-history-description = Recover document additions from Zotero’s stored added dates. Personal and group libraries only; reading, notes and annotations are not reconstructed.
+settings-history-check = Recheck library history
+settings-history-running = Recovering library history: { $processed } / { $total } items checked.
+settings-history-complete = History checked: { $imported } additions recovered; { $skipped } items skipped.
+settings-history-pending = Library history has not been checked yet.
+settings-history-failed = History recovery failed: { $error }. Recheck to resume safely.
+activity-origin-date-added = Recovered from Zotero’s added date

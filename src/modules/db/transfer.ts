@@ -836,6 +836,31 @@ async function mergeSource(db: Connection): Promise<DatabaseImportResult> {
     const subjectItemId = remap(itemMap, row.subject_item_id);
     const articleId = remap(itemMap, row.article_id);
     const attachmentId = remap(itemMap, row.attachment_id);
+    // A recovery cursor is installation-local and is deliberately not merged.
+    // Recovered add events, however, share the same stable item identity as live adds.
+    if (
+      subjectItemId !== null &&
+      row.source_type === "item" &&
+      row.source_event === "add"
+    ) {
+      const details = JSON.parse(row.details_json || "{}");
+      if (details.origin === "zotero-date-added") {
+        const existing = await db.queryAsync(
+          "SELECT id FROM activities WHERE subject_item_id=? AND ((source_type='item' AND source_event='add') OR event_type='add_item' OR json_extract(details_json,'$.legacyActivityType')='add_item') LIMIT 1",
+          [subjectItemId],
+        );
+        if (existing.length) {
+          result.skipped++;
+          continue;
+        }
+      } else {
+        // A genuine observation takes precedence over an inferred addition.
+        await db.queryAsync(
+          "DELETE FROM activities WHERE subject_item_id=? AND json_extract(details_json,'$.origin')='zotero-date-added'",
+          [subjectItemId],
+        );
+      }
+    }
     const key = activityKey(
       row.timestamp,
       row.event_type,

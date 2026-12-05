@@ -6153,3 +6153,9 @@ select {
     max-height: 220px;
   }
 }
+
+.activity-origin {
+  color: var(--muted);
+  font-size: 10px;
+  margin: 5px 0 0;
+}

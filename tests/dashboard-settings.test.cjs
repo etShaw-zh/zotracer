@@ -60,6 +60,14 @@ function frontend(options = {}) {
   let nextFile = options.file ?? null;
   const manager = {
     init: async () => {},
+    getHistoryBackfillStatus: async () => null,
+    startHistoryBackfill: async () => ({
+      status: "complete",
+      imported: 4,
+      skipped: 2,
+      cursor: 6,
+      total: 6,
+    }),
     getStatistics: async () =>
       options.statistics ?? {
         activities: 10,
@@ -416,4 +424,21 @@ test("legacy overflowed update timestamps are not displayed as dates in 1970", a
     f.texts().some((text) => text.includes("1970")),
     false,
   );
+});
+
+test("history recovery can be rechecked from settings and refreshes dashboard data", async () => {
+  const f = frontend();
+  let forced = null;
+  f.manager.startHistoryBackfill = async (force) => {
+    forced = force;
+    return { status: "complete", imported: 4, skipped: 2 };
+  };
+  f.ui.renderSettings();
+  await flush();
+  const button = f.find("settings-history-check");
+  assert.ok(button);
+  button.listeners.click();
+  await flush();
+  assert.equal(forced, true);
+  assert.ok(f.loaded.some((entry) => entry[0] === "load"));
 });

@@ -326,3 +326,43 @@ test("startup does not wait for all tracked metadata to synchronize", async () =
   env.finishClose();
   await env.hooks.onShutdown();
 });
+
+test("shutdown cancels historical recovery without waiting for a pending native read", async () => {
+  const connections = [];
+  let finishRead;
+  const nativeRead = new Promise((resolve) => {
+    finishRead = resolve;
+  });
+  const Zotero = {
+    DBConnection: class extends Connection {
+      constructor() {
+        super();
+        connections.push(this);
+      }
+      async closeDatabase() {
+        this.closed = true;
+      }
+    },
+    Libraries: { getAll: () => [{ libraryID: 1, libraryType: "user" }] },
+    DB: { queryAsync: () => nativeRead },
+  };
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero,
+    ztoolkit: { log() {} },
+  });
+  const manager = DatabaseManager.getInstance();
+  await manager.init();
+  const running = manager.startHistoryBackfill();
+  assert.equal(manager.startHistoryBackfill(), running);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await manager.cleanup();
+  assert.equal(connections[0].closed, true);
+  finishRead([{ upperBound: 0, total: 0 }]);
+  await running;
+  assert.equal(
+    (
+      await connections[0].queryAsync("SELECT count(*) n FROM history_backfill")
+    )[0].n,
+    0,
+  );
+});

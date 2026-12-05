@@ -51,6 +51,9 @@ async function onStartup() {
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
+  void dbManager.startHistoryBackfill().catch((error) => {
+    ztoolkit.log("[ZoTracer] Added history recovery failed", error);
+  });
   void ActivityLog.synchronize().catch((error) => {
     ztoolkit.log(
       "[ZoTracer] Background metadata synchronization failed",

@@ -53,7 +53,7 @@ for (const version of [1, 2])
     assert.equal(
       (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0]
         .v,
-      3,
+      loadTS("src/modules/db/schema.ts").SCHEMA_VERSION,
     );
     assert.equal(
       (await db.queryAsync("SELECT count(*) n FROM activities"))[0].n,

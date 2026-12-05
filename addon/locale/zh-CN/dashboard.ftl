@@ -484,3 +484,12 @@ share-text-cta = 开源 Zotero 插件 ZoTracer 下载地址：{ $url }
 activity-group-details = 查看 { $count } 条操作
 
 activity-group-page-range = 第 { $from }–{ $to } 组，共 { $total } 组
+
+settings-history-title = 文库历史
+settings-history-description = 根据 Zotero 保存的添加日期补录文献入库历史。仅包含个人与协作文库，不重建阅读、笔记或批注活动。
+settings-history-check = 重新检查文库历史
+settings-history-running = 正在补录文库历史：已检查 { $processed } / { $total } 个条目。
+settings-history-complete = 历史检查完成：补录 { $imported } 条添加活动，跳过 { $skipped } 个条目。
+settings-history-pending = 尚未检查文库历史。
+settings-history-failed = 历史补录失败：{ $error }。可重新检查以安全继续。
+activity-origin-date-added = 根据 Zotero 添加日期补录

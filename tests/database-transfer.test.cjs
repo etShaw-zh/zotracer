@@ -438,3 +438,51 @@ test("statistics do not present missing driver result rows as an empty database"
       : query(sql, params);
   await assert.rejects(readStatistics(db), /returned no result/);
 });
+
+test("merging recovered additions preserves local progress and skips an already observed add", async () => {
+  const dir = tempDir(),
+    sourcePath = path.join(dir, "recovered.sqlite");
+  const source = new FileConnection(sourcePath);
+  const scope = modules();
+  await scope.initializeDatabase(source);
+  const { HistoryBackfillRepository } = loadTS(
+    "src/modules/db/history-backfill.ts",
+  );
+  const state = {
+    ruleVersion: 1,
+    sourceKey: "other-machine",
+    status: "running",
+    cursor: 0,
+    upperBound: 10,
+    total: 1,
+    imported: 0,
+    skipped: 0,
+    startedAt: 1,
+    updatedAt: 1,
+    completedAt: null,
+    error: "",
+  };
+  const sourceHistory = new HistoryBackfillRepository(source);
+  await sourceHistory.save(state);
+  await sourceHistory.commit([
+    { cursor: 10, item: localPaper, dateAdded: "2020-01-01 00:00:00" },
+  ]);
+  const { db, repo, importDatabase } = await setup();
+  const localHistory = new HistoryBackfillRepository(db);
+  await localHistory.save({ ...state, sourceKey: "this-machine" });
+  await repo.record({
+    event: "add",
+    sourceType: "item",
+    sourceID: "10",
+    subject: localPaper,
+    article: localPaper,
+    timestamp: Date.now(),
+  });
+  await importDatabase(db, sourcePath);
+  const additions = await db.queryAsync(
+    "SELECT id FROM activities WHERE source_type='item' AND source_event='add' AND article_id=subject_item_id",
+  );
+  assert.equal(additions.length, 1);
+  assert.equal((await localHistory.read()).sourceKey, "this-machine");
+  assert.equal((await localHistory.read()).cursor, 0);
+});

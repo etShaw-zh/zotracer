@@ -1,5 +1,10 @@
 import type { Connection } from "./types";
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+export async function createHistorySchema(db: Connection) {
+  await db.queryAsync(
+    "CREATE TABLE IF NOT EXISTS history_backfill (id INTEGER PRIMARY KEY CHECK(id=1), state_json TEXT NOT NULL)",
+  );
+}
 const tables = [
   `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`,
   `CREATE TABLE items (
@@ -45,4 +50,5 @@ const tables = [
 ];
 export async function createSchema(db: Connection) {
   for (const query of tables) await db.queryAsync(query);
+  await createHistorySchema(db);
 }
