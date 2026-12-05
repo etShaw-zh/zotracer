@@ -3548,42 +3548,17 @@ select {
 }
 
 .milestone-shell {
-  max-width: 860px;
+  max-width: 920px;
   margin: 0 auto;
-  padding: 6px 8px 18px;
+  padding: 20px 8px 18px;
 }
 
-.milestone-intro {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 24px;
-  padding: 8px 6px 28px;
-}
-
-.milestone-intro-copy {
-  min-width: 0;
-}
-
-.milestone-intro h2 {
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.75px;
-  line-height: 1.2;
-  color: var(--ink);
-}
-
-.milestone-intro p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 6px;
-  line-height: 1.5;
-}
-
-.milestone-total {
+.page-header .milestone-total {
   flex-shrink: 0;
   min-width: 112px;
   text-align: right;
+  align-self: flex-end;
+  padding-bottom: 2px;
 }
 
 .milestone-ratio {
@@ -3857,8 +3832,13 @@ select {
 
 .milestone-footer {
   max-width: 640px;
-  margin: 22px auto 12px;
-  padding: 18px 16px 0;
+  margin: 28px auto 12px;
+  padding: 0 16px;
+  border-top: 0;
+}
+
+.milestone-footer .milestone-suggestion {
+  font-size: 11px;
 }
 
 /* 3D Badge Detail Dialog */
@@ -4363,18 +4343,20 @@ select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 14px;
   }
-  .milestone-intro {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .page-header {
+    flex-wrap: wrap;
+    gap: 14px 20px;
   }
-  .milestone-total {
+  .page-header .milestone-total {
     text-align: left;
   }
-  .milestone-total .progress-track {
+  .page-header .milestone-total .progress-track {
     margin-left: 0;
   }
-  .milestone-tier-counts {
+  .page-header .milestone-total .milestone-tier-counts {
     justify-content: flex-start;
   }
 }

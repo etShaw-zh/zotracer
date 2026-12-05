@@ -291,11 +291,7 @@ ranking-empty-journals = 本时间段没有可排行的期刊。
 share-of-filtered = 占筛选后活动的 { $percent }%
 
 # 里程碑
-milestones-heading = 值得留意的日常实践。
-milestones-intro = 基于你全部记录活动的个人里程碑。
-milestones-badges-earned = 已获得徽章
 milestones-none-earned = 尚未获得徽章
-milestones-footnote = 仅保存在本机。它是对你实践的映照，而非竞赛。
 milestones-suggest-prefix = 有新的里程碑想法？
 milestones-suggest-link = 在 GitHub 上提出。
 milestone-tier-bronze = 铜

@@ -291,11 +291,7 @@ ranking-empty-journals = No journals to rank in this period.
 share-of-filtered = { $percent }% of filtered activity
 
 # Milestones
-milestones-heading = A practice worth noticing.
-milestones-intro = Personal milestones from your all-time recorded activity.
-milestones-badges-earned = badges earned
 milestones-none-earned = 0 badges earned
-milestones-footnote = Kept on this device. A reflection of your practice, never a competition.
 milestones-suggest-prefix = Have a milestone idea?
 milestones-suggest-link = Suggest it on GitHub.
 milestone-tier-bronze = Bronze

@@ -513,6 +513,10 @@ const ZoTracerActivityLog = {
     this.byId("dashboard-status").hidden =
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
     this.text("page-subtitle", msg("view-" + view + "-subtitle"));
+    const headerStatus = this.byId("header-status");
+    if (headerStatus) headerStatus.hidden = view === "milestones";
+    const milestoneSummary = this.byId("milestone-summary");
+    if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
     for (const name of [
       "overview",
       "activity",

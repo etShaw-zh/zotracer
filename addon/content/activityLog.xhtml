@@ -177,13 +177,25 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
             >A little perspective on the work behind your ideas.</html:p
           ></html:div
-        ><html:div class="header-status"
+        ><html:div id="header-status" class="header-status"
           ><html:span class="status-dot"></html:span
           ><html:span id="updated-at" data-l10n-id="status-ready"
             >Ready when you are</html:span
           ></html:div
-        ></html:header
-      >
+        ><html:div
+          id="milestone-summary"
+          class="milestone-total"
+          hidden="hidden"
+          ><html:div class="milestone-ratio"
+            ><html:strong id="milestones-unlocked">0</html:strong
+            ><html:span>/6</html:span></html:div
+          ><html:div class="progress-track"
+            ><html:span id="milestones-progress"></html:span></html:div
+          ><html:small
+            id="milestone-tier-counts"
+            class="milestone-tier-counts"
+          ></html:small></html:div
+      ></html:header>
       <html:div class="toolbar"
         ><html:div
           class="period-control"
@@ -787,32 +799,8 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         aria-label="Personal milestones"
         data-l10n-aria-label="view-milestones-title"
         ><html:div class="milestone-shell"
-          ><html:div class="milestone-intro"
-            ><html:div class="milestone-intro-copy"
-              ><html:h2 data-l10n-id="milestones-heading"
-                >A practice worth noticing.</html:h2
-              ><html:p data-l10n-id="milestones-intro"
-                >Personal milestones from your all-time recorded
-                activity.</html:p
-              ></html:div
-            ><html:div class="milestone-total"
-              ><html:div class="milestone-ratio"
-                ><html:strong id="milestones-unlocked">0</html:strong
-                ><html:span>/6</html:span></html:div
-              ><html:div class="progress-track"
-                ><html:span id="milestones-progress"></html:span></html:div
-              ><html:small
-                id="milestone-tier-counts"
-                class="milestone-tier-counts"
-              ></html:small></html:div></html:div
           ><html:div id="milestone-grid" class="milestone-grid"></html:div
           ><html:div class="milestone-footer">
-            <html:p
-              class="milestone-footnote"
-              data-l10n-id="milestones-footnote"
-              >Kept on this device. A reflection of your practice, never a
-              competition.</html:p
-            >
             <html:p class="milestone-suggestion"
               ><html:span data-l10n-id="milestones-suggest-prefix"
                 >Have a milestone idea?</html:span
