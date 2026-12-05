@@ -4670,26 +4670,32 @@ select {
 }
 
 /* ==========================================================================
-   Share button & research card modal
+   Share button (sidebar bottom) & research card modal
    ========================================================================== */
-.header-actions {
+.sidebar-bottom {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+}
+
+.sidebar-bottom .sidebar-utilities {
+  margin-top: 0;
 }
 
 .share-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
   border: 1px solid var(--line);
   background: var(--surface, #fff);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 550;
   white-space: nowrap;
   transition:
@@ -4700,8 +4706,8 @@ select {
 }
 
 .share-trigger svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   color: var(--green);
 }
 
@@ -4721,6 +4727,28 @@ select {
   background: #22312a;
   border-color: var(--green);
   box-shadow: 0 2px 10px rgba(81, 201, 155, 0.12);
+}
+
+#dashboard-app[data-sidebar="collapsed"] .sidebar-bottom {
+  align-items: center;
+  gap: 10px;
+}
+
+#dashboard-app[data-sidebar="collapsed"] .share-trigger {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  gap: 0;
+  border-radius: 50%;
+}
+
+#dashboard-app[data-sidebar="collapsed"] .share-trigger .share-label {
+  display: none;
+}
+
+:root[data-locale="zh"] .share-trigger {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
 }
 
 .share-dialog {
@@ -4967,11 +4995,6 @@ select {
 }
 
 @media (max-width: 820px) {
-  .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
   .share-layout {
     grid-template-columns: minmax(0, 1fr);
   }

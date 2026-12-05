@@ -523,9 +523,6 @@ const ZoTracerActivityLog = {
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
     const overviewSummary = this.byId("overview-summary");
     if (overviewSummary) overviewSummary.hidden = view !== "overview";
-    const shareButton = this.byId("share-dashboard");
-    if (shareButton)
-      shareButton.hidden = this.isDiscoveryView(view) || view === "settings";
     for (const name of [
       "overview",
       "activity",

@@ -137,6 +137,18 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ></html:button>
         </html:div>
         <html:div class="sidebar-bottom"
+          ><html:button
+            id="share-dashboard"
+            class="share-trigger"
+            type="button"
+            aria-label="Share research card"
+            data-l10n-aria-label="share-button-aria"
+            title="Share research card"
+            data-l10n-title="share-button-aria"
+            ><html:span data-icon="shareCard"></html:span
+            ><html:span class="share-label" data-l10n-id="share-button"
+              >Share card</html:span
+            ></html:button
           ><html:div class="sidebar-utilities"
             ><html:button
               id="theme-toggle"
@@ -171,73 +183,60 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
             >A little perspective on the work behind your ideas.</html:p
           ></html:div
-        ><html:div class="header-actions"
-          ><html:div id="header-status" class="header-status"
-            ><html:span class="status-dot"></html:span
-            ><html:span id="updated-at" data-l10n-id="status-ready"
-              >Ready when you are</html:span
+        ><html:div id="header-status" class="header-status"
+          ><html:span class="status-dot"></html:span
+          ><html:span id="updated-at" data-l10n-id="status-ready"
+            >Ready when you are</html:span
+          ></html:div
+        ><html:div
+          id="overview-summary"
+          class="overview-total"
+          hidden="hidden"
+          ><html:div class="overview-heading"
+            ><html:span class="section-kicker" data-l10n-id="hero-kicker"
+              >RESEARCH ACTIVITY</html:span
+            ><html:span class="subtle" id="period-caption"
+              >This month</html:span
+            ></html:div
+          ><html:div class="overview-ratio"
+            ><html:strong id="total-activities">—</html:strong
+            ><html:span
+              class="overview-ratio-label"
+              data-l10n-id="hero-metric-label"
+              >RECORDED ACTIVITIES</html:span
+            ></html:div
+          ><html:div class="overview-secondary"
+            ><html:span data-l10n-id="hero-across-prefix"
+              >Across</html:span
+            >
+            <html:strong id="total-articles">—</html:strong>
+            <html:span data-l10n-id="hero-across-suffix"
+              >distinct articles</html:span
+            ><html:span id="range-caption" class="range-caption"
+              >—</html:span
             ></html:div
           ><html:div
-            id="overview-summary"
-            class="overview-total"
-            hidden="hidden"
-            ><html:div class="overview-heading"
-              ><html:span class="section-kicker" data-l10n-id="hero-kicker"
-                >RESEARCH ACTIVITY</html:span
-              ><html:span class="subtle" id="period-caption"
-                >This month</html:span
-              ></html:div
-            ><html:div class="overview-ratio"
-              ><html:strong id="total-activities">—</html:strong
-              ><html:span
-                class="overview-ratio-label"
-                data-l10n-id="hero-metric-label"
-                >RECORDED ACTIVITIES</html:span
-              ></html:div
-            ><html:div class="overview-secondary"
-              ><html:span data-l10n-id="hero-across-prefix"
-                >Across</html:span
-              >
-              <html:strong id="total-articles">—</html:strong>
-              <html:span data-l10n-id="hero-across-suffix"
-                >distinct articles</html:span
-              ><html:span id="range-caption" class="range-caption"
-                >—</html:span
-              ></html:div
-            ><html:div
-              id="category-meter"
-              class="category-meter"
-              aria-label="Activity distribution"
-              data-l10n-aria-label="category-meter-aria"
-            ></html:div
-            ><html:div id="category-cards" class="category-cards"></html:div
+            id="category-meter"
+            class="category-meter"
+            aria-label="Activity distribution"
+            data-l10n-aria-label="category-meter-aria"
           ></html:div
-          ><html:div
-            id="milestone-summary"
-            class="milestone-total"
-            hidden="hidden"
-            ><html:div class="milestone-ratio"
-              ><html:strong id="milestones-unlocked">0</html:strong
-              ><html:span>/6</html:span></html:div
-            ><html:div class="progress-track"
-              ><html:span id="milestones-progress"></html:span></html:div
-            ><html:small
-              id="milestone-tier-counts"
-              class="milestone-tier-counts"
-            ></html:small></html:div
-          ><html:button
-            id="share-dashboard"
-            class="share-trigger"
-            type="button"
-            aria-label="Share research card"
-            data-l10n-aria-label="share-button-aria"
-            title="Share research card"
-            data-l10n-title="share-button-aria"
-            ><html:span data-icon="shareCard"></html:span
-            ><html:span data-l10n-id="share-button">Share card</html:span
-            ></html:button
-          ></html:div
-        ></html:header>
+          ><html:div id="category-cards" class="category-cards"></html:div
+        ></html:div
+        ><html:div
+          id="milestone-summary"
+          class="milestone-total"
+          hidden="hidden"
+          ><html:div class="milestone-ratio"
+            ><html:strong id="milestones-unlocked">0</html:strong
+            ><html:span>/6</html:span></html:div
+          ><html:div class="progress-track"
+            ><html:span id="milestones-progress"></html:span></html:div
+          ><html:small
+            id="milestone-tier-counts"
+            class="milestone-tier-counts"
+          ></html:small></html:div
+      ></html:header>
       <html:div class="toolbar"
         ><html:div
           class="period-control"
