@@ -67,7 +67,7 @@ For a synthetic 1,000-row history containing repeated snapshots, batching reduce
 
 ## Dashboard reads
 
-The English dashboard provides Overview, Activity, personal Rankings and all-time Milestones. Reading signals represent observed interactions, not measured reading duration. Article, author and journal rankings are based on recorded activity in tracked articles; coauthors can share the same evidence.
+The English dashboard provides Overview, Activity, personal Rankings and all-time Milestones. The Opening and paging category represents observed reader interactions, not measured reading duration. Article, author and journal rankings are based on recorded activity in tracked articles; coauthors can share the same evidence.
 
 `getDashboardActivities()` returns visible operations with text/comment previews limited to 280 SQLite characters, plus current subject tags. `getDashboardRelations()` supplies current article, author, journal and article-tag relationships. Period/type/tag/color filtering and pagination happen over these compact rows in the dashboard. The 26-week heatmap and rolling 7/30-day metrics apply the non-period filters; milestones explicitly use all-time activity.
 

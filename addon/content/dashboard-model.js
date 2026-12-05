@@ -6,7 +6,7 @@
   else root.ZoTracerDashboard = api;
 })(globalThis, function () {
   const categoryDefinitions = [
-    { id: "reading", name: "Reading signals", color: "#12b981" },
+    { id: "reading", name: "Opening and paging", color: "#12b981" },
     { id: "annotations", name: "Annotations", color: "#4385ee" },
     { id: "notes", name: "Notes", color: "#8874dc" },
     { id: "library", name: "Library activity", color: "#d9a349" },
