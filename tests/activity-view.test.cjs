@@ -346,3 +346,97 @@ test("Filters count includes compact workspace scope only where it applies", () 
   view.view = "rankings";
   assert.equal(view.activeFilterCount(), 1);
 });
+
+test("Activity details defaults to 5 per page and supports 10, 20, and custom sizes", () => {
+  const prefs = new Map();
+  const listeners = { select: {}, input: {} };
+  const select = {
+    value: "5",
+    addEventListener(type, fn) {
+      listeners.select[type] = fn;
+    },
+  };
+  const customInput = {
+    value: "5",
+    hidden: true,
+    focused: false,
+    focus() {
+      this.focused = true;
+    },
+    addEventListener(type, fn) {
+      listeners.input[type] = fn;
+    },
+  };
+  const context = {
+    window: { addEventListener() {} },
+    Zotero: {
+      Prefs: {
+        get: (k) => prefs.get(k),
+        set: (k, v) => prefs.set(k, v),
+      },
+    },
+    console,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  assert.equal(view.pageSize, 5);
+  let renders = 0;
+  view.ready = true;
+  view.renderActivity = () => renders++;
+  view.byId = (id) =>
+    id === "activity-page-size"
+      ? select
+      : id === "activity-page-size-custom"
+        ? customInput
+        : null;
+
+  view.initPageSizeControl();
+  assert.equal(select.value, "5");
+  assert.equal(customInput.hidden, true);
+
+  // Switch to preset 20
+  view.page = 2;
+  select.value = "20";
+  listeners.select.change();
+  assert.equal(view.pageSize, 20);
+  assert.equal(view.page, 0);
+  assert.equal(customInput.hidden, true);
+  assert.equal(
+    prefs.get("extensions.zotero.zotracer.dashboard.activityPageSize"),
+    20,
+  );
+
+  // Switch to custom and type "5" then "50" without hiding mid-typing
+  select.value = "custom";
+  listeners.select.change();
+  assert.equal(customInput.hidden, false);
+  assert.equal(customInput.focused, true);
+
+  customInput.value = "5";
+  listeners.input.input();
+  assert.equal(view.pageSize, 5);
+  assert.equal(customInput.hidden, false);
+
+  customInput.value = "50";
+  listeners.input.input();
+  assert.equal(view.pageSize, 50);
+  assert.equal(customInput.hidden, false);
+  assert.equal(
+    prefs.get("extensions.zotero.zotracer.dashboard.activityPageSize"),
+    50,
+  );
+
+  // Invalid / out-of-range values clamp or restore safely
+  assert.equal(view.normalizePageSize("999"), 500);
+  assert.equal(view.normalizePageSize("0"), null);
+  customInput.value = "";
+  listeners.input.blur();
+  assert.equal(view.pageSize, 50);
+  assert.equal(customInput.value, "50");
+  assert.ok(renders >= 3);
+});

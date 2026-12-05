@@ -708,17 +708,48 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:div id="activity-list" class="activity-list"></html:div
           ><html:div class="pagination"
             ><html:span id="activity-page-label"></html:span
-            ><html:div
-              ><html:button
-                class="button"
-                id="previous-page"
-                data-l10n-id="activity-previous"
-                >Previous</html:button
-              ><html:button
-                class="button"
-                id="next-page"
-                data-l10n-id="activity-next"
-                >Next</html:button
+            ><html:div class="pagination-controls"
+              ><html:div class="page-size-control"
+                ><html:label
+                  for="activity-page-size"
+                  data-l10n-id="activity-page-size-label"
+                  >Per page</html:label
+                ><html:select
+                  id="activity-page-size"
+                  aria-label="Activities per page"
+                  data-l10n-aria-label="activity-page-size-aria"
+                  ><html:option value="5" selected="selected">5</html:option
+                  ><html:option value="10">10</html:option
+                  ><html:option value="20">20</html:option
+                  ><html:option
+                    value="custom"
+                    data-l10n-id="activity-page-size-custom"
+                    >Custom</html:option
+                  ></html:select
+                ><html:input
+                  type="number"
+                  id="activity-page-size-custom"
+                  class="page-size-custom"
+                  min="1"
+                  max="500"
+                  step="1"
+                  value="5"
+                  hidden="hidden"
+                  aria-label="Custom activities per page"
+                  data-l10n-aria-label="activity-page-size-custom-aria"
+                /></html:div
+              ><html:div class="pagination-buttons"
+                ><html:button
+                  class="button"
+                  id="previous-page"
+                  data-l10n-id="activity-previous"
+                  >Previous</html:button
+                ><html:button
+                  class="button"
+                  id="next-page"
+                  data-l10n-id="activity-next"
+                  >Next</html:button
+                ></html:div
               ></html:div
             ></html:div
           ></html:section

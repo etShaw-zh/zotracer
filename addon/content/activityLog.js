@@ -47,7 +47,8 @@ const ZoTracerActivityLog = {
   tags: new Set(),
   colors: new Set(),
   page: 0,
-  pageSize: 35,
+  pageSize: 5,
+  pageSizePresets: [5, 10, 20],
   ready: false,
   bound: false,
   focusedArticles: null,
@@ -342,6 +343,7 @@ const ZoTracerActivityLog = {
       this.page++;
       this.renderActivity();
     });
+    this.initPageSizeControl();
     this.byId("syncToFlomo").addEventListener("click", () =>
       this.sendToFlomo(),
     );
@@ -1218,6 +1220,83 @@ const ZoTracerActivityLog = {
       Zotero.getMainWindow()?.focus();
       pane?.selectItem(row.articleId);
     }
+  },
+  normalizePageSize(value) {
+    const parsed = Number.parseInt(String(value ?? "").trim(), 10);
+    if (!Number.isFinite(parsed) || parsed < 1) return null;
+    return Math.min(500, parsed);
+  },
+  setPageSize(value, options = {}) {
+    const { persist = true, render = true, keepCustom = false } = options;
+    const normalized = this.normalizePageSize(value);
+    if (!normalized) return false;
+    this.pageSize = normalized;
+    this.page = 0;
+    if (persist) {
+      try {
+        Zotero.Prefs.set(
+          "extensions.zotero.zotracer.dashboard.activityPageSize",
+          normalized,
+          true,
+        );
+      } catch {
+        // Ignore when running outside Zotero prefs.
+      }
+    }
+    this.syncPageSizeControl(keepCustom);
+    if (render && this.ready) this.renderActivity();
+    return true;
+  },
+  syncPageSizeControl(forceCustom = false) {
+    const select = this.byId("activity-page-size");
+    const customInput = this.byId("activity-page-size-custom");
+    if (!select || !customInput) return;
+    const isPreset =
+      !forceCustom && this.pageSizePresets.includes(this.pageSize);
+    select.value = isPreset ? String(this.pageSize) : "custom";
+    customInput.hidden = isPreset;
+    if (!forceCustom && String(customInput.value) !== String(this.pageSize)) {
+      customInput.value = String(this.pageSize);
+    }
+  },
+  initPageSizeControl() {
+    let saved = null;
+    try {
+      saved = Zotero.Prefs.get(
+        "extensions.zotero.zotracer.dashboard.activityPageSize",
+        true,
+      );
+    } catch {
+      saved = null;
+    }
+    const normalized = this.normalizePageSize(saved);
+    if (normalized) this.pageSize = normalized;
+    const select = this.byId("activity-page-size");
+    const customInput = this.byId("activity-page-size-custom");
+    if (!select || !customInput) return;
+    this.syncPageSizeControl();
+    select.addEventListener("change", () => {
+      if (select.value === "custom") {
+        customInput.value = String(this.pageSize);
+        this.syncPageSizeControl(true);
+        customInput.focus();
+        customInput.select?.();
+        return;
+      }
+      this.setPageSize(select.value);
+    });
+    const applyCustom = (restoreOnInvalid, keepCustom) => {
+      if (
+        !this.setPageSize(customInput.value, { keepCustom }) &&
+        restoreOnInvalid
+      ) {
+        customInput.value = String(this.pageSize);
+        this.syncPageSizeControl(false);
+      }
+    };
+    customInput.addEventListener("input", () => applyCustom(false, true));
+    customInput.addEventListener("change", () => applyCustom(true, false));
+    customInput.addEventListener("blur", () => applyCustom(true, false));
   },
   renderActivity() {
     const parent = this.byId("activity-list");

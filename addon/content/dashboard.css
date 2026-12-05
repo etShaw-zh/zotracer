@@ -5220,6 +5220,52 @@ select {
   padding-top: 16px;
 }
 
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.pagination-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.page-size-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.page-size-control select,
+.page-size-custom {
+  height: 35px;
+  border: 1px solid var(--tone-dce3dd, var(--line));
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="dark"] .page-size-control select,
+:root[data-theme="dark"] .page-size-custom {
+  border-color: var(--line);
+}
+
+.page-size-control select {
+  padding: 0 8px;
+}
+
+.page-size-custom {
+  width: 64px;
+  padding: 0 8px;
+  text-align: center;
+}
+
 @media (max-width: 1080px) {
   .page-header .overview-total {
     min-width: 0;
