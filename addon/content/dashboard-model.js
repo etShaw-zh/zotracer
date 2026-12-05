@@ -200,6 +200,44 @@
     const articles = rankArticles(rows),
       lookup = new Map(relations.map((r) => [articleKey(r), r])),
       groups = new Map();
+    // This is a display grouping, not a permanent database identity merge.
+    const cleanName = (value) =>
+      String(value || "")
+        .normalize("NFKC")
+        .trim()
+        .replace(/\s+/gu, " ");
+    const displayAuthorName = (entity) => {
+      const given = cleanName(entity.givenName);
+      const family = cleanName(entity.familyName);
+      // Zotero's single-field mode is not proof of an institutional author.
+      // Reorder only explicitly split Han names; never guess a reversed name.
+      const han = /^[\p{Script=Han}]+$/u;
+      const name =
+        given && family && han.test(given) && han.test(family)
+          ? family + given
+          : cleanName(entity.name);
+      return name.replace(/([\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, "$1");
+    };
+    const authorName = (entity) => displayAuthorName(entity).toLowerCase();
+    const knownOrcids = new Map();
+    for (const relation of relations) {
+      for (const author of relation.authors || []) {
+        if ((author.role && author.role !== "author") || !author.orcid)
+          continue;
+        const name = authorName(author);
+        if (!knownOrcids.has(name)) knownOrcids.set(name, new Set());
+        knownOrcids.get(name).add(author.orcid);
+      }
+    }
+    const entityKey = (entity) => {
+      if (kind !== "authors") return entity.id;
+      const name = authorName(entity);
+      const candidates = knownOrcids.get(name);
+      const orcid =
+        entity.orcid || (candidates?.size === 1 ? [...candidates][0] : null);
+      if (orcid) return "orcid:" + orcid;
+      return name ? "name:" + name : "id:" + entity.id;
+    };
     for (const article of articles) {
       const related = lookup.get(article.id);
       if (!related) continue;
@@ -211,19 +249,22 @@
           : related.journal
             ? [related.journal]
             : [];
-      for (const entity of new Map(entities.map((e) => [e.id, e])).values()) {
-        let group = groups.get(entity.id);
+      for (const entity of new Map(
+        entities.map((e) => [entityKey(e), e]),
+      ).values()) {
+        const key = entityKey(entity);
+        let group = groups.get(key);
         if (!group) {
           group = {
             id: entity.id,
-            title: entity.name,
+            title: kind === "authors" ? displayAuthorName(entity) : entity.name,
             count: 0,
             articles: 0,
             annotations: 0,
             notes: 0,
             articleIDs: [],
           };
-          groups.set(entity.id, group);
+          groups.set(key, group);
         }
         group.count += article.count;
         group.articles++;

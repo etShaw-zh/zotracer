@@ -66,7 +66,7 @@ test("filters match exact tags, literal search, and whole local calendar days", 
   );
   assert.equal(model.dayKey(new Date(2026, 11, 1, 0, 5)), "2026-12-01");
 });
-test("author rankings use stored identities and avoid double-counting a repeated creator link", () => {
+test("author rankings merge matching names across IDs without counting duplicate creator links", () => {
   const relations = [
     {
       libraryId: 1,
@@ -85,8 +85,11 @@ test("author rankings use stored identities and avoid double-counting a repeated
     },
   ];
   const ranks = model.rankEntities(rows, relations, "authors");
-  assert.equal(ranks.length, 2);
-  assert.equal(ranks[0].count, 2);
+  assert.equal(ranks.length, 1);
+  assert.equal(ranks[0].count, 3);
+  assert.equal(ranks[0].articles, 2);
+  assert.equal(ranks[0].annotations, 1);
+  assert.equal(ranks[0].notes, 1);
   assert.equal(model.rankEntities(rows, relations, "journals")[0].count, 2);
 });
 test("empty histories have no invented milestones, activity, or chart values", () => {
@@ -127,4 +130,76 @@ test("tag matching includes a standalone subject current tags", () => {
     subjectTags: [{ tag: "inquiry" }],
   };
   assert.equal(model.filterActivities([row], { tags: ["inquiry"] }).length, 1);
+});
+
+test("author rankings normalize Unicode, case and whitespace but preserve distinct ORCIDs", () => {
+  const relations = [
+    {
+      libraryId: 1,
+      articleId: 10,
+      authors: [
+        { id: 1, name: " Alice  Smith " },
+        { id: 2, name: "Ａｌｉｃｅ Smith" },
+      ],
+    },
+    { libraryId: 2, articleId: 20, authors: [{ id: 3, name: "alice smith" }] },
+  ];
+  const ranks = model.rankEntities(rows, relations, "authors");
+  assert.equal(ranks.length, 1);
+  assert.equal(ranks[0].count, 3);
+  assert.equal(ranks[0].articles, 2);
+  relations[0].authors = [{ id: 1, name: "Alice Smith", orcid: "0000-0001" }];
+  relations[1].authors = [{ id: 3, name: "Alice Smith", orcid: "0000-0002" }];
+  assert.equal(model.rankEntities(rows, relations, "authors").length, 2);
+});
+
+test("author rankings combine legacy name records with a unique known ORCID", () => {
+  const relations = [
+    {
+      libraryId: 1,
+      articleId: 10,
+      authors: [{ id: 1, name: "Alice Smith", orcid: "0000-0001" }],
+    },
+    { libraryId: 2, articleId: 20, authors: [{ id: 3, name: "Alice Smith" }] },
+  ];
+  const ranks = model.rankEntities(rows, relations, "authors");
+  assert.equal(ranks.length, 1);
+  assert.equal(ranks[0].count, 3);
+});
+
+test("Chinese author names merge single-field, family-only and split-name records", () => {
+  const relations = [
+    {
+      libraryId: 1,
+      articleId: 10,
+      authors: [
+        { id: 192, name: "陈丽", nameType: "organization" },
+        {
+          id: 5392,
+          name: "陈丽",
+          givenName: "",
+          familyName: "陈丽",
+          nameType: "person",
+        },
+      ],
+    },
+    {
+      libraryId: 2,
+      articleId: 20,
+      authors: [
+        {
+          id: 1402,
+          name: "丽 陈",
+          givenName: "丽",
+          familyName: "陈",
+          nameType: "person",
+        },
+      ],
+    },
+  ];
+  const ranks = model.rankEntities(rows, relations, "authors");
+  assert.equal(ranks.length, 1);
+  assert.equal(ranks[0].title, "陈丽");
+  assert.equal(ranks[0].count, 3);
+  assert.equal(ranks[0].articles, 2);
 });

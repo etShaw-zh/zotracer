@@ -329,15 +329,17 @@ export class EntityStore {
       ]),
     );
     for (const r of await this.db.queryAsync(
-      `SELECT aa.article_id,aa.creator_type,a.id,a.display_name FROM article_authors aa JOIN authors a ON a.id=aa.author_id ORDER BY aa.article_id,aa.position`,
+      `SELECT aa.article_id,aa.creator_type,a.id,a.display_name,a.given_name,a.family_name,a.orcid,a.name_type FROM article_authors aa JOIN authors a ON a.id=aa.author_id ORDER BY aa.article_id,aa.position`,
     )) {
-      result
-        .get(r.article_id)
-        ?.authors.push({
-          id: r.id,
-          name: r.display_name,
-          role: r.creator_type,
-        });
+      result.get(r.article_id)?.authors.push({
+        id: r.id,
+        name: r.display_name,
+        givenName: r.given_name,
+        familyName: r.family_name,
+        orcid: r.orcid,
+        nameType: r.name_type,
+        role: r.creator_type,
+      });
     }
     for (const r of await this.db.queryAsync(
       "SELECT it.item_id,t.name FROM item_tags it JOIN tags t ON t.id=it.tag_id JOIN articles a ON a.item_id=it.item_id",
