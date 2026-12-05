@@ -348,6 +348,25 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               ></html:button
             >
           </html:div>
+          <html:div id="group-filter" class="group-filter" hidden="hidden">
+            <html:input
+              id="group-search"
+              type="search"
+              placeholder="Find a group library"
+              data-l10n-placeholder="group-search-placeholder"
+              aria-label="Find a group library"
+              data-l10n-aria-label="group-search-placeholder"
+            />
+            <html:select
+              id="group-select"
+              aria-label="Group library"
+              data-l10n-aria-label="group-select-label"
+              ><html:option value=""
+                >All group libraries</html:option
+              ></html:select
+            >
+            <html:span id="group-count" class="subtle"></html:span>
+          </html:div>
           <html:div id="workspace-scope" class="workspace-scope">
             <html:div
               class="scope-control toolbar-switch"
@@ -404,26 +423,6 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             ><html:span data-icon="refresh"></html:span></html:button></html:div
       ></html:div>
       <html:div class="workspace-scroll" id="workspace-scroll">
-        <html:div id="group-filter" class="group-filter" hidden="hidden">
-          <html:input
-            id="group-search"
-            type="search"
-            placeholder="Find a group library"
-            data-l10n-placeholder="group-search-placeholder"
-            aria-label="Find a group library"
-            data-l10n-aria-label="group-search-placeholder"
-          />
-          <html:select
-            id="group-select"
-            aria-label="Group library"
-            data-l10n-aria-label="group-select-label"
-            ><html:option value=""
-              >All group libraries</html:option
-            ></html:select
-          >
-          <html:span id="group-count" class="subtle"></html:span>
-        </html:div>
-
         <html:div class="focus-banner" id="focus-filter" hidden="hidden"
           ><html:span id="focus-label"></html:span
           ><html:button

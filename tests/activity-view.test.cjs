@@ -679,3 +679,24 @@ test("Activity removes card header summary, moves sort to pagination, and puts e
   view.switchView("overview");
   assert.equal(byId("activity-more-dropdown").hidden, true);
 });
+
+test("group-filter sits inline inside toolbar-actions directly to the left of workspace-scope", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const toolbarActionsStart = xhtml.indexOf('class="toolbar-actions"');
+  const workspaceScrollStart = xhtml.indexOf('class="workspace-scroll"');
+  const groupFilterIndex = xhtml.indexOf('id="group-filter"');
+  const scopeIndex = xhtml.indexOf('id="workspace-scope"');
+  const groupSearchIndex = xhtml.indexOf('id="group-search"');
+  const groupSelectIndex = xhtml.indexOf('id="group-select"');
+
+  assert.ok(
+    toolbarActionsStart > 0 && workspaceScrollStart > toolbarActionsStart,
+  );
+  assert.ok(groupFilterIndex > toolbarActionsStart);
+  assert.ok(scopeIndex > groupFilterIndex);
+  assert.ok(workspaceScrollStart > scopeIndex);
+  assert.ok(
+    groupSearchIndex > groupFilterIndex && groupSelectIndex > groupSearchIndex,
+  );
+  assert.ok(groupSelectIndex < scopeIndex);
+});

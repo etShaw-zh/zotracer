@@ -5542,7 +5542,68 @@ select {
   margin-left: 0;
 }
 #group-filter {
-  margin: 0 0 16px;
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#group-filter input,
+#group-filter select {
+  height: 35px;
+  padding: 0 8px;
+  border: 1px solid var(--tone-dce3dd, var(--line));
+  border-radius: 9px;
+  background: var(--surface, var(--tone-ffffff, #fff));
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+:root[data-theme="dark"] #group-filter input,
+:root[data-theme="dark"] #group-filter select {
+  border-color: var(--line);
+}
+
+#group-filter input {
+  width: 124px;
+  max-width: 132px;
+}
+
+#group-filter select {
+  width: auto;
+  min-width: 112px;
+  max-width: 156px;
+  text-overflow: ellipsis;
+}
+
+#group-filter .subtle {
+  display: none;
+}
+
+@media (max-width: 1220px) {
+  #group-filter input {
+    width: 104px;
+    max-width: 112px;
+  }
+  #group-filter select {
+    min-width: 96px;
+    max-width: 132px;
+  }
+}
+
+@media (max-width: 1050px) {
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .toolbar-actions {
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 1100px) {
   .activity-inline-filters .filter-primary {
