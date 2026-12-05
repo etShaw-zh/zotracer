@@ -4441,16 +4441,18 @@ select {
 /* Settings */
 .settings-layout {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1080px;
   align-items: start;
 }
 .settings-tabs {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   gap: 4px;
-  position: sticky;
-  top: 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
 }
 .settings-tab {
   text-align: left;
@@ -4469,6 +4471,12 @@ select {
 .settings-panels {
   min-width: 0;
 }
+.settings-panel:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
 .settings-card {
   background: var(--tone-ffffff, #fff);
   border: 1px solid var(--line);
@@ -4476,7 +4484,7 @@ select {
   padding: 20px;
 }
 .settings-card + .settings-card {
-  margin-top: 16px;
+  margin-top: 0;
 }
 .settings-card h3 {
   margin: 0 0 6px;
@@ -4582,9 +4590,8 @@ select {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .settings-tabs {
-    flex-direction: row;
-    position: static;
+  .settings-panel:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -5256,4 +5263,14 @@ select {
   .overview-headline {
     justify-content: flex-start;
   }
+}
+
+.settings-status:empty {
+  display: none;
+}
+.settings-tab:focus-visible,
+.settings-button:focus-visible,
+.settings-segment:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
 }

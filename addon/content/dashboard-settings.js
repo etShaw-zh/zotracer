@@ -27,6 +27,15 @@
     ["settings-stats-contents", "contents"],
   ];
 
+  function validCheckTime(value) {
+    const time = Number(value);
+    return Number.isFinite(time) &&
+      time >= Date.UTC(2020, 0, 1) &&
+      time <= Date.now() + 86400000
+      ? time
+      : 0;
+  }
+
   function parseVersion(value) {
     const match = /^v?(\d+(?:\.\d+)*)/.exec(String(value || "").trim());
     return match ? match[1].split(".").map(Number) : null;
@@ -130,7 +139,7 @@
             Ci.nsIFilePicker,
           );
           picker.init(
-            win,
+            win.browsingContext || win,
             title,
             mode === "save"
               ? Ci.nsIFilePicker.modeSave
@@ -141,7 +150,10 @@
           picker.open({
             done: (result) =>
               resolve(
-                result === Ci.nsIFilePicker.returnOK ? picker.file : null,
+                result === Ci.nsIFilePicker.returnOK ||
+                  result === Ci.nsIFilePicker.returnReplace
+                  ? picker.file
+                  : null,
               ),
           });
         } catch (error) {
@@ -458,7 +470,8 @@
           error: "",
           checkedAt: Date.now(),
         };
-        writePref(zotero, "lastUpdateCheck", state.update.checkedAt);
+        // Gecko integer preferences are signed 32-bit; epoch milliseconds must be text.
+        writePref(zotero, "lastUpdateCheck", String(state.update.checkedAt));
         ui.debug?.("update check", state.update.status, release.version);
         if (newer && silent)
           ui.notice?.(
@@ -624,7 +637,7 @@
       if (state.update.status === "idle") {
         state.update = {
           ...state.update,
-          checkedAt: Number(readPref(zotero, "lastUpdateCheck", 0)) || 0,
+          checkedAt: validCheckTime(readPref(zotero, "lastUpdateCheck", 0)),
         };
         redraw();
       }

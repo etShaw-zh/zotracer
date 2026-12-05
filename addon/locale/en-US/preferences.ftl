@@ -1,7 +1,7 @@
-pref-title = Addon Template Example
-pref-enable =
-    .label = Enable
-pref-input = Input
+pref-title = ZoTracer
+pref-description = Your research journey, at a glance.
+pref-flomo-title = Send notes to Flomo
+pref-flomo-help = Get your Flomo webhook URL
 pref-help = { $name } Build { $version } { $time }
 pref-repository = Repository: https://github.com/etShaw-zh/zotracer
 pref-author-url = Author Homepage: https://xiaojianjun.cn

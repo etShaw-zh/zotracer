@@ -1,7 +1,7 @@
-pref-title = 插件模板设置示例
-pref-enable =
-    .label = 开启
-pref-input = 输入
+pref-title = ZoTracer
+pref-description = 你的研究轨迹，一目了然。
+pref-flomo-title = 发送笔记到 Flomo
+pref-flomo-help = 获取 Flomo Webhook 地址
 pref-help = { $name } Build { $version } { $time }
 pref-repository = 项目仓库：https://github.com/etShaw-zh/zotracer
 pref-author-url = 作者主页：https://xiaojianjun.cn

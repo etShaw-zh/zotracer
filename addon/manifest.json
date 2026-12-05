@@ -6,8 +6,8 @@
   "homepage_url": "__homepage__",
   "author": "__author__",
   "icons": {
-    "48": "content/icons/icon@1x.ico",
-    "96": "content/icons/icon@1.5x.ico"
+    "48": "content/icons/zotracer-mark.svg",
+    "96": "content/icons/zotracer-mark.svg"
   },
   "applications": {
     "zotero": {

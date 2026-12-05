@@ -23,7 +23,7 @@ function initZToolkit(_ztoolkit: ReturnType<typeof createZToolkit>) {
   _ztoolkit.basicOptions.api.pluginID = config.addonID;
   _ztoolkit.ProgressWindow.setIconURI(
     "default",
-    `chrome://${config.addonRef}/content/icons/icon@1x.ico`,
+    `chrome://${config.addonRef}/content/icons/zotracer-mark.svg`,
   );
 }
 

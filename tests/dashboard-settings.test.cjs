@@ -96,7 +96,9 @@ function frontend(options = {}) {
       this.modeOpen = 0;
       this.modeSave = 1;
     }
-    init() {}
+    init(parent) {
+      if (options.checkParent) options.checkParent(parent);
+    }
     appendFilter() {}
     pick() {
       return Promise.resolve(nextFile);
@@ -119,7 +121,7 @@ function frontend(options = {}) {
     },
     launchURL: (url) => launched.push(url),
     debug: (...args) => debugged.push(args),
-    FilePicker,
+    FilePicker: options.native ? undefined : FilePicker,
     ZoTracer: { DatabaseManager: { getInstance: () => manager } },
   };
   const ui = {
@@ -144,6 +146,7 @@ function frontend(options = {}) {
     loadData: async () => loaded.push(["load"]),
   };
   const win = {
+    browsingContext: { id: "dashboard-context" },
     document: { activeElement: { id: "" } },
     location: {
       reload: () => loaded.push(["reload"]),
@@ -352,4 +355,65 @@ test("a cancelled picker imports nothing", async () => {
   await flush();
   assert.equal(f.manager.imported, undefined);
   assert.ok(f.texts().some((text) => text.includes("Cancelled")));
+});
+
+test("native picker uses browsing context and accepts overwrite confirmation", async () => {
+  global.Ci = {
+    nsIFilePicker: { modeSave: 1, modeOpen: 0, returnOK: 0, returnReplace: 2 },
+  };
+  global.Cc = {
+    "@mozilla.org/filepicker;1": {
+      createInstance: () => ({
+        init(parent) {
+          assert.equal(parent.id, "dashboard-context");
+        },
+        appendFilter() {},
+        file: { path: "/tmp/replaced.sqlite" },
+        open(callback) {
+          callback.done(2);
+        },
+      }),
+    },
+  };
+  try {
+    const f = frontend({ native: true });
+    f.ui.renderSettings();
+    await flush();
+    f.find("settings-data-export").listeners.click();
+    await flush();
+    assert.equal(f.manager.exported, "/tmp/replaced.sqlite");
+    f.find("settings-data-import").listeners.click();
+    await flush();
+    assert.equal(f.manager.imported, "/tmp/replaced.sqlite");
+  } finally {
+    delete global.Ci;
+    delete global.Cc;
+  }
+});
+
+test("update timestamps are stored as strings to avoid 32-bit preference overflow", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-check-update").listeners.click();
+  await flush();
+  const value = f.prefs.get(
+    "extensions.zotero.zotracer.dashboard.lastUpdateCheck",
+  );
+  assert.equal(typeof value, "string");
+  assert.ok(Math.abs(Number(value) - Date.now()) < 10000);
+});
+
+test("legacy overflowed update timestamps are not displayed as dates in 1970", async () => {
+  const f = frontend({
+    prefs: [
+      ["extensions.zotero.zotracer.dashboard.lastUpdateCheck", 1200000000],
+    ],
+  });
+  f.ui.renderSettings();
+  await flush();
+  assert.equal(
+    f.texts().some((text) => text.includes("1970")),
+    false,
+  );
 });
