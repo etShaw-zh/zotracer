@@ -1216,7 +1216,7 @@ const ZoTracerActivityLog = {
     top.replaceChildren();
     model
       .rankArticles(rows)
-      .slice(0, 5)
+      .slice(0, 7)
       .forEach((r, index) => {
         const label = r.untitled ? msg("article-untitled") : r.title,
           button = this.node("button", "top-article");

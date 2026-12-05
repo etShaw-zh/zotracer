@@ -5044,7 +5044,7 @@ select {
 #view-overview .overview-grid {
   flex: 1 1 auto;
   min-height: 0;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(260px, 1fr) auto;
   gap: 16px;
 }
 
@@ -5083,11 +5083,18 @@ select {
 }
 
 #view-overview .top-list {
+  flex: 1 1 0;
   min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  margin-right: -4px;
+  scrollbar-color: #cbd5cd transparent;
+  scrollbar-width: thin;
 }
 
 #view-overview .top-article {
-  padding: 8px 0;
+  padding: 7px 0;
 }
 
 #view-overview .summary-footer {
@@ -5298,6 +5305,12 @@ select {
 @media (max-width: 1050px) {
   #view-overview .overview-grid {
     grid-template-rows: none;
+  }
+  #view-overview .top-list {
+    flex: 0 1 auto;
+    overflow: visible;
+    padding-right: 0;
+    margin-right: 0;
   }
   #view-overview #daily-breakdown-panel,
   #view-overview #collection-breakdown-panel {

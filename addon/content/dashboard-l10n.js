@@ -137,7 +137,7 @@
     "stat-active-days": "Active days",
     "stat-daily-average-title":
       "Activities per active day in the selected period",
-    "overview-top-articles": "Most active articles",
+    "overview-top-articles": "Most focused articles",
     "overview-this-period": "This period",
     "overview-first-activity": "First activity",
     "overview-not-yet": "Not yet",
@@ -625,7 +625,7 @@
     "stat-daily-average": "日均",
     "stat-active-days": "活跃天数",
     "stat-daily-average-title": "所选时间段内每个活跃日的活动数",
-    "overview-top-articles": "最活跃的文献",
+    "overview-top-articles": "最关注的文献",
     "overview-this-period": "本时间段",
     "overview-first-activity": "首次活动",
     "overview-not-yet": "暂无",
