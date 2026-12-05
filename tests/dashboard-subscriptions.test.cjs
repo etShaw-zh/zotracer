@@ -157,25 +157,30 @@ test("frontend first open loads, revisits cache, refreshes explicitly, and expos
     .listeners.click();
   assert.equal(calls, 2);
 });
-test("the source filter sits beside the sources heading and still filters chips", async () => {
+test("the source filter sits below the sources header and filters vertical source rows", async () => {
   const f = frontend(async () => data);
   await f.ui.renderSubscriptions();
-  const toolbar = f.host
+  const sourcePanel = f.host
     .all()
-    .find((n) => n.className === "subscriptions-toolbar");
+    .find((n) => n.className === "subscriptions-sources");
   assert.deepEqual(
-    toolbar.children.map((n) => n.tag),
-    ["h3", "input", "button"],
+    sourcePanel.children.slice(0, 2).map((n) => n.className || n.tag),
+    ["subscriptions-sources-head", "subscriptions-search"],
   );
-  const input = toolbar.children[1];
+  const head = sourcePanel.children[0];
+  assert.deepEqual(
+    head.children.map((n) => n.tag),
+    ["h3", "button"],
+  );
+  const input = sourcePanel.children[1];
   assert.equal(input.attributes["aria-label"], "Find a source");
   input.value = "nature";
   input.listeners.input();
   const chips = f.host.all().filter((n) => n.className === "subscription-chip");
   assert.equal(chips.length, 2);
-  assert.ok(String(chips[1].textContent).startsWith("Nature"));
+  assert.equal(chips[1].children[0].textContent, "Nature");
 });
-test("the show-all toggle is rendered in its own right-aligned row", async () => {
+test("all subscription sources render inside the scrollable source rail without cutoff", async () => {
   const f = frontend(async () => ({
     ...data,
     sources: Array.from({ length: 20 }, (_, index) => ({
@@ -185,11 +190,13 @@ test("the show-all toggle is rendered in its own right-aligned row", async () =>
     })),
   }));
   await f.ui.renderSubscriptions();
-  const row = f.host.all().find((n) => n.className === "subscriptions-more");
-  assert.ok(row);
-  assert.equal(row.children.length, 1);
-  assert.equal(row.children[0].tag, "button");
-  assert.equal(row.children[0].hidden, false);
+  const cloud = f.host.all().find((n) => n.className === "subscriptions-cloud");
+  assert.ok(cloud);
+  assert.equal(cloud.children.length, 21);
+  assert.equal(
+    f.host.all().some((n) => n.className === "subscriptions-more"),
+    false,
+  );
 });
 test("frontend renders error retry and ignores completion after unload", async () => {
   let fails = true;
@@ -206,7 +213,9 @@ test("frontend renders error retry and ignores completion after unload", async (
     .all()
     .find((n) => n.textContent === "Retry")
     .listeners.click();
-  assert.ok(f.host.all().some((n) => n.textContent === "Literature"));
+  assert.ok(
+    f.host.all().some((n) => n.className === "subscriptions-literature"),
+  );
   let resolve;
   const late = frontend(() => new Promise((r) => (resolve = r)));
   const p = late.ui.renderSubscriptions();
@@ -215,7 +224,7 @@ test("frontend renders error retry and ignores completion after unload", async (
   resolve(data);
   await p;
   assert.equal(
-    late.host.all().some((n) => n.textContent === "Literature"),
+    late.host.all().some((n) => n.className === "subscriptions-literature"),
     false,
   );
 });
@@ -263,7 +272,7 @@ test("historic source names remain searchable and visible without active source 
   assert.ok(f.host.all().some((n) => n.textContent === "1 article"));
   assert.ok(!f.host.all().some((n) => n.textContent === "Recorded literature"));
 });
-test("refresh clears a removed source selection and returns to All", async () => {
+test("refresh clears active source selection, search queries, and returns to All", async () => {
   let current = data;
   const f = frontend(async () => current);
   await f.ui.renderSubscriptions();
@@ -271,6 +280,13 @@ test("refresh clears a removed source selection and returns to All", async () =>
     .all()
     .filter((n) => n.className === "subscription-chip")[1]
     .listeners.click();
+  const litSearch = f.host
+    .all()
+    .find(
+      (n) => n.className === "subscriptions-search subscriptions-lit-search",
+    );
+  litSearch.value = "zebra";
+  litSearch.listeners.input();
   current = {
     ...data,
     sources: [data.sources[1]],
@@ -284,6 +300,14 @@ test("refresh clears a removed source selection and returns to All", async () =>
   assert.equal(all.attributes["aria-pressed"], "true");
   assert.ok(
     f.host.all().some((n) => n.tag === "td" && n.textContent === "Apple"),
+  );
+  assert.equal(
+    f.host
+      .all()
+      .find(
+        (n) => n.className === "subscriptions-search subscriptions-lit-search",
+      ).value,
+    "",
   );
 });
 

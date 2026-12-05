@@ -92,7 +92,6 @@
     const selection = new Set();
     let query = "",
       sourceQuery = "",
-      expanded = false,
       sort = "date",
       page = 0;
     const loader = createLoader(
@@ -122,12 +121,21 @@
         b.addEventListener("click", action);
         return b;
       };
-      const toolbar = node("div", "subscriptions-toolbar");
+      const sourcePanel = node("section", "subscriptions-sources");
+      const sourceHead = node("div", "subscriptions-sources-head");
       const refresh = button(
         loader.state.loading ? tr("subs-refreshing") : tr("subs-refresh"),
-        () => loader.load(true),
+        () => {
+          selection.clear();
+          query = "";
+          sourceQuery = "";
+          page = 0;
+          loader.load(true);
+        },
+        "subscriptions-refresh",
       );
       refresh.disabled = loader.state.loading;
+      sourceHead.append(node("h3", "", tr("subs-sources")), refresh);
       // Filtering is bound before data arrives, so typed text survives the
       // re-render that the loader triggers once the sources are known.
       let renderSources = () => {};
@@ -140,9 +148,7 @@
         sourceQuery = sourceInput.value;
         renderSources();
       });
-      const sourcePanel = node("section", "subscriptions-sources");
-      toolbar.append(node("h3", "", tr("subs-sources")), sourceInput, refresh);
-      sourcePanel.append(toolbar);
+      sourcePanel.append(sourceHead, sourceInput);
       host.append(sourcePanel);
       const status = node("div", "subscriptions-status");
       status.setAttribute("role", "status");
@@ -161,22 +167,24 @@
           node("p", "subscriptions-warning", data.issues.join(" ")),
         );
       const cloud = node("div", "subscriptions-cloud");
-      const more = button("", () => {
-        expanded = !expanded;
-        renderSources();
-      });
       renderSources = () => {
         cloud.replaceChildren();
-        const all = button(
-          tr("subs-all-chip", { count: data.articles.length }),
-          () => {
-            selection.clear();
-            page = 0;
-            draw.call(this);
-          },
-          "subscription-chip",
-        );
+        const all = node("button", "subscription-chip");
+        all.type = "button";
         all.setAttribute("aria-pressed", String(!selection.size));
+        all.addEventListener("click", () => {
+          selection.clear();
+          page = 0;
+          draw.call(this);
+        });
+        all.append(
+          node("span", "subscription-source-name", tr("scope-all")),
+          node(
+            "span",
+            "subscription-source-count",
+            String(data.articles.length),
+          ),
+        );
         cloud.append(all);
         const candidates = data.sources.filter(
           (s) =>
@@ -187,43 +195,41 @@
         );
         const selected = candidates.filter((s) => selection.has(s.id));
         const others = candidates.filter((s) => !selection.has(s.id));
-        const visible = [
-          ...selected,
-          ...(expanded ? others : others.slice(0, 16)),
-        ];
-        for (const source of visible) {
-          const chip = button(
-            source.name + " · " + source.articleCount,
-            () => {
-              if (selection.has(source.id)) selection.delete(source.id);
-              else selection.add(source.id);
-              page = 0;
-              draw.call(this);
-            },
-            "subscription-chip",
-          );
+        for (const source of [...selected, ...others]) {
+          const chip = node("button", "subscription-chip");
+          chip.type = "button";
+          chip.title = source.name;
           chip.setAttribute("aria-pressed", String(selection.has(source.id)));
+          chip.addEventListener("click", () => {
+            if (selection.has(source.id)) selection.delete(source.id);
+            else selection.add(source.id);
+            page = 0;
+            draw.call(this);
+          });
+          chip.append(
+            node("span", "subscription-source-name", source.name),
+            node(
+              "span",
+              "subscription-source-count",
+              String(source.articleCount ?? 0),
+            ),
+          );
           cloud.append(chip);
         }
-        more.hidden = others.length <= 16;
-        more.textContent = expanded
-          ? tr("subs-show-fewer-sources")
-          : tr("subs-show-all-sources", { count: candidates.length });
-        more.setAttribute("aria-expanded", String(expanded));
       };
-      const moreRow = node("div", "subscriptions-more");
-      moreRow.append(more);
-      sourcePanel.append(cloud, moreRow);
+      sourcePanel.append(cloud);
       renderSources();
       const literature = node("section", "subscriptions-literature");
-      const controls = node("div", "subscriptions-toolbar");
-      controls.append(node("h3", "", tr("subs-literature")));
-      const search = node("input", "subscriptions-search");
+      const litBar = node("div", "subscriptions-lit-bar");
+      const search = node(
+        "input",
+        "subscriptions-search subscriptions-lit-search",
+      );
       search.type = "search";
       search.placeholder = tr("subs-search-placeholder");
       search.setAttribute("aria-label", tr("subs-search-label"));
       search.value = query;
-      const select = node("select", "");
+      const select = node("select", "subscriptions-sort");
       select.setAttribute("aria-label", tr("subs-sort-label"));
       for (const [value, label] of [
         ["date", tr("subs-sort-date")],
@@ -235,21 +241,52 @@
         select.append(option);
       }
       select.value = sort;
+      const pagerBar = node("div", "subscriptions-pager-bar");
       const results = node("div", "subscriptions-results");
       const renderResults = () => {
+        pagerBar.replaceChildren();
         results.replaceChildren();
+        results.scrollTop = 0;
         const articles = filterArticles(data, selection, query, sort);
         const pages = Math.max(1, Math.ceil(articles.length / 25));
         page = Math.min(page, pages - 1);
-        results.append(
-          node(
-            "p",
-            "subscriptions-count",
-            tr(countId("subs-count", articles.length), {
-              count: articles.length,
-            }),
-          ),
+        const countLabel = node(
+          "p",
+          "subscriptions-count",
+          tr(countId("subs-count", articles.length), {
+            count: articles.length,
+          }),
         );
+        const pager = node("div", "subscriptions-pagination");
+        const previous = button(
+          tr("subs-previous"),
+          () => {
+            page--;
+            renderResults();
+          },
+          "subscriptions-page-btn",
+        );
+        previous.disabled = page === 0;
+        const next = button(
+          tr("subs-next"),
+          () => {
+            page++;
+            renderResults();
+          },
+          "subscriptions-page-btn",
+        );
+        next.disabled = page >= pages - 1;
+        const buttons = node("div", "pagination-buttons");
+        buttons.append(previous, next);
+        pager.append(
+          node(
+            "span",
+            "subscriptions-page-label",
+            tr("subs-page", { page: page + 1, pages }),
+          ),
+          buttons,
+        );
+        pagerBar.append(countLabel, pager);
         if (!articles.length)
           results.append(
             node(
@@ -323,23 +360,6 @@
           table.append(body);
           results.append(table);
         }
-        const pager = node("div", "subscriptions-pagination");
-        const previous = button(tr("subs-previous"), () => {
-          page--;
-          renderResults();
-        });
-        previous.disabled = page === 0;
-        const next = button(tr("subs-next"), () => {
-          page++;
-          renderResults();
-        });
-        next.disabled = page >= pages - 1;
-        pager.append(
-          previous,
-          node("span", "", tr("subs-page", { page: page + 1, pages })),
-          next,
-        );
-        results.append(pager);
       };
       search.addEventListener("input", () => {
         query = search.value;
@@ -351,8 +371,8 @@
         page = 0;
         renderResults();
       });
-      controls.append(search, select);
-      literature.append(controls, results);
+      litBar.append(search, select);
+      literature.append(litBar, pagerBar, results);
       host.append(literature);
       renderResults();
     }
