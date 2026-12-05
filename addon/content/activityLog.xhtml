@@ -177,6 +177,41 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             >Ready when you are</html:span
           ></html:div
         ><html:div
+          id="overview-summary"
+          class="overview-total"
+          hidden="hidden"
+          ><html:div class="overview-heading"
+            ><html:span class="section-kicker" data-l10n-id="hero-kicker"
+              >RESEARCH ACTIVITY</html:span
+            ><html:span class="subtle" id="period-caption"
+              >This month</html:span
+            ></html:div
+          ><html:div class="overview-ratio"
+            ><html:strong id="total-activities">—</html:strong
+            ><html:span
+              class="overview-ratio-label"
+              data-l10n-id="hero-metric-label"
+              >RECORDED ACTIVITIES</html:span
+            ></html:div
+          ><html:div class="overview-secondary"
+            ><html:span data-l10n-id="hero-across-prefix"
+              >Across</html:span
+            >
+            <html:strong id="total-articles">—</html:strong>
+            <html:span data-l10n-id="hero-across-suffix"
+              >distinct articles</html:span
+            ><html:span id="range-caption" class="range-caption"
+              >—</html:span
+            ></html:div
+          ><html:div
+            id="category-meter"
+            class="category-meter"
+            aria-label="Activity distribution"
+            data-l10n-aria-label="category-meter-aria"
+          ></html:div
+          ><html:div id="category-cards" class="category-cards"></html:div
+        ></html:div
+        ><html:div
           id="milestone-summary"
           class="milestone-total"
           hidden="hidden"
@@ -443,227 +478,190 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         data-l10n-aria-label="nav-overview"
       >
         <html:div class="overview-grid">
-          <html:div class="insights-column">
-            <html:section class="card summary-card"
-              ><html:div class="mini-stats"
-                ><html:div
-                  ><html:strong id="stat-week">—</html:strong
-                  ><html:span data-l10n-id="stat-7-days"
-                    >7 days</html:span
-                  ></html:div
-                ><html:div
-                  ><html:strong id="stat-month">—</html:strong
-                  ><html:span data-l10n-id="stat-30-days"
-                    >30 days</html:span
-                  ></html:div
-                ><html:div
-                  title="Activities per active day in the selected period"
-                  data-l10n-title="stat-daily-average-title"
-                  ><html:strong id="stat-average">—</html:strong
-                  ><html:span data-l10n-id="stat-daily-average"
-                    >Daily avg.</html:span
-                  ></html:div
-                ><html:div
-                  ><html:strong id="stat-days">—</html:strong
-                  ><html:span data-l10n-id="stat-active-days"
-                    >Active days</html:span
-                  ></html:div
-                ></html:div
-              ><html:div class="card-heading"
-                ><html:h2 data-l10n-id="overview-top-articles"
-                  >Most active articles</html:h2
-                ><html:span class="subtle" data-l10n-id="overview-this-period"
-                  >This period</html:span
-                ></html:div
-              ><html:div id="top-articles" class="top-list"></html:div
-              ><html:div class="summary-footer"
-                ><html:span
-                  ><html:span data-l10n-id="overview-first-activity"
-                    >First activity</html:span
-                  >
-                  <html:strong id="first-activity">—</html:strong></html:span
-                ><html:span id="all-active-days"
-                  >— active days</html:span
-                ></html:div
-              ></html:section
-            >
-            <html:section class="card heatmap-card"
-              ><html:div class="card-heading"
-                ><html:h2 data-l10n-id="heatmap-title">Activity map</html:h2
-                ><html:span class="tiny-label" data-l10n-id="heatmap-weeks"
-                  >26 WEEKS</html:span
-                ></html:div
-              ><html:p
-                class="card-description"
-                data-l10n-id="heatmap-description"
-                >Small steps, a growing body of work.</html:p
+          <html:section class="card summary-card"
+            ><html:div class="mini-stats"
               ><html:div
-                id="activity-grid"
-                class="heatmap"
-                aria-label="Daily activity over the past 26 weeks"
-                data-l10n-aria-label="heatmap-aria"
+                ><html:strong id="stat-week">—</html:strong
+                ><html:span data-l10n-id="stat-7-days"
+                  >7 days</html:span
+                ></html:div
+              ><html:div
+                ><html:strong id="stat-month">—</html:strong
+                ><html:span data-l10n-id="stat-30-days"
+                  >30 days</html:span
+                ></html:div
+              ><html:div
+                title="Activities per active day in the selected period"
+                data-l10n-title="stat-daily-average-title"
+                ><html:strong id="stat-average">—</html:strong
+                ><html:span data-l10n-id="stat-daily-average"
+                  >Daily avg.</html:span
+                ></html:div
+              ><html:div
+                ><html:strong id="stat-days">—</html:strong
+                ><html:span data-l10n-id="stat-active-days"
+                  >Active days</html:span
+                ></html:div
               ></html:div
-              ><html:div class="heatmap-footer"
-                ><html:span data-l10n-id="heatmap-footer"
-                  >Local time · click a day to explore</html:span
-                ><html:div class="heatmap-legend"
-                  ><html:span data-l10n-id="heatmap-less">Less</html:span
-                  ><html:i data-level="0"></html:i
-                  ><html:i data-level="1"></html:i
-                  ><html:i data-level="2"></html:i
-                  ><html:i data-level="3"></html:i
-                  ><html:i data-level="4"></html:i
-                  ><html:span data-l10n-id="heatmap-more"
-                    >More</html:span
-                  ></html:div
-                ></html:div
-              ></html:section
-            >
-            <html:section class="card trend-card"
-              ><html:div class="card-heading"
-                ><html:h2 data-l10n-id="trend-title">Activity trend</html:h2
-                ><html:button
-                  id="expand-trend"
-                  class="text-button"
-                  aria-label="Expand activity trend"
-                  data-l10n-aria-label="trend-expand"
-                  >↗</html:button
-                ></html:div
-              ><html:p
-                class="card-description"
-                id="trend-caption"
-                data-l10n-id="trend-caption-day"
-                >Activities by day</html:p
-              ><html:div id="activity-trend" class="trend-chart"></html:div
-              ><html:div class="trend-footer"
-                ><html:span id="trend-start">—</html:span
-                ><html:span id="trend-end">—</html:span></html:div
-              ></html:section
-            >
-          </html:div>
-          <html:div class="main-column">
-            <html:section class="card hero-card"
-              ><html:div class="hero-heading"
-                ><html:span class="section-kicker" data-l10n-id="hero-kicker"
-                  >RESEARCH ACTIVITY</html:span
-                ><html:span class="subtle" id="period-caption"
-                  >This month</html:span
-                ></html:div
-              ><html:div class="hero-metric"
-                ><html:span
-                  class="metric-label"
-                  data-l10n-id="hero-metric-label"
-                  >RECORDED ACTIVITIES</html:span
-                ><html:strong id="total-activities">—</html:strong
-                ><html:div class="hero-secondary"
-                  ><html:span data-l10n-id="hero-across-prefix"
-                    >Across</html:span
-                  >
-                  <html:strong id="total-articles">—</html:strong>
-                  <html:span data-l10n-id="hero-across-suffix"
-                    >distinct articles</html:span
-                  ></html:div
-                ><html:span id="range-caption" class="range-caption"
-                  >—</html:span
-                ></html:div
-              ><html:div
-                id="category-meter"
-                class="category-meter"
-                aria-label="Activity distribution"
-                data-l10n-aria-label="category-meter-aria"
+            ><html:div class="card-heading"
+              ><html:h2 data-l10n-id="overview-top-articles"
+                >Most active articles</html:h2
+              ><html:span class="subtle" data-l10n-id="overview-this-period"
+                >This period</html:span
               ></html:div
-              ><html:div id="category-cards" class="category-cards"></html:div
-              ></html:section
-            >
-            <html:section class="card daily-card"
-              ><html:div class="card-heading"
-                ><html:div
-                  class="section-tabs"
-                  role="tablist"
-                  aria-label="Activity breakdown"
-                  data-l10n-aria-label="breakdown-tabs-label"
-                  ><html:button
-                    id="tab-daily"
-                    role="tab"
-                    aria-selected="true"
-                    aria-controls="daily-breakdown-panel"
-                    data-breakdown="daily"
-                    class="tab-label selected"
-                    data-l10n-id="tab-daily"
-                    >Daily breakdown</html:button
-                  ><html:button
-                    id="tab-collections"
-                    role="tab"
-                    aria-selected="false"
-                    aria-controls="collection-breakdown-panel"
-                    data-breakdown="collections"
-                    tabindex="-1"
-                    class="tab-label"
-                    data-l10n-id="tab-collections"
-                    >Collections</html:button
-                  ></html:div
-                ><html:button class="text-button" data-go="activity"
-                  ><html:span data-l10n-id="breakdown-view-activity"
-                    >View activity</html:span
-                  ><html:span
-                    data-icon="arrow"
-                  ></html:span></html:button></html:div
-              ><html:div
-                id="daily-breakdown-panel"
-                role="tabpanel"
-                aria-labelledby="tab-daily"
-                ><html:div class="table-scroll"
-                  ><html:table class="data-table"
-                    ><html:thead
-                      ><html:tr
-                        ><html:th data-l10n-id="table-date">Date</html:th
-                        ><html:th data-l10n-id="table-activities"
-                          >Activities</html:th
-                        ><html:th data-l10n-id="table-articles"
-                          >Articles</html:th
-                        ><html:th data-l10n-id="table-annotations"
-                          >Annotations</html:th
-                        ><html:th data-l10n-id="table-notes"
-                          >Notes</html:th
-                        ></html:tr
-                      ></html:thead
-                    ><html:tbody
-                      id="daily-rows"
-                    ></html:tbody></html:table></html:div></html:div
-              ><html:div
-                id="collection-breakdown-panel"
-                role="tabpanel"
-                aria-labelledby="tab-collections"
-                hidden="hidden"
-              >
-                <html:div
-                  id="collection-breadcrumbs"
-                  class="collection-breadcrumbs"
-                  aria-label="Collection hierarchy"
-                  data-l10n-aria-label="collections-breadcrumbs-label"
-                ></html:div>
-                <html:div
-                  id="collection-chart"
-                  class="collection-chart"
-                ></html:div>
-                <html:button
-                  id="collection-show-all"
-                  class="text-button"
-                  hidden="hidden"
-                  >Show all</html:button
+            ><html:div id="top-articles" class="top-list"></html:div
+            ><html:div class="summary-footer"
+              ><html:span
+                ><html:span data-l10n-id="overview-first-activity"
+                  >First activity</html:span
                 >
-                <html:p
-                  class="collection-explanation"
-                  data-l10n-id="collections-explanation"
-                  >Current article membership, including subcollections.
-                  Activities in multiple branches count in each branch. Open a
-                  row for activity; use › to explore subcollections.</html:p
-                > </html:div
-              ><html:div class="card-footer" id="breakdown-caption"
-                >Select a date to revisit its activity.</html:div
-              ></html:section
+                <html:strong id="first-activity">—</html:strong></html:span
+              ><html:span id="all-active-days"
+                >— active days</html:span
+              ></html:div
+            ></html:section
+          >
+          <html:section class="card daily-card"
+            ><html:div class="card-heading"
+              ><html:div
+                class="section-tabs"
+                role="tablist"
+                aria-label="Activity breakdown"
+                data-l10n-aria-label="breakdown-tabs-label"
+                ><html:button
+                  id="tab-daily"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="daily-breakdown-panel"
+                  data-breakdown="daily"
+                  class="tab-label selected"
+                  data-l10n-id="tab-daily"
+                  >Daily breakdown</html:button
+                ><html:button
+                  id="tab-collections"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="collection-breakdown-panel"
+                  data-breakdown="collections"
+                  tabindex="-1"
+                  class="tab-label"
+                  data-l10n-id="tab-collections"
+                  >Collections</html:button
+                ></html:div
+              ><html:button class="text-button" data-go="activity"
+                ><html:span data-l10n-id="breakdown-view-activity"
+                  >View activity</html:span
+                ><html:span
+                  data-icon="arrow"
+                ></html:span></html:button></html:div
+            ><html:div
+              id="daily-breakdown-panel"
+              role="tabpanel"
+              aria-labelledby="tab-daily"
+              ><html:div class="table-scroll"
+                ><html:table class="data-table"
+                  ><html:thead
+                    ><html:tr
+                      ><html:th data-l10n-id="table-date">Date</html:th
+                      ><html:th data-l10n-id="table-activities"
+                        >Activities</html:th
+                      ><html:th data-l10n-id="table-articles"
+                        >Articles</html:th
+                      ><html:th data-l10n-id="table-annotations"
+                        >Annotations</html:th
+                      ><html:th data-l10n-id="table-notes"
+                        >Notes</html:th
+                      ></html:tr
+                    ></html:thead
+                  ><html:tbody
+                    id="daily-rows"
+                  ></html:tbody></html:table></html:div></html:div
+            ><html:div
+              id="collection-breakdown-panel"
+              role="tabpanel"
+              aria-labelledby="tab-collections"
+              hidden="hidden"
             >
-          </html:div>
+              <html:div
+                id="collection-breadcrumbs"
+                class="collection-breadcrumbs"
+                aria-label="Collection hierarchy"
+                data-l10n-aria-label="collections-breadcrumbs-label"
+              ></html:div>
+              <html:div
+                id="collection-chart"
+                class="collection-chart"
+              ></html:div>
+              <html:button
+                id="collection-show-all"
+                class="text-button"
+                hidden="hidden"
+                >Show all</html:button
+              >
+              <html:p
+                class="collection-explanation"
+                data-l10n-id="collections-explanation"
+                >Current article membership, including subcollections.
+                Activities in multiple branches count in each branch. Open a
+                row for activity; use › to explore subcollections.</html:p
+              > </html:div
+            ><html:div class="card-footer" id="breakdown-caption"
+              >Select a date to revisit its activity.</html:div
+            ></html:section
+          >
+          <html:section class="card heatmap-card"
+            ><html:div class="card-heading"
+              ><html:h2 data-l10n-id="heatmap-title">Activity map</html:h2
+              ><html:span class="tiny-label" data-l10n-id="heatmap-weeks"
+                >26 WEEKS</html:span
+              ></html:div
+            ><html:p
+              class="card-description"
+              data-l10n-id="heatmap-description"
+              >Small steps, a growing body of work.</html:p
+            ><html:div
+              id="activity-grid"
+              class="heatmap"
+              aria-label="Daily activity over the past 26 weeks"
+              data-l10n-aria-label="heatmap-aria"
+            ></html:div
+            ><html:div class="heatmap-footer"
+              ><html:span data-l10n-id="heatmap-footer"
+                >Local time · click a day to explore</html:span
+              ><html:div class="heatmap-legend"
+                ><html:span data-l10n-id="heatmap-less">Less</html:span
+                ><html:i data-level="0"></html:i
+                ><html:i data-level="1"></html:i
+                ><html:i data-level="2"></html:i
+                ><html:i data-level="3"></html:i
+                ><html:i data-level="4"></html:i
+                ><html:span data-l10n-id="heatmap-more"
+                  >More</html:span
+                ></html:div
+              ></html:div
+            ></html:section
+          >
+          <html:section class="card trend-card"
+            ><html:div class="card-heading"
+              ><html:h2 data-l10n-id="trend-title">Activity trend</html:h2
+              ><html:button
+                id="expand-trend"
+                class="text-button"
+                aria-label="Expand activity trend"
+                data-l10n-aria-label="trend-expand"
+                >↗</html:button
+              ></html:div
+            ><html:p
+              class="card-description"
+              id="trend-caption"
+              data-l10n-id="trend-caption-day"
+              >Activities by day</html:p
+            ><html:div id="activity-trend" class="trend-chart"></html:div
+            ><html:div class="trend-footer"
+              ><html:span id="trend-start">—</html:span
+              ><html:span id="trend-end">—</html:span></html:div
+            ></html:section
+          >
         </html:div>
       </html:section>
       <html:section

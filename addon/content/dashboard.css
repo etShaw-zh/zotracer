@@ -457,14 +457,55 @@ select {
 .overview-grid {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-areas:
+    "articles breakdown"
+    "map trend";
   gap: 22px;
 }
-.insights-column,
-.main-column {
+.summary-card {
+  grid-area: articles;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+}
+.summary-card .top-list {
+  flex: 1;
+}
+.daily-card {
+  grid-area: breakdown;
+}
+.heatmap-card {
+  grid-area: map;
+}
+.trend-card {
+  grid-area: trend;
+  display: flex;
+  flex-direction: column;
+}
+.trend-card .trend-chart {
+  flex: 1 1 auto;
+  min-height: 140px;
+}
+/* Daily buckets: thin the bars and gaps as their number grows so the card
+   never overflows, however long the selected period is. */
+.trend-card .trend-chart[data-density="compact"] {
+  gap: 2px;
+}
+.trend-card .trend-chart[data-density="compact"] .trend-bar {
   min-width: 0;
+}
+.trend-card .trend-chart[data-density="tight"] {
+  gap: 1px;
+}
+.trend-card .trend-chart[data-density="tight"] .trend-bar {
+  min-width: 0;
+  border-radius: 1px 1px 0 0;
+}
+.trend-card .trend-chart[data-density="dense"] {
+  gap: 0;
+}
+.trend-card .trend-chart[data-density="dense"] .trend-bar {
+  min-width: 0;
+  border-radius: 0;
 }
 .card {
   min-width: 0;
@@ -687,52 +728,10 @@ select {
   font-size: 8px;
   color: var(--tone-99a39b, #99a39b);
 }
-.hero-card {
-  padding: 25px 26px 20px;
-}
-.hero-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .section-kicker {
   font-size: 8px;
   letter-spacing: 1.9px;
   color: var(--tone-88988d, #88988d);
-}
-.hero-metric {
-  text-align: center;
-  padding: 37px 0 33px;
-}
-.metric-label {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 1.7px;
-  color: var(--tone-919c94, #919c94);
-}
-.hero-metric > strong {
-  font-size: 94px;
-  line-height: 1.3;
-  letter-spacing: -5px;
-  font-weight: 650;
-  color: var(--tone-151c18, #151c18);
-  display: block;
-  font-variant-numeric: tabular-nums;
-}
-.hero-secondary {
-  font-size: 14px;
-  color: var(--tone-a0aaa2, #a0aaa2);
-  margin-top: 1px;
-}
-.hero-secondary strong {
-  font-weight: 600;
-  color: #098568;
-}
-.range-caption {
-  display: block;
-  color: var(--tone-a0a99f, #a0a99f);
-  font-size: 10px;
-  margin-top: 17px;
 }
 .category-meter {
   display: flex;
@@ -1232,15 +1231,6 @@ select {
   .card {
     padding: 27px;
   }
-  .hero-metric {
-    padding: 50px 0 43px;
-  }
-  .hero-metric > strong {
-    font-size: 116px;
-  }
-  .hero-card {
-    min-height: 440px;
-  }
   .heatmap {
     grid-template-rows: 18px repeat(7, 11px);
     gap: 4px;
@@ -1248,8 +1238,8 @@ select {
   .heatmap-cell {
     height: 11px;
   }
-  .trend-chart {
-    height: 165px;
+  .trend-card .trend-chart {
+    min-height: 165px;
   }
 }
 @media (max-width: 1250px) {
@@ -1266,27 +1256,11 @@ select {
   .card {
     padding: 19px;
   }
-  .main-column,
-  .insights-column {
-    gap: 18px;
-  }
   .toolbar {
     flex-wrap: wrap;
   }
   .toolbar-actions {
     margin-left: auto;
-  }
-  .category-cards {
-    gap: 7px;
-  }
-  .category-card {
-    padding: 12px 8px;
-  }
-  .category-label {
-    font-size: 8px;
-  }
-  .hero-metric > strong {
-    font-size: 82px;
   }
   .inline-actions {
     flex-wrap: wrap;
@@ -1315,36 +1289,12 @@ select {
     padding: 22px;
   }
   .overview-grid {
-    grid-template-columns: 1fr;
-  }
-  .main-column {
-    display: contents;
-  }
-  .hero-card {
-    order: 0;
-  }
-  .insights-column {
-    order: 1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .trend-card {
-    grid-column: 1/-1;
-  }
-  .daily-card {
-    order: 2;
-  }
-  .hero-metric {
-    padding: 25px 0;
-  }
-  .hero-metric > strong {
-    font-size: 84px;
-  }
-  .hero-card .category-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .category-label {
-    font-size: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "articles"
+      "breakdown"
+      "map"
+      "trend";
   }
   .filter-panel {
     grid-template-columns: 140px 1fr;
@@ -3545,6 +3495,93 @@ select {
   padding-bottom: 2px;
 }
 
+/* Overview keeps its activity statistics in the page header, like milestones. */
+.page-header .overview-total {
+  flex-shrink: 0;
+  width: 280px;
+  text-align: right;
+  align-self: flex-end;
+}
+.overview-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.overview-ratio {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 7px;
+}
+.overview-ratio strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.overview-ratio-label {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: var(--tone-919c94, #919c94);
+}
+.overview-secondary {
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--tone-a0aaa2, #a0aaa2);
+}
+.overview-secondary strong {
+  font-weight: 600;
+  color: #098568;
+}
+.page-header .overview-total .range-caption {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  color: var(--tone-a0a99f, #a0a99f);
+}
+.page-header .overview-total .category-meter {
+  height: 5px;
+  margin: 9px 0 8px;
+}
+.page-header .overview-total .category-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px 12px;
+}
+.page-header .overview-total .category-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.page-header .overview-total .category-card:hover {
+  background: none;
+  border-color: transparent;
+}
+.page-header .overview-total .category-label {
+  font-size: 10px;
+  color: var(--muted);
+}
+.page-header .overview-total .category-value {
+  display: inline;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.page-header .overview-total .category-share {
+  display: none;
+}
+
 .milestone-ratio {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 24px;
@@ -4368,6 +4405,15 @@ select {
     margin-left: 0;
   }
   .page-header .milestone-total .milestone-tier-counts {
+    justify-content: flex-start;
+  }
+  .page-header .overview-total {
+    width: 100%;
+    text-align: left;
+  }
+  .overview-heading,
+  .overview-ratio,
+  .page-header .overview-total .category-cards {
     justify-content: flex-start;
   }
 }

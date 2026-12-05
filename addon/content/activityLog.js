@@ -514,9 +514,12 @@ const ZoTracerActivityLog = {
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
     this.text("page-subtitle", msg("view-" + view + "-subtitle"));
     const headerStatus = this.byId("header-status");
-    if (headerStatus) headerStatus.hidden = view === "milestones";
+    if (headerStatus)
+      headerStatus.hidden = view === "milestones" || view === "overview";
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
+    const overviewSummary = this.byId("overview-summary");
+    if (overviewSummary) overviewSummary.hidden = view !== "overview";
     for (const name of [
       "overview",
       "activity",
@@ -899,7 +902,7 @@ const ZoTracerActivityLog = {
     top.replaceChildren();
     model
       .rankArticles(rows)
-      .slice(0, 3)
+      .slice(0, 6)
       .forEach((r, index) => {
         const label = r.untitled ? msg("article-untitled") : r.title,
           button = this.node("button", "top-article");

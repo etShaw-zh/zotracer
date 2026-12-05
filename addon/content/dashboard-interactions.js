@@ -197,6 +197,15 @@
     parent.replaceChildren();
     const entries = ui.model.trendBuckets(ui.filtered, ui.range, unit),
       max = Math.max(1, ...entries.map((r) => r.total));
+    // Daily buckets can run into the hundreds; the card thins its bars to fit.
+    parent.dataset.density =
+      entries.length > 400
+        ? "dense"
+        : entries.length > 150
+          ? "tight"
+          : entries.length > 62
+            ? "compact"
+            : "normal";
     if (!entries.length) {
       parent.append(make("div", "empty-inline", tr("trend-empty")));
       return entries;
@@ -945,8 +954,7 @@
     }
   };
   ui.renderTrend = function () {
-    const unit =
-      this.range.end - this.range.start > 62 * 86400000 ? "month" : "day";
+    const unit = "day";
     const entries = drawTrend(this.byId("activity-trend"), unit) || [];
     this.text("trend-caption", tr("trend-caption-" + unit));
     this.text("trend-start", entries[0]?.start || "—");
