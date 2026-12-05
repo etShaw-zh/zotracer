@@ -1,48 +1,49 @@
-<div align="center">
-
-<img src="../addon/content/icons/zotracer-mark.svg" width="64" height="64" alt="ZoTracer" />
-
 # ZoTracer
-
-### 你的研究轨迹，一目了然
-
-为 **Zotero 7–10** 打造的本地优先研究历史工具。看见日常研究的节律，重拾曾经的想法，沿着文献、作者与期刊发现自己持续关注的线索。
-
 [![最新版本](https://img.shields.io/github/v/release/etShaw-zh/zotracer?style=flat-square&color=078866)](https://github.com/etShaw-zh/zotracer/releases)
 [![Zotero 7–10](https://img.shields.io/badge/Zotero-7--10-078866?style=flat-square&logo=zotero&logoColor=white)](https://www.zotero.org/)
 [![License](https://img.shields.io/github/license/etShaw-zh/zotracer?style=flat-square&color=555555)](../LICENSE)
-
 **[下载 ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [快速开始](#快速开始) · [English](../README.md)
 
 <br />
 
-<img src="imgs/readme/overview.png" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
-
-<sub>所有截图均由当前界面渲染示例数据，不包含用户的私人研究记录。</sub>
+<img src="imgs/social-preview.jpg" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
 
 </div>
+
+> **[v2.0.3](https://github.com/etShaw-zh/zotracer/releases/tag/v2.0.3)** 优化了面板布局，新增连续活动分组与内嵌筛选，并调整了「高频关注」和「文献订阅」页面。
 
 ## 看见研究如何展开
 
 阅读、批注、笔记和文库整理，都留下值得回顾的足迹。ZoTracer 用日历热力图、活动趋势和分类统计串起这些时刻，让你在一天、一个月，或更长的间隔后，找回研究的线索。
 
-这些是**活动信号**，不代表阅读时长、完成程度或研究效率。
-
 ## 回到一个想法
 
-在**日、周、月、全部时间或自定义区间**之间切换，并通过日期导航翻阅相邻的日、周、月。按个人或群组文库、活动类别、标签和批注颜色筛选记录，再直接回到 Zotero 中的原文献。
+在**日、周、月、全部时间或自定义区间**之间切换，并通过日期导航翻阅相邻的日、周、月。在工具栏切换**全部、个人、协作**三种范围。活动明细页可直接按活动类型和批注颜色筛选；展开**标签**后，可搜索标签，并查看各标签对应的活动数，标签按次数从高到低排列。需要继续阅读时，可以直接回到 Zotero 中的原文献。
 
-<img src="imgs/readme/activity.png" alt="活动时间线，包含日期导航与研究活动筛选" width="1000" />
+同一篇文献的连续操作会合并为一组，只显示一次标题，并在上方汇总活动类型与次数。展开后可以查看每条操作的时间、批注、评论和笔记。切换文献、跨越日期，或相邻操作间隔超过 30 分钟时，会另起一组。
+
+<img src="imgs/readme/activity.png" alt="连续文献活动分组，包含内嵌类型、颜色筛选及标签计数" width="1000" />
 
 将筛选后的历史**导出为 CSV**，或主动**发送到 [Flomo](https://flomoapp.com/)**，把一段研究记录整理成自己的思考。
 
 ## 发现反复关注的主题与人
 
-从**分类目录**查看活动分布，逐层展开，找到一个分支背后的具体记录。按**文献、作者、期刊**查看活跃排行，从另一个角度发现持续关注的议题和熟悉的声音。
+从**分类目录**查看活动分布，逐层展开，找到一个分支背后的具体记录。在**高频关注**页面切换**文献、作者、期刊**三类排行，从另一个角度发现持续关注的议题和熟悉的作者。
 
-<img src="imgs/readme/collections.png" alt="分类目录活动分布，展示研究关注点" width="1000" />
+<img src="imgs/readme/rankings.png" alt="高频关注页面中的作者排行，可切换文献、作者与期刊" width="1000" />
 
-分类统计依据文献**当前所属的分类目录**，不会还原活动发生时文献所在的位置。
+<details>
+<summary>展开分类目录分支</summary>
+
+<img src="imgs/readme/collections.png" alt="展开分支后的分类目录活动分布" width="1000" />
+
+</details>
+
+## 发现新的文献
+
+**文献订阅**以双栏展示已记录的 Zotero RSS 文献：左侧选择订阅来源，右侧搜索、排序并打开文献。
+
+<img src="imgs/readme/subscriptions.png" alt="文献订阅双栏页面，左侧来源列表与右侧可搜索文献" width="1000" />
 
 ## 看见日常积累
 
@@ -50,7 +51,7 @@
 
 <img src="imgs/readme/milestones.png" alt="六枚研究里程碑及其等级进度与圆章" width="1000" />
 
-没有断签清零。里程碑基于本地全部时间的正向工作区活动计算；删除或替换历史后，结果也可能变化。[查看徽章规则与阈值](dashboard.md#tiered-badges)。
+[查看徽章规则与阈值](dashboard.md#tiered-badges)。
 
 ## 留下一张研究快照
 
@@ -70,19 +71,12 @@ ZoTracer 也收录于 [Zotero 插件市场](https://github.com/syt2/zotero-addon
 <details>
 <summary><strong>更多功能与个性化设置</strong></summary>
 
-- **文献订阅：** 回顾已记录的 Zotero RSS 文献，按来源筛选、搜索、排序，并在 Zotero 或浏览器中打开。来源数量统计的是已记录的不同文献，重复事件不会重复计数，相同 DOI 可合并来源信息。此页面不会扫描或补录订阅，不维护独立 RSS 档案，也不运行 AI 分析。
 - **界面外观：** 选择浅色、深色或跟随系统主题；语言可跟随 Zotero，或指定 English / 简体中文。
 - **本地数据工具：** 查看 SQLite 统计、导出数据库备份，或导入并合并记录。偏好设置中也提供更新检查与调试日志开关。
 
 [阅读研究面板说明](dashboard.md)，了解日期导航、筛选、分类统计规则、里程碑与订阅。
 
 </details>
-
-## 研究历史，留在自己手中
-
-**无需账号，无遥测，历史保存在本地。** ZoTracer 将记录存入 **Zotero 数据目录**中的独立 `ZoTracer.sqlite`，与 Zotero 文库数据库分开。可在面板偏好设置中导出、导入备份，用于迁移或合并历史。
-
-网络请求用于 GitHub 更新检查（可关闭）、获取仓库公开 Star 数，以及你主动使用的**发送到 Flomo**。分享卡片在本地生成和导出，不上传到云端。
 
 ## 文档与开发
 
