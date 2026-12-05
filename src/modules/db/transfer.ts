@@ -278,36 +278,32 @@ export async function readStatistics(
 }
 
 async function countTables(db: Connection) {
-  const empty = {
-    activities: 0,
-    items: 0,
-    articles: 0,
-    journals: 0,
-    authors: 0,
-    contents: 0,
+  // Keep SELECT followed by a space: Zotero's command parser treats SELECT\n
+  // as a different command and would discard the result rows.
+  const row = (
+    await db.queryAsync(`SELECT (SELECT count(*) FROM items) items,
+    (SELECT count(*) FROM articles) articles,
+    (SELECT count(*) FROM journals) journals,
+    (SELECT count(*) FROM authors) authors,
+    (SELECT count(*) FROM contents) contents,
+    (SELECT count(*) FROM activities) activities`)
+  )?.[0];
+  if (!row) throw new Error("Database statistics query returned no result");
+  const count = (key: string): number => {
+    const raw = row[key],
+      value = Number(raw);
+    if (raw == null || !Number.isSafeInteger(value) || value < 0)
+      throw new Error("Invalid database statistics count: " + key);
+    return value;
   };
-  try {
-    const row = (
-      await db.queryAsync(`SELECT
-        (SELECT count(*) FROM items) items,
-        (SELECT count(*) FROM articles) articles,
-        (SELECT count(*) FROM journals) journals,
-        (SELECT count(*) FROM authors) authors,
-        (SELECT count(*) FROM contents) contents,
-        (SELECT count(*) FROM activities) activities`)
-    )[0];
-    if (!row) return empty;
-    return {
-      activities: Number(row.activities) || 0,
-      items: Number(row.items) || 0,
-      articles: Number(row.articles) || 0,
-      journals: Number(row.journals) || 0,
-      authors: Number(row.authors) || 0,
-      contents: Number(row.contents) || 0,
-    };
-  } catch {
-    return empty;
-  }
+  return {
+    activities: count("activities"),
+    items: count("items"),
+    articles: count("articles"),
+    journals: count("journals"),
+    authors: count("authors"),
+    contents: count("contents"),
+  };
 }
 
 async function readSchemaVersion(db: Connection): Promise<number> {

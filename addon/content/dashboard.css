@@ -3168,7 +3168,7 @@ select {
 .sidebar-header .brand-tagline {
   grid-column: 1 / -1;
   font-size: 6.5px;
-  letter-spacing: 0.75px;
+  letter-spacing: 0.35px;
   color: var(--muted);
   white-space: nowrap;
 }

@@ -6,7 +6,7 @@
 window-title = ZoTracer · Research dashboard
 
 # Sidebar
-sidebar-tagline = YOUR RESEARCH, IN VIEW
+sidebar-tagline = YOUR RESEARCH JOURNEY, AT A GLANCE
 sidebar-nav-label = Primary navigation
 sidebar-expand = Expand sidebar
 sidebar-collapse = Collapse sidebar

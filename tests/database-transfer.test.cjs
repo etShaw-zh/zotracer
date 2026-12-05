@@ -402,3 +402,39 @@ test("a failing merge rolls back and keeps the current rows", async () => {
   assert.equal(await count(db, "contents"), 2);
   assert.equal(await count(db, "activities"), 1);
 });
+
+test("statistics preserve real counts under Zotero SQL command classification", async () => {
+  const { db, readStatistics } = await setup();
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = async (sql, params) => {
+    const rows = await query(sql, params);
+    const command = sql
+      .match(/^[^a-z]*[^ ]+/i)
+      ?.toString()
+      .toLowerCase();
+    return ["select", "pragma"].includes(command) ? rows : undefined;
+  };
+  const stats = await readStatistics(db);
+  assert.equal(stats.activities, 1);
+  assert.equal(stats.items, 2);
+  assert.equal(stats.contents, 2);
+});
+test("statistics surface query errors rather than substituting zero counts", async () => {
+  const { db, readStatistics } = await setup();
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = (sql, params) =>
+    sql.includes("(SELECT count(*) FROM items)")
+      ? Promise.reject(Error("count query failed"))
+      : query(sql, params);
+  await assert.rejects(readStatistics(db), /count query failed/);
+});
+
+test("statistics do not present missing driver result rows as an empty database", async () => {
+  const { db, readStatistics } = await setup();
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = (sql, params) =>
+    sql.includes("(SELECT count(*) FROM items)")
+      ? Promise.resolve(undefined)
+      : query(sql, params);
+  await assert.rejects(readStatistics(db), /returned no result/);
+});

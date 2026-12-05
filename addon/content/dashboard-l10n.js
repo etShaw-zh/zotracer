@@ -14,7 +14,7 @@
   const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
   const FALLBACK = {
     "window-title": "ZoTracer · Research dashboard",
-    "sidebar-tagline": "YOUR RESEARCH, IN VIEW",
+    "sidebar-tagline": "YOUR RESEARCH JOURNEY, AT A GLANCE",
     "sidebar-nav-label": "Primary navigation",
     "sidebar-expand": "Expand sidebar",
     "sidebar-collapse": "Collapse sidebar",
@@ -503,7 +503,7 @@
   };
   const ZH = {
     "window-title": "ZoTracer · 研究面板",
-    "sidebar-tagline": "你的活动，一目了然",
+    "sidebar-tagline": "你的研究轨迹，一目了然",
     "sidebar-nav-label": "主导航",
     "sidebar-expand": "展开侧栏",
     "sidebar-collapse": "收起侧栏",
