@@ -27,6 +27,8 @@ export type FluentMessageId =
   | 'activity-empty-hint'
   | 'activity-empty-title'
   | 'activity-export-csv'
+  | 'activity-group-details'
+  | 'activity-group-page-range'
   | 'activity-next'
   | 'activity-page-empty'
   | 'activity-page-range'
