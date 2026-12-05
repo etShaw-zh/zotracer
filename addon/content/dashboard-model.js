@@ -741,7 +741,7 @@
     return "month";
   }
   function trendBuckets(rows, range, unit = "day", options = {}) {
-    const { fullPeriod = false, now = new Date() } = options;
+    const { fullPeriod = false, contextDays = 0, now = new Date() } = options;
     if (!rows.length && +dateOf(range.start) === 0) return [];
     const todayEnd = new Date(now);
     todayEnd.setHours(23, 59, 59, 999);
@@ -782,14 +782,17 @@
     }
     const days = daily(rows),
       groups = new Map();
-    const start = new Date(
+    const selectedStart = new Date(
       +dateOf(range.start) === 0 && days.length
         ? +dateOf(days.at(-1).date)
         : +dateOf(range.start),
     );
+    selectedStart.setHours(0, 0, 0, 0);
+    const start = new Date(selectedStart);
+    if (unit === "day" && contextDays > 0)
+      start.setDate(start.getDate() - contextDays);
     const rangeEnd = dateOf(range.end);
     const end = new Date(fullPeriod ? +rangeEnd : Math.min(+rangeEnd, +now));
-    start.setHours(0, 0, 0, 0);
     const lookup = new Map(days.map((day) => [day.date, day]));
     for (
       const date = new Date(start);
@@ -803,12 +806,14 @@
       const key = dayKey(first),
         dayStr = dayKey(date),
         source = lookup.get(dayStr),
-        isFuture = date > todayEnd;
+        isFuture = date > todayEnd,
+        isContext = unit === "day" && contextDays > 0 && date < selectedStart;
       const group = groups.get(key) || {
         date: key,
         start: dayStr,
         end: dayStr,
         future: isFuture,
+        context: isContext,
         total: 0,
         reading: 0,
         annotations: 0,
@@ -817,6 +822,7 @@
       };
       group.end = dayStr;
       if (!isFuture) group.future = false;
+      if (!isContext) group.context = false;
       for (const field of [
         "total",
         "reading",

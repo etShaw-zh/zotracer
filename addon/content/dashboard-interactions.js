@@ -195,7 +195,8 @@
   }
   function drawTrend(parent, unit, options = {}) {
     parent.replaceChildren();
-    const entries = ui.model.trendBuckets(ui.filtered, ui.range, unit, options),
+    const sourceRows = options.contextDays ? ui.nonPeriodFiltered : ui.filtered;
+    const entries = ui.model.trendBuckets(sourceRows, ui.range, unit, options),
       max = Math.max(1, ...entries.map((r) => r.total));
     // Daily buckets can run into the hundreds; the card thins its bars to fit.
     parent.dataset.density =
@@ -210,7 +211,12 @@
       parent.append(make("div", "empty-inline", tr("trend-empty")));
       return entries;
     }
-    for (const bucket of entries) {
+    entries.forEach((bucket, index) => {
+      if (index > 0 && entries[index - 1].context && !bucket.context) {
+        const divider = make("span", "trend-divider");
+        divider.setAttribute("aria-hidden", "true");
+        parent.append(divider);
+      }
       const bar = make("button", "trend-bar");
       if (bucket.total === 0) {
         bar.classList.add("is-empty");
@@ -219,6 +225,7 @@
         bar.style.height = Math.max(6, (bucket.total / max) * 100) + "%";
       }
       if (bucket.future) bar.classList.add("is-future");
+      if (bucket.context) bar.classList.add("is-context");
       bar.setAttribute(
         "aria-label",
         tr("trend-bar-aria", {
@@ -256,7 +263,7 @@
             },
       );
       parent.append(bar);
-    }
+    });
     return entries;
   }
   function expandTrend() {
@@ -279,7 +286,8 @@
       });
       const fullPeriod =
         unit === "day" && (ui.period === "week" || ui.period === "month");
-      const entries = drawTrend(chart, unit, { fullPeriod }) || [];
+      const contextDays = unit === "day" && ui.period === "week" ? 21 : 0;
+      const entries = drawTrend(chart, unit, { fullPeriod, contextDays }) || [];
       axis.replaceChildren(
         make("span", "", entries[0]?.start || "—"),
         make(
@@ -992,8 +1000,12 @@
     );
     const fullPeriod =
       unit === "day" && (this.period === "week" || this.period === "month");
+    const contextDays = unit === "day" && this.period === "week" ? 21 : 0;
     const entries =
-      drawTrend(this.byId("activity-trend"), unit, { fullPeriod }) || [];
+      drawTrend(this.byId("activity-trend"), unit, {
+        fullPeriod,
+        contextDays,
+      }) || [];
     this.text("trend-caption", tr("trend-caption-" + unit));
     this.text("trend-start", entries[0]?.start || "—");
     this.text(

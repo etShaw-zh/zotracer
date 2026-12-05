@@ -5166,6 +5166,27 @@ select {
   cursor: default;
 }
 
+.trend-bar.is-context {
+  opacity: 0.34;
+  transition:
+    opacity 0.14s,
+    filter 0.15s;
+}
+
+.trend-bar.is-context:hover,
+.trend-bar.is-context:focus-visible {
+  opacity: 0.85;
+}
+
+.trend-divider {
+  width: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin: 0 2px;
+  border-left: 1px dashed var(--line);
+  pointer-events: none;
+}
+
 :root[data-theme="dark"] .trend-bar.is-empty {
   background: #2b3b33;
 }
@@ -5173,6 +5194,15 @@ select {
 :root[data-theme="dark"] .trend-bar.is-future {
   background: #1f2b25;
   opacity: 0.5;
+}
+
+:root[data-theme="dark"] .trend-bar.is-context {
+  opacity: 0.36;
+}
+
+:root[data-theme="dark"] .trend-bar.is-context:hover,
+:root[data-theme="dark"] .trend-bar.is-context:focus-visible {
+  opacity: 0.88;
 }
 
 #view-overview .trend-footer {

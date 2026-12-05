@@ -194,4 +194,18 @@ test("hourly trend returns 24 buckets and fullPeriod includes future slots", () 
   assert.equal(fullMonth[4].future, false);
   assert.equal(fullMonth[5].total, 0);
   assert.equal(fullMonth[5].future, true);
+
+  const weekContext = model.trendBuckets(
+    [{ timestamp: "2026-11-20 10:00:00", activityType: "open_file" }, ...rows],
+    { start: new Date(2026, 10, 30), end: new Date(2026, 11, 6, 23, 59) },
+    "day",
+    { fullPeriod: true, contextDays: 21, now },
+  );
+  assert.equal(weekContext.length, 28);
+  assert.equal(weekContext[0].start, "2026-11-09");
+  assert.equal(weekContext[20].context, true);
+  assert.equal(weekContext[21].start, "2026-11-30");
+  assert.equal(weekContext[21].context, false);
+  assert.equal(weekContext[26].total, 3);
+  assert.equal(weekContext[27].future, true);
 });
