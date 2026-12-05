@@ -194,15 +194,11 @@
     "collections-all": "All collections",
     "collections-empty":
       "No collection activity in this period. Try another range or filter.",
-    "collections-show-top": "Show top 8",
-    "collections-show-all": "Show all { $count }",
     "collections-row-aria":
       "{ $path }: { $activities }, { $articles }. View activities",
     "collections-drill-aria": "Explore subcollections of { $path }",
     "collections-drill-title": "Explore subcollections",
     "collections-breadcrumbs-label": "Collection hierarchy",
-    "collections-explanation":
-      "Current article membership, including subcollections. Activities in multiple branches count in each branch. Open a row for activity; use › to explore subcollections.",
     "collection-name-unfiled": "Unfiled",
     "collection-name-other": "Other activity",
     "collection-name-unavailable": "Unavailable collections",
@@ -672,15 +668,11 @@
       "收藏夹合计可能重叠。归属关系在面板刷新时从 Zotero 读取。",
     "collections-all": "全部收藏夹",
     "collections-empty": "本时间段没有收藏夹活动。试试其他范围或筛选条件。",
-    "collections-show-top": "显示前 8 项",
-    "collections-show-all": "显示全部 { $count } 项",
     "collections-row-aria":
       "{ $path }：{ $activities }，{ $articles }。查看活动",
     "collections-drill-aria": "浏览 { $path } 的子收藏夹",
     "collections-drill-title": "浏览子收藏夹",
     "collections-breadcrumbs-label": "收藏夹层级",
-    "collections-explanation":
-      "当前文献归属（含子收藏夹）。跨多个分支的活动会在各分支分别计数。点击行查看活动；点击 › 浏览子收藏夹。",
     "collection-name-unfiled": "未归档",
     "collection-name-other": "其他活动",
     "collection-name-unavailable": "不可用的收藏夹",

@@ -235,10 +235,6 @@ const ZoTracerActivityLog = {
           }
         });
       });
-    this.byId("collection-show-all").addEventListener("click", () => {
-      this.showAllCollections = !this.showAllCollections;
-      this.renderCollections();
-    });
     this.periodAnchor = new Date();
     this.byId("period-previous").addEventListener("click", () =>
       this.shiftSelectedPeriod(-1),
@@ -1109,7 +1105,6 @@ const ZoTracerActivityLog = {
     crumbs.replaceChildren();
     const navigate = (id) => {
       this.collectionParent = id;
-      this.showAllCollections = false;
       this.renderCollections();
     };
     const home = this.node("button", "text-button", msg("collections-all"));
@@ -1126,7 +1121,7 @@ const ZoTracerActivityLog = {
       crumbs.append(button);
     }
     const max = Math.max(1, ...groups.map((g) => g.total));
-    for (const group of this.showAllCollections ? groups : groups.slice(0, 8)) {
+    for (const group of groups) {
       const row = this.node("div", "collection-row"),
         button = this.node("button", "collection-activity"),
         heading = this.node("span", "collection-row-heading"),
@@ -1194,11 +1189,6 @@ const ZoTracerActivityLog = {
     }
     if (!groups.length)
       chart.append(this.node("div", "empty-inline", msg("collections-empty")));
-    const toggle = this.byId("collection-show-all");
-    toggle.hidden = groups.length <= 8;
-    toggle.textContent = this.showAllCollections
-      ? msg("collections-show-top")
-      : msg("collections-show-all", { count: groups.length });
   },
   focusDay(day) {
     this.periodAnchor = this.model.dateOf(day);
