@@ -1,51 +1,41 @@
-<p align="center">
-  <img src="../addon/content/imgs/static_logo.png" width="45%" alt="ZoTracer" />
-</p>
+<div align="center">
 
-<p align="center">
-  <img src="https://img.shields.io/github/license/etShaw-zh/zotracer?color=2E75B6" alt="License" />
-  <img src="https://img.shields.io/badge/Zotero-7--10-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="Zotero 7–10" />
-  <img src="https://img.shields.io/github/stars/etShaw-zh/zotracer" alt="Stars" />
-  <img src="https://img.shields.io/github/issues/etShaw-zh/zotracer" alt="Issues" />
-  <img src="https://img.shields.io/github/issues-pr/etShaw-zh/zotracer" alt="Pull Requests" />
-  <br />
-  <img src="https://img.shields.io/github/downloads/etShaw-zh/zotracer/total?logo=github&color=2E75B6" alt="总下载量" />
-  <img src="https://img.shields.io/github/downloads/etShaw-zh/zotracer/latest/total?color=2E75B6" alt="最新版本下载量" />
-</p>
+<img src="../addon/content/icons/zotracer-mark.svg" width="64" height="64" alt="ZoTracer" />
 
-<p align="center">
-  <a href="../README.md">English</a> | 简体中文
-</p>
+# ZoTracer
 
-## 简介
+[English](../README.md) · **简体中文**
 
-**ZoTracer** 是一款本地优先的 [Zotero](https://www.zotero.org/) 研究活动面板插件（支持 Zotero 7–10）。它会在本机 SQLite 数据库中持续记录你的文献打开、翻页、批注、笔记与文库管理操作，并通过独立研究面板提供活跃热力图、分类目录统计、活跃排行、3D 里程碑徽章、RSS 文献订阅聚合，以及 CSV 和 [Flomo](https://flomoapp.com/) 导出能力。
+### 你的 Zotero 研究轨迹，一目了然
 
-> [!TIP]
->
-> - 关注（Watch）本仓库即可第一时间接收修复与版本更新通知。
-> - 也可以直接通过 [Zotero 插件市场](https://github.com/syt2/zotero-addons) 安装和更新 ZoTracer。
+专为 **Zotero 7–10** 打造的本地优先研究活动面板 —— 提供 26 周活跃热力图、分类目录统计、活跃排行、**6 枚四阶 3D 里程碑徽章**、RSS 文献订阅聚合，以及 CSV / [Flomo](https://flomoapp.com/) 导出。所有记录完全留在本地。
 
-## 界面预览
+[![Zotero 7–10](https://img.shields.io/badge/Zotero-7--10-078866?style=flat-square&logo=zotero&logoColor=white)](https://www.zotero.org/)
+[![最新版本](https://img.shields.io/github/v/release/etShaw-zh/zotracer?style=flat-square&color=078866)](https://github.com/etShaw-zh/zotracer/releases)
+[![下载量](https://img.shields.io/github/downloads/etShaw-zh/zotracer/total?style=flat-square&logo=github&color=2E75B6)](https://github.com/etShaw-zh/zotracer/releases)
+[![License](https://img.shields.io/github/license/etShaw-zh/zotracer?style=flat-square&color=555555)](../LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/etShaw-zh/zotracer?style=social)](https://github.com/etShaw-zh/zotracer/stargazers)
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="imgs/overview-dark.jpg" />
-    <source media="(prefers-color-scheme: light)" srcset="imgs/overview-light.jpg" />
-    <img src="imgs/overview-light.jpg" alt="ZoTracer 研究概览" width="100%" />
-  </picture>
-</p>
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="imgs/overview-dark.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="imgs/overview-light.jpg" />
+  <img src="imgs/overview-light.jpg" alt="ZoTracer 研究概览" width="900" />
+</picture>
+
+<br /><br />
 
 <table>
   <tr>
-    <td>
+    <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="imgs/milestones-dark.jpg" />
         <source media="(prefers-color-scheme: light)" srcset="imgs/milestones-light.jpg" />
         <img src="imgs/milestones-light.jpg" alt="ZoTracer 个人里程碑" />
       </picture>
     </td>
-    <td>
+    <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="imgs/milestone-detail-dark.jpg" />
         <source media="(prefers-color-scheme: light)" srcset="imgs/milestone-detail-light.jpg" />
@@ -53,10 +43,28 @@
       </picture>
     </td>
   </tr>
+  <tr>
+    <td><strong>六枚四阶里程碑徽章</strong><br />基于全部本机正向活动自动计算铜、银、金、钻石四阶品级。</td>
+    <td><strong>交互式 3D 铸造圆章</strong><br />支持拖拽旋转、点击翻转背面铭文、查看各阶达成日期并直达关联活动。</td>
+  </tr>
 </table>
 
+<p>
+  <img src="../addon/content/badges/rhythm.png" alt="研究节律" width="64" />&nbsp;
+  <img src="../addon/content/badges/papers.png" alt="文献足迹" width="64" />&nbsp;
+  <img src="../addon/content/badges/return.png" alt="重回想法" width="64" />&nbsp;
+  <img src="../addon/content/badges/reading.png" alt="细读" width="64" />&nbsp;
+  <img src="../addon/content/badges/ink.png" alt="落笔成思" width="64" />&nbsp;
+  <img src="../addon/content/badges/practice.png" alt="稳定实践" width="64" />
+</p>
+
+**徽章记录你真实的日常研究实践 —— 没有连续打卡焦虑，仅保存在本机。**
+
+<br />
+
 <details>
-  <summary>展开对比浅色与深色主题</summary>
+  <summary>展开并排对比浅色与深色主题</summary>
+  <br />
   <table>
     <tr>
       <td><img src="imgs/overview-light.jpg" alt="研究概览（浅色）" /></td>
@@ -73,47 +81,66 @@
   </table>
 </details>
 
-## 功能特性
+</div>
 
-### 工作区视图
-
-- **研究概览**：26 周活跃热力图（点击任意日期即可下钻查看）、可展开的日/周/月活动趋势图、四类活动占比（_打开与翻页_、_批注_、_笔记_、_文库操作_）、每日明细表，以及支持逐级展开的 **分类目录** 堆叠统计图。
-- **日历翻页与多维筛选**：支持按日、周、月、全部时间或自定义区间浏览，并可按文库范围（全部、个人研究、协作研究及指定群组文库）、活动类型、批注颜色和标签快速筛选。
-- **活动记录**：按时间顺序展示详细交互记录，支持一键回到 Zotero 原文献，并可直接 **导出 CSV** 或 **发送到 Flomo**。
-- **活跃排行**：按 **文献**、**作者**、**期刊** 统计活跃次数与占比，点击即可查看对应的历史活动记录。
-- **个人里程碑**：基于全部本机正向活动自动计算 6 枚四阶徽章（_铜_、_银_、_金_、_钻石_）——_研究节律_、_文献足迹_、_重回想法_、_细读_、_落笔成思_、_稳定实践_，支持点击查看 **3D 可旋转徽章**、各等级达成日期与关联活动。
-
-### 文献发现与导出
-
-- **文献订阅**：聚合 Zotero 中记录的 RSS 订阅文献，支持多选来源筛选、按 DOI 合并重复来源、按标题/作者/期刊/来源搜索排序，并可在浏览器或 Zotero 中打开。
-- **Flomo 与 CSV 导出**：将当前筛选出的批注与笔记一键同步至 [Flomo](https://flomoapp.com/)，或导出为 CSV 文件用于进一步整理分析。
-
-### 个性化与本地数据
-
-- **双语与主题切换**：支持 **浅色**、**深色**、**跟随系统** 主题，以及在面板 **偏好设置** 中切换 **跟随 Zotero**、**English** 或 **简体中文**。
-- **数据库备份与迁移**：在面板 **偏好设置** 中即可查看本机数据库统计信息，并支持将 ZoTracer 数据导出备份或导入合并到另一台设备。
+---
 
 ## 快速开始
 
-1. 前往 [Releases](https://github.com/etShaw-zh/zotracer/releases) 下载最新的 `.xpi` 安装包（或通过 [Zotero 插件市场](https://github.com/syt2/zotero-addons) 安装）。
-2. 在 Zotero 中打开 **工具 → 插件**，点击右上角齿轮图标，选择 **Install Plugin From File…** 安装插件。
-3. 安装完成后，ZoTracer 会在后台自动记录你的文献阅读与整理活动。
-4. 在 Zotero 左侧个人文库分类树中，点击 **最近阅读** 下方的 **阅读历史** 即可打开研究面板。
-5. _（可选）_ 在 Zotero **设置 → ZoTracer** 中配置 Flomo Webhook 地址；在研究面板的 **偏好设置** 中可调整主题、界面语言、自动更新检查与数据库导入导出。
+> [!TIP]
+> ZoTracer 支持 **Zotero 7–10**，也可以直接通过 [Zotero 插件市场](https://github.com/syt2/zotero-addons) 安装和更新。
+
+1. 前往 [Releases](https://github.com/etShaw-zh/zotracer/releases) 下载最新的 `.xpi` 安装包。
+2. 在 Zotero 中打开 **工具 → 插件**，点击右上角齿轮图标，选择 **Install Plugin From File…** 完成安装。
+3. 正常阅读、批注与记笔记即可，ZoTracer 会在后台自动记录活动。
+4. 在 Zotero 左侧个人文库分类树中，点击 **最近阅读** 下方的 **阅读历史** 打开研究面板。
+5. _（可选）_ 在 Zotero **设置 → ZoTracer** 中填写 Flomo Webhook 地址；在面板的 **偏好设置** 中可切换主题、界面语言、自动更新检查以及导入/导出本地数据库。
+
+---
+
+## 功能一览
+
+| 页面           | 核心能力                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **研究概览**   | 7 天 / 30 天 / 日均活动统计、26 周可点击活跃热力图、可展开日/周/月趋势图、四类活动分布（_打开与翻页_、_批注_、_笔记_、_文库操作_）、每日明细表，以及支持逐级展开的 **分类目录** 堆叠图。          |
+| **活动记录**   | 按日 / 周 / 月 / 全部时间 / 自定义区间翻页，支持按文库范围（全部 / 个人研究 / 协作研究及指定群组）、活动类型、批注颜色和标签筛选；一键回到 Zotero 原文献，支持 **导出 CSV** 与 **发送到 Flomo**。 |
+| **活跃排行**   | 按 **文献**、**作者**、**期刊** 统计活跃度与占比，点击即可下钻查看对应活动记录。                                                                                                                  |
+| **个人里程碑** | 6 枚四阶铸造金属圆章，点击打开 3D 可旋转详情弹窗、等级历程轨道与贡献活动列表。                                                                                                                    |
+| **文献订阅**   | 汇总 Zotero RSS 订阅记录，支持多选来源筛选、按 DOI 合并重复来源、关键词检索排序，并可在浏览器或 Zotero 中打开。                                                                                   |
+| **偏好设置**   | **浅色 / 深色 / 跟随系统** 主题、**跟随 Zotero / English / 简体中文** 界面语言、自动检查更新、调试日志、SQLite 数据库统计与 **导出 / 导入** 备份合并。                                            |
+
+---
+
+## 里程碑一览
+
+所有徽章均基于本机记录的非 RSS 正向活动单调递进（不会因断签清零）：
+
+| 徽章         | 统计指标                        |  铜 |  银 |  金 | 钻石 |
+| ------------ | ------------------------------- | --: | --: | --: | ---: |
+| **研究节律** | 活跃天数                        |   7 |  30 | 100 |  365 |
+| **文献足迹** | 交互过的不同文献数              |  10 |  50 | 200 |  800 |
+| **重回想法** | 至少在 3 个不同日期重访的文献数 |   3 |  15 |  50 |  150 |
+| **细读**     | 创建或修改过批注的文献数        |   5 |  25 | 100 |  300 |
+| **落笔成思** | 创建或修改过笔记的日期数        |   3 |  15 |  60 |  180 |
+| **稳定实践** | 至少有 3 个活跃日的自然周数     |   2 |   8 |  26 |   78 |
+
+---
 
 ## 隐私与本地存储
 
-- 所有活动记录均保存在 Zotero 配置目录中的本地数据库 `zotracer.sqlite` 内。
-- ZoTracer 不会采集遥测数据，也不会上传你的文献、批注或笔记；只有当你主动点击 **发送到 Flomo** 时，所选内容才会发送到你配置的 Webhook 地址。
-- 可选的匿名网络请求仅用于检查 GitHub Releases 更新（可在偏好设置中关闭）以及获取仓库公开 Star 数（缓存 6 小时）。
+- **完全本地数据库**：全部活动记录保存在 Zotero 配置目录中的 `zotracer.sqlite`，可通过 **偏好设置** 随时导出备份或导入合并到其他设备。
+- **零遥测上报**：不上传任何文献、批注或笔记；只有当你主动点击 **发送到 Flomo** 时，所选内容才会发送到你配置的 Webhook 地址。
+- **最小化可选网络请求**：仅用于检查 GitHub Releases 更新（可在偏好设置中关闭）以及拉取仓库公开 Star 数（缓存 6 小时）。
 
-## 进阶文档与开发
+---
+
+## 文档与开发
 
 - [研究面板说明](dashboard.md) — 日历翻页规则、里程碑阈值、分类目录统计与订阅逻辑
-- [数据库设计说明](database.md) — 规范化 SQLite 表结构、迁移与本地存储机制
-- [贡献指南](../CONTRIBUTING.md) — 提交规范与本地验证要求
+- [数据库设计说明](database.md) — 规范化 SQLite 表结构、迁移与存储机制
+- [贡献指南](../CONTRIBUTING.md) — 提交规范与验证要求
 
-本地构建与运行测试需要 **Node.js 24 及以上版本**（数据库测试使用内置 `node:sqlite`）：
+本地运行测试与构建需要 **Node.js 24+**（数据库测试使用 `node:sqlite`）：
 
 ```bash
 npm install
@@ -121,15 +148,14 @@ npm test
 npm run build
 ```
 
-## 致谢
+---
 
-- [Zotero](https://www.zotero.org/)：开源文献管理软件
-- [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template)：Zotero 插件开发模板与工具链
-- [zotero-addons](https://github.com/syt2/zotero-addons)：社区 Zotero 插件市场
-- [zotero-plugins](https://github.com/zotero-chinese/zotero-plugins)：Zotero 插件中文社区
+## 致谢与协议
 
-## 许可协议
+基于 [Zotero](https://www.zotero.org/) 与 [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) 构建，感谢 [zotero-addons](https://github.com/syt2/zotero-addons) 与 [zotero-plugins](https://github.com/zotero-chinese/zotero-plugins) 社区的支持。
 
-本项目基于 [AGPL-3.0-or-later](../LICENSE) 开源协议发布，不提供任何形式的担保。
+本项目采用 [AGPL-3.0-or-later](../LICENSE) 开源协议发布，不提供任何形式的担保。如需商业授权或其他许可形式，请联系 <et_shaw@126.com>。
 
-如需商业授权或其他许可形式，请联系 <et_shaw@126.com>。
+<p align="center">
+  <sub>如果 ZoTracer 让你的研究过程更有条理，欢迎在 GitHub 点一个 Star。</sub>
+</p>
