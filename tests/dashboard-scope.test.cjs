@@ -49,3 +49,43 @@ test("tag choices keep selected tags separate and search remaining tags without 
   );
   assert.deepEqual(model.tagChoices(["Beta"], new Set(), "missing"), []);
 });
+
+test("filter tag counts merge repeated tags and count each activity only once", () => {
+  const rows = [
+    {
+      annotationTags: [{ tag: "AI" }, { tag: "AI" }],
+      subjectTags: ["AI"],
+      topicTags: ["AI", "Research"],
+    },
+    { subjectTags: ["AI"] },
+    { topicTags: ["Research"] },
+  ];
+  assert.deepEqual(
+    [...model.tagActivityCounts(rows)],
+    [
+      ["AI", 2],
+      ["Research", 2],
+    ],
+  );
+});
+
+test("filter tags sort by descending activity count with alphabetical ties", () => {
+  const counts = new Map([
+    ["Alpha", 1],
+    ["Beta", 5],
+    ["Gamma", 5],
+  ]);
+  assert.deepEqual(
+    model.tagChoices(["Alpha", "Gamma", "Beta"], new Set(), "", counts),
+    ["Beta", "Gamma", "Alpha"],
+  );
+  assert.deepEqual(
+    model.tagChoices(
+      ["Alpha", "Gamma", "Beta"],
+      new Set(["Beta"]),
+      "a",
+      counts,
+    ),
+    ["Gamma", "Alpha"],
+  );
+});

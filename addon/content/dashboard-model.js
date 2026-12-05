@@ -32,6 +32,60 @@
     if (row.articleId == null && !row.articleKey) return null;
     return `${row.libraryId ?? "legacy"}:${row.articleId ?? row.articleKey}`;
   }
+  function groupActivities(rows, sourceRows = rows) {
+    const visits =
+      sourceRows === rows
+        ? null
+        : new Map(
+            groupActivities(sourceRows).flatMap((group, index) =>
+              group.rows.map((row) => [row.id, index]),
+            ),
+          );
+    const identity = (row) =>
+      articleKey(row) ||
+      (row.noteKey != null || row.noteId != null
+        ? `${row.libraryId ?? "legacy"}:note:${row.noteKey ?? row.noteId}`
+        : null);
+    const groups = [];
+    let previous = null;
+    for (const row of rows) {
+      const key = identity(row);
+      const time = dateOf(row.timestamp).getTime();
+      let group = groups[groups.length - 1];
+      const gap = previous
+        ? Math.abs(time - dateOf(previous.timestamp).getTime())
+        : Infinity;
+      const sameVisit =
+        !visits ||
+        (visits.has(row.id) && visits.get(row.id) === visits.get(previous?.id));
+      if (
+        !group ||
+        !key ||
+        key !== identity(previous) ||
+        !dayKey(row.timestamp) ||
+        dayKey(row.timestamp) !== dayKey(previous.timestamp) ||
+        gap > 30 * 60000 ||
+        !Number.isFinite(gap) ||
+        !sameVisit
+      ) {
+        group = {
+          rows: [],
+          types: [],
+          start: row.timestamp,
+          end: row.timestamp,
+        };
+        groups.push(group);
+      }
+      group.rows.push(row);
+      const type = group.types.find((type) => type.type === row.activityType);
+      if (type) type.count++;
+      else group.types.push({ type: row.activityType, count: 1 });
+      if (time < dateOf(group.start).getTime()) group.start = row.timestamp;
+      if (time > dateOf(group.end).getTime()) group.end = row.timestamp;
+      previous = row;
+    }
+    return groups;
+  }
   function category(row) {
     if (
       row.itemType === "annotation" ||
@@ -337,13 +391,23 @@
           String(a.id).localeCompare(String(b.id)),
       );
   }
-  function tagChoices(tags, selected, query = "") {
+  function tagActivityCounts(rows) {
+    const counts = new Map();
+    for (const row of rows)
+      for (const tag of tagNames(row))
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+    return counts;
+  }
+  function tagChoices(tags, selected, query = "", counts = new Map()) {
     const needle = query.trim().toLocaleLowerCase();
     return [...new Set(tags)]
       .filter(
         (tag) => !selected.has(tag) && tag.toLocaleLowerCase().includes(needle),
       )
-      .sort((a, b) => a.localeCompare(b));
+      .sort(
+        (a, b) =>
+          (counts.get(b) || 0) - (counts.get(a) || 0) || a.localeCompare(b),
+      );
   }
   function scopeActivities(rows, libraries, scope = "all", groupId = null) {
     const types = new Map(
@@ -886,8 +950,10 @@
       .slice(0, limit);
   }
   return {
+    groupActivities,
     scopeActivities,
     tagChoices,
+    tagActivityCounts,
     libraryStats,
     collectionIndex,
     collectionBreakdown,

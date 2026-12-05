@@ -222,9 +222,9 @@ activity-empty-hint = Try a different period or clear your filters.
 activity-page-range = { $from }–{ $to } of { $total }
 activity-page-empty = 0 activities
 activity-page-size-label = Per page
-activity-page-size-aria = Activities per page
+activity-page-size-aria = Groups per page
 activity-page-size-custom = Custom
-activity-page-size-custom-aria = Custom activities per page
+activity-page-size-custom-aria = Custom groups per page
 action-highlight-annotation = Highlighted a passage
 action-underline-annotation = Underlined a passage
 action-image-annotation = Created an image annotation
@@ -476,3 +476,7 @@ share-text-milestones = Milestones unlocked: { $unlocked }/{ $total }.
 share-text-empty = Tracking my Zotero reading and research rhythm with ZoTracer.
 share-text-cta = Get ZoTracer (open-source Zotero plugin): { $url }
 
+
+activity-group-details = Show { $count } operations
+
+activity-group-page-range = { $from }–{ $to } of { $total } groups

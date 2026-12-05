@@ -222,9 +222,9 @@ activity-empty-hint = 换个时间段，或清除筛选条件。
 activity-page-range = 第 { $from }–{ $to } 项，共 { $total } 项
 activity-page-empty = 0 项活动
 activity-page-size-label = 每页显示
-activity-page-size-aria = 每页显示条数
+activity-page-size-aria = 每页显示组数
 activity-page-size-custom = 自定义
-activity-page-size-custom-aria = 自定义每页显示条数
+activity-page-size-custom-aria = 自定义每页显示组数
 action-highlight-annotation = 高亮了一段文字
 action-underline-annotation = 给一段文字加了下划线
 action-image-annotation = 创建了图片批注
@@ -476,3 +476,7 @@ share-text-milestones = 已解锁里程碑徽章：{ $unlocked }/{ $total }。
 share-text-empty = 正在使用 ZoTracer 记录我的 Zotero 阅读与研究轨迹。
 share-text-cta = 开源 Zotero 插件 ZoTracer 下载地址：{ $url }
 
+
+activity-group-details = 查看 { $count } 条操作
+
+activity-group-page-range = 第 { $from }–{ $to } 组，共 { $total } 组

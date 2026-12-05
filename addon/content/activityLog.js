@@ -747,14 +747,10 @@ const ZoTracerActivityLog = {
     this.text("nav-activity-count", this.compact(rows.length));
   },
   renderFilters() {
-    const tags = new Set(
-        this.workspaceRows().flatMap((r) => this.model.tagNames(r)),
-      ),
-      colors = new Set(
-        this.workspaceRows()
-          .map((r) => r.annotationColor)
-          .filter(Boolean),
-      );
+    const rows = this.workspaceRows();
+    this.tagCounts = this.model.tagActivityCounts(rows);
+    const tags = new Set(this.tagCounts.keys()),
+      colors = new Set(rows.map((r) => r.annotationColor).filter(Boolean));
     this.availableTags = tags;
     this.renderTagFilters();
     const palette = this.byId("color-filters");
@@ -781,6 +777,23 @@ const ZoTracerActivityLog = {
       palette.appendChild(button);
     }
   },
+  tagFilterButton(tag, selected = false) {
+    const button = this.node(
+      "button",
+      "filter-chip filter-tag-count" + (selected ? " selected" : ""),
+    );
+    button.type = "button";
+    button.append(
+      this.node("span", "filter-tag-name", tag),
+      this.node(
+        "span",
+        "filter-tag-total",
+        this.number(this.tagCounts?.get(tag) || 0),
+      ),
+    );
+    if (selected) button.append(this.node("span", "", "×"));
+    return button;
+  },
   renderTagFilters() {
     const parent = this.byId("tag-filters"),
       selected = this.byId("selected-tags");
@@ -793,7 +806,7 @@ const ZoTracerActivityLog = {
       this.render();
     };
     for (const tag of [...this.tags].sort()) {
-      const button = this.node("button", "filter-chip selected", tag + " ×");
+      const button = this.tagFilterButton(tag, true);
       button.title = tag;
       button.setAttribute("aria-label", msg("filter-remove-tag", { tag }));
       button.addEventListener("click", () => toggle(tag));
@@ -804,6 +817,7 @@ const ZoTracerActivityLog = {
       this.availableTags || [],
       this.tags,
       this.byId("tag-search").value,
+      this.tagCounts,
     );
     const width = parent.getBoundingClientRect().width || 720;
     const limit = Math.max(2, Math.floor(width / 180) * 2);
@@ -812,7 +826,7 @@ const ZoTracerActivityLog = {
       0,
       this.tagsExpanded ? choices.length : limit,
     )) {
-      const button = this.node("button", "filter-chip", tag);
+      const button = this.tagFilterButton(tag);
       button.title = tag;
       button.setAttribute("aria-pressed", "false");
       button.addEventListener("click", () => toggle(tag));
@@ -1298,6 +1312,134 @@ const ZoTracerActivityLog = {
     customInput.addEventListener("change", () => applyCustom(true, false));
     customInput.addEventListener("blur", () => applyCustom(true, false));
   },
+  activityTime(timestamp) {
+    return (
+      this.date(timestamp) +
+      " · " +
+      this.model.dateOf(timestamp).toLocaleTimeString(appLocale(), {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    );
+  },
+  activityTexts(row, limit = 175) {
+    return [
+      ...new Set(
+        [row.annotationText, row.annotationComment, row.noteText]
+          .map((value) => this.model.excerpt(value, limit))
+          .filter(Boolean),
+      ),
+    ];
+  },
+  renderActivityGroup(group) {
+    const row = group.rows[0],
+      category = this.model.category(row);
+    const entry = this.node("article", "activity-entry");
+    entry.dataset.category = category;
+    const symbol = this.node("span", "activity-symbol");
+    symbol.appendChild(
+      this.icon(
+        category === "annotations"
+          ? "pen"
+          : category === "notes"
+            ? "note"
+            : category === "reading"
+              ? "book"
+              : "layers",
+      ),
+    );
+    const content = this.node("div", "activity-group-content");
+    const actions = this.node("div", "activity-actions");
+    for (const { type, count } of group.types) {
+      const badge = this.node(
+        "span",
+        "activity-action-badge",
+        this.actionLabel({ activityType: type }) +
+          (count > 1 ? " ×" + this.number(count) : ""),
+      );
+      badge.dataset.category = this.model.category({ activityType: type });
+      actions.appendChild(badge);
+    }
+    const title = this.node(
+      "button",
+      "article-link",
+      row.articleTitle ||
+        msg("article-standalone", { type: row.itemType || "activity" }),
+    );
+    title.type = "button";
+    title.disabled = !row.articleId;
+    title.addEventListener("click", () => this.openArticle(row));
+    content.append(actions, title);
+    const previews = [
+      ...new Set(group.rows.flatMap((row) => this.activityTexts(row))),
+    ];
+    for (const text of previews.slice(0, 2))
+      content.appendChild(this.node("p", "operation-excerpt", text));
+    const tags = [
+      ...new Set(group.rows.flatMap((row) => this.model.tagNames(row))),
+    ].slice(0, 5);
+    if (tags.length) {
+      const list = this.node("div", "activity-tags");
+      for (const tag of tags) list.appendChild(this.node("span", "", tag));
+      content.appendChild(list);
+    }
+    const details = this.node("details", "activity-group-details");
+    const summary = this.node(
+      "summary",
+      "",
+      msg("activity-group-details", { count: this.number(group.rows.length) }),
+    );
+    const operations = this.node("div", "activity-group-operations");
+    details.append(summary, operations);
+    let loaded = false;
+    details.addEventListener("toggle", async () => {
+      if (!details.open || loaded) return;
+      loaded = true;
+      operations.replaceChildren(
+        this.node("p", "settings-note", msg("status-loading")),
+      );
+      try {
+        const full = await this.fullRows(group.rows);
+        const lookup = new Map(full.map((row) => [row.id, row]));
+        operations.replaceChildren();
+        for (const source of group.rows) {
+          const operation = { ...source, ...(lookup.get(source.id) || {}) };
+          const item = this.node("div", "activity-group-operation");
+          item.append(
+            this.node("span", "activity-action", this.actionLabel(operation)),
+            this.node(
+              "time",
+              "activity-time",
+              this.activityTime(operation.timestamp),
+            ),
+          );
+          for (const text of this.activityTexts(operation, Infinity))
+            item.appendChild(this.node("p", "operation-excerpt", text));
+          operations.appendChild(item);
+        }
+      } catch (error) {
+        loaded = false;
+        operations.replaceChildren(
+          this.node("p", "settings-note", String(error?.message || error)),
+        );
+      }
+    });
+    content.appendChild(details);
+    const time = this.node(
+      "time",
+      "activity-time",
+      this.activityTime(group.start) +
+        (group.start !== group.end
+          ? " – " +
+            this.model.dateOf(group.end).toLocaleTimeString(appLocale(), {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : ""),
+    );
+    entry.append(symbol, content, time);
+    return entry;
+  },
   renderActivity() {
     const parent = this.byId("activity-list");
     parent.replaceChildren();
@@ -1305,9 +1447,10 @@ const ZoTracerActivityLog = {
       this.byId("activity-sort").value === "oldest"
         ? [...this.filtered].reverse()
         : this.filtered;
-    const pages = Math.max(1, Math.ceil(ordered.length / this.pageSize));
+    const groups = this.model.groupActivities(ordered, this.activities);
+    const pages = Math.max(1, Math.ceil(groups.length / this.pageSize));
     this.page = Math.min(this.page, pages - 1);
-    const selected = ordered.slice(
+    const selected = groups.slice(
       this.page * this.pageSize,
       (this.page + 1) * this.pageSize,
     );
@@ -1318,57 +1461,8 @@ const ZoTracerActivityLog = {
         articles: countArticles(this.model.rankArticles(ordered).length),
       }),
     );
-    for (const row of selected) {
-      const category = this.model.category(row),
-        entry = this.node("article", "activity-entry");
-      entry.dataset.category = category;
-      const symbol = this.node("span", "activity-symbol");
-      symbol.appendChild(
-        this.icon(
-          category === "annotations"
-            ? "pen"
-            : category === "notes"
-              ? "note"
-              : category === "reading"
-                ? "book"
-                : "layers",
-        ),
-      );
-      const content = this.node("div"),
-        action = this.node("span", "activity-action", this.actionLabel(row)),
-        title = this.node(
-          "button",
-          "article-link",
-          row.articleTitle ||
-            msg("article-standalone", { type: row.itemType || "activity" }),
-        );
-      title.disabled = !row.articleId;
-      title.addEventListener("click", () => this.openArticle(row));
-      content.append(action, title);
-      const text = this.model.excerpt(
-        row.annotationText || row.noteText || row.annotationComment,
-        175,
-      );
-      if (text) content.appendChild(this.node("p", "operation-excerpt", text));
-      const tags = this.model.tagNames(row).slice(0, 5);
-      if (tags.length) {
-        const list = this.node("div", "activity-tags");
-        for (const tag of tags) list.appendChild(this.node("span", "", tag));
-        content.appendChild(list);
-      }
-      const time = this.node(
-        "time",
-        "activity-time",
-        this.date(row.timestamp) +
-          " · " +
-          this.model.dateOf(row.timestamp).toLocaleTimeString(appLocale(), {
-            hour: "numeric",
-            minute: "2-digit",
-          }),
-      );
-      entry.append(symbol, content, time);
-      parent.appendChild(entry);
-    }
+    for (const group of selected)
+      parent.appendChild(this.renderActivityGroup(group));
     if (!ordered.length) {
       const empty = this.node("div", "empty-state");
       empty.append(
@@ -1380,10 +1474,10 @@ const ZoTracerActivityLog = {
     this.text(
       "activity-page-label",
       ordered.length
-        ? msg("activity-page-range", {
+        ? msg("activity-group-page-range", {
             from: this.page * this.pageSize + 1,
-            to: Math.min((this.page + 1) * this.pageSize, ordered.length),
-            total: this.number(ordered.length),
+            to: Math.min((this.page + 1) * this.pageSize, groups.length),
+            total: this.number(groups.length),
           })
         : msg("activity-page-empty"),
     );

@@ -5274,3 +5274,79 @@ select {
   outline: 2px solid var(--green);
   outline-offset: 3px;
 }
+
+/* Consecutive article visits in the activity timeline. */
+.activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.activity-action-badge {
+  font-size: 10px;
+  line-height: 1.5;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.activity-action-badge[data-category="annotations"] {
+  color: #4385ee;
+}
+.activity-action-badge[data-category="notes"] {
+  color: #8874dc;
+}
+.activity-group-details {
+  margin-top: 10px;
+}
+.activity-group-details > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 3px 0;
+}
+.activity-group-details > summary:hover {
+  color: var(--green);
+}
+.activity-group-operations {
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+.activity-group-operation + .activity-group-operation {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.activity-group-operation .operation-excerpt {
+  white-space: pre-wrap;
+}
+@media (max-width: 1100px) {
+  .activity-entry {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .activity-entry > .activity-time {
+    grid-column: 2;
+    padding-top: 0;
+  }
+}
+
+.filter-tag-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.filter-tag-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filter-tag-total {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
