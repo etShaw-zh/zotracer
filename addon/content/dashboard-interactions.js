@@ -962,9 +962,12 @@
       ]);
       const select = () => {
         dismissTooltip();
-        this.byId("filter-type").value = c.id;
+        const filterType = this.byId("filter-type");
+        filterType.value =
+          this.view === "activity" && filterType.value === c.id ? "all" : c.id;
+        this.page = 0;
         this.render();
-        this.switchView("activity");
+        if (this.view !== "activity") this.switchView("activity");
       };
       segment.addEventListener("click", select);
       segment.addEventListener("keydown", (e) => {

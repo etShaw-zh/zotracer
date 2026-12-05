@@ -201,12 +201,12 @@ const ZoTracerActivityLog = {
     l10n?.applyAttributes();
     l10n?.applyMarkup?.();
     globalThis.document.title = msg("window-title");
+    const showSummary = this.view === "overview" || this.view === "activity";
     const headerStatus = this.byId("header-status");
     if (headerStatus)
-      headerStatus.hidden =
-        this.view === "milestones" || this.view === "overview";
+      headerStatus.hidden = this.view === "milestones" || showSummary;
     const overviewSummary = this.byId("overview-summary");
-    if (overviewSummary) overviewSummary.hidden = this.view !== "overview";
+    if (overviewSummary) overviewSummary.hidden = !showSummary;
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = this.view !== "milestones";
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
@@ -521,13 +521,14 @@ const ZoTracerActivityLog = {
     this.byId("dashboard-status").hidden =
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
     this.text("page-subtitle", msg("view-" + view + "-subtitle"));
+    const showSummary = view === "overview" || view === "activity";
     const headerStatus = this.byId("header-status");
     if (headerStatus)
-      headerStatus.hidden = view === "milestones" || view === "overview";
+      headerStatus.hidden = view === "milestones" || showSummary;
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
     const overviewSummary = this.byId("overview-summary");
-    if (overviewSummary) overviewSummary.hidden = view !== "overview";
+    if (overviewSummary) overviewSummary.hidden = !showSummary;
     const rankingControl = this.byId("ranking-control");
     if (rankingControl) rankingControl.hidden = view !== "rankings";
     for (const name of [
@@ -1020,10 +1021,12 @@ const ZoTracerActivityLog = {
         ),
       );
       card.addEventListener("click", () => {
-        this.byId("filter-type").value = c.id;
+        const filterType = this.byId("filter-type");
+        filterType.value =
+          this.view === "activity" && filterType.value === c.id ? "all" : c.id;
         this.page = 0;
         this.render();
-        this.switchView("activity");
+        if (this.view !== "activity") this.switchView("activity");
       });
       cards.appendChild(card);
     }

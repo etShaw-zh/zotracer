@@ -440,3 +440,63 @@ test("Activity details defaults to 5 per page and supports 10, 20, and custom si
   assert.equal(customInput.value, "50");
   assert.ok(renders >= 3);
 });
+
+test("Activity view displays the header summary instead of the updated status", () => {
+  const nodes = new Map();
+  const byId = (id) => {
+    if (!nodes.has(id)) {
+      nodes.set(id, {
+        hidden: false,
+        textContent: "",
+        value: "",
+        scrollTop: 0,
+        classList: { toggle() {} },
+        setAttribute() {},
+        removeAttribute() {},
+      });
+    }
+    return nodes.get(id);
+  };
+  const toolbar = { hidden: false };
+  const workspace = { scrollTop: 0 };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: (sel) =>
+        sel === ".toolbar"
+          ? toolbar
+          : sel === ".workspace"
+            ? workspace
+            : { textContent: "" },
+      querySelectorAll: () => [],
+    },
+    console,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+
+  view.switchView("overview");
+  assert.equal(byId("overview-summary").hidden, false);
+  assert.equal(byId("header-status").hidden, true);
+
+  view.switchView("activity");
+  assert.equal(byId("overview-summary").hidden, false);
+  assert.equal(byId("header-status").hidden, true);
+
+  view.switchView("rankings");
+  assert.equal(byId("overview-summary").hidden, true);
+  assert.equal(byId("header-status").hidden, false);
+
+  view.switchView("milestones");
+  assert.equal(byId("overview-summary").hidden, true);
+  assert.equal(byId("header-status").hidden, true);
+  assert.equal(byId("milestone-summary").hidden, false);
+});
