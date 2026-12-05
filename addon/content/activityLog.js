@@ -110,6 +110,7 @@ const ZoTracerActivityLog = {
       layers: "m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5",
       spark: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z",
       settings: "M4 7h9M15 5v4M17 7h3M4 17h3M9 15v4M11 17h9",
+      more: "M5 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0Zm6 0a1 1 0 1 1 2 0 1 1 0 0 1-2 0Zm6 0a1 1 0 1 1 2 0 1 1 0 0 1-2 0Z",
     };
     const svg = globalThis.document.createElementNS(
       "http://www.w3.org/2000/svg",
@@ -343,10 +344,39 @@ const ZoTracerActivityLog = {
       this.renderActivity();
     });
     this.initPageSizeControl();
-    this.byId("syncToFlomo").addEventListener("click", () =>
-      this.sendToFlomo(),
+    this.byId("activity-more-toggle")?.addEventListener("click", () =>
+      this.toggleActivityMore(),
     );
-    this.byId("export-csv").addEventListener("click", () => this.exportCSV());
+    this.byId("syncToFlomo").addEventListener("click", () => {
+      this.setActivityMoreOpen(false);
+      this.sendToFlomo();
+    });
+    this.byId("export-csv").addEventListener("click", () => {
+      this.setActivityMoreOpen(false);
+      this.exportCSV();
+    });
+    globalThis.document.addEventListener("click", (event) => {
+      const dropdown = this.byId("activity-more-dropdown");
+      const menu = this.byId("activity-more-menu");
+      if (
+        dropdown &&
+        !dropdown.hidden &&
+        menu &&
+        !menu.contains(event.target)
+      ) {
+        this.setActivityMoreOpen(false);
+      }
+    });
+    globalThis.document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const dropdown = this.byId("activity-more-dropdown");
+      if (!dropdown || dropdown.hidden) return;
+      const menu = this.byId("activity-more-menu");
+      const focusedInside =
+        menu && menu.contains(globalThis.document.activeElement);
+      this.setActivityMoreOpen(false);
+      if (focusedInside) this.byId("activity-more-toggle")?.focus();
+    });
     this.byId("open-zotero").addEventListener("click", () =>
       Zotero.getMainWindow()?.focus(),
     );
@@ -554,6 +584,7 @@ const ZoTracerActivityLog = {
       this.isDiscoveryView(view) ||
       this.period !== "custom";
     this.updateFilterPanel();
+    this.setActivityMoreOpen(false);
     this.byId("focus-filter").hidden =
       this.isStaticView(view) ||
       this.isDiscoveryView(view) ||
@@ -658,6 +689,18 @@ const ZoTracerActivityLog = {
   toggleActivityTags() {
     this.activityTagsOpen = !this.activityTagsOpen;
     this.updateFilterPanel();
+  },
+  setActivityMoreOpen(open) {
+    const dropdown = this.byId("activity-more-dropdown");
+    const toggle = this.byId("activity-more-toggle");
+    if (!dropdown || !toggle) return;
+    dropdown.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(Boolean(open)));
+  },
+  toggleActivityMore() {
+    const dropdown = this.byId("activity-more-dropdown");
+    if (!dropdown) return;
+    this.setActivityMoreOpen(dropdown.hidden);
   },
   updateFilterPanel() {
     this.byId("filter-panel").hidden = this.view !== "activity";
@@ -1509,13 +1552,6 @@ const ZoTracerActivityLog = {
     const selected = groups.slice(
       this.page * this.pageSize,
       (this.page + 1) * this.pageSize,
-    );
-    this.text(
-      "activity-summary",
-      msg("activity-summary", {
-        activities: countActivities(ordered.length),
-        articles: countArticles(this.model.rankArticles(ordered).length),
-      }),
     );
     for (const group of selected)
       parent.appendChild(this.renderActivityGroup(group));

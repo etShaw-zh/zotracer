@@ -216,6 +216,7 @@ activity-sort-recent = 最新优先
 activity-sort-oldest = 最早优先
 activity-export-csv = 导出 CSV
 activity-send-flomo = 发送到 Flomo
+activity-more-actions = 更多操作
 activity-previous = 上一页
 activity-next = 下一页
 activity-summary = { $activities } · { $articles }

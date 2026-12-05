@@ -632,44 +632,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           aria-label="Activity details"
           data-l10n-aria-label="activity-title"
           ><html:section class="card activity-card"
-            ><html:div class="card-heading"
-              ><html:div
-                ><html:h2 data-l10n-id="activity-title"
-                  >Activity details</html:h2
-                ><html:p
-                  class="card-description"
-                  id="activity-summary"
-                  data-l10n-id="activity-subtitle"
-                  >Your research, one step at a time.</html:p
-                ></html:div
-              ><html:div class="inline-actions"
-                ><html:select
-                  id="activity-sort"
-                  aria-label="Sort activity"
-                  data-l10n-aria-label="activity-sort-label"
-                  ><html:option
-                    value="recent"
-                    data-l10n-id="activity-sort-recent"
-                    >Newest first</html:option
-                  ><html:option
-                    value="oldest"
-                    data-l10n-id="activity-sort-oldest"
-                    >Oldest first</html:option
-                  ></html:select
-                ><html:button class="button" id="export-csv"
-                  ><html:span data-icon="download"></html:span
-                  ><html:span data-l10n-id="activity-export-csv"
-                    >Export CSV</html:span
-                  ></html:button
-                ><html:button class="button primary" id="syncToFlomo"
-                  ><html:span data-icon="share"></html:span
-                  ><html:span data-l10n-id="activity-send-flomo"
-                    >Send to Flomo</html:span
-                  ></html:button
-                ></html:div
-              ></html:div
-            >
-            <html:section
+            ><html:section
               class="activity-inline-filters"
               id="filter-panel"
               aria-label="Activity filters"
@@ -724,6 +687,51 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                   ><html:span data-l10n-id="filter-tags-label">Tags</html:span
                   ><html:span data-icon="chevron" aria-hidden="true"></html:span
                 ></html:button>
+                <html:div class="activity-more-menu" id="activity-more-menu">
+                  <html:button
+                    id="activity-more-toggle"
+                    type="button"
+                    class="text-button activity-more-toggle"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="activity-more-dropdown"
+                    title="More actions"
+                    data-l10n-title="activity-more-actions"
+                    aria-label="More actions"
+                    data-l10n-aria-label="activity-more-actions"
+                    ><html:span data-icon="more" aria-hidden="true"></html:span
+                    ><html:span data-l10n-id="activity-more-actions"
+                      >More actions</html:span
+                    ></html:button
+                  >
+                  <html:div
+                    id="activity-more-dropdown"
+                    class="activity-more-dropdown"
+                    role="menu"
+                    hidden="hidden"
+                  >
+                    <html:button
+                      type="button"
+                      class="activity-more-item"
+                      id="export-csv"
+                      role="menuitem"
+                      ><html:span data-icon="download"></html:span
+                      ><html:span data-l10n-id="activity-export-csv"
+                        >Export CSV</html:span
+                      ></html:button
+                    >
+                    <html:button
+                      type="button"
+                      class="activity-more-item"
+                      id="syncToFlomo"
+                      role="menuitem"
+                      ><html:span data-icon="share"></html:span
+                      ><html:span data-l10n-id="activity-send-flomo"
+                        >Send to Flomo</html:span
+                      ></html:button
+                    >
+                  </html:div>
+                </html:div>
               </html:div>
               <html:div
                 id="activity-tag-panel"
@@ -778,6 +786,21 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             <html:div class="pagination activity-pagination"
               ><html:span id="activity-page-label"></html:span
               ><html:div class="pagination-controls"
+                ><html:div class="activity-sort-control"
+                  ><html:select
+                    id="activity-sort"
+                    aria-label="Sort activity"
+                    data-l10n-aria-label="activity-sort-label"
+                    ><html:option
+                      value="recent"
+                      data-l10n-id="activity-sort-recent"
+                      >Newest first</html:option
+                    ><html:option
+                      value="oldest"
+                      data-l10n-id="activity-sort-oldest"
+                      >Oldest first</html:option
+                    ></html:select
+                  ></html:div
                 ><html:div class="page-size-control"
                   ><html:label
                     for="activity-page-size"

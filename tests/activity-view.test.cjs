@@ -595,3 +595,87 @@ test("split-scroll workspace wraps view panels and Activity places pagination ab
   view.renderActivity();
   assert.equal(byId("activity-list").scrollTop, 0);
 });
+
+test("Activity removes card header summary, moves sort to pagination, and puts export actions in More menu", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  assert.equal(xhtml.includes('id="activity-summary"'), false);
+  const activityCardStart = xhtml.indexOf('class="card activity-card"');
+  const nextSectionStart = xhtml.indexOf('id="view-rankings"');
+  const activityMarkup = xhtml.slice(activityCardStart, nextSectionStart);
+  assert.equal(activityMarkup.includes('class="card-heading"'), false);
+
+  const tagsToggleIndex = activityMarkup.indexOf('id="activity-tags-toggle"');
+  const moreMenuIndex = activityMarkup.indexOf('id="activity-more-menu"');
+  const exportCsvIndex = activityMarkup.indexOf('id="export-csv"');
+  const flomoIndex = activityMarkup.indexOf('id="syncToFlomo"');
+  const filterPrimaryEnd = activityMarkup.indexOf('id="activity-tag-panel"');
+  assert.ok(tagsToggleIndex > 0 && moreMenuIndex > tagsToggleIndex);
+  assert.ok(exportCsvIndex > moreMenuIndex && flomoIndex > exportCsvIndex);
+  assert.ok(flomoIndex < filterPrimaryEnd);
+
+  const paginationControlsIndex = activityMarkup.indexOf(
+    'class="pagination-controls"',
+  );
+  const sortIndex = activityMarkup.indexOf('id="activity-sort"');
+  const pageSizeIndex = activityMarkup.indexOf('id="activity-page-size"');
+  assert.ok(
+    paginationControlsIndex > 0 &&
+      sortIndex > paginationControlsIndex &&
+      pageSizeIndex > sortIndex,
+  );
+
+  const nodes = new Map();
+  const byId = (id) => {
+    if (!nodes.has(id)) {
+      nodes.set(id, {
+        hidden: id === "activity-more-dropdown",
+        attributes: {},
+        classList: { toggle() {} },
+        setAttribute(k, v) {
+          this.attributes[k] = v;
+        },
+        removeAttribute(k) {
+          delete this.attributes[k];
+        },
+      });
+    }
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: () => ({ hidden: false, scrollTop: 0 }),
+      querySelectorAll: () => [],
+    },
+    console,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+
+  view.toggleActivityMore();
+  assert.equal(byId("activity-more-dropdown").hidden, false);
+  assert.equal(
+    byId("activity-more-toggle").attributes["aria-expanded"],
+    "true",
+  );
+
+  view.toggleActivityMore();
+  assert.equal(byId("activity-more-dropdown").hidden, true);
+  assert.equal(
+    byId("activity-more-toggle").attributes["aria-expanded"],
+    "false",
+  );
+
+  view.setActivityMoreOpen(true);
+  assert.equal(byId("activity-more-dropdown").hidden, false);
+  view.switchView("overview");
+  assert.equal(byId("activity-more-dropdown").hidden, true);
+});

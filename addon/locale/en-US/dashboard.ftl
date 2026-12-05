@@ -216,6 +216,7 @@ activity-sort-recent = Newest first
 activity-sort-oldest = Oldest first
 activity-export-csv = Export CSV
 activity-send-flomo = Send to Flomo
+activity-more-actions = More actions
 activity-previous = Previous
 activity-next = Next
 activity-summary = { $activities } · { $articles }
