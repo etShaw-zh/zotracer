@@ -26,6 +26,38 @@
 > - Watch this repository to follow fixes and releases.
 > - You can also install ZoTracer through the [Zotero Add-ons](https://github.com/syt2/zotero-addons) market.
 
+## Screenshots
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/imgs/overview-dark.jpg" />
+    <source media="(prefers-color-scheme: light)" srcset="doc/imgs/overview-light.jpg" />
+    <img src="doc/imgs/overview-light.jpg" alt="ZoTracer Overview dashboard" width="100%" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/imgs/milestones-dark.jpg" />
+    <source media="(prefers-color-scheme: light)" srcset="doc/imgs/milestones-light.jpg" />
+    <img src="doc/imgs/milestones-light.jpg" alt="ZoTracer Milestones view" width="100%" />
+  </picture>
+</p>
+
+<details>
+  <summary>View both Light and Dark themes</summary>
+  <table>
+    <tr>
+      <td><img src="doc/imgs/overview-light.jpg" alt="Overview (Light)" /></td>
+      <td><img src="doc/imgs/overview-dark.jpg" alt="Overview (Dark)" /></td>
+    </tr>
+    <tr>
+      <td><img src="doc/imgs/milestones-light.jpg" alt="Milestones (Light)" /></td>
+      <td><img src="doc/imgs/milestones-dark.jpg" alt="Milestones (Dark)" /></td>
+    </tr>
+  </table>
+</details>
+
 ## Features
 
 ### Workspace Views

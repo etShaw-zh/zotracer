@@ -26,6 +26,38 @@
 > - 关注（Watch）本仓库即可第一时间接收修复与版本更新通知。
 > - 也可以直接通过 [Zotero 插件市场](https://github.com/syt2/zotero-addons) 安装和更新 ZoTracer。
 
+## 界面预览
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="imgs/overview-dark.jpg" />
+    <source media="(prefers-color-scheme: light)" srcset="imgs/overview-light.jpg" />
+    <img src="imgs/overview-light.jpg" alt="ZoTracer 研究概览" width="100%" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="imgs/milestones-dark.jpg" />
+    <source media="(prefers-color-scheme: light)" srcset="imgs/milestones-light.jpg" />
+    <img src="imgs/milestones-light.jpg" alt="ZoTracer 个人里程碑" width="100%" />
+  </picture>
+</p>
+
+<details>
+  <summary>展开对比浅色与深色主题</summary>
+  <table>
+    <tr>
+      <td><img src="imgs/overview-light.jpg" alt="研究概览（浅色）" /></td>
+      <td><img src="imgs/overview-dark.jpg" alt="研究概览（深色）" /></td>
+    </tr>
+    <tr>
+      <td><img src="imgs/milestones-light.jpg" alt="个人里程碑（浅色）" /></td>
+      <td><img src="imgs/milestones-dark.jpg" alt="个人里程碑（深色）" /></td>
+    </tr>
+  </table>
+</details>
+
 ## 功能特性
 
 ### 工作区视图
