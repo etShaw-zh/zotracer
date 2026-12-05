@@ -5034,8 +5034,22 @@ select {
   margin-bottom: 14px;
 }
 
-.overview-grid {
+#view-overview:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+#view-overview .overview-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: 1fr auto;
   gap: 16px;
+}
+
+#view-overview .summary-card {
+  min-height: 0;
 }
 
 #view-overview .card {
@@ -5282,6 +5296,9 @@ select {
 }
 
 @media (max-width: 1050px) {
+  #view-overview .overview-grid {
+    grid-template-rows: none;
+  }
   #view-overview #daily-breakdown-panel,
   #view-overview #collection-breakdown-panel {
     flex: 0 1 auto;
