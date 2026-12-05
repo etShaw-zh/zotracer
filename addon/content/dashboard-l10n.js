@@ -193,8 +193,7 @@
     "table-notes": "Notes",
     "daily-empty": "No activity in this period. Try another range.",
     "breakdown-caption-daily": "Select a date to revisit its activity.",
-    "breakdown-caption-collections":
-      "Collection totals may overlap. Membership is read from Zotero when this dashboard refreshes.",
+    "breakdown-caption-collections": "Collection totals may overlap.",
     "collections-all": "All collections",
     "collections-empty":
       "No collection activity in this period. Try another range or filter.",
@@ -680,8 +679,7 @@
     "table-notes": "笔记",
     "daily-empty": "本时间段没有活动。试试其他时间范围。",
     "breakdown-caption-daily": "选择日期可回看当天的活动。",
-    "breakdown-caption-collections":
-      "收藏夹合计可能重叠。归属关系在面板刷新时从 Zotero 读取。",
+    "breakdown-caption-collections": "收藏夹合计可能重叠。",
     "collections-all": "全部收藏夹",
     "collections-empty": "本时间段没有收藏夹活动。试试其他范围或筛选条件。",
     "collections-row-aria":
