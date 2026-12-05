@@ -5155,6 +5155,26 @@ select {
   padding-top: 8px;
 }
 
+.trend-bar.is-empty {
+  background: var(--tone-e4e9e4, #e4e9e4);
+  border-radius: 1px;
+}
+
+.trend-bar.is-future {
+  background: var(--tone-eff2ef, #eff2ef);
+  opacity: 0.55;
+  cursor: default;
+}
+
+:root[data-theme="dark"] .trend-bar.is-empty {
+  background: #2b3b33;
+}
+
+:root[data-theme="dark"] .trend-bar.is-future {
+  background: #1f2b25;
+  opacity: 0.5;
+}
+
 #view-overview .trend-footer {
   margin-top: 10px;
 }

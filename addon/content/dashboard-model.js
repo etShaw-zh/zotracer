@@ -722,8 +722,64 @@
       })
       .map((entry) => entry.row);
   }
-  function trendBuckets(rows, range, unit = "day") {
+  function recommendedTrendUnit(period, range, rows = [], now = new Date()) {
+    if (period === "today") return "hour";
+    if (period === "week" || period === "month") return "day";
+    const days = daily(rows);
+    const startRaw = dateOf(range?.start);
+    if (+startRaw === 0 && !days.length) return "day";
+    const start = new Date(
+      +startRaw === 0 ? +dateOf(days.at(-1).date) : +startRaw,
+    );
+    const end = new Date(Math.min(+dateOf(range?.end), +now));
+    start.setHours(0, 0, 0, 0);
+    end.setHours(0, 0, 0, 0);
+    const spanDays = Math.max(1, Math.round((end - start) / 86400000) + 1);
+    if (spanDays <= 1) return "hour";
+    if (spanDays <= 62) return "day";
+    if (spanDays <= 210) return "week";
+    return "month";
+  }
+  function trendBuckets(rows, range, unit = "day", options = {}) {
+    const { fullPeriod = false, now = new Date() } = options;
     if (!rows.length && +dateOf(range.start) === 0) return [];
+    const todayEnd = new Date(now);
+    todayEnd.setHours(23, 59, 59, 999);
+    if (unit === "hour") {
+      const startDate = new Date(
+        +dateOf(range.start) === 0 && rows.length
+          ? +dateOf(rows[0].timestamp)
+          : +dateOf(range.start),
+      );
+      if (!Number.isFinite(startDate.getTime())) return [];
+      const day = dayKey(startDate),
+        isToday = day === dayKey(now),
+        isFutureDay = startDate > todayEnd,
+        currentHour = now.getHours(),
+        pad = (n) => String(n).padStart(2, "0");
+      const buckets = Array.from({ length: 24 }, (_, hour) => ({
+        date: `${day} ${pad(hour)}:00`,
+        start: `${pad(hour)}:00`,
+        end: `${pad(hour)}:59`,
+        axisLabel: `${pad(hour)}:00`,
+        focusStart: day,
+        focusEnd: day,
+        future: isFutureDay || (isToday && hour > currentHour),
+        total: 0,
+        reading: 0,
+        annotations: 0,
+        notes: 0,
+        library: 0,
+      }));
+      for (const row of rows) {
+        const d = dateOf(row.timestamp);
+        if (!Number.isFinite(d.getTime()) || dayKey(d) !== day) continue;
+        const bucket = buckets[d.getHours()];
+        bucket.total++;
+        bucket[category(row)]++;
+      }
+      return buckets;
+    }
     const days = daily(rows),
       groups = new Map();
     const start = new Date(
@@ -731,7 +787,8 @@
         ? +dateOf(days.at(-1).date)
         : +dateOf(range.start),
     );
-    const end = new Date(Math.min(+dateOf(range.end), Date.now()));
+    const rangeEnd = dateOf(range.end);
+    const end = new Date(fullPeriod ? +rangeEnd : Math.min(+rangeEnd, +now));
     start.setHours(0, 0, 0, 0);
     const lookup = new Map(days.map((day) => [day.date, day]));
     for (
@@ -744,18 +801,22 @@
       if (unit === "week")
         first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
       const key = dayKey(first),
-        source = lookup.get(dayKey(date));
+        dayStr = dayKey(date),
+        source = lookup.get(dayStr),
+        isFuture = date > todayEnd;
       const group = groups.get(key) || {
         date: key,
-        start: dayKey(date),
-        end: dayKey(date),
+        start: dayStr,
+        end: dayStr,
+        future: isFuture,
         total: 0,
         reading: 0,
         annotations: 0,
         notes: 0,
         library: 0,
       };
-      group.end = dayKey(date);
+      group.end = dayStr;
+      if (!isFuture) group.future = false;
       for (const field of [
         "total",
         "reading",
@@ -789,6 +850,7 @@
     shiftPeriod,
     milestoneEvidence,
     sortRows,
+    recommendedTrendUnit,
     trendBuckets,
     categoryDefinitions,
     dateOf,

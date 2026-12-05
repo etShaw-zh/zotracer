@@ -193,9 +193,9 @@
     ui.setPeriod("custom");
     ui.switchView("activity");
   }
-  function drawTrend(parent, unit) {
+  function drawTrend(parent, unit, options = {}) {
     parent.replaceChildren();
-    const entries = ui.model.trendBuckets(ui.filtered, ui.range, unit),
+    const entries = ui.model.trendBuckets(ui.filtered, ui.range, unit, options),
       max = Math.max(1, ...entries.map((r) => r.total));
     // Daily buckets can run into the hundreds; the card thins its bars to fit.
     parent.dataset.density =
@@ -212,7 +212,13 @@
     }
     for (const bucket of entries) {
       const bar = make("button", "trend-bar");
-      bar.style.height = Math.max(2, (bucket.total / max) * 100) + "%";
+      if (bucket.total === 0) {
+        bar.classList.add("is-empty");
+        bar.style.height = "2px";
+      } else {
+        bar.style.height = Math.max(6, (bucket.total / max) * 100) + "%";
+      }
+      if (bucket.future) bar.classList.add("is-future");
       bar.setAttribute(
         "aria-label",
         tr("trend-bar-aria", {
@@ -221,23 +227,33 @@
           count: bucket.total,
         }),
       );
-      for (const c of ui.model.categoryDefinitions) {
-        const segment = make("span");
-        segment.style.backgroundColor = c.color;
-        segment.style.height =
-          (bucket.total ? (bucket[c.id] / bucket.total) * 100 : 0) + "%";
-        bar.append(segment);
+      if (bucket.total > 0) {
+        for (const c of ui.model.categoryDefinitions) {
+          const segment = make("span");
+          segment.style.backgroundColor = c.color;
+          segment.style.height = (bucket[c.id] / bucket.total) * 100 + "%";
+          bar.append(segment);
+        }
       }
+      const heading =
+        unit === "hour"
+          ? `${bucket.focusStart} · ${bucket.start}–${bucket.end}`
+          : bucket.start === bucket.end
+            ? bucket.start
+            : `${bucket.start} — ${bucket.end}`;
       hint(
         bar,
-        bucket.start === bucket.end
-          ? bucket.start
-          : `${bucket.start} — ${bucket.end}`,
+        heading,
         breakdown(bucket),
-        () => {
-          closeModal();
-          focusRange(bucket.start, bucket.end);
-        },
+        bucket.future
+          ? null
+          : () => {
+              closeModal();
+              focusRange(
+                bucket.focusStart || bucket.start,
+                bucket.focusEnd || bucket.end,
+              );
+            },
       );
       parent.append(bar);
     }
@@ -249,18 +265,33 @@
       chart = make("div", "trend-chart expanded-trend"),
       axis = make("div", "trend-footer");
     const buttons = [];
+    const defaultUnit = ui.model.recommendedTrendUnit(
+      ui.period,
+      ui.range,
+      ui.filtered,
+    );
+    const units =
+      defaultUnit === "hour" ? ["hour", "day"] : ["day", "week", "month"];
     function render(unit) {
       buttons.forEach((b) => {
         b.classList.toggle("selected", b.dataset.unit === unit);
         b.setAttribute("aria-pressed", String(b.dataset.unit === unit));
       });
-      const entries = drawTrend(chart, unit) || [];
+      const fullPeriod =
+        unit === "day" && (ui.period === "week" || ui.period === "month");
+      const entries = drawTrend(chart, unit, { fullPeriod }) || [];
       axis.replaceChildren(
         make("span", "", entries[0]?.start || "—"),
-        make("span", "", entries.at(-1)?.end || "—"),
+        make(
+          "span",
+          "",
+          unit === "hour"
+            ? entries.at(-1)?.axisLabel || entries.at(-1)?.end || "—"
+            : entries.at(-1)?.end || "—",
+        ),
       );
     }
-    for (const unit of ["day", "week", "month"]) {
+    for (const unit of units) {
       const button = make("button", "", tr("trend-unit-" + unit));
       button.dataset.unit = unit;
       button.addEventListener("click", () => {
@@ -276,7 +307,7 @@
       axis,
       make("p", "subtle", tr("trend-dialog-note")),
     );
-    render("day");
+    render(defaultUnit);
   }
   function milestoneDetail(m) {
     const { evidence, reached } = ui.model.milestoneEvidence(ui.activities, m),
@@ -954,11 +985,23 @@
     }
   };
   ui.renderTrend = function () {
-    const unit = "day";
-    const entries = drawTrend(this.byId("activity-trend"), unit) || [];
+    const unit = this.model.recommendedTrendUnit(
+      this.period,
+      this.range,
+      this.filtered,
+    );
+    const fullPeriod =
+      unit === "day" && (this.period === "week" || this.period === "month");
+    const entries =
+      drawTrend(this.byId("activity-trend"), unit, { fullPeriod }) || [];
     this.text("trend-caption", tr("trend-caption-" + unit));
     this.text("trend-start", entries[0]?.start || "—");
-    this.text("trend-end", entries.at(-1)?.end || "—");
+    this.text(
+      "trend-end",
+      unit === "hour"
+        ? entries.at(-1)?.axisLabel || entries.at(-1)?.end || "—"
+        : entries.at(-1)?.end || "—",
+    );
   };
   const daily = ui.renderDaily;
   ui.renderDaily = function () {

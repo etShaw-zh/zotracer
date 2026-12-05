@@ -104,3 +104,94 @@ test("last-activity sorting compares mixed SQLite and ISO timestamps chronologic
     rows[1].lastSeen,
   );
 });
+test("recommendedTrendUnit adapts to day, week, month, and multi-month spans", () => {
+  const now = new Date(2026, 11, 5, 18, 0);
+  assert.equal(
+    model.recommendedTrendUnit(
+      "today",
+      { start: new Date(2026, 11, 5), end: new Date(2026, 11, 5, 23, 59) },
+      [],
+      now,
+    ),
+    "hour",
+  );
+  assert.equal(
+    model.recommendedTrendUnit(
+      "week",
+      { start: new Date(2026, 10, 30), end: new Date(2026, 11, 6, 23, 59) },
+      [],
+      now,
+    ),
+    "day",
+  );
+  assert.equal(
+    model.recommendedTrendUnit(
+      "month",
+      { start: new Date(2026, 11, 1), end: new Date(2026, 11, 31, 23, 59) },
+      [],
+      now,
+    ),
+    "day",
+  );
+  assert.equal(
+    model.recommendedTrendUnit(
+      "custom",
+      { start: new Date(2026, 11, 1), end: new Date(2026, 11, 1, 23, 59) },
+      [],
+      now,
+    ),
+    "hour",
+  );
+  assert.equal(
+    model.recommendedTrendUnit(
+      "custom",
+      { start: new Date(2026, 7, 1), end: new Date(2026, 11, 5, 23, 59) },
+      [],
+      now,
+    ),
+    "week",
+  );
+  assert.equal(
+    model.recommendedTrendUnit(
+      "all",
+      { start: new Date(0), end: now },
+      [{ timestamp: "2025-01-08 09:00:00", activityType: "open_file" }],
+      now,
+    ),
+    "month",
+  );
+});
+test("hourly trend returns 24 buckets and fullPeriod includes future slots", () => {
+  const now = new Date(2026, 11, 5, 15, 30);
+  const rows = [
+    { timestamp: "2026-12-05 09:15:00", activityType: "open_file" },
+    { timestamp: "2026-12-05 09:40:00", activityType: "highlight_annotation" },
+    { timestamp: "2026-12-05 14:10:00", activityType: "add_note" },
+  ];
+  const hours = model.trendBuckets(
+    rows,
+    { start: new Date(2026, 11, 5), end: new Date(2026, 11, 5, 23, 59) },
+    "hour",
+    { now },
+  );
+  assert.equal(hours.length, 24);
+  assert.equal(hours[0].start, "00:00");
+  assert.equal(hours[9].total, 2);
+  assert.equal(hours[9].reading, 1);
+  assert.equal(hours[9].annotations, 1);
+  assert.equal(hours[14].notes, 1);
+  assert.equal(hours[15].future, false);
+  assert.equal(hours[16].future, true);
+
+  const fullMonth = model.trendBuckets(
+    rows,
+    { start: new Date(2026, 11, 1), end: new Date(2026, 11, 31, 23, 59) },
+    "day",
+    { fullPeriod: true, now },
+  );
+  assert.equal(fullMonth.length, 31);
+  assert.equal(fullMonth[4].total, 3);
+  assert.equal(fullMonth[4].future, false);
+  assert.equal(fullMonth[5].total, 0);
+  assert.equal(fullMonth[5].future, true);
+});
