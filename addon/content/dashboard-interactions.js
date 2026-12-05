@@ -754,7 +754,7 @@
   function closeMenu() {
     menu?.remove();
     menu = null;
-    ui.byId("theme-toggle").setAttribute("aria-expanded", "false");
+    ui.byId("theme-toggle")?.setAttribute("aria-expanded", "false");
   }
   function toggleTheme() {
     if (menu) {
@@ -762,6 +762,7 @@
       return;
     }
     const trigger = ui.byId("theme-toggle");
+    if (!trigger) return;
     menu = make("div", "theme-menu");
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-label", tr("theme-menu-label"));
@@ -857,7 +858,7 @@
   const bind = ui.bind;
   ui.bind = function () {
     bind.call(this);
-    this.byId("theme-toggle").addEventListener("click", toggleTheme);
+    this.byId("theme-toggle")?.addEventListener("click", toggleTheme);
     this.byId("github-link").addEventListener("click", () =>
       Zotero.launchURL("https://github.com/etShaw-zh/zotracer"),
     );
@@ -872,7 +873,7 @@
       if (
         menu &&
         !menu.contains(e.target) &&
-        !ui.byId("theme-toggle").contains(e.target)
+        !ui.byId("theme-toggle")?.contains(e.target)
       )
         closeMenu();
     });
@@ -885,7 +886,7 @@
           dismissTooltip();
         } else if (menu) {
           closeMenu();
-          ui.byId("theme-toggle").focus();
+          ui.byId("theme-toggle")?.focus();
         } else closeModal();
       }
     });
