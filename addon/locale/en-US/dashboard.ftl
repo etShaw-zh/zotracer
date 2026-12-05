@@ -20,7 +20,6 @@ nav-milestones = Milestones
 nav-subscriptions = Subscriptions
 nav-open-zotero = Open Zotero
 nav-settings = Settings
-sidebar-local-status = Stored on this device
 sidebar-star = Star
 sidebar-github-unavailable = Open ZoTracer on GitHub. Star count unavailable.
 sidebar-github-stars = Open ZoTracer on GitHub. { $count } stars.

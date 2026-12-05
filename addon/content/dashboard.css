@@ -170,15 +170,6 @@ button {
   margin-top: auto;
   padding-top: 30px;
 }
-.local-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--tone-9aa19b, #9aa19b);
-  font-size: 10px;
-  margin-bottom: 15px;
-}
 .status-dot {
   display: inline-block;
   width: 6px;
@@ -2595,15 +2586,19 @@ select {
   padding: 11px 12px;
   gap: 11px;
 }
+/* Account sits directly under the discovery group, not pinned to the bottom. */
 .account-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   flex: none;
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 0;
+  border-top: 0;
 }
 .account-block .account-caption {
-  margin: 0 0 6px;
-  padding: 0 11px;
+  margin: 0 0 12px;
+  padding: 0 12px;
 }
 .account-block .account-link {
   margin: 0;
@@ -2613,20 +2608,15 @@ select {
 }
 .sidebar-bottom {
   flex: none;
-  margin-top: 17px;
-  padding-top: 0;
-}
-.local-status {
-  font-size: 9px;
-  gap: 6px;
-  white-space: nowrap;
+  margin-top: auto;
+  padding-top: 17px;
 }
 .sidebar-utilities {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 13px;
+  margin-top: 0;
 }
 #theme-toggle {
   display: grid;
@@ -2702,7 +2692,6 @@ select {
 #dashboard-app[data-sidebar="collapsed"] .nav-caption,
 #dashboard-app[data-sidebar="collapsed"] .nav-label,
 #dashboard-app[data-sidebar="collapsed"] .nav-count,
-#dashboard-app[data-sidebar="collapsed"] .local-status,
 #dashboard-app[data-sidebar="collapsed"] .github-label,
 #dashboard-app[data-sidebar="collapsed"] .github-count {
   display: none;
@@ -2724,8 +2713,8 @@ select {
   gap: 8px;
 }
 #dashboard-app[data-sidebar="collapsed"] .account-block {
-  margin-top: auto;
-  padding-top: 14px;
+  margin-top: 15px;
+  padding-top: 0;
 }
 #dashboard-app[data-sidebar="collapsed"] .account-link {
   justify-content: center;
@@ -2736,7 +2725,8 @@ select {
   display: none;
 }
 #dashboard-app[data-sidebar="collapsed"] .sidebar-bottom {
-  margin-top: 15px;
+  margin-top: auto;
+  padding-top: 15px;
 }
 #dashboard-app[data-sidebar="collapsed"] .sidebar-utilities {
   flex-direction: column;
@@ -2806,18 +2796,19 @@ select {
     gap: 4px;
   }
   .account-block {
-    margin-top: auto;
-    padding-top: 10px;
+    margin-top: 12px;
+    padding-top: 0;
   }
   .account-block .account-link {
     padding-top: 6px;
     padding-bottom: 6px;
   }
   .sidebar-bottom {
-    margin-top: 10px;
+    margin-top: auto;
+    padding-top: 10px;
   }
   .sidebar-utilities {
-    margin-top: 9px;
+    margin-top: 0;
   }
 }
 
@@ -2828,9 +2819,6 @@ select {
   overflow: auto;
   scrollbar-width: thin;
   padding-bottom: 10px;
-}
-.sidebar-content .account-block {
-  margin-top: auto;
 }
 .discovery-caption {
   margin-top: 22px;

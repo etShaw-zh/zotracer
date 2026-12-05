@@ -20,7 +20,6 @@ nav-milestones = 里程碑
 nav-subscriptions = 订阅
 nav-open-zotero = 打开 Zotero
 nav-settings = 设置
-sidebar-local-status = 数据保存在本机
 sidebar-star = 星标
 sidebar-github-unavailable = 在 GitHub 上打开 ZoTracer。星标数不可用。
 sidebar-github-stars = 在 GitHub 上打开 ZoTracer。{ $count } 个星标。
