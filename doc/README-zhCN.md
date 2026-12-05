@@ -3,7 +3,7 @@
     <br>
     <div align="center">
         <img src="https://img.shields.io/github/license/etShaw-zh/zotracer?color=2E75B6"  alt="License">
-        <img src="https://img.shields.io/badge/Zotero-7-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="zotero target version" />
+        <img src="https://img.shields.io/badge/Zotero-7--10-green?style=flat-square&logo=zotero&logoColor=CC2936" alt="Zotero 7–10" />
         <img src="https://img.shields.io/github/stars/etShaw-zh/zotracer" alt="Stars" />
         <img src="https://img.shields.io/github/issues/etShaw-zh/zotracer" alt="Issues" />
         <img src="https://img.shields.io/github/issues-pr/etShaw-zh/zotracer" alt="Pull Requests" />
