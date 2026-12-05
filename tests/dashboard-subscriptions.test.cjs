@@ -157,6 +157,40 @@ test("frontend first open loads, revisits cache, refreshes explicitly, and expos
     .listeners.click();
   assert.equal(calls, 2);
 });
+test("the source filter sits beside the sources heading and still filters chips", async () => {
+  const f = frontend(async () => data);
+  await f.ui.renderSubscriptions();
+  const toolbar = f.host
+    .all()
+    .find((n) => n.className === "subscriptions-toolbar");
+  assert.deepEqual(
+    toolbar.children.map((n) => n.tag),
+    ["h3", "input", "button"],
+  );
+  const input = toolbar.children[1];
+  assert.equal(input.attributes["aria-label"], "Find a source");
+  input.value = "nature";
+  input.listeners.input();
+  const chips = f.host.all().filter((n) => n.className === "subscription-chip");
+  assert.equal(chips.length, 2);
+  assert.ok(String(chips[1].textContent).startsWith("Nature"));
+});
+test("the show-all toggle is rendered in its own right-aligned row", async () => {
+  const f = frontend(async () => ({
+    ...data,
+    sources: Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1,
+      name: "Source " + index,
+      articleCount: 1,
+    })),
+  }));
+  await f.ui.renderSubscriptions();
+  const row = f.host.all().find((n) => n.className === "subscriptions-more");
+  assert.ok(row);
+  assert.equal(row.children.length, 1);
+  assert.equal(row.children[0].tag, "button");
+  assert.equal(row.children[0].hidden, false);
+});
 test("frontend renders error retry and ignores completion after unload", async () => {
   let fails = true;
   const f = frontend(async () => {

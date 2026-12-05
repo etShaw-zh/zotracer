@@ -127,8 +127,20 @@
         () => loader.load(true),
       );
       refresh.disabled = loader.state.loading;
+      // Filtering is bound before data arrives, so typed text survives the
+      // re-render that the loader triggers once the sources are known.
+      let renderSources = () => {};
+      const sourceInput = node("input", "subscriptions-search");
+      sourceInput.type = "search";
+      sourceInput.placeholder = tr("subs-find-source");
+      sourceInput.setAttribute("aria-label", tr("subs-find-source"));
+      sourceInput.value = sourceQuery;
+      sourceInput.addEventListener("input", () => {
+        sourceQuery = sourceInput.value;
+        renderSources();
+      });
       const sourcePanel = node("section", "subscriptions-sources");
-      toolbar.append(node("h3", "", tr("subs-sources")), refresh);
+      toolbar.append(node("h3", "", tr("subs-sources")), sourceInput, refresh);
       sourcePanel.append(toolbar);
       host.append(sourcePanel);
       const status = node("div", "subscriptions-status");
@@ -147,22 +159,12 @@
         sourcePanel.append(
           node("p", "subscriptions-warning", data.issues.join(" ")),
         );
-      const sourceInput = node("input", "subscriptions-search");
-      sourceInput.type = "search";
-      sourceInput.placeholder = tr("subs-find-source");
-      sourceInput.setAttribute("aria-label", tr("subs-find-source"));
-      sourceInput.value = sourceQuery;
-      sourceInput.addEventListener("input", () => {
-        sourceQuery = sourceInput.value;
-        renderSources();
-      });
-      sourcePanel.append(sourceInput);
       const cloud = node("div", "subscriptions-cloud");
       const more = button("", () => {
         expanded = !expanded;
         renderSources();
       });
-      const renderSources = () => {
+      renderSources = () => {
         cloud.replaceChildren();
         const all = button(
           tr("subs-all-chip", { count: data.articles.length }),
@@ -208,7 +210,9 @@
           : tr("subs-show-all-sources", { count: candidates.length });
         more.setAttribute("aria-expanded", String(expanded));
       };
-      sourcePanel.append(cloud, more);
+      const moreRow = node("div", "subscriptions-more");
+      moreRow.append(more);
+      sourcePanel.append(cloud, moreRow);
       renderSources();
       const literature = node("section", "subscriptions-literature");
       const controls = node("div", "subscriptions-toolbar");

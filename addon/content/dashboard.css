@@ -2903,13 +2903,23 @@ select {
   padding: 20px;
   margin-bottom: 18px;
 }
-.subscriptions-sources h3 {
-  margin-top: 0;
+.subscriptions-sources .subscriptions-toolbar h3 {
+  margin: 0;
+}
+.subscriptions-sources .subscriptions-toolbar button {
+  margin-left: auto;
+}
+.subscriptions-status[hidden] {
+  display: none;
 }
 .subscriptions-search {
   min-width: 200px;
   max-width: 100%;
   padding: 8px 12px;
+}
+.subscriptions-more {
+  display: flex;
+  justify-content: flex-end;
 }
 .subscriptions-cloud {
   display: flex;
@@ -3009,9 +3019,6 @@ select {
 #subscriptions-view select {
   padding: 8px 12px;
   max-width: 100%;
-}
-.subscriptions-sources h3 {
-  margin-bottom: 14px;
 }
 .subscriptions-table td:nth-child(2) {
   min-width: 110px;
