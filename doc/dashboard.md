@@ -2,7 +2,7 @@
 
 Open the dashboard through **Reading History**, directly beneath **Recently Read** in the personal library’s collection tree. Clicking or pressing Enter/Space opens the existing dashboard window; repeated activation focuses it. The action preserves the current document-source selection and does not accept item drops. It follows the native library’s collapse and Recently Read visibility/filter state. The previous toolbar entry is removed.
 
-The English dashboard summarizes recorded interactions. It does not infer reading duration, completion or research quality. All badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters.
+The dashboard (localized in English and Simplified Chinese) summarizes recorded interactions. It does not infer reading duration, completion or research quality. All badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters.
 
 ## Calendar navigation
 
@@ -33,7 +33,7 @@ Repeated operations on the same date do not multiply day metrics. Articles are d
 
 Deleting an item in Zotero does not erase its earlier positive activity evidence. Purging or replacing the plugin's recorded history can change computed levels; levels are derived rather than permanently stored in a separate achievement table.
 
-Cards display the current tier, metric and remaining amount to the next tier. Progress bars measure advancement within the current tier interval: 62 active days means Silver, 38 more to Gold, and `(62 - 30) / (100 - 30)` progress. Diamond shows the highest tier reached. Details list all four thresholds and reached dates, with a link to their contributing activity records. Return-to-Ideas evidence includes articles that have met the three-date requirement; Steady-Practice evidence includes weeks that have met the three-day requirement.
+Earned badges sort ahead of locked ones by tier, with each badge rendered as a 256×256 transparent PNG medallion framed by a metallic Bronze/Silver/Gold/Diamond ring (falling back to its SVG icon if artwork fails to load). The shared page header displays the unlocked ratio, progress bar, and earned tier counts. Cards show the current tier or locked progress bar and metric; progress bars measure advancement within the current tier interval (for example, 62 active days is Silver, 38 more to Gold, and `(62 - 30) / (100 - 30)` progress). Clicking a badge opens a detail dialog with an interactive 3D coin, metallic tier pill, four-step tier track, all four thresholds and reached dates, and a link to contributing activity records. Return-to-Ideas evidence includes articles that have met the three-date requirement; Steady-Practice evidence includes weeks that have met the three-day requirement.
 
 ## Collection activity chart
 
@@ -53,7 +53,7 @@ The collection-tree entry uses isolated instance hooks verified against installe
 
 ## Workspace and Discovery
 
-The sidebar contains WORKSPACE (Overview, Activity, Rankings, Milestones), DISCOVERY (Subscriptions), and ACCOUNT (Open Zotero). It provides navigation only. In the collapsed rail, the brand icon is the expand hit area; hover or keyboard focus reveals the expand chevron in the same location. The expanded header chevron switches between an expanded sidebar and a compact icon rail; the choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`.
+The sidebar contains WORKSPACE (Overview, Activity, Rankings, Milestones), DISCOVERY (Subscriptions), and ACCOUNT (Settings, Open Zotero) grouped directly below Discovery, with the theme switcher and GitHub star pill at the bottom of the rail. In the collapsed rail, the brand icon is the expand hit area; hover or keyboard focus reveals the expand chevron in the same location. The expanded header chevron switches between an expanded sidebar and a compact icon rail; the choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`. Settings provides appearance (Light/Dark/System), interface language (Follow Zotero / English / 简体中文), automatic update checks, debug logging, and local SQLite database statistics plus export/import.
 
 Overview and Activity share compact All / Personal Study / Collaborative Research icon buttons inside Filters, with accessible names, hover labels and selected-state highlighting. A non-All scope contributes one to the Filters count. Classification uses Zotero's native library type, never its display name. Personal Study covers the personal library; Collaborative Research covers group libraries and offers a specific-group selector, with name search for larger lists. Scope changes preserve date, category, tag and color filters while clearing article, milestone-evidence and collection drilldowns. All excludes known RSS libraries but retains unresolved historical library records so that old activity is not silently lost.
 
