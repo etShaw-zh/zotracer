@@ -1,6 +1,6 @@
 {
   "name": "zotracer",
-  "version": "1.0.6",
+  "version": "2.0.1",
   "description": "Tracks your research activities, creates detailed timelines, and exports notes to platforms like Flomo.",
   "config": {
     "addonName": "ZoTracer",
