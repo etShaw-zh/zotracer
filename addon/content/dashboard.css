@@ -5018,7 +5018,13 @@ select {
    Overview single-screen density & vertical balance
    ========================================================================== */
 .workspace {
+  display: flex;
+  flex-direction: column;
   padding: 22px 28px 14px;
+}
+
+.workspace > * {
+  flex-shrink: 0;
 }
 
 .page-header {
@@ -5210,8 +5216,8 @@ select {
 }
 
 .workspace-footer {
-  margin-top: 14px;
-  padding-top: 10px;
+  margin-top: auto;
+  padding-top: 16px;
 }
 
 @media (max-width: 1080px) {
