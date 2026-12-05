@@ -1,12 +1,13 @@
-/* global module, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
+/* global module, ZoTracerActivityLog, Zotero, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
 // Shareable research card: pure QR encoder, summary builder, Canvas 2D poster
 // renderer, and modal UI for exporting or copying a ZoTracer card.
 (function (root, factory) {
   const api = factory(root);
   root.ZoTracerShare = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else if (root.ZoTracerActivityLog)
-    api.attach(root.ZoTracerActivityLog, root.Zotero, root.window);
+  // The controller is a top-level const in activityLog.js, not a window property.
+  else if (typeof ZoTracerActivityLog !== "undefined")
+    api.attach(ZoTracerActivityLog, Zotero, root.window);
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   const REPO_URL = "https://github.com/etShaw-zh/zotracer";
   const REPO_DISPLAY = "github.com/etShaw-zh/zotracer";

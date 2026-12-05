@@ -194,3 +194,50 @@ test("buildShareText produces localized caption with repository URL", () => {
   const emptyText = share.buildShareText(emptyData, tr);
   assert.ok(emptyText.includes(share.REPO_URL));
 });
+
+for (const readyState of ["loading", "complete"])
+  test(`browser share bootstrap binds the lexical controller when document is ${readyState}`, () => {
+    const fs = require("node:fs"),
+      vm = require("node:vm");
+    const listeners = {};
+    const button = {
+      dataset: {},
+      addEventListener: (name, listener) => {
+        listeners[name] = listener;
+      },
+    };
+    const document = { readyState };
+    const events = {};
+    const context = {
+      window: {
+        document,
+        addEventListener: (name, listener) => {
+          events[name] = listener;
+        },
+      },
+      Zotero: {},
+      TextEncoder,
+      console,
+    };
+    vm.createContext(context);
+    context.button = button;
+    vm.runInContext(
+      "const ZoTracerActivityLog = { byId: () => button };",
+      context,
+    );
+    assert.equal(context.ZoTracerActivityLog, undefined);
+    vm.runInContext(
+      fs.readFileSync("addon/content/dashboard-share.js", "utf8"),
+      context,
+    );
+    if (readyState === "loading") {
+      assert.equal(button.dataset.shareBound, undefined);
+      events.DOMContentLoaded();
+    }
+    assert.equal(button.dataset.shareBound, "1");
+    assert.equal(typeof listeners.click, "function");
+    assert.equal(
+      vm.runInContext("typeof ZoTracerActivityLog.openShareDialog", context),
+      "function",
+    );
+  });
