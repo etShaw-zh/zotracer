@@ -700,3 +700,121 @@ test("group-filter sits inline inside toolbar-actions directly to the left of wo
   );
   assert.ok(groupSelectIndex < scopeIndex);
 });
+
+test("refreshDashboard resets filters, scope, sort, and period in Overview, Activity, and Rankings", async () => {
+  const nodes = new Map();
+  const makeNode = (id) => ({
+    id,
+    value: "",
+    hidden: false,
+    disabled: false,
+    attributes: {},
+    classList: { toggle() {} },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    append(...items) {
+      this.children = [...(this.children || []), ...items];
+    },
+    setAttribute(k, v) {
+      this.attributes[k] = v;
+    },
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode(id));
+    return nodes.get(id);
+  };
+  const periodButtons = [
+    {
+      dataset: { period: "month" },
+      classList: { toggle() {} },
+      setAttribute() {},
+    },
+    {
+      dataset: { period: "custom" },
+      classList: { toggle() {} },
+      setAttribute() {},
+    },
+  ];
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: () => ({ hidden: false, scrollTop: 0 }),
+      querySelectorAll: (sel) => (sel === "[data-period]" ? periodButtons : []),
+    },
+    console,
+    ZoTracerDashboard: {
+      dayKey: (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = (tag, className, text) => ({
+    tag,
+    className,
+    textContent: text,
+    value: "",
+  });
+  view.text = () => {};
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+
+  let loadCalls = 0;
+  view.loadData = async () => {
+    loadCalls++;
+  };
+
+  for (const activeView of ["overview", "activity", "rankings"]) {
+    view.view = activeView;
+    view.tags = new Set(["AI"]);
+    view.tagsExpanded = true;
+    view.activityTagsOpen = true;
+    byId("tag-search").value = "ai";
+    view.colors = new Set(["#ff0"]);
+    byId("filter-type").value = "annotations";
+    view.scope = "collaborative";
+    view.groupId = 9;
+    byId("group-search").value = "lab";
+    view.focusedArticles = new Set(["1:10"]);
+    view.collectionFocus = { id: 3 };
+    view.collectionParent = 2;
+    view.evidenceIDs = new Set([101]);
+    view.page = 3;
+    view.rankSort = { key: "title", direction: "ascending" };
+    view.dailySort = { key: "total", direction: "descending" };
+    byId("activity-sort").value = "oldest";
+    view.period = "custom";
+    view.viewedDays = new Map([["2026-12", "2026-12-01"]]);
+
+    await view.refreshDashboard();
+
+    assert.equal(view.tags.size, 0);
+    assert.equal(view.tagsExpanded, false);
+    assert.equal(view.activityTagsOpen, false);
+    assert.equal(byId("tag-search").value, "");
+    assert.equal(view.colors.size, 0);
+    assert.equal(byId("filter-type").value, "all");
+    assert.equal(view.scope, "all");
+    assert.equal(view.groupId, null);
+    assert.equal(byId("group-search").value, "");
+    assert.equal(view.focusedArticles, null);
+    assert.equal(view.collectionFocus, null);
+    assert.equal(view.collectionParent, null);
+    assert.equal(view.evidenceIDs, null);
+    assert.equal(view.page, 0);
+    assert.equal(view.rankSort, null);
+    assert.equal(view.dailySort, null);
+    assert.equal(byId("activity-sort").value, "recent");
+    assert.equal(view.period, "month");
+    assert.equal(view.viewedDays.size, 0);
+    assert.equal(byId("custom-range").hidden, true);
+  }
+  assert.equal(loadCalls, 3);
+});

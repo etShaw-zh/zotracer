@@ -272,7 +272,9 @@ const ZoTracerActivityLog = {
         this.renderRankings();
       }),
     );
-    this.byId("refresh-btn").addEventListener("click", () => this.loadData());
+    this.byId("refresh-btn").addEventListener("click", () =>
+      this.refreshDashboard(),
+    );
     this.byId("activity-tags-toggle").addEventListener("click", () =>
       this.toggleActivityTags(),
     );
@@ -286,18 +288,7 @@ const ZoTracerActivityLog = {
         this.render();
       });
     this.byId("clear-filters").addEventListener("click", () => {
-      this.tags.clear();
-      this.tagsExpanded = false;
-      this.byId("tag-search").value = "";
-      this.colors.clear();
-      this.byId("filter-type").value = "all";
-      this.scope = "all";
-      this.groupId = null;
-      this.renderScopeControls();
-      this.focusedArticles = null;
-      this.collectionFocus = null;
-      this.evidenceIDs = null;
-      this.page = 0;
+      this.resetFilters();
       this.render();
     });
     this.byId("tag-search").addEventListener("input", () => {
@@ -482,6 +473,61 @@ const ZoTracerActivityLog = {
     this.page = 0;
     this.renderScopeControls();
     this.render();
+  },
+  resetFilters({ resetPeriod = false, collapseTags = false } = {}) {
+    this.tags.clear();
+    this.tagsExpanded = false;
+    if (collapseTags) this.activityTagsOpen = false;
+    const tagSearch = this.byId("tag-search");
+    if (tagSearch) tagSearch.value = "";
+    this.colors.clear();
+    const filterType = this.byId("filter-type");
+    if (filterType) filterType.value = "all";
+    this.scope = "all";
+    this.groupId = null;
+    const groupSearch = this.byId("group-search");
+    if (groupSearch) groupSearch.value = "";
+    this.focusedArticles = null;
+    this.collectionFocus = null;
+    this.collectionParent = null;
+    this.evidenceIDs = null;
+    this.page = 0;
+    this.rankSort = null;
+    this.dailySort = null;
+    const sort = this.byId("activity-sort");
+    if (sort) sort.value = "recent";
+    this.setActivityMoreOpen(false);
+    if (resetPeriod) {
+      const now = new Date();
+      this.period = "month";
+      this.periodAnchor = now;
+      this.viewedDays.clear();
+      const dateFrom = this.byId("date-from");
+      const dateTo = this.byId("date-to");
+      if (dateFrom)
+        dateFrom.value = this.model.dayKey(
+          new Date(now.getFullYear(), now.getMonth(), 1),
+        );
+      if (dateTo) dateTo.value = this.model.dayKey(now);
+      globalThis.document.querySelectorAll("[data-period]").forEach((el) => {
+        const selected = el.dataset.period === "month";
+        el.classList.toggle("selected", selected);
+        el.setAttribute("aria-pressed", String(selected));
+      });
+      const customRange = this.byId("custom-range");
+      if (customRange) customRange.hidden = true;
+      const periodNav = this.byId("period-navigation");
+      if (periodNav)
+        periodNav.hidden = this.isStaticView() || this.isDiscoveryView();
+    }
+    this.renderScopeControls();
+    this.updateFilterPanel();
+  },
+  refreshDashboard() {
+    if (["overview", "activity", "rankings"].includes(this.view)) {
+      this.resetFilters({ resetPeriod: true, collapseTags: true });
+    }
+    return this.loadData();
   },
   activeFilterCount() {
     return (

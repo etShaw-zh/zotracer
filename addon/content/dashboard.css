@@ -5541,8 +5541,20 @@ select {
 .activity-inline-filters #tag-search {
   margin-left: 0;
 }
+.toolbar > .period-control {
+  min-height: 38px;
+}
+
+.toolbar-actions .icon-button {
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+}
+
 #group-filter {
   margin: 0;
+  height: 38px;
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -5552,8 +5564,12 @@ select {
 
 #group-filter input,
 #group-filter select {
-  height: 35px;
-  padding: 0 8px;
+  margin: 0;
+  height: 38px;
+  min-height: 38px;
+  max-height: 38px;
+  box-sizing: border-box;
+  padding: 0 9px;
   border: 1px solid var(--tone-dce3dd, var(--line));
   border-radius: 9px;
   background: var(--surface, var(--tone-ffffff, #fff));
@@ -5644,8 +5660,59 @@ select {
 }
 
 #view-activity .activity-pagination {
-  padding: 10px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
+}
+
+#view-activity .activity-pagination .pagination-controls {
+  gap: 10px;
+}
+
+#view-activity .activity-pagination .pagination-buttons {
+  gap: 6px;
+}
+
+#view-activity .activity-pagination .activity-sort-control select,
+#view-activity .activity-pagination .page-size-control select,
+#view-activity .activity-pagination .page-size-custom {
+  height: 27px;
+  min-height: 27px;
+  margin: 0;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+#view-activity .activity-pagination .activity-sort-control select {
+  padding: 0 8px;
+}
+
+#view-activity .activity-pagination .page-size-control select {
+  appearance: none;
+  -moz-appearance: none;
+  min-width: 58px;
+  padding: 0 22px;
+  text-align: center;
+  text-align-last: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%237d8d81' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5l3-3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 10px 10px;
+}
+
+#view-activity .activity-pagination .page-size-custom {
+  width: 58px;
+  padding: 0 6px;
+  text-align: center;
+}
+
+#view-activity .activity-pagination .pagination-buttons .button {
+  height: 27px;
+  min-height: 27px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 11px;
 }
 
 #view-activity .activity-list {
