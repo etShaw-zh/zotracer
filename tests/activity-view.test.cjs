@@ -772,7 +772,7 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     loadCalls++;
   };
 
-  for (const activeView of ["overview", "activity", "rankings"]) {
+  for (const activeView of ["overview", "activity"]) {
     view.view = activeView;
     view.tags = new Set(["AI"]);
     view.tagsExpanded = true;
@@ -793,6 +793,7 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     byId("activity-sort").value = "oldest";
     view.period = "custom";
     view.viewedDays = new Map([["2026-12", "2026-12-01"]]);
+    view.rankingPeriod = "all";
 
     await view.refreshDashboard();
 
@@ -810,13 +811,30 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     assert.equal(view.collectionParent, null);
     assert.equal(view.evidenceIDs, null);
     assert.equal(view.page, 0);
-    assert.equal(view.rankSort, null);
     assert.equal(view.dailySort, null);
     assert.equal(byId("activity-sort").value, "recent");
     assert.equal(view.period, "month");
     assert.equal(view.viewedDays.size, 0);
     assert.equal(byId("custom-range").hidden, true);
+    assert.deepEqual(view.rankSort, { key: "title", direction: "ascending" });
+    assert.equal(view.rankingPeriod, "all");
   }
+
+  // Refreshing in Top Focus resets only ranking filters/period, keeping workspace state intact.
+  view.view = "rankings";
+  view.tags = new Set(["AI"]);
+  view.scope = "personal";
+  view.period = "week";
+  view.rankingPeriod = "all";
+  view.rankingViewedDays = new Map([["2026-12", "2026-12-02"]]);
+  view.rankSort = { key: "title", direction: "ascending" };
+  await view.refreshDashboard();
+  assert.equal(view.rankingPeriod, "month");
+  assert.equal(view.rankingViewedDays.size, 0);
+  assert.equal(view.rankSort, null);
+  assert.equal(view.tags.has("AI"), true);
+  assert.equal(view.scope, "personal");
+  assert.equal(view.period, "week");
   assert.equal(loadCalls, 3);
 });
 
@@ -1035,4 +1053,127 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
     legends.map((pill) => pill.children[2].textContent),
     ["1", "2", "0", "0"],
   );
+});
+
+test("Top Focus lives in Discovery sidebar and keeps filters and period independent from Workspace", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
+  const rankingsNavPos = xhtml.indexOf('data-view="rankings"');
+  const subsNavPos = xhtml.indexOf('data-view="subscriptions"');
+  const accountPos = xhtml.indexOf('data-l10n-id="nav-caption-account"');
+  assert.ok(discoveryPos > 0);
+  assert.ok(rankingsNavPos > discoveryPos && rankingsNavPos < subsNavPos);
+  assert.ok(subsNavPos < accountPos);
+
+  const nodes = new Map();
+  const makeNode = (tag, cls, text) => ({
+    tag,
+    className: cls || "",
+    textContent: text ?? "",
+    value: "",
+    hidden: false,
+    disabled: false,
+    style: { setProperty() {} },
+    dataset: {},
+    children: [],
+    classList: { toggle() {} },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+    },
+    addEventListener() {},
+    setAttribute() {},
+    removeAttribute() {},
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode("div"));
+    return nodes.get(id);
+  };
+  const eyebrow = { textContent: "" };
+  const toolbar = { hidden: false };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: (sel) =>
+        sel === ".eyebrow"
+          ? eyebrow
+          : sel === ".toolbar"
+            ? toolbar
+            : { textContent: "", scrollTop: 0 },
+      querySelectorAll: () => [],
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = makeNode;
+  view.icon = () => makeNode("svg");
+  view.text = (id, text) => (byId(id).textContent = text);
+  view.number = String;
+  view.compact = String;
+  view.date = () => "Dec 5";
+  view.notice = () => {};
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.renderFilters = () => {};
+  view.renderOverview = () => {};
+  view.renderActivity = () => {};
+  view.renderRankings = () => {};
+  view.renderMilestones = () => {};
+  view.activities = [
+    {
+      id: 1,
+      libraryId: 1,
+      articleId: 10,
+      articleTitle: "Note Item",
+      timestamp: "2026-12-05T10:00:00Z",
+      activityType: "add_note",
+      topicTags: ["NLP"],
+    },
+    {
+      id: 2,
+      libraryId: 1,
+      articleId: 11,
+      articleTitle: "Reading Item",
+      timestamp: "2026-12-05T11:00:00Z",
+      activityType: "open_file",
+      topicTags: ["Vision"],
+    },
+  ];
+  view.libraries = [{ id: 1, type: "user", name: "My Library" }];
+  view.ready = true;
+
+  // Switching to rankings uses Discovery eyebrow and hides workspace focus banner.
+  view.focusedArticles = new Set(["1:10"]);
+  view.switchView("rankings");
+  assert.equal(eyebrow.textContent, "eyebrow-discovery");
+  assert.equal(byId("focus-filter").hidden, true);
+  assert.equal(toolbar.hidden, false);
+
+  // Changing period in Top Focus does not affect workspace period.
+  view.setPeriod("all");
+  assert.equal(view.rankingPeriod, "all");
+  assert.equal(view.period, "month");
+
+  // Workspace activity/tag filters do not narrow Top Focus rankingRows.
+  view.switchView("activity");
+  assert.equal(eyebrow.textContent, "eyebrow-workspace");
+  byId("filter-type").value = "notes";
+  view.tags.add("NLP");
+  view.render();
+  assert.equal(view.filtered.length, 1);
+  assert.equal(view.rankingRows.length, 2);
 });

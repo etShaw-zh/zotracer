@@ -42,6 +42,7 @@ const ZoTracerActivityLog = {
   libraries: [],
   filtered: [],
   period: "month",
+  rankingPeriod: "month",
   view: "overview",
   ranking: "articles",
   tags: new Set(),
@@ -59,12 +60,18 @@ const ZoTracerActivityLog = {
   groupId: null,
   collections: [],
   periodAnchor: null,
+  rankingPeriodAnchor: null,
   viewedDays: new Map(),
+  rankingViewedDays: new Map(),
+  customDateFrom: "",
+  customDateTo: "",
+  rankingDateFrom: "",
+  rankingDateTo: "",
   get model() {
     return globalThis.ZoTracerDashboard;
   },
   byId(id) {
-    return globalThis.document.getElementById(id);
+    return globalThis.document?.getElementById?.(id) || null;
   },
   node(tag, className, text) {
     const node = globalThis.document.createElementNS(
@@ -284,6 +291,7 @@ const ZoTracerActivityLog = {
     });
     for (const id of ["date-from", "date-to"])
       this.byId(id).addEventListener("change", () => {
+        this.saveCustomDateInputs();
         this.page = 0;
         this.render();
       });
@@ -371,10 +379,16 @@ const ZoTracerActivityLog = {
     this.byId("open-zotero").addEventListener("click", () =>
       Zotero.getMainWindow()?.focus(),
     );
-    this.byId("date-from").value = this.model.dayKey(
+    const defaultFrom = this.model.dayKey(
       new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     );
-    this.byId("date-to").value = this.model.dayKey(new Date());
+    const defaultTo = this.model.dayKey(new Date());
+    this.byId("date-from").value = defaultFrom;
+    this.byId("date-to").value = defaultTo;
+    this.customDateFrom = defaultFrom;
+    this.customDateTo = defaultTo;
+    this.rankingDateFrom = defaultFrom;
+    this.rankingDateTo = defaultTo;
   },
   notice(message, kind = "") {
     const notice = this.byId("dashboard-status");
@@ -437,9 +451,74 @@ const ZoTracerActivityLog = {
   isDiscoveryView(view = this.view) {
     return view === "subscriptions";
   },
+  isRankingView(view = this.view) {
+    return view === "rankings";
+  },
   // Views that show neither the period toolbar nor the activity filters.
   isStaticView(view = this.view) {
     return view === "milestones" || view === "settings";
+  },
+  getPeriod(view = this.view) {
+    return this.isRankingView(view) ? this.rankingPeriod : this.period;
+  },
+  setPeriodValue(period, view = this.view) {
+    if (this.isRankingView(view)) this.rankingPeriod = period;
+    else this.period = period;
+  },
+  getPeriodAnchor(view = this.view) {
+    return this.isRankingView(view)
+      ? this.rankingPeriodAnchor
+      : this.periodAnchor;
+  },
+  setPeriodAnchor(anchor, view = this.view) {
+    if (this.isRankingView(view)) this.rankingPeriodAnchor = anchor;
+    else this.periodAnchor = anchor;
+  },
+  getViewedDays(view = this.view) {
+    return this.isRankingView(view) ? this.rankingViewedDays : this.viewedDays;
+  },
+  saveCustomDateInputs(view = this.view) {
+    const dateFrom = this.byId?.("date-from");
+    const dateTo = this.byId?.("date-to");
+    if (this.isRankingView(view)) {
+      if (dateFrom?.value !== undefined) this.rankingDateFrom = dateFrom.value;
+      if (dateTo?.value !== undefined) this.rankingDateTo = dateTo.value;
+    } else {
+      if (dateFrom?.value !== undefined) this.customDateFrom = dateFrom.value;
+      if (dateTo?.value !== undefined) this.customDateTo = dateTo.value;
+    }
+  },
+  syncCustomDateInputs(view = this.view) {
+    const dateFrom = this.byId?.("date-from");
+    const dateTo = this.byId?.("date-to");
+    const from = this.isRankingView(view)
+      ? this.rankingDateFrom
+      : this.customDateFrom;
+    const to = this.isRankingView(view)
+      ? this.rankingDateTo
+      : this.customDateTo;
+    if (dateFrom && from) dateFrom.value = from;
+    if (dateTo && to) dateTo.value = to;
+  },
+  syncPeriodToolbar(view = this.view) {
+    const period = this.getPeriod(view);
+    globalThis.document?.querySelectorAll("[data-period]").forEach((el) => {
+      const selected = el.dataset.period === period;
+      el.classList.toggle("selected", selected);
+      el.setAttribute("aria-pressed", String(selected));
+    });
+    const customRange = this.byId?.("custom-range");
+    if (customRange)
+      customRange.hidden =
+        this.isStaticView(view) ||
+        this.isDiscoveryView(view) ||
+        period !== "custom";
+    const periodNav = this.byId?.("period-navigation");
+    if (periodNav)
+      periodNav.hidden =
+        !["today", "week", "month"].includes(period) ||
+        this.isStaticView(view) ||
+        this.isDiscoveryView(view);
   },
   workspaceRows() {
     if (
@@ -492,7 +571,6 @@ const ZoTracerActivityLog = {
     this.collectionParent = null;
     this.evidenceIDs = null;
     this.page = 0;
-    this.rankSort = null;
     this.dailySort = null;
     const sort = this.byId("activity-sort");
     if (sort) sort.value = "recent";
@@ -502,29 +580,37 @@ const ZoTracerActivityLog = {
       this.period = "month";
       this.periodAnchor = now;
       this.viewedDays.clear();
-      const dateFrom = this.byId("date-from");
-      const dateTo = this.byId("date-to");
-      if (dateFrom)
-        dateFrom.value = this.model.dayKey(
-          new Date(now.getFullYear(), now.getMonth(), 1),
-        );
-      if (dateTo) dateTo.value = this.model.dayKey(now);
-      globalThis.document.querySelectorAll("[data-period]").forEach((el) => {
-        const selected = el.dataset.period === "month";
-        el.classList.toggle("selected", selected);
-        el.setAttribute("aria-pressed", String(selected));
-      });
-      const customRange = this.byId("custom-range");
-      if (customRange) customRange.hidden = true;
-      const periodNav = this.byId("period-navigation");
-      if (periodNav)
-        periodNav.hidden = this.isStaticView() || this.isDiscoveryView();
+      this.customDateFrom = this.model.dayKey(
+        new Date(now.getFullYear(), now.getMonth(), 1),
+      );
+      this.customDateTo = this.model.dayKey(now);
+      if (!this.isRankingView()) {
+        this.syncCustomDateInputs(this.view);
+        this.syncPeriodToolbar(this.view);
+      }
     }
     this.renderScopeControls();
     this.updateFilterPanel();
   },
+  resetRankingFilters() {
+    const now = new Date();
+    this.rankingPeriod = "month";
+    this.rankingPeriodAnchor = now;
+    this.rankingViewedDays.clear();
+    this.rankingDateFrom = this.model.dayKey(
+      new Date(now.getFullYear(), now.getMonth(), 1),
+    );
+    this.rankingDateTo = this.model.dayKey(now);
+    this.rankSort = null;
+    if (this.isRankingView()) {
+      this.syncCustomDateInputs("rankings");
+      this.syncPeriodToolbar("rankings");
+    }
+  },
   refreshDashboard() {
-    if (["overview", "activity", "rankings"].includes(this.view)) {
+    if (this.isRankingView()) {
+      this.resetRankingFilters();
+    } else if (["overview", "activity"].includes(this.view)) {
       this.resetFilters({ resetPeriod: true, collapseTags: true });
     }
     return this.loadData();
@@ -584,13 +670,15 @@ const ZoTracerActivityLog = {
     );
   },
   switchView(view) {
+    if (["overview", "activity", "rankings"].includes(this.view))
+      this.saveCustomDateInputs(this.view);
     this.view = view;
     this.debug?.("switch view", view);
     this.text("page-title", msg("view-" + view + "-title"));
     globalThis.document.querySelector(".eyebrow").textContent = msg(
       view === "settings"
         ? "eyebrow-settings"
-        : this.isDiscoveryView(view)
+        : this.isDiscoveryView(view) || this.isRankingView(view)
           ? "eyebrow-discovery"
           : "eyebrow-workspace",
     );
@@ -622,18 +710,19 @@ const ZoTracerActivityLog = {
       else el.removeAttribute("aria-current");
     });
     this.renderScopeControls();
-    if (this.range) this.updatePeriodNavigation();
+    if (["overview", "activity", "rankings"].includes(view))
+      this.syncCustomDateInputs(view);
+    this.syncPeriodToolbar(view);
+    if (this.isRankingView(view) ? this.rankingRange : this.range)
+      this.updatePeriodNavigation();
     globalThis.document.querySelector(".toolbar").hidden =
       this.isStaticView(view) || this.isDiscoveryView(view);
-    this.byId("custom-range").hidden =
-      this.isStaticView(view) ||
-      this.isDiscoveryView(view) ||
-      this.period !== "custom";
     this.updateFilterPanel();
     this.setActivityMoreOpen(false);
     this.byId("focus-filter").hidden =
       this.isStaticView(view) ||
       this.isDiscoveryView(view) ||
+      this.isRankingView(view) ||
       !(this.focusedArticles || this.evidenceIDs || this.collectionFocus);
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
@@ -650,57 +739,56 @@ const ZoTracerActivityLog = {
   },
   setPeriod(period) {
     const now = new Date();
-    this.periodAnchor ||= now;
-    if (period === "today" && this.period === "month") {
-      const month = this.model.dayKey(this.periodAnchor).slice(0, 7);
-      this.periodAnchor = this.model.dateOf(
-        this.viewedDays.get(month) ||
+    const activePeriod = this.getPeriod();
+    let anchor = this.getPeriodAnchor() || now;
+    const viewed = this.getViewedDays();
+    if (period === "today" && activePeriod === "month") {
+      const month = this.model.dayKey(anchor).slice(0, 7);
+      anchor = this.model.dateOf(
+        viewed.get(month) ||
           (month === this.model.dayKey(now).slice(0, 7)
             ? this.model.dayKey(now)
             : month + "-01"),
       );
     }
     if (period === "today")
-      this.viewedDays.set(
-        this.model.dayKey(this.periodAnchor).slice(0, 7),
-        this.model.dayKey(this.periodAnchor),
+      viewed.set(
+        this.model.dayKey(anchor).slice(0, 7),
+        this.model.dayKey(anchor),
       );
-    this.period = period;
-    this.page = 0;
-    globalThis.document.querySelectorAll("[data-period]").forEach((el) => {
-      el.classList.toggle("selected", el.dataset.period === period);
-      el.setAttribute("aria-pressed", String(el.dataset.period === period));
-    });
-    this.byId("custom-range").hidden =
-      period !== "custom" || this.isDiscoveryView();
-    this.byId("period-navigation").hidden =
-      !["today", "week", "month"].includes(period) ||
-      this.isStaticView() ||
-      this.isDiscoveryView();
+    this.setPeriodAnchor(anchor);
+    this.setPeriodValue(period);
+    if (!this.isRankingView()) this.page = 0;
+    this.syncPeriodToolbar();
     this.render();
   },
   shiftSelectedPeriod(direction) {
-    if (!["today", "week", "month"].includes(this.period)) return;
-    this.periodAnchor = this.model.shiftPeriod(
-      this.period,
-      this.periodAnchor || new Date(),
-      direction,
+    const activePeriod = this.getPeriod();
+    if (!["today", "week", "month"].includes(activePeriod)) return;
+    this.setPeriodAnchor(
+      this.model.shiftPeriod(
+        activePeriod,
+        this.getPeriodAnchor() || new Date(),
+        direction,
+      ),
     );
-    this.setPeriod(this.period);
+    this.setPeriod(activePeriod);
   },
   updatePeriodNavigation() {
+    const activePeriod = this.getPeriod();
     const visible =
-      ["today", "week", "month"].includes(this.period) &&
+      ["today", "week", "month"].includes(activePeriod) &&
       !this.isStaticView() &&
       !this.isDiscoveryView();
     this.byId("period-navigation").hidden = !visible;
     if (!visible) return;
     const now = new Date(),
-      current = this.model.periodRange(this.period, now),
-      range = this.range;
+      current = this.model.periodRange(activePeriod, now),
+      range = this.isRankingView() ? this.rankingRange : this.range;
+    if (!range) return;
     const same = +range.start === +current.start;
     const unit = msg(
-      "unit-" + { today: "day", week: "week", month: "month" }[this.period],
+      "unit-" + { today: "day", week: "week", month: "month" }[activePeriod],
     );
     this.byId("period-next").disabled = +range.start >= +current.start;
     this.byId("period-previous").setAttribute(
@@ -712,15 +800,15 @@ const ZoTracerActivityLog = {
       msg("period-next", { unit }),
     );
     this.text("period-current", "↺");
-    this.byId("period-current").title = msg("period-current-" + this.period);
+    this.byId("period-current").title = msg("period-current-" + activePeriod);
     this.byId("period-current").setAttribute(
       "aria-label",
-      msg("period-return-" + this.period),
+      msg("period-return-" + activePeriod),
     );
     this.byId("period-current").disabled = same;
     const format = { year: "numeric", month: "short", day: "numeric" };
     const label =
-      this.period === "today"
+      activePeriod === "today"
         ? this.date(range.start, format)
         : new Intl.DateTimeFormat(appLocale(), format).formatRange(
             range.start,
@@ -729,7 +817,7 @@ const ZoTracerActivityLog = {
     this.text("selected-period", label);
     this.text(
       "period-partial",
-      same ? msg("period-partial-" + this.period) : "",
+      same ? msg("period-partial-" + activePeriod) : "",
     );
   },
   toggleActivityTags() {
@@ -760,13 +848,62 @@ const ZoTracerActivityLog = {
   },
   render() {
     if (!this.ready) return;
+    if (this.isRankingView()) {
+      this.saveCustomDateInputs("rankings");
+      let rankingRange;
+      try {
+        rankingRange = this.model.periodRange(
+          this.rankingPeriod,
+          new Date(),
+          this.rankingDateFrom || this.byId?.("date-from")?.value,
+          this.rankingDateTo || this.byId?.("date-to")?.value,
+          this.rankingPeriodAnchor || new Date(),
+        );
+      } catch (error) {
+        this.filterValid = false;
+        this.rankingRows = [];
+        this.renderRankings();
+        this.notice(msg("error-invalid-range"), "error");
+        return;
+      }
+      this.filterValid = true;
+      this.notice("");
+      this.rankingRange = rankingRange;
+      if (this.rankingPeriod === "custom")
+        this.rankingPeriodAnchor = new Date(rankingRange.start);
+      this.updatePeriodNavigation();
+      this.rankingRows = this.model.filterActivities(this.workspaceRows(), {
+        ...rankingRange,
+        end: new Date(Math.min(+rankingRange.end, Date.now())),
+      });
+      this.renderRankings();
+      try {
+        const wsRange = this.model.periodRange(
+          this.period,
+          new Date(),
+          this.customDateFrom || this.byId?.("date-from")?.value,
+          this.customDateTo || this.byId?.("date-to")?.value,
+          this.periodAnchor || new Date(),
+        );
+        this.range = wsRange;
+        this.filtered = this.model.filterActivities(this.scopedRows(), {
+          ...wsRange,
+          end: new Date(Math.min(+wsRange.end, Date.now())),
+        });
+        this.text("nav-activity-count", this.compact(this.filtered.length));
+      } catch {
+        // Ignore invalid workspace custom range while viewing Rankings.
+      }
+      return;
+    }
+    this.saveCustomDateInputs(this.view);
     let range;
     try {
       range = this.model.periodRange(
         this.period,
         new Date(),
-        this.byId("date-from").value,
-        this.byId("date-to").value,
+        this.byId?.("date-from")?.value || this.customDateFrom,
+        this.byId?.("date-to")?.value || this.customDateTo,
         this.periodAnchor || new Date(),
       );
     } catch (error) {
@@ -825,17 +962,29 @@ const ZoTracerActivityLog = {
         this.focusedArticles.has(this.model.articleKey(r)),
       );
     this.filtered = rows;
-    this.rankingRows = this.model.filterActivities(this.workspaceRows(), {
-      ...options,
-      ...range,
-      end: new Date(Math.min(+range.end, Date.now())),
-    });
+    try {
+      const rankingRange = this.model.periodRange(
+        this.rankingPeriod,
+        new Date(),
+        this.rankingDateFrom || this.byId?.("date-from")?.value,
+        this.rankingDateTo || this.byId?.("date-to")?.value,
+        this.rankingPeriodAnchor || new Date(),
+      );
+      this.rankingRange = rankingRange;
+      this.rankingRows = this.model.filterActivities(this.workspaceRows(), {
+        ...rankingRange,
+        end: new Date(Math.min(+rankingRange.end, Date.now())),
+      });
+    } catch {
+      this.rankingRows = [];
+    }
     const count = this.activeFilterCount();
     this.byId("clear-filters").disabled = !count;
     this.byId("focus-filter").hidden =
       !(this.focusedArticles || this.evidenceIDs || this.collectionFocus) ||
       this.isStaticView() ||
-      this.isDiscoveryView();
+      this.isDiscoveryView() ||
+      this.isRankingView();
     this.renderFilters();
     this.renderOverview();
     this.renderActivity();
@@ -1351,9 +1500,26 @@ const ZoTracerActivityLog = {
     this.switchView("activity");
   },
   focusArticles(keys, label) {
-    if (this.view === "rankings") {
+    if (this.isRankingView()) {
       this.scope = "all";
       this.groupId = null;
+      this.tags.clear();
+      this.colors.clear();
+      const filterType = globalThis.document ? this.byId("filter-type") : null;
+      if (filterType) filterType.value = "all";
+      const tagSearch = globalThis.document ? this.byId("tag-search") : null;
+      if (tagSearch) tagSearch.value = "";
+      const groupSearch = globalThis.document
+        ? this.byId("group-search")
+        : null;
+      if (groupSearch) groupSearch.value = "";
+      this.period = this.rankingPeriod;
+      this.periodAnchor = this.rankingPeriodAnchor
+        ? new Date(this.rankingPeriodAnchor)
+        : null;
+      this.viewedDays = new Map(this.rankingViewedDays);
+      this.customDateFrom = this.rankingDateFrom;
+      this.customDateTo = this.rankingDateTo;
       this.renderScopeControls();
     }
     this.collectionFocus = null;
@@ -1361,8 +1527,8 @@ const ZoTracerActivityLog = {
     this.focusedArticles = new Set(keys);
     this.text("focus-label", msg("focus-exploring", { label }));
     this.page = 0;
-    this.render();
     this.switchView("activity");
+    this.render();
   },
   openArticle(row) {
     if (row.articleId) {

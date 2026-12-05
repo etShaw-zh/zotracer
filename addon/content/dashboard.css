@@ -2762,7 +2762,7 @@ select {
 #dashboard-app[data-sidebar="collapsed"] .discovery-caption {
   display: none;
 }
-#dashboard-app[data-sidebar="collapsed"] [data-view="subscriptions"] {
+#dashboard-app[data-sidebar="collapsed"] [data-view="rankings"] {
   margin-top: 15px;
 }
 .filter-panel .workspace-scope {
