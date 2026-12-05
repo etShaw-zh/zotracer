@@ -1,12 +1,18 @@
 {
   "compilerOptions": {
     "experimentalDecorators": true,
-    "module": "commonjs",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "target": "ES2016",
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "strict": true
   },
-  "include": ["src", "typings", "node_modules/zotero-types", "addon/content/activityLog.js"],
+  "include": [
+    "src",
+    "typings",
+    "node_modules/zotero-types",
+    "addon/content/activityLog.js"
+  ],
   "exclude": ["build", "addon"]
 }
