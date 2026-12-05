@@ -942,6 +942,7 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
   view.node = makeNode;
   view.text = (id, text) => (byId(id).textContent = text);
   view.number = String;
+  view.icon = () => makeNode("svg");
   view.getMilestones = () => [
     {
       id: "rhythm",
