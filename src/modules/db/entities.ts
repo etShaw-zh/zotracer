@@ -308,6 +308,45 @@ export class EntityStore {
       );
     return id;
   }
+  async getDashboardRelations() {
+    const rows = await this.db
+      .queryAsync(`SELECT a.item_id,p.library_id,p.local_item_id,p.zotero_key,p.title,
+      j.id journal_id,j.name journal_name FROM articles a JOIN items p ON p.id=a.item_id LEFT JOIN journals j ON j.id=a.journal_id`);
+    const result = new Map<number, any>(
+      rows.map((r) => [
+        r.item_id,
+        {
+          articleId: r.local_item_id,
+          articleKey: r.zotero_key,
+          libraryId: r.library_id,
+          title: r.title,
+          authors: [],
+          tags: [],
+          journal: r.journal_id
+            ? { id: r.journal_id, name: r.journal_name }
+            : null,
+        },
+      ]),
+    );
+    for (const r of await this.db.queryAsync(
+      `SELECT aa.article_id,aa.creator_type,a.id,a.display_name FROM article_authors aa JOIN authors a ON a.id=aa.author_id ORDER BY aa.article_id,aa.position`,
+    )) {
+      result
+        .get(r.article_id)
+        ?.authors.push({
+          id: r.id,
+          name: r.display_name,
+          role: r.creator_type,
+        });
+    }
+    for (const r of await this.db.queryAsync(
+      "SELECT it.item_id,t.name FROM item_tags it JOIN tags t ON t.id=it.tag_id JOIN articles a ON a.item_id=it.item_id",
+    )) {
+      result.get(r.item_id)?.tags.push(r.name);
+    }
+    return [...result.values()];
+  }
+
   async findLocalItem(localID: number) {
     const r = await this.one(
       "SELECT * FROM items WHERE local_item_id=? ORDER BY id DESC LIMIT 1",

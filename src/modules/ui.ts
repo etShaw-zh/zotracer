@@ -1,110 +1,133 @@
 import { config } from "../../package.json";
+import { installReadingHistoryEntry } from "./readingHistoryEntry";
+
+type WindowBinding = {
+  cancelled: boolean;
+  ready: Promise<void>;
+  cancel: () => void;
+  dispose?: () => void;
+  timer?: number;
+  wake?: () => void;
+  onUnload: () => void;
+};
 
 export class UIManager {
   private static instance: UIManager;
-  private win: Window | null = null;
+  private windows = new Map<Window, WindowBinding>();
+  private dashboard: Window | null = null;
 
   private constructor() {}
-
   public static getInstance(): UIManager {
-    if (!UIManager.instance) {
-      UIManager.instance = new UIManager();
-    }
-    return UIManager.instance;
+    return (this.instance ||= new UIManager());
   }
 
-  public setWindow(win: Window) {
-    this.win = win;
-  }
-
-  public registerToolbarButton() {
-    if (!this.win || !this.win.document) {
-      ztoolkit.log("[ZoTracer] Window or document not available");
-      return;
-    }
-
-    try {
-      // Add ZoTracer button to the toolbar
-      const button = ztoolkit.UI.createElement(this.win.document, "toolbarbutton", {
-        id: "ZoTracer-button",
-        attributes: {
-          class: "zotero-tb-button",
-          tooltiptext: "ZoTracer Activity Log",
-          image: `chrome://${config.addonRef}/content/icons/icon@1x.ico`
-        },
-        namespace: "xul"
-      });
-
-      const toolbar = this.win.document.getElementById("zotero-items-toolbar");
-      const spacer = this.win.document.querySelector("#zotero-items-toolbar spacer");
-      
-      if (toolbar && button && spacer) {
-        toolbar.insertBefore(button, spacer);
-
-        // Add click event listener
-        button.addEventListener("click", () => {
-          this.openActivityLogWindow();
+  public registerReadingHistory(win: Window): Promise<void> {
+    const existing = this.windows.get(win);
+    if (existing) return existing.ready;
+    let cancel!: () => void;
+    const cancelled = new Promise<void>((resolve) => {
+      cancel = resolve;
+    });
+    const binding: WindowBinding = {
+      cancelled: false,
+      ready: Promise.resolve(),
+      cancel,
+      onUnload: () => {
+        void this.unregisterUI(win);
+      },
+    };
+    this.windows.set(win, binding);
+    win.addEventListener("unload", binding.onUnload, { once: true });
+    win.document.getElementById("ZoTracer-button")?.remove();
+    binding.ready = (async () => {
+      for (
+        let attempt = 0;
+        attempt < 100 && !binding.cancelled && !win.closed;
+        attempt++
+      ) {
+        const view = (win as any).ZoteroPane?.collectionsView;
+        if (view?.tree || view?.waitForLoad) {
+          if (view.waitForLoad)
+            await Promise.race([view.waitForLoad(), cancelled]);
+          if (binding.cancelled || win.closed) return;
+          const container = win.document.getElementById(
+            "zotero-collections-tree",
+          );
+          if (!container)
+            throw new Error("Zotero collection tree container unavailable");
+          binding.dispose = installReadingHistoryEntry({
+            view,
+            document: win.document,
+            container,
+            userLibraryID: Zotero.Libraries.userLibraryID,
+            Row: (Zotero as any).CollectionTreeRow,
+            open: () => {
+              void this.openActivityLogWindow(win);
+            },
+            styleURL: `chrome://${config.addonRef}/content/readingHistory.css`,
+          });
+          return;
+        }
+        await new Promise<void>((resolve) => {
+          binding.wake = resolve;
+          binding.timer = win.setTimeout(resolve, 100);
         });
-      } else {
-        ztoolkit.log("[ZoTracer] Toolbar, spacer or button element not found");
+        binding.timer = undefined;
+        binding.wake = undefined;
       }
-    } catch (error) {
-      ztoolkit.log("[ZoTracer] Error registering toolbar button:", error);
-    }
+      if (!binding.cancelled && !win.closed)
+        throw new Error("Zotero collection tree did not become ready");
+    })().catch((error) =>
+      ztoolkit.log(
+        "[ZoTracer] Unable to register Reading History entry",
+        error,
+      ),
+    );
+    return binding.ready;
   }
 
-  public async openActivityLogWindow() {
-    if (!this.win) {
-      ztoolkit.log("[ZoTracer] Window not available");
+  public async openActivityLogWindow(win: Window) {
+    if (this.dashboard && !this.dashboard.closed) {
+      this.dashboard.focus();
       return;
     }
-
+    if (win.closed || !(Zotero as any).ZoTracer?.DatabaseManager) return;
     try {
-      // Ensure ZoTracer is initialized
-      if (!Zotero.ZoTracer) {
-        ztoolkit.log("[ZoTracer] ZoTracer module not initialized");
-        return;
-      }
-
-      // Wait for database manager to be available
-      let attempts = 0;
-      while (!Zotero.ZoTracer.DatabaseManager && attempts < 5) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-        attempts++;
-      }
-
-      if (!Zotero.ZoTracer.DatabaseManager) {
-        ztoolkit.log("[ZoTracer] Database manager not available after waiting");
-        return;
-      }
-
-      const activityWindow = this.win.open(
+      this.dashboard = win.open(
         `chrome://${config.addonRef}/content/activityLog.xhtml`,
         "ZoTracer-activity-log",
-        "chrome,centerscreen,resizable"
+        "chrome,centerscreen,resizable",
       );
-
-      if (!activityWindow) {
-        ztoolkit.log("[ZoTracer] Failed to open activity log window");
-      }
+      this.dashboard?.focus();
+      if (!this.dashboard)
+        ztoolkit.log("[ZoTracer] Failed to open reading history window");
     } catch (error) {
-      ztoolkit.log("[ZoTracer] Error opening activity log window:", error);
+      ztoolkit.log("[ZoTracer] Error opening reading history window", error);
     }
   }
 
-  public unregisterUI() {
-    if (!this.win || !this.win.document) {
-      return;
-    }
-
-    try {
-      // Remove toolbar button
-      const button = this.win.document.getElementById("ZoTracer-button");
-      if (button) {
-        button.remove();
+  public async unregisterUI(win?: Window) {
+    const bindings = win
+      ? [[win, this.windows.get(win)] as const]
+      : [...this.windows.entries()];
+    for (const [target, binding] of bindings) {
+      if (!binding) continue;
+      binding.cancelled = true;
+      binding.cancel();
+      if (binding.timer !== undefined) target.clearTimeout(binding.timer);
+      binding.wake?.();
+      target.removeEventListener("unload", binding.onUnload);
+      try {
+        binding.dispose?.();
+      } catch (error) {
+        ztoolkit.log("[ZoTracer] Error removing Reading History entry", error);
       }
-    } catch (error) {
-      ztoolkit.log("[ZoTracer] Error unregistering UI:", error);
+      this.windows.delete(target);
+      await binding.ready;
+    }
+    if (!win) {
+      if (this.dashboard && !this.dashboard.closed) this.dashboard.close();
+      this.dashboard = null;
     }
   }
 }

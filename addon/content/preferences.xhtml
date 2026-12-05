@@ -5,27 +5,36 @@
   onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', { window });"
 >
   <hbox align="center" pack="center">
-    <html:img src="chrome://__addonRef__/content/imgs/static_logo.png" style="max-width: 350px; margin: 10px;"/>
+    <html:img
+      src="chrome://__addonRef__/content/icons/zotracer-mark.svg"
+      alt=""
+      width="48"
+      height="48"
+      style="margin: 14px 12px 14px 0"
+    />
+    <html:span style="font-size: 20px; font-weight: 600">ZoTracer</html:span>
   </hbox>
   <vbox>
     <hbox align="center">
       <html:label
         for="zotero-prefpane-__addonRef__-flomo-webhook"
         data-l10n-id="pref-flomo-webhook"
-      >Flomo Webhook URL:</html:label>
+        >Flomo Webhook URL:</html:label
+      >
       <html:input
         type="text"
         id="zotero-prefpane-__addonRef__-flomo-webhook"
         preference="extensions.zotero.__addonRef__.flomo.webhook.url"
-        style="width: 400px;"
+        style="width: 400px"
       ></html:input>
     </hbox>
-    <html:p style="margin: 5px 0;">
-      <html:a 
+    <html:p style="margin: 5px 0">
+      <html:a
         href="#"
         onclick="Zotero.launchURL('https://flomoapp.com/mine?source=incoming_webhook'); return false;"
       >
-        Get your webhook URL from https://flomoapp.com/mine?source=incoming_webhook
+        Get your webhook URL from
+        https://flomoapp.com/mine?source=incoming_webhook
       </html:a>
     </html:p>
   </vbox>
@@ -49,24 +58,20 @@
   <hbox class="virtualized-table-container" flex="1" height="300px">
     <html:div id="__addonRef__-table-container" />
   </hbox> -->
-  <vbox style="margin: 10px 0;">
-    <html:a 
+  <vbox style="margin: 10px 0">
+    <html:a
       href="#"
       onclick="Zotero.launchURL('https://github.com/etShaw-zh/zotracer'); return false;"
     >
-      <html:label
-        data-l10n-id="pref-repository"
-      ></html:label>
+      <html:label data-l10n-id="pref-repository"></html:label>
     </html:a>
   </vbox>
-  <vbox style="margin: 10px 0;">
-    <html:a 
+  <vbox style="margin: 10px 0">
+    <html:a
       href="#"
       onclick="Zotero.launchURL('https://xiaojianjun.cn'); return false;"
     >
-      <html:label
-        data-l10n-id="pref-author-url"
-      ></html:label>
+      <html:label data-l10n-id="pref-author-url"></html:label>
     </html:a>
   </vbox>
   <vbox>

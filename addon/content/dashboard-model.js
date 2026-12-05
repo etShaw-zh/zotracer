@@ -1,0 +1,786 @@
+/* global module */
+/* Pure activity analytics. This module has no Zotero or DOM dependencies. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.ZoTracerDashboard = api;
+})(globalThis, function () {
+  const categoryDefinitions = [
+    { id: "reading", name: "Reading signals", color: "#12b981" },
+    { id: "annotations", name: "Annotations", color: "#4385ee" },
+    { id: "notes", name: "Notes", color: "#8874dc" },
+    { id: "library", name: "Library activity", color: "#d9a349" },
+  ];
+  function dateOf(value) {
+    if (value instanceof Date) return value;
+    if (typeof value === "string")
+      return new Date(
+        value
+          .replace(/^(\d{4}-\d{2}-\d{2})$/, "$1T00:00:00")
+          .replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T"),
+      );
+    return new Date(value ?? NaN);
+  }
+  function dayKey(value) {
+    const d = dateOf(value),
+      pad = (n) => String(n).padStart(2, "0");
+    return Number.isFinite(d.getTime())
+      ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      : "";
+  }
+  function articleKey(row) {
+    if (row.articleId == null && !row.articleKey) return null;
+    return `${row.libraryId ?? "legacy"}:${row.articleId ?? row.articleKey}`;
+  }
+  function category(row) {
+    if (
+      row.itemType === "annotation" ||
+      String(row.activityType).includes("annotation")
+    )
+      return "annotations";
+    if (row.itemType === "note" || String(row.activityType).includes("note"))
+      return "notes";
+    if (
+      /^(select_tab|open_file|close_tab|close_file|pageChange_file)$/.test(
+        row.activityType,
+      )
+    )
+      return "reading";
+    return "library";
+  }
+  function tagNames(row) {
+    let tags = [];
+    try {
+      const parsed =
+        typeof row.annotationTags === "string"
+          ? JSON.parse(row.annotationTags)
+          : row.annotationTags;
+      if (Array.isArray(parsed)) tags = parsed;
+    } catch {
+      // Malformed historical tags do not discard current subject/article tags.
+    }
+    return [
+      ...new Set(
+        [...tags, ...(row.subjectTags || []), ...(row.topicTags || [])]
+          .map((t) => (typeof t === "string" ? t : t.tag))
+          .filter(Boolean),
+      ),
+    ];
+  }
+  function filterActivities(rows, options = {}) {
+    const {
+      start,
+      end,
+      type = "all",
+      tags = [],
+      colors = [],
+      search = "",
+    } = options;
+    const text = search.trim().toLocaleLowerCase();
+    return rows
+      .filter((row) => {
+        const date = dateOf(row.timestamp),
+          names = tagNames(row);
+        if (
+          !Number.isFinite(date.getTime()) ||
+          (start && date < start) ||
+          (end && date > end)
+        )
+          return false;
+        if (
+          type !== "all" &&
+          category(row) !== type &&
+          row.activityType !== type
+        )
+          return false;
+        if (tags.length && !tags.some((tag) => names.includes(tag)))
+          return false;
+        if (colors.length && !colors.includes(row.annotationColor))
+          return false;
+        return (
+          !text ||
+          [
+            row.articleTitle,
+            row.annotationText,
+            row.annotationComment,
+            row.noteText,
+            ...names,
+          ].some((v) =>
+            String(v || "")
+              .toLocaleLowerCase()
+              .includes(text),
+          )
+        );
+      })
+      .sort((a, b) => dateOf(b.timestamp) - dateOf(a.timestamp) || b.id - a.id);
+  }
+  function rankArticles(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      const key = articleKey(row);
+      if (!key) continue;
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          id: key,
+          title: row.articleTitle || "Untitled article",
+          articleId: row.articleId,
+          libraryId: row.libraryId,
+          count: 0,
+          annotations: 0,
+          notes: 0,
+          lastSeen: row.timestamp,
+        };
+        groups.set(key, group);
+      }
+      group.count++;
+      if (category(row) === "annotations") group.annotations++;
+      if (category(row) === "notes") group.notes++;
+      if (dateOf(row.timestamp) > dateOf(group.lastSeen))
+        group.lastSeen = row.timestamp;
+    }
+    return [...groups.values()].sort(
+      (a, b) =>
+        b.count - a.count ||
+        dateOf(b.lastSeen) - dateOf(a.lastSeen) ||
+        a.id.localeCompare(b.id),
+    );
+  }
+  function summarize(rows) {
+    const counts = new Map(categoryDefinitions.map((c) => [c.id, 0]));
+    const days = new Set();
+    for (const row of rows) {
+      counts.set(category(row), counts.get(category(row)) + 1);
+      const day = dayKey(row.timestamp);
+      if (day) days.add(day);
+    }
+    return {
+      total: rows.length,
+      articles: rankArticles(rows).length,
+      activeDays: days.size,
+      annotations: counts.get("annotations"),
+      notes: counts.get("notes"),
+      reading: counts.get("reading"),
+      categories: categoryDefinitions.map((c) => ({
+        ...c,
+        count: counts.get(c.id),
+        percent: rows.length ? (counts.get(c.id) / rows.length) * 100 : 0,
+      })),
+    };
+  }
+  function daily(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      const day = dayKey(row.timestamp);
+      if (!day) continue;
+      let group = groups.get(day);
+      if (!group) {
+        group = {
+          date: day,
+          total: 0,
+          articleIDs: new Set(),
+          reading: 0,
+          annotations: 0,
+          notes: 0,
+          library: 0,
+        };
+        groups.set(day, group);
+      }
+      group.total++;
+      group[category(row)]++;
+      const key = articleKey(row);
+      if (key) group.articleIDs.add(key);
+    }
+    return [...groups.values()]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map(({ articleIDs, ...g }) => ({ ...g, articles: articleIDs.size }));
+  }
+  function rankEntities(rows, relations, kind) {
+    const articles = rankArticles(rows),
+      lookup = new Map(relations.map((r) => [articleKey(r), r])),
+      groups = new Map();
+    for (const article of articles) {
+      const related = lookup.get(article.id);
+      if (!related) continue;
+      const entities =
+        kind === "authors"
+          ? (related.authors || []).filter(
+              (a) => !a.role || a.role === "author",
+            )
+          : related.journal
+            ? [related.journal]
+            : [];
+      for (const entity of new Map(entities.map((e) => [e.id, e])).values()) {
+        let group = groups.get(entity.id);
+        if (!group) {
+          group = {
+            id: entity.id,
+            title: entity.name,
+            count: 0,
+            articles: 0,
+            annotations: 0,
+            notes: 0,
+            articleIDs: [],
+          };
+          groups.set(entity.id, group);
+        }
+        group.count += article.count;
+        group.articles++;
+        if (
+          !group.lastSeen ||
+          dateOf(article.lastSeen) > dateOf(group.lastSeen)
+        )
+          group.lastSeen = article.lastSeen;
+        group.annotations += article.annotations;
+        group.notes += article.notes;
+        group.articleIDs.push(article.id);
+      }
+    }
+    return [...groups.values()].sort(
+      (a, b) =>
+        b.count - a.count ||
+        b.articles - a.articles ||
+        a.title.localeCompare(b.title),
+    );
+  }
+  function libraryStats(relations, libraries = []) {
+    const groups = new Map(
+      libraries.map((library) => [
+        library.id,
+        {
+          ...library,
+          articleIDs: new Set(),
+          authorIDs: new Set(),
+          journalIDs: new Set(),
+        },
+      ]),
+    );
+    for (const relation of relations) {
+      const id = relation.libraryId ?? null;
+      if (!groups.has(id))
+        groups.set(id, {
+          id,
+          name: id === null ? "Unresolved library" : `Library ${id}`,
+          type: "unavailable",
+          available: false,
+          articleIDs: new Set(),
+          authorIDs: new Set(),
+          journalIDs: new Set(),
+        });
+      const group = groups.get(id),
+        article = articleKey(relation);
+      if (article) group.articleIDs.add(article);
+      for (const author of relation.authors || []) {
+        if (author.role && author.role !== "author") continue;
+        const key = author.id ?? author.name;
+        if (key != null && key !== "") group.authorIDs.add(key);
+      }
+      const journal = relation.journal?.id ?? relation.journal?.name;
+      if (journal != null && journal !== "") group.journalIDs.add(journal);
+    }
+    return [...groups.values()]
+      .map(({ articleIDs, authorIDs, journalIDs, ...group }) => ({
+        ...group,
+        articles: articleIDs.size,
+        authors: authorIDs.size,
+        journals: journalIDs.size,
+      }))
+      .sort(
+        (a, b) =>
+          (a.type === "user" ? -1 : 0) - (b.type === "user" ? -1 : 0) ||
+          a.name.localeCompare(b.name, "en", {
+            numeric: true,
+            sensitivity: "base",
+          }) ||
+          String(a.id).localeCompare(String(b.id)),
+      );
+  }
+  function tagChoices(tags, selected, query = "") {
+    const needle = query.trim().toLocaleLowerCase();
+    return [...new Set(tags)]
+      .filter(
+        (tag) => !selected.has(tag) && tag.toLocaleLowerCase().includes(needle),
+      )
+      .sort((a, b) => a.localeCompare(b));
+  }
+  function scopeActivities(rows, libraries, scope = "all", groupId = null) {
+    const types = new Map(
+      libraries.map((library) => [library.id, library.type]),
+    );
+    return rows.filter((row) => {
+      const type = types.get(row.libraryId);
+      if (scope === "personal") return type === "user";
+      if (scope === "collaborative")
+        return (
+          type === "group" &&
+          (groupId == null || String(row.libraryId) === String(groupId))
+        );
+      return type !== "feed";
+    });
+  }
+  function collectionIndex(collections) {
+    const index = new Map(
+      collections.map((c) => [
+        `${c.libraryId}:${c.id}`,
+        { ...c, key: `${c.libraryId}:${c.id}` },
+      ]),
+    );
+    for (const node of index.values()) {
+      const chain = [],
+        seen = new Set();
+      let current = node;
+      while (current && !seen.has(current.key)) {
+        seen.add(current.key);
+        chain.unshift(current.key);
+        if (
+          current.parentId == null ||
+          current.parentId === false ||
+          current.parentId === 0
+        ) {
+          current = null;
+          break;
+        }
+        current = index.get(`${current.libraryId}:${current.parentId}`);
+        if (!current) {
+          chain.length = 0;
+          break;
+        }
+      }
+      node.chain = current ? [] : chain;
+      node.path = [
+        node.libraryName || `Library ${node.libraryId}`,
+        ...node.chain.map((key) => index.get(key).name),
+      ].join(" / ");
+    }
+    return index;
+  }
+  function collectionBreakdown(rows, relations, collections, parent = null) {
+    const index = collectionIndex(collections),
+      lookup = new Map(relations.map((r) => [articleKey(r), r])),
+      groups = new Map();
+    function add(id, row) {
+      let group = groups.get(id);
+      if (!group) {
+        const node = index.get(id),
+          special = {
+            unfiled: "Unfiled",
+            other: "Other activity",
+            unavailable: "Unavailable collections",
+          };
+        group = {
+          id,
+          name:
+            node?.name ||
+            (id.startsWith("direct:")
+              ? "Directly in this collection"
+              : special[id]),
+          path:
+            node?.path ||
+            (id.startsWith("direct:")
+              ? index.get(parent)?.path + " / Direct items"
+              : special[id]),
+          collectionId: node?.key || null,
+          hasChildren: Boolean(
+            node &&
+              [...index.values()].some(
+                (c) =>
+                  c.chain.length &&
+                  c.chain.includes(node.key) &&
+                  c.key !== node.key,
+              ),
+          ),
+          total: 0,
+          reading: 0,
+          annotations: 0,
+          notes: 0,
+          library: 0,
+          articleKeys: new Set(),
+          activityIDs: [],
+        };
+        groups.set(id, group);
+      }
+      group.total++;
+      group[category(row)]++;
+      const article = articleKey(row);
+      if (article) group.articleKeys.add(article);
+      group.activityIDs.push(row.id);
+    }
+    for (const row of rows) {
+      const article = articleKey(row),
+        relation = lookup.get(article);
+      if (!article) {
+        if (!parent) add("other", row);
+        continue;
+      }
+      if (!relation || !Array.isArray(relation.collectionIDs)) {
+        if (!parent) add("unavailable", row);
+        continue;
+      }
+      if (!relation.collectionIDs.length) {
+        if (!parent) add("unfiled", row);
+        continue;
+      }
+      const branches = new Set();
+      let direct = false,
+        descendant = false;
+      for (const id of relation.collectionIDs) {
+        const node = index.get(`${relation.libraryId}:${id}`);
+        if (!node?.chain.length) {
+          if (!parent) branches.add("unavailable");
+          continue;
+        }
+        if (!parent) branches.add(node.chain[0]);
+        else {
+          const at = node.chain.indexOf(parent);
+          if (at < 0) continue;
+          if (at === node.chain.length - 1) direct = true;
+          else {
+            branches.add(node.chain[at + 1]);
+            descendant = true;
+          }
+        }
+      }
+      if (parent && direct && !descendant) branches.add("direct:" + parent);
+      for (const id of branches) add(id, row);
+    }
+    return [...groups.values()]
+      .map(({ articleKeys, ...group }) => ({
+        ...group,
+        articles: articleKeys.size,
+      }))
+      .sort(
+        (a, b) =>
+          b.total - a.total ||
+          a.name.localeCompare(b.name) ||
+          a.id.localeCompare(b.id),
+      );
+  }
+  const tierNames = ["Bronze", "Silver", "Gold", "Diamond"];
+  const milestoneDefinitions = [
+    {
+      id: "rhythm",
+      title: "Research Rhythm",
+      description: "Days with positive reading, annotation or note activity.",
+      unit: "active days",
+      icon: "calendar",
+      thresholds: [7, 30, 100, 365],
+    },
+    {
+      id: "papers",
+      title: "Paper Trail",
+      description:
+        "Distinct articles with positive reading, annotation or note activity.",
+      unit: "articles",
+      icon: "book",
+      thresholds: [10, 50, 200, 800],
+    },
+    {
+      id: "return",
+      title: "Return to Ideas",
+      description: "Articles revisited on at least three distinct dates.",
+      unit: "revisited articles",
+      icon: "history",
+      thresholds: [3, 15, 50, 150],
+    },
+    {
+      id: "reading",
+      title: "Close Reading",
+      description:
+        "Distinct articles where you created or updated annotations.",
+      unit: "annotated articles",
+      icon: "pen",
+      thresholds: [5, 25, 100, 300],
+    },
+    {
+      id: "ink",
+      title: "Thinking in Ink",
+      description: "Distinct dates when you created or updated a note.",
+      unit: "note days",
+      icon: "note",
+      thresholds: [3, 15, 60, 180],
+    },
+    {
+      id: "practice",
+      title: "Steady Practice",
+      description:
+        "Calendar weeks with at least three active days. Weeks need not be consecutive.",
+      unit: "active weeks",
+      icon: "award",
+      thresholds: [2, 8, 26, 78],
+    },
+  ];
+  function positiveActivity(row) {
+    return (
+      /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
+      /^(add|modify|highlight|image)_annotation$/.test(row.activityType) ||
+      /^(add|modify)_note$/.test(row.activityType)
+    );
+  }
+  function weekKey(value) {
+    const date = new Date(dateOf(value));
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+    return dayKey(date);
+  }
+  function milestones(rows) {
+    const ordered = rows
+      .filter(
+        (row) =>
+          positiveActivity(row) && Number.isFinite(+dateOf(row.timestamp)),
+      )
+      .slice()
+      .sort((a, b) => dateOf(a.timestamp) - dateOf(b.timestamp));
+    const days = new Set(),
+      papers = new Set(),
+      annotated = new Set(),
+      noteDays = new Set(),
+      returns = new Set(),
+      weeks = new Set(),
+      visits = new Map(),
+      weekDays = new Map();
+    const dates = Object.fromEntries(
+      milestoneDefinitions.map((def) => [def.id, []]),
+    );
+    function metrics() {
+      return {
+        rhythm: days.size,
+        papers: papers.size,
+        return: returns.size,
+        reading: annotated.size,
+        ink: noteDays.size,
+        practice: weeks.size,
+      };
+    }
+    for (const row of ordered) {
+      const day = dayKey(row.timestamp),
+        article = articleKey(row),
+        week = weekKey(row.timestamp);
+      days.add(day);
+      if (!weekDays.has(week)) weekDays.set(week, new Set());
+      weekDays.get(week).add(day);
+      if (weekDays.get(week).size >= 3) weeks.add(week);
+      if (article) {
+        papers.add(article);
+        if (!visits.has(article)) visits.set(article, new Set());
+        visits.get(article).add(day);
+        if (visits.get(article).size >= 3) returns.add(article);
+        if (String(row.activityType).endsWith("_annotation"))
+          annotated.add(article);
+      }
+      if (/^(add|modify)_note$/.test(row.activityType)) noteDays.add(day);
+      const values = metrics();
+      for (const def of milestoneDefinitions)
+        def.thresholds.forEach((target, index) => {
+          if (!dates[def.id][index] && values[def.id] >= target)
+            dates[def.id][index] = row.timestamp;
+        });
+    }
+    const values = metrics();
+    return milestoneDefinitions.map((def) => {
+      const metric = values[def.id],
+        tier = def.thresholds.filter((target) => metric >= target).length;
+      const target = def.thresholds[Math.min(tier, 3)],
+        lower = tier ? def.thresholds[tier - 1] : 0;
+      const evidence = ordered.filter((row) => {
+        const article = articleKey(row);
+        if (def.id === "papers") return Boolean(article);
+        if (def.id === "return") return returns.has(article);
+        if (def.id === "reading")
+          return (
+            Boolean(article) && String(row.activityType).endsWith("_annotation")
+          );
+        if (def.id === "ink")
+          return /^(add|modify)_note$/.test(row.activityType);
+        if (def.id === "practice") return weeks.has(weekKey(row.timestamp));
+        return true;
+      });
+      return {
+        ...def,
+        metric,
+        tier,
+        tierName: tier ? tierNames[tier - 1] : "Locked",
+        unlocked: tier > 0,
+        target,
+        remaining: tier === 4 ? 0 : target - metric,
+        nextTier: tier < 4 ? tierNames[tier] : null,
+        progress:
+          tier === 4
+            ? 1
+            : Math.max(0, Math.min(1, (metric - lower) / (target - lower))),
+        levels: def.thresholds.map((threshold, index) => ({
+          name: tierNames[index],
+          threshold,
+          reachedAt: dates[def.id][index] || null,
+        })),
+        evidenceIDs: evidence.map((row) => row.id),
+      };
+    });
+  }
+  function periodRange(
+    period,
+    now = new Date(),
+    from = "",
+    to = "",
+    anchor = now,
+  ) {
+    const start = new Date(anchor),
+      end = new Date(anchor);
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+    if (period === "week") {
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      end.setTime(+start);
+      end.setDate(end.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+    } else if (period === "rolling-week") {
+      start.setTime(+now);
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - 6);
+      end.setTime(+now);
+    } else if (period === "month") {
+      start.setDate(1);
+      end.setMonth(end.getMonth() + 1, 0);
+    } else if (period === "all") {
+      start.setTime(0);
+      end.setTime(+now);
+    } else if (period === "custom") {
+      const a = dateOf(from + "T00:00:00"),
+        b = dateOf(to + "T23:59:59.999");
+      if (!Number.isFinite(+a) || !Number.isFinite(+b) || a > b)
+        throw new Error("Choose a valid start and end date.");
+      return { start: a, end: b };
+    }
+    return { start, end };
+  }
+  function shiftPeriod(period, anchor, direction, now = new Date()) {
+    const date = new Date(anchor);
+    if (period === "month") {
+      const day = date.getDate();
+      date.setDate(1);
+      date.setMonth(date.getMonth() + direction);
+      const last = new Date(
+        date.getFullYear(),
+        date.getMonth() + 1,
+        0,
+      ).getDate();
+      date.setDate(Math.min(day, last));
+    } else
+      date.setDate(date.getDate() + direction * (period === "week" ? 7 : 1));
+    date.setHours(0, 0, 0, 0);
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    return date > today ? today : date;
+  }
+  function milestoneEvidence(rows, milestone) {
+    const badge = milestone.evidenceIDs
+      ? milestone
+      : milestones(rows).find((b) => b.id === milestone.id);
+    const ids = new Set(badge?.evidenceIDs || []);
+    return {
+      evidence: rows.filter((row) => ids.has(row.id)),
+      reached: badge?.tier ? badge.levels[badge.tier - 1].reachedAt : null,
+    };
+  }
+  function sortRows(rows, key, direction = "descending") {
+    const sign = direction === "ascending" ? 1 : -1;
+    return rows
+      .map((row, index) => ({ row, index }))
+      .sort((a, b) => {
+        const x = a.row[key] ?? "",
+          y = b.row[key] ?? "";
+        const comparison =
+          key === "lastSeen"
+            ? (+dateOf(x) || 0) - (+dateOf(y) || 0)
+            : typeof x === "number" && typeof y === "number"
+              ? x - y
+              : String(x).localeCompare(String(y), "en", {
+                  numeric: true,
+                  sensitivity: "base",
+                });
+        return sign * comparison || a.index - b.index;
+      })
+      .map((entry) => entry.row);
+  }
+  function trendBuckets(rows, range, unit = "day") {
+    if (!rows.length && +dateOf(range.start) === 0) return [];
+    const days = daily(rows),
+      groups = new Map();
+    const start = new Date(
+      +dateOf(range.start) === 0 && days.length
+        ? +dateOf(days.at(-1).date)
+        : +dateOf(range.start),
+    );
+    const end = new Date(Math.min(+dateOf(range.end), Date.now()));
+    start.setHours(0, 0, 0, 0);
+    const lookup = new Map(days.map((day) => [day.date, day]));
+    for (
+      const date = new Date(start);
+      date <= end;
+      date.setDate(date.getDate() + 1)
+    ) {
+      const first = new Date(date);
+      if (unit === "month") first.setDate(1);
+      if (unit === "week")
+        first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+      const key = dayKey(first),
+        source = lookup.get(dayKey(date));
+      const group = groups.get(key) || {
+        date: key,
+        start: dayKey(date),
+        end: dayKey(date),
+        total: 0,
+        reading: 0,
+        annotations: 0,
+        notes: 0,
+        library: 0,
+      };
+      group.end = dayKey(date);
+      for (const field of [
+        "total",
+        "reading",
+        "annotations",
+        "notes",
+        "library",
+      ])
+        group[field] += source?.[field] || 0;
+      groups.set(key, group);
+    }
+    return [...groups.values()];
+  }
+  function excerpt(html, limit = 150) {
+    return String(html || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, limit);
+  }
+  return {
+    scopeActivities,
+    tagChoices,
+    libraryStats,
+    collectionIndex,
+    collectionBreakdown,
+    tierNames,
+    positiveActivity,
+    shiftPeriod,
+    milestoneEvidence,
+    sortRows,
+    trendBuckets,
+    categoryDefinitions,
+    dateOf,
+    dayKey,
+    articleKey,
+    category,
+    tagNames,
+    filterActivities,
+    rankArticles,
+    summarize,
+    daily,
+    rankEntities,
+    milestones,
+    periodRange,
+    excerpt,
+  };
+});

@@ -70,6 +70,25 @@ export async function initializeDatabase(
       report("ready");
       return;
     }
+    if (rows[0]?.version === 1 || rows[0]?.version === 2) {
+      await db.executeTransaction(async () => {
+        for (const table of [
+          "subscription_aliases",
+          "subscription_identities",
+          "subscription_provenance",
+          "subscription_articles",
+          "subscription_sources",
+          "subscription_state",
+        ])
+          await db.queryAsync("DROP TABLE IF EXISTS " + table);
+        await db.queryAsync(
+          "INSERT INTO schema_migrations (version,applied_at) VALUES (?,?)",
+          [SCHEMA_VERSION, Date.now()],
+        );
+      });
+      report("ready");
+      return;
+    }
     throw new Error("Unsupported ZoTracer schema version");
   }
   const legacy = names.has("user_activities");

@@ -1,953 +1,659 @@
 <?xml version="1.0"?>
-<?xml-stylesheet href="chrome://global/skin/" type="text/css"?>
-<?xml-stylesheet href="chrome://zotero/skin/zotero.css" type="text/css"?>
-<?xml-stylesheet href="chrome://zotero-platform/content/zotero.css" type="text/css"?>
+<?xml-stylesheet href="chrome://global/skin/" type="text/css"?> <?xml-stylesheet
+href="chrome://zotracer/content/dashboard.css" type="text/css"?>
 <window
-    xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
-    xmlns:html="http://www.w3.org/1999/xhtml"
-    title="Research Activity Log"
-    width="1366"
-    height="768"
-    minwidth="1366"
-    style="min-width: 1366px !important;">
-    
-    <html:div class="container">
-        <html:div class="sidebar">
-            <html:div class="filters">
-                <html:h3>Filters</html:h3>
-                <html:div class="filter-group">
-                    <html:label>Activity Type</html:label>
-                    <html:select id="filter-type" class="select-control">
-                        <html:option value="all">All Activities</html:option>
-                        <html:optgroup label="Annotations">
-                            <html:option value="highlight_annotation">Highlight</html:option>
-                            <html:option value="underline_annotation">Underline</html:option>
-                            <html:option value="modify_annotation">Modify Annotation</html:option>
-                        </html:optgroup>
-                        <html:optgroup label="Notes">
-                            <html:option value="add_note">Add Note</html:option>
-                        </html:optgroup>
-                        <html:optgroup label="Items">
-                            <html:option value="add_item">Add Item</html:option>
-                            <html:option value="index_item">Index Item</html:option>
-                            <html:option value="modify_item">Modify Item</html:option>
-                            <html:option value="trash_item">Trash Item</html:option>
-                            <html:option value="delete_item">Delete Item</html:option>
-                            <html:option value="refresh_item">Refresh Item</html:option>
-                        </html:optgroup>
-                        <html:optgroup label="Files and Tabs">
-                            <html:option value="open_file">Open File</html:option>
-                            <html:option value="select_tab">Select Tab</html:option>
-                            <html:option value="add_tab">Add Tab</html:option>
-                            <html:option value="close_tab">Close Tab</html:option>
-                        </html:optgroup> 
-                    </html:select>
-                </html:div>
-                <html:div class="filter-group">
-                    <html:label>Time Period</html:label>
-                    <html:select id="time-range" class="select-control">
-                        <html:option value="today">Today</html:option>
-                        <html:option value="week">Past 7 Days</html:option>
-                        <html:option value="month">Past Month</html:option>
-                        <html:option value="custom">Custom Range</html:option>
-                    </html:select>
-                    <html:div id="custom-range" class="custom-range">
-                        <html:input type="date" id="date-from" class="date-input" />
-                        <html:span>to</html:span>
-                        <html:input type="date" id="date-to" class="date-input" />
-                    </html:div>
-                </html:div>
-                <html:button id="refresh-btn" class="primary-button">
-                    <html:span class="icon">↻</html:span>
-                    Refresh
-                </html:button>
-            </html:div>
-            <html:div class="search-filter">
-                <html:div class="filter-group">
-                    <html:label>Quick Filters</html:label>
-                    <html:div class="tag-filters">
-                        <html:div id="color-filters" class="color-filters"></html:div>    
-                        <html:div id="tag-filters" class="tags-section"></html:div>
-                        <html:div id="active-filters" class="active-filters"></html:div>
-                    </html:div>
-                </html:div>
-            </html:div>
+  xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  title="ZoTracer · Research dashboard"
+  width="1440"
+  height="960"
+  minwidth="900"
+  minheight="640"
+>
+  <html:div class="app-shell" id="dashboard-app">
+    <html:aside class="sidebar" aria-label="Primary navigation">
+      <html:div class="sidebar-header"
+        ><html:div class="brand"
+          ><html:img
+            class="brand-mark"
+            src="chrome://zotracer/content/icons/zotracer-mark.svg"
+            alt="ZoTracer"
+            width="26"
+            height="26"
+          />
+          <html:strong class="brand-name">ZoTracer</html:strong
+          ><html:span class="brand-tagline"
+            >YOUR RESEARCH, IN VIEW</html:span
+          ></html:div
+        >
+        <html:button
+          id="sidebar-toggle"
+          class="sidebar-toggle"
+          aria-label="Collapse sidebar"
+          aria-expanded="true"
+          aria-controls="sidebar-content"
+          ><html:span data-icon="chevron"></html:span
+        ></html:button>
+      </html:div>
+      <html:div id="sidebar-content" class="sidebar-content">
+        <html:div class="nav-caption">WORKSPACE</html:div>
+        <html:nav class="nav-list">
+          <html:button
+            class="nav-button selected"
+            data-view="overview"
+            aria-label="Overview"
+            title="Overview"
+            aria-current="page"
+            ><html:span data-icon="chart"></html:span
+            ><html:span class="nav-label">Overview</html:span></html:button
+          >
+          <html:button
+            class="nav-button"
+            data-view="activity"
+            aria-label="Activity"
+            title="Activity"
+            ><html:span data-icon="history"></html:span
+            ><html:span class="nav-label">Activity</html:span
+            ><html:span id="nav-activity-count" class="nav-count"
+              >—</html:span
+            ></html:button
+          >
+          <html:button
+            class="nav-button"
+            data-view="rankings"
+            aria-label="Rankings"
+            title="Rankings"
+            ><html:span data-icon="trophy"></html:span
+            ><html:span class="nav-label">Rankings</html:span></html:button
+          >
+          <html:button
+            class="nav-button"
+            data-view="milestones"
+            aria-label="Milestones"
+            title="Milestones"
+            ><html:span data-icon="award"></html:span
+            ><html:span class="nav-label">Milestones</html:span></html:button
+          >
+          <html:div class="nav-caption discovery-caption">DISCOVERY</html:div>
+          <html:button
+            class="nav-button"
+            data-view="subscriptions"
+            aria-label="Subscriptions"
+            title="Subscriptions"
+            ><html:span data-icon="rss"></html:span
+            ><html:span class="nav-label">Subscriptions</html:span></html:button
+          >
+        </html:nav>
+        <html:div class="account-block"
+          ><html:div class="nav-caption account-caption">ACCOUNT</html:div>
+          <html:button
+            id="open-zotero"
+            class="nav-item account-link"
+            aria-label="Open Zotero"
+            title="Open Zotero"
+            ><html:span data-icon="book"></html:span
+            ><html:span class="nav-label">Open Zotero</html:span
+            ><html:span data-icon="arrow"></html:span
+          ></html:button>
         </html:div>
-
-        <html:div class="main-content">
-            <html:div class="activity-overview">
-                <html:div class="overview-header">
-                    <html:h2>Activity Overview</html:h2>
-                    <html:button class="collapse-button" title="Toggle overview">
-                        <html:span class="collapse-icon">▼</html:span>
-                    </html:button>
-                </html:div>
-                <!-- <html:div class="activity-visualization">
-                    <html:div class="activity-grid" id="activity-grid">
-                        <html:div class="month-labels">
-                            <html:div class="month-label">Jan</html:div>
-                            <html:div class="month-label">Feb</html:div>
-                            <html:div class="month-label">Mar</html:div>
-                            <html:div class="month-label">Apr</html:div>
-                            <html:div class="month-label">May</html:div>
-                            <html:div class="month-label">Jun</html:div>
-                            <html:div class="month-label">Jul</html:div>
-                            <html:div class="month-label">Aug</html:div>
-                            <html:div class="month-label">Sep</html:div>
-                            <html:div class="month-label">Oct</html:div>
-                            <html:div class="month-label">Nov</html:div>
-                            <html:div class="month-label">Dec</html:div>
-                        </html:div>
-                    </html:div>
-                    <html:div class="heatmap-legend">
-                        <html:span class="legend-text">Less</html:span>
-                        <html:div class="legend-colors">
-                            <html:div class="legend-color" style="background-color: #ebedf0"></html:div>
-                            <html:div class="legend-color" style="background-color: #9be9a8"></html:div>
-                            <html:div class="legend-color" style="background-color: #40c463"></html:div>
-                            <html:div class="legend-color" style="background-color: #30a14e"></html:div>
-                            <html:div class="legend-color" style="background-color: #216e39"></html:div>
-                        </html:div>
-                        <html:span class="legend-text">More</html:span>
-                    </html:div>
-                </html:div> -->
-                <html:div class="additional-visualizations">
-                    <html:div class="chart-container">
-                        <html:h3>Most Active Collections</html:h3>
-                        <html:canvas id="collectionsChart"></html:canvas>
-                    </html:div>
-                    <html:div class="chart-container">
-                        <html:h3>Activity Types</html:h3>
-                        <html:canvas id="activityRadarChart"></html:canvas>
-                    </html:div>
-                </html:div>
-            </html:div>
-
-            <html:div class="activity-details">
-                <html:div class="activity-header">
-                    <html:h2>Activity Details</html:h2>
-                    <html:div class="sort-controls">
-                        <html:button class="sort-button" id="sortByTime">Order by Time ▼</html:button>
-                        <html:button class="sort-button" id="sortByCount">Order by Count ▼</html:button>
-                        <html:div class="dropdown">
-                            <html:button class="sort-button" id="exportButton">Export Data ▼</html:button>
-                            <html:div class="dropdown-content">
-                                <html:a href="#" id="syncToFlomo">Sync to Flomo</html:a>
-                            </html:div>
-                        </html:div>
-                    </html:div>
-                </html:div>
-                <html:div class="activity-list" id="activity-list"></html:div>
-            </html:div>
+        <html:div class="sidebar-bottom"
+          ><html:div class="local-status"
+            ><html:span class="status-dot"></html:span
+            ><html:span>Stored on this device</html:span></html:div
+          >
+          <html:div class="sidebar-utilities"
+            ><html:button
+              id="theme-toggle"
+              class="theme-control"
+              aria-label="Choose theme"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              ><html:span id="theme-symbol"></html:span
+            ></html:button>
+            <html:button
+              id="github-link"
+              class="github-pill"
+              aria-label="Open ZoTracer on GitHub"
+              ><html:span data-icon="github"></html:span
+              ><html:span class="github-label">Star</html:span
+              ><html:span id="github-stars" class="github-count"
+                >—</html:span
+              ></html:button
+            >
+          </html:div>
         </html:div>
-    </html:div>
-
-    <html:div class="tooltip" id="tooltip"></html:div>
-
-    <html:style>
-        .container {
-            display: grid;
-            grid-template-columns: 250px 1fr;
-            gap: 20px;
-            height: 100vh;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-            color: #24292e;
-            background-color: #f6f8fa;
-        }
-
-        .sidebar {
-            background-color: #ffffff;
-            border-right: 1px solid #e1e4e8;
-            padding: 20px;
-            height: 100%;
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .filters {
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .search-filter {
-            margin-top: auto;
-            padding-top: 16px;
-            border-top: 1px solid #e1e4e8;
-        }
-
-        .filter-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-bottom: 16px;
-        }
-
-        .filter-group label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 500;
-            color: #333;
-        }
-
-        .select-control {
-            width: 100%;
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            background-color: white;
-            font-size: 14px;
-            color: #333;
-            cursor: pointer;
-            outline: none;
-            appearance: none;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-            background-repeat: no-repeat;
-            background-position: right 8px center;
-            background-size: 16px;
-            padding-right: 32px;
-        }
-
-        .select-control:hover {
-            border-color: #999;
-        }
-
-        .select-control:focus {
-            border-color: #2196F3;
-            box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.1);
-        }
-
-        .primary-button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            width: 100%;
-            padding: 8px;
-            background-color: #2ea44f;
-            color: #ffffff;
-            border: 1px solid rgba(27, 31, 35, 0.15);
-            border-radius: 6px;
-            font-size: 14px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-
-        .primary-button:hover {
-            background-color: #2c974b;
-        }
-
-        .custom-range {
-            display: none;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .custom-range.visible {
-            display: flex;
-        }
-
-        .date-input {
-            padding: 6px;
-            border: 1px solid #e1e4e8;
-            border-radius: 6px;
-            font-size: 14px;
-        }
-
-        .activity-overview {
-            background: #fff;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            margin: 16px;
-            padding: 16px;
-        }
-
-        .activity-details {
-            background: #fff;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            margin: 16px;
-            padding: 16px;
-        }
-
-        .overview-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 8px;
-        }
-
-        .overview-header h2 {
-            margin: 0;
-            font-size: inherit;
-        }
-
-        .collapse-button {
-            background: none;
-            border: none;
-            padding: 4px 8px;
-            cursor: pointer;
-            color: #586069;
-            border-radius: 3px;
-        }
-
-        .collapse-button:hover {
-            background-color: #f6f8fa;
-        }
-
-        .collapse-icon {
-            display: inline-block;
-            transition: transform 0.15s ease-in-out;
-        }
-
-        .collapsed .collapse-icon {
-            transform: rotate(-90deg);
-        }
-
-        .activity-overview.collapsed > *:not(.overview-header) {
-            display: none;
-        }
-
-        .activity-overview.collapsed + .activity-details {
-            margin-top: 8px;
-        }
-
-        .activity-overview:not(.collapsed) + .activity-details {
-            transition: margin-top 0.15s ease-in-out;
-        }
-
-        .activity-visualization {
-            margin-top: 16px;
-            position: relative;
-            padding-top: 20px;
-            width: 689px;
-        }
-
-        .activity-grid {
-            display: grid;
-            grid-template-rows: repeat(7, 1fr);
-            grid-auto-flow: column;
-            gap: 3px;
-            margin-bottom: 8px;
-            width: 689px;
-        }
-
-        .activity-cell {
-            width: 10px;
-            height: 10px;
-            border-radius: 2px;
-            background-color: #ebedf0;
-            flex-shrink: 0;
-        }
-
-        .month-labels {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 689px;
-            display: grid;
-            grid-template-columns: repeat(53, 13px);
-            font-size: 10px;
-            color: #586069;
-            padding-bottom: 4px;
-            height: 16px;
-        }
-
-        .month-label {
-            grid-row: 1;
-            text-align: left;
-            white-space: nowrap;
-            transform: translateX(-50%);
-        }
-
-        .heatmap-legend {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            font-size: 11px;
-            color: #586069;
-            margin-top: 4px;
-            width: 689px;
-        }
-
-        .legend-colors {
-            display: flex;
-            gap: 2px;
-        }
-
-        .legend-color {
-            width: 10px;
-            height: 10px;
-            border-radius: 2px;
-        }
-
-        .main-content {
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            overflow: hidden;
-        }
-
-        .activity-details {
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-        }
-
-        .activity-details h2 {
-            flex-shrink: 0;
-            margin-top: 0;
-            margin-bottom: 16px;
-        }
-
-        .activity-list {
-            flex-grow: 1;
-            overflow-y: auto;
-            min-height: 0;
-        }
-
-        .article-group {
-            border: 1px solid #e1e4e8;
-            border-radius: 6px;
-            margin-bottom: 12px;
-            background-color: #ffffff;
-        }
-
-        .article-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 16px;
-            cursor: pointer;
-            user-select: none;
-            transition: background-color 0.2s;
-        }
-
-        .article-header:hover {
-            background-color: #f6f8fa;
-        }
-
-        .article-header-content {
-            flex-grow: 1;
-            margin-right: 12px;
-        }
-
-        .article-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: #24292e;
-            margin-bottom: 4px;
-        }
-
-        .article-stats {
-            font-size: 12px;
-            color: #586069;
-        }
-
-        .toggle-button {
-            background: none;
-            border: none;
-            padding: 4px;
-            cursor: pointer;
-            color: #586069;
-        }
-
-        .toggle-button .icon {
-            display: inline-block;
-            transition: transform 0.2s;
-        }
-
-        .activities-list {
-            border-top: 1px solid #e1e4e8;
-            overflow: hidden;
-            transition: max-height 0.3s ease-out;
-        }
-
-        .activities-list.collapsed {
-            max-height: 0;
-            border-top: none;
-        }
-
-        .activity-item {
-            padding: 12px;
-            border-bottom: 1px solid #e1e4e8;
-            background-color: #ffffff;
-            transition: background-color 0.2s;
-        }
-
-        .activity-item:last-child {
-            border-bottom: none;
-        }
-
-        .activity-item:hover {
-            background-color: #f6f8fa;
-        }
-
-        .activity-title {
-            font-size: 13px;
-            color: #24292e;
-            margin-bottom: 4px;
-        }
-
-        .activity-time {
-            font-size: 12px;
-            color: #586069;
-        }
-
-        .empty-message {
-            padding: 32px;
-            text-align: center;
-            color: #586069;
-            font-size: 14px;
-            background: #f6f8fa;
-            border-radius: 6px;
-            border: 1px dashed #e1e4e8;
-        }
-
-        .tooltip {
-            position: fixed;
-            background-color: rgba(0, 0, 0, 0.8);
-            color: #fff;
-            padding: 8px 10px;
-            border-radius: 4px;
-            font-size: 12px;
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.15s ease-in-out;
-            z-index: 9999;
-            white-space: nowrap;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-        }
-
-        .tooltip.visible {
-            opacity: 1;
-        }
-
-        .tag-filters {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .tags-section {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .tag-filter {
-            background: #f6f8fa;
-            border: 1px solid #e1e4e8;
-            border-radius: 12px;
-            padding: 4px 10px;
-            font-size: 12px;
-            color: #24292e;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .tag-filter:hover {
-            background: #f3f4f6;
-            border-color: #d1d5da;
-        }
-
-        .tag-filter.active {
-            background: #0366d6;
-            color: white;
-            border-color: #0366d6;
-        }
-
-        .color-filters {
-            display: flex;
-            gap: 8px;
-            padding: 4px 0;
-        }
-
-        .color-filter {
-            width: 24px;
-            height: 24px;
-            border-radius: 4px;
-            border: 2px solid transparent;
-            cursor: pointer;
-            padding: 0;
-            transition: all 0.2s;
-        }
-
-        .color-filter:hover {
-            transform: scale(1.1);
-        }
-
-        .color-filter.active {
-            border-color: #24292e;
-            transform: scale(1.1);
-        }
-
-        .active-filters {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            min-height: 28px;
-            padding: 4px 0;
-        }
-
-        .active-filter {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            background: #f6f8fa;
-            border: 1px solid #e1e4e8;
-            border-radius: 12px;
-            padding: 4px 8px;
-            font-size: 12px;
-            color: #24292e;
-        }
-
-        .active-filter .remove {
-            cursor: pointer;
-            color: #586069;
-            font-size: 14px;
-            line-height: 1;
-            padding: 0 2px;
-        }
-
-        .active-filter .remove:hover {
-            color: #24292e;
-        }
-
-        .active-filter .color-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            display: inline-block;
-        }
-
-        .chart-container {
-            flex: 1;
-            background: white;
-            border: 1px solid #e1e4e8;
-            border-radius: 6px;
-            padding: 6px;
-            min-height: 45px;
-            max-height: 95px;
-        }
-
-        .chart-container h3 {
-            margin: 0 0 2px 0;
-            font-size: 11px;
-            color: #24292e;
-            font-weight: 600;
-            line-height: 1;
-        }
-
-        .additional-visualizations {
-            display: flex;
-            gap: 12px;
-            margin-top: 4px;
-            margin-bottom: 4px;
-        }
-
-        .activity-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1rem;
-        }
-        
-        .sort-controls {
-            display: flex;
-            gap: 1rem;
-        }
-        
-        .sort-button {
-            padding: 0.5rem 1rem;
-            background-color: #f5f5f5;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 0.9rem;
-            transition: background-color 0.2s;
-        }
-        
-        .sort-button:hover {
-            background-color: #e9e9e9;
-        }
-        
-        .activity-time {
-            color: #666;
-            font-size: 0.9rem;
-        }
-
-        .activity-tag {
-            display: inline-block;
-            padding: 2px 8px;
-            margin: 0 4px;
-            background-color: #f0f0f0;
-            border-radius: 12px;
-            font-size: 0.85rem;
-            color: #666;
-        }
-
-        .activity-action {
-            font-weight: 500;
-            color: #333;
-            margin-bottom: 4px;
-            display: block;
-        }
-
-        .annotation-text {
-            margin: 8px 0;
-            color: #444;
-            line-height: 1.4;
-            padding-left: 8px;
-            border-left: 3px solid #e0e0e0;
-        }
-
-        .annotation-comment {
-            margin: 6px 0;
-            color: #666;
-            font-style: italic;
-        }
-
-        .comment-icon {
-            opacity: 0.7;
-            margin-right: 4px;
-        }
-
-        .quote-mark {
-            color: #999;
-            font-family: serif;
-            font-size: 1.2em;
-        }
-
-        .tags-container {
-            margin-top: 6px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .activity-tag {
-            display: inline-flex;
-            align-items: center;
-            padding: 2px 8px;
-            background-color: #f5f5f5;
-            border-radius: 12px;
-            font-size: 0.85rem;
-            color: #666;
-            transition: background-color 0.2s;
-        }
-
-        .activity-tag:hover {
-            background-color: #e8e8e8;
-        }
-
-        .tag-icon {
-            color: #999;
-            margin-right: 4px;
-            font-weight: bold;
-        }
-
-        .color-dot {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-left: 6px;
-            vertical-align: middle;
-            border: 1px solid rgba(0, 0, 0, 0.1);
-        }
-
-        .note-text {
-            margin: 8px 0;
-            color: #444;
-            line-height: 1.4;
-            padding: 8px;
-            background-color: #f9f9f9;
-            border-radius: 4px;
-        }
-
-        .activity-content {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            padding: 4px 8px;
-            background: white;
-            border-radius: 4px;
-            transition: background-color 0.2s;
-        }
-
-        .activity-content:hover {
-            background: #f8f9fa;
-        }
-
-        .activity-header {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .activity-action {
-            font-weight: 500;
-            color: #333;
-            flex-grow: 1;
-            font-size: 0.95rem;
-        }
-
-        .activity-details {
-            margin-left: 20px;
-            border-left: 2px solid #e0e0e0;
-            padding-left: 8px;
-        }
-
-        .annotation-text {
-            color: #444;
-            line-height: 1.3;
-            font-size: 0.9rem;
-        }
-
-        .annotation-comment {
-            margin-top: 2px;
-            color: #666;
-            font-style: italic;
-            font-size: 0.85rem;
-        }
-
-        .tags-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            margin-left: 20px;
-            margin-top: 2px;
-        }
-
-        .activity-tag {
-            display: inline-flex;
-            align-items: center;
-            padding: 1px 8px;
-            background-color: #f0f2f5;
-            border-radius: 10px;
-            font-size: 0.85rem;
-            color: #666;
-            transition: all 0.2s;
-            border: 1px solid transparent;
-        }
-
-        .activity-tag:hover {
-            background-color: #e8e8e8;
-            border-color: #ddd;
-        }
-
-        .tag-icon {
-            color: #999;
-            margin-right: 4px;
-            font-weight: bold;
-        }
-
-        .color-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            border: 1px solid rgba(0, 0, 0, 0.1);
-            flex-shrink: 0;
-        }
-
-        .note-text {
-            color: #444;
-            line-height: 1.3;
-            font-size: 0.9rem;
-            padding: 4px 8px;
-            background-color: #f8f9fa;
-            border-radius: 4px;
-            margin: 2px 0;
-        }
-
-        .activity-item {
-            padding: 6px 12px;
-            border-bottom: 1px solid #eee;
-            transition: background-color 0.2s;
-        }
-
-        .activity-item:hover {
-            background-color: #f8f9fa;
-        }
-
-        .activity-time {
-            margin-top: 4px;
-            color: #888;
-            font-size: 0.8rem;
-        }
-
-        .dropdown {
-            position: relative;
-            display: inline-block;
-        }
-
-        .dropdown-content {
-            display: none;
-            position: absolute;
-            right: 0;
-            top: 100%;
-            background-color: #fff;
-            min-width: 120px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            z-index: 1000;
-        }
-
-        .dropdown-content a {
-            color: #333;
-            padding: 8px 12px;
-            text-decoration: none;
-            display: block;
-            font-size: 0.9rem;
-            transition: background-color 0.2s;
-        }
-
-        .dropdown-content a:hover {
-            background-color: #f5f5f5;
-        }
-
-        .dropdown:hover .dropdown-content {
-            display: block;
-        }
-
-        .dropdown:hover .sort-button {
-            background-color: #e9e9e9;
-        }
-
-        .overview-section {
-            margin-bottom: 20px;
-        }
-
-        .overview-section:last-child {
-            margin-bottom: 0;
-        }
-
-        .section-title {
-            font-size: 1.1em;
-            font-weight: 500;
-            color: #333;
-            margin-bottom: 12px;
-        }
-
-        #collections-chart-container,
-        #activity-types-chart-container {
-            padding: 0;
-            margin: 0;
-        }
-    </html:style>
-
-    <script type="application/javascript" src="chrome://zotracer/content/lib/chart.min.js"/>
-    <script type="application/javascript" src="chrome://zotero/content/include.js"/>
-    <script type="application/javascript" src="chrome://zotracer/content/activityLog.js"/>
+      </html:div>
+    </html:aside>
+    <html:main class="workspace">
+      <html:header class="page-header"
+        ><html:div
+          ><html:div class="eyebrow">YOUR RESEARCH WORKSPACE</html:div
+          ><html:h1 id="page-title">Overview</html:h1
+          ><html:p id="page-subtitle"
+            >A little perspective on the work behind your ideas.</html:p
+          ></html:div
+        ><html:div class="header-status"
+          ><html:span class="status-dot"></html:span
+          ><html:span id="updated-at">Ready when you are</html:span></html:div
+        ></html:header
+      >
+      <html:div class="toolbar"
+        ><html:div class="period-control" aria-label="Time period"
+          ><html:button data-period="today" aria-pressed="false"
+            >Day</html:button
+          ><html:button data-period="week" aria-pressed="false"
+            >Week</html:button
+          ><html:button data-period="month" class="selected" aria-pressed="true"
+            >Month</html:button
+          ><html:button data-period="all" aria-pressed="false"
+            >All time</html:button
+          ><html:button data-period="custom" aria-pressed="false"
+            >Custom</html:button
+          ></html:div
+        ><html:div class="toolbar-dates">
+          <html:div
+            id="period-navigation"
+            class="period-navigation"
+            aria-label="Navigate selected period"
+          >
+            <html:button
+              id="period-previous"
+              class="period-arrow"
+              aria-label="Previous month"
+              >‹</html:button
+            >
+            <html:span id="selected-period" aria-live="polite"></html:span>
+            <html:button
+              id="period-next"
+              class="period-arrow"
+              aria-label="Next month"
+              >›</html:button
+            >
+            <html:span id="period-partial" class="subtle"></html:span>
+            <html:button id="period-current" class="text-button"
+              >This month</html:button
+            >
+          </html:div>
+          <html:div class="custom-dates" id="custom-range" hidden="hidden"
+            ><html:label
+              ><html:span class="visually-hidden">From</html:span
+              ><html:input type="date" id="date-from" /></html:label
+            ><html:span>—</html:span
+            ><html:label
+              ><html:span class="visually-hidden">To</html:span
+              ><html:input type="date" id="date-to" /></html:label
+          ></html:div> </html:div
+        ><html:div class="toolbar-actions"
+          ><html:button
+            id="filter-button"
+            class="button"
+            aria-expanded="false"
+            aria-controls="filter-panel"
+            ><html:span data-icon="filter"></html:span>Filters<html:span
+              id="filter-count"
+              class="filter-count"
+              hidden="hidden"
+            ></html:span></html:button
+          ><html:button
+            id="refresh-btn"
+            class="icon-button"
+            title="Refresh data"
+            aria-label="Refresh data"
+            ><html:span data-icon="refresh"></html:span></html:button></html:div
+      ></html:div>
+      <html:section
+        class="filter-panel"
+        id="filter-panel"
+        hidden="hidden"
+        aria-label="Activity filters"
+      >
+        <html:div class="filter-primary">
+          <html:div id="workspace-scope" class="workspace-scope">
+            <html:span class="field-label">Research scope</html:span>
+            <html:div
+              class="scope-control"
+              role="group"
+              aria-label="Research activity scope"
+            >
+              <html:button
+                data-scope="all"
+                class="selected"
+                aria-pressed="true"
+                title="All"
+                aria-label="All"
+                ><html:span data-icon="layers" aria-hidden="true"></html:span
+              ></html:button>
+              <html:button
+                data-scope="personal"
+                aria-pressed="false"
+                title="Personal Study"
+                aria-label="Personal Study"
+                ><html:span data-icon="book" aria-hidden="true"></html:span
+              ></html:button>
+              <html:button
+                data-scope="collaborative"
+                aria-pressed="false"
+                title="Collaborative Research"
+                aria-label="Collaborative Research"
+                ><html:span data-icon="people" aria-hidden="true"></html:span
+              ></html:button>
+            </html:div>
+          </html:div>
+          <html:label class="filter-type-field"
+            >Activity type<html:select id="filter-type"
+              ><html:option value="all">All activities</html:option
+              ><html:option value="reading">Reading signals</html:option
+              ><html:option value="annotations">Annotations</html:option
+              ><html:option value="notes">Notes</html:option
+              ><html:option value="library"
+                >Library activity</html:option
+              ></html:select
+            ></html:label
+          >
+          <html:div class="filter-color-field"
+            ><html:span class="field-label">Annotation colors</html:span
+            ><html:div id="color-filters" class="color-filters"></html:div
+          ></html:div>
+          <html:button id="clear-filters" class="text-button filter-reset"
+            >Reset</html:button
+          >
+        </html:div>
+        <html:div id="group-filter" class="group-filter" hidden="hidden">
+          <html:input
+            id="group-search"
+            type="search"
+            placeholder="Find a group library"
+            aria-label="Find a group library"
+          />
+          <html:select id="group-select" aria-label="Group library"
+            ><html:option value=""
+              >All group libraries</html:option
+            ></html:select
+          >
+          <html:span id="group-count" class="subtle"></html:span>
+        </html:div>
+        <html:div class="filter-tags-section">
+          <html:div class="filter-tags-heading"
+            ><html:span class="field-label">Tags</html:span
+            ><html:input
+              id="tag-search"
+              type="search"
+              placeholder="Search tags…"
+              aria-label="Search tags"
+          /></html:div>
+          <html:div
+            id="selected-tags"
+            class="filter-chips selected-tags"
+            aria-label="Selected tags"
+            hidden="hidden"
+          ></html:div>
+          <html:div id="tag-filters" class="filter-chips"></html:div>
+          <html:div class="filter-tags-footer"
+            ><html:span
+              id="tag-result-count"
+              class="subtle"
+              aria-live="polite"
+            ></html:span
+            ><html:button
+              id="tag-show-more"
+              class="text-button"
+              aria-expanded="false"
+              aria-controls="tag-filters"
+              hidden="hidden"
+              >Show more</html:button
+            ></html:div
+          >
+        </html:div>
+      </html:section>
+      <html:div class="focus-banner" id="focus-filter" hidden="hidden"
+        ><html:span id="focus-label"></html:span
+        ><html:button class="text-button" id="clear-focus"
+          >Clear focus</html:button
+        ></html:div
+      >
+      <html:div
+        id="dashboard-status"
+        class="notice"
+        role="status"
+        aria-live="polite"
+        >Loading your research activity…</html:div
+      >
+      <html:section id="view-overview" class="view-panel" aria-label="Overview">
+        <html:div class="overview-grid">
+          <html:div class="insights-column">
+            <html:section class="card summary-card"
+              ><html:div class="mini-stats"
+                ><html:div
+                  ><html:strong id="stat-week">—</html:strong
+                  ><html:span>7 days</html:span></html:div
+                ><html:div
+                  ><html:strong id="stat-month">—</html:strong
+                  ><html:span>30 days</html:span></html:div
+                ><html:div
+                  title="Activities per active day in the selected period"
+                  ><html:strong id="stat-average">—</html:strong
+                  ><html:span>Daily avg.</html:span></html:div
+                ><html:div
+                  ><html:strong id="stat-days">—</html:strong
+                  ><html:span>Active days</html:span></html:div
+                ></html:div
+              ><html:div class="card-heading"
+                ><html:h2>Most active articles</html:h2
+                ><html:span class="subtle">This period</html:span></html:div
+              ><html:div id="top-articles" class="top-list"></html:div
+              ><html:div class="summary-footer"
+                ><html:span
+                  >First activity
+                  <html:strong id="first-activity">—</html:strong></html:span
+                ><html:span id="all-active-days"
+                  >— active days</html:span
+                ></html:div
+              ></html:section
+            >
+            <html:section class="card heatmap-card"
+              ><html:div class="card-heading"
+                ><html:h2>Activity map</html:h2
+                ><html:span class="tiny-label">26 WEEKS</html:span></html:div
+              ><html:p class="card-description"
+                >Small steps, a growing body of work.</html:p
+              ><html:div
+                id="activity-grid"
+                class="heatmap"
+                aria-label="Daily activity over the past 26 weeks"
+              ></html:div
+              ><html:div class="heatmap-footer"
+                ><html:span>Local time · click a day to explore</html:span
+                ><html:div class="heatmap-legend"
+                  ><html:span>Less</html:span><html:i data-level="0"></html:i
+                  ><html:i data-level="1"></html:i
+                  ><html:i data-level="2"></html:i
+                  ><html:i data-level="3"></html:i
+                  ><html:i data-level="4"></html:i
+                  ><html:span>More</html:span></html:div
+                ></html:div
+              ></html:section
+            >
+            <html:section class="card trend-card"
+              ><html:div class="card-heading"
+                ><html:h2>Activity trend</html:h2
+                ><html:button
+                  id="expand-trend"
+                  class="text-button"
+                  aria-label="Expand activity trend"
+                  >↗</html:button
+                ></html:div
+              ><html:p class="card-description" id="trend-caption"
+                >Activities by day</html:p
+              ><html:div id="activity-trend" class="trend-chart"></html:div
+              ><html:div class="trend-footer"
+                ><html:span id="trend-start">—</html:span
+                ><html:span id="trend-end">—</html:span></html:div
+              ></html:section
+            >
+          </html:div>
+          <html:div class="main-column">
+            <html:section class="card hero-card"
+              ><html:div class="hero-heading"
+                ><html:span class="section-kicker">RESEARCH ACTIVITY</html:span
+                ><html:span class="subtle" id="period-caption"
+                  >This month</html:span
+                ></html:div
+              ><html:div class="hero-metric"
+                ><html:span class="metric-label">RECORDED ACTIVITIES</html:span
+                ><html:strong id="total-activities">—</html:strong
+                ><html:div class="hero-secondary"
+                  >Across
+                  <html:strong id="total-articles">—</html:strong> distinct
+                  articles</html:div
+                ><html:span id="range-caption" class="range-caption"
+                  >—</html:span
+                ></html:div
+              ><html:div
+                id="category-meter"
+                class="category-meter"
+                aria-label="Activity distribution"
+              ></html:div
+              ><html:div id="category-cards" class="category-cards"></html:div
+              ><html:p class="metric-note"
+                >A record of interaction, annotation and thought. Activity is
+                not a measure of reading time.</html:p
+              ></html:section
+            >
+            <html:section class="card daily-card"
+              ><html:div class="card-heading"
+                ><html:div
+                  class="section-tabs"
+                  role="tablist"
+                  aria-label="Activity breakdown"
+                  ><html:button
+                    id="tab-daily"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="daily-breakdown-panel"
+                    data-breakdown="daily"
+                    class="tab-label selected"
+                    >Daily breakdown</html:button
+                  ><html:button
+                    id="tab-collections"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="collection-breakdown-panel"
+                    data-breakdown="collections"
+                    tabindex="-1"
+                    class="tab-label"
+                    >Collections</html:button
+                  ></html:div
+                ><html:button class="text-button" data-go="activity"
+                  >View activity<html:span
+                    data-icon="arrow"
+                  ></html:span></html:button></html:div
+              ><html:div
+                id="daily-breakdown-panel"
+                role="tabpanel"
+                aria-labelledby="tab-daily"
+                ><html:div class="table-scroll"
+                  ><html:table class="data-table"
+                    ><html:thead
+                      ><html:tr
+                        ><html:th>Date</html:th><html:th>Activities</html:th
+                        ><html:th>Articles</html:th
+                        ><html:th>Annotations</html:th
+                        ><html:th>Notes</html:th></html:tr
+                      ></html:thead
+                    ><html:tbody
+                      id="daily-rows"
+                    ></html:tbody></html:table></html:div></html:div
+              ><html:div
+                id="collection-breakdown-panel"
+                role="tabpanel"
+                aria-labelledby="tab-collections"
+                hidden="hidden"
+              >
+                <html:div
+                  id="collection-breadcrumbs"
+                  class="collection-breadcrumbs"
+                  aria-label="Collection hierarchy"
+                ></html:div>
+                <html:div
+                  id="collection-chart"
+                  class="collection-chart"
+                ></html:div>
+                <html:button
+                  id="collection-show-all"
+                  class="text-button"
+                  hidden="hidden"
+                  >Show all</html:button
+                >
+                <html:p class="collection-explanation"
+                  >Current article membership, including subcollections.
+                  Activities in multiple branches count in each branch. Open a
+                  row for activity; use › to explore subcollections.</html:p
+                > </html:div
+              ><html:div class="card-footer" id="breakdown-caption"
+                >Select a date to revisit its activity.</html:div
+              ></html:section
+            >
+          </html:div>
+        </html:div>
+      </html:section>
+      <html:section
+        id="view-activity"
+        class="view-panel"
+        hidden="hidden"
+        aria-label="Activity details"
+        ><html:section class="card activity-card"
+          ><html:div class="card-heading"
+            ><html:div
+              ><html:h2>Activity details</html:h2
+              ><html:p class="card-description" id="activity-summary"
+                >Your research, one step at a time.</html:p
+              ></html:div
+            ><html:div class="inline-actions"
+              ><html:select id="activity-sort" aria-label="Sort activity"
+                ><html:option value="recent">Newest first</html:option
+                ><html:option value="oldest"
+                  >Oldest first</html:option
+                ></html:select
+              ><html:button class="button" id="export-csv"
+                ><html:span data-icon="download"></html:span>Export
+                CSV</html:button
+              ><html:button class="button primary" id="syncToFlomo"
+                ><html:span data-icon="share"></html:span>Send to
+                Flomo</html:button
+              ></html:div
+            ></html:div
+          ><html:div id="activity-list" class="activity-list"></html:div
+          ><html:div class="pagination"
+            ><html:span id="activity-page-label"></html:span
+            ><html:div
+              ><html:button class="button" id="previous-page"
+                >Previous</html:button
+              ><html:button class="button" id="next-page"
+                >Next</html:button
+              ></html:div
+            ></html:div
+          ></html:section
+        ></html:section
+      >
+      <html:section
+        id="view-rankings"
+        class="view-panel"
+        hidden="hidden"
+        aria-label="Personal rankings"
+        ><html:div class="ranking-toolbar"
+          ><html:div class="period-control" aria-label="Rank by"
+            ><html:button
+              data-ranking="articles"
+              class="selected"
+              aria-pressed="true"
+              >Articles</html:button
+            ><html:button data-ranking="authors" aria-pressed="false"
+              >Authors</html:button
+            ><html:button data-ranking="journals" aria-pressed="false"
+              >Journals</html:button
+            ></html:div
+          ><html:span class="subtle"
+            >Based on your recorded activity</html:span
+          ></html:div
+        ><html:section class="card ranking-card"
+          ><html:div class="table-scroll"
+            ><html:table class="data-table ranking-table"
+              ><html:thead
+                ><html:tr
+                  ><html:th>Rank</html:th
+                  ><html:th id="ranking-title">Article</html:th
+                  ><html:th>Articles</html:th><html:th>Activities</html:th
+                  ><html:th>Annotations</html:th><html:th>Notes</html:th
+                  ><html:th>Last activity</html:th
+                  ><html:th>Share</html:th></html:tr
+                ></html:thead
+              ><html:tbody
+                id="ranking-rows"
+              ></html:tbody></html:table></html:div
+          ><html:div class="card-footer" id="ranking-caption"
+            >Articles with the most recorded interactions in this
+            period.</html:div
+          ></html:section
+        ></html:section
+      >
+      <html:section
+        id="view-milestones"
+        class="view-panel"
+        hidden="hidden"
+        aria-label="Personal milestones"
+        ><html:div class="milestone-intro"
+          ><html:div
+            ><html:h2>A practice worth noticing.</html:h2
+            ><html:p
+              >Personal milestones from your all-time recorded activity.</html:p
+            ></html:div
+          ><html:div class="milestone-total"
+            ><html:strong id="milestones-unlocked">0</html:strong
+            ><html:span>/ 6</html:span><html:small>badges earned</html:small
+            ><html:div class="progress-track"
+              ><html:span
+                id="milestones-progress"
+              ></html:span></html:div></html:div></html:div
+        ><html:p
+          id="milestone-tier-counts"
+          class="milestone-tier-counts"
+        ></html:p
+        ><html:div id="milestone-grid" class="milestone-grid"></html:div
+        ><html:div class="milestone-footer">
+          <html:p class="milestone-footnote"
+            >Kept on this device. A reflection of your practice, never a
+            competition.</html:p
+          >
+          <html:p class="milestone-suggestion"
+            >Have a milestone idea?
+            <html:a
+              id="milestone-suggest"
+              href="https://github.com/etShaw-zh/zotracer/issues/new"
+              >Suggest it on GitHub.</html:a
+            ></html:p
+          >
+        </html:div>
+      </html:section>
+      <html:section
+        id="view-subscriptions"
+        hidden="hidden"
+        aria-label="RSS subscriptions"
+        ><html:div id="subscriptions-view"></html:div
+      ></html:section>
+      <html:footer class="workspace-footer"
+        ><html:span
+          >ZoTracer
+          <html:small id="dashboard-version"
+            >v__buildVersion__</html:small
+          ></html:span
+        ><html:span
+          >A trace of your research. A space for perspective.</html:span
+        ></html:footer
+      >
+    </html:main>
+  </html:div>
+  <script
+    type="application/javascript"
+    src="chrome://zotero/content/include.js"
+  />
+  <script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-model.js"
+  />
+  <script
+    type="application/javascript"
+    src="chrome://zotracer/content/activityLog.js"
+  />
+  <script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-interactions.js"
+  />
+  <script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-sidebar.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-subscriptions.js"
+  />
 </window>

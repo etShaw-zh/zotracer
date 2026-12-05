@@ -173,20 +173,36 @@ export class ActivityRepository extends EntityStore {
       );
     });
   }
-  async getActivities(limit?: number, offset = 0, onlyArticles = false) {
+  async getActivities(
+    limit?: number,
+    offset = 0,
+    onlyArticles = false,
+    options: { summary?: boolean; visibleOnly?: boolean; ids?: number[] } = {},
+  ) {
     if (
       (limit !== undefined && (!Number.isInteger(limit) || limit < 0)) ||
       !Number.isInteger(offset) ||
       offset < 0
     )
       throw new Error("Invalid activity pagination");
-    let sql = `SELECT a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,
+    if (options.ids?.some((id) => !Number.isInteger(id) || id <= 0))
+      throw new Error("Invalid activity IDs");
+    if (options.ids && !options.ids.length) return [];
+    const conditions: string[] = [];
+    const params: any[] = [];
+    if (onlyArticles) conditions.push("a.article_id IS NOT NULL");
+    if (onlyArticles || options.visibleOnly) conditions.push("a.visible=1");
+    if (options.ids) {
+      conditions.push(`a.id IN (${options.ids.map(() => "?").join(",")})`);
+      params.push(...options.ids);
+    }
+    let sql = `SELECT a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,s.library_id subject_library_id,
+      ${options.summary ? "(SELECT json_group_array(json_object('tag',t.name,'type',it.tag_type)) FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=s.id)" : "NULL"} subject_tags,
       p.zotero_key article_key,p.local_item_id article_local_id,p.title article_title,p.library_id,p.collection_ids,
-      f.zotero_key attachment_key,f.local_item_id attachment_local_id,c.body content_body,cc.body comment_body
+      f.zotero_key attachment_key,f.local_item_id attachment_local_id,${options.summary ? "substr(c.body,1,280)" : "c.body"} content_body,${options.summary ? "substr(cc.body,1,280)" : "cc.body"} comment_body
       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
       LEFT JOIN items f ON f.id=a.attachment_id LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
-      ${onlyArticles ? "WHERE a.article_id IS NOT NULL AND a.visible=1" : ""} ORDER BY a.timestamp DESC,a.id DESC`;
-    const params: any[] = [];
+      ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""} ORDER BY a.timestamp DESC,a.id DESC`;
     if (limit !== undefined || offset) {
       sql += " LIMIT ? OFFSET ?";
       params.push(limit ?? -1, offset);
@@ -220,7 +236,8 @@ export class ActivityRepository extends EntityStore {
         event: r.source_event,
         type: r.source_type,
         itemType: kind,
-        libraryId: r.library_id,
+        libraryId: r.library_id ?? r.subject_library_id,
+        subjectTags: r.subject_tags ? JSON.parse(r.subject_tags) : [],
         articleId: r.article_local_id,
         articleKey: r.article_key,
         articleTitle: r.article_title,

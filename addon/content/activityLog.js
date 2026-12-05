@@ -1,1161 +1,1553 @@
+/* global ZoTracerDashboard, Zotero */
 const ZoTracerActivityLog = {
-    activities: [],
-    collectionsChart: null,
-    activityRadarChart: null,
-    dbManager: null,
-    sortTimeAsc: true,
-    sortCountAsc: true,
-    
-    init: async function() {
-        try {
-            // Wait for Zotero to be ready
-            await Promise.all([
-                Zotero.initializationPromise,
-                Zotero.unlockPromise,
-                Zotero.uiReadyPromise,
-              ]);
-            
-            // Wait for ZoTracer to be ready
-            if (!window.Zotero.ZoTracer) {
-                console.error("[ZoTracer] ZoTracer module not found");
-                return;
-            }
-            
-            // Initialize database manager
-            this.dbManager = Zotero.ZoTracer.DatabaseManager.getInstance();
-            await this.dbManager.init();
-            
-            // Initialize UI elements
-            this.filterType = document.getElementById('filter-type');
-            this.activityGrid = document.getElementById('activity-grid');
-            this.activityList = document.getElementById('activity-list');
-            this.tooltip = document.getElementById('tooltip');
-            this.refreshBtn = document.getElementById('refresh-btn');
-            this.timeRange = document.getElementById('time-range');
-            this.customRange = document.getElementById('custom-range');
-            this.dateFrom = document.getElementById('date-from');
-            this.dateTo = document.getElementById('date-to');
-            this.activeFilters = document.getElementById('active-filters');
-            this.colorFilters = document.getElementById('color-filters');
-            this.tagFilters = document.getElementById('tag-filters');
-            
-            // Initialize filter states
-            this.activeTagFilters = new Set();
-            this.activeColorFilters = new Set();
-            
-            // Add event listeners for tag filters
-            document.querySelectorAll('.tag-filter').forEach(button => {
-                button.addEventListener('click', () => {
-                    const tag = button.dataset.tag;
-                    button.classList.toggle('active');
-                    
-                    if (this.activeTagFilters.has(tag)) {
-                        this.activeTagFilters.delete(tag);
-                        this.removeActiveFilter(tag);
-                    } else {
-                        this.activeTagFilters.add(tag);
-                        this.addActiveFilter(tag);
-                    }
-                    
-                    this.updateActivityLog();
-                });
-            });
-            
-            // Add event listeners for color filters
-            document.querySelectorAll('.color-filter').forEach(button => {
-                button.addEventListener('click', () => {
-                    const color = button.dataset.color;
-                    button.classList.toggle('active');
-                    
-                    if (this.activeColorFilters.has(color)) {
-                        this.activeColorFilters.delete(color);
-                        this.removeActiveFilter(color);
-                    } else {
-                        this.activeColorFilters.add(color);
-                        this.addActiveFilter(color, true);
-                    }
-                    
-                    this.updateActivityLog();
-                });
-            });
-            
-            // Add event listeners for other controls
-            this.filterType.addEventListener('change', () => this.updateActivityLog());
-            this.refreshBtn.addEventListener('click', () => {
-                console.log("[ZoTracer] Refresh button clicked");
-                this.updateActivityLog(this.filterType.value);
-            });
-            this.timeRange.addEventListener('change', () => this.handleTimeRangeChange());
-            this.dateFrom.addEventListener('change', () => this.updateActivityLog());
-            this.dateTo.addEventListener('change', () => this.updateActivityLog());
-            
-            // Initialize sort buttons
-            this.initializeSortButtons();
-            
-            // Add event listeners for sorting and flomo sync
-            this.setupEventListeners();
-            
-            // Initial load
-            await this.updateActivityLog(this.filterType.value);
-        } catch (error) {
-            console.error("[ZoTracer] Error initializing activity log:", error);
-        }
-    },
-
-    addActiveFilter: function(value, isColor = false) {
-        const filter = document.createElement('div');
-        filter.className = 'active-filter';
-        filter.dataset.value = value;
-        
-        if (isColor) {
-            const colorDot = document.createElement('span');
-            colorDot.className = 'color-dot';
-            colorDot.style.backgroundColor = value;
-            filter.appendChild(colorDot);
-        } else {
-            filter.textContent = value;
-        }
-        
-        const remove = document.createElement('span');
-        remove.className = 'remove';
-        remove.textContent = '×';
-        remove.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (isColor) {
-                this.activeColorFilters.delete(value);
-                document.querySelector(`.color-filter[data-color="${value}"]`).classList.remove('active');
-            } else {
-                this.activeTagFilters.delete(value);
-                document.querySelector(`.tag-filter[data-tag="${value}"]`).classList.remove('active');
-            }
-            filter.remove();
-            this.updateActivityLog();
-        });
-        
-        filter.appendChild(remove);
-        this.activeFilters.appendChild(filter);
-    },
-
-    removeActiveFilter: function(value) {
-        const filter = this.activeFilters.querySelector(`.active-filter[data-value="${value}"]`);
-        if (filter) {
-            filter.remove();
-        }
-    },
-
-    articleGroupKey: function(activity) {
-        return `${activity.libraryId ?? 'legacy'}:${activity.articleId ?? activity.articleKey ?? 'other'}`;
-    },
-
-    updateActivityLog: async function(type) {
-        console.log("[ZoTracer] Updating activity log with type:", type);
-        try {
-            if (!Zotero.ZoTracer?.DatabaseManager) {
-                console.error("[ZoTracer] Database manager not available");
-                return;
-            }
-
-            const dbManager = Zotero.ZoTracer.DatabaseManager.getInstance();
-            if (!dbManager) {
-                console.error("[ZoTracer] Could not get database manager instance");
-                return;
-            }
-
-            const { startDate, endDate } = this.getDateRange();
-            console.log("[ZoTracer] Date range:", { startDate, endDate });
-            
-            // Get activities from database
-            this.activities = await dbManager.getActivitiesSimple();
-            console.log("[ZoTracer] Retrieved activities:", this.activities.length);
-            
-            // Extract unique tags and colors from activities
-            this.updateFilterOptions(this.activities);
-            
-            // Use the current filter type if none provided
-            const filterType = type || this.filterType.value;
-            console.log("[ZoTracer] Filtering by type:", filterType);
-            
-            // Filter activities
-            const filteredActivities = this.activities.filter(activity => {
-                const activityDate = new Date(activity.timestamp);
-                const matchesDate = activityDate >= startDate && activityDate <= endDate;
-                const matchesType = filterType === 'all' ? true : activity.activityType === filterType;
-                
-                // Check tag filters
-                const matchesTags = this.activeTagFilters.size === 0 || Array.from(this.activeTagFilters).some(tag => {
-                    return (activity.annotationTags && activity.annotationTags.includes(tag));
-                });
-                
-                // Check color filters
-                const matchesColors = this.activeColorFilters.size === 0 || Array.from(this.activeColorFilters).some(color => {
-                    return activity.annotationColor === color;
-                });
-                
-                return matchesDate && matchesType && matchesTags && matchesColors;
-            });
-            
-            console.log("[ZoTracer] Filtered activities:", filteredActivities.length);
-
-            // Sort activities by timestamp in descending order
-            filteredActivities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-
-            // Update visualizations
-            this.updateActivityGrid(filteredActivities);
-            this.updateCollectionsChart(filteredActivities);
-            this.updateActivityRadarChart(filteredActivities);
-            this.displayActivities(filteredActivities);
-        } catch (error) {
-            console.error("[ZoTracer] Error updating activity log:", error);
-            if (this.activityList) {
-                this.activityList.innerHTML = `
-                    <div class="empty-message" style="color: #cf222e;">
-                        Error updating activity log. Please try again.
-                        <small>${error.message || ''}</small>
-                    </div>
-                `;
-            }
-        }
-    },
-
-    handleTimeRangeChange: function() {
-        const value = this.timeRange.value;
-        this.customRange.style.display = value === 'custom' ? 'flex' : 'none';
-        this.updateActivityLog();
-    },
-
-    getDateRange: function() {
-        const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        let startDate, endDate = new Date(now.getTime());
-
-        switch (this.timeRange.value) {
-            case 'today':
-                startDate = today;
-                break;
-            case 'week':
-                startDate = new Date(today.getTime());
-                startDate.setDate(startDate.getDate() - 7);
-                break;
-            case 'month':
-                startDate = new Date(today.getTime());
-                startDate.setMonth(startDate.getMonth() - 1);
-                break;
-            case 'custom':
-                startDate = new Date(this.dateFrom.value);
-                endDate = new Date(this.dateTo.value);
-                endDate.setHours(23, 59, 59, 999);
-                break;
-            default:
-                startDate = today;
-        }
-
-        return { startDate, endDate };
-    },
-
-    updateActivityGrid: function(activities) {
-        if (!this.activityGrid) return;
-        
-        // Clear existing grid
-        this.activityGrid.innerHTML = '';
-        
-        // Create activity map for the heatmap
-        const activityMap = this.createActivityMap(activities);
-        
-        // Calculate date range
-        const endDate = new Date();
-        const startDate = new Date(endDate);
-        startDate.setDate(startDate.getDate() - 364); // Go back 364 days
-        
-        // Adjust startDate to previous Monday
-        while (startDate.getDay() !== 1) {
-            startDate.setDate(startDate.getDate() - 1);
-        }
-
-        // Add month labels
-        const monthLabels = document.createElement('div');
-        monthLabels.className = 'month-labels';
-        
-        // Create month labels at fixed intervals
-        const monthPositions = [0, 12, 24, 36, 48]; // Show roughly every 3 months
-        monthPositions.forEach(weekIndex => {
-            const labelDate = new Date(startDate);
-            labelDate.setDate(labelDate.getDate() + (weekIndex * 7));
-            if (labelDate <= endDate) {
-                const label = document.createElement('div');
-                label.className = 'month-label';
-                label.textContent = labelDate.toLocaleString('default', { month: 'short' });
-                label.style.gridColumn = weekIndex + 1;
-                monthLabels.appendChild(label);
-            }
-        });
-        
-        this.activityGrid.appendChild(monthLabels);
-
-        // Create grid cells
-        const cells = [];
-        const currentDate = new Date(startDate);
-        
-        // Calculate max count for color scaling
-        const maxCount = Math.max(...Object.values(activityMap), 0);
-
-        // Create cells for each week (column)
-        while (currentDate <= endDate) {
-            // Create cells for each day in the week (rows in current column)
-            for (let day = 0; day < 7; day++) {
-                const dateStr = currentDate.toISOString().split('T')[0];
-                const count = activityMap[dateStr] || 0;
-                const level = this.getActivityLevel(count, maxCount);
-                
-                const cell = document.createElement('div');
-                cell.className = 'activity-cell';
-                cell.style.backgroundColor = this.getColorForLevel(level);
-                
-                // Store date and count as data attributes
-                cell.setAttribute('data-date', dateStr);
-                cell.setAttribute('data-count', count);
-                
-                // Add hover event listeners with correct date
-                const formattedDate = this.formatDate(currentDate);
-                cell.title = `${count} activities on ${formattedDate}`;
-                
-                cell.addEventListener('mouseover', (e) => {
-                    const tooltip = this.tooltip;
-                    tooltip.textContent = `${count} activities on ${formattedDate}`;
-                    tooltip.style.opacity = '1';
-                    
-                    // Get viewport dimensions
-                    const viewportWidth = window.innerWidth;
-                    const viewportHeight = window.innerHeight;
-                    
-                    // Get tooltip dimensions
-                    const tooltipWidth = tooltip.offsetWidth;
-                    const tooltipHeight = tooltip.offsetHeight;
-                    
-                    // Calculate positions
-                    let left = e.pageX + 10;
-                    let top = e.pageY + 10;
-                    
-                    // Check right edge
-                    if (left + tooltipWidth > viewportWidth) {
-                        left = e.pageX - tooltipWidth - 10;
-                    }
-                    
-                    // Check bottom edge
-                    if (top + tooltipHeight > viewportHeight) {
-                        top = e.pageY - tooltipHeight - 10;
-                    }
-                    
-                    // Apply positions
-                    tooltip.style.left = `${left}px`;
-                    tooltip.style.top = `${top}px`;
-                });
-                
-                cell.addEventListener('mouseout', () => {
-                    this.tooltip.style.opacity = '0';
-                });
-                
-                // Add cell directly to grid in correct order
-                this.activityGrid.appendChild(cell);
-                
-                // Move to next day
-                currentDate.setDate(currentDate.getDate() + 1);
-            }
-        }
-    },
-
-    displayActivities: function(activities) {
-        if (!this.activityList) return;
-        
-        // Clear existing list
-        this.activityList.innerHTML = '';
-        
-        if (activities.length === 0) {
-            const emptyMessage = document.createElement('div');
-            emptyMessage.className = 'empty-message';
-            emptyMessage.textContent = 'No activities found for the selected period';
-            this.activityList.appendChild(emptyMessage);
-            return;
-        }
-
-        // Group activities by article title
-        const groupedByArticle = {};
-        activities.forEach(activity => {
-            const articleKey = this.articleGroupKey(activity);
-            const articleTitle = activity.articleTitle || 'Other Activities';
-            if (!groupedByArticle[articleKey]) {
-                groupedByArticle[articleKey] = {
-                    activities: [],
-                    lastModified: new Date(0),
-                    articleTitle
-                };
-            }
-            groupedByArticle[articleKey].activities.push(activity);
-            const activityDate = new Date(activity.timestamp);
-            if (activityDate > groupedByArticle[articleKey].lastModified) {
-                groupedByArticle[articleKey].lastModified = activityDate;
-                groupedByArticle[articleKey].articleTitle = articleTitle;
-            }
-        });
-
-        // Sort articles by last modified date
-        const sortedArticles = Object.entries(groupedByArticle)
-            .sort(([, a], [, b]) => b.lastModified - a.lastModified);
-
-        // Create article groups
-        sortedArticles.forEach(([articleKey, data]) => {
-            const articleGroup = document.createElement('div');
-            articleGroup.className = 'article-group';
-
-            // Create header
-            const header = document.createElement('div');
-            header.className = 'article-header';
-            
-            const headerContent = document.createElement('div');
-            headerContent.className = 'article-header-content';
-            
-            const titleEl = document.createElement('a');
-            titleEl.className = 'article-title';    
-            titleEl.textContent = data.articleTitle;
-            titleEl.href = '#';
-            titleEl.onclick = (event) => {
-                event.preventDefault();
-                if (data.activities[0].articleId) {
-                    Zotero.getActiveZoteroPane().selectItem(data.activities[0].articleId);
-                }
-            };
-            
-            const stats = document.createElement('div');
-            stats.className = 'article-stats';
-            stats.textContent = `${data.activities.length} activities · Last modified ${this.formatDate(data.lastModified)}`;
-            
-            headerContent.appendChild(titleEl);
-            headerContent.appendChild(stats);
-            
-            const toggleButton = document.createElement('button');
-            toggleButton.className = 'toggle-button';
-            toggleButton.innerHTML = '<span class="icon">▼</span>';
-            
-            header.appendChild(headerContent);
-            header.appendChild(toggleButton);
-            
-            // Create activities container
-            const activitiesList = document.createElement('div');
-            activitiesList.className = 'activities-list collapsed';
-
-            // Add activities to container
-            data.activities.forEach(activity => {
-                const activityItem = document.createElement('div');
-                activityItem.className = 'activity-item';
-                
-                const title = document.createElement('a');
-                title.className = 'activity-title';
-                title.innerHTML = this.formatActivityDescription(activity);
-                title.href = '#';
-                title.style.textDecoration = 'none';
-                title.onclick = (event) => {
-                    event.preventDefault();
-                    if (activity.articleId) {
-                        Zotero.getActiveZoteroPane().selectItem(activity.articleId);
-                    }
-                };
-                
-                const time = document.createElement('div');
-                time.className = 'activity-time';
-                time.setAttribute('data-timestamp', activity.timestamp);
-                time.textContent = new Date(activity.timestamp).toLocaleString();
-                
-                // Add count attribute for sorting
-                const count = this.getActivityCount(activity);
-                activityItem.setAttribute('data-count', count);
-                
-                activityItem.appendChild(title);
-                activityItem.appendChild(time);
-                activitiesList.appendChild(activityItem);
-            });
-
-            // Add click handler for expand/collapse
-            header.addEventListener('click', () => {
-                activitiesList.classList.toggle('collapsed');
-                toggleButton.querySelector('.icon').style.transform = 
-                    activitiesList.classList.contains('collapsed') ? 'rotate(0deg)' : 'rotate(180deg)';
-            });
-
-            articleGroup.appendChild(header);
-            articleGroup.appendChild(activitiesList);
-            this.activityList.appendChild(articleGroup);
-        });
-    },
-
-    initializeSortButtons: function() {
-        const timeButton = document.getElementById('sortByTime');
-        const countButton = document.getElementById('sortByCount');
-
-        if (!timeButton || !countButton) {
-            console.error('[ZoTracer] Sort buttons not found');
-            return;
-        }
-
-        this.sortTimeAsc = false;
-        this.sortCountAsc = false;
-
-        timeButton.textContent = `Order by Time ${this.sortTimeAsc ? '▲' : '▼'}`;
-        countButton.textContent = `Order by Count ${this.sortCountAsc ? '▲' : '▼'}`;
-
-        timeButton.addEventListener('click', () => {
-            this.sortTimeAsc = !this.sortTimeAsc;
-            timeButton.textContent = `Order by Time ${this.sortTimeAsc ? '▲' : '▼'}`;
-            this.sortActivities('time', this.sortTimeAsc);
-        });
-
-        countButton.addEventListener('click', () => {
-            this.sortCountAsc = !this.sortCountAsc;
-            countButton.textContent = `Order by Count ${this.sortCountAsc ? '▲' : '▼'}`;
-            this.sortActivities('count', this.sortCountAsc);
-        });
-    },
-
-    setupEventListeners: function() {
-        // Export and sync to flomo functionality
-        document.getElementById('syncToFlomo').addEventListener('click', (event) => {
-            event.preventDefault();
-            this.syncToFlomo();
-        });
-    },
-
-    syncToFlomo: async function() {
-        try {
-            // Get the currently filtered activities
-            const { startDate, endDate } = this.getDateRange();
-            const filterType = this.filterType.value;
-            
-            // Filter activities based on current filters
-            const filteredActivities = this.activities.filter(activity => {
-                const activityDate = new Date(activity.timestamp);
-                const matchesDate = activityDate >= startDate && activityDate <= endDate;
-                const matchesType = filterType === 'all' ? activity.activityType !== 'add_item' : activity.activityType === filterType
-                
-                // Check tag filters
-                const matchesTags = this.activeTagFilters.size === 0 || Array.from(this.activeTagFilters).some(tag => {
-                    return activity.annotationTags && activity.annotationTags.includes(tag);
-                });
-                
-                // Check color filters
-                const matchesColors = this.activeColorFilters.size === 0 || Array.from(this.activeColorFilters).some(color => {
-                    return activity.annotationColor === color;
-                });
-                
-                return matchesDate && matchesType && matchesTags && matchesColors;
-            });
-
-            // Group activities by article
-            const groupedByArticle = {};
-            filteredActivities.forEach(activity => {
-                const articleKey = this.articleGroupKey(activity);
-                if (!groupedByArticle[articleKey]) {
-                    groupedByArticle[articleKey] = [];
-                }
-                groupedByArticle[articleKey].push(activity);
-            });
-
-            let flomoContent = '';
-
-            // Format content for each article
-            for (const [articleKey, activities] of Object.entries(groupedByArticle)) {
-                // Add article title as a memo title
-                flomoContent += `# 📖 ${activities[0].articleTitle}\n\n`;
-
-                for (const activity of activities) {
-                    // Get activity type and determine icon
-                    let icon = '📝'; // Default icon for notes
-                    if (activity.activityType === 'highlight_annotation') {
-                        icon = '💡';
-                    } else if (activity.activityType === 'underline_annotation') {
-                        icon = '📌';
-                    }
-
-                    // Add annotation text or note content
-                    if (activity.annotationText) {
-                        flomoContent += `${icon} ${activity.annotationText}\n`;
-                    } else if (activity.noteText) {
-                        // Extract note content from HTML
-                        const noteMatch = activity.noteText.match(/<p>(.*?)<\/p>/);
-                        if (noteMatch) {
-                            flomoContent += `${icon} ${noteMatch[1]}\n`;
-                        }
-                    }
-
-                    // Add annotation comment if present
-                    if (activity.annotationComment) {
-                        flomoContent += `💭 ${activity.annotationComment}\n`;
-                    }
-
-                    // Add tags if present
-                    if (activity.annotationTags) {
-                        try {
-                            const tags = JSON.parse(activity.annotationTags);
-                            if (Array.isArray(tags) && tags.length > 0) {
-                                const tagStr = tags.map(tag => {
-                                    // Replace spaces with underscores in tag
-                                    const formattedTag = tag.tag.replace(/\s+/g, '_');
-                                    return `#${formattedTag}`;
-                                }).join(' ');
-                                flomoContent += `${tagStr}\n`;
-                            }
-                        } catch (e) {
-                            console.error('[ZoTracer] Error parsing annotation tags:', e);
-                        }
-                    }
-
-                    // Add timestamp
-                    flomoContent += `_${new Date(activity.timestamp).toLocaleString()}_\n\n`;
-                }
-
-                // Add separator between articles
-                flomoContent += '---\n\n';
-            }
-
-            // Add source tag at the end
-            flomoContent += '#zotero #research';
-
-            // Send to Flomo using Zotero's HTTP client
-            const httpClient = Zotero.ZoTracer.HttpClient;
-            const response = await httpClient.sendToFlomo(flomoContent);
-            alert("✨ 同步成功！\n\n您的阅读笔记已成功保存到 Flomo 📚");
-        } catch (error) {
-            console.error('[ZoTracer] Error syncing to Flomo:', error);
-            if (error.message.includes("PRO membership")) {
-                alert("⭐️ 需要升级\n\n此功能需要 Flomo PRO 会员才能使用\n请升级您的 Flomo 账户以使用此功能");
-            } else {
-                alert("❌ 同步失败\n\n无法保存到 Flomo，请检查：\n1. 网络连接是否正常\n2. Webhook 地址是否正确\n\n详细错误：" + error.message);
-            }
-        }
-    },
-
-    sortActivities: function(sortType, isAscending) {
-        const activityList = document.getElementById('activity-list');
-        const articleGroups = Array.from(activityList.children);
-        
-        articleGroups.sort((a, b) => {
-            if (sortType === 'time') {
-                // 获取最新活动的时间戳进行比较
-                const timeA = a.querySelector('.activity-time').getAttribute('data-timestamp');
-                const timeB = b.querySelector('.activity-time').getAttribute('data-timestamp');
-                return isAscending ? timeA.localeCompare(timeB) : timeB.localeCompare(timeA);
-            } else {
-                // 获取每个文章组的活动数量（从stats文本中提取）
-                const countA = parseInt(a.querySelector('.article-stats').textContent.match(/(\d+) activities/)[1]);
-                const countB = parseInt(b.querySelector('.article-stats').textContent.match(/(\d+) activities/)[1]);
-                return isAscending ? countA - countB : countB - countA;
-            }
-        });
-
-        // Clear and re-append sorted groups
-        activityList.innerHTML = '';
-        articleGroups.forEach(group => activityList.appendChild(group));
-    },
-
-    getColorForLevel: function(level) {
-        const colors = {
-            0: '#ebedf0',
-            1: '#9be9a8',
-            2: '#40c463',
-            3: '#30a14e',
-            4: '#216e39'
-        };
-        return colors[level] || colors[0];
-    },
-
-    formatActivityDescription: function(activity) {
-        const actionMap = {
-            'highlight_annotation': 'Highlighted text',
-            'modify_annotation': 'Modified annotation',
-            'add_note': 'Added note',
-            'modify_note': 'Modified note',
-            'modify_tags': 'Updated tags',
-            'modify_collections': 'Updated collections',
-            'modify_item': 'Modified item',
-            'select_tab': 'Selected tab',
-            'trash_item': 'Moved to trash',
-            'open_file': 'Opened file',
-            'close_tab': 'Closed tab',
-            'add_tab': 'Added tab',
-            'add_item': 'Added item',
-            'index_item': 'Indexed item',
-            'refresh_item': 'Refreshed item',
-            'delete_item': 'Deleted item',
-            'underline_annotation': 'Underlined text'
-        };
-
-        let description = '<div class="activity-content">';
-        
-        // Add action type with icon
-        const actionIcon = activity.activityType.includes('annotation') ? '✍️' : 
-                         activity.activityType.includes('note') ? '📝' : 
-                         activity.activityType.includes('item') ? '📄' : '🔍';
-        description += `<div class="activity-header">
-            <span class="activity-action">${actionIcon} ${actionMap[activity.activityType] || activity.activityType}</span>`;
-        
-        // Add color dot if available
-        if (activity.annotationColor) {
-            description += `<span class="color-dot" style="background-color: ${activity.annotationColor}"></span>`;
-        }
-        description += '</div>';
-        
-        // Add annotation details for annotation types
-        if (activity.activityType.includes('annotation')) {
-            description += '<div class="activity-details">';
-            if (activity.annotationText) {
-                description += `<div class="annotation-text">
-                    <span class="quote-mark">"</span>${activity.annotationText.substring(0, 50)}${activity.annotationText.length > 50 ? '...' : ''}<span class="quote-mark">"</span>
-                </div>`;
-            }
-            if (activity.annotationComment) {
-                description += `<div class="annotation-comment">
-                    <span class="comment-icon">💭</span> ${activity.annotationComment}
-                </div>`;
-            }
-            description += '</div>';
-        }
-
-        // Add note text if available
-        if (activity.activityType.includes('note') && activity.noteText) {
-            try {
-                const noteContent = activity.noteText.match(/<p>(.*?)<\/p>/);
-                if (noteContent && noteContent[1]) {
-                    description += `<div class="activity-details">
-                        <div class="note-text">
-                            <span class="quote-mark">"</span>${noteContent[1].substring(0, 50)}${noteContent[1].length > 50 ? '...' : ''}<span class="quote-mark">"</span>
-                        </div>
-                    </div>`;
-                }
-            } catch (e) {
-                console.error("[ZoTracer] Error parsing note text:", e);
-            }
-        }
-
-        // Add tags if present
-        if (activity.annotationTags) {
-            try {
-                const tags = JSON.parse(activity.annotationTags);
-                if (Array.isArray(tags) && tags.length > 0) {
-                    description += '<div class="tags-container">';
-                    const tagStr = tags.map(tag => {
-                        return `<span class="activity-tag" data-tag="${tag.tag}">
-                            <span class="tag-icon">#</span>${tag.tag}
-                        </span>`;
-                    }).join('');
-                    description += tagStr + '</div>';
-                }
-            } catch (e) {
-                console.log('[ZoTracer] Error parsing annotation tags:', e);
-            }
-        }
-
-        description += '</div>';
-        return description;
-    },
-
-    groupActivitiesByDate: function(activities) {
-        const groups = {};
-        activities.forEach(activity => {
-            const date = new Date(activity.timestamp).toISOString().split('T')[0];
-            if (!groups[date]) {
-                groups[date] = [];
-            }
-            groups[date].push(activity);
-        });
-        return groups;
-    },
-
-    createActivityMap: function(activities) {
-        const activityMap = {};
-        activities.forEach(activity => {
-            const date = new Date(activity.timestamp).toISOString().split('T')[0];
-            activityMap[date] = (activityMap[date] || 0) + 1;
-        });
-        return activityMap;
-    },
-
-    getActivityLevel: function(count, maxCount) {
-        if (count === 0) return 0;
-        if (count <= maxCount * 0.25) return 1;
-        if (count <= maxCount * 0.5) return 2;
-        if (count <= maxCount * 0.75) return 3;
-        return 4;
-    },
-
-    formatDate: function(date) {
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const month = months[date.getMonth()];
-        const day = date.getDate();
-        const year = date.getFullYear();
-        return `${month} ${day}, ${year}`;
-    },
-
-    isSameDay: function(date1, date2) {
-        return date1.getFullYear() === date2.getFullYear() &&
-               date1.getMonth() === date2.getMonth() &&
-               date1.getDate() === date2.getDate();
-    },
-
-    updateFilterOptions: function(activities) {
-        // Extract unique tags and colors from activities
-        const tagFrequency = new Map(); // Map to store tag frequencies
-        const colors = new Set();
-
-        activities.forEach(activity => {
-            // Extract color from annotation
-            if (activity.annotationColor) {
-                colors.add(activity.annotationColor);
-            }
-
-            // Extract tags from annotationTags
-            if (activity.annotationTags) {
-                try {
-                    const tags = JSON.parse(activity.annotationTags);
-                    tags.forEach(tagObj => {
-                        if (tagObj.tag) {
-                            tagFrequency.set(tagObj.tag, (tagFrequency.get(tagObj.tag) || 0) + 1);
-                        }
-                    });
-                } catch (e) {
-                    console.error("[ZoTracer] Error parsing annotationTags:", e);
-                }
-            }
-        });
-
-        // Get top 10 most frequent tags
-        const topTags = Array.from(tagFrequency.entries())
-            .sort((a, b) => b[1] - a[1]) // Sort by frequency in descending order
-            .slice(0, 10) // Take only top 10
-            .map(entry => entry[0]); // Get just the tags
-
-        // Update color filters
-        this.colorFilters.innerHTML = '';
-        colors.forEach(color => {
-            const button = document.createElement('button');
-            button.className = 'color-filter';
-            button.dataset.color = color;
-            button.style.backgroundColor = color;
-            button.title = color;
-            
-            // Add click event listener
-            button.addEventListener('click', () => {
-                button.classList.toggle('active');
-                if (this.activeColorFilters.has(color)) {
-                    this.activeColorFilters.delete(color);
-                    this.removeActiveFilter(color);
-                } else {
-                    this.activeColorFilters.add(color);
-                    this.addActiveFilter(color, true);
-                }
-                this.updateActivityLog();
-            });
-            
-            this.colorFilters.appendChild(button);
-        });
-
-        // Update tag filters with top 10 tags
-        this.tagFilters.innerHTML = '';
-        topTags.forEach(tag => {
-            const button = document.createElement('button');
-            button.className = 'tag-filter';
-            button.dataset.tag = tag;
-            button.textContent = `${tag} (${tagFrequency.get(tag)})`;  // Show frequency count
-            
-            // Add click event listener
-            button.addEventListener('click', () => {
-                button.classList.toggle('active');
-                if (this.activeTagFilters.has(tag)) {
-                    this.activeTagFilters.delete(tag);
-                    this.removeActiveFilter(tag);
-                } else {
-                    this.activeTagFilters.add(tag);
-                    this.addActiveFilter(tag);
-                }
-                this.updateActivityLog();
-            });
-            
-            this.tagFilters.appendChild(button);
-        });
-    },
-
-    updateCollectionsChart: async function(activities) {
-        const collectionStats = new Map();
-        
-        // Count activities per collection
-        activities.forEach(activity => {
-            if (activity.collectionIds) {
-                let collections;
-                try {
-                    collections = JSON.parse(activity.collectionIds);
-                    collections.forEach(collectionId => {
-                        collectionStats.set(collectionId, (collectionStats.get(collectionId) || 0) + 1);
-                    });
-                } catch (e) {
-                    console.error("[ZoTracer] Error parsing collection IDs:", e);
-                }
-            }
-        });
-
-        // Sort collections by activity count and get top n
-        const topCollections = Array.from(collectionStats.entries())
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 5);
-
-        // Get collection names
-        const collectionsWithNames = await Promise.all(
-            topCollections.map(async ([id]) => {
-                try {
-                    const collection = await Zotero.Collections.get(id);
-                    return {
-                        id,
-                        name: collection ? collection.name : `Collection ${id}`,
-                        count: collectionStats.get(id)
-                    };
-                } catch (e) {
-                    console.error("[ZoTracer] Error getting collection name:", e);
-                    return {
-                        id,
-                        name: `Collection ${id}`,
-                        count: collectionStats.get(id)
-                    };
-                }
-            })
-        );
-
-        // Create bar chart
-        const ctx = document.getElementById('collectionsChart');
-        if (this.collectionsChart) {
-            this.collectionsChart.destroy();
-        }
-
-        const chartData = {
-            labels: collectionsWithNames.map(c => c.name),
-            datasets: [{
-                data: collectionsWithNames.map(c => c.count),
-                backgroundColor: '#9be9a8',
-                borderColor: '#40c463',
-                borderWidth: 1,
-                borderRadius: 4
-            }]
-        };
-
-        this.collectionsChart = new Chart(ctx, {
-            type: 'bar',
-            data: chartData,
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
-                events: [], // Disable all events
-                plugins: {
-                    legend: {
-                        display: false
-                    },
-                    tooltip: {
-                        enabled: false
-                    }
-                },
-                scales: {
-                    x: {
-                        display: false,
-                        grid: {
-                            display: false
-                        }
-                    },
-                    y: {
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            padding: 2,
-                            font: {
-                                size: 10
-                            },
-                            callback: function(value) {
-                                const label = this.getLabelForValue(value);
-                                return label.length > 15 ? label.substring(0, 12) + '...' : label;
-                            }
-                        }
-                    }
-                },
-                layout: {
-                    padding: {
-                        left: 2,
-                        right: 20,
-                        top: 0,
-                        bottom: 0
-                    }
-                },
-                barThickness: 7,
-                maxBarThickness: 5,
-                barPercentage: 0.5,
-                categoryPercentage: 0.7
-            },
-            plugins: [{
-                afterDraw: function(chart) {
-                    var ctx = chart.ctx;
-                    chart.data.datasets.forEach(function(dataset, i) {
-                        var meta = chart.getDatasetMeta(i);
-                        meta.data.forEach(function(bar, index) {
-                            var data = dataset.data[index];
-                            ctx.fillStyle = '#586069';
-                            ctx.font = '10px system-ui';
-                            ctx.textAlign = 'left';
-                            ctx.textBaseline = 'middle';
-                            ctx.fillText(data, bar.x + 4, bar.y);
-                        });
-                    });
-                }
-            }]
-        });
-    },
-
-    updateActivityRadarChart: function(activities) {
-        // Count different types of activities
-        const activityTypes = {
-            'highlight_annotation': 0,
-            'underline_annotation': 0,
-            'add_note': 0,
-            'select_tab': 0,
-            'add_item': 0
-        };
-
-        activities.forEach(activity => {
-            if (activityTypes.hasOwnProperty(activity.activityType)) {
-                activityTypes[activity.activityType]++;
-            }
-        });
-
-        // Prepare chart data
-        const ctx = document.getElementById('activityRadarChart');
-        if (this.activityRadarChart) {
-            this.activityRadarChart.destroy();
-        }
-
-        const labels = [
-            'Highlight Annotation',
-            'Underline Annotation',
-            'Add Notes',
-            'Select Tab',
-            'Add Item'
-        ];
-        const data = [
-            activityTypes['highlight_annotation'],
-            activityTypes['underline_annotation'],
-            activityTypes['add_note'],
-            activityTypes['select_tab'],
-            activityTypes['add_item'],
-        ];
-
-        this.activityRadarChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    data: data,
-                    backgroundColor: '#9be9a8',
-                    borderColor: '#40c463',
-                    borderWidth: 1,
-                    borderRadius: 4
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
-                events: [], // Disable all events
-                plugins: {
-                    legend: {
-                        display: false
-                    },
-                    tooltip: {
-                        enabled: false
-                    }
-                },
-                scales: {
-                    x: {
-                        display: false,
-                        grid: {
-                            display: false
-                        }
-                    },
-                    y: {
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            padding: 2,
-                            font: {
-                                size: 10
-                            }
-                        }
-                    }
-                },
-                layout: {
-                    padding: {
-                        left: 2,
-                        right: 20,
-                        top: 0,
-                        bottom: 0
-                    }
-                },
-                barThickness: 7,
-                maxBarThickness: 5,
-                barPercentage: 0.5,
-                categoryPercentage: 0.7
-            },
-            plugins: [{
-                afterDraw: function(chart) {
-                    var ctx = chart.ctx;
-                    chart.data.datasets.forEach(function(dataset, i) {
-                        var meta = chart.getDatasetMeta(i);
-                        meta.data.forEach(function(bar, index) {
-                            var data = dataset.data[index];
-                            ctx.fillStyle = '#586069';
-                            ctx.font = '10px system-ui';
-                            ctx.textAlign = 'left';
-                            ctx.textBaseline = 'middle';
-                            ctx.fillText(data, bar.x + 4, bar.y);
-                        });
-                    });
-                }
-            }]
-        });
-    },
-    setupCollapse() {
-        const overviewSection = document.querySelector('.activity-overview');
-        const collapseButton = document.querySelector('.collapse-button');
-        
-        // Restore collapsed state from preferences
-        const isCollapsed = Zotero.Prefs.get('zotracer.overview.collapsed', true) || false;
-        if (isCollapsed) {
-            overviewSection.classList.add('collapsed');
-        }
-
-        collapseButton.addEventListener('click', () => {
-            overviewSection.classList.toggle('collapsed');
-            // Store collapsed state in preferences
-            Zotero.Prefs.set(
-                'zotracer.overview.collapsed',
-                overviewSection.classList.contains('collapsed'),
-                true
-            );
-        });
-    },
-    getActivityCount(activity) {
-        // One normalized operation is one activity, regardless of its payload.
-        return 1;
-    },
-};
-
-// Initialize when window loads
-window.addEventListener('load', () => {
-    try {
-        ZoTracerActivityLog.init();
-        ZoTracerActivityLog.setupCollapse();
-    } catch (error) {
-        console.error("[ZoTracer] Error during initialization:", error);
+  activities: [],
+  relations: [],
+  libraries: [],
+  filtered: [],
+  period: "month",
+  view: "overview",
+  ranking: "articles",
+  tags: new Set(),
+  colors: new Set(),
+  page: 0,
+  pageSize: 35,
+  ready: false,
+  bound: false,
+  focusedArticles: null,
+  breakdown: "daily",
+  collectionParent: null,
+  collectionFocus: null,
+  scope: "all",
+  groupId: null,
+  collections: [],
+  periodAnchor: null,
+  viewedDays: new Map(),
+  get model() {
+    return globalThis.ZoTracerDashboard;
+  },
+  byId(id) {
+    return globalThis.document.getElementById(id);
+  },
+  node(tag, className, text) {
+    const node = globalThis.document.createElementNS(
+      "http://www.w3.org/1999/xhtml",
+      tag,
+    );
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = String(text);
+    return node;
+  },
+  icon(name) {
+    const paths = {
+      chart: "M4 18V9m5 9V4m5 14v-7m5 7V7M3 21h18",
+      history: "M3 10a9 9 0 1 1 2 9M3 4v6h6m3-4v6l4 2",
+      trophy:
+        "M8 3h8v7a4 4 0 0 1-8 0V3Zm0 2H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 2v5m-4 2h8",
+      award:
+        "M8 14 6 22l6-3 6 3-2-8M12 3l2 1 2-1 1 3 2 1-1 3 1 2-3 1-1 2-3-1-2 1-1-3-2-1 1-3-1-2 3-1 1-2Z",
+      book: "M12 5C8 2 5 3 3 4v15c4-2 7-1 9 1m0-15c4-3 7-2 9-1v15c-4-2-7-1-9 1V5Z",
+      people:
+        "M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8-1a2 2 0 1 0 0-4m-14 15v-2a6 6 0 0 1 12 0v2m3-6c3 0 4 2 4 5",
+      journal: "M5 3h14v18H5V3Zm4 5h6m-6 4h6m-6 4h4",
+      arrow: "M5 12h14m-5-5 5 5-5 5",
+      chevron: "m9 6 6 6-6 6",
+      rss: "M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
+      sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+      moon: "M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z",
+      monitor: "M3 4h18v13H3V4Zm5 17h8m-4-4v4",
+      github:
+        "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.23.48-2.69-.94-2.69-.94-.36-.92-.89-1.16-.89-1.16-.73-.5.06-.49.06-.49.8.06 1.22.82 1.22.82.71 1.21 1.87.86 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.74.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z",
+      search: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 6 6",
+      filter: "M4 6h16M7 12h10m-7 6h4",
+      refresh:
+        "M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5m-4 6a8 8 0 0 0 14 5l3-3m0 5v-5h-5",
+      download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+      share: "M14 3h7v7m0-7L10 14m0-9H3v16h16v-7",
+      pen: "m4 16 12-12 4 4L8 20l-5 1 1-5Zm10-10 4 4",
+      note: "M5 3h14v18H5V3Zm4 5h6m-6 4h6m-6 4h4",
+      calendar: "M4 5h16v16H4V5Zm0 5h16M8 3v4m8-4v4m-9 7h2m4 0h2m-8 3h2",
+      layers: "m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5",
+      spark: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z",
+    };
+    const svg = globalThis.document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "svg",
+    );
+    for (const [key, value] of Object.entries({
+      viewBox: "0 0 24 24",
+      width: "18",
+      height: "18",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.5",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true",
+    }))
+      svg.setAttribute(key, value);
+    if (name === "github") {
+      svg.setAttribute("viewBox", "0 0 16 16");
+      svg.setAttribute("fill", "currentColor");
+      svg.setAttribute("stroke", "none");
     }
+    const path = globalThis.document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "path",
+    );
+    path.setAttribute("d", paths[name] || paths.chart);
+    svg.appendChild(path);
+    return svg;
+  },
+  text(id, value) {
+    const node = this.byId(id);
+    if (node) node.textContent = value;
+  },
+  number(value) {
+    return new Intl.NumberFormat("en-US").format(value);
+  },
+  compact(value) {
+    return new Intl.NumberFormat("en-US", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  },
+  date(value, options = { month: "short", day: "numeric" }) {
+    return this.model.dateOf(value).toLocaleDateString("en-US", options);
+  },
+  articleGroupKey(activity) {
+    return `${activity.libraryId ?? "legacy"}:${activity.articleId ?? activity.articleKey ?? "other"}`;
+  },
+  getActivityCount() {
+    return 1;
+  },
+  escape(value) {
+    return String(value ?? "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  },
+  formatActivityDescription(activity) {
+    return `<span class="activity-action">${this.escape(this.actionLabel(activity))}</span><span>${this.escape(activity.annotationText || activity.annotationComment || String(activity.noteText || "").replace(/<[^>]*>/g, " "))}</span>`;
+  },
+  actionLabel(row) {
+    const labels = {
+      highlight_annotation: "Highlighted a passage",
+      underline_annotation: "Underlined a passage",
+      image_annotation: "Created an image annotation",
+      modify_annotation: "Updated an annotation",
+      delete_annotation: "Deleted an annotation",
+      add_note: "Added a note",
+      modify_note: "Updated a note",
+      trash_note: "Moved a note to trash",
+      delete_note: "Deleted a note",
+      select_tab: "Viewed an article",
+      open_file: "Opened an attachment",
+      close_tab: "Closed an article tab",
+      close_file: "Closed an attachment",
+      pageChange_file: "Changed page",
+      add_item: "Added to the library",
+      modify_item: "Updated article details",
+      trash_item: "Moved an item to trash",
+      delete_item: "Deleted an item",
+      modify_tags: "Updated tags",
+      modify_collections: "Updated collections",
+    };
+    return labels[row.activityType] || "Research activity";
+  },
+  async init() {
+    if (!this.bound) this.bind();
+    try {
+      await Promise.all([
+        Zotero.initializationPromise,
+        Zotero.unlockPromise,
+        Zotero.uiReadyPromise,
+      ]);
+      this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
+      await this.loadData();
+    } catch (error) {
+      this.notice("Unable to load your activity. " + error.message, "error");
+    }
+  },
+  bind() {
+    this.bound = true;
+    globalThis.document
+      .querySelectorAll("[data-breakdown]")
+      .forEach((button) => {
+        button.addEventListener("click", () =>
+          this.setBreakdown(button.dataset.breakdown),
+        );
+        button.addEventListener("keydown", (event) => {
+          if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+            event.preventDefault();
+            const next =
+              event.key === "Home"
+                ? "daily"
+                : event.key === "End"
+                  ? "collections"
+                  : this.breakdown === "daily"
+                    ? "collections"
+                    : "daily";
+            this.setBreakdown(next);
+            this.byId("tab-" + next).focus();
+          }
+        });
+      });
+    this.byId("collection-show-all").addEventListener("click", () => {
+      this.showAllCollections = !this.showAllCollections;
+      this.renderCollections();
+    });
+    this.periodAnchor = new Date();
+    this.byId("period-previous").addEventListener("click", () =>
+      this.shiftSelectedPeriod(-1),
+    );
+    this.byId("period-next").addEventListener("click", () =>
+      this.shiftSelectedPeriod(1),
+    );
+    this.byId("period-current").addEventListener("click", () => {
+      this.periodAnchor = new Date();
+      this.setPeriod(this.period);
+    });
+    globalThis.document
+      .querySelectorAll("[data-icon]")
+      .forEach((el) => el.appendChild(this.icon(el.dataset.icon)));
+    globalThis.document
+      .querySelectorAll("[data-view]")
+      .forEach((el) =>
+        el.addEventListener("click", () => this.switchView(el.dataset.view)),
+      );
+    globalThis.document
+      .querySelectorAll("[data-go]")
+      .forEach((el) =>
+        el.addEventListener("click", () => this.switchView(el.dataset.go)),
+      );
+    globalThis.document
+      .querySelectorAll("[data-period]")
+      .forEach((el) =>
+        el.addEventListener("click", () => this.setPeriod(el.dataset.period)),
+      );
+    globalThis.document.querySelectorAll("[data-ranking]").forEach((el) =>
+      el.addEventListener("click", () => {
+        this.ranking = el.dataset.ranking;
+        this.renderRankings();
+      }),
+    );
+    this.byId("refresh-btn").addEventListener("click", () => this.loadData());
+    this.byId("filter-button").addEventListener("click", () => {
+      this.filtersOpen = !this.filtersOpen;
+      this.updateFilterPanel();
+    });
+    this.byId("filter-type").addEventListener("change", () => {
+      this.page = 0;
+      this.render();
+    });
+    for (const id of ["date-from", "date-to"])
+      this.byId(id).addEventListener("change", () => {
+        this.page = 0;
+        this.render();
+      });
+    this.byId("clear-filters").addEventListener("click", () => {
+      this.tags.clear();
+      this.tagsExpanded = false;
+      this.byId("tag-search").value = "";
+      this.colors.clear();
+      this.byId("filter-type").value = "all";
+      this.scope = "all";
+      this.groupId = null;
+      this.renderScopeControls();
+      this.focusedArticles = null;
+      this.collectionFocus = null;
+      this.evidenceIDs = null;
+      this.page = 0;
+      this.render();
+    });
+    this.byId("tag-search").addEventListener("input", () => {
+      this.tagsExpanded = false;
+      this.renderTagFilters();
+    });
+    this.byId("tag-show-more").addEventListener("click", () => {
+      this.tagsExpanded = !this.tagsExpanded;
+      this.renderTagFilters();
+    });
+    globalThis.window.addEventListener("resize", () => {
+      if (this.ready && this.filtersOpen) this.renderTagFilters();
+    });
+    this.byId("clear-focus").addEventListener("click", () => {
+      this.focusedArticles = null;
+      this.collectionFocus = null;
+      this.evidenceIDs = null;
+      this.page = 0;
+      this.render();
+    });
+    globalThis.document
+      .querySelectorAll("[data-scope]")
+      .forEach((button) =>
+        button.addEventListener("click", () =>
+          this.setScope(button.dataset.scope),
+        ),
+      );
+    this.byId("group-search").addEventListener("input", () =>
+      this.renderScopeControls(),
+    );
+    this.byId("group-select").addEventListener("change", (event) =>
+      this.setScope("collaborative", event.target.value || null),
+    );
+    this.byId("activity-sort").addEventListener("change", () => {
+      this.page = 0;
+      this.renderActivity();
+    });
+    this.byId("previous-page").addEventListener("click", () => {
+      this.page = Math.max(0, this.page - 1);
+      this.renderActivity();
+    });
+    this.byId("next-page").addEventListener("click", () => {
+      this.page++;
+      this.renderActivity();
+    });
+    this.byId("syncToFlomo").addEventListener("click", () =>
+      this.sendToFlomo(),
+    );
+    this.byId("export-csv").addEventListener("click", () => this.exportCSV());
+    this.byId("open-zotero").addEventListener("click", () =>
+      Zotero.getMainWindow()?.focus(),
+    );
+    this.byId("date-from").value = this.model.dayKey(
+      new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    );
+    this.byId("date-to").value = this.model.dayKey(new Date());
+  },
+  notice(message, kind = "") {
+    const notice = this.byId("dashboard-status");
+    notice.hidden = !message || this.isDiscoveryView();
+    notice.className = "notice" + (kind ? " " + kind : "");
+    notice.textContent = message;
+  },
+  async loadData() {
+    if (!this.manager) return this.init();
+    const refresh = this.byId("refresh-btn");
+    refresh.disabled = true;
+    this.notice("Loading your research activity…");
+    try {
+      await this.manager.init();
+      const [rows, relations] = await Promise.all([
+        this.manager.getDashboardActivities(),
+        this.manager.getDashboardRelations(),
+      ]);
+      const collectionData =
+        await this.manager.getDashboardCollections(relations);
+      this.relations = collectionData.relations;
+      this.collections = collectionData.collections;
+      this.libraries = collectionData.libraries || [];
+      this.renderScopeControls();
+      if (
+        this.collectionParent &&
+        !this.model.collectionIndex(this.collections).has(this.collectionParent)
+      )
+        this.collectionParent = null;
+      const lookup = new Map(
+        relations.map((r) => [this.model.articleKey(r), r]),
+      );
+      this.activities = rows.map((r) => ({
+        ...r,
+        topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
+      }));
+      this.ready = true;
+      this.page = 0;
+      this.notice("");
+      this.render();
+      this.text(
+        "updated-at",
+        "Updated " +
+          new Date().toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+      );
+    } catch (error) {
+      this.notice("Unable to load activity. " + error.message, "error");
+    } finally {
+      refresh.disabled = false;
+    }
+  },
+  isDiscoveryView(view = this.view) {
+    return view === "subscriptions";
+  },
+  workspaceRows() {
+    if (
+      this.workspaceSource !== this.activities ||
+      this.workspaceLibraries !== this.libraries
+    ) {
+      this.workspaceSource = this.activities;
+      this.workspaceLibraries = this.libraries;
+      this.workspaceActivities = this.model.scopeActivities(
+        this.activities,
+        this.libraries,
+      );
+    }
+    return this.workspaceActivities;
+  },
+  scopedRows() {
+    return this.model.scopeActivities(
+      this.workspaceRows(),
+      this.libraries,
+      this.scope,
+      this.groupId,
+    );
+  },
+  setScope(scope, groupId = null) {
+    this.scope = scope;
+    this.groupId = scope === "collaborative" ? groupId : null;
+    this.focusedArticles = null;
+    this.evidenceIDs = null;
+    this.collectionFocus = null;
+    this.collectionParent = null;
+    this.page = 0;
+    this.renderScopeControls();
+    this.render();
+  },
+  activeFilterCount() {
+    return (
+      this.tags.size +
+      this.colors.size +
+      (this.byId("filter-type").value !== "all" ? 1 : 0) +
+      (["overview", "activity"].includes(this.view) && this.scope !== "all"
+        ? 1
+        : 0)
+    );
+  },
+  renderScopeControls() {
+    this.byId("workspace-scope").hidden = !["overview", "activity"].includes(
+      this.view,
+    );
+    globalThis.document.querySelectorAll("[data-scope]").forEach((button) => {
+      const selected = button.dataset.scope === this.scope;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    this.byId("group-filter").hidden =
+      this.scope !== "collaborative" ||
+      !["overview", "activity"].includes(this.view);
+    const select = this.byId("group-select"),
+      query = this.byId("group-search").value.trim().toLocaleLowerCase();
+    const groups = this.libraries
+      .filter((l) => l.type === "group")
+      .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+    if (
+      this.groupId != null &&
+      !groups.some((l) => String(l.id) === String(this.groupId))
+    )
+      this.groupId = null;
+    select.replaceChildren(this.node("option", "", "All group libraries"));
+    select.firstChild.value = "";
+    for (const library of groups) {
+      if (
+        String(library.id) !== String(this.groupId) &&
+        query &&
+        !library.name.toLocaleLowerCase().includes(query)
+      )
+        continue;
+      const option = this.node("option", "", library.name);
+      option.value = String(library.id);
+      select.append(option);
+    }
+    select.value = this.groupId == null ? "" : String(this.groupId);
+    this.byId("group-search").hidden = groups.length <= 8;
+    this.text("group-count", groups.length + " group libraries");
+  },
+  switchView(view) {
+    this.view = view;
+    const titles = {
+      overview: [
+        "Overview",
+        "A little perspective on the work behind your ideas.",
+      ],
+      activity: [
+        "Activity",
+        "Revisit the articles, annotations and thoughts along the way.",
+      ],
+      subscriptions: [
+        "Subscriptions",
+        "Follow new work and explore ideas beyond your current questions.",
+      ],
+      rankings: [
+        "Rankings",
+        "The articles, authors and journals you return to.",
+      ],
+      milestones: [
+        "Milestones",
+        "Small beginnings. A practice that keeps growing.",
+      ],
+    };
+    this.text("page-title", titles[view][0]);
+    globalThis.document.querySelector(".eyebrow").textContent =
+      this.isDiscoveryView(view) ? "DISCOVERY" : "YOUR RESEARCH WORKSPACE";
+    this.byId("dashboard-status").hidden =
+      this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
+    this.text("page-subtitle", titles[view][1]);
+    for (const name of [
+      "overview",
+      "activity",
+      "rankings",
+      "milestones",
+      "subscriptions",
+    ])
+      this.byId("view-" + name).hidden = name !== view;
+    globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
+      el.classList.toggle("selected", el.dataset.view === view);
+      if (el.dataset.view === view) el.setAttribute("aria-current", "page");
+      else el.removeAttribute("aria-current");
+    });
+    this.renderScopeControls();
+    if (this.range) this.updatePeriodNavigation();
+    globalThis.document.querySelector(".toolbar").hidden =
+      view === "milestones" || this.isDiscoveryView(view);
+    this.byId("custom-range").hidden =
+      view === "milestones" ||
+      this.isDiscoveryView(view) ||
+      this.period !== "custom";
+    this.updateFilterPanel();
+    this.byId("focus-filter").hidden =
+      view === "milestones" ||
+      this.isDiscoveryView(view) ||
+      !(this.focusedArticles || this.evidenceIDs || this.collectionFocus);
+    if (this.ready) {
+      if (["overview", "activity", "rankings"].includes(view)) this.render();
+      if (view === "rankings") this.renderRankings();
+      if (view === "milestones") this.renderMilestones();
+    }
+    if (this.isDiscoveryView(view)) this.renderSubscriptions();
+    globalThis.document.querySelector(".workspace").scrollTop = 0;
+  },
+  setPeriod(period) {
+    const now = new Date();
+    this.periodAnchor ||= now;
+    if (period === "today" && this.period === "month") {
+      const month = this.model.dayKey(this.periodAnchor).slice(0, 7);
+      this.periodAnchor = this.model.dateOf(
+        this.viewedDays.get(month) ||
+          (month === this.model.dayKey(now).slice(0, 7)
+            ? this.model.dayKey(now)
+            : month + "-01"),
+      );
+    }
+    if (period === "today")
+      this.viewedDays.set(
+        this.model.dayKey(this.periodAnchor).slice(0, 7),
+        this.model.dayKey(this.periodAnchor),
+      );
+    this.period = period;
+    this.page = 0;
+    globalThis.document.querySelectorAll("[data-period]").forEach((el) => {
+      el.classList.toggle("selected", el.dataset.period === period);
+      el.setAttribute("aria-pressed", String(el.dataset.period === period));
+    });
+    this.byId("custom-range").hidden =
+      period !== "custom" || this.isDiscoveryView();
+    this.byId("period-navigation").hidden =
+      !["today", "week", "month"].includes(period) ||
+      this.view === "milestones" ||
+      this.isDiscoveryView();
+    this.render();
+  },
+  shiftSelectedPeriod(direction) {
+    if (!["today", "week", "month"].includes(this.period)) return;
+    this.periodAnchor = this.model.shiftPeriod(
+      this.period,
+      this.periodAnchor || new Date(),
+      direction,
+    );
+    this.setPeriod(this.period);
+  },
+  updatePeriodNavigation() {
+    const visible =
+      ["today", "week", "month"].includes(this.period) &&
+      this.view !== "milestones" &&
+      !this.isDiscoveryView();
+    this.byId("period-navigation").hidden = !visible;
+    if (!visible) return;
+    const now = new Date(),
+      current = this.model.periodRange(this.period, now),
+      range = this.range;
+    const same = +range.start === +current.start;
+    const unit = { today: "day", week: "week", month: "month" }[this.period];
+    this.byId("period-next").disabled = +range.start >= +current.start;
+    this.byId("period-previous").setAttribute("aria-label", "Previous " + unit);
+    this.byId("period-next").setAttribute("aria-label", "Next " + unit);
+    const currentLabel = {
+      today: "Today",
+      week: "This week",
+      month: "This month",
+    }[this.period];
+    this.text("period-current", "↺");
+    this.byId("period-current").title = currentLabel;
+    this.byId("period-current").setAttribute(
+      "aria-label",
+      "Return to " + currentLabel.toLowerCase(),
+    );
+    this.byId("period-current").disabled = same;
+    const format = { year: "numeric", month: "short", day: "numeric" };
+    const label =
+      this.period === "today"
+        ? this.date(range.start, format)
+        : new Intl.DateTimeFormat("en", format).formatRange(
+            range.start,
+            range.end,
+          );
+    this.text("selected-period", label);
+    this.text(
+      "period-partial",
+      same
+        ? {
+            today: "Today so far",
+            week: "Week to date",
+            month: "Month to date",
+          }[this.period]
+        : "",
+    );
+  },
+  updateFilterPanel() {
+    this.byId("filter-panel").hidden =
+      !this.filtersOpen || this.view === "milestones" || this.isDiscoveryView();
+    this.byId("filter-button").setAttribute(
+      "aria-expanded",
+      String(!!this.filtersOpen),
+    );
+    if (this.ready && !this.byId("filter-panel").hidden)
+      this.renderTagFilters();
+  },
+  render() {
+    if (!this.ready) return;
+    let range;
+    try {
+      range = this.model.periodRange(
+        this.period,
+        new Date(),
+        this.byId("date-from").value,
+        this.byId("date-to").value,
+        this.periodAnchor || new Date(),
+      );
+    } catch (error) {
+      this.filterValid = false;
+      this.text("nav-activity-count", "—");
+      this.filtered = [];
+      this.page = 0;
+      this.renderActivity();
+      this.renderCollections();
+      this.notice(error.message, "error");
+      return;
+    }
+    this.filterValid = true;
+    this.notice("");
+    this.range = range;
+    if (this.period === "custom") this.periodAnchor = new Date(range.start);
+    this.updatePeriodNavigation();
+    const options = {
+      type: this.byId("filter-type").value,
+      tags: [...this.tags],
+      colors: [...this.colors],
+    };
+    this.nonPeriodFiltered = this.model.filterActivities(
+      this.scopedRows(),
+      options,
+    );
+    if (this.focusedArticles)
+      this.nonPeriodFiltered = this.nonPeriodFiltered.filter((r) =>
+        this.focusedArticles.has(this.model.articleKey(r)),
+      );
+    if (this.evidenceIDs)
+      this.nonPeriodFiltered = this.nonPeriodFiltered.filter((row) =>
+        this.evidenceIDs.has(row.id),
+      );
+    if (this.collectionFocus) {
+      const focus = this.collectionFocus,
+        group = this.model
+          .collectionBreakdown(
+            this.nonPeriodFiltered,
+            this.relations,
+            this.collections,
+            focus.parent,
+          )
+          .find((g) => g.id === focus.id),
+        ids = new Set(group?.activityIDs || []);
+      this.nonPeriodFiltered = this.nonPeriodFiltered.filter((row) =>
+        ids.has(row.id),
+      );
+    }
+    let rows = this.model.filterActivities(this.nonPeriodFiltered, {
+      ...range,
+      end: new Date(Math.min(+range.end, Date.now())),
+    });
+    if (this.focusedArticles)
+      rows = rows.filter((r) =>
+        this.focusedArticles.has(this.model.articleKey(r)),
+      );
+    this.filtered = rows;
+    this.rankingRows = this.model.filterActivities(this.workspaceRows(), {
+      ...options,
+      ...range,
+      end: new Date(Math.min(+range.end, Date.now())),
+    });
+    const count = this.activeFilterCount();
+    this.text("filter-count", count);
+    this.byId("filter-count").hidden = !count;
+    this.byId("focus-filter").hidden =
+      !(this.focusedArticles || this.evidenceIDs || this.collectionFocus) ||
+      this.view === "milestones" ||
+      this.isDiscoveryView();
+    this.renderFilters();
+    this.renderOverview();
+    this.renderActivity();
+    this.renderRankings();
+    this.renderMilestones();
+
+    this.text("nav-activity-count", this.compact(rows.length));
+  },
+  renderFilters() {
+    const tags = new Set(
+        this.workspaceRows().flatMap((r) => this.model.tagNames(r)),
+      ),
+      colors = new Set(
+        this.workspaceRows()
+          .map((r) => r.annotationColor)
+          .filter(Boolean),
+      );
+    this.availableTags = tags;
+    this.renderTagFilters();
+    const palette = this.byId("color-filters");
+    palette.replaceChildren();
+    if (!colors.size)
+      palette.appendChild(
+        this.node("span", "subtle", "No annotation colors yet"),
+      );
+    for (const color of colors) {
+      const button = this.node(
+        "button",
+        "color-filter" + (this.colors.has(color) ? " selected" : ""),
+      );
+      if (/^#[0-9a-f]{3,8}$/i.test(color)) button.style.backgroundColor = color;
+      button.title = color;
+      button.setAttribute("aria-label", "Filter annotation color " + color);
+      button.setAttribute("aria-pressed", String(this.colors.has(color)));
+      button.addEventListener("click", () => {
+        if (this.colors.has(color)) this.colors.delete(color);
+        else this.colors.add(color);
+        this.page = 0;
+        this.render();
+      });
+      palette.appendChild(button);
+    }
+  },
+  renderTagFilters() {
+    const parent = this.byId("tag-filters"),
+      selected = this.byId("selected-tags");
+    parent.replaceChildren();
+    selected.replaceChildren();
+    const toggle = (tag) => {
+      if (this.tags.has(tag)) this.tags.delete(tag);
+      else this.tags.add(tag);
+      this.page = 0;
+      this.render();
+    };
+    for (const tag of [...this.tags].sort()) {
+      const button = this.node("button", "filter-chip selected", tag + " ×");
+      button.title = tag;
+      button.setAttribute("aria-label", "Remove tag " + tag);
+      button.addEventListener("click", () => toggle(tag));
+      selected.append(button);
+    }
+    selected.hidden = !this.tags.size;
+    const choices = this.model.tagChoices(
+      this.availableTags || [],
+      this.tags,
+      this.byId("tag-search").value,
+    );
+    const width = parent.getBoundingClientRect().width || 720;
+    const limit = Math.max(2, Math.floor(width / 180) * 2);
+    parent.classList.toggle("expanded", !!this.tagsExpanded);
+    for (const tag of choices.slice(
+      0,
+      this.tagsExpanded ? choices.length : limit,
+    )) {
+      const button = this.node("button", "filter-chip", tag);
+      button.title = tag;
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => toggle(tag));
+      parent.append(button);
+    }
+    if (!choices.length)
+      parent.append(
+        this.node(
+          "span",
+          "subtle",
+          this.byId("tag-search").value.trim()
+            ? "No matching tags"
+            : this.tags.size
+              ? "All tags selected"
+              : "No recorded tags yet",
+        ),
+      );
+    const more = this.byId("tag-show-more");
+    more.hidden = choices.length <= limit;
+    more.textContent = this.tagsExpanded ? "Show fewer" : "Show more";
+    more.setAttribute("aria-expanded", String(!!this.tagsExpanded));
+    this.text(
+      "tag-result-count",
+      choices.length +
+        (choices.length === 1 ? " available tag" : " available tags"),
+    );
+  },
+  renderOverview() {
+    const model = this.model,
+      rows = this.filtered,
+      stats = model.summarize(rows),
+      all = model.summarize(this.scopedRows()),
+      now = new Date();
+    const week = model.filterActivities(
+      this.nonPeriodFiltered,
+      model.periodRange("rolling-week", now),
+    );
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - 29);
+    const month = model.filterActivities(this.nonPeriodFiltered, {
+      start,
+      end: now,
+    });
+    this.text("stat-week", this.compact(week.length));
+    this.text("stat-month", this.compact(month.length));
+    this.text(
+      "stat-average",
+      stats.activeDays ? (stats.total / stats.activeDays).toFixed(1) : "0",
+    );
+    this.text("stat-days", this.number(stats.activeDays));
+    this.text("total-activities", this.number(stats.total));
+    this.text("total-articles", this.number(stats.articles));
+    this.text(
+      "all-active-days",
+      this.number(all.activeDays) + " all-time active days",
+    );
+    const first = this.scopedRows().reduce(
+      (best, r) =>
+        !best || model.dateOf(r.timestamp) < model.dateOf(best)
+          ? r.timestamp
+          : best,
+      null,
+    );
+    this.text(
+      "first-activity",
+      first
+        ? this.date(first, { year: "numeric", month: "short", day: "numeric" })
+        : "Not yet",
+    );
+    const periodNames = {
+      today: "Selected day",
+      week: "Selected week",
+      month: "Selected month",
+      all: "All recorded time",
+      custom: "Custom period",
+    };
+    this.text("period-caption", periodNames[this.period]);
+    this.text(
+      "range-caption",
+      this.period === "all"
+        ? first
+          ? this.date(first, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            }) + " — today"
+          : "No recorded activity yet"
+        : this.date(this.range.start) +
+            " — " +
+            this.date(this.range.end, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            }),
+    );
+    const top = this.byId("top-articles");
+    top.replaceChildren();
+    model
+      .rankArticles(rows)
+      .slice(0, 3)
+      .forEach((r, index) => {
+        const button = this.node("button", "top-article");
+        button.title = r.title;
+        button.append(
+          this.node("span", "rank-number", index + 1),
+          this.node("span", "top-title", r.title),
+          this.node("span", "top-count", this.number(r.count)),
+        );
+        button.addEventListener("click", () =>
+          this.focusArticles([r.id], r.title),
+        );
+        top.appendChild(button);
+      });
+    if (!top.childElementCount)
+      top.appendChild(
+        this.node(
+          "div",
+          "empty-inline",
+          "Your next article starts a new trail.",
+        ),
+      );
+    const meter = this.byId("category-meter"),
+      cards = this.byId("category-cards");
+    meter.replaceChildren();
+    cards.replaceChildren();
+    for (const c of stats.categories) {
+      const segment = this.node("span");
+      segment.style.width = c.percent + "%";
+      segment.style.backgroundColor = c.color;
+      segment.title = c.name + ": " + c.count;
+      meter.appendChild(segment);
+      const card = this.node("button", "category-card");
+      const label = this.node("span", "category-label"),
+        dot = this.node("i", "category-dot");
+      dot.style.backgroundColor = c.color;
+      label.append(dot, globalThis.document.createTextNode(c.name));
+      card.append(
+        label,
+        this.node("strong", "category-value", this.number(c.count)),
+        this.node(
+          "span",
+          "category-share",
+          c.percent.toFixed(1) + "% of activities",
+        ),
+      );
+      card.addEventListener("click", () => {
+        this.byId("filter-type").value = c.id;
+        this.page = 0;
+        this.render();
+        this.switchView("activity");
+      });
+      cards.appendChild(card);
+    }
+    this.renderHeatmap();
+    this.renderTrend();
+    this.renderDaily();
+    this.renderCollections();
+  },
+  renderHeatmap() {
+    const model = this.model,
+      counts = new Map(
+        model.daily(this.nonPeriodFiltered).map((r) => [r.date, r.total]),
+      );
+    const end = new Date();
+    end.setHours(0, 0, 0, 0);
+    const start = new Date(end);
+    start.setDate(start.getDate() - 181);
+    while (start.getDay() !== 0) start.setDate(start.getDate() - 1);
+    const days = [];
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1))
+      days.push(new Date(d));
+    const max = Math.max(
+        1,
+        ...days.map((d) => counts.get(model.dayKey(d)) || 0),
+      ),
+      grid = this.byId("activity-grid");
+    grid.replaceChildren();
+    let month = -1;
+    days.forEach((date, index) => {
+      const week = Math.floor(index / 7) + 1,
+        day = (index % 7) + 2;
+      if (date.getMonth() !== month && date.getDate() < 8) {
+        const label = this.node(
+          "span",
+          "heatmap-month",
+          date.toLocaleDateString("en-US", { month: "short" }),
+        );
+        label.style.gridColumn = week;
+        grid.appendChild(label);
+        month = date.getMonth();
+      }
+      const key = model.dayKey(date),
+        count = counts.get(key) || 0,
+        button = this.node("button", "heatmap-cell");
+      button.dataset.level = count
+        ? String(Math.max(1, Math.ceil((count / max) * 4)))
+        : "0";
+      button.style.gridColumn = week;
+      button.style.gridRow = day;
+      button.title =
+        this.date(date, { month: "long", day: "numeric", year: "numeric" }) +
+        " · " +
+        count +
+        " activities";
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", () => this.focusDay(key));
+      grid.appendChild(button);
+    });
+  },
+  renderDaily() {
+    const parent = this.byId("daily-rows");
+    parent.replaceChildren();
+    for (const day of this.model.sortRows(
+      this.model.daily(this.filtered),
+      this.dailySort?.key || "date",
+      this.dailySort?.direction || "descending",
+    )) {
+      const row = this.node("tr"),
+        cell = this.node("td"),
+        button = this.node(
+          "button",
+          "table-date",
+          this.date(day.date + "T12:00:00", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }),
+        );
+      button.addEventListener("click", () => this.focusDay(day.date));
+      cell.appendChild(button);
+      row.appendChild(cell);
+      for (const key of ["total", "articles", "annotations", "notes"]) {
+        const td = this.node("td");
+        td.appendChild(
+          this.node(
+            key === "total" ? "strong" : "span",
+            "",
+            this.number(day[key]),
+          ),
+        );
+        row.appendChild(td);
+      }
+      parent.appendChild(row);
+    }
+    if (!parent.childElementCount) {
+      const row = this.node("tr"),
+        cell = this.node(
+          "td",
+          "empty-state",
+          "No activity in this period. Try another range.",
+        );
+      cell.colSpan = 5;
+      row.appendChild(cell);
+      parent.appendChild(row);
+    }
+  },
+  setBreakdown(kind) {
+    this.breakdown = kind;
+    globalThis.document
+      .querySelectorAll("[data-breakdown]")
+      .forEach((button) => {
+        const selected = button.dataset.breakdown === kind;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      });
+    this.byId("daily-breakdown-panel").hidden = kind !== "daily";
+    this.byId("collection-breakdown-panel").hidden = kind !== "collections";
+    this.text(
+      "breakdown-caption",
+      kind === "daily"
+        ? "Select a date to revisit its activity."
+        : "Collection totals may overlap. Membership is read from Zotero when this dashboard refreshes.",
+    );
+    if (kind === "collections") this.renderCollections();
+  },
+  renderCollections() {
+    const index = this.model.collectionIndex(this.collections),
+      parent = this.collectionParent,
+      groups = this.model
+        .collectionBreakdown(
+          this.filtered,
+          this.relations,
+          this.collections,
+          parent,
+        )
+        .filter(
+          (group) => !["unfiled", "other", "unavailable"].includes(group.id),
+        ),
+      chart = this.byId("collection-chart"),
+      crumbs = this.byId("collection-breadcrumbs");
+    chart.replaceChildren();
+    crumbs.replaceChildren();
+    const navigate = (id) => {
+      this.collectionParent = id;
+      this.showAllCollections = false;
+      this.renderCollections();
+    };
+    const home = this.node("button", "text-button", "All collections");
+    home.addEventListener("click", () => navigate(null));
+    home.disabled = !parent;
+    crumbs.append(home);
+    for (const key of index.get(parent)?.chain || []) {
+      crumbs.append(this.node("span", "", "/"));
+      const node = index.get(key),
+        button = this.node("button", "text-button", node.name);
+      button.disabled = key === parent;
+      button.title = node.path;
+      button.addEventListener("click", () => navigate(key));
+      crumbs.append(button);
+    }
+    const max = Math.max(1, ...groups.map((g) => g.total));
+    for (const group of this.showAllCollections ? groups : groups.slice(0, 8)) {
+      const row = this.node("div", "collection-row"),
+        button = this.node("button", "collection-activity"),
+        heading = this.node("span", "collection-row-heading");
+      heading.append(
+        this.node("span", "collection-name", group.name),
+        this.node("strong", "", this.number(group.total)),
+      );
+      const track = this.node("span", "collection-bar-track"),
+        bar = this.node("span", "collection-bar");
+      bar.style.width = (group.total / max) * 100 + "%";
+      for (const c of this.model.categoryDefinitions) {
+        const segment = this.node("span");
+        segment.style.width = (group[c.id] / group.total) * 100 + "%";
+        segment.style.backgroundColor = c.color;
+        bar.append(segment);
+      }
+      track.append(bar);
+      button.append(heading, track);
+      button.setAttribute(
+        "aria-label",
+        `${group.path}: ${group.total} activities in ${group.articles} ${group.articles === 1 ? "article" : "articles"}. View activities`,
+      );
+      this.collectionHint?.(button, group);
+      button.addEventListener("click", () => {
+        this.evidenceIDs = null;
+        this.focusedArticles = null;
+        this.collectionFocus = { id: group.id, parent, label: group.path };
+        this.text("focus-label", "Collection: " + group.path);
+        this.page = 0;
+        this.render();
+        this.switchView("activity");
+      });
+      row.append(button);
+      if (group.hasChildren) {
+        const drill = this.node("button", "collection-drill");
+        drill.append(this.icon("chevron"));
+        drill.setAttribute(
+          "aria-label",
+          "Explore subcollections of " + group.path,
+        );
+        drill.title = "Explore subcollections";
+        drill.addEventListener("click", () => navigate(group.id));
+        row.append(drill);
+      }
+      chart.append(row);
+    }
+    if (!groups.length)
+      chart.append(
+        this.node(
+          "div",
+          "empty-inline",
+          "No collection activity in this period. Try another range or filter.",
+        ),
+      );
+    const toggle = this.byId("collection-show-all");
+    toggle.hidden = groups.length <= 8;
+    toggle.textContent = this.showAllCollections
+      ? "Show top 8"
+      : "Show all " + groups.length;
+  },
+  focusDay(day) {
+    this.periodAnchor = this.model.dateOf(day);
+    this.viewedDays.set(day.slice(0, 7), day);
+    this.byId("date-from").value = day;
+    this.byId("date-to").value = day;
+    this.setPeriod("custom");
+    this.switchView("activity");
+  },
+  focusArticles(keys, label) {
+    if (this.view === "rankings") {
+      this.scope = "all";
+      this.groupId = null;
+      this.renderScopeControls();
+    }
+    this.collectionFocus = null;
+    this.evidenceIDs = null;
+    this.focusedArticles = new Set(keys);
+    this.text("focus-label", "Exploring " + label);
+    this.page = 0;
+    this.render();
+    this.switchView("activity");
+  },
+  openArticle(row) {
+    if (row.articleId) {
+      const pane = Zotero.getActiveZoteroPane();
+      Zotero.getMainWindow()?.focus();
+      pane?.selectItem(row.articleId);
+    }
+  },
+  renderActivity() {
+    const parent = this.byId("activity-list");
+    parent.replaceChildren();
+    const ordered =
+      this.byId("activity-sort").value === "oldest"
+        ? [...this.filtered].reverse()
+        : this.filtered;
+    const pages = Math.max(1, Math.ceil(ordered.length / this.pageSize));
+    this.page = Math.min(this.page, pages - 1);
+    const selected = ordered.slice(
+      this.page * this.pageSize,
+      (this.page + 1) * this.pageSize,
+    );
+    this.text(
+      "activity-summary",
+      this.number(ordered.length) +
+        " activities · " +
+        this.number(this.model.rankArticles(ordered).length) +
+        " articles",
+    );
+    for (const row of selected) {
+      const category = this.model.category(row),
+        entry = this.node("article", "activity-entry");
+      entry.dataset.category = category;
+      const symbol = this.node("span", "activity-symbol");
+      symbol.appendChild(
+        this.icon(
+          category === "annotations"
+            ? "pen"
+            : category === "notes"
+              ? "note"
+              : category === "reading"
+                ? "book"
+                : "layers",
+        ),
+      );
+      const content = this.node("div"),
+        action = this.node("span", "activity-action", this.actionLabel(row)),
+        title = this.node(
+          "button",
+          "article-link",
+          row.articleTitle || "Standalone " + (row.itemType || "activity"),
+        );
+      title.disabled = !row.articleId;
+      title.addEventListener("click", () => this.openArticle(row));
+      content.append(action, title);
+      const text = this.model.excerpt(
+        row.annotationText || row.noteText || row.annotationComment,
+        175,
+      );
+      if (text) content.appendChild(this.node("p", "operation-excerpt", text));
+      const tags = this.model.tagNames(row).slice(0, 5);
+      if (tags.length) {
+        const list = this.node("div", "activity-tags");
+        for (const tag of tags) list.appendChild(this.node("span", "", tag));
+        content.appendChild(list);
+      }
+      const time = this.node(
+        "time",
+        "activity-time",
+        this.date(row.timestamp) +
+          " · " +
+          this.model.dateOf(row.timestamp).toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+      );
+      entry.append(symbol, content, time);
+      parent.appendChild(entry);
+    }
+    if (!ordered.length) {
+      const empty = this.node("div", "empty-state");
+      empty.append(
+        this.node("strong", "", "Nothing here just yet."),
+        this.node("span", "", "Try a different period or clear your filters."),
+      );
+      parent.appendChild(empty);
+    }
+    this.text(
+      "activity-page-label",
+      ordered.length
+        ? `${this.page * this.pageSize + 1}–${Math.min((this.page + 1) * this.pageSize, ordered.length)} of ${this.number(ordered.length)}`
+        : "0 activities",
+    );
+    this.byId("previous-page").disabled = this.page === 0;
+    this.byId("next-page").disabled = this.page >= pages - 1;
+    this.byId("export-csv").disabled = !ordered.length;
+    this.byId("syncToFlomo").disabled = !ordered.some(
+      (r) => r.annotationText || r.annotationComment || r.noteText,
+    );
+  },
+  renderRankings() {
+    const rows = this.rankingRows || this.filtered,
+      kind = this.ranking,
+      ranks =
+        kind === "articles"
+          ? this.model.rankArticles(rows)
+          : this.model.rankEntities(rows, this.relations, kind),
+      parent = this.byId("ranking-rows");
+    parent.replaceChildren();
+    globalThis.document.querySelectorAll("[data-ranking]").forEach((el) => {
+      el.classList.toggle("selected", el.dataset.ranking === kind);
+      el.setAttribute("aria-pressed", String(el.dataset.ranking === kind));
+    });
+    this.text(
+      "ranking-title",
+      kind === "articles"
+        ? "Article"
+        : kind === "authors"
+          ? "Author"
+          : "Journal",
+    );
+    this.text(
+      "ranking-caption",
+      kind === "articles"
+        ? "Articles with the most recorded interactions in this period."
+        : kind === "authors"
+          ? "Activity associated with articles by each author. Coauthors may share the same activity evidence."
+          : "Activity associated with articles published in each journal. Based on tracked articles only.",
+    );
+    for (const rank of this.model
+      .sortRows(
+        ranks.map((r, index) => ({
+          ...r,
+          canonicalRank: index + 1,
+          articles: r.articles ?? 1,
+          share: rows.length ? r.count / rows.length : 0,
+        })),
+        this.rankSort?.key || "count",
+        this.rankSort?.direction || "descending",
+      )
+      .slice(0, 100)) {
+      const index = rank.canonicalRank - 1;
+      const tr = this.node("tr"),
+        number = this.node("td");
+      number.appendChild(
+        this.node(
+          "span",
+          "ranking-badge" + (index < 3 ? " top" : ""),
+          index + 1,
+        ),
+      );
+      const identity = this.node("td"),
+        wrapper = this.node("div", "rank-name"),
+        avatar = this.node(
+          "span",
+          "rank-avatar",
+          rank.title
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join("")
+            .toUpperCase(),
+        ),
+        info = this.node("div"),
+        title = this.node("button", "article-link rank-title", rank.title);
+      title.addEventListener("click", () =>
+        this.focusArticles(
+          kind === "articles" ? [rank.id] : rank.articleIDs,
+          rank.title,
+        ),
+      );
+      info.append(
+        title,
+        this.node(
+          "div",
+          "rank-meta",
+          kind === "articles"
+            ? "Last activity " + this.date(rank.lastSeen)
+            : rank.articles +
+                " tracked " +
+                (rank.articles === 1 ? "article" : "articles"),
+        ),
+      );
+      wrapper.append(avatar, info);
+      identity.appendChild(wrapper);
+      tr.append(number, identity);
+      for (const key of ["articles", "count", "annotations", "notes"])
+        tr.appendChild(this.node("td", "", this.number(rank[key] || 0)));
+      tr.appendChild(this.node("td", "last-seen", this.date(rank.lastSeen)));
+      const share = this.node("td"),
+        percent = rows.length ? (rank.count / rows.length) * 100 : 0;
+      share.appendChild(this.node("span", "", percent.toFixed(1) + "%"));
+      const track = this.node("div", "rank-share"),
+        bar = this.node("span");
+      bar.style.width = Math.min(percent, 100) + "%";
+      track.appendChild(bar);
+      share.appendChild(track);
+      tr.appendChild(share);
+      parent.appendChild(tr);
+    }
+    if (!ranks.length) {
+      const tr = this.node("tr"),
+        td = this.node(
+          "td",
+          "empty-state",
+          "No " + kind + " to rank in this period.",
+        );
+      td.colSpan = 8;
+      tr.appendChild(td);
+      parent.appendChild(tr);
+    }
+  },
+  getMilestones() {
+    if (this.badgeSource !== this.workspaceRows()) {
+      this.badgeSource = this.workspaceRows();
+      this.badges = this.model.milestones(this.workspaceRows());
+    }
+    return this.badges;
+  },
+  renderMilestones() {
+    const milestones = this.getMilestones(),
+      unlocked = milestones.filter((m) => m.unlocked).length,
+      parent = this.byId("milestone-grid");
+    parent.replaceChildren();
+    this.text("milestones-unlocked", unlocked);
+    this.byId("milestones-progress").style.width =
+      (unlocked / milestones.length) * 100 + "%";
+    this.text(
+      "milestone-tier-counts",
+      this.model.tierNames
+        .map(
+          (name, index) =>
+            `${milestones.filter((m) => m.tier === index + 1).length} ${name}`,
+        )
+        .join(" · "),
+    );
+    for (const m of milestones) {
+      const card = this.node(
+        "button",
+        "milestone" + (m.unlocked ? "" : " locked"),
+      );
+      card.dataset.tier = String(m.tier);
+      const medal = this.node("div", "medallion"),
+        core = this.node("div", "medallion-core");
+      core.append(this.icon(m.icon));
+      medal.append(core);
+      card.append(
+        medal,
+        this.node("h3", "", m.title),
+        this.node("div", "milestone-state", m.tierName.toUpperCase()),
+        this.node(
+          "p",
+          "milestone-metric",
+          `${this.number(m.metric)} ${m.unit}`,
+        ),
+      );
+      const track = this.node("div", "progress-track"),
+        bar = this.node("span");
+      bar.style.width = m.progress * 100 + "%";
+      track.append(bar);
+      card.append(
+        track,
+        this.node(
+          "p",
+          "milestone-next",
+          m.nextTier
+            ? `${this.number(m.remaining)} more to ${m.nextTier}`
+            : "Highest tier reached",
+        ),
+      );
+      parent.append(card);
+    }
+  },
+  async fullRows(rows) {
+    return await this.manager.getDashboardDetails(rows.map((r) => r.id));
+  },
+  async sendToFlomo() {
+    if (!this.filterValid) return;
+    const selected = this.filtered.filter(
+      (r) => r.annotationText || r.annotationComment || r.noteText,
+    );
+    if (!selected.length) return;
+    const button = this.byId("syncToFlomo");
+    button.disabled = true;
+    this.notice(
+      "Preparing " + this.number(selected.length) + " activities for Flomo…",
+    );
+    try {
+      const rows = await this.fullRows(selected);
+      let text = "";
+      for (const row of rows) {
+        text += "## " + (row.articleTitle || "Research note") + "\n";
+        if (row.annotationText) text += "> " + row.annotationText + "\n";
+        if (row.noteText)
+          text += this.model.excerpt(row.noteText, Infinity) + "\n";
+        if (row.annotationComment) text += row.annotationComment + "\n";
+        text +=
+          this.date(row.timestamp, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          }) + "\n\n";
+      }
+      text += "#zotero #research";
+      await Zotero.ZoTracer.HttpClient.sendToFlomo(text);
+      this.notice(
+        "Sent " + this.number(rows.length) + " activities to Flomo.",
+        "success",
+      );
+    } catch (error) {
+      this.notice("Unable to send to Flomo. " + error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  },
+  async exportCSV() {
+    if (!this.filterValid || !this.filtered.length) return;
+    const button = this.byId("export-csv");
+    button.disabled = true;
+    try {
+      const rows = await this.fullRows(this.filtered),
+        headers = [
+          "Date",
+          "Activity",
+          "Article",
+          "Library",
+          "Article key",
+          "Annotation",
+          "Comment",
+          "Note",
+        ];
+      const cell = (value) => {
+        let text = String(value ?? "");
+        if (/^[=+@-]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
+      };
+      const csv =
+        "\ufeff" +
+        [
+          headers,
+          ...rows.map((r) => [
+            r.timestamp,
+            this.actionLabel(r),
+            r.articleTitle,
+            r.libraryId,
+            r.articleKey,
+            r.annotationText,
+            r.annotationComment,
+            this.model.excerpt(r.noteText, Infinity),
+          ]),
+        ]
+          .map((r) => r.map(cell).join(","))
+          .join("\r\n");
+      const picker = Zotero.ZoTracer.data?.ztoolkit?.FilePicker;
+      if (!picker)
+        throw new Error(
+          "The file picker is unavailable. Reopen the dashboard after Zotero finishes starting.",
+        );
+      const path = await new picker(
+        "Export research activity",
+        "save",
+        [["CSV", "*.csv"]],
+        "zotracer-activity.csv",
+        globalThis.window,
+      ).open();
+      if (path) {
+        await Zotero.File.putContentsAsync(path, csv);
+        this.notice(
+          "Exported " + this.number(rows.length) + " activities.",
+          "success",
+        );
+      }
+    } catch (error) {
+      this.notice("Unable to export activity. " + error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  },
+};
+globalThis.window.addEventListener("load", () => {
+  void ZoTracerActivityLog.init();
 });

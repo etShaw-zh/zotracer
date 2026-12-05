@@ -1,5 +1,5 @@
 import type { Connection } from "./types";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 3;
 const tables = [
   `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`,
   `CREATE TABLE items (

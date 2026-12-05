@@ -65,11 +65,8 @@ async function onMainWindowLoad(win: Window): Promise<void> {
     // Create ztoolkit for every window
     addon.data.ztoolkit = createZToolkit();
 
-    // Set window for UI manager
-    UIManager.getInstance().setWindow(win);
-
-    // Register UI elements
-    UIManager.getInstance().registerToolbarButton();
+    // Register the per-window collection-tree action.
+    await UIManager.getInstance().registerReadingHistory(win);
 
     // Initialize window-specific resources
     await initializeWindowResources(win);
@@ -89,8 +86,8 @@ async function initializeWindowResources(win: Window) {
   }
 }
 
-function onMainWindowUnload(win: Window): Promise<void> {
-  return Promise.resolve();
+async function onMainWindowUnload(win: Window): Promise<void> {
+  await UIManager.getInstance().unregisterUI(win);
 }
 
 async function onShutdown(): Promise<void> {
@@ -98,7 +95,7 @@ async function onShutdown(): Promise<void> {
   await stopStorage();
 
   // Cleanup UI
-  UIManager.getInstance().unregisterUI();
+  await UIManager.getInstance().unregisterUI();
 
   // Unregister all
   ztoolkit.unregisterAll();
@@ -181,7 +178,7 @@ function registerPrefs() {
     pluginID: addon.data.config.addonID,
     src: rootURI + "content/preferences.xhtml",
     label: getString("prefs-title"),
-    image: `chrome://${addon.data.config.addonRef}/content/icons/icon@1x.ico`,
+    image: `chrome://${addon.data.config.addonRef}/content/icons/zotracer-mark.svg`,
   });
 }
 

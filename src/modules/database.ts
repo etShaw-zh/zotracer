@@ -1,3 +1,9 @@
+import { readSubscriptionSources } from "./subscriptions";
+import {
+  SubscriptionsRepository,
+  type SubscriptionsData,
+} from "./db/subscriptions";
+import { readDashboardCollections } from "./dashboardCollections";
 import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
 import type { ActivityData, ItemData } from "./db/types";
@@ -101,6 +107,68 @@ export class DatabaseManager {
     return this.run(() => this.repository.getActivities(undefined, 0, true));
   }
 
+  public getDashboardActivities() {
+    return this.run(() =>
+      this.repository.getActivities(undefined, 0, false, {
+        summary: true,
+        visibleOnly: true,
+      }),
+    );
+  }
+
+  public getDashboardRelations() {
+    return this.run(() => this.repository.getDashboardRelations());
+  }
+
+  public getDashboardCollections(relations: any[]) {
+    return this.run(() => readDashboardCollections(relations));
+  }
+
+  public getDashboardDetails(ids: number[]) {
+    return this.run(async () => {
+      const result: any[] = [];
+      for (let start = 0; start < ids.length; start += 400)
+        result.push(
+          ...(await this.repository.getActivities(undefined, 0, false, {
+            ids: ids.slice(start, start + 400),
+            visibleOnly: true,
+          })),
+        );
+      return result.sort(
+        (a, b) => b.timestamp.localeCompare(a.timestamp) || b.id - a.id,
+      );
+    });
+  }
+
+  private subscriptionEpoch = 0;
+  private subscriptionsPromise?: Promise<SubscriptionsData>;
+  public getSubscriptions(): Promise<SubscriptionsData> {
+    if (this.stopping || Zotero.closing)
+      return Promise.reject(new Error("ZoTracer database is shutting down"));
+    if (!this.subscriptionsPromise) {
+      const epoch = this.subscriptionEpoch;
+      this.subscriptionsPromise = (async () => {
+        const metadata = await readSubscriptionSources(
+          () =>
+            this.stopping ||
+            !!Zotero.closing ||
+            epoch !== this.subscriptionEpoch,
+        );
+        if (this.stopping || Zotero.closing || epoch !== this.subscriptionEpoch)
+          throw new Error("ZoTracer database is shutting down");
+        return this.run(async () => {
+          const repository = new SubscriptionsRepository(this.db);
+          const data = await repository.read(metadata);
+          if (metadata.issues.length) data.issues = metadata.issues;
+          return data;
+        });
+      })().finally(() => {
+        this.subscriptionsPromise = undefined;
+      });
+    }
+    return this.subscriptionsPromise;
+  }
+
   public getTags() {
     return this.run(
       async () =>
@@ -126,6 +194,7 @@ export class DatabaseManager {
 
   public async cleanup() {
     this.stopping = true;
+    this.subscriptionEpoch++;
     if (!this.cleanupPromise) {
       this.cleanupPromise = (async () => {
         try {

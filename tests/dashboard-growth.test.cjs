@@ -1,0 +1,157 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const model = require("../addon/content/dashboard-model.js");
+const day = (d) => model.dayKey(d);
+const event = (
+  date,
+  articleId = 1,
+  activityType = "select_tab",
+  libraryId = 1,
+) => ({
+  id: date + articleId + activityType + libraryId,
+  timestamp: date + " 10:00:00",
+  articleId,
+  libraryId,
+  activityType,
+});
+test("calendar weeks start Monday and historical months have complete boundaries", () => {
+  const now = new Date(2026, 11, 5, 12);
+  const week = model.periodRange("week", now, "", "", new Date(2026, 11, 5));
+  assert.equal(day(week.start), "2026-11-30");
+  assert.equal(day(week.end), "2026-12-06");
+  const month = model.periodRange("month", now, "", "", new Date(2024, 1, 29));
+  assert.equal(day(month.start), "2024-02-01");
+  assert.equal(day(month.end), "2024-02-29");
+});
+test("period shifts cross years without month overflow and clamp the current interval", () => {
+  const now = new Date(2026, 11, 5);
+  assert.equal(
+    day(model.shiftPeriod("month", new Date(2026, 0, 31), -1, now)),
+    "2025-12-31",
+  );
+  assert.equal(
+    day(model.shiftPeriod("month", new Date(2024, 0, 31), 1, now)),
+    "2024-02-29",
+  );
+  assert.equal(day(model.shiftPeriod("today", now, 1, now)), "2026-12-05");
+  assert.equal(
+    day(model.shiftPeriod("week", new Date(2026, 2, 9), -1, now)),
+    "2026-03-02",
+  );
+  assert.equal(day(model.periodRange("rolling-week", now).start), "2026-11-29");
+});
+test("six badges have four increasing levels and no single operation unlocks them", () => {
+  const badges = model.milestones([event("2026-12-01")]);
+  assert.equal(badges.length, 6);
+  assert.ok(badges.every((b) => b.tier === 0 && b.levels.length === 4));
+  assert.deepEqual(
+    badges.map((b) => b.id),
+    ["rhythm", "papers", "return", "reading", "ink", "practice"],
+  );
+});
+test("positive evidence deduplicates dates and articles and ignores noise and deletion", () => {
+  const rows = [
+    ...Array.from({ length: 100 }, () => event("2026-12-01")),
+    event("2026-12-01", 1, "highlight_annotation"),
+    event("2026-12-01", 1, "modify_annotation"),
+    event("2026-12-01", 2, "modify_note"),
+    event("2026-12-01", 2, "modify_note"),
+    event("2026-12-01", 1, "select_tab", 2),
+    ...[
+      "download_file",
+      "redraw_item",
+      "index_item",
+      "add_item",
+      "delete_annotation",
+      "trash_note",
+      "close_tab",
+      "modify_tags",
+    ].map((type) => event("2026-12-02", 3, type)),
+  ];
+  const badges = new Map(model.milestones(rows).map((b) => [b.id, b]));
+  assert.equal(badges.get("rhythm").metric, 1);
+  assert.equal(badges.get("papers").metric, 3);
+  assert.equal(badges.get("reading").metric, 1);
+  assert.equal(badges.get("ink").metric, 1);
+});
+test("return visits require three distinct days and practice weeks need not be consecutive", () => {
+  const rows = [
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+  ].map((d) => event(d));
+  const badges = new Map(model.milestones(rows).map((b) => [b.id, b]));
+  assert.equal(badges.get("return").metric, 1);
+  assert.equal(badges.get("practice").metric, 2);
+  assert.equal(badges.get("practice").tier, 1);
+  assert.equal(
+    badges.get("practice").levels[0].reachedAt,
+    rows.at(-1).timestamp,
+  );
+});
+test("upgrades derive chronological dates and progress only within the next tier interval", () => {
+  const rows = Array.from({ length: 62 }, (_, i) => {
+    const date = new Date(2025, 0, 1 + i);
+    return event(day(date));
+  }).reverse();
+  const badge = model.milestones(rows).find((b) => b.id === "rhythm");
+  assert.equal(badge.tier, 2);
+  assert.equal(badge.target, 100);
+  assert.equal(badge.remaining, 38);
+  assert.equal(badge.progress, (62 - 30) / (100 - 30));
+  assert.equal(badge.levels[0].reachedAt, "2025-01-07 10:00:00");
+  assert.equal(badge.levels[1].reachedAt, "2025-01-30 10:00:00");
+  const full = model
+    .milestones(
+      Array.from({ length: 365 }, (_, i) =>
+        event(day(new Date(2024, 0, 1 + i))),
+      ),
+    )
+    .find((b) => b.id === "rhythm");
+  assert.equal(full.tier, 4);
+  assert.equal(full.progress, 1);
+  assert.equal(full.remaining, 0);
+});
+
+test("standalone notes count toward note days and activity but not article badges", () => {
+  const rows = ["2025-01-01", "2025-01-02", "2025-01-03"].map((d) =>
+    event(d, null, "modify_note"),
+  );
+  const badges = new Map(model.milestones(rows).map((b) => [b.id, b]));
+  assert.equal(badges.get("ink").tier, 1);
+  assert.equal(badges.get("rhythm").metric, 3);
+  assert.equal(badges.get("papers").metric, 0);
+  assert.equal(badges.get("reading").metric, 0);
+});
+test("recorded positive evidence survives later deletion, retagging and invalid timestamps", () => {
+  const rows = Array.from({ length: 10 }, (_, i) => event("2025-01-01", i + 1));
+  const before = model.milestones(rows).find((b) => b.id === "papers");
+  const after = model
+    .milestones([
+      ...rows,
+      event("2025-01-02", 1, "delete_item"),
+      event("2025-01-02", 2, "trash_item"),
+      event("2025-01-03", 3, "modify_tags"),
+      { ...event("2025-01-04", 11), timestamp: "invalid" },
+    ])
+    .find((b) => b.id === "papers");
+  assert.equal(before.tier, 1);
+  assert.equal(after.metric, before.metric);
+  assert.equal(after.levels[0].reachedAt, before.levels[0].reachedAt);
+});
+test("calendar week identities stay distinct across year boundaries", () => {
+  const rows = [
+    "2025-12-29",
+    "2025-12-30",
+    "2025-12-31",
+    "2026-01-05",
+    "2026-01-06",
+    "2026-01-07",
+  ].map((d) => event(d));
+  const badge = model.milestones(rows).find((b) => b.id === "practice");
+  assert.equal(badge.metric, 2);
+  assert.equal(badge.levels[0].reachedAt, rows.at(-1).timestamp);
+});

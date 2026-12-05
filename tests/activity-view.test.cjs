@@ -52,3 +52,297 @@ test("each effective operation counts once even when it contains body and commen
     /Changed content/,
   );
 });
+
+test("an invalid custom range clears export selection instead of exporting stale rows", async () => {
+  const nodes = new Map();
+  const byId = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, { value: "", hidden: false, textContent: "" });
+    return nodes.get(id);
+  };
+  byId("date-from").value = "2026-12-10";
+  byId("date-to").value = "2026-12-01";
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.ready = true;
+  view.period = "custom";
+  view.filtered = [{ id: 1, noteText: "old" }];
+  view.byId = byId;
+  view.notice = () => {};
+  view.renderActivity = () => {};
+  let collectionRenders = 0;
+  view.renderCollections = () => {
+    collectionRenders++;
+    assert.equal(view.filtered.length, 0);
+  };
+  let exports = 0;
+  view.fullRows = async () => {
+    exports++;
+    return [];
+  };
+  view.render();
+  assert.equal(view.filterValid, false);
+  assert.equal(collectionRenders, 1);
+  assert.equal(view.filtered.length, 0);
+  await view.sendToFlomo();
+  await view.exportCSV();
+  assert.equal(exports, 0);
+});
+
+test("switching a historical week or custom range to Day preserves its anchor", () => {
+  const context = {
+    window: { addEventListener() {} },
+    document: { querySelectorAll: () => [] },
+    console,
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = () => ({});
+  view.render = () => {};
+  for (const previous of ["week", "custom"]) {
+    view.period = previous;
+    view.periodAnchor = new Date(2020, 4, 14);
+    view.setPeriod("today");
+    assert.equal(view.model.dayKey(view.periodAnchor), "2020-05-14");
+  }
+});
+test("historical month to Day uses the remembered day or the first of that month", () => {
+  const context = {
+    window: { addEventListener() {} },
+    document: { querySelectorAll: () => [] },
+    console,
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = () => ({});
+  view.render = () => {};
+  view.period = "month";
+  view.periodAnchor = new Date(2020, 4, 14);
+  view.setPeriod("today");
+  assert.equal(view.model.dayKey(view.periodAnchor), "2020-05-01");
+  view.periodAnchor = new Date(2020, 4, 8);
+  view.setPeriod("today");
+  view.setPeriod("month");
+  view.setPeriod("today");
+  assert.equal(view.model.dayKey(view.periodAnchor), "2020-05-08");
+});
+test("choosing Custom hides calendar navigation even before the date range is valid", () => {
+  const nodes = new Map();
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, {});
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    document: { querySelectorAll: () => [] },
+    console,
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.render = () => {};
+  byId("period-navigation").hidden = false;
+  view.setPeriod("custom");
+  assert.equal(byId("period-navigation").hidden, true);
+});
+
+test("library-scoped activity remains scoped as the selected period changes", () => {
+  const nodes = new Map();
+  const byId = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, {
+        value: id === "filter-type" ? "all" : "",
+        hidden: false,
+        textContent: "",
+      });
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.ready = true;
+  view.period = "all";
+  view.byId = byId;
+  view.notice = () => {};
+  for (const method of [
+    "updatePeriodNavigation",
+    "renderFilters",
+    "renderOverview",
+    "renderActivity",
+    "renderRankings",
+    "renderMilestones",
+  ])
+    view[method] = () => {};
+  view.activities = [
+    { id: 1, libraryId: 1, timestamp: "2020-01-01 10:00:00" },
+    { id: 2, libraryId: 2, timestamp: "2020-01-01 10:00:00" },
+    { id: 3, libraryId: 2, timestamp: "2020-02-01 10:00:00" },
+  ];
+  view.libraries = [
+    { id: 1, type: "user" },
+    { id: 2, type: "group" },
+  ];
+  view.scope = "collaborative";
+  view.render();
+  assert.equal(view.filtered.length, 2);
+  view.period = "custom";
+  byId("date-from").value = "2020-02-01";
+  byId("date-to").value = "2020-02-02";
+  view.render();
+  assert.equal(view.filtered.length, 1);
+  assert.equal(view.filtered[0].id, 3);
+});
+
+test("ranking shares use all workspace rows independently of personal scope", () => {
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelectorAll() {
+        return [];
+      },
+    },
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view,
+    texts = [];
+  view.node = (tag, cls, text) => {
+    if (text !== undefined) texts.push(String(text));
+    return { style: {}, append() {}, appendChild() {}, addEventListener() {} };
+  };
+  view.byId = () => ({ replaceChildren() {}, appendChild() {} });
+  view.text = () => {};
+  view.filtered = [{ id: 1 }];
+  view.rankingRows = Array.from({ length: 10 }, (_, i) => ({
+    id: i,
+    libraryId: 2,
+    articleId: 10,
+    articleTitle: "Group paper",
+    timestamp: "2020-01-01 10:00:00",
+    activityType: "open_file",
+  }));
+  view.renderRankings();
+  assert.ok(texts.includes("100.0%"));
+  assert.ok(!texts.includes("1000.0%"));
+});
+test("changing scope clears drilldowns but preserves existing content and date filters", () => {
+  const context = {
+    window: { addEventListener() {} },
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.renderScopeControls = () => {};
+  view.render = () => {};
+  view.tags.add("learning");
+  view.colors.add("#abc");
+  view.period = "week";
+  view.focusedArticles = new Set([1]);
+  view.evidenceIDs = new Set([2]);
+  view.collectionFocus = { id: 1 };
+  view.setScope("collaborative", "2");
+  assert.equal(view.scope, "collaborative");
+  assert.equal(view.groupId, "2");
+  assert.equal(view.period, "week");
+  assert.equal(view.tags.size, 1);
+  assert.equal(view.colors.size, 1);
+  assert.equal(view.focusedArticles, null);
+  assert.equal(view.evidenceIDs, null);
+  assert.equal(view.collectionFocus, null);
+});
+
+test("ranking drilldowns reset scope so cross-library evidence stays visible", () => {
+  const context = {
+    window: { addEventListener() {} },
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.renderScopeControls = () => {};
+  view.text = () => {};
+  view.render = () => {};
+  view.switchView = (v) => (view.view = v);
+  view.view = "rankings";
+  view.scope = "personal";
+  view.groupId = "2";
+  view.focusArticles(["2:10"], "Group paper");
+  assert.equal(view.scope, "all");
+  assert.equal(view.groupId, null);
+  assert.equal(view.view, "activity");
+  assert.ok(view.focusedArticles.has("2:10"));
+});
+
+test("Filters count includes compact workspace scope only where it applies", () => {
+  const context = { window: { addEventListener() {} } };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = () => ({ value: "all" });
+  assert.equal(view.activeFilterCount(), 0);
+  view.scope = "personal";
+  assert.equal(view.activeFilterCount(), 1);
+  view.view = "activity";
+  view.scope = "collaborative";
+  view.groupId = "2";
+  assert.equal(view.activeFilterCount(), 1);
+  view.tags.add("learning");
+  assert.equal(view.activeFilterCount(), 2);
+  view.view = "rankings";
+  assert.equal(view.activeFilterCount(), 1);
+});

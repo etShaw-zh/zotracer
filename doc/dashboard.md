@@ -1,0 +1,70 @@
+# Research dashboard
+
+Open the dashboard through **Reading History**, directly beneath **Recently Read** in the personal library’s collection tree. Clicking or pressing Enter/Space opens the existing dashboard window; repeated activation focuses it. The action preserves the current document-source selection and does not accept item drops. It follows the native library’s collapse and Recently Read visibility/filter state. The previous toolbar entry is removed.
+
+The English dashboard summarizes recorded interactions. It does not infer reading duration, completion or research quality. All badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters.
+
+## Calendar navigation
+
+Time period buttons and compact date navigation share one toolbar, with Filters and Refresh on the right. The former global article/tag text search is removed; tag search inside Filters and literature search inside Subscriptions remain available.
+
+Day selects a local calendar date. Week runs Monday through Sunday. Month selects a complete calendar month. Previous/next controls move one interval and preserve category, tag, color and article/evidence filters. Forward navigation stops at the current interval. Today / This week / This month returns to the current interval. Current periods show a “to date” label; future activity timestamps are excluded from the displayed results.
+
+Switching a historical month to Day restores the last day viewed in that month, or its first day. Switching a week or custom range to Day retains its anchor date. All time and Custom hide the navigation controls. Clicking the heatmap selects a custom single-day range; selecting Day then enables adjacent-date navigation.
+
+The overview's 7-day and 30-day summary cards remain rolling windows relative to today; they apply the other active filters. They do not become historical calendar windows when the selected period changes.
+
+## Tiered badges
+
+Every badge progresses through Bronze, Silver, Gold and Diamond. There is no requirement to unlock another badge first and no streak reset. Historical evidence can immediately grant several tiers. Reached dates reflect the earliest qualifying event in the available local history, rather than an assertion about activity before recording began.
+
+| Badge           | Metric                                                     | Bronze | Silver | Gold | Diamond |
+| --------------- | ---------------------------------------------------------- | -----: | -----: | ---: | ------: |
+| Research Rhythm | Distinct active dates                                      |      7 |     30 |  100 |     365 |
+| Paper Trail     | Distinct positively interacted articles                    |     10 |     50 |  200 |     800 |
+| Return to Ideas | Articles interacted with on at least three distinct dates  |      3 |     15 |   50 |     150 |
+| Close Reading   | Distinct articles with annotation creation or modification |      5 |     25 |  100 |     300 |
+| Thinking in Ink | Distinct dates with note creation or modification          |      3 |     15 |   60 |     180 |
+| Steady Practice | Calendar weeks with at least three active dates            |      2 |      8 |   26 |      78 |
+
+Positive evidence includes `select_tab`, `open_file`, `pageChange_file`, `add_annotation`, `modify_annotation`, `highlight_annotation`, `image_annotation`, `add_note` and `modify_note`. Download, redraw, indexing, library-only changes, closing, tagging, trashing and deletion do not advance badges.
+
+Repeated operations on the same date do not multiply day metrics. Articles are distinguished by library plus their recorded identity. Standalone notes count toward active dates and note dates but do not invent an associated article. A qualifying week can reach three days before it ends; qualifying weeks need not be consecutive.
+
+Deleting an item in Zotero does not erase its earlier positive activity evidence. Purging or replacing the plugin's recorded history can change computed levels; levels are derived rather than permanently stored in a separate achievement table.
+
+Cards display the current tier, metric and remaining amount to the next tier. Progress bars measure advancement within the current tier interval: 62 active days means Silver, 38 more to Gold, and `(62 - 30) / (100 - 30)` progress. Diamond shows the highest tier reached. Details list all four thresholds and reached dates, with a link to their contributing activity records. Return-to-Ideas evidence includes articles that have met the three-date requirement; Steady-Practice evidence includes weeks that have met the three-day requirement.
+
+## Collection activity chart
+
+The Collections tab beside Daily breakdown shows category-stacked activity bars, sorted by count, for the top eight collections. Show all expands the remaining results. Hover or focus a row for the library/path, distinct article count, category counts and percentages. The row opens matching Activity records; its separate chevron explores subcollections. Breadcrumbs return to higher levels.
+
+Root collections include descendant membership. Each operation counts once within a displayed branch even if its article is filed in both parent and child. Articles filed in multiple branches count in each, so totals may overlap. Inside a collection, “Directly in this collection” contains parent-filed articles without membership in any of its known descendant branches.
+
+The chart follows the current date, category, tag, color and focused-activity filters. Its Activity link applies a membership-based collection filter, so changing dates continues to show matching records from the newly selected period. Clear focus removes it. Milestone and article drilldowns replace the collection focus.
+
+The chart hides the synthetic Unfiled, Other activity and Unavailable collections groups, including from the top-eight limit and Show all count. Their activities remain in the overall dashboard totals and Activity view. Directly filed items within an actual collection remain visible when drilling down.
+
+Internally, “Unfiled” means the associated article has a known empty current membership. “Other activity” has no associated article, including standalone notes even if the note itself is filed in a collection. “Unavailable collections” identifies articles or collection metadata that cannot currently be resolved; missing data is not treated as Unfiled.
+
+Names, hierarchy and article memberships are read from Zotero on opening/refreshing the dashboard. The chart describes current article membership rather than historical filing at the event date. Native item collection data is loaded in batches; no new collection-history table or database migration is needed.
+
+The collection-tree entry uses isolated instance hooks verified against installed Zotero 10.0.9 source. Hooks, listeners and styles are removed on window/plugin unload; late initialization is cancellable. React-facing hooks explicitly retain the collection-tree receiver. Native ordering recognizes the entry as a leading virtual row while its custom identity and non-selectable action prevent it from supplying Recently Read search results.
+
+## Workspace and Discovery
+
+The sidebar contains WORKSPACE (Overview, Activity, Rankings, Milestones), DISCOVERY (Subscriptions), and ACCOUNT (Open Zotero). It provides navigation only. In the collapsed rail, the brand icon is the expand hit area; hover or keyboard focus reveals the expand chevron in the same location. The expanded header chevron switches between an expanded sidebar and a compact icon rail; the choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`.
+
+Overview and Activity share compact All / Personal Study / Collaborative Research icon buttons inside Filters, with accessible names, hover labels and selected-state highlighting. A non-All scope contributes one to the Filters count. Classification uses Zotero's native library type, never its display name. Personal Study covers the personal library; Collaborative Research covers group libraries and offers a specific-group selector, with name search for larger lists. Scope changes preserve date, category, tag and color filters while clearing article, milestone-evidence and collection drilldowns. All excludes known RSS libraries but retains unresolved historical library records so that old activity is not silently lost.
+
+The Filters panel has two levels: scope, activity type, annotation colors and Reset above; searchable tags below. Selected tags stay visible above the choices and can be removed individually. Choices initially occupy about two rows, with Show more/fewer and a bounded scroll area for larger lists. Long names are truncated with full-name hover labels. Tag search only narrows available choices and does not change the active activity filter. Reset also clears tag search and collapses the choices.
+
+Rankings use all non-RSS workspace activity with the selected date/content filters, independently of the Personal/Collaborative selection. Ranking links return to Activity with All selected so cross-library evidence stays visible. Milestones use all-time positive non-RSS workspace activity, independent of the selected filters.
+
+Subscriptions is independent of workspace filters. Its tag cloud shows current RSS sources with distinct recorded article counts. All selects the union of recorded articles; selecting multiple source chips combines them with OR. Repeated add/modify events do not multiply literature counts. Shared DOI identities can combine source provenance. Searching literature does not change chip counts. Source-name search, Show all/fewer and a bounded scroll area support many subscriptions; selected chips remain visible in filtered/collapsed results.
+
+The literature list supports title/author/journal/source search, publication-date/title/journal sorting and pages of 25 articles. Author and journal metadata appear together as subdued text beneath the title, without forcing potentially mixed RSS metadata into separately labelled columns. Long metadata is limited to two lines with the full value available on hover. Existing DOI links open externally; otherwise recorded native item IDs can open the item in Zotero. Journal names come from existing bibliographic relationships, not feed titles. A removed native item may no longer be openable even though its activity remains recorded.
+
+Subscriptions is a read-only projection of `activities` joined to existing item/article/author/journal data. Current feed names and library types come from Zotero metadata. There is no RSS item scan, backfill, separate subscription archive or plugin-initiated feed update. Zotero owns RSS fetching and item storage; new/changed item notifications supply ZoTracer's usual activity pipeline. Items received before recording began or while the plugin was inactive are not automatically added. Opening or refreshing this view only re-queries recorded history and source metadata. Known current feed libraries identify RSS records; unresolved removed-library types are not guessed from their names. Future trend analysis can use the same history, with no model analysis running now.
+
+The theme control uses SVG sun/moon/system icons. The GitHub pill opens the ZoTracer repository and displays its public star count. An anonymous GitHub API request runs independently of dashboard loading, has a five-second timeout and caches successful counts for six hours in `extensions.zotero.zotracer.dashboard.githubStars`. Failure retains a labelled cached count or displays an em dash; it never substitutes a fabricated zero. No library or activity data is sent with this request. A valid zero-star response is displayed as zero.

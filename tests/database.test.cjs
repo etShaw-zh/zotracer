@@ -556,3 +556,67 @@ test("migration does not resynchronize identical entities for every legacy row",
     `repeated snapshots should not require thousands of queries; received ${queries}`,
   );
 });
+
+test("dashboard reads compact visible rows and fetches full content only for selected IDs", async () => {
+  const { repo } = await setup();
+  const body = "<p>" + "long note ".repeat(200) + "</p>";
+  await repo.record(change(note(body)));
+  const preview = await repo.getActivities(undefined, 0, false, {
+    summary: true,
+    visibleOnly: true,
+  });
+  assert.ok(preview[0].noteText.length <= 280);
+  const full = await repo.getActivities(undefined, 0, false, {
+    ids: [preview[0].id],
+    visibleOnly: true,
+  });
+  assert.equal(full[0].noteText, body);
+  assert.equal(
+    (await repo.getActivities(undefined, 0, false, { ids: [] })).length,
+    0,
+  );
+  const article = { ...paper(), title: "Renamed" };
+  await repo.record({
+    event: "modify",
+    sourceType: "item",
+    sourceID: "10",
+    subject: article,
+    article,
+  });
+  assert.equal(
+    (
+      await repo.getActivities(undefined, 0, false, {
+        summary: true,
+        visibleOnly: true,
+      })
+    ).length,
+    1,
+  );
+});
+
+test("dashboard relation lookup exposes tracked authors, journals and current article tags", async () => {
+  const { repo } = await setup();
+  await repo.syncItem(paper());
+  const rows = await repo.getDashboardRelations();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].articleId, 10);
+  assert.equal(rows[0].authors[0].name, "A Smith");
+  assert.equal(rows[0].journal.name, "Journal A");
+  assert.equal(rows[0].tags[0], "networks");
+});
+
+test("standalone dashboard subjects retain library identity and current tags", async () => {
+  const { repo } = await setup();
+  await repo.record({
+    event: "add",
+    sourceType: "item",
+    sourceID: "12",
+    subject: { ...note(), parentKey: null, tags: [{ tag: "inquiry" }] },
+  });
+  const rows = await repo.getActivities(undefined, 0, false, {
+    summary: true,
+    visibleOnly: true,
+  });
+  assert.equal(rows[0].libraryId, 1);
+  assert.equal(rows[0].subjectTags[0].tag, "inquiry");
+});

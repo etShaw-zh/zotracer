@@ -64,3 +64,21 @@ Tests cover real SQLite schema/queries, migration rollback and backup refusal, o
 The first upgrade opens the old database, creates a SQLite backup, migrates all historical events, and validates the result. This one-time migration must finish before new writes begin; subsequent starts check the schema version and skip it. Initialization logs identify checking, backup, migration progress, and readiness with elapsed milliseconds. Background metadata synchronization reports its own duration separately.
 
 For a synthetic 1,000-row history containing repeated snapshots, batching reduced migration SQL calls from 9,034 to 1,064. This measures redundant work, not a promise about wall-clock time on a real Zotero library; backup I/O, text sizes and unique entities still affect the first upgrade.
+
+## Dashboard reads
+
+The English dashboard provides Overview, Activity, personal Rankings and all-time Milestones. Reading signals represent observed interactions, not measured reading duration. Article, author and journal rankings are based on recorded activity in tracked articles; coauthors can share the same evidence.
+
+`getDashboardActivities()` returns visible operations with text/comment previews limited to 280 SQLite characters, plus current subject tags. `getDashboardRelations()` supplies current article, author, journal and article-tag relationships. Period/type/tag/color filtering and pagination happen over these compact rows in the dashboard. The 26-week heatmap and rolling 7/30-day metrics apply the non-period filters; milestones explicitly use all-time activity.
+
+`getDashboardDetails(ids)` fetches full operation contents only for the selected export IDs, in bounded query batches. CSV export uses Zotero's file picker. Flomo sending is triggered only by its explicit button. No sample data is included in the plugin; visual verification uses a separate temporary fixture.
+
+Workspace chart interactions do not add database tables. Table sorting changes presentation only; trend charts include inactive dates and support calendar day/week/month buckets. Six four-tier badges derive deduplicated metrics, tier reached dates and related operation IDs from positive locally recorded activity. Calendar Day/Week/Month controls support previous, next and return-to-current navigation. See [dashboard rules](dashboard.md) for thresholds and counting rules. Theme preference (`light`, `dark`, or `system`) is stored in `extensions.zotero.zotracer.dashboard.theme` via Zotero preferences.
+
+`getDashboardCollections(relations)` reads the current Zotero collection hierarchy and batched article memberships for the Collections breakdown. It checks article library/key identity before using a local ID, and represents unavailable membership as unknown rather than falling back to historical collection IDs. No schema change is required.
+
+## Activity-based Subscriptions (schema v3)
+
+`getSubscriptions()` reads recorded RSS activity and its existing item/article/author/journal relationships. Counts deduplicate recorded literature rather than counting operations. Source names and authoritative feed library IDs are read from Zotero metadata; native RSS items are never scanned and this view performs no inserts or metadata synchronization. Only literature associated with existing activities is included.
+
+Schema v3 removes the six temporary `subscription_*` archive tables introduced by the development schema v2, in foreign-key-safe order. It preserves every activity, entity and content table. Normalized v1 databases advance directly without creating archive tables or repeating legacy migration. New and legacy databases create only the main normalized schema. This change does not automatically shrink SQLite files; freed pages remain reusable.
