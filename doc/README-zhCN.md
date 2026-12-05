@@ -21,7 +21,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="imgs/overview-dark.jpg" />
   <source media="(prefers-color-scheme: light)" srcset="imgs/overview-light.jpg" />
-  <img src="imgs/overview-light.jpg" alt="ZoTracer 研究概览" width="900" />
+  <img src="imgs/overview-light.jpg" alt="ZoTracer 活动概览" width="900" />
 </picture>
 
 <br /><br />
@@ -67,8 +67,8 @@
   <br />
   <table>
     <tr>
-      <td><img src="imgs/overview-light.jpg" alt="研究概览（浅色）" /></td>
-      <td><img src="imgs/overview-dark.jpg" alt="研究概览（深色）" /></td>
+      <td><img src="imgs/overview-light.jpg" alt="活动概览（浅色）" /></td>
+      <td><img src="imgs/overview-dark.jpg" alt="活动概览（深色）" /></td>
     </tr>
     <tr>
       <td><img src="imgs/milestones-light.jpg" alt="个人里程碑（浅色）" /></td>
@@ -102,7 +102,7 @@
 
 | 页面           | 核心能力                                                                                                                                                                                          |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **研究概览**   | 7 天 / 30 天 / 日均活动统计、26 周可点击活跃热力图、可展开日/周/月趋势图、四类活动分布（_打开与翻页_、_批注_、_笔记_、_文库操作_）、每日明细表，以及支持逐级展开的 **分类目录** 堆叠图。          |
+| **活动概览**   | 7 天 / 30 天 / 日均活动统计、26 周可点击活跃热力图、可展开日/周/月趋势图、四类活动分布（_打开与翻页_、_批注_、_笔记_、_文库操作_）、每日明细表，以及支持逐级展开的 **分类目录** 堆叠图。          |
 | **活动记录**   | 按日 / 周 / 月 / 全部时间 / 自定义区间翻页，支持按文库范围（全部 / 个人研究 / 协作研究及指定群组）、活动类型、批注颜色和标签筛选；一键回到 Zotero 原文献，支持 **导出 CSV** 与 **发送到 Flomo**。 |
 | **活跃排行**   | 按 **文献**、**作者**、**期刊** 统计活跃度与占比，点击即可下钻查看对应活动记录。                                                                                                                  |
 | **个人里程碑** | 6 枚四阶铸造金属圆章，点击打开 3D 可旋转详情弹窗、等级历程轨道与贡献活动列表。                                                                                                                    |
