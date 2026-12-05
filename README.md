@@ -36,13 +36,24 @@
   </picture>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="doc/imgs/milestones-dark.jpg" />
-    <source media="(prefers-color-scheme: light)" srcset="doc/imgs/milestones-light.jpg" />
-    <img src="doc/imgs/milestones-light.jpg" alt="ZoTracer Milestones view" width="100%" />
-  </picture>
-</p>
+<table>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="doc/imgs/milestones-dark.jpg" />
+        <source media="(prefers-color-scheme: light)" srcset="doc/imgs/milestones-light.jpg" />
+        <img src="doc/imgs/milestones-light.jpg" alt="ZoTracer Milestones view" />
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="doc/imgs/milestone-detail-dark.jpg" />
+        <source media="(prefers-color-scheme: light)" srcset="doc/imgs/milestone-detail-light.jpg" />
+        <img src="doc/imgs/milestone-detail-light.jpg" alt="ZoTracer 3D milestone badge detail" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 <details>
   <summary>View both Light and Dark themes</summary>
@@ -54,6 +65,10 @@
     <tr>
       <td><img src="doc/imgs/milestones-light.jpg" alt="Milestones (Light)" /></td>
       <td><img src="doc/imgs/milestones-dark.jpg" alt="Milestones (Dark)" /></td>
+    </tr>
+    <tr>
+      <td><img src="doc/imgs/milestone-detail-light.jpg" alt="3D Milestone Detail (Light)" /></td>
+      <td><img src="doc/imgs/milestone-detail-dark.jpg" alt="3D Milestone Detail (Dark)" /></td>
     </tr>
   </table>
 </details>

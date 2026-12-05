@@ -36,13 +36,24 @@
   </picture>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="imgs/milestones-dark.jpg" />
-    <source media="(prefers-color-scheme: light)" srcset="imgs/milestones-light.jpg" />
-    <img src="imgs/milestones-light.jpg" alt="ZoTracer 个人里程碑" width="100%" />
-  </picture>
-</p>
+<table>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="imgs/milestones-dark.jpg" />
+        <source media="(prefers-color-scheme: light)" srcset="imgs/milestones-light.jpg" />
+        <img src="imgs/milestones-light.jpg" alt="ZoTracer 个人里程碑" />
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="imgs/milestone-detail-dark.jpg" />
+        <source media="(prefers-color-scheme: light)" srcset="imgs/milestone-detail-light.jpg" />
+        <img src="imgs/milestone-detail-light.jpg" alt="ZoTracer 3D 里程碑徽章详情" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 <details>
   <summary>展开对比浅色与深色主题</summary>
@@ -54,6 +65,10 @@
     <tr>
       <td><img src="imgs/milestones-light.jpg" alt="个人里程碑（浅色）" /></td>
       <td><img src="imgs/milestones-dark.jpg" alt="个人里程碑（深色）" /></td>
+    </tr>
+    <tr>
+      <td><img src="imgs/milestone-detail-light.jpg" alt="3D 徽章详情（浅色）" /></td>
+      <td><img src="imgs/milestone-detail-dark.jpg" alt="3D 徽章详情（深色）" /></td>
     </tr>
   </table>
 </details>
