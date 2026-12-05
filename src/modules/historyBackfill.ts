@@ -1,9 +1,11 @@
+import { runImportJob } from "./importJob";
 import {
   HISTORY_RULE_VERSION,
   type HistoryState,
   type HistoryEntry,
 } from "./db/history-backfill";
 import { snapshotItem } from "./itemSnapshot";
+import { isPluginDataItem } from "./pluginData";
 import type { ItemData } from "./db/types";
 interface Candidate {
   id: number;
@@ -29,110 +31,35 @@ export async function runHistoryBackfill(
     yield?: () => Promise<void>;
   } = {},
 ): Promise<HistoryState | null> {
-  const stopped = options.isStopped || (() => false);
-  const pause =
-    options.yield ||
-    (() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-  let state = await store.read();
-  if (stopped()) return state;
-  if (
-    !options.force &&
-    state?.ruleVersion === HISTORY_RULE_VERSION &&
-    state.sourceKey === source.sourceKey &&
-    state.status === "complete"
-  )
-    return state;
-  try {
-    if (
-      options.force ||
-      !state ||
-      state.ruleVersion !== HISTORY_RULE_VERSION ||
-      state.sourceKey !== source.sourceKey
-    ) {
-      const bounds = await source.describe();
-      if (stopped()) return state;
-      state = await store.save({
-        ruleVersion: HISTORY_RULE_VERSION,
-        sourceKey: source.sourceKey,
-        status: "running",
-        cursor: 0,
-        ...bounds,
-        imported: 0,
-        skipped: 0,
-        startedAt: Date.now(),
-        updatedAt: Date.now(),
-        completedAt: null,
-        error: "",
-      });
-    } else
-      state = await store.save({
-        ...state,
-        status: "running",
-        error: "",
-        updatedAt: Date.now(),
-      });
-    while (!stopped()) {
-      const rows = await source.read(state.cursor, state.upperBound, 25);
-      if (stopped()) return state;
-      if (!rows.length)
-        return store.save({
-          ...state,
-          status: "complete",
-          completedAt: Date.now(),
-          updatedAt: Date.now(),
-        });
-      const entries: HistoryEntry[] = [];
-      let cursor = state.cursor;
-      for (const row of rows) {
-        if (
-          row.id <= cursor ||
-          row.id > state.upperBound ||
-          !Number.isSafeInteger(row.id)
-        )
-          throw new Error("Invalid history recovery cursor");
-        const item = await source.snapshot(row);
-        if (stopped()) return state;
-        entries.push({ cursor: row.id, item, dateAdded: row.dateAdded });
-        cursor = row.id;
-      }
-      if (stopped()) return state;
-      state = await store.commit(entries);
-      await pause();
-    }
-    return state;
-  } catch (error) {
-    if (stopped()) return state;
-    // A failed transaction leaves its cursor unchanged. Resume from durable state.
-    const saved = (await store.read()) || {
-      ruleVersion: 0,
+  return runImportJob<Pick<HistoryEntry, "item" | "dateAdded">, Candidate>(
+    {
+      ...store,
+      read: () => store.read(),
+      save: (state) => store.save(state),
+      commit: (entries) =>
+        store.commit(
+          entries.map((entry) => ({ cursor: entry.cursor, ...entry.value })),
+        ),
+    },
+    {
+      ...source,
       sourceKey: source.sourceKey,
-      status: "failed" as const,
-      cursor: 0,
-      upperBound: 0,
-      total: 0,
-      imported: 0,
-      skipped: 0,
-      startedAt: Date.now(),
-      updatedAt: Date.now(),
-      completedAt: null,
-      error: "",
-    };
-    if (saved)
-      await store.save({
-        ...saved,
-        status: "failed",
-        error: error instanceof Error ? error.message : String(error),
-        updatedAt: Date.now(),
-      });
-    throw error;
-  }
+      describe: () => source.describe(),
+      read: (cursor, upper, limit) => source.read(cursor, upper, limit),
+      prepare: async (row) => ({
+        item: await source.snapshot(row),
+        dateAdded: row.dateAdded,
+      }),
+    },
+    { ...options, ruleVersion: HISTORY_RULE_VERSION },
+  );
 }
 
 /** Read-only Zotero source; no feed scan and no native database writes. */
 export class ZoteroHistorySource implements HistorySource {
   private libraries: number[];
   sourceKey: string;
-  constructor() {
+  constructor(private onExcluded?: (item: ItemData) => Promise<void>) {
     this.libraries = Zotero.Libraries.getAll()
       .filter((library: any) => ["user", "group"].includes(library.libraryType))
       .map((library: any) => library.libraryID)
@@ -187,6 +114,10 @@ export class ZoteroHistorySource implements HistorySource {
     const item = await Zotero.Items.getAsync(row.id);
     if (!item) return null;
     await item.loadAllData?.();
+    if (await isPluginDataItem(item)) {
+      await this.onExcluded?.(snapshotItem(item, false));
+      return null;
+    }
     if (
       !this.libraries.includes(item.libraryID) ||
       item.deleted ||

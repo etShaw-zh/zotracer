@@ -96,3 +96,15 @@ A completed job is checked cheaply on later starts. An interrupted or failed job
 Exports include the job marker because they are complete database snapshots. Merge imports preserve this installation's progress rather than copying another computer's cursor, and deduplicate inferred additions against existing additions. Shutdown invalidates pending native reads and drains accepted database batches without waiting for native reads to finish. Recovery is separate from schema migration and does not block startup. Older plugin versions cannot open schema v4; retain a pre-upgrade backup for downgrades.
 
 Recovered additions count as library activity, not as reading, annotation or note evidence for milestones. The source is Zotero's stored added date, which may reflect an earlier import or synchronization; it is not proof that a person read the item on that date.
+
+## Chartero reading history (schema 5)
+
+Schema 5 adds installation-local `import_jobs` checkpoints and a unique Chartero source identity. Startup checks Chartero's storage-note revisions; Application settings also provides a manual recheck. Batches commit evidence and cursor together, and interrupted jobs resume. Backup merging preserves the local job state and unions matching Chartero evidence.
+
+The adapter reads Zotero's native database and validates Chartero's `computerProgram` container using its `shortTitle` and library URI. It reads `chartero#ATTACHMENTKEY` notes without initializing Chartero or changing its items. Only timestamped `pages.*.p` intervals are imported; cumulative totals, user totals and note modification dates never become reading dates. Missing attachments and invalid, future or unresolvable records are skipped.
+
+Reading evidence is stored as `reading_imported` / `source_type=chartero`, one row per article and local calendar day. Details retain page/attachment intervals and attribution. Overlapping intervals are unioned across pages and attachments; rechecking or merging a backup does not add the same time twice. These durations reflect Chartero's measurements, including any original compression, rather than reconstructed click events. Group-library evidence is marked shared and unattributed and is excluded from personal milestone evidence.
+
+Recognized Chartero and configured Style storage containers, and their descendants, are excluded from historical additions and live activity recording. Previously recorded helper activities are retained but hidden. Ordinary notes are not excluded by title or note content alone. Style reading history is not imported.
+
+The schema upgrade preserves existing activities. Older plugin versions that cannot read schema 5 should use a backup made before this upgrade.

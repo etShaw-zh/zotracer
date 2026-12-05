@@ -1,4 +1,5 @@
 import { snapshotItem } from "./itemSnapshot";
+import { isPluginDataItem } from "./pluginData";
 import { DatabaseManager } from "./database";
 import { isIgnored } from "./db/repository";
 import type { ActivityData, ItemData } from "./db/types";
@@ -141,6 +142,10 @@ export class ActivityLog {
       article: ItemData | undefined,
       attachment: ItemData | undefined;
     if (item) {
+      if (await isPluginDataItem(item)) {
+        await manager.ignorePluginData?.(snapshotItem(item, false));
+        return;
+      }
       subject = snapshotItem(
         item,
         record &&

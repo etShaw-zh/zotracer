@@ -149,7 +149,7 @@ test("schema 3 upgrades without rewriting activities or losing history", async (
     (
       await db.queryAsync("SELECT max(version) version FROM schema_migrations")
     )[0].version,
-    4,
+    loadTS("src/modules/db/schema.ts").SCHEMA_VERSION,
   );
   assert.ok(
     (

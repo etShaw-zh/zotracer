@@ -74,3 +74,7 @@ The theme control uses SVG sun/moon/system icons. The GitHub pill opens the ZoTr
 ZoTracer can recover document additions from the added dates already stored in Zotero, including for existing users after upgrading. Recovery runs in the background, resumes after interruption and skips items with an existing addition record. It covers personal and group document items; RSS, trashed items, attachments, notes and annotations are excluded.
 
 Recovered events are labelled **Recovered from Zotero’s added date** in Activity. They provide an initial library timeline without inventing past reading or annotation activity. Item metadata reflects its current state. See **Settings → Application → Library history** for status or to recheck missing history safely. Rechecking does not clear existing activities.
+
+### Chartero history
+
+Application settings includes a Chartero history card with progress, status and a recheck action. Startup automatically checks for changed source notes. Imported reading appears with a separate Chartero label, recorded duration and page count. Shared group-library history carries an attribution warning. Source data is read only; aggregate totals without dates are not presented as historical reading activity.

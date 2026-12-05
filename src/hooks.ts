@@ -54,6 +54,9 @@ async function onStartup() {
   void dbManager.startHistoryBackfill().catch((error) => {
     ztoolkit.log("[ZoTracer] Added history recovery failed", error);
   });
+  void dbManager.startCharteroImport().catch((error) => {
+    ztoolkit.log("[ZoTracer] Chartero history import failed", error);
+  });
   void ActivityLog.synchronize().catch((error) => {
     ztoolkit.log(
       "[ZoTracer] Background metadata synchronization failed",

@@ -493,3 +493,16 @@ settings-history-complete = 历史检查完成：补录 { $imported } 条添加�
 settings-history-pending = 尚未检查文库历史。
 settings-history-failed = 历史补录失败：{ $error }。可重新检查以安全继续。
 activity-origin-date-added = 根据 Zotero 添加日期补录
+
+settings-chartero-title = Chartero 阅读历史
+settings-chartero-description = 导入 Chartero 保存的阅读记录。协作文库记录由群组共享，不归属于你的个人阅读。
+settings-chartero-check = 重新检查 Chartero 阅读历史
+settings-chartero-running = 正在导入 Chartero 历史：已检查 { $processed } / { $total } 条记录。
+settings-chartero-complete = Chartero 历史检查完成：导入 { $imported } 条阅读记录，跳过 { $skipped } 条记录。
+settings-chartero-pending = 尚未检查 Chartero 阅读历史。
+settings-chartero-failed = Chartero 导入失败：{ $error }。可重新检查以安全继续。
+action-import-reading = 导入的 Chartero 阅读
+activity-origin-chartero = 从 Chartero 导入
+activity-origin-chartero-shared = 从 Chartero 导入 · 群组共享 / 不归属于你
+activity-reading-seconds = { $seconds } 秒
+activity-reading-pages = { $pages } 页

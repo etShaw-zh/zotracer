@@ -61,6 +61,8 @@ function frontend(options = {}) {
   const manager = {
     init: async () => {},
     getHistoryBackfillStatus: async () => null,
+    getCharteroImportStatus: async () => null,
+    startCharteroImport: async () => null,
     startHistoryBackfill: async () => ({
       status: "complete",
       imported: 4,
@@ -134,6 +136,7 @@ function frontend(options = {}) {
   };
   const ui = {
     view: "settings",
+    bind() {},
     byId: (id) => {
       if (id === "settings-view") return host;
       if (id === "dashboard-version") return version;
@@ -441,4 +444,74 @@ test("history recovery can be rechecked from settings and refreshes dashboard da
   await flush();
   assert.equal(forced, true);
   assert.ok(f.loaded.some((entry) => entry[0] === "load"));
+});
+
+test("Chartero import can be rechecked and reports imported reading separately", async () => {
+  const f = frontend();
+  let forced;
+  f.manager.getCharteroImportStatus = async () => ({
+    status: "complete",
+    imported: 3,
+    skipped: 1,
+  });
+  f.manager.startCharteroImport = async (force) => {
+    forced = force;
+    return { status: "complete", imported: 3, skipped: 1 };
+  };
+  f.ui.renderSettings();
+  await flush();
+  const button = f.find("settings-chartero-check");
+  assert.ok(button);
+  button.listeners.click();
+  await flush();
+  assert.equal(forced, true);
+  assert.ok(f.loaded.some((entry) => entry[0] === "load"));
+  assert.ok(f.texts().some((text) => text.includes("3 reading records")));
+});
+
+test("background refresh waits for automatic Chartero import", async () => {
+  const f = frontend();
+  let finish;
+  f.manager.getCharteroImportStatus = async () => null;
+  f.manager.startCharteroImport = () =>
+    new Promise((resolve) => (finish = resolve));
+  f.ui.bind();
+  await flush();
+  assert.equal(f.loaded.length, 0);
+  assert.equal(typeof finish, "function");
+  finish({ status: "complete", imported: 2, skipped: 0 });
+  await flush();
+  assert.ok(f.loaded.some((entry) => entry[0] === "load"));
+});
+
+test("Chartero reading labels preserve shared attribution and reading detail", () => {
+  const fs = require("node:fs"),
+    vm = require("node:vm");
+  const context = {
+    window: { addEventListener() {} },
+    ZoTracerL10n: global.ZoTracerL10n,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.ui=ZoTracerActivityLog;",
+    context,
+  );
+  assert.equal(
+    context.ui.actionLabel({ activityType: "import_reading" }),
+    "Imported Chartero reading",
+  );
+  const label = context.ui.originLabel({
+    origin: "chartero",
+    attribution: "shared-unattributed",
+    readingSeconds: 120,
+    readingPages: [
+      { attachmentKey: "ATT001", page: 1 },
+      { attachmentKey: "ATT001", page: 2 },
+      { attachmentKey: "ATT002", page: 1 },
+    ],
+  });
+  assert.match(label, /group shared.*not attributed to you/);
+  assert.match(label, /120 s/);
+  assert.match(label, /3 pages/);
 });

@@ -1,3 +1,6 @@
+import { CharteroImportRepository } from "./db/chartero-import";
+import { ZoteroCharteroSource, CHARTERO_RULE_VERSION } from "./charteroImport";
+import { runImportJob } from "./importJob";
 import { HistoryBackfillRepository } from "./db/history-backfill";
 import { runHistoryBackfill, ZoteroHistorySource } from "./historyBackfill";
 import { readSubscriptionSources } from "./subscriptions";
@@ -89,6 +92,10 @@ export class DatabaseManager {
     return this.run(() =>
       this.db.executeTransaction(() => this.repository.syncItem(data)),
     );
+  }
+
+  public ignorePluginData(item: ItemData) {
+    return this.run(() => this.repository.ignorePluginData(item));
   }
 
   public findItemByLocalID(id: number) {
@@ -245,7 +252,7 @@ export class DatabaseManager {
           save: (state) => this.run(() => repository.save(state)),
           commit: (entries) => this.run(() => repository.commit(entries)),
         },
-        new ZoteroHistorySource(),
+        new ZoteroHistorySource((item) => this.ignorePluginData(item)),
         { force, isStopped: stopped },
       );
     })();
@@ -261,12 +268,64 @@ export class DatabaseManager {
     return task;
   }
 
+  private charteroWork?: Promise<
+    import("./db/history-backfill").HistoryState | null
+  >;
+  public getCharteroImportStatus() {
+    return this.run(() => new CharteroImportRepository(this.db).read());
+  }
+  public startCharteroImport(force = false) {
+    if (this.stopping || Zotero.closing)
+      return Promise.reject(new Error("ZoTracer database is shutting down"));
+    if (this.charteroWork) return this.charteroWork;
+    const epoch = this.historyEpoch;
+    const stopped = () =>
+      this.stopping || !!Zotero.closing || epoch !== this.historyEpoch;
+    const task = (async () => {
+      await this.init();
+      if (stopped()) return null;
+      const source = await ZoteroCharteroSource.create(stopped, (item) =>
+        this.ignorePluginData(item),
+      );
+      if (stopped()) return null;
+      const repository = new CharteroImportRepository(this.db);
+      return runImportJob(
+        {
+          read: () => this.run(() => repository.read()),
+          save: (state) => this.run(() => repository.save(state)),
+          commit: (entries) =>
+            this.run(() =>
+              repository.commit(
+                entries.map((entry) => ({
+                  cursor: entry.cursor,
+                  ...entry.value,
+                })),
+              ),
+            ),
+        },
+        source,
+        { force, isStopped: stopped, ruleVersion: CHARTERO_RULE_VERSION },
+      );
+    })();
+    this.charteroWork = task;
+    void task.then(
+      () => {
+        if (this.charteroWork === task) this.charteroWork = undefined;
+      },
+      () => {
+        if (this.charteroWork === task) this.charteroWork = undefined;
+      },
+    );
+    return task;
+  }
+
   public async cleanup() {
     this.stopping = true;
     this.historyEpoch++;
     // Native reads may still be resolving. Invalidate them without delaying quit;
     // accepted database writes are drained by the existing queue below.
     this.historyWork = undefined;
+    this.charteroWork = undefined;
     this.subscriptionEpoch++;
     if (!this.cleanupPromise) {
       this.cleanupPromise = (async () => {

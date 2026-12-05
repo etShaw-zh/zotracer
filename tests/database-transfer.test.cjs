@@ -486,3 +486,64 @@ test("merging recovered additions preserves local progress and skips an already 
   assert.equal((await localHistory.read()).sourceKey, "this-machine");
   assert.equal((await localHistory.read()).cursor, 0);
 });
+
+test("backup merge unions Chartero day evidence and remains idempotent", async () => {
+  const { db, repo, importDatabase, createSchema } = await setup();
+  const file = path.join(tempDir(), "chartero.sqlite");
+  const source = new FileConnection(file);
+  await createSchema(source);
+  const { ActivityRepository } = modules();
+  const sourceRepo = new ActivityRepository(source, hash);
+  await sourceRepo.syncItem(localPaper);
+  const localID = (
+    await db.queryAsync("SELECT id FROM items WHERE zotero_key='PAPER001'")
+  )[0].id;
+  const foreignID = (
+    await source.queryAsync("SELECT id FROM items WHERE zotero_key='PAPER001'")
+  )[0].id;
+  const start = 1700000000000;
+  const details = (offset) =>
+    JSON.stringify({
+      origin: "chartero",
+      day: "2023-11-14",
+      itemType: "attachment",
+      attribution: "personal",
+      readingSegments: [
+        {
+          attachmentKey: "ATTACH01",
+          page: 0,
+          start: start + offset,
+          end: start + offset + 60000,
+        },
+      ],
+    });
+  for (const [conn, id, offset] of [
+    [db, localID, 0],
+    [source, foreignID, 30000],
+  ]) {
+    await conn.queryAsync(
+      "INSERT INTO activities (occurred_at,timestamp,recorded_at,event_type,subject_item_id,article_id,source_type,source_event,source_id,details_json,visible) VALUES (?,?,?,?,?,?,?,?,?,?,1)",
+      [
+        start,
+        new Date(start).toISOString(),
+        start,
+        "reading_imported",
+        id,
+        id,
+        "chartero",
+        "import",
+        "chartero:1:PAPER001:2023-11-14",
+        details(offset),
+      ],
+    );
+  }
+  await source.closeDatabase();
+  assert.equal((await importDatabase(db, file)).activities, 1);
+  const rows = await db.queryAsync(
+    "SELECT details_json FROM activities WHERE source_type='chartero'",
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(JSON.parse(rows[0].details_json).readingSeconds, 90);
+  assert.equal((await importDatabase(db, file)).activities, 0);
+  await db.closeDatabase();
+});

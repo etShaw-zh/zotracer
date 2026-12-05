@@ -234,3 +234,30 @@ test("shutdown cancels the remaining background synchronization", async () => {
     "shutdown must not scan the remaining items",
   );
 });
+
+test("plugin storage descendants are excluded before their text is read", async () => {
+  const container = item(1, "computerProgram");
+  container.key = "STYLE001";
+  container.getField = (name) => (name === "title" ? "Addon Item" : "");
+  const storage = item(2, "note", 1);
+  storage.getNote = () => {
+    throw new Error("storage contents must not be captured");
+  };
+  const env = setup(
+    new Map([
+      [1, container],
+      [2, storage],
+    ]),
+  );
+  env.Zotero.Prefs = { get: () => "STYLE001" };
+  const ignored = [];
+  env.manager.ignorePluginData = async (snapshot) => ignored.push(snapshot);
+  await env.ActivityLog.logActivity({
+    event: "modify",
+    type: "item",
+    ids: [1, 2],
+  });
+  assert.equal(env.records.length, 0);
+  assert.equal(ignored.length, 2);
+  assert.equal(ignored[1].body, undefined);
+});

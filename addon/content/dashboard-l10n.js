@@ -428,6 +428,25 @@
     "settings-history-failed":
       "History recovery failed: { $error }. Recheck to resume safely.",
     "activity-origin-date-added": "Recovered from Zotero’s added date",
+    "settings-chartero-title": "Chartero reading history",
+    "settings-chartero-description":
+      "Import reading records stored by Chartero. Group library records are shared and are not attributed to you.",
+    "settings-chartero-check": "Recheck Chartero reading history",
+    "settings-chartero-running":
+      "Importing Chartero history: { $processed } / { $total } records checked.",
+    "settings-chartero-complete":
+      "Chartero history checked: { $imported } reading records imported; { $skipped } records skipped.",
+    "settings-chartero-pending":
+      "Chartero reading history has not been checked yet.",
+    "settings-chartero-failed":
+      "Chartero import failed: { $error }. Recheck to resume safely.",
+    "action-import-reading": "Imported Chartero reading",
+    "activity-origin-chartero": "Imported from Chartero",
+    "activity-origin-chartero-shared":
+      "Imported from Chartero · group shared / not attributed to you",
+    "activity-reading-seconds": "{ $seconds } s",
+    "activity-reading-pages": "{ $pages } pages",
+
     "settings-data-description":
       "Everything stays on this device. Export a copy, or merge data from another computer.",
     "settings-data-export": "Export local data",
@@ -918,6 +937,24 @@
     "settings-history-failed":
       "历史补录失败：{ $error }。可重新检查以安全继续。",
     "activity-origin-date-added": "根据 Zotero 添加日期补录",
+    "settings-chartero-title": "Chartero 阅读历史",
+    "settings-chartero-description":
+      "导入 Chartero 保存的阅读记录。协作文库记录由群组共享，不归属于你的个人阅读。",
+    "settings-chartero-check": "重新检查 Chartero 阅读历史",
+    "settings-chartero-running":
+      "正在导入 Chartero 历史：已检查 { $processed } / { $total } 条记录。",
+    "settings-chartero-complete":
+      "Chartero 历史检查完成：导入 { $imported } 条阅读记录，跳过 { $skipped } 条记录。",
+    "settings-chartero-pending": "尚未检查 Chartero 阅读历史。",
+    "settings-chartero-failed":
+      "Chartero 导入失败：{ $error }。可重新检查以安全继续。",
+    "action-import-reading": "导入的 Chartero 阅读",
+    "activity-origin-chartero": "从 Chartero 导入",
+    "activity-origin-chartero-shared":
+      "从 Chartero 导入 · 群组共享 / 不归属于你",
+    "activity-reading-seconds": "{ $seconds } 秒",
+    "activity-reading-pages": "{ $pages } 页",
+
     "settings-data-description":
       "所有数据都保存在本机。可以导出一份副本，或合并其它电脑的数据。",
     "settings-data-export": "导出本地数据",

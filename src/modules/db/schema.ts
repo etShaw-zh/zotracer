@@ -1,8 +1,16 @@
 import type { Connection } from "./types";
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export async function createHistorySchema(db: Connection) {
   await db.queryAsync(
     "CREATE TABLE IF NOT EXISTS history_backfill (id INTEGER PRIMARY KEY CHECK(id=1), state_json TEXT NOT NULL)",
+  );
+}
+export async function createImportSchema(db: Connection) {
+  await db.queryAsync(
+    "CREATE TABLE IF NOT EXISTS import_jobs (name TEXT PRIMARY KEY, state_json TEXT NOT NULL)",
+  );
+  await db.queryAsync(
+    "CREATE UNIQUE INDEX IF NOT EXISTS activities_chartero_source ON activities(source_id) WHERE source_type='chartero'",
   );
 }
 const tables = [
@@ -51,4 +59,5 @@ const tables = [
 export async function createSchema(db: Connection) {
   for (const query of tables) await db.queryAsync(query);
   await createHistorySchema(db);
+  await createImportSchema(db);
 }

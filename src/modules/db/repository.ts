@@ -1,4 +1,4 @@
-import type { ActivityData, Connection, Hash } from "./types";
+import type { ActivityData, Connection, Hash, ItemData } from "./types";
 import { EntityStore } from "./entities";
 import {
   identity,
@@ -202,6 +202,17 @@ export class ActivityRepository extends EntityStore {
       );
     });
   }
+  async ignorePluginData(item: ItemData) {
+    const row = await this.one(
+      "SELECT id FROM items WHERE identity_key=? OR (zotero_key=? AND library_id IS NULL AND local_item_id=?)",
+      [identity(item), item.key, item.localID ?? null],
+    );
+    if (!row) return;
+    await this.db.queryAsync(
+      "WITH RECURSIVE excluded(id) AS (SELECT ? UNION SELECT i.id FROM items i JOIN excluded e ON i.parent_item_id=e.id) UPDATE activities SET visible=0,details_json=json_set(details_json,'$.excludedReason','plugin-storage') WHERE subject_item_id IN (SELECT id FROM excluded) OR article_id IN (SELECT id FROM excluded)",
+      [row.id],
+    );
+  }
   async getActivities(
     limit?: number,
     offset = 0,
@@ -253,6 +264,7 @@ export class ActivityRepository extends EntityStore {
             : `${r.source_event}_annotation`;
       if (!d.legacyActivityType && r.source_type === "item" && kind === "note")
         activityType = `${r.source_event}_note`;
+      if (r.source_type === "chartero") activityType = "import_reading";
       if (!d.legacyActivityType && r.source_type === "item-tag")
         activityType = "modify_tags";
       if (!d.legacyActivityType && r.source_type === "collection-item")
@@ -263,6 +275,11 @@ export class ActivityRepository extends EntityStore {
         activityId: r.source_id,
         activityType,
         origin: d.origin,
+        readingSeconds: d.readingSeconds,
+        readingPages: d.readingPages,
+        readingSegments: d.readingSegments,
+        readingEnd: d.readingEnd,
+        attribution: d.attribution,
         event: r.source_event,
         type: r.source_type,
         itemType: kind,

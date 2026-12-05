@@ -493,3 +493,16 @@ settings-history-complete = History checked: { $imported } additions recovered; 
 settings-history-pending = Library history has not been checked yet.
 settings-history-failed = History recovery failed: { $error }. Recheck to resume safely.
 activity-origin-date-added = Recovered from Zotero’s added date
+
+settings-chartero-title = Chartero reading history
+settings-chartero-description = Import reading records stored by Chartero. Group library records are shared and are not attributed to you.
+settings-chartero-check = Recheck Chartero reading history
+settings-chartero-running = Importing Chartero history: { $processed } / { $total } records checked.
+settings-chartero-complete = Chartero history checked: { $imported } reading records imported; { $skipped } records skipped.
+settings-chartero-pending = Chartero reading history has not been checked yet.
+settings-chartero-failed = Chartero import failed: { $error }. Recheck to resume safely.
+action-import-reading = Imported Chartero reading
+activity-origin-chartero = Imported from Chartero
+activity-origin-chartero-shared = Imported from Chartero · group shared / not attributed to you
+activity-reading-seconds = { $seconds } s
+activity-reading-pages = { $pages } pages

@@ -2,7 +2,7 @@ import { EntityStore } from "./entities";
 import { identity, stableJSON, timestampText } from "./model";
 import type { ItemData } from "./types";
 
-export const HISTORY_RULE_VERSION = 1;
+export const HISTORY_RULE_VERSION = 2;
 export interface HistoryState {
   ruleVersion: number;
   sourceKey: string;
@@ -10,6 +10,7 @@ export interface HistoryState {
   cursor: number;
   upperBound: number;
   total: number;
+  processed?: number;
   imported: number;
   skipped: number;
   startedAt: number;

@@ -1,5 +1,10 @@
 import { MigrationBatch } from "./migration-batch";
-import { createSchema, createHistorySchema, SCHEMA_VERSION } from "./schema";
+import {
+  createSchema,
+  createHistorySchema,
+  createImportSchema,
+  SCHEMA_VERSION,
+} from "./schema";
 import { ActivityRepository, isIgnored, stableJSON } from "./repository";
 import type { Connection, ItemData } from "./types";
 function parse(value: any, fallback: any) {
@@ -70,7 +75,7 @@ export async function initializeDatabase(
       report("ready");
       return;
     }
-    if ([1, 2, 3].includes(rows[0]?.version)) {
+    if ([1, 2, 3, 4].includes(rows[0]?.version)) {
       await db.executeTransaction(async () => {
         for (const table of [
           "subscription_aliases",
@@ -82,6 +87,7 @@ export async function initializeDatabase(
         ])
           await db.queryAsync("DROP TABLE IF EXISTS " + table);
         await createHistorySchema(db);
+        await createImportSchema(db);
         await db.queryAsync(
           "INSERT INTO schema_migrations (version,applied_at) VALUES (?,?)",
           [SCHEMA_VERSION, Date.now()],

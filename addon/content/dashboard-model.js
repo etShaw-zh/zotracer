@@ -95,6 +95,7 @@
     if (row.itemType === "note" || String(row.activityType).includes("note"))
       return "notes";
     if (
+      row.activityType === "import_reading" ||
       /^(select_tab|open_file|close_tab|close_file|pageChange_file)$/.test(
         row.activityType,
       )
@@ -636,6 +637,8 @@
     });
   }
   function positiveActivity(row) {
+    if (row.activityType === "import_reading")
+      return row.attribution === "personal";
     return (
       /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
       /^(add|modify|highlight|image)_annotation$/.test(row.activityType) ||

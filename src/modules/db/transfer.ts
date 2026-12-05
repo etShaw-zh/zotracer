@@ -1,3 +1,5 @@
+import { mergeCharteroSegments } from "../charteroData";
+import { stableJSON, timestampText } from "./model";
 import { SCHEMA_VERSION } from "./schema";
 import type { Connection } from "./types";
 
@@ -836,6 +838,43 @@ async function mergeSource(db: Connection): Promise<DatabaseImportResult> {
     const subjectItemId = remap(itemMap, row.subject_item_id);
     const articleId = remap(itemMap, row.article_id);
     const attachmentId = remap(itemMap, row.attachment_id);
+    if (row.source_type === "chartero" && row.source_id) {
+      const old = (
+        await db.queryAsync(
+          "SELECT id,details_json FROM activities WHERE source_type='chartero' AND source_id=?",
+          [row.source_id],
+        )
+      )[0];
+      if (old) {
+        const previous = JSON.parse(old.details_json || "{}");
+        const incoming = JSON.parse(row.details_json || "{}");
+        const merged = mergeCharteroSegments([
+          ...(previous.readingSegments || []),
+          ...(incoming.readingSegments || []),
+        ]);
+        const details = stableJSON({
+          ...previous,
+          readingSeconds: merged.seconds,
+          readingPages: merged.pages,
+          readingSegments: merged.segments,
+          readingEnd: Math.max(...merged.segments.map((s) => s.end)),
+          attribution:
+            previous.attribution === "personal" &&
+            incoming.attribution === "personal"
+              ? "personal"
+              : "shared-unattributed",
+        });
+        if (merged.segments.length && details !== old.details_json) {
+          const start = merged.segments[0].start;
+          await db.queryAsync(
+            "UPDATE activities SET occurred_at=?,timestamp=?,details_json=? WHERE id=?",
+            [start, timestampText(start), details, old.id],
+          );
+          result.activities++;
+        } else result.skipped++;
+        continue;
+      }
+    }
     // A recovery cursor is installation-local and is deliberately not merged.
     // Recovered add events, however, share the same stable item identity as live adds.
     if (

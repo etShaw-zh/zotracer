@@ -97,6 +97,7 @@
       tab: "personal",
       languagePending: false,
       history: { loaded: false, busy: false, value: null, error: "" },
+      chartero: { loaded: false, busy: false, value: null, error: "" },
       update: { status: "idle", version: "", url: "", error: "", checkedAt: 0 },
       data: { status: "idle", mode: "", message: "", error: "" },
       stats: { status: "idle", value: null, error: "" },
@@ -389,6 +390,43 @@
           skipped: ui.number(value.skipped),
         });
       else recoveryStatus.textContent = tr("settings-history-pending");
+
+      {
+        const chartero = card(
+          panel,
+          "settings-chartero-title",
+          "settings-chartero-description",
+        );
+        const recheck = button(
+          tr("settings-chartero-check"),
+          () => void recheckChartero(),
+          "settings-button",
+        );
+        recheck.id = "settings-chartero-check";
+        recheck.disabled =
+          state.chartero.busy || state.chartero.value?.status === "running";
+        chartero.append(recheck);
+        const recoveryStatus = statusLine(chartero);
+        const value = state.chartero.value;
+        if (state.chartero.error || value?.status === "failed")
+          recoveryStatus.textContent = tr("settings-chartero-failed", {
+            error: state.chartero.error || value.error,
+          });
+        else if (state.chartero.busy || value?.status === "running")
+          recoveryStatus.textContent = tr("settings-chartero-running", {
+            processed: ui.number(
+              value?.processed ??
+                (value?.imported || 0) + (value?.skipped || 0),
+            ),
+            total: ui.number(value?.total || 0),
+          });
+        else if (value?.status === "complete")
+          recoveryStatus.textContent = tr("settings-chartero-complete", {
+            imported: ui.number(value.imported),
+            skipped: ui.number(value.skipped),
+          });
+        else recoveryStatus.textContent = tr("settings-chartero-pending");
+      }
     }
 
     function buildDeveloper(panel) {
@@ -562,6 +600,45 @@
       }
     }
 
+    let charteroTimer;
+    win.addEventListener?.("unload", () => root.clearTimeout(charteroTimer), {
+      once: true,
+    });
+    async function loadChartero() {
+      state.chartero.loaded = true;
+      root.clearTimeout(charteroTimer);
+      try {
+        const manager = await getManager();
+        state.chartero.value = await manager.getCharteroImportStatus();
+        state.chartero.error = "";
+      } catch (error) {
+        state.chartero.error = error?.message || String(error);
+      }
+      if (!win.closed && ui.view === "settings") {
+        redraw();
+        if (state.chartero.busy || state.chartero.value?.status === "running")
+          charteroTimer = root.setTimeout(() => void loadChartero(), 1000);
+      }
+    }
+    async function recheckChartero() {
+      state.chartero.busy = true;
+      state.chartero.error = "";
+      redraw();
+      try {
+        const manager = await getManager();
+        const pending = manager.startCharteroImport(true);
+        void loadChartero();
+        state.chartero.value = await pending;
+        await ui.loadData?.();
+        await loadStats();
+      } catch (error) {
+        state.chartero.error = error?.message || String(error);
+      } finally {
+        state.chartero.busy = false;
+        redraw();
+      }
+    }
+
     async function loadStats() {
       state.stats = { status: "loading", value: state.stats.value, error: "" };
       redraw();
@@ -706,6 +783,7 @@
     ui.renderSettings = function () {
       draw.call(this);
       void loadHistory();
+      void loadChartero();
       if (state.stats.status === "idle" && !state.stats.value) void loadStats();
       if (state.update.status === "idle") {
         state.update = {
@@ -722,10 +800,21 @@
       void (async () => {
         const manager = await getManager();
         const before = await manager.getHistoryBackfillStatus();
-        const result = await manager.startHistoryBackfill();
-        if (!win.closed && result && before?.status !== "complete") {
+        const charteroBefore = await manager.getCharteroImportStatus();
+        const [result, charteroResult] = await Promise.all([
+          manager.startHistoryBackfill(),
+          manager.startCharteroImport(),
+        ]);
+        if (
+          !win.closed &&
+          ((result && before?.status !== "complete") ||
+            (charteroResult && charteroBefore?.status !== "complete"))
+        ) {
           await ui.loadData?.();
-          if (ui.view === "settings") await loadHistory();
+          if (ui.view === "settings") {
+            await loadHistory();
+            await loadChartero();
+          }
         }
       })().catch((error) =>
         ui.debug?.("history recovery", error?.message || String(error)),
