@@ -194,9 +194,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 >RECORDED ACTIVITIES</html:span
               ></html:div
             ><html:div class="overview-secondary"
-              ><html:span data-l10n-id="hero-across-prefix"
-                >Across</html:span
-              >
+              ><html:span data-l10n-id="hero-across-prefix">Across</html:span>
               <html:strong id="total-articles">—</html:strong>
               <html:span data-l10n-id="hero-across-suffix"
                 >distinct articles</html:span
@@ -210,8 +208,10 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             aria-label="Activity distribution"
             data-l10n-aria-label="category-meter-aria"
           ></html:div
-          ><html:div id="category-cards" class="category-cards"></html:div
-        ></html:div
+          ><html:div
+            id="category-cards"
+            class="category-cards"
+          ></html:div></html:div
         ><html:div
           id="milestone-summary"
           class="milestone-total"
@@ -299,41 +299,58 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               ><html:input type="date" id="date-to" /></html:label
           ></html:div> </html:div
         ><html:div class="toolbar-actions"
-          ><html:button
-            id="filter-button"
-            class="button"
-            aria-expanded="false"
-            aria-controls="filter-panel"
-            ><html:span data-icon="filter"></html:span
-            ><html:span data-l10n-id="toolbar-filters">Filters</html:span
-            ><html:span
-              id="filter-count"
-              class="filter-count"
-              hidden="hidden"
-            ></html:span></html:button
-          ><html:button
-            id="refresh-btn"
-            class="icon-button"
-            title="Refresh data"
-            data-l10n-title="toolbar-refresh"
-            aria-label="Refresh data"
-            data-l10n-aria-label="toolbar-refresh"
-            ><html:span data-icon="refresh"></html:span></html:button></html:div
-      ></html:div>
-      <html:section
-        class="filter-panel"
-        id="filter-panel"
-        hidden="hidden"
-        aria-label="Activity filters"
-        data-l10n-aria-label="filter-panel-label"
-      >
-        <html:div class="filter-primary">
-          <html:div id="workspace-scope" class="workspace-scope">
-            <html:span class="field-label" data-l10n-id="filter-scope-label"
-              >Research scope</html:span
+          ><html:div
+            id="ranking-control"
+            class="scope-control toolbar-switch"
+            role="group"
+            aria-label="Rank by"
+            data-l10n-aria-label="rankings-by-label"
+            hidden="hidden"
+          >
+            <html:button
+              type="button"
+              data-ranking="articles"
+              class="selected"
+              aria-pressed="true"
+              title="Articles"
+              data-l10n-title="rankings-articles"
+              aria-label="Articles"
+              data-l10n-aria-label="rankings-articles"
+              ><html:span data-icon="book" aria-hidden="true"></html:span
+              ><html:span data-l10n-id="rankings-articles"
+                >Articles</html:span
+              ></html:button
             >
+            <html:button
+              type="button"
+              data-ranking="authors"
+              aria-pressed="false"
+              title="Authors"
+              data-l10n-title="rankings-authors"
+              aria-label="Authors"
+              data-l10n-aria-label="rankings-authors"
+              ><html:span data-icon="people" aria-hidden="true"></html:span
+              ><html:span data-l10n-id="rankings-authors"
+                >Authors</html:span
+              ></html:button
+            >
+            <html:button
+              type="button"
+              data-ranking="journals"
+              aria-pressed="false"
+              title="Journals"
+              data-l10n-title="rankings-journals"
+              aria-label="Journals"
+              data-l10n-aria-label="rankings-journals"
+              ><html:span data-icon="journal" aria-hidden="true"></html:span
+              ><html:span data-l10n-id="rankings-journals"
+                >Journals</html:span
+              ></html:button
+            >
+          </html:div>
+          <html:div id="workspace-scope" class="workspace-scope">
             <html:div
-              class="scope-control"
+              class="scope-control toolbar-switch"
               role="group"
               aria-label="Research activity scope"
               data-l10n-aria-label="filter-scope-group-label"
@@ -347,7 +364,10 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 aria-label="All"
                 data-l10n-aria-label="scope-all"
                 ><html:span data-icon="layers" aria-hidden="true"></html:span
-              ></html:button>
+                ><html:span data-l10n-id="scope-all"
+                  >All</html:span
+                ></html:button
+              >
               <html:button
                 data-scope="personal"
                 aria-pressed="false"
@@ -356,7 +376,10 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 aria-label="Personal Study"
                 data-l10n-aria-label="scope-personal"
                 ><html:span data-icon="book" aria-hidden="true"></html:span
-              ></html:button>
+                ><html:span data-l10n-id="scope-personal-short"
+                  >Personal</html:span
+                ></html:button
+              >
               <html:button
                 data-scope="collaborative"
                 aria-pressed="false"
@@ -365,96 +388,39 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 aria-label="Collaborative Research"
                 data-l10n-aria-label="scope-collaborative"
                 ><html:span data-icon="people" aria-hidden="true"></html:span
-              ></html:button>
+                ><html:span data-l10n-id="scope-collaborative-short"
+                  >Group</html:span
+                ></html:button
+              >
             </html:div>
           </html:div>
-          <html:label class="filter-type-field"
-            ><html:span data-l10n-id="filter-type-label"
-              >Activity type</html:span
-            ><html:select id="filter-type"
-              ><html:option value="all" data-l10n-id="filter-type-all"
-                >All activities</html:option
-              ><html:option value="reading" data-l10n-id="filter-type-reading"
-                >Opening and paging</html:option
-              ><html:option
-                value="annotations"
-                data-l10n-id="filter-type-annotations"
-                >Annotations</html:option
-              ><html:option value="notes" data-l10n-id="filter-type-notes"
-                >Notes</html:option
-              ><html:option value="library" data-l10n-id="filter-type-library"
-                >Library activity</html:option
-              ></html:select
-            ></html:label
-          >
-          <html:div class="filter-color-field"
-            ><html:span class="field-label" data-l10n-id="filter-colors-label"
-              >Annotation colors</html:span
-            ><html:div id="color-filters" class="color-filters"></html:div
-          ></html:div>
           <html:button
-            id="clear-filters"
-            class="text-button filter-reset"
-            data-l10n-id="filter-reset"
-            >Reset</html:button
-          >
-        </html:div>
-        <html:div id="group-filter" class="group-filter" hidden="hidden">
-          <html:input
-            id="group-search"
-            type="search"
-            placeholder="Find a group library"
-            data-l10n-placeholder="group-search-placeholder"
-            aria-label="Find a group library"
-            data-l10n-aria-label="group-search-placeholder"
-          />
-          <html:select
-            id="group-select"
-            aria-label="Group library"
-            data-l10n-aria-label="group-select-label"
-            ><html:option value=""
-              >All group libraries</html:option
-            ></html:select
-          >
-          <html:span id="group-count" class="subtle"></html:span>
-        </html:div>
-        <html:div class="filter-tags-section">
-          <html:div class="filter-tags-heading"
-            ><html:span class="field-label" data-l10n-id="filter-tags-label"
-              >Tags</html:span
-            ><html:input
-              id="tag-search"
-              type="search"
-              placeholder="Search tags…"
-              data-l10n-placeholder="filter-tags-placeholder"
-              aria-label="Search tags"
-              data-l10n-aria-label="filter-tags-aria"
-          /></html:div>
-          <html:div
-            id="selected-tags"
-            class="filter-chips selected-tags"
-            aria-label="Selected tags"
-            data-l10n-aria-label="filter-selected-tags-aria"
-            hidden="hidden"
-          ></html:div>
-          <html:div id="tag-filters" class="filter-chips"></html:div>
-          <html:div class="filter-tags-footer"
-            ><html:span
-              id="tag-result-count"
-              class="subtle"
-              aria-live="polite"
-            ></html:span
-            ><html:button
-              id="tag-show-more"
-              class="text-button"
-              aria-expanded="false"
-              aria-controls="tag-filters"
-              hidden="hidden"
-              >Show more</html:button
-            ></html:div
-          >
-        </html:div>
-      </html:section>
+            id="refresh-btn"
+            class="icon-button"
+            title="Refresh data"
+            data-l10n-title="toolbar-refresh"
+            aria-label="Refresh data"
+            data-l10n-aria-label="toolbar-refresh"
+            ><html:span data-icon="refresh"></html:span></html:button></html:div
+      ></html:div>
+      <html:div id="group-filter" class="group-filter" hidden="hidden">
+        <html:input
+          id="group-search"
+          type="search"
+          placeholder="Find a group library"
+          data-l10n-placeholder="group-search-placeholder"
+          aria-label="Find a group library"
+          data-l10n-aria-label="group-search-placeholder"
+        />
+        <html:select
+          id="group-select"
+          aria-label="Group library"
+          data-l10n-aria-label="group-select-label"
+          ><html:option value="">All group libraries</html:option></html:select
+        >
+        <html:span id="group-count" class="subtle"></html:span>
+      </html:div>
+
       <html:div class="focus-banner" id="focus-filter" hidden="hidden"
         ><html:span id="focus-label"></html:span
         ><html:button
@@ -569,8 +535,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               <html:div
                 id="collection-chart"
                 class="collection-chart"
-              ></html:div>
-            </html:div
+              ></html:div> </html:div
             ><html:div
               id="daily-breakdown-panel"
               role="tabpanel"
@@ -583,8 +548,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                       ><html:th data-l10n-id="table-date">Date</html:th
                       ><html:th data-l10n-id="table-activities"
                         >Activities</html:th
-                      ><html:th data-l10n-id="table-articles"
-                        >Articles</html:th
+                      ><html:th data-l10n-id="table-articles">Articles</html:th
                       ><html:th data-l10n-id="table-annotations"
                         >Annotations</html:th
                       ><html:th data-l10n-id="table-notes"
@@ -608,9 +572,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               ><html:span class="tiny-label" data-l10n-id="heatmap-weeks"
                 >26 WEEKS</html:span
               ></html:div
-            ><html:p
-              class="card-description"
-              data-l10n-id="heatmap-description"
+            ><html:p class="card-description" data-l10n-id="heatmap-description"
               >Small steps, a growing body of work.</html:p
             ><html:div
               id="activity-grid"
@@ -623,10 +585,8 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 >Local time · click a day to explore</html:span
               ><html:div class="heatmap-legend"
                 ><html:span data-l10n-id="heatmap-less">Less</html:span
-                ><html:i data-level="0"></html:i
-                ><html:i data-level="1"></html:i
-                ><html:i data-level="2"></html:i
-                ><html:i data-level="3"></html:i
+                ><html:i data-level="0"></html:i><html:i data-level="1"></html:i
+                ><html:i data-level="2"></html:i><html:i data-level="3"></html:i
                 ><html:i data-level="4"></html:i
                 ><html:span data-l10n-id="heatmap-more"
                   >More</html:span
@@ -695,7 +655,108 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 ></html:button
               ></html:div
             ></html:div
-          ><html:div id="activity-list" class="activity-list"></html:div
+          >
+          <html:section
+            class="activity-inline-filters"
+            id="filter-panel"
+            aria-label="Activity filters"
+            data-l10n-aria-label="filter-panel-label"
+          >
+            <html:div class="filter-primary">
+              <html:div
+                id="activity-type-filters"
+                class="activity-type-filters"
+                role="group"
+                data-l10n-aria-label="filter-type-label"
+                aria-label="Activity type"
+              ></html:div>
+              <html:select id="filter-type" hidden="hidden"
+                ><html:option value="all" data-l10n-id="filter-type-all"
+                  >All activities</html:option
+                ><html:option value="reading" data-l10n-id="filter-type-reading"
+                  >Opening and paging</html:option
+                ><html:option
+                  value="annotations"
+                  data-l10n-id="filter-type-annotations"
+                  >Annotations</html:option
+                ><html:option value="notes" data-l10n-id="filter-type-notes"
+                  >Notes</html:option
+                ><html:option value="library" data-l10n-id="filter-type-library"
+                  >Library activity</html:option
+                ></html:select
+              >
+              <html:div class="filter-color-field"
+                ><html:span
+                  class="field-label"
+                  data-l10n-id="filter-colors-label"
+                  >Annotation colors</html:span
+                ><html:div
+                  id="color-filters"
+                  class="color-filters"
+                  role="group"
+                  aria-label="Annotation colors"
+                  data-l10n-aria-label="filter-colors-label"
+                ></html:div
+              ></html:div>
+              <html:button
+                id="activity-tags-toggle"
+                type="button"
+                class="text-button activity-tags-toggle"
+                aria-expanded="false"
+                aria-controls="activity-tag-panel"
+                ><html:span data-l10n-id="filter-tags-label">Tags</html:span
+                ><html:span data-icon="chevron" aria-hidden="true"></html:span
+              ></html:button>
+            </html:div>
+            <html:div
+              id="activity-tag-panel"
+              class="filter-tags-section"
+              hidden="hidden"
+            >
+              <html:div class="filter-tags-heading"
+                ><html:span class="field-label" data-l10n-id="filter-tags-label"
+                  >Tags</html:span
+                ><html:input
+                  id="tag-search"
+                  type="search"
+                  placeholder="Search tags…"
+                  data-l10n-placeholder="filter-tags-placeholder"
+                  aria-label="Search tags"
+                  data-l10n-aria-label="filter-tags-aria"
+                />
+                <html:button
+                  id="clear-filters"
+                  class="text-button filter-reset"
+                  data-l10n-id="filter-reset"
+                  >Reset</html:button
+                >
+              </html:div>
+              <html:div
+                id="selected-tags"
+                class="filter-chips selected-tags"
+                aria-label="Selected tags"
+                data-l10n-aria-label="filter-selected-tags-aria"
+                hidden="hidden"
+              ></html:div>
+              <html:div id="tag-filters" class="filter-chips"></html:div>
+              <html:div class="filter-tags-footer"
+                ><html:span
+                  id="tag-result-count"
+                  class="subtle"
+                  aria-live="polite"
+                ></html:span
+                ><html:button
+                  id="tag-show-more"
+                  class="text-button"
+                  aria-expanded="false"
+                  aria-controls="tag-filters"
+                  hidden="hidden"
+                  >Show more</html:button
+                ></html:div
+              >
+            </html:div>
+          </html:section>
+          <html:div id="activity-list" class="activity-list"></html:div
           ><html:div class="pagination"
             ><html:span id="activity-page-label"></html:span
             ><html:div class="pagination-controls"
@@ -726,8 +787,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                   value="5"
                   hidden="hidden"
                   aria-label="Custom activities per page"
-                  data-l10n-aria-label="activity-page-size-custom-aria"
-                /></html:div
+                  data-l10n-aria-label="activity-page-size-custom-aria" /></html:div
               ><html:div class="pagination-buttons"
                 ><html:button
                   class="button"
@@ -751,31 +811,6 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         hidden="hidden"
         aria-label="Personal rankings"
         data-l10n-aria-label="view-rankings-title"
-        ><html:div class="ranking-toolbar"
-          ><html:div
-            class="period-control"
-            aria-label="Rank by"
-            data-l10n-aria-label="rankings-by-label"
-            ><html:button
-              data-ranking="articles"
-              class="selected"
-              aria-pressed="true"
-              data-l10n-id="rankings-articles"
-              >Articles</html:button
-            ><html:button
-              data-ranking="authors"
-              aria-pressed="false"
-              data-l10n-id="rankings-authors"
-              >Authors</html:button
-            ><html:button
-              data-ranking="journals"
-              aria-pressed="false"
-              data-l10n-id="rankings-journals"
-              >Journals</html:button
-            ></html:div
-          ><html:span class="subtle" data-l10n-id="rankings-basis"
-            >Based on your recorded activity</html:span
-          ></html:div
         ><html:section class="card ranking-card"
           ><html:div class="table-scroll"
             ><html:table class="data-table ranking-table"

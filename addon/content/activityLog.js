@@ -272,10 +272,9 @@ const ZoTracerActivityLog = {
       }),
     );
     this.byId("refresh-btn").addEventListener("click", () => this.loadData());
-    this.byId("filter-button").addEventListener("click", () => {
-      this.filtersOpen = !this.filtersOpen;
-      this.updateFilterPanel();
-    });
+    this.byId("activity-tags-toggle").addEventListener("click", () =>
+      this.toggleActivityTags(),
+    );
     this.byId("filter-type").addEventListener("change", () => {
       this.page = 0;
       this.render();
@@ -309,7 +308,7 @@ const ZoTracerActivityLog = {
       this.renderTagFilters();
     });
     globalThis.window.addEventListener("resize", () => {
-      if (this.ready && this.filtersOpen) this.renderTagFilters();
+      if (this.ready && this.activityTagsOpen) this.renderTagFilters();
     });
     this.byId("clear-focus").addEventListener("click", () => {
       this.focusedArticles = null;
@@ -529,6 +528,8 @@ const ZoTracerActivityLog = {
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
     const overviewSummary = this.byId("overview-summary");
     if (overviewSummary) overviewSummary.hidden = view !== "overview";
+    const rankingControl = this.byId("ranking-control");
+    if (rankingControl) rankingControl.hidden = view !== "rankings";
     for (const name of [
       "overview",
       "activity",
@@ -649,14 +650,18 @@ const ZoTracerActivityLog = {
       same ? msg("period-partial-" + this.period) : "",
     );
   },
+  toggleActivityTags() {
+    this.activityTagsOpen = !this.activityTagsOpen;
+    this.updateFilterPanel();
+  },
   updateFilterPanel() {
-    this.byId("filter-panel").hidden =
-      !this.filtersOpen || this.isStaticView() || this.isDiscoveryView();
-    this.byId("filter-button").setAttribute(
+    this.byId("filter-panel").hidden = this.view !== "activity";
+    this.byId("activity-tag-panel").hidden = !this.activityTagsOpen;
+    this.byId("activity-tags-toggle").setAttribute(
       "aria-expanded",
-      String(!!this.filtersOpen),
+      String(!!this.activityTagsOpen),
     );
-    if (this.ready && !this.byId("filter-panel").hidden)
+    if (this.ready && this.view === "activity" && this.activityTagsOpen)
       this.renderTagFilters();
   },
   render() {
@@ -732,8 +737,7 @@ const ZoTracerActivityLog = {
       end: new Date(Math.min(+range.end, Date.now())),
     });
     const count = this.activeFilterCount();
-    this.text("filter-count", count);
-    this.byId("filter-count").hidden = !count;
+    this.byId("clear-filters").disabled = !count;
     this.byId("focus-filter").hidden =
       !(this.focusedArticles || this.evidenceIDs || this.collectionFocus) ||
       this.isStaticView() ||
@@ -753,6 +757,16 @@ const ZoTracerActivityLog = {
       colors = new Set(rows.map((r) => r.annotationColor).filter(Boolean));
     this.availableTags = tags;
     this.renderTagFilters();
+    const typeRows = this.model.filterActivities(this.scopedRows(), {
+      ...this.range,
+      end: this.range
+        ? new Date(Math.min(+this.range.end, Date.now()))
+        : undefined,
+      tags: [...this.tags],
+      colors: [...this.colors],
+      type: "all",
+    });
+    this.renderActivityTypes(typeRows);
     const palette = this.byId("color-filters");
     palette.replaceChildren();
     if (!colors.size)
@@ -775,6 +789,40 @@ const ZoTracerActivityLog = {
         this.render();
       });
       palette.appendChild(button);
+    }
+  },
+  renderActivityTypes(rows) {
+    const parent = this.byId("activity-type-filters");
+    parent.replaceChildren();
+    const counts = this.model.summarize(rows);
+    const choices = [{ id: "all", count: rows.length }, ...counts.categories];
+    for (const choice of choices) {
+      const selected = this.byId("filter-type").value === choice.id;
+      const button = this.node(
+        "button",
+        "activity-type-chip" + (selected ? " selected" : ""),
+      );
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(selected));
+      const dot = this.node("i", "category-dot");
+      dot.style.backgroundColor = choice.color || "var(--muted)";
+      button.append(
+        dot,
+        this.node(
+          "span",
+          "",
+          msg(
+            choice.id === "all" ? "filter-type-all" : "category-" + choice.id,
+          ),
+        ),
+        this.node("strong", "", this.number(choice.count)),
+      );
+      button.addEventListener("click", () => {
+        this.byId("filter-type").value = choice.id;
+        this.page = 0;
+        this.render();
+      });
+      parent.appendChild(button);
     }
   },
   tagFilterButton(tag, selected = false) {
