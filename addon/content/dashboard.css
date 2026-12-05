@@ -1582,9 +1582,6 @@ select {
   color: var(--muted);
   font-size: 18px;
 }
-#category-meter [role="button"] {
-  cursor: pointer;
-}
 .milestone {
   color: inherit;
   text-align: center;
@@ -3484,7 +3481,8 @@ select {
 
 .page-header .milestone-total {
   flex-shrink: 0;
-  min-width: 112px;
+  min-width: 280px;
+  max-width: 440px;
   text-align: right;
   align-self: flex-end;
   padding-bottom: 2px;
@@ -3502,7 +3500,8 @@ select {
 .overview-heading {
   display: none;
 }
-.overview-headline {
+.overview-headline,
+.milestone-headline {
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
@@ -3524,21 +3523,25 @@ select {
 .overview-ratio-label {
   display: none;
 }
-.overview-secondary {
+.overview-secondary,
+.milestone-secondary {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
   font-size: 11.5px;
   color: var(--muted);
 }
-.overview-secondary::before {
+.overview-secondary::before,
+.milestone-secondary::before {
   content: "·";
   margin-right: 4px;
   color: var(--muted);
   opacity: 0.55;
   font-weight: 700;
 }
-.overview-secondary strong {
+.overview-secondary strong,
+.page-header .milestone-total .milestone-secondary strong {
+  font-size: inherit;
   font-weight: 650;
   color: var(--green);
   font-variant-numeric: tabular-nums;
@@ -3561,16 +3564,11 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 4px;
-  margin: -2px -4px;
+  padding: 0;
+  margin: 0;
   border: 0;
-  border-radius: 6px;
   background: none;
-  transition: background 0.14s;
-}
-.page-header .overview-total .category-card:hover {
-  background: var(--soft);
-  border-color: transparent;
+  cursor: default;
 }
 .page-header .overview-total .category-label {
   font-size: 10.5px;
@@ -3589,48 +3587,56 @@ select {
 }
 
 .milestone-ratio {
+  display: inline-flex;
+  align-items: baseline;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 650;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
-.milestone-ratio strong {
+.page-header .milestone-total .milestone-ratio strong {
   font-size: inherit;
   font-weight: inherit;
 }
 
 .milestone-ratio > span {
-  font-size: inherit;
+  font-size: 16px;
+  font-weight: 500;
   margin-left: 1px;
   color: var(--muted);
-  opacity: 0.7;
+  opacity: 0.55;
 }
 
-.milestone-total .progress-track {
-  width: 108px;
-  height: 4px;
-  margin: 9px 0 0 auto;
+.milestone-total .progress-track.milestone-meter {
+  width: 100%;
+  height: 5px;
+  margin: 8px 0 7px;
   border-radius: 999px;
-  background: var(--line);
+  background: var(--tone-edf2ed, #edf2ed);
+  display: flex;
+  overflow: hidden;
 }
 
-.milestone-total .progress-track > span {
-  border-radius: 999px;
-  background: var(--green);
+.milestone-total .progress-track.milestone-meter > .milestone-meter-segment {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--badge-rim-start) 0%,
+    var(--badge-rim-mid) 55%,
+    var(--badge-rim-end) 100%
+  );
   transition: width 500ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .milestone-total .milestone-tier-counts {
   display: flex;
   justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 9px 0 0;
-  font-size: 10px;
-  color: var(--muted);
+  flex-wrap: nowrap;
+  gap: 14px;
+  margin: 0;
 }
 
 .tier-count-pill {
@@ -3641,9 +3647,21 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+.tier-count-label {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.page-header .milestone-total .tier-count-value {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .tier-count-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
   background: linear-gradient(
@@ -4405,11 +4423,10 @@ select {
     gap: 14px 20px;
   }
   .page-header .milestone-total {
+    width: 100%;
     text-align: left;
   }
-  .page-header .milestone-total .progress-track {
-    margin-left: 0;
-  }
+  .milestone-headline,
   .page-header .milestone-total .milestone-tier-counts {
     justify-content: flex-start;
   }
@@ -5252,11 +5269,13 @@ select {
 }
 
 @media (max-width: 1080px) {
-  .page-header .overview-total {
+  .page-header .overview-total,
+  .page-header .milestone-total {
     min-width: 0;
     max-width: 100%;
   }
-  .page-header .overview-total .category-cards {
+  .page-header .overview-total .category-cards,
+  .page-header .milestone-total .milestone-tier-counts {
     flex-wrap: wrap;
     gap: 5px 12px;
   }

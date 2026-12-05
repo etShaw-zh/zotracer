@@ -945,8 +945,6 @@
     const stats = this.model.summarize(this.filtered);
     [...this.byId("category-meter").children].forEach((segment, index) => {
       const c = stats.categories[index];
-      segment.tabIndex = 0;
-      segment.setAttribute("role", "button");
       const name = tr("category-" + c.id);
       segment.setAttribute(
         "aria-label",
@@ -960,22 +958,6 @@
         activities(c.count),
         tr("category-share", { percent: c.percent.toFixed(1) }),
       ]);
-      const select = () => {
-        dismissTooltip();
-        const filterType = this.byId("filter-type");
-        filterType.value =
-          this.view === "activity" && filterType.value === c.id ? "all" : c.id;
-        this.page = 0;
-        this.render();
-        if (this.view !== "activity") this.switchView("activity");
-      };
-      segment.addEventListener("click", select);
-      segment.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          select();
-        }
-      });
     });
   };
   const heatmap = ui.renderHeatmap;

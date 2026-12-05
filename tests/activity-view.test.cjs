@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const model = require("../addon/content/dashboard-model.js");
 test("timeline and export grouping distinguish articles across libraries", () => {
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
@@ -817,4 +818,220 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     assert.equal(byId("custom-range").hidden, true);
   }
   assert.equal(loadCalls, 3);
+});
+
+test("overview category cards are static divs without filter click handlers", () => {
+  const nodes = new Map();
+  const makeNode = (tag, cls, text) => ({
+    tag,
+    className: cls || "",
+    textContent: text ?? "",
+    style: { setProperty() {} },
+    dataset: {},
+    children: [],
+    listeners: {},
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+    },
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    },
+    setAttribute() {},
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode("div"));
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+      querySelector: () => ({ textContent: "" }),
+      querySelectorAll: () => [],
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = makeNode;
+  view.text = (id, text) => (byId(id).textContent = text);
+  view.icon = () => makeNode("svg");
+  view.renderHeatmap = () => {};
+  view.renderTrend = () => {};
+  view.renderDaily = () => {};
+  view.renderCollections = () => {};
+  view.activities = [
+    {
+      id: 1,
+      timestamp: "2026-12-05T10:00:00Z",
+      libraryId: 1,
+      articleId: 10,
+      articleTitle: "Sample Paper",
+      activityType: "open_file",
+    },
+  ];
+  view.filtered = view.activities;
+  view.nonPeriodFiltered = view.activities;
+  view.period = "month";
+  view.range = {
+    start: new Date("2026-12-01T00:00:00Z"),
+    end: new Date("2026-12-31T23:59:59Z"),
+  };
+
+  view.renderOverview();
+  const cards = byId("category-cards").children;
+  assert.equal(cards.length, 4);
+  for (const card of cards) {
+    assert.equal(card.tag, "div");
+    assert.equal(card.listeners.click, undefined);
+  }
+});
+
+test("renderMilestones populates 3-band milestone summary with percentage, segmented bar, and all 4 tier legends", () => {
+  const nodes = new Map();
+  const makeNode = (tag, cls, text) => ({
+    tag,
+    className: cls || "",
+    textContent: text ?? "",
+    style: { setProperty() {} },
+    dataset: {},
+    children: [],
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+    },
+    addEventListener() {},
+    setAttribute() {},
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode("div"));
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    document: { querySelector: () => null, querySelectorAll: () => [] },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = makeNode;
+  view.text = (id, text) => (byId(id).textContent = text);
+  view.number = String;
+  view.getMilestones = () => [
+    {
+      id: "rhythm",
+      unlocked: true,
+      tier: 1,
+      tierName: "Bronze",
+      metric: 5,
+      progress: 0.5,
+      unit: "days",
+      nextTarget: 10,
+      history: [],
+      art: "",
+    },
+    {
+      id: "papers",
+      unlocked: true,
+      tier: 2,
+      tierName: "Silver",
+      metric: 20,
+      progress: 0.5,
+      unit: "articles",
+      nextTarget: 40,
+      history: [],
+      art: "",
+    },
+    {
+      id: "return",
+      unlocked: true,
+      tier: 2,
+      tierName: "Silver",
+      metric: 5,
+      progress: 0.5,
+      unit: "articles",
+      nextTarget: 10,
+      history: [],
+      art: "",
+    },
+    {
+      id: "reading",
+      unlocked: false,
+      tier: 0,
+      tierName: "Locked",
+      metric: 0,
+      progress: 0,
+      unit: "articles",
+      nextTarget: 5,
+      history: [],
+      art: "",
+    },
+    {
+      id: "ink",
+      unlocked: false,
+      tier: 0,
+      tierName: "Locked",
+      metric: 0,
+      progress: 0,
+      unit: "days",
+      nextTarget: 5,
+      history: [],
+      art: "",
+    },
+    {
+      id: "practice",
+      unlocked: false,
+      tier: 0,
+      tierName: "Locked",
+      metric: 0,
+      progress: 0,
+      unit: "weeks",
+      nextTarget: 5,
+      history: [],
+      art: "",
+    },
+  ];
+
+  view.renderMilestones();
+  assert.equal(byId("milestones-unlocked").textContent, 3);
+  assert.equal(byId("milestones-percent").textContent, "50%");
+
+  const segments = byId("milestone-meter").children;
+  assert.equal(segments.length, 2);
+  assert.equal(segments[0].dataset.tier, "1");
+  assert.equal(segments[0].style.width, (1 / 6) * 100 + "%");
+  assert.equal(segments[1].dataset.tier, "2");
+  assert.equal(segments[1].style.width, (2 / 6) * 100 + "%");
+
+  const legends = byId("milestone-tier-counts").children;
+  assert.equal(legends.length, 4);
+  assert.deepEqual(
+    legends.map((pill) => pill.children[2].textContent),
+    ["1", "2", "0", "0"],
+  );
 });

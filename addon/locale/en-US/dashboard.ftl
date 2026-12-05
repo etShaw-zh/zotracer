@@ -296,6 +296,7 @@ share-of-filtered = { $percent }% of filtered activity
 
 # Milestones
 milestones-none-earned = 0 badges earned
+milestones-summary-prefix = Unlocked
 milestones-suggest-prefix = Have a milestone idea?
 milestones-suggest-link = Suggest it on GitHub.
 milestone-tier-bronze = Bronze

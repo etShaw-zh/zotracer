@@ -1096,7 +1096,7 @@ const ZoTracerActivityLog = {
       segment.style.backgroundColor = c.color;
       segment.title = msg("category-" + c.id) + ": " + c.count;
       meter.appendChild(segment);
-      const card = this.node("button", "category-card");
+      const card = this.node("div", "category-card");
       const label = this.node("span", "category-label"),
         dot = this.node("i", "category-dot");
       dot.style.backgroundColor = c.color;
@@ -1113,14 +1113,6 @@ const ZoTracerActivityLog = {
           msg("category-share", { percent: c.percent.toFixed(1) }),
         ),
       );
-      card.addEventListener("click", () => {
-        const filterType = this.byId("filter-type");
-        filterType.value =
-          this.view === "activity" && filterType.value === c.id ? "all" : c.id;
-        this.page = 0;
-        this.render();
-        if (this.view !== "activity") this.switchView("activity");
-      });
       cards.appendChild(card);
     }
     this.renderHeatmap();
@@ -1770,39 +1762,49 @@ const ZoTracerActivityLog = {
         ? this.model.sortMilestones(milestones)
         : milestones,
       unlocked = milestones.filter((m) => m.unlocked).length,
+      total = milestones.length || 1,
+      percent = Math.round((unlocked / total) * 100),
       parent = this.byId("milestone-grid");
     parent.replaceChildren();
     this.text("milestones-unlocked", unlocked);
-    this.byId("milestones-progress").style.width =
-      (unlocked / milestones.length) * 100 + "%";
+    this.text("milestones-percent", percent + "%");
+    const allTiers = this.model.tierNames.map((name, index) => ({
+      tier: index + 1,
+      name,
+      count: milestones.filter((m) => m.tier === index + 1).length,
+    }));
+    const meter = this.byId("milestone-meter");
+    if (meter) {
+      meter.replaceChildren();
+      for (const item of allTiers) {
+        if (!item.count) continue;
+        const segment = this.node("span", "milestone-meter-segment");
+        segment.dataset.tier = String(item.tier);
+        segment.style.width = (item.count / total) * 100 + "%";
+        segment.title =
+          msg("milestone-tier-" + item.name.toLowerCase()) + ": " + item.count;
+        meter.appendChild(segment);
+      }
+    } else if (this.byId("milestones-progress")) {
+      this.byId("milestones-progress").style.width =
+        (unlocked / total) * 100 + "%";
+    }
     const tierSummary = this.byId("milestone-tier-counts");
     if (tierSummary) {
       tierSummary.replaceChildren();
-      const earnedTiers = this.model.tierNames
-        .map((name, index) => ({
-          tier: index + 1,
-          name,
-          count: milestones.filter((m) => m.tier === index + 1).length,
-        }))
-        .filter((item) => item.count > 0);
-      if (earnedTiers.length) {
-        for (const item of earnedTiers) {
-          const pill = this.node("span", "tier-count-pill");
-          pill.dataset.tier = String(item.tier);
-          pill.append(
-            this.node("span", "tier-count-dot"),
-            this.node(
-              "span",
-              "",
-              `${this.number(item.count)} ${msg(
-                "milestone-tier-" + item.name.toLowerCase(),
-              )}`,
-            ),
-          );
-          tierSummary.append(pill);
-        }
-      } else {
-        tierSummary.textContent = msg("milestones-none-earned");
+      for (const item of allTiers) {
+        const pill = this.node("span", "tier-count-pill");
+        pill.dataset.tier = String(item.tier);
+        pill.append(
+          this.node("span", "tier-count-dot"),
+          this.node(
+            "span",
+            "tier-count-label",
+            msg("milestone-tier-" + item.name.toLowerCase()),
+          ),
+          this.node("strong", "tier-count-value", this.number(item.count)),
+        );
+        tierSummary.append(pill);
       }
     }
     ordered.forEach((m, index) => {

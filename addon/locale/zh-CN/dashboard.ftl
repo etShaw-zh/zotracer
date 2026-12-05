@@ -296,6 +296,7 @@ share-of-filtered = 占筛选后活动的 { $percent }%
 
 # 里程碑
 milestones-none-earned = 尚未获得徽章
+milestones-summary-prefix = 已解锁
 milestones-suggest-prefix = 有新的里程碑想法？
 milestones-suggest-link = 在 GitHub 上提出。
 milestone-tier-bronze = 铜

@@ -216,15 +216,22 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           id="milestone-summary"
           class="milestone-total"
           hidden="hidden"
-          ><html:div class="milestone-ratio"
-            ><html:strong id="milestones-unlocked">0</html:strong
-            ><html:span>/6</html:span></html:div
-          ><html:div class="progress-track"
+          ><html:div class="milestone-headline"
+            ><html:div class="milestone-ratio"
+              ><html:strong id="milestones-unlocked">0</html:strong
+              ><html:span>/6</html:span></html:div
+            ><html:div class="milestone-secondary"
+              ><html:span data-l10n-id="milestones-summary-prefix"
+                >Unlocked</html:span
+              >
+              <html:strong id="milestones-percent">0%</html:strong></html:div
+            ></html:div
+          ><html:div class="progress-track milestone-meter" id="milestone-meter"
             ><html:span id="milestones-progress"></html:span></html:div
-          ><html:small
+          ><html:div
             id="milestone-tier-counts"
             class="milestone-tier-counts"
-          ></html:small></html:div
+          ></html:div></html:div
       ></html:header>
       <html:div class="toolbar"
         ><html:div
