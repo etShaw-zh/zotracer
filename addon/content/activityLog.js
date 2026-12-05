@@ -51,7 +51,7 @@ const ZoTracerActivityLog = {
   ready: false,
   bound: false,
   focusedArticles: null,
-  breakdown: "daily",
+  breakdown: "collections",
   collectionParent: null,
   collectionFocus: null,
   scope: "all",
@@ -200,6 +200,14 @@ const ZoTracerActivityLog = {
     l10n?.applyAttributes();
     l10n?.applyMarkup?.();
     globalThis.document.title = msg("window-title");
+    const headerStatus = this.byId("header-status");
+    if (headerStatus)
+      headerStatus.hidden =
+        this.view === "milestones" || this.view === "overview";
+    const overviewSummary = this.byId("overview-summary");
+    if (overviewSummary) overviewSummary.hidden = this.view !== "overview";
+    const milestoneSummary = this.byId("milestone-summary");
+    if (milestoneSummary) milestoneSummary.hidden = this.view !== "milestones";
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
       const label = msg("nav-" + el.dataset.view);
       el.setAttribute("aria-label", label);
@@ -216,12 +224,12 @@ const ZoTracerActivityLog = {
             event.preventDefault();
             const next =
               event.key === "Home"
-                ? "daily"
+                ? "collections"
                 : event.key === "End"
-                  ? "collections"
-                  : this.breakdown === "daily"
-                    ? "collections"
-                    : "daily";
+                  ? "daily"
+                  : this.breakdown === "collections"
+                    ? "daily"
+                    : "collections";
             this.setBreakdown(next);
             this.byId("tab-" + next).focus();
           }
@@ -905,7 +913,7 @@ const ZoTracerActivityLog = {
     top.replaceChildren();
     model
       .rankArticles(rows)
-      .slice(0, 6)
+      .slice(0, 5)
       .forEach((r, index) => {
         const label = r.untitled ? msg("article-untitled") : r.title,
           button = this.node("button", "top-article");

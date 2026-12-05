@@ -183,37 +183,36 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
             >A little perspective on the work behind your ideas.</html:p
           ></html:div
-        ><html:div id="header-status" class="header-status"
+        ><html:div id="header-status" class="header-status" hidden="hidden"
           ><html:span class="status-dot"></html:span
           ><html:span id="updated-at" data-l10n-id="status-ready"
             >Ready when you are</html:span
           ></html:div
-        ><html:div
-          id="overview-summary"
-          class="overview-total"
-          hidden="hidden"
+        ><html:div id="overview-summary" class="overview-total"
           ><html:div class="overview-heading"
             ><html:span class="section-kicker" data-l10n-id="hero-kicker"
               >RESEARCH ACTIVITY</html:span
             ><html:span class="subtle" id="period-caption"
               >This month</html:span
             ></html:div
-          ><html:div class="overview-ratio"
-            ><html:strong id="total-activities">—</html:strong
-            ><html:span
-              class="overview-ratio-label"
-              data-l10n-id="hero-metric-label"
-              >RECORDED ACTIVITIES</html:span
-            ></html:div
-          ><html:div class="overview-secondary"
-            ><html:span data-l10n-id="hero-across-prefix"
-              >Across</html:span
-            >
-            <html:strong id="total-articles">—</html:strong>
-            <html:span data-l10n-id="hero-across-suffix"
-              >distinct articles</html:span
-            ><html:span id="range-caption" class="range-caption"
-              >—</html:span
+          ><html:div class="overview-headline"
+            ><html:div class="overview-ratio"
+              ><html:strong id="total-activities">—</html:strong
+              ><html:span
+                class="overview-ratio-label"
+                data-l10n-id="hero-metric-label"
+                >RECORDED ACTIVITIES</html:span
+              ></html:div
+            ><html:div class="overview-secondary"
+              ><html:span data-l10n-id="hero-across-prefix"
+                >Across</html:span
+              >
+              <html:strong id="total-articles">—</html:strong>
+              <html:span data-l10n-id="hero-across-suffix"
+                >distinct articles</html:span
+              ><html:span id="range-caption" class="range-caption"
+                >—</html:span
+              ></html:div
             ></html:div
           ><html:div
             id="category-meter"
@@ -541,24 +540,24 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 aria-label="Activity breakdown"
                 data-l10n-aria-label="breakdown-tabs-label"
                 ><html:button
-                  id="tab-daily"
-                  role="tab"
-                  aria-selected="true"
-                  aria-controls="daily-breakdown-panel"
-                  data-breakdown="daily"
-                  class="tab-label selected"
-                  data-l10n-id="tab-daily"
-                  >Daily breakdown</html:button
-                ><html:button
                   id="tab-collections"
                   role="tab"
-                  aria-selected="false"
+                  aria-selected="true"
                   aria-controls="collection-breakdown-panel"
                   data-breakdown="collections"
-                  tabindex="-1"
-                  class="tab-label"
+                  class="tab-label selected"
                   data-l10n-id="tab-collections"
                   >Collections</html:button
+                ><html:button
+                  id="tab-daily"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="daily-breakdown-panel"
+                  data-breakdown="daily"
+                  tabindex="-1"
+                  class="tab-label"
+                  data-l10n-id="tab-daily"
+                  >Daily breakdown</html:button
                 ></html:div
               ><html:button class="text-button" data-go="activity"
                 ><html:span data-l10n-id="breakdown-view-activity"
@@ -567,32 +566,9 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                   data-icon="arrow"
                 ></html:span></html:button></html:div
             ><html:div
-              id="daily-breakdown-panel"
-              role="tabpanel"
-              aria-labelledby="tab-daily"
-              ><html:div class="table-scroll"
-                ><html:table class="data-table"
-                  ><html:thead
-                    ><html:tr
-                      ><html:th data-l10n-id="table-date">Date</html:th
-                      ><html:th data-l10n-id="table-activities"
-                        >Activities</html:th
-                      ><html:th data-l10n-id="table-articles"
-                        >Articles</html:th
-                      ><html:th data-l10n-id="table-annotations"
-                        >Annotations</html:th
-                      ><html:th data-l10n-id="table-notes"
-                        >Notes</html:th
-                      ></html:tr
-                    ></html:thead
-                  ><html:tbody
-                    id="daily-rows"
-                  ></html:tbody></html:table></html:div></html:div
-            ><html:div
               id="collection-breakdown-panel"
               role="tabpanel"
               aria-labelledby="tab-collections"
-              hidden="hidden"
             >
               <html:div
                 id="collection-breadcrumbs"
@@ -617,8 +593,35 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                 Activities in multiple branches count in each branch. Open a
                 row for activity; use › to explore subcollections.</html:p
               > </html:div
-            ><html:div class="card-footer" id="breakdown-caption"
-              >Select a date to revisit its activity.</html:div
+            ><html:div
+              id="daily-breakdown-panel"
+              role="tabpanel"
+              aria-labelledby="tab-daily"
+              hidden="hidden"
+              ><html:div class="table-scroll"
+                ><html:table class="data-table"
+                  ><html:thead
+                    ><html:tr
+                      ><html:th data-l10n-id="table-date">Date</html:th
+                      ><html:th data-l10n-id="table-activities"
+                        >Activities</html:th
+                      ><html:th data-l10n-id="table-articles"
+                        >Articles</html:th
+                      ><html:th data-l10n-id="table-annotations"
+                        >Annotations</html:th
+                      ><html:th data-l10n-id="table-notes"
+                        >Notes</html:th
+                      ></html:tr
+                    ></html:thead
+                  ><html:tbody
+                    id="daily-rows"
+                  ></html:tbody></html:table></html:div></html:div
+            ><html:div
+              class="card-footer"
+              id="breakdown-caption"
+              data-l10n-id="breakdown-caption-collections"
+              >Collection totals may overlap. Membership is read from Zotero
+              when this dashboard refreshes.</html:div
             ></html:section
           >
           <html:section class="card heatmap-card"
