@@ -100,6 +100,9 @@ const ZoTracerActivityLog = {
         "M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5m-4 6a8 8 0 0 0 14 5l3-3m0 5v-5h-5",
       download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
       share: "M14 3h7v7m0-7L10 14m0-9H3v16h16v-7",
+      shareCard:
+        "M12 3v12m-4-8 4-4 4 4M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5",
+      copy: "M9 9h10v10H9V9Zm-4 6H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
       pen: "m4 16 12-12 4 4L8 20l-5 1 1-5Zm10-10 4 4",
       note: "M5 3h14v18H5V3Zm4 5h6m-6 4h6m-6 4h4",
       calendar: "M4 5h16v16H4V5Zm0 5h16M8 3v4m8-4v4m-9 7h2m4 0h2m-8 3h2",
@@ -520,6 +523,9 @@ const ZoTracerActivityLog = {
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
     const overviewSummary = this.byId("overview-summary");
     if (overviewSummary) overviewSummary.hidden = view !== "overview";
+    const shareButton = this.byId("share-dashboard");
+    if (shareButton)
+      shareButton.hidden = this.isDiscoveryView(view) || view === "settings";
     for (const name of [
       "overview",
       "activity",

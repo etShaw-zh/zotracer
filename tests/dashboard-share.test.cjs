@@ -1,0 +1,196 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const model = require("../addon/content/dashboard-model.js");
+const share = require("../addon/content/dashboard-share.js");
+const l10n = require("../addon/content/dashboard-l10n.js");
+
+function makeSampleRows() {
+  const rows = [];
+  let id = 1;
+  // 14 distinct active days, 4 articles (2 revisited >= 3 days), annotations & notes
+  for (let day = 1; day <= 14; day++) {
+    const stamp = `2025-05-${String(day).padStart(2, "0")} 10:15:00`;
+    rows.push({
+      id: id++,
+      timestamp: stamp,
+      libraryId: 1,
+      articleId: 100 + (day % 4),
+      articleTitle: `Paper ${day % 4}`,
+      activityType: "open_file",
+      itemType: "attachment",
+    });
+    if (day % 2 === 0) {
+      rows.push({
+        id: id++,
+        timestamp: `2025-05-${String(day).padStart(2, "0")} 11:00:00`,
+        libraryId: 1,
+        articleId: 100 + (day % 2),
+        articleTitle: `Paper ${day % 2}`,
+        activityType: "highlight_annotation",
+        itemType: "annotation",
+      });
+    }
+    if (day % 4 === 0) {
+      rows.push({
+        id: id++,
+        timestamp: `2025-05-${String(day).padStart(2, "0")} 15:30:00`,
+        libraryId: 1,
+        articleId: 100,
+        articleTitle: "Paper 0",
+        activityType: "add_note",
+        itemType: "note",
+      });
+    }
+  }
+  return rows;
+}
+
+test("encodeQR encodes the ZoTracer repository URL as a valid Version 3 QR matrix", () => {
+  const qr = share.encodeQR(share.REPO_URL);
+  assert.equal(qr.version, 3);
+  assert.equal(qr.size, 29);
+  assert.equal(qr.modules.length, 29);
+  assert.ok(qr.modules.every((row) => row.length === 29));
+
+  // Verify the three 7x7 finder patterns (outer dark border + 3x3 dark core).
+  const checkFinder = (top, left) => {
+    for (let dr = 0; dr < 7; dr++) {
+      for (let dc = 0; dc < 7; dc++) {
+        const expected =
+          dr === 0 ||
+          dr === 6 ||
+          dc === 0 ||
+          dc === 6 ||
+          (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+        assert.equal(
+          qr.modules[top + dr][left + dc],
+          expected,
+          `finder mismatch at (${top + dr}, ${left + dc})`,
+        );
+      }
+    }
+  };
+  checkFinder(0, 0);
+  checkFinder(0, qr.size - 7);
+  checkFinder(qr.size - 7, 0);
+
+  // Verify timing patterns on row 6 and column 6.
+  for (let i = 8; i < qr.size - 8; i++) {
+    assert.equal(qr.modules[6][i], i % 2 === 0);
+    assert.equal(qr.modules[i][6], i % 2 === 0);
+  }
+
+  // Verify fixed dark module at (4*version + 9, 8).
+  assert.equal(qr.modules[4 * qr.version + 9][8], true);
+
+  // Verify format info copies match identically.
+  const copy1 = [
+    ...[0, 1, 2, 3, 4, 5, 7, 8].map((c) => qr.modules[8][c]),
+    ...[7, 5, 4, 3, 2, 1, 0].map((r) => qr.modules[r][8]),
+  ];
+  const copy2 = [
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => qr.modules[qr.size - 1 - i][8]),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => qr.modules[8][qr.size - 8 + i]),
+  ];
+  assert.deepEqual(copy1, copy2);
+});
+
+test("encodeQR supports shorter and longer URLs across Versions 1-6 and rejects oversized payloads", () => {
+  assert.equal(share.encodeQR("ZoTracer").version, 1);
+  assert.equal(share.encodeQR("https://zotero.org/").version, 2);
+  assert.equal(
+    share.encodeQR("https://github.com/etShaw-zh/zotracer/releases/latest")
+      .version,
+    4,
+  );
+  assert.throws(() => share.encodeQR("x".repeat(120)), /too long/);
+});
+
+test("buildShareCardData aggregates stats, respects privacy defaults, and toggles scope", () => {
+  const allRows = makeSampleRows();
+  const currentRows = allRows.slice(0, 6);
+  const relations = [
+    { libraryId: 1, articleId: 100, collectionIDs: [10] },
+    { libraryId: 1, articleId: 101, collectionIDs: [10] },
+  ];
+  const collections = [
+    { id: 10, name: "Research Methods", parentId: null, libraryId: 1 },
+  ];
+  const tr = (id, args) => l10n.t(id, args);
+
+  const allData = share.buildShareCardData({
+    model,
+    allRows,
+    currentRows,
+    relations,
+    collections,
+    rangeMode: "all",
+    displayName: "  Ada Lovelace  ",
+    includeTopCollection: false,
+    theme: "editorial",
+    locale: "en-US",
+    tr,
+    now: new Date("2025-05-20T12:00:00"),
+  });
+
+  assert.equal(allData.stats.total, allRows.length);
+  assert.equal(allData.stats.articles, 4);
+  assert.equal(allData.stats.activeDays, 14);
+  assert.equal(allData.displayName, "Ada Lovelace");
+  // Privacy default: top collection is hidden unless opted in.
+  assert.equal(allData.topCollection, null);
+  assert.equal(allData.url, share.REPO_URL);
+  assert.ok(allData.unlockedCount >= 1);
+  assert.equal(allData.milestones.length, 6);
+  assert.equal(allData.qr.version, 3);
+
+  const currentWithCol = share.buildShareCardData({
+    model,
+    allRows,
+    currentRows,
+    relations,
+    collections,
+    rangeMode: "current",
+    periodLabel: "May 2025",
+    includeTopCollection: true,
+    theme: "forest",
+    locale: "en-US",
+    tr,
+    now: new Date("2025-05-20T12:00:00"),
+  });
+
+  assert.equal(currentWithCol.theme, "forest");
+  assert.equal(currentWithCol.stats.total, currentRows.length);
+  assert.equal(currentWithCol.periodLabel, "May 2025");
+  assert.equal(currentWithCol.topCollection?.name, "Research Methods");
+  // Milestones always reflect all-time earned achievements.
+  assert.equal(currentWithCol.unlockedCount, allData.unlockedCount);
+});
+
+test("buildShareText produces localized caption with repository URL", () => {
+  const allRows = makeSampleRows();
+  const tr = (id, args) => l10n.t(id, args);
+  const data = share.buildShareCardData({
+    model,
+    allRows,
+    currentRows: allRows,
+    tr,
+    locale: "en-US",
+    now: new Date("2025-05-20T12:00:00"),
+  });
+  const text = share.buildShareText(data, tr);
+  assert.match(text, /ZoTracer/);
+  assert.ok(text.includes(share.REPO_URL));
+  assert.match(text, /Milestones unlocked:/);
+
+  const emptyData = share.buildShareCardData({
+    model,
+    allRows: [],
+    currentRows: [],
+    tr,
+    locale: "en-US",
+    now: new Date("2025-05-20T12:00:00"),
+  });
+  const emptyText = share.buildShareText(emptyData, tr);
+  assert.ok(emptyText.includes(share.REPO_URL));
+});
