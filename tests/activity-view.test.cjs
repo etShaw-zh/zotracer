@@ -500,3 +500,98 @@ test("Activity view displays the header summary instead of the updated status", 
   assert.equal(byId("header-status").hidden, true);
   assert.equal(byId("milestone-summary").hidden, false);
 });
+
+test("split-scroll workspace wraps view panels and Activity places pagination above scrolling list", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const toolbarEnd = xhtml.indexOf(
+    "</html:div>",
+    xhtml.indexOf('class="toolbar"'),
+  );
+  const scrollStart = xhtml.indexOf('class="workspace-scroll"');
+  const overviewStart = xhtml.indexOf('id="view-overview"');
+  const footerStart = xhtml.indexOf('class="workspace-footer"');
+  assert.ok(toolbarEnd > 0 && scrollStart > toolbarEnd);
+  assert.ok(overviewStart > scrollStart && footerStart > overviewStart);
+
+  const activityPaginationStart = xhtml.indexOf(
+    'class="pagination activity-pagination"',
+  );
+  const activityListStart = xhtml.indexOf('id="activity-list"');
+  const activityCardStart = xhtml.indexOf('class="card activity-card"');
+  assert.ok(activityPaginationStart > activityCardStart);
+  assert.ok(activityListStart > activityPaginationStart);
+
+  const nodes = new Map();
+  const byId = (id) => {
+    if (!nodes.has(id)) {
+      nodes.set(id, {
+        hidden: false,
+        textContent: "",
+        value: "",
+        scrollTop: 0,
+        children: [],
+        replaceChildren() {
+          this.children = [];
+        },
+        appendChild(child) {
+          this.children.push(child);
+        },
+        append(...args) {
+          this.children.push(...args);
+        },
+        classList: { toggle() {} },
+        setAttribute() {},
+        removeAttribute() {},
+      });
+    }
+    return nodes.get(id);
+  };
+  const toolbar = { hidden: false };
+  const workspaceScroll = { scrollTop: 180 };
+  const workspace = { scrollTop: 90 };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: (sel) =>
+        sel === ".toolbar"
+          ? toolbar
+          : sel === ".workspace-scroll"
+            ? workspaceScroll
+            : sel === ".workspace"
+              ? workspace
+              : { textContent: "" },
+      querySelectorAll: () => [],
+    },
+    console,
+    ZoTracerDashboard: {
+      groupActivities: () => [],
+      rankArticles: () => [],
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.text = (id, text) => (byId(id).textContent = text);
+  view.node = () => ({ append() {}, children: [] });
+  view.number = (n) => String(n);
+  view.filtered = [];
+  view.activities = [];
+  view.pageSize = 5;
+  view.page = 0;
+  byId("activity-sort").value = "recent";
+
+  view.switchView("activity");
+  assert.equal(workspaceScroll.scrollTop, 0);
+  assert.equal(workspace.scrollTop, 0);
+
+  byId("activity-list").scrollTop = 240;
+  view.renderActivity();
+  assert.equal(byId("activity-list").scrollTop, 0);
+});

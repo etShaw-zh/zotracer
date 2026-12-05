@@ -4985,10 +4985,27 @@ select {
 .workspace {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   padding: 22px 28px 14px;
 }
 
 .workspace > * {
+  flex-shrink: 0;
+}
+
+.workspace-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  scrollbar-color: #cbd5cd transparent;
+  scrollbar-width: thin;
+}
+
+.workspace-scroll > * {
   flex-shrink: 0;
 }
 
@@ -5181,8 +5198,8 @@ select {
 }
 
 .workspace-footer {
-  margin-top: auto;
-  padding-top: 16px;
+  margin-top: 0;
+  padding-top: 12px;
 }
 
 .pagination-controls {
@@ -5462,4 +5479,85 @@ select {
   .activity-inline-filters .filter-color-field {
     margin-left: auto;
   }
+}
+
+/* Keep Activity and Rankings constrained to a single viewport height with internal scrolling. */
+#view-activity:not([hidden]) {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#view-activity .activity-card {
+  flex: 1 1 0;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 22px 14px;
+}
+
+#view-activity .activity-card > .card-heading,
+#view-activity .activity-inline-filters,
+#view-activity .activity-pagination {
+  flex-shrink: 0;
+}
+
+#view-activity .activity-pagination {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#view-activity .activity-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+  margin-right: -6px;
+  scrollbar-color: #cbd5cd transparent;
+  scrollbar-width: thin;
+}
+
+#view-activity .activity-list .activity-entry:last-child {
+  border-bottom: 0;
+}
+
+#view-rankings:not([hidden]) {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#view-rankings .ranking-card {
+  flex: 0 1 auto;
+  max-height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#view-rankings .ranking-card .table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+
+#view-rankings .ranking-card .ranking-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--tone-ffffff, #fff);
+}
+
+:root[data-theme="dark"] #view-rankings .ranking-card .ranking-table thead th {
+  background: var(--surface, #1b2420);
+}
+
+#view-rankings .ranking-card .card-footer {
+  flex-shrink: 0;
 }

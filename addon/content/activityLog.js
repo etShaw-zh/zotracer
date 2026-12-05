@@ -565,7 +565,11 @@ const ZoTracerActivityLog = {
     }
     if (this.isDiscoveryView(view)) this.renderSubscriptions();
     if (view === "settings") this.renderSettings?.();
-    globalThis.document.querySelector(".workspace").scrollTop = 0;
+    const workspaceScroll =
+      globalThis.document.querySelector(".workspace-scroll");
+    if (workspaceScroll) workspaceScroll.scrollTop = 0;
+    const workspace = globalThis.document.querySelector(".workspace");
+    if (workspace) workspace.scrollTop = 0;
   },
   setPeriod(period) {
     const now = new Date();
@@ -1494,6 +1498,7 @@ const ZoTracerActivityLog = {
   renderActivity() {
     const parent = this.byId("activity-list");
     parent.replaceChildren();
+    parent.scrollTop = 0;
     const ordered =
       this.byId("activity-sort").value === "oldest"
         ? [...this.filtered].reverse()

@@ -403,481 +403,502 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             data-l10n-aria-label="toolbar-refresh"
             ><html:span data-icon="refresh"></html:span></html:button></html:div
       ></html:div>
-      <html:div id="group-filter" class="group-filter" hidden="hidden">
-        <html:input
-          id="group-search"
-          type="search"
-          placeholder="Find a group library"
-          data-l10n-placeholder="group-search-placeholder"
-          aria-label="Find a group library"
-          data-l10n-aria-label="group-search-placeholder"
-        />
-        <html:select
-          id="group-select"
-          aria-label="Group library"
-          data-l10n-aria-label="group-select-label"
-          ><html:option value="">All group libraries</html:option></html:select
-        >
-        <html:span id="group-count" class="subtle"></html:span>
-      </html:div>
-
-      <html:div class="focus-banner" id="focus-filter" hidden="hidden"
-        ><html:span id="focus-label"></html:span
-        ><html:button
-          class="text-button"
-          id="clear-focus"
-          data-l10n-id="focus-clear"
-          >Clear focus</html:button
-        ></html:div
-      >
-      <html:div
-        id="dashboard-status"
-        class="notice"
-        role="status"
-        aria-live="polite"
-        data-l10n-id="status-loading"
-        >Loading your research activity…</html:div
-      >
-      <html:section
-        id="view-overview"
-        class="view-panel"
-        aria-label="Overview"
-        data-l10n-aria-label="nav-overview"
-      >
-        <html:div class="overview-grid">
-          <html:section class="card summary-card"
-            ><html:div class="mini-stats"
-              ><html:div
-                ><html:strong id="stat-week">—</html:strong
-                ><html:span data-l10n-id="stat-7-days"
-                  >7 days</html:span
-                ></html:div
-              ><html:div
-                ><html:strong id="stat-month">—</html:strong
-                ><html:span data-l10n-id="stat-30-days"
-                  >30 days</html:span
-                ></html:div
-              ><html:div
-                title="Activities per active day in the selected period"
-                data-l10n-title="stat-daily-average-title"
-                ><html:strong id="stat-average">—</html:strong
-                ><html:span data-l10n-id="stat-daily-average"
-                  >Daily avg.</html:span
-                ></html:div
-              ><html:div
-                ><html:strong id="stat-days">—</html:strong
-                ><html:span data-l10n-id="stat-active-days"
-                  >Active days</html:span
-                ></html:div
-              ></html:div
-            ><html:div class="card-heading"
-              ><html:h2 data-l10n-id="overview-top-articles"
-                >Most active articles</html:h2
-              ><html:span class="subtle" data-l10n-id="overview-this-period"
-                >This period</html:span
-              ></html:div
-            ><html:div id="top-articles" class="top-list"></html:div
-            ><html:div class="summary-footer"
-              ><html:span
-                ><html:span data-l10n-id="overview-first-activity"
-                  >First activity</html:span
-                >
-                <html:strong id="first-activity">—</html:strong></html:span
-              ><html:span id="all-active-days"
-                >— active days</html:span
-              ></html:div
-            ></html:section
+      <html:div class="workspace-scroll" id="workspace-scroll">
+        <html:div id="group-filter" class="group-filter" hidden="hidden">
+          <html:input
+            id="group-search"
+            type="search"
+            placeholder="Find a group library"
+            data-l10n-placeholder="group-search-placeholder"
+            aria-label="Find a group library"
+            data-l10n-aria-label="group-search-placeholder"
+          />
+          <html:select
+            id="group-select"
+            aria-label="Group library"
+            data-l10n-aria-label="group-select-label"
+            ><html:option value=""
+              >All group libraries</html:option
+            ></html:select
           >
-          <html:section class="card daily-card"
-            ><html:div class="card-heading"
-              ><html:div
-                class="section-tabs"
-                role="tablist"
-                aria-label="Activity breakdown"
-                data-l10n-aria-label="breakdown-tabs-label"
-                ><html:button
-                  id="tab-collections"
-                  role="tab"
-                  aria-selected="true"
-                  aria-controls="collection-breakdown-panel"
-                  data-breakdown="collections"
-                  class="tab-label selected"
-                  data-l10n-id="tab-collections"
-                  >Collections</html:button
-                ><html:button
-                  id="tab-daily"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="daily-breakdown-panel"
-                  data-breakdown="daily"
-                  tabindex="-1"
-                  class="tab-label"
-                  data-l10n-id="tab-daily"
-                  >Daily breakdown</html:button
-                ></html:div
-              ><html:button class="text-button" data-go="activity"
-                ><html:span data-l10n-id="breakdown-view-activity"
-                  >View activity</html:span
-                ><html:span
-                  data-icon="arrow"
-                ></html:span></html:button></html:div
-            ><html:div
-              id="collection-breakdown-panel"
-              role="tabpanel"
-              aria-labelledby="tab-collections"
-            >
-              <html:div
-                id="collection-breadcrumbs"
-                class="collection-breadcrumbs"
-                aria-label="Collection hierarchy"
-                data-l10n-aria-label="collections-breadcrumbs-label"
-              ></html:div>
-              <html:div
-                id="collection-chart"
-                class="collection-chart"
-              ></html:div> </html:div
-            ><html:div
-              id="daily-breakdown-panel"
-              role="tabpanel"
-              aria-labelledby="tab-daily"
-              hidden="hidden"
-              ><html:div class="table-scroll"
-                ><html:table class="data-table"
-                  ><html:thead
-                    ><html:tr
-                      ><html:th data-l10n-id="table-date">Date</html:th
-                      ><html:th data-l10n-id="table-activities"
-                        >Activities</html:th
-                      ><html:th data-l10n-id="table-articles">Articles</html:th
-                      ><html:th data-l10n-id="table-annotations"
-                        >Annotations</html:th
-                      ><html:th data-l10n-id="table-notes"
-                        >Notes</html:th
-                      ></html:tr
-                    ></html:thead
-                  ><html:tbody
-                    id="daily-rows"
-                  ></html:tbody></html:table></html:div></html:div
-            ><html:div
-              class="card-footer"
-              id="breakdown-caption"
-              data-l10n-id="breakdown-caption-collections"
-              >Collection totals may overlap. Membership is read from Zotero
-              when this dashboard refreshes.</html:div
-            ></html:section
-          >
-          <html:section class="card heatmap-card"
-            ><html:div class="card-heading"
-              ><html:h2 data-l10n-id="heatmap-title">Activity map</html:h2
-              ><html:span class="tiny-label" data-l10n-id="heatmap-weeks"
-                >26 WEEKS</html:span
-              ></html:div
-            ><html:p class="card-description" data-l10n-id="heatmap-description"
-              >Small steps, a growing body of work.</html:p
-            ><html:div
-              id="activity-grid"
-              class="heatmap"
-              aria-label="Daily activity over the past 26 weeks"
-              data-l10n-aria-label="heatmap-aria"
-            ></html:div
-            ><html:div class="heatmap-footer"
-              ><html:span data-l10n-id="heatmap-footer"
-                >Local time · click a day to explore</html:span
-              ><html:div class="heatmap-legend"
-                ><html:span data-l10n-id="heatmap-less">Less</html:span
-                ><html:i data-level="0"></html:i><html:i data-level="1"></html:i
-                ><html:i data-level="2"></html:i><html:i data-level="3"></html:i
-                ><html:i data-level="4"></html:i
-                ><html:span data-l10n-id="heatmap-more"
-                  >More</html:span
-                ></html:div
-              ></html:div
-            ></html:section
-          >
-          <html:section class="card trend-card"
-            ><html:div class="card-heading"
-              ><html:h2 data-l10n-id="trend-title">Activity trend</html:h2
-              ><html:button
-                id="expand-trend"
-                class="text-button"
-                aria-label="Expand activity trend"
-                data-l10n-aria-label="trend-expand"
-                >↗</html:button
-              ></html:div
-            ><html:p
-              class="card-description"
-              id="trend-caption"
-              data-l10n-id="trend-caption-day"
-              >Activities by day</html:p
-            ><html:div id="activity-trend" class="trend-chart"></html:div
-            ><html:div class="trend-footer"
-              ><html:span id="trend-start">—</html:span
-              ><html:span id="trend-end">—</html:span></html:div
-            ></html:section
-          >
+          <html:span id="group-count" class="subtle"></html:span>
         </html:div>
-      </html:section>
-      <html:section
-        id="view-activity"
-        class="view-panel"
-        hidden="hidden"
-        aria-label="Activity details"
-        data-l10n-aria-label="activity-title"
-        ><html:section class="card activity-card"
-          ><html:div class="card-heading"
-            ><html:div
-              ><html:h2 data-l10n-id="activity-title">Activity details</html:h2
+
+        <html:div class="focus-banner" id="focus-filter" hidden="hidden"
+          ><html:span id="focus-label"></html:span
+          ><html:button
+            class="text-button"
+            id="clear-focus"
+            data-l10n-id="focus-clear"
+            >Clear focus</html:button
+          ></html:div
+        >
+        <html:div
+          id="dashboard-status"
+          class="notice"
+          role="status"
+          aria-live="polite"
+          data-l10n-id="status-loading"
+          >Loading your research activity…</html:div
+        >
+        <html:section
+          id="view-overview"
+          class="view-panel"
+          aria-label="Overview"
+          data-l10n-aria-label="nav-overview"
+        >
+          <html:div class="overview-grid">
+            <html:section class="card summary-card"
+              ><html:div class="mini-stats"
+                ><html:div
+                  ><html:strong id="stat-week">—</html:strong
+                  ><html:span data-l10n-id="stat-7-days"
+                    >7 days</html:span
+                  ></html:div
+                ><html:div
+                  ><html:strong id="stat-month">—</html:strong
+                  ><html:span data-l10n-id="stat-30-days"
+                    >30 days</html:span
+                  ></html:div
+                ><html:div
+                  title="Activities per active day in the selected period"
+                  data-l10n-title="stat-daily-average-title"
+                  ><html:strong id="stat-average">—</html:strong
+                  ><html:span data-l10n-id="stat-daily-average"
+                    >Daily avg.</html:span
+                  ></html:div
+                ><html:div
+                  ><html:strong id="stat-days">—</html:strong
+                  ><html:span data-l10n-id="stat-active-days"
+                    >Active days</html:span
+                  ></html:div
+                ></html:div
+              ><html:div class="card-heading"
+                ><html:h2 data-l10n-id="overview-top-articles"
+                  >Most active articles</html:h2
+                ><html:span class="subtle" data-l10n-id="overview-this-period"
+                  >This period</html:span
+                ></html:div
+              ><html:div id="top-articles" class="top-list"></html:div
+              ><html:div class="summary-footer"
+                ><html:span
+                  ><html:span data-l10n-id="overview-first-activity"
+                    >First activity</html:span
+                  >
+                  <html:strong id="first-activity">—</html:strong></html:span
+                ><html:span id="all-active-days"
+                  >— active days</html:span
+                ></html:div
+              ></html:section
+            >
+            <html:section class="card daily-card"
+              ><html:div class="card-heading"
+                ><html:div
+                  class="section-tabs"
+                  role="tablist"
+                  aria-label="Activity breakdown"
+                  data-l10n-aria-label="breakdown-tabs-label"
+                  ><html:button
+                    id="tab-collections"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="collection-breakdown-panel"
+                    data-breakdown="collections"
+                    class="tab-label selected"
+                    data-l10n-id="tab-collections"
+                    >Collections</html:button
+                  ><html:button
+                    id="tab-daily"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="daily-breakdown-panel"
+                    data-breakdown="daily"
+                    tabindex="-1"
+                    class="tab-label"
+                    data-l10n-id="tab-daily"
+                    >Daily breakdown</html:button
+                  ></html:div
+                ><html:button class="text-button" data-go="activity"
+                  ><html:span data-l10n-id="breakdown-view-activity"
+                    >View activity</html:span
+                  ><html:span
+                    data-icon="arrow"
+                  ></html:span></html:button></html:div
+              ><html:div
+                id="collection-breakdown-panel"
+                role="tabpanel"
+                aria-labelledby="tab-collections"
+              >
+                <html:div
+                  id="collection-breadcrumbs"
+                  class="collection-breadcrumbs"
+                  aria-label="Collection hierarchy"
+                  data-l10n-aria-label="collections-breadcrumbs-label"
+                ></html:div>
+                <html:div
+                  id="collection-chart"
+                  class="collection-chart"
+                ></html:div> </html:div
+              ><html:div
+                id="daily-breakdown-panel"
+                role="tabpanel"
+                aria-labelledby="tab-daily"
+                hidden="hidden"
+                ><html:div class="table-scroll"
+                  ><html:table class="data-table"
+                    ><html:thead
+                      ><html:tr
+                        ><html:th data-l10n-id="table-date">Date</html:th
+                        ><html:th data-l10n-id="table-activities"
+                          >Activities</html:th
+                        ><html:th data-l10n-id="table-articles"
+                          >Articles</html:th
+                        ><html:th data-l10n-id="table-annotations"
+                          >Annotations</html:th
+                        ><html:th data-l10n-id="table-notes"
+                          >Notes</html:th
+                        ></html:tr
+                      ></html:thead
+                    ><html:tbody
+                      id="daily-rows"
+                    ></html:tbody></html:table></html:div></html:div
+              ><html:div
+                class="card-footer"
+                id="breakdown-caption"
+                data-l10n-id="breakdown-caption-collections"
+                >Collection totals may overlap. Membership is read from Zotero
+                when this dashboard refreshes.</html:div
+              ></html:section
+            >
+            <html:section class="card heatmap-card"
+              ><html:div class="card-heading"
+                ><html:h2 data-l10n-id="heatmap-title">Activity map</html:h2
+                ><html:span class="tiny-label" data-l10n-id="heatmap-weeks"
+                  >26 WEEKS</html:span
+                ></html:div
               ><html:p
                 class="card-description"
-                id="activity-summary"
-                data-l10n-id="activity-subtitle"
-                >Your research, one step at a time.</html:p
+                data-l10n-id="heatmap-description"
+                >Small steps, a growing body of work.</html:p
+              ><html:div
+                id="activity-grid"
+                class="heatmap"
+                aria-label="Daily activity over the past 26 weeks"
+                data-l10n-aria-label="heatmap-aria"
               ></html:div
-            ><html:div class="inline-actions"
-              ><html:select
-                id="activity-sort"
-                aria-label="Sort activity"
-                data-l10n-aria-label="activity-sort-label"
-                ><html:option value="recent" data-l10n-id="activity-sort-recent"
-                  >Newest first</html:option
-                ><html:option value="oldest" data-l10n-id="activity-sort-oldest"
-                  >Oldest first</html:option
-                ></html:select
-              ><html:button class="button" id="export-csv"
-                ><html:span data-icon="download"></html:span
-                ><html:span data-l10n-id="activity-export-csv"
-                  >Export CSV</html:span
-                ></html:button
-              ><html:button class="button primary" id="syncToFlomo"
-                ><html:span data-icon="share"></html:span
-                ><html:span data-l10n-id="activity-send-flomo"
-                  >Send to Flomo</html:span
-                ></html:button
-              ></html:div
-            ></html:div
-          >
-          <html:section
-            class="activity-inline-filters"
-            id="filter-panel"
-            aria-label="Activity filters"
-            data-l10n-aria-label="filter-panel-label"
-          >
-            <html:div class="filter-primary">
-              <html:div
-                id="activity-type-filters"
-                class="activity-type-filters"
-                role="group"
-                data-l10n-aria-label="filter-type-label"
-                aria-label="Activity type"
-              ></html:div>
-              <html:select id="filter-type" hidden="hidden"
-                ><html:option value="all" data-l10n-id="filter-type-all"
-                  >All activities</html:option
-                ><html:option value="reading" data-l10n-id="filter-type-reading"
-                  >Opening and paging</html:option
-                ><html:option
-                  value="annotations"
-                  data-l10n-id="filter-type-annotations"
-                  >Annotations</html:option
-                ><html:option value="notes" data-l10n-id="filter-type-notes"
-                  >Notes</html:option
-                ><html:option value="library" data-l10n-id="filter-type-library"
-                  >Library activity</html:option
-                ></html:select
-              >
-              <html:div class="filter-color-field"
-                ><html:span
-                  class="field-label"
-                  data-l10n-id="filter-colors-label"
-                  >Annotation colors</html:span
-                ><html:div
-                  id="color-filters"
-                  class="color-filters"
-                  role="group"
-                  aria-label="Annotation colors"
-                  data-l10n-aria-label="filter-colors-label"
+              ><html:div class="heatmap-footer"
+                ><html:span data-l10n-id="heatmap-footer"
+                  >Local time · click a day to explore</html:span
+                ><html:div class="heatmap-legend"
+                  ><html:span data-l10n-id="heatmap-less">Less</html:span
+                  ><html:i data-level="0"></html:i
+                  ><html:i data-level="1"></html:i
+                  ><html:i data-level="2"></html:i
+                  ><html:i data-level="3"></html:i
+                  ><html:i data-level="4"></html:i
+                  ><html:span data-l10n-id="heatmap-more"
+                    >More</html:span
+                  ></html:div
                 ></html:div
-              ></html:div>
-              <html:button
-                id="activity-tags-toggle"
-                type="button"
-                class="text-button activity-tags-toggle"
-                aria-expanded="false"
-                aria-controls="activity-tag-panel"
-                ><html:span data-l10n-id="filter-tags-label">Tags</html:span
-                ><html:span data-icon="chevron" aria-hidden="true"></html:span
-              ></html:button>
-            </html:div>
-            <html:div
-              id="activity-tag-panel"
-              class="filter-tags-section"
-              hidden="hidden"
+              ></html:section
             >
-              <html:div class="filter-tags-heading"
-                ><html:span class="field-label" data-l10n-id="filter-tags-label"
-                  >Tags</html:span
-                ><html:input
-                  id="tag-search"
-                  type="search"
-                  placeholder="Search tags…"
-                  data-l10n-placeholder="filter-tags-placeholder"
-                  aria-label="Search tags"
-                  data-l10n-aria-label="filter-tags-aria"
-                />
-                <html:button
-                  id="clear-filters"
-                  class="text-button filter-reset"
-                  data-l10n-id="filter-reset"
-                  >Reset</html:button
+            <html:section class="card trend-card"
+              ><html:div class="card-heading"
+                ><html:h2 data-l10n-id="trend-title">Activity trend</html:h2
+                ><html:button
+                  id="expand-trend"
+                  class="text-button"
+                  aria-label="Expand activity trend"
+                  data-l10n-aria-label="trend-expand"
+                  >↗</html:button
+                ></html:div
+              ><html:p
+                class="card-description"
+                id="trend-caption"
+                data-l10n-id="trend-caption-day"
+                >Activities by day</html:p
+              ><html:div id="activity-trend" class="trend-chart"></html:div
+              ><html:div class="trend-footer"
+                ><html:span id="trend-start">—</html:span
+                ><html:span id="trend-end">—</html:span></html:div
+              ></html:section
+            >
+          </html:div>
+        </html:section>
+        <html:section
+          id="view-activity"
+          class="view-panel"
+          hidden="hidden"
+          aria-label="Activity details"
+          data-l10n-aria-label="activity-title"
+          ><html:section class="card activity-card"
+            ><html:div class="card-heading"
+              ><html:div
+                ><html:h2 data-l10n-id="activity-title"
+                  >Activity details</html:h2
+                ><html:p
+                  class="card-description"
+                  id="activity-summary"
+                  data-l10n-id="activity-subtitle"
+                  >Your research, one step at a time.</html:p
+                ></html:div
+              ><html:div class="inline-actions"
+                ><html:select
+                  id="activity-sort"
+                  aria-label="Sort activity"
+                  data-l10n-aria-label="activity-sort-label"
+                  ><html:option
+                    value="recent"
+                    data-l10n-id="activity-sort-recent"
+                    >Newest first</html:option
+                  ><html:option
+                    value="oldest"
+                    data-l10n-id="activity-sort-oldest"
+                    >Oldest first</html:option
+                  ></html:select
+                ><html:button class="button" id="export-csv"
+                  ><html:span data-icon="download"></html:span
+                  ><html:span data-l10n-id="activity-export-csv"
+                    >Export CSV</html:span
+                  ></html:button
+                ><html:button class="button primary" id="syncToFlomo"
+                  ><html:span data-icon="share"></html:span
+                  ><html:span data-l10n-id="activity-send-flomo"
+                    >Send to Flomo</html:span
+                  ></html:button
+                ></html:div
+              ></html:div
+            >
+            <html:section
+              class="activity-inline-filters"
+              id="filter-panel"
+              aria-label="Activity filters"
+              data-l10n-aria-label="filter-panel-label"
+            >
+              <html:div class="filter-primary">
+                <html:div
+                  id="activity-type-filters"
+                  class="activity-type-filters"
+                  role="group"
+                  data-l10n-aria-label="filter-type-label"
+                  aria-label="Activity type"
+                ></html:div>
+                <html:select id="filter-type" hidden="hidden"
+                  ><html:option value="all" data-l10n-id="filter-type-all"
+                    >All activities</html:option
+                  ><html:option
+                    value="reading"
+                    data-l10n-id="filter-type-reading"
+                    >Opening and paging</html:option
+                  ><html:option
+                    value="annotations"
+                    data-l10n-id="filter-type-annotations"
+                    >Annotations</html:option
+                  ><html:option value="notes" data-l10n-id="filter-type-notes"
+                    >Notes</html:option
+                  ><html:option
+                    value="library"
+                    data-l10n-id="filter-type-library"
+                    >Library activity</html:option
+                  ></html:select
                 >
+                <html:div class="filter-color-field"
+                  ><html:span
+                    class="field-label"
+                    data-l10n-id="filter-colors-label"
+                    >Annotation colors</html:span
+                  ><html:div
+                    id="color-filters"
+                    class="color-filters"
+                    role="group"
+                    aria-label="Annotation colors"
+                    data-l10n-aria-label="filter-colors-label"
+                  ></html:div
+                ></html:div>
+                <html:button
+                  id="activity-tags-toggle"
+                  type="button"
+                  class="text-button activity-tags-toggle"
+                  aria-expanded="false"
+                  aria-controls="activity-tag-panel"
+                  ><html:span data-l10n-id="filter-tags-label">Tags</html:span
+                  ><html:span data-icon="chevron" aria-hidden="true"></html:span
+                ></html:button>
               </html:div>
               <html:div
-                id="selected-tags"
-                class="filter-chips selected-tags"
-                aria-label="Selected tags"
-                data-l10n-aria-label="filter-selected-tags-aria"
+                id="activity-tag-panel"
+                class="filter-tags-section"
                 hidden="hidden"
-              ></html:div>
-              <html:div id="tag-filters" class="filter-chips"></html:div>
-              <html:div class="filter-tags-footer"
-                ><html:span
-                  id="tag-result-count"
-                  class="subtle"
-                  aria-live="polite"
-                ></html:span
-                ><html:button
-                  id="tag-show-more"
-                  class="text-button"
-                  aria-expanded="false"
-                  aria-controls="tag-filters"
-                  hidden="hidden"
-                  >Show more</html:button
-                ></html:div
               >
-            </html:div>
-          </html:section>
-          <html:div id="activity-list" class="activity-list"></html:div
-          ><html:div class="pagination"
-            ><html:span id="activity-page-label"></html:span
-            ><html:div class="pagination-controls"
-              ><html:div class="page-size-control"
-                ><html:label
-                  for="activity-page-size"
-                  data-l10n-id="activity-page-size-label"
-                  >Per page</html:label
-                ><html:select
-                  id="activity-page-size"
-                  aria-label="Activities per page"
-                  data-l10n-aria-label="activity-page-size-aria"
-                  ><html:option value="5" selected="selected">5</html:option
-                  ><html:option value="10">10</html:option
-                  ><html:option value="20">20</html:option
-                  ><html:option
-                    value="custom"
-                    data-l10n-id="activity-page-size-custom"
-                    >Custom</html:option
-                  ></html:select
-                ><html:input
-                  type="number"
-                  id="activity-page-size-custom"
-                  class="page-size-custom"
-                  min="1"
-                  max="500"
-                  step="1"
-                  value="5"
+                <html:div class="filter-tags-heading"
+                  ><html:span
+                    class="field-label"
+                    data-l10n-id="filter-tags-label"
+                    >Tags</html:span
+                  ><html:input
+                    id="tag-search"
+                    type="search"
+                    placeholder="Search tags…"
+                    data-l10n-placeholder="filter-tags-placeholder"
+                    aria-label="Search tags"
+                    data-l10n-aria-label="filter-tags-aria"
+                  />
+                  <html:button
+                    id="clear-filters"
+                    class="text-button filter-reset"
+                    data-l10n-id="filter-reset"
+                    >Reset</html:button
+                  >
+                </html:div>
+                <html:div
+                  id="selected-tags"
+                  class="filter-chips selected-tags"
+                  aria-label="Selected tags"
+                  data-l10n-aria-label="filter-selected-tags-aria"
                   hidden="hidden"
-                  aria-label="Custom activities per page"
-                  data-l10n-aria-label="activity-page-size-custom-aria" /></html:div
-              ><html:div class="pagination-buttons"
-                ><html:button
-                  class="button"
-                  id="previous-page"
-                  data-l10n-id="activity-previous"
-                  >Previous</html:button
-                ><html:button
-                  class="button"
-                  id="next-page"
-                  data-l10n-id="activity-next"
-                  >Next</html:button
+                ></html:div>
+                <html:div id="tag-filters" class="filter-chips"></html:div>
+                <html:div class="filter-tags-footer"
+                  ><html:span
+                    id="tag-result-count"
+                    class="subtle"
+                    aria-live="polite"
+                  ></html:span
+                  ><html:button
+                    id="tag-show-more"
+                    class="text-button"
+                    aria-expanded="false"
+                    aria-controls="tag-filters"
+                    hidden="hidden"
+                    >Show more</html:button
+                  ></html:div
+                >
+              </html:div>
+            </html:section>
+            <html:div class="pagination activity-pagination"
+              ><html:span id="activity-page-label"></html:span
+              ><html:div class="pagination-controls"
+                ><html:div class="page-size-control"
+                  ><html:label
+                    for="activity-page-size"
+                    data-l10n-id="activity-page-size-label"
+                    >Per page</html:label
+                  ><html:select
+                    id="activity-page-size"
+                    aria-label="Activities per page"
+                    data-l10n-aria-label="activity-page-size-aria"
+                    ><html:option value="5" selected="selected">5</html:option
+                    ><html:option value="10">10</html:option
+                    ><html:option value="20">20</html:option
+                    ><html:option
+                      value="custom"
+                      data-l10n-id="activity-page-size-custom"
+                      >Custom</html:option
+                    ></html:select
+                  ><html:input
+                    type="number"
+                    id="activity-page-size-custom"
+                    class="page-size-custom"
+                    min="1"
+                    max="500"
+                    step="1"
+                    value="5"
+                    hidden="hidden"
+                    aria-label="Custom activities per page"
+                    data-l10n-aria-label="activity-page-size-custom-aria" /></html:div
+                ><html:div class="pagination-buttons"
+                  ><html:button
+                    class="button"
+                    id="previous-page"
+                    data-l10n-id="activity-previous"
+                    >Previous</html:button
+                  ><html:button
+                    class="button"
+                    id="next-page"
+                    data-l10n-id="activity-next"
+                    >Next</html:button
+                  ></html:div
                 ></html:div
               ></html:div
-            ></html:div
+            ><html:div
+              id="activity-list"
+              class="activity-list"
+            ></html:div></html:section
+        ></html:section>
+        <html:section
+          id="view-rankings"
+          class="view-panel"
+          hidden="hidden"
+          aria-label="Personal rankings"
+          data-l10n-aria-label="view-rankings-title"
+          ><html:section class="card ranking-card"
+            ><html:div class="table-scroll"
+              ><html:table class="data-table ranking-table"
+                ><html:thead
+                  ><html:tr
+                    ><html:th data-l10n-id="ranking-col-rank">Rank</html:th
+                    ><html:th id="ranking-title">Article</html:th
+                    ><html:th data-l10n-id="ranking-col-articles"
+                      >Articles</html:th
+                    ><html:th data-l10n-id="ranking-col-activities"
+                      >Activities</html:th
+                    ><html:th data-l10n-id="ranking-col-annotations"
+                      >Annotations</html:th
+                    ><html:th data-l10n-id="ranking-col-notes">Notes</html:th
+                    ><html:th data-l10n-id="ranking-col-last-activity"
+                      >Last activity</html:th
+                    ><html:th data-l10n-id="ranking-col-share"
+                      >Share</html:th
+                    ></html:tr
+                  ></html:thead
+                ><html:tbody
+                  id="ranking-rows"
+                ></html:tbody></html:table></html:div
+            ><html:div class="card-footer" id="ranking-caption"
+              >Articles with the most recorded interactions in this
+              period.</html:div
+            ></html:section
           ></html:section
-        ></html:section
-      >
-      <html:section
-        id="view-rankings"
-        class="view-panel"
-        hidden="hidden"
-        aria-label="Personal rankings"
-        data-l10n-aria-label="view-rankings-title"
-        ><html:section class="card ranking-card"
-          ><html:div class="table-scroll"
-            ><html:table class="data-table ranking-table"
-              ><html:thead
-                ><html:tr
-                  ><html:th data-l10n-id="ranking-col-rank">Rank</html:th
-                  ><html:th id="ranking-title">Article</html:th
-                  ><html:th data-l10n-id="ranking-col-articles"
-                    >Articles</html:th
-                  ><html:th data-l10n-id="ranking-col-activities"
-                    >Activities</html:th
-                  ><html:th data-l10n-id="ranking-col-annotations"
-                    >Annotations</html:th
-                  ><html:th data-l10n-id="ranking-col-notes">Notes</html:th
-                  ><html:th data-l10n-id="ranking-col-last-activity"
-                    >Last activity</html:th
-                  ><html:th data-l10n-id="ranking-col-share"
-                    >Share</html:th
-                  ></html:tr
-                ></html:thead
-              ><html:tbody
-                id="ranking-rows"
-              ></html:tbody></html:table></html:div
-          ><html:div class="card-footer" id="ranking-caption"
-            >Articles with the most recorded interactions in this
-            period.</html:div
-          ></html:section
-        ></html:section
-      >
-      <html:section
-        id="view-milestones"
-        class="view-panel"
-        hidden="hidden"
-        aria-label="Personal milestones"
-        data-l10n-aria-label="view-milestones-title"
-        ><html:div class="milestone-shell"
-          ><html:div id="milestone-grid" class="milestone-grid"></html:div
-          ><html:div class="milestone-footer">
-            <html:p class="milestone-suggestion"
-              ><html:span data-l10n-id="milestones-suggest-prefix"
-                >Have a milestone idea?</html:span
-              >
-              <html:a
-                id="milestone-suggest"
-                href="https://github.com/etShaw-zh/zotracer/issues/new"
-                data-l10n-id="milestones-suggest-link"
-                >Suggest it on GitHub.</html:a
-              ></html:p
-            >
-          </html:div></html:div
         >
-      </html:section>
-      <html:section
-        id="view-subscriptions"
-        hidden="hidden"
-        aria-label="RSS subscriptions"
-        data-l10n-aria-label="view-subscriptions-title"
-        ><html:div id="subscriptions-view"></html:div
-      ></html:section>
-      <html:section
-        id="view-settings"
-        class="view-panel"
-        hidden="hidden"
-        aria-label="Settings"
-        data-l10n-aria-label="view-settings-title"
-        ><html:div id="settings-view"></html:div
-      ></html:section>
+        <html:section
+          id="view-milestones"
+          class="view-panel"
+          hidden="hidden"
+          aria-label="Personal milestones"
+          data-l10n-aria-label="view-milestones-title"
+          ><html:div class="milestone-shell"
+            ><html:div id="milestone-grid" class="milestone-grid"></html:div
+            ><html:div class="milestone-footer">
+              <html:p class="milestone-suggestion"
+                ><html:span data-l10n-id="milestones-suggest-prefix"
+                  >Have a milestone idea?</html:span
+                >
+                <html:a
+                  id="milestone-suggest"
+                  href="https://github.com/etShaw-zh/zotracer/issues/new"
+                  data-l10n-id="milestones-suggest-link"
+                  >Suggest it on GitHub.</html:a
+                ></html:p
+              >
+            </html:div></html:div
+          >
+        </html:section>
+        <html:section
+          id="view-subscriptions"
+          hidden="hidden"
+          aria-label="RSS subscriptions"
+          data-l10n-aria-label="view-subscriptions-title"
+          ><html:div id="subscriptions-view"></html:div
+        ></html:section>
+        <html:section
+          id="view-settings"
+          class="view-panel"
+          hidden="hidden"
+          aria-label="Settings"
+          data-l10n-aria-label="view-settings-title"
+          ><html:div id="settings-view"></html:div
+        ></html:section>
+      </html:div>
       <html:footer class="workspace-footer"
         ><html:span
           >ZoTracer
