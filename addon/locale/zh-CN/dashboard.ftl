@@ -6,7 +6,7 @@
 window-title = ZoTracer · 研究面板
 
 # 侧栏
-sidebar-tagline = 你的研究，一目了然
+sidebar-tagline = 你的活动，一目了然
 sidebar-nav-label = 主导航
 sidebar-expand = 展开侧栏
 sidebar-collapse = 收起侧栏
