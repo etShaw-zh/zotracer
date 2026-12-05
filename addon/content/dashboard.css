@@ -788,13 +788,6 @@ select {
   font-size: 9px;
   color: var(--tone-9da59d, #9da59d);
 }
-.metric-note {
-  text-align: center;
-  font-size: 8px;
-  color: var(--tone-a4aca5, #a4aca5);
-  line-height: 1.5;
-  margin-top: 17px;
-}
 .section-tabs {
   display: flex;
 }

@@ -157,7 +157,6 @@ hero-kicker = RESEARCH ACTIVITY
 hero-metric-label = RECORDED ACTIVITIES
 hero-across-prefix = Across
 hero-across-suffix = distinct articles
-hero-note = A record of interaction, annotation and thought. Activity is not a measure of reading time.
 category-meter-aria = Activity distribution
 category-share = { $percent }% of activities
 category-card-aria = { $name }: { $count } activities, { $percent }%
