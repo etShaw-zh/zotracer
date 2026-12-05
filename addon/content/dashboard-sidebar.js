@@ -5,6 +5,8 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else api.attach(ZoTracerActivityLog, Zotero, root.window);
 })(globalThis, function () {
+  const L10n = globalThis.ZoTracerL10n || null;
+  const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
   const prefix = "extensions.zotero.zotracer.dashboard.";
   const starTTL = 6 * 60 * 60 * 1000;
   function starCache(raw) {
@@ -60,7 +62,7 @@
     function applyCollapsed() {
       app.dataset.sidebar = collapsed ? "collapsed" : "expanded";
       const button = ui.byId("sidebar-toggle"),
-        label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+        label = tr(collapsed ? "sidebar-expand" : "sidebar-collapse");
       button.setAttribute("aria-expanded", String(!collapsed));
       button.setAttribute("aria-label", label);
       button.title = label;
@@ -72,8 +74,13 @@
       ui.text("github-stars", count === null ? "—" : ui.number(count));
       const label =
         count === null
-          ? "Open ZoTracer on GitHub. Star count unavailable."
-          : `Open ZoTracer on GitHub. ${ui.number(count)} stars${value.stale ? " (cached)" : ""}.`;
+          ? tr("sidebar-github-unavailable")
+          : tr(
+              value.stale
+                ? "sidebar-github-stars-cached"
+                : "sidebar-github-stars",
+              { count: ui.number(count) },
+            );
       button.setAttribute("aria-label", label);
       button.title = label;
       button.dataset.starState =

@@ -124,6 +124,7 @@
         group = {
           id: key,
           title: row.articleTitle || "Untitled article",
+          untitled: !row.articleTitle,
           articleId: row.articleId,
           libraryId: row.libraryId,
           count: 0,

@@ -1,9 +1,12 @@
 /* global module, ZoTracerActivityLog, Zotero, URL */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else api.attach(ZoTracerActivityLog, Zotero, root.window);
-})(globalThis, function () {
+})(globalThis, function (root) {
+  const L10n = root.ZoTracerL10n || null;
+  const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
+  const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
   function sourceNames(data) {
     return new Map(
       [...(data.archivedSources || []), ...data.sources].map((s) => [
@@ -120,27 +123,22 @@
       };
       const toolbar = node("div", "subscriptions-toolbar");
       const refresh = button(
-        loader.state.loading ? "Refreshing…" : "Refresh",
+        loader.state.loading ? tr("subs-refreshing") : tr("subs-refresh"),
         () => loader.load(true),
       );
       refresh.disabled = loader.state.loading;
       const sourcePanel = node("section", "subscriptions-sources");
-      toolbar.append(node("h3", "", "Sources"), refresh);
+      toolbar.append(node("h3", "", tr("subs-sources")), refresh);
       sourcePanel.append(toolbar);
       host.append(sourcePanel);
       const status = node("div", "subscriptions-status");
       status.setAttribute("role", "status");
       if (loader.state.error) {
         status.append(
-          node(
-            "span",
-            "",
-            "Unable to refresh subscriptions. " + loader.state.error,
-          ),
-          button("Retry", () => loader.load(true)),
+          node("span", "", tr("subs-error", { error: loader.state.error })),
+          button(tr("subs-retry"), () => loader.load(true)),
         );
-      } else if (loader.state.loading)
-        status.textContent = "Loading recorded subscription activity…";
+      } else if (loader.state.loading) status.textContent = tr("subs-loading");
       status.hidden = !loader.state.loading && !loader.state.error;
       sourcePanel.append(status);
       const data = loader.state.data;
@@ -151,8 +149,8 @@
         );
       const sourceInput = node("input", "subscriptions-search");
       sourceInput.type = "search";
-      sourceInput.placeholder = "Find a source";
-      sourceInput.setAttribute("aria-label", "Find a source");
+      sourceInput.placeholder = tr("subs-find-source");
+      sourceInput.setAttribute("aria-label", tr("subs-find-source"));
       sourceInput.value = sourceQuery;
       sourceInput.addEventListener("input", () => {
         sourceQuery = sourceInput.value;
@@ -167,7 +165,7 @@
       const renderSources = () => {
         cloud.replaceChildren();
         const all = button(
-          "All · " + data.articles.length,
+          tr("subs-all-chip", { count: data.articles.length }),
           () => {
             selection.clear();
             page = 0;
@@ -206,26 +204,26 @@
         }
         more.hidden = others.length <= 16;
         more.textContent = expanded
-          ? "Show fewer sources"
-          : "Show all " + candidates.length + " sources";
+          ? tr("subs-show-fewer-sources")
+          : tr("subs-show-all-sources", { count: candidates.length });
         more.setAttribute("aria-expanded", String(expanded));
       };
       sourcePanel.append(cloud, more);
       renderSources();
       const literature = node("section", "subscriptions-literature");
       const controls = node("div", "subscriptions-toolbar");
-      controls.append(node("h3", "", "Literature"));
+      controls.append(node("h3", "", tr("subs-literature")));
       const search = node("input", "subscriptions-search");
       search.type = "search";
-      search.placeholder = "Search title, author, journal or source";
-      search.setAttribute("aria-label", "Search literature");
+      search.placeholder = tr("subs-search-placeholder");
+      search.setAttribute("aria-label", tr("subs-search-label"));
       search.value = query;
       const select = node("select", "");
-      select.setAttribute("aria-label", "Sort literature");
+      select.setAttribute("aria-label", tr("subs-sort-label"));
       for (const [value, label] of [
-        ["date", "Newest publication"],
-        ["title", "Title"],
-        ["journal", "Journal"],
+        ["date", tr("subs-sort-date")],
+        ["title", tr("subs-sort-title")],
+        ["journal", tr("subs-sort-journal")],
       ]) {
         const option = node("option", "", label);
         option.value = value;
@@ -242,8 +240,9 @@
           node(
             "p",
             "subscriptions-count",
-            articles.length +
-              (articles.length === 1 ? " article" : " articles"),
+            tr(countId("subs-count", articles.length), {
+              count: articles.length,
+            }),
           ),
         );
         if (!articles.length)
@@ -252,15 +251,19 @@
               "p",
               "subscriptions-empty",
               data.articles.length
-                ? "No articles match your filters."
-                : "No subscription articles recorded yet. New RSS items received while ZoTracer is running will appear here.",
+                ? tr("subs-empty-filtered")
+                : tr("subs-empty-none"),
             ),
           );
         else {
           const table = node("table", "subscriptions-table");
           const head = node("thead", "");
           const hr = node("tr", "");
-          for (const text of ["Title", "Published", "Sources"]) {
+          for (const text of [
+            tr("subs-th-title"),
+            tr("subs-th-published"),
+            tr("subs-th-sources"),
+          ]) {
             const th = node("th", "", text);
             th.scope = "col";
             hr.append(th);
@@ -274,7 +277,7 @@
             const title = node("td", "");
             const url = articleURL(article);
             if (url) {
-              const link = node("a", "", article.title || "Untitled article");
+              const link = node("a", "", article.title || tr("subs-untitled"));
               link.href = url;
               link.addEventListener("click", (event) => {
                 event.preventDefault();
@@ -283,13 +286,13 @@
               title.append(link);
             } else if (article.localItemId && this.openArticle) {
               const link = button(
-                article.title || "Untitled article",
+                article.title || tr("subs-untitled"),
                 () => this.openArticle({ articleId: article.localItemId }),
                 "subscription-item-link",
               );
-              link.title = "Open in Zotero";
+              link.title = tr("subs-open-in-zotero");
               title.append(link);
-            } else title.textContent = article.title || "Untitled article";
+            } else title.textContent = article.title || tr("subs-untitled");
             const metadata = [
               ...new Set(
                 [article.authors, article.journal]
@@ -306,7 +309,7 @@
             for (const text of [
               article.publicationDate || "—",
               article.sourceIds
-                .map((id) => names.get(id) || "Archived source")
+                .map((id) => names.get(id) || tr("subs-archived-source"))
                 .join(", "),
             ])
               row.append(node("td", "", text));
@@ -316,19 +319,19 @@
           results.append(table);
         }
         const pager = node("div", "subscriptions-pagination");
-        const previous = button("Previous", () => {
+        const previous = button(tr("subs-previous"), () => {
           page--;
           renderResults();
         });
         previous.disabled = page === 0;
-        const next = button("Next", () => {
+        const next = button(tr("subs-next"), () => {
           page++;
           renderResults();
         });
         next.disabled = page >= pages - 1;
         pager.append(
           previous,
-          node("span", "", "Page " + (page + 1) + " of " + pages),
+          node("span", "", tr("subs-page", { page: page + 1, pages })),
           next,
         );
         results.append(pager);

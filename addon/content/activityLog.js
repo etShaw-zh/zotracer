@@ -1,4 +1,41 @@
 /* global ZoTracerDashboard, Zotero */
+const l10n =
+  typeof globalThis.ZoTracerL10n !== "undefined"
+    ? globalThis.ZoTracerL10n
+    : null;
+const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
+const appLocale = () => (l10n ? l10n.locale() : "en-US");
+const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
+const countActivities = (count) =>
+  msg(countId("count-activities", count), {
+    count: ZoTracerActivityLog.number(count),
+  });
+const countArticles = (count) =>
+  msg(countId("count-articles", count), {
+    count: ZoTracerActivityLog.number(count),
+  });
+const ACTION_IDS = {
+  highlight_annotation: "action-highlight-annotation",
+  underline_annotation: "action-underline-annotation",
+  image_annotation: "action-image-annotation",
+  modify_annotation: "action-modify-annotation",
+  delete_annotation: "action-delete-annotation",
+  add_note: "action-add-note",
+  modify_note: "action-modify-note",
+  trash_note: "action-trash-note",
+  delete_note: "action-delete-note",
+  select_tab: "action-select-tab",
+  open_file: "action-open-file",
+  close_tab: "action-close-tab",
+  close_file: "action-close-file",
+  pageChange_file: "action-page-change-file",
+  add_item: "action-add-item",
+  modify_item: "action-modify-item",
+  trash_item: "action-trash-item",
+  delete_item: "action-delete-item",
+  modify_tags: "action-modify-tags",
+  modify_collections: "action-modify-collections",
+};
 const ZoTracerActivityLog = {
   activities: [],
   relations: [],
@@ -103,16 +140,16 @@ const ZoTracerActivityLog = {
     if (node) node.textContent = value;
   },
   number(value) {
-    return new Intl.NumberFormat("en-US").format(value);
+    return new Intl.NumberFormat(appLocale()).format(value);
   },
   compact(value) {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(appLocale(), {
       notation: "compact",
       maximumFractionDigits: 1,
     }).format(value);
   },
   date(value, options = { month: "short", day: "numeric" }) {
-    return this.model.dateOf(value).toLocaleDateString("en-US", options);
+    return this.model.dateOf(value).toLocaleDateString(appLocale(), options);
   },
   articleGroupKey(activity) {
     return `${activity.libraryId ?? "legacy"}:${activity.articleId ?? activity.articleKey ?? "other"}`;
@@ -137,29 +174,8 @@ const ZoTracerActivityLog = {
     return `<span class="activity-action">${this.escape(this.actionLabel(activity))}</span><span>${this.escape(activity.annotationText || activity.annotationComment || String(activity.noteText || "").replace(/<[^>]*>/g, " "))}</span>`;
   },
   actionLabel(row) {
-    const labels = {
-      highlight_annotation: "Highlighted a passage",
-      underline_annotation: "Underlined a passage",
-      image_annotation: "Created an image annotation",
-      modify_annotation: "Updated an annotation",
-      delete_annotation: "Deleted an annotation",
-      add_note: "Added a note",
-      modify_note: "Updated a note",
-      trash_note: "Moved a note to trash",
-      delete_note: "Deleted a note",
-      select_tab: "Viewed an article",
-      open_file: "Opened an attachment",
-      close_tab: "Closed an article tab",
-      close_file: "Closed an attachment",
-      pageChange_file: "Changed page",
-      add_item: "Added to the library",
-      modify_item: "Updated article details",
-      trash_item: "Moved an item to trash",
-      delete_item: "Deleted an item",
-      modify_tags: "Updated tags",
-      modify_collections: "Updated collections",
-    };
-    return labels[row.activityType] || "Research activity";
+    const id = ACTION_IDS[row.activityType];
+    return id ? msg(id) : msg("action-fallback");
   },
   async init() {
     if (!this.bound) this.bind();
@@ -172,11 +188,18 @@ const ZoTracerActivityLog = {
       this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
       await this.loadData();
     } catch (error) {
-      this.notice("Unable to load your activity. " + error.message, "error");
+      this.notice(msg("status-load-failed", { error: error.message }), "error");
     }
   },
   bind() {
     this.bound = true;
+    l10n?.applyAttributes();
+    globalThis.document.title = msg("window-title");
+    globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
+      const label = msg("nav-" + el.dataset.view);
+      el.setAttribute("aria-label", label);
+      el.title = label;
+    });
     globalThis.document
       .querySelectorAll("[data-breakdown]")
       .forEach((button) => {
@@ -332,7 +355,7 @@ const ZoTracerActivityLog = {
     if (!this.manager) return this.init();
     const refresh = this.byId("refresh-btn");
     refresh.disabled = true;
-    this.notice("Loading your research activity…");
+    this.notice(msg("status-loading"));
     try {
       await this.manager.init();
       const [rows, relations] = await Promise.all([
@@ -363,14 +386,18 @@ const ZoTracerActivityLog = {
       this.render();
       this.text(
         "updated-at",
-        "Updated " +
-          new Date().toLocaleTimeString("en-US", {
+        msg("status-updated", {
+          time: new Date().toLocaleTimeString(appLocale(), {
             hour: "numeric",
             minute: "2-digit",
           }),
+        }),
       );
     } catch (error) {
-      this.notice("Unable to load activity. " + error.message, "error");
+      this.notice(
+        msg("status-refresh-failed", { error: error.message }),
+        "error",
+      );
     } finally {
       refresh.disabled = false;
     }
@@ -437,13 +464,15 @@ const ZoTracerActivityLog = {
       query = this.byId("group-search").value.trim().toLocaleLowerCase();
     const groups = this.libraries
       .filter((l) => l.type === "group")
-      .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, appLocale(), { numeric: true }),
+      );
     if (
       this.groupId != null &&
       !groups.some((l) => String(l.id) === String(this.groupId))
     )
       this.groupId = null;
-    select.replaceChildren(this.node("option", "", "All group libraries"));
+    select.replaceChildren(this.node("option", "", msg("group-all")));
     select.firstChild.value = "";
     for (const library of groups) {
       if (
@@ -458,38 +487,20 @@ const ZoTracerActivityLog = {
     }
     select.value = this.groupId == null ? "" : String(this.groupId);
     this.byId("group-search").hidden = groups.length <= 8;
-    this.text("group-count", groups.length + " group libraries");
+    this.text(
+      "group-count",
+      msg(countId("group-count", groups.length), { count: groups.length }),
+    );
   },
   switchView(view) {
     this.view = view;
-    const titles = {
-      overview: [
-        "Overview",
-        "A little perspective on the work behind your ideas.",
-      ],
-      activity: [
-        "Activity",
-        "Revisit the articles, annotations and thoughts along the way.",
-      ],
-      subscriptions: [
-        "Subscriptions",
-        "Follow new work and explore ideas beyond your current questions.",
-      ],
-      rankings: [
-        "Rankings",
-        "The articles, authors and journals you return to.",
-      ],
-      milestones: [
-        "Milestones",
-        "Small beginnings. A practice that keeps growing.",
-      ],
-    };
-    this.text("page-title", titles[view][0]);
-    globalThis.document.querySelector(".eyebrow").textContent =
-      this.isDiscoveryView(view) ? "DISCOVERY" : "YOUR RESEARCH WORKSPACE";
+    this.text("page-title", msg("view-" + view + "-title"));
+    globalThis.document.querySelector(".eyebrow").textContent = msg(
+      this.isDiscoveryView(view) ? "eyebrow-discovery" : "eyebrow-workspace",
+    );
     this.byId("dashboard-status").hidden =
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
-    this.text("page-subtitle", titles[view][1]);
+    this.text("page-subtitle", msg("view-" + view + "-subtitle"));
     for (const name of [
       "overview",
       "activity",
@@ -575,40 +586,37 @@ const ZoTracerActivityLog = {
       current = this.model.periodRange(this.period, now),
       range = this.range;
     const same = +range.start === +current.start;
-    const unit = { today: "day", week: "week", month: "month" }[this.period];
+    const unit = msg(
+      "unit-" + { today: "day", week: "week", month: "month" }[this.period],
+    );
     this.byId("period-next").disabled = +range.start >= +current.start;
-    this.byId("period-previous").setAttribute("aria-label", "Previous " + unit);
-    this.byId("period-next").setAttribute("aria-label", "Next " + unit);
-    const currentLabel = {
-      today: "Today",
-      week: "This week",
-      month: "This month",
-    }[this.period];
+    this.byId("period-previous").setAttribute(
+      "aria-label",
+      msg("period-previous", { unit }),
+    );
+    this.byId("period-next").setAttribute(
+      "aria-label",
+      msg("period-next", { unit }),
+    );
     this.text("period-current", "↺");
-    this.byId("period-current").title = currentLabel;
+    this.byId("period-current").title = msg("period-current-" + this.period);
     this.byId("period-current").setAttribute(
       "aria-label",
-      "Return to " + currentLabel.toLowerCase(),
+      msg("period-return-" + this.period),
     );
     this.byId("period-current").disabled = same;
     const format = { year: "numeric", month: "short", day: "numeric" };
     const label =
       this.period === "today"
         ? this.date(range.start, format)
-        : new Intl.DateTimeFormat("en", format).formatRange(
+        : new Intl.DateTimeFormat(appLocale(), format).formatRange(
             range.start,
             range.end,
           );
     this.text("selected-period", label);
     this.text(
       "period-partial",
-      same
-        ? {
-            today: "Today so far",
-            week: "Week to date",
-            month: "Month to date",
-          }[this.period]
-        : "",
+      same ? msg("period-partial-" + this.period) : "",
     );
   },
   updateFilterPanel() {
@@ -639,7 +647,7 @@ const ZoTracerActivityLog = {
       this.page = 0;
       this.renderActivity();
       this.renderCollections();
-      this.notice(error.message, "error");
+      this.notice(msg("error-invalid-range"), "error");
       return;
     }
     this.filterValid = true;
@@ -723,7 +731,7 @@ const ZoTracerActivityLog = {
     palette.replaceChildren();
     if (!colors.size)
       palette.appendChild(
-        this.node("span", "subtle", "No annotation colors yet"),
+        this.node("span", "subtle", msg("filter-colors-empty")),
       );
     for (const color of colors) {
       const button = this.node(
@@ -732,7 +740,7 @@ const ZoTracerActivityLog = {
       );
       if (/^#[0-9a-f]{3,8}$/i.test(color)) button.style.backgroundColor = color;
       button.title = color;
-      button.setAttribute("aria-label", "Filter annotation color " + color);
+      button.setAttribute("aria-label", msg("filter-color-aria", { color }));
       button.setAttribute("aria-pressed", String(this.colors.has(color)));
       button.addEventListener("click", () => {
         if (this.colors.has(color)) this.colors.delete(color);
@@ -757,7 +765,7 @@ const ZoTracerActivityLog = {
     for (const tag of [...this.tags].sort()) {
       const button = this.node("button", "filter-chip selected", tag + " ×");
       button.title = tag;
-      button.setAttribute("aria-label", "Remove tag " + tag);
+      button.setAttribute("aria-label", msg("filter-remove-tag", { tag }));
       button.addEventListener("click", () => toggle(tag));
       selected.append(button);
     }
@@ -786,20 +794,23 @@ const ZoTracerActivityLog = {
           "span",
           "subtle",
           this.byId("tag-search").value.trim()
-            ? "No matching tags"
+            ? msg("filter-tags-none-match")
             : this.tags.size
-              ? "All tags selected"
-              : "No recorded tags yet",
+              ? msg("filter-tags-all-selected")
+              : msg("filter-tags-empty"),
         ),
       );
     const more = this.byId("tag-show-more");
     more.hidden = choices.length <= limit;
-    more.textContent = this.tagsExpanded ? "Show fewer" : "Show more";
+    more.textContent = msg(
+      this.tagsExpanded ? "filter-show-fewer" : "filter-show-more",
+    );
     more.setAttribute("aria-expanded", String(!!this.tagsExpanded));
     this.text(
       "tag-result-count",
-      choices.length +
-        (choices.length === 1 ? " available tag" : " available tags"),
+      msg(countId("filter-available-tags", choices.length), {
+        count: choices.length,
+      }),
     );
   },
   renderOverview() {
@@ -830,7 +841,7 @@ const ZoTracerActivityLog = {
     this.text("total-articles", this.number(stats.articles));
     this.text(
       "all-active-days",
-      this.number(all.activeDays) + " all-time active days",
+      msg("overview-all-active-days", { count: this.number(all.activeDays) }),
     );
     const first = this.scopedRows().reduce(
       (best, r) =>
@@ -843,26 +854,21 @@ const ZoTracerActivityLog = {
       "first-activity",
       first
         ? this.date(first, { year: "numeric", month: "short", day: "numeric" })
-        : "Not yet",
+        : msg("overview-not-yet"),
     );
-    const periodNames = {
-      today: "Selected day",
-      week: "Selected week",
-      month: "Selected month",
-      all: "All recorded time",
-      custom: "Custom period",
-    };
-    this.text("period-caption", periodNames[this.period]);
+    this.text("period-caption", msg("period-caption-" + this.period));
     this.text(
       "range-caption",
       this.period === "all"
         ? first
-          ? this.date(first, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            }) + " — today"
-          : "No recorded activity yet"
+          ? msg("range-caption-today", {
+              date: this.date(first, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              }),
+            })
+          : msg("range-caption-empty")
         : this.date(this.range.start) +
             " — " +
             this.date(this.range.end, {
@@ -877,25 +883,22 @@ const ZoTracerActivityLog = {
       .rankArticles(rows)
       .slice(0, 3)
       .forEach((r, index) => {
-        const button = this.node("button", "top-article");
-        button.title = r.title;
+        const label = r.untitled ? msg("article-untitled") : r.title,
+          button = this.node("button", "top-article");
+        button.title = label;
         button.append(
           this.node("span", "rank-number", index + 1),
-          this.node("span", "top-title", r.title),
+          this.node("span", "top-title", label),
           this.node("span", "top-count", this.number(r.count)),
         );
         button.addEventListener("click", () =>
-          this.focusArticles([r.id], r.title),
+          this.focusArticles([r.id], label),
         );
         top.appendChild(button);
       });
     if (!top.childElementCount)
       top.appendChild(
-        this.node(
-          "div",
-          "empty-inline",
-          "Your next article starts a new trail.",
-        ),
+        this.node("div", "empty-inline", msg("overview-top-articles-empty")),
       );
     const meter = this.byId("category-meter"),
       cards = this.byId("category-cards");
@@ -905,20 +908,23 @@ const ZoTracerActivityLog = {
       const segment = this.node("span");
       segment.style.width = c.percent + "%";
       segment.style.backgroundColor = c.color;
-      segment.title = c.name + ": " + c.count;
+      segment.title = msg("category-" + c.id) + ": " + c.count;
       meter.appendChild(segment);
       const card = this.node("button", "category-card");
       const label = this.node("span", "category-label"),
         dot = this.node("i", "category-dot");
       dot.style.backgroundColor = c.color;
-      label.append(dot, globalThis.document.createTextNode(c.name));
+      label.append(
+        dot,
+        globalThis.document.createTextNode(msg("category-" + c.id)),
+      );
       card.append(
         label,
         this.node("strong", "category-value", this.number(c.count)),
         this.node(
           "span",
           "category-share",
-          c.percent.toFixed(1) + "% of activities",
+          msg("category-share", { percent: c.percent.toFixed(1) }),
         ),
       );
       card.addEventListener("click", () => {
@@ -961,7 +967,7 @@ const ZoTracerActivityLog = {
         const label = this.node(
           "span",
           "heatmap-month",
-          date.toLocaleDateString("en-US", { month: "short" }),
+          date.toLocaleDateString(appLocale(), { month: "short" }),
         );
         label.style.gridColumn = week;
         grid.appendChild(label);
@@ -975,11 +981,15 @@ const ZoTracerActivityLog = {
         : "0";
       button.style.gridColumn = week;
       button.style.gridRow = day;
-      button.title =
-        this.date(date, { month: "long", day: "numeric", year: "numeric" }) +
-        " · " +
-        count +
-        " activities";
+      button.dataset.day = key;
+      button.title = msg("heatmap-cell-title", {
+        date: this.date(date, {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        }),
+        count,
+      });
       button.setAttribute("aria-label", button.title);
       button.addEventListener("click", () => this.focusDay(key));
       grid.appendChild(button);
@@ -1022,11 +1032,7 @@ const ZoTracerActivityLog = {
     }
     if (!parent.childElementCount) {
       const row = this.node("tr"),
-        cell = this.node(
-          "td",
-          "empty-state",
-          "No activity in this period. Try another range.",
-        );
+        cell = this.node("td", "empty-state", msg("daily-empty"));
       cell.colSpan = 5;
       row.appendChild(cell);
       parent.appendChild(row);
@@ -1047,8 +1053,8 @@ const ZoTracerActivityLog = {
     this.text(
       "breakdown-caption",
       kind === "daily"
-        ? "Select a date to revisit its activity."
-        : "Collection totals may overlap. Membership is read from Zotero when this dashboard refreshes.",
+        ? msg("breakdown-caption-daily")
+        : msg("breakdown-caption-collections"),
     );
     if (kind === "collections") this.renderCollections();
   },
@@ -1074,7 +1080,7 @@ const ZoTracerActivityLog = {
       this.showAllCollections = false;
       this.renderCollections();
     };
-    const home = this.node("button", "text-button", "All collections");
+    const home = this.node("button", "text-button", msg("collections-all"));
     home.addEventListener("click", () => navigate(null));
     home.disabled = !parent;
     crumbs.append(home);
@@ -1091,9 +1097,24 @@ const ZoTracerActivityLog = {
     for (const group of this.showAllCollections ? groups : groups.slice(0, 8)) {
       const row = this.node("div", "collection-row"),
         button = this.node("button", "collection-activity"),
-        heading = this.node("span", "collection-row-heading");
+        heading = this.node("span", "collection-row-heading"),
+        special = {
+          unfiled: "collection-name-unfiled",
+          other: "collection-name-other",
+          unavailable: "collection-name-unavailable",
+        }[group.id],
+        name = special
+          ? msg(special)
+          : group.id.startsWith("direct:")
+            ? msg("collection-name-direct")
+            : group.name,
+        path = group.id.startsWith("direct:")
+          ? (index.get(parent)?.path || "") +
+            " / " +
+            msg("collection-path-direct")
+          : group.path;
       heading.append(
-        this.node("span", "collection-name", group.name),
+        this.node("span", "collection-name", name),
         this.node("strong", "", this.number(group.total)),
       );
       const track = this.node("span", "collection-bar-track"),
@@ -1109,14 +1130,18 @@ const ZoTracerActivityLog = {
       button.append(heading, track);
       button.setAttribute(
         "aria-label",
-        `${group.path}: ${group.total} activities in ${group.articles} ${group.articles === 1 ? "article" : "articles"}. View activities`,
+        msg("collections-row-aria", {
+          path,
+          activities: countActivities(group.total),
+          articles: countArticles(group.articles),
+        }),
       );
       this.collectionHint?.(button, group);
       button.addEventListener("click", () => {
         this.evidenceIDs = null;
         this.focusedArticles = null;
-        this.collectionFocus = { id: group.id, parent, label: group.path };
-        this.text("focus-label", "Collection: " + group.path);
+        this.collectionFocus = { id: group.id, parent, label: path };
+        this.text("focus-label", msg("focus-collection", { label: path }));
         this.page = 0;
         this.render();
         this.switchView("activity");
@@ -1127,27 +1152,21 @@ const ZoTracerActivityLog = {
         drill.append(this.icon("chevron"));
         drill.setAttribute(
           "aria-label",
-          "Explore subcollections of " + group.path,
+          msg("collections-drill-aria", { path }),
         );
-        drill.title = "Explore subcollections";
+        drill.title = msg("collections-drill-title");
         drill.addEventListener("click", () => navigate(group.id));
         row.append(drill);
       }
       chart.append(row);
     }
     if (!groups.length)
-      chart.append(
-        this.node(
-          "div",
-          "empty-inline",
-          "No collection activity in this period. Try another range or filter.",
-        ),
-      );
+      chart.append(this.node("div", "empty-inline", msg("collections-empty")));
     const toggle = this.byId("collection-show-all");
     toggle.hidden = groups.length <= 8;
     toggle.textContent = this.showAllCollections
-      ? "Show top 8"
-      : "Show all " + groups.length;
+      ? msg("collections-show-top")
+      : msg("collections-show-all", { count: groups.length });
   },
   focusDay(day) {
     this.periodAnchor = this.model.dateOf(day);
@@ -1166,7 +1185,7 @@ const ZoTracerActivityLog = {
     this.collectionFocus = null;
     this.evidenceIDs = null;
     this.focusedArticles = new Set(keys);
-    this.text("focus-label", "Exploring " + label);
+    this.text("focus-label", msg("focus-exploring", { label }));
     this.page = 0;
     this.render();
     this.switchView("activity");
@@ -1193,10 +1212,10 @@ const ZoTracerActivityLog = {
     );
     this.text(
       "activity-summary",
-      this.number(ordered.length) +
-        " activities · " +
-        this.number(this.model.rankArticles(ordered).length) +
-        " articles",
+      msg("activity-summary", {
+        activities: countActivities(ordered.length),
+        articles: countArticles(this.model.rankArticles(ordered).length),
+      }),
     );
     for (const row of selected) {
       const category = this.model.category(row),
@@ -1219,7 +1238,8 @@ const ZoTracerActivityLog = {
         title = this.node(
           "button",
           "article-link",
-          row.articleTitle || "Standalone " + (row.itemType || "activity"),
+          row.articleTitle ||
+            msg("article-standalone", { type: row.itemType || "activity" }),
         );
       title.disabled = !row.articleId;
       title.addEventListener("click", () => this.openArticle(row));
@@ -1240,7 +1260,7 @@ const ZoTracerActivityLog = {
         "activity-time",
         this.date(row.timestamp) +
           " · " +
-          this.model.dateOf(row.timestamp).toLocaleTimeString("en-US", {
+          this.model.dateOf(row.timestamp).toLocaleTimeString(appLocale(), {
             hour: "numeric",
             minute: "2-digit",
           }),
@@ -1251,16 +1271,20 @@ const ZoTracerActivityLog = {
     if (!ordered.length) {
       const empty = this.node("div", "empty-state");
       empty.append(
-        this.node("strong", "", "Nothing here just yet."),
-        this.node("span", "", "Try a different period or clear your filters."),
+        this.node("strong", "", msg("activity-empty-title")),
+        this.node("span", "", msg("activity-empty-hint")),
       );
       parent.appendChild(empty);
     }
     this.text(
       "activity-page-label",
       ordered.length
-        ? `${this.page * this.pageSize + 1}–${Math.min((this.page + 1) * this.pageSize, ordered.length)} of ${this.number(ordered.length)}`
-        : "0 activities",
+        ? msg("activity-page-range", {
+            from: this.page * this.pageSize + 1,
+            to: Math.min((this.page + 1) * this.pageSize, ordered.length),
+            total: this.number(ordered.length),
+          })
+        : msg("activity-page-empty"),
     );
     this.byId("previous-page").disabled = this.page === 0;
     this.byId("next-page").disabled = this.page >= pages - 1;
@@ -1282,22 +1306,8 @@ const ZoTracerActivityLog = {
       el.classList.toggle("selected", el.dataset.ranking === kind);
       el.setAttribute("aria-pressed", String(el.dataset.ranking === kind));
     });
-    this.text(
-      "ranking-title",
-      kind === "articles"
-        ? "Article"
-        : kind === "authors"
-          ? "Author"
-          : "Journal",
-    );
-    this.text(
-      "ranking-caption",
-      kind === "articles"
-        ? "Articles with the most recorded interactions in this period."
-        : kind === "authors"
-          ? "Activity associated with articles by each author. Coauthors may share the same activity evidence."
-          : "Activity associated with articles published in each journal. Based on tracked articles only.",
-    );
+    this.text("ranking-title", msg("ranking-title-" + kind));
+    this.text("ranking-caption", msg("ranking-caption-" + kind));
     for (const rank of this.model
       .sortRows(
         ranks.map((r, index) => ({
@@ -1322,10 +1332,11 @@ const ZoTracerActivityLog = {
       );
       const identity = this.node("td"),
         wrapper = this.node("div", "rank-name"),
+        label = rank.untitled ? msg("article-untitled") : rank.title,
         avatar = this.node(
           "span",
           "rank-avatar",
-          rank.title
+          label
             .split(/\s+/)
             .slice(0, 2)
             .map((w) => w[0])
@@ -1333,11 +1344,11 @@ const ZoTracerActivityLog = {
             .toUpperCase(),
         ),
         info = this.node("div"),
-        title = this.node("button", "article-link rank-title", rank.title);
+        title = this.node("button", "article-link rank-title", label);
       title.addEventListener("click", () =>
         this.focusArticles(
           kind === "articles" ? [rank.id] : rank.articleIDs,
-          rank.title,
+          label,
         ),
       );
       info.append(
@@ -1346,10 +1357,10 @@ const ZoTracerActivityLog = {
           "div",
           "rank-meta",
           kind === "articles"
-            ? "Last activity " + this.date(rank.lastSeen)
-            : rank.articles +
-                " tracked " +
-                (rank.articles === 1 ? "article" : "articles"),
+            ? msg("ranking-last-activity", { date: this.date(rank.lastSeen) })
+            : msg(countId("ranking-tracked", rank.articles), {
+                count: rank.articles,
+              }),
         ),
       );
       wrapper.append(avatar, info);
@@ -1371,11 +1382,7 @@ const ZoTracerActivityLog = {
     }
     if (!ranks.length) {
       const tr = this.node("tr"),
-        td = this.node(
-          "td",
-          "empty-state",
-          "No " + kind + " to rank in this period.",
-        );
+        td = this.node("td", "empty-state", msg("ranking-empty-" + kind));
       td.colSpan = 8;
       tr.appendChild(td);
       parent.appendChild(tr);
@@ -1401,7 +1408,9 @@ const ZoTracerActivityLog = {
       this.model.tierNames
         .map(
           (name, index) =>
-            `${milestones.filter((m) => m.tier === index + 1).length} ${name}`,
+            `${milestones.filter((m) => m.tier === index + 1).length} ${msg(
+              "milestone-tier-" + name.toLowerCase(),
+            )}`,
         )
         .join(" · "),
     );
@@ -1417,12 +1426,16 @@ const ZoTracerActivityLog = {
       medal.append(core);
       card.append(
         medal,
-        this.node("h3", "", m.title),
-        this.node("div", "milestone-state", m.tierName.toUpperCase()),
+        this.node("h3", "", msg("milestone-" + m.id + "-title")),
+        this.node(
+          "div",
+          "milestone-state",
+          msg("milestone-tier-" + m.tierName.toLowerCase()).toUpperCase(),
+        ),
         this.node(
           "p",
           "milestone-metric",
-          `${this.number(m.metric)} ${m.unit}`,
+          `${this.number(m.metric)} ${msg("milestone-" + m.id + "-unit")}`,
         ),
       );
       const track = this.node("div", "progress-track"),
@@ -1435,8 +1448,11 @@ const ZoTracerActivityLog = {
           "p",
           "milestone-next",
           m.nextTier
-            ? `${this.number(m.remaining)} more to ${m.nextTier}`
-            : "Highest tier reached",
+            ? msg("milestone-more-to", {
+                count: this.number(m.remaining),
+                tier: msg("milestone-tier-" + m.nextTier.toLowerCase()),
+              })
+            : msg("milestone-highest-tier"),
         ),
       );
       parent.append(card);
@@ -1454,13 +1470,13 @@ const ZoTracerActivityLog = {
     const button = this.byId("syncToFlomo");
     button.disabled = true;
     this.notice(
-      "Preparing " + this.number(selected.length) + " activities for Flomo…",
+      msg("flomo-preparing", { count: this.number(selected.length) }),
     );
     try {
       const rows = await this.fullRows(selected);
       let text = "";
       for (const row of rows) {
-        text += "## " + (row.articleTitle || "Research note") + "\n";
+        text += "## " + (row.articleTitle || msg("flomo-note-title")) + "\n";
         if (row.annotationText) text += "> " + row.annotationText + "\n";
         if (row.noteText)
           text += this.model.excerpt(row.noteText, Infinity) + "\n";
@@ -1475,11 +1491,11 @@ const ZoTracerActivityLog = {
       text += "#zotero #research";
       await Zotero.ZoTracer.HttpClient.sendToFlomo(text);
       this.notice(
-        "Sent " + this.number(rows.length) + " activities to Flomo.",
+        msg("flomo-sent", { count: this.number(rows.length) }),
         "success",
       );
     } catch (error) {
-      this.notice("Unable to send to Flomo. " + error.message, "error");
+      this.notice(msg("flomo-failed", { error: error.message }), "error");
     } finally {
       button.disabled = false;
     }
@@ -1491,15 +1507,15 @@ const ZoTracerActivityLog = {
     try {
       const rows = await this.fullRows(this.filtered),
         headers = [
-          "Date",
-          "Activity",
-          "Article",
-          "Library",
-          "Article key",
-          "Annotation",
-          "Comment",
-          "Note",
-        ];
+          "csv-date",
+          "csv-activity",
+          "csv-article",
+          "csv-library",
+          "csv-article-key",
+          "csv-annotation",
+          "csv-comment",
+          "csv-note",
+        ].map((id) => msg(id));
       const cell = (value) => {
         let text = String(value ?? "");
         if (/^[=+@-]/.test(text)) text = "'" + text;
@@ -1523,12 +1539,9 @@ const ZoTracerActivityLog = {
           .map((r) => r.map(cell).join(","))
           .join("\r\n");
       const picker = Zotero.ZoTracer.data?.ztoolkit?.FilePicker;
-      if (!picker)
-        throw new Error(
-          "The file picker is unavailable. Reopen the dashboard after Zotero finishes starting.",
-        );
+      if (!picker) throw new Error(msg("csv-picker-unavailable"));
       const path = await new picker(
-        "Export research activity",
+        msg("csv-picker-title"),
         "save",
         [["CSV", "*.csv"]],
         "zotracer-activity.csv",
@@ -1537,12 +1550,12 @@ const ZoTracerActivityLog = {
       if (path) {
         await Zotero.File.putContentsAsync(path, csv);
         this.notice(
-          "Exported " + this.number(rows.length) + " activities.",
+          msg("csv-exported", { count: this.number(rows.length) }),
           "success",
         );
       }
     } catch (error) {
-      this.notice("Unable to export activity. " + error.message, "error");
+      this.notice(msg("csv-failed", { error: error.message }), "error");
     } finally {
       button.disabled = false;
     }

@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+require("../addon/content/dashboard-l10n.js");
 const api = require("../addon/content/dashboard-subscriptions.js");
 const data = {
   sources: [

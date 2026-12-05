@@ -5,6 +5,26 @@
     doc = globalThis.document,
     win = globalThis.window;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
+  const l10n = globalThis.ZoTracerL10n || null;
+  const tr = (id, args) => (l10n ? l10n.t(id, args) : id);
+  const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
+  const activities = (count) =>
+    tr(countId("count-activities", count), { count: ui.number(count) });
+  const articles = (count) =>
+    tr(countId("count-articles", count), { count: ui.number(count) });
+  const tier = (name) => tr("milestone-tier-" + String(name).toLowerCase());
+  const milestoneTitle = (m) => tr("milestone-" + m.id + "-title");
+  const milestoneDescription = (m) => tr("milestone-" + m.id + "-description");
+  const milestoneUnit = (m) => tr("milestone-" + m.id + "-unit");
+  const nextText = (m) =>
+    m.nextTier
+      ? tr("milestone-more-to", {
+          count: ui.number(m.remaining),
+          tier: tier(m.nextTier),
+        })
+      : tr("milestone-highest-tier");
+  const articleLabel = (rank) =>
+    rank.untitled ? tr("article-untitled") : rank.title;
   const root = doc.documentElement;
   let tooltip,
     pinned = false,
@@ -48,14 +68,18 @@
     tooltip.append(make("strong", "", heading));
     for (const line of lines) tooltip.append(make("div", "tooltip-line", line));
     if (action) {
-      const button = make("button", "tooltip-action", "View activities →");
+      const button = make(
+        "button",
+        "tooltip-action",
+        tr("tooltip-view-activities"),
+      );
       button.addEventListener("click", () => {
         dismissTooltip();
         action();
       });
       tooltip.append(button);
       const close = make("button", "tooltip-close", "×");
-      close.setAttribute("aria-label", "Close tooltip");
+      close.setAttribute("aria-label", tr("tooltip-close"));
       close.addEventListener("click", () => {
         dismissTooltip();
         target.focus();
@@ -92,13 +116,16 @@
   }
   function breakdown(stats) {
     return [
-      ui.number(stats.total) + " activities",
-      ...(stats.articles !== undefined
-        ? [ui.number(stats.articles) + " articles"]
-        : []),
-      ...ui.model.categoryDefinitions.map(
-        (c) =>
-          `${c.name}: ${ui.number(stats[c.id] || 0)} · ${stats.total ? (((stats[c.id] || 0) / stats.total) * 100).toFixed(1) : "0"}%`,
+      activities(stats.total),
+      ...(stats.articles !== undefined ? [articles(stats.articles)] : []),
+      ...ui.model.categoryDefinitions.map((c) =>
+        tr("breakdown-category", {
+          name: tr("category-" + c.id),
+          count: ui.number(stats[c.id] || 0),
+          percent: stats.total
+            ? (((stats[c.id] || 0) / stats.total) * 100).toFixed(1)
+            : "0",
+        }),
       ),
     ];
   }
@@ -121,7 +148,7 @@
     panel.tabIndex = -1;
     const header = make("div", "dialog-heading"),
       close = make("button", "dialog-close", "×");
-    close.setAttribute("aria-label", "Close dialog");
+    close.setAttribute("aria-label", tr("dialog-close"));
     close.addEventListener("click", closeModal);
     header.append(make("h2", "", title), close);
     panel.append(header);
@@ -166,7 +193,7 @@
     const entries = ui.model.trendBuckets(ui.filtered, ui.range, unit),
       max = Math.max(1, ...entries.map((r) => r.total));
     if (!entries.length) {
-      parent.append(make("div", "empty-inline", "No activity in this period"));
+      parent.append(make("div", "empty-inline", tr("trend-empty")));
       return entries;
     }
     for (const bucket of entries) {
@@ -174,7 +201,11 @@
       bar.style.height = Math.max(2, (bucket.total / max) * 100) + "%";
       bar.setAttribute(
         "aria-label",
-        `${bucket.start} to ${bucket.end}: ${bucket.total} activities`,
+        tr("trend-bar-aria", {
+          start: bucket.start,
+          end: bucket.end,
+          count: bucket.total,
+        }),
       );
       for (const c of ui.model.categoryDefinitions) {
         const segment = make("span");
@@ -199,7 +230,7 @@
     return entries;
   }
   function expandTrend() {
-    const panel = dialog("Activity trend"),
+    const panel = dialog(tr("trend-dialog-title")),
       controls = make("div", "segmented"),
       chart = make("div", "trend-chart expanded-trend"),
       axis = make("div", "trend-footer");
@@ -216,7 +247,7 @@
       );
     }
     for (const unit of ["day", "week", "month"]) {
-      const button = make("button", "", unit[0].toUpperCase() + unit.slice(1));
+      const button = make("button", "", tr("trend-unit-" + unit));
       button.dataset.unit = unit;
       button.addEventListener("click", () => {
         dismissTooltip();
@@ -229,26 +260,19 @@
       controls,
       chart,
       axis,
-      make(
-        "p",
-        "subtle",
-        "Click a bar to inspect its activity. Empty periods are included.",
-      ),
+      make("p", "subtle", tr("trend-dialog-note")),
     );
     render("day");
   }
   function milestoneDetail(m) {
     const { evidence, reached } = ui.model.milestoneEvidence(ui.activities, m),
-      panel = dialog(m.title),
+      panel = dialog(milestoneTitle(m)),
       stage = make("div", "coin-stage"),
       coin = make("div", "badge-coin" + (m.unlocked ? "" : " locked"));
     coin.dataset.tier = String(m.tier);
     coin.tabIndex = 0;
     coin.setAttribute("role", "button");
-    coin.setAttribute(
-      "aria-label",
-      "Rotate badge. Use left and right arrow keys.",
-    );
+    coin.setAttribute("aria-label", tr("milestone-rotate"));
     const front = make("span", "coin-face coin-front"),
       medal = make("span", "medallion"),
       core = make("span", "medallion-core");
@@ -257,12 +281,14 @@
     front.append(medal);
     const back = make("span", "coin-face coin-back");
     back.append(
-      make("strong", "", m.title + " · " + m.tierName),
-      make("span", "", m.description),
+      make("strong", "", milestoneTitle(m) + " · " + tier(m.tierName)),
+      make("span", "", milestoneDescription(m)),
       make(
         "small",
         "",
-        reached ? "Recorded milestone: " + ui.date(reached) : "In progress",
+        reached
+          ? tr("milestone-recorded", { date: ui.date(reached) })
+          : tr("milestone-in-progress"),
       ),
     );
     coin.append(front, back);
@@ -342,16 +368,12 @@
     paint();
     panel.append(
       stage,
-      make(
-        "p",
-        "coin-instruction",
-        "Drag to rotate · click to flip · ← → to turn",
-      ),
-      make("p", "milestone-detail-description", m.description),
+      make("p", "coin-instruction", tr("milestone-instruction")),
+      make("p", "milestone-detail-description", milestoneDescription(m)),
       make(
         "strong",
         "milestone-detail-progress",
-        `${ui.number(m.metric)} ${m.unit}`,
+        `${ui.number(m.metric)} ${milestoneUnit(m)}`,
       ),
     );
     const progress = make("progress");
@@ -359,25 +381,18 @@
     progress.value = m.progress;
     progress.setAttribute(
       "aria-label",
-      m.nextTier ? "Progress to " + m.nextTier : "Highest tier reached",
+      m.nextTier
+        ? tr("milestone-progress-to", { tier: tier(m.nextTier) })
+        : tr("milestone-highest-tier"),
     );
-    panel.append(
-      progress,
-      make(
-        "p",
-        "milestone-next",
-        m.nextTier
-          ? `${ui.number(m.remaining)} more to ${m.nextTier}`
-          : "Highest tier reached",
-      ),
-    );
+    panel.append(progress, make("p", "milestone-next", nextText(m)));
     const levels = make("ol", "milestone-levels");
     for (const level of m.levels) {
       const row = make("li", level.reachedAt ? "reached" : "");
       row.dataset.tier = String(m.levels.indexOf(level) + 1);
       row.append(
-        make("strong", "", level.name),
-        make("span", "", `${ui.number(level.threshold)} ${m.unit}`),
+        make("strong", "", tier(level.name)),
+        make("span", "", `${ui.number(level.threshold)} ${milestoneUnit(m)}`),
         make(
           "small",
           "",
@@ -387,23 +402,16 @@
                 month: "short",
                 day: "numeric",
               })
-            : "Not reached",
+            : tr("milestone-not-reached"),
         ),
       );
       levels.append(row);
     }
-    panel.append(
-      levels,
-      make(
-        "p",
-        "subtle",
-        "Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.",
-      ),
-    );
+    panel.append(levels, make("p", "subtle", tr("milestone-detail-note")));
     const action = make(
       "button",
       "tooltip-action",
-      "View related activities →",
+      tr("milestone-view-related"),
     );
     action.disabled = !evidence.length;
     action.addEventListener("click", () => {
@@ -417,7 +425,10 @@
       ui.renderScopeControls();
       ui.byId("filter-type").value = "all";
       ui.evidenceIDs = new Set(evidence.map((row) => row.id));
-      ui.text("focus-label", "Milestone: " + m.title);
+      ui.text(
+        "focus-label",
+        tr("focus-milestone", { label: milestoneTitle(m) }),
+      );
       ui.setPeriod("all");
       ui.switchView("activity");
     });
@@ -443,10 +454,14 @@
           ? "dark"
           : "light"
         : theme;
-    ui.byId("theme-toggle")?.setAttribute("title", `Theme: ${theme}`);
+    const themeName = tr("theme-" + theme);
+    ui.byId("theme-toggle")?.setAttribute(
+      "title",
+      tr("theme-title", { theme: themeName }),
+    );
     ui.byId("theme-toggle")?.setAttribute(
       "aria-label",
-      `Theme: ${theme}. Choose theme`,
+      tr("theme-aria", { theme: themeName }),
     );
   }
   applyTheme();
@@ -466,12 +481,12 @@
     const trigger = ui.byId("theme-toggle");
     menu = make("div", "theme-menu");
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "Theme");
+    menu.setAttribute("aria-label", tr("theme-menu-label"));
     for (const choice of ["light", "dark", "system"]) {
       const button = make(
         "button",
         "",
-        `${theme === choice ? "✓" : "　"} ${choice[0].toUpperCase() + choice.slice(1)}`,
+        `${theme === choice ? "✓" : "　"} ${tr("theme-" + choice)}`,
       );
       button.setAttribute("role", "menuitemradio");
       button.setAttribute("aria-checked", String(theme === choice));
@@ -517,14 +532,18 @@
     [...table.querySelectorAll("thead th")].forEach((th, i) => {
       const key = keys[i];
       if (!key) return;
+      // Fluent may still be applying, so read the label from the message id.
+      const label = th.dataset.l10nId
+        ? tr(th.dataset.l10nId.replace(/^zotracer-/, ""))
+        : th.textContent;
       let button = th.querySelector("button");
       if (!button) {
-        button = make("button", "sort-heading", th.textContent);
+        button = make("button", "sort-heading", label);
         if (th.id) {
-          const label = make("span", "", th.textContent);
-          label.id = th.id;
+          const span = make("span", "", label);
+          span.id = th.id;
           th.removeAttribute("id");
-          button.replaceChildren(label);
+          button.replaceChildren(span);
         }
         th.replaceChildren(button);
         button.addEventListener("click", () => {
@@ -545,7 +564,7 @@
           };
           render();
         });
-      }
+      } else if (th.dataset.l10nId) button.textContent = label;
       const selected =
         (ui[stateName]?.key ||
           (stateName === "dailySort" ? "date" : "count")) === key;
@@ -609,7 +628,11 @@
   ui.collectionHint = function (target, group) {
     hint(target, group.path, [
       ...breakdown(group),
-      `${ui.filtered.length ? ((group.total / ui.filtered.length) * 100).toFixed(1) : 0}% of filtered activity`,
+      tr("share-of-filtered", {
+        percent: ui.filtered.length
+          ? ((group.total / ui.filtered.length) * 100).toFixed(1)
+          : 0,
+      }),
     ]);
   };
   const overview = ui.renderOverview;
@@ -618,15 +641,19 @@
     const ranked = this.model.rankArticles(this.filtered);
     [...this.byId("top-articles").querySelectorAll(".top-article")].forEach(
       (button, index) => {
-        const rank = ranked[index];
-        hint(button, rank.title, [
-          `${rank.count} activities`,
-          "Last activity " + this.date(rank.lastSeen),
+        const rank = ranked[index],
+          label = articleLabel(rank);
+        hint(button, label, [
+          activities(rank.count),
+          tr("ranking-last-activity", { date: this.date(rank.lastSeen) }),
         ]);
         const wrapper = make("div", "top-article-row"),
           open = make("button", "open-article", "↗");
-        open.setAttribute("aria-label", "Open " + rank.title + " in Zotero");
-        hint(open, "Open in Zotero", [rank.title]);
+        open.setAttribute(
+          "aria-label",
+          tr("open-article-aria", { title: label }),
+        );
+        hint(open, tr("open-in-zotero"), [label]);
         open.addEventListener("click", () => {
           const row = this.filtered.find(
             (r) => this.model.articleKey(r) === rank.id,
@@ -642,13 +669,18 @@
       const c = stats.categories[index];
       segment.tabIndex = 0;
       segment.setAttribute("role", "button");
+      const name = tr("category-" + c.id);
       segment.setAttribute(
         "aria-label",
-        `${c.name}: ${c.count} activities, ${c.percent.toFixed(1)}%`,
+        tr("category-card-aria", {
+          name,
+          count: c.count,
+          percent: c.percent.toFixed(1),
+        }),
       );
-      hint(segment, c.name, [
-        `${c.count} activities`,
-        `${c.percent.toFixed(1)}% of activities`,
+      hint(segment, name, [
+        activities(c.count),
+        tr("category-share", { percent: c.percent.toFixed(1) }),
       ]);
       const select = () => {
         dismissTooltip();
@@ -674,9 +706,12 @@
     for (const cell of this.byId("activity-grid").querySelectorAll(
       ".heatmap-cell",
     )) {
-      const label = cell.getAttribute("aria-label"),
-        date = new Date(label.split(" · ")[0]),
-        key = this.model.dayKey(date);
+      // The localized aria-label is not machine readable, so the day key is stored.
+      const key =
+        cell.dataset.day ||
+        this.model.dayKey(
+          new Date(cell.getAttribute("aria-label").split(" · ")[0]),
+        );
       hint(cell, key, breakdown(stats.get(key) || { total: 0, articles: 0 }));
     }
   };
@@ -684,7 +719,7 @@
     const unit =
       this.range.end - this.range.start > 62 * 86400000 ? "month" : "day";
     const entries = drawTrend(this.byId("activity-trend"), unit) || [];
-    this.text("trend-caption", `Activities by ${unit} · click to inspect`);
+    this.text("trend-caption", tr("trend-caption-" + unit));
     this.text("trend-start", entries[0]?.start || "—");
     this.text("trend-end", entries.at(-1)?.end || "—");
   };
@@ -725,7 +760,13 @@
       const m = list[index];
       card.setAttribute(
         "aria-label",
-        `${m.title}. ${m.tierName}. ${m.metric} ${m.unit}. ${m.nextTier ? `${m.remaining} more to ${m.nextTier}` : "Highest tier reached"}. View details`,
+        tr("milestone-card-aria", {
+          title: milestoneTitle(m),
+          tier: tier(m.tierName),
+          metric: ui.number(m.metric),
+          unit: milestoneUnit(m),
+          next: nextText(m),
+        }),
       );
       card.addEventListener("click", () => milestoneDetail(m));
     });
