@@ -12,10 +12,23 @@ type EntryOptions = {
   Row: new (...args: any[]) => any;
   open: () => void;
   styleURL: string;
+  /** Localized row name; English is only a fallback for callers without l10n. */
+  label?: string;
+  /** Localized tooltip for the action button. */
+  tooltip?: string;
 };
 
 export function installReadingHistoryEntry(options: EntryOptions): () => void {
-  const { view, document: doc, container, userLibraryID, Row, open } = options;
+  const {
+    view,
+    document: doc,
+    container,
+    userLibraryID,
+    Row,
+    open,
+    label = "Reading History",
+    tooltip = "Open ZoTracer reading history",
+  } = options;
   const required = [
     "_expandRow",
     "_addSortedRow",
@@ -59,7 +72,7 @@ export function installReadingHistoryEntry(options: EntryOptions): () => void {
       entry = new Row(
         view,
         "zotracer-history",
-        { libraryID: userLibraryID, name: "Reading History" },
+        { libraryID: userLibraryID, name: label },
         rows[recent].level,
         false,
       );
@@ -149,9 +162,9 @@ export function installReadingHistoryEntry(options: EntryOptions): () => void {
         button.style.cssText = cell.style.cssText;
         button.setAttribute("type", "button");
         button.draggable = false;
-        button.setAttribute("aria-label", "Reading History");
+        button.setAttribute("aria-label", label);
         button.setAttribute("aria-haspopup", "dialog");
-        button.title = "Open ZoTracer reading history";
+        button.title = tooltip;
         while (cell.firstChild) button.append(cell.firstChild);
         node.replaceChildren(button);
         node.setAttribute(MARKER, "true");

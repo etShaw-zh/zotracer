@@ -22,3 +22,7 @@ activitylog-column-time = 时间
 activitylog-column-action = 操作
 activitylog-column-item = 条目
 activitylog-column-source = 来源
+
+# Collection Tree Entry
+reading-history-label = 阅读历史
+reading-history-tooltip = 打开 ZoTracer 阅读历史

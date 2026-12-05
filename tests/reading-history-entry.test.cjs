@@ -128,7 +128,7 @@ function setup() {
   ];
   view._refreshRowMap();
   const api = loadTS("src/modules/readingHistoryEntry.ts");
-  const install = () =>
+  const install = (overrides = {}) =>
     api.installReadingHistoryEntry({
       view,
       document: doc,
@@ -137,6 +137,7 @@ function setup() {
       Row,
       open() {},
       styleURL: "chrome://test/readingHistory.css",
+      ...overrides,
     });
   return { view, api, install, doc };
 }
@@ -269,6 +270,54 @@ test("native sorting scans past the action row for both collections and saved se
     view._rows.map((r) => r.id),
     ["L1", "Y1", api.READING_HISTORY_ID, "C7", "C8", "S9", "S10"],
   );
+  cleanup();
+});
+test("injected label and tooltip reach the row name and the action button", () => {
+  const { view, doc, install } = setup();
+  const button = {
+    className: "",
+    style: {},
+    attrs: {},
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+    },
+    append() {},
+  };
+  const createElementNS = doc.createElementNS;
+  doc.createElementNS = (ns, tag) =>
+    tag === "button" ? button : createElementNS(ns, tag);
+  const cell = {
+    className: "cell label primary",
+    style: { cssText: "" },
+    firstChild: null,
+  };
+  const node = {
+    removeAttribute() {},
+    setAttribute() {},
+    replaceChildren() {},
+    classList: { add() {}, remove() {} },
+    querySelector: (selector) => (selector === ".cell" ? cell : null),
+  };
+  view.renderItem = () => node;
+  const cleanup = install({
+    label: "阅读历史",
+    tooltip: "打开 ZoTracer 阅读历史",
+  });
+  const index = view._rows.findIndex(
+    (r) => r.id === "zotracer-reading-history",
+  );
+  assert.ok(index >= 0);
+  assert.equal(view._rows[index].ref.name, "阅读历史");
+  assert.equal(view.renderItem(index), node);
+  assert.equal(button.attrs["aria-label"], "阅读历史");
+  assert.equal(button.title, "打开 ZoTracer 阅读历史");
+  cleanup();
+});
+test("callers without localization still get the English defaults", () => {
+  const { view, install } = setup();
+  const cleanup = install();
+  const entry = view._rows.find((r) => r.id === "zotracer-reading-history");
+  assert.equal(entry.ref.name, "Reading History");
   cleanup();
 });
 test("a window that has already destroyed its native tree can still remove entry hooks safely", () => {

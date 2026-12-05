@@ -1,5 +1,20 @@
 import { config } from "../../package.json";
+import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
+
+/**
+ * Resolve a Fluent message, falling back to English when the catalog is not
+ * loaded yet or the message is missing. getString returns the prefixed id in
+ * both cases, which must never reach the collection tree.
+ */
+function localizedString(id: string, fallback: string): string {
+  try {
+    const value = getString(id);
+    return value && !value.startsWith(`${config.addonRef}-`) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 type WindowBinding = {
   cancelled: boolean;
@@ -61,6 +76,11 @@ export class UIManager {
             container,
             userLibraryID: Zotero.Libraries.userLibraryID,
             Row: (Zotero as any).CollectionTreeRow,
+            label: localizedString("reading-history-label", "Reading History"),
+            tooltip: localizedString(
+              "reading-history-tooltip",
+              "Open ZoTracer reading history",
+            ),
             open: () => {
               void this.openActivityLogWindow(win);
             },

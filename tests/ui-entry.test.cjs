@@ -1,7 +1,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
-function setup() {
+const CATALOG = {
+  "reading-history-label": "阅读历史",
+  "reading-history-tooltip": "打开 ZoTracer 阅读历史",
+};
+function setup(getString = (id) => `zotracer-${id}`) {
   const bindings = [],
     events = [];
   const api = {
@@ -13,6 +17,7 @@ function setup() {
     Zotero: api,
     __imports: {
       "../../package.json": { config: { addonRef: "zotracer" } },
+      "../utils/locale": { getString },
       "./readingHistoryEntry": {
         installReadingHistoryEntry: (options) => {
           bindings.push(options);
@@ -76,6 +81,30 @@ test("unload cancels a registration waiting for native collection-tree readiness
   await e.manager.unregisterUI(win);
   await pending;
   assert.equal(e.bindings.length, 0);
+});
+test("the entry is installed with the localized collection-tree strings", async () => {
+  const e = setup((id) => CATALOG[id] ?? `zotracer-${id}`);
+  const win = e.main();
+  await e.manager.registerReadingHistory(win);
+  assert.equal(e.bindings.length, 1);
+  assert.equal(e.bindings[0].label, "阅读历史");
+  assert.equal(e.bindings[0].tooltip, "打开 ZoTracer 阅读历史");
+  await e.manager.unregisterUI(win);
+});
+test("missing or unavailable catalogs fall back to English instead of a raw message id", async () => {
+  for (const getString of [
+    (id) => `zotracer-${id}`,
+    () => {
+      throw new Error("locale not initialized");
+    },
+  ]) {
+    const e = setup(getString);
+    const win = e.main();
+    await e.manager.registerReadingHistory(win);
+    assert.equal(e.bindings[0].label, "Reading History");
+    assert.equal(e.bindings[0].tooltip, "Open ZoTracer reading history");
+    await e.manager.unregisterUI(win);
+  }
 });
 test("repeated entry activation focuses a single dashboard and a closed dashboard can reopen", async () => {
   const e = setup(),

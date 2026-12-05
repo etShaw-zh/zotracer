@@ -22,3 +22,7 @@ activitylog-column-time = Time
 activitylog-column-action = Action
 activitylog-column-item = Item
 activitylog-column-source = Source
+
+# Collection Tree Entry
+reading-history-label = Reading History
+reading-history-tooltip = Open ZoTracer reading history
