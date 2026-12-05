@@ -1,176 +1,262 @@
 import { DatabaseManager } from "./database";
-import { HttpClient } from "../utils/http";
-
-export type ActivityType = "file" | "tab" | "item" | "collection" | "library";
-export type ActivityEvent = string;
-export type ActivityId = string | number;
-
+import { isIgnored } from "./db/repository";
+import type { ActivityData, ItemData } from "./db/types";
+export type ActivityType =
+  | "file"
+  | "tab"
+  | "item"
+  | "item-tag"
+  | "collection-item";
 export interface ActivityLogParams {
-  event: ActivityEvent;
-  ids: Array<ActivityId>;
+  event: string;
   type: ActivityType;
-  [key: string]: any;
+  ids: (string | number)[];
+  timestamp?: number;
+  extraData?: Record<string, any>;
 }
 
 export class ActivityLog {
-  private static async cleanupCurrentItemWhenClose() {
+  private static pending: Promise<void> = Promise.resolve();
+  private static accepting = true;
+  private static synchronization?: Promise<void>;
+  private static activityEpoch = 0;
+  private static tabs = new Map<string, number>();
 
-    Zotero.CURRENT_ARTICLE = null;
-    Zotero.CURRENT_ATTACHMENT = null;
-    Zotero.CURRENT_ANNOTATION = null;
-    Zotero.CURRENT_NOTE = null;
-  }
-
-  private static async cleanupCurrentItemWhenSave() {
-    Zotero.CURRENT_ANNOTATION = null;
-    Zotero.CURRENT_NOTE = null;
-  }
-
-  private static async getZoteroItem(activityId: string): Promise<any> {
-    try {
-      let item = await Zotero.Items.get(activityId);
-      if (!item) {
-        const reader = Zotero.Reader.getByTabID(activityId);
-        if (reader?.itemID) {
-          item = await Zotero.Items.get(reader.itemID);
+  static logActivity(data: ActivityLogParams): Promise<void> {
+    if (!this.accepting || isIgnored(data.event, data.type))
+      return Promise.resolve();
+    this.activityEpoch++;
+    data = {
+      ...data,
+      ids: [...data.ids],
+      timestamp: data.timestamp ?? Date.now(),
+    };
+    const task = this.pending.then(async () => {
+      for (const id of data.ids) {
+        try {
+          await this.process(data, id);
+        } catch (error) {
+          ztoolkit.log("[ZoTracer] Failed to record activity", {
+            event: data.event,
+            type: data.type,
+            id,
+            error,
+          });
         }
       }
-      return item;
-    } catch (error) {
-      ztoolkit.log("[ZoTracer] Error getting Zotero item:", { activityId, error });
-      return null;
-    }
+    });
+    this.pending = task.then(
+      () => {},
+      () => {},
+    );
+    return task;
+  }
+  static async stop() {
+    this.accepting = false;
+    await Promise.all([this.pending, this.synchronization]);
+    this.tabs.clear();
   }
 
-  static async logActivity({ event, ids, type, ...extraData }: ActivityLogParams): Promise<void> {
-    try {
-      const activityId = ids[0]?.toString();
-      if (!activityId) {
-        ztoolkit.log("[ZoTracer] Warning: No activity ID provided", { type, event });
-        return;
+  // Refresh only known identities, not fake user activities or historical content.
+  static synchronize(): Promise<void> {
+    if (!this.accepting) return Promise.resolve();
+    if (this.synchronization) return this.synchronization;
+    const task = (async () => {
+      const started = Date.now();
+      const ids = await DatabaseManager.getInstance().getTrackedItemIDs();
+      let completed = 0;
+      for (const id of ids) {
+        if (!this.accepting) break;
+        const epoch = this.activityEpoch;
+        const step = this.pending.then(async () => {
+          if (!this.accepting || epoch !== this.activityEpoch) return;
+          try {
+            await this.process(
+              { event: "sync", type: "item", ids: [id] },
+              id,
+              false,
+              epoch,
+            );
+            completed++;
+          } catch (error) {
+            ztoolkit.log(
+              "[ZoTracer] Failed to synchronize tracked item",
+              id,
+              error,
+            );
+          }
+        });
+        this.pending = step.then(
+          () => {},
+          () => {},
+        );
+        await step;
+        // Yield between items, so live notifications and UI work can run first.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
-      
-      let activityType = `${event}_${type}`;
-      const item = await this.getZoteroItem(activityId);
-      if (activityType === 'close_file') this.cleanupCurrentItemWhenClose();
-      if (activityId === "zotero-pane") this.cleanupCurrentItemWhenClose();
-      if (activityType === 'select_tab' || activityType === 'open_file' || activityType === 'load_tab') {
-        Zotero.CURRENT_ATTACHMENT = item;
-        Zotero.CURRENT_ARTICLE = await this.getZoteroItem(Zotero.CURRENT_ATTACHMENT._parentID);
-      }
-
-      let itemType = item.itemType;
-      if (itemType) {
-        switch (itemType) {
-          case "annotation": 
-            Zotero.CURRENT_ANNOTATION = item;
-            Zotero.CURRENT_ATTACHMENT = await this.getZoteroItem(Zotero.CURRENT_ANNOTATION._parentID);
-            Zotero.CURRENT_ARTICLE = await this.getZoteroItem(Zotero.CURRENT_ATTACHMENT._parentID);
-            // eslint-disable-next-line no-case-declarations
-            const isAnnotationEvent = type === 'item' && Zotero.CURRENT_ANNOTATION;
-            if (isAnnotationEvent) {
-              switch (event) {
-                case 'add':
-                  activityType = `${Zotero.CURRENT_ANNOTATION._annotationType}_annotation`;
-                  break;
-                case 'modify':
-                  activityType = 'modify_annotation';
-                  break;
-                case 'delete':
-                  activityType = 'delete_annotation';
-                  break;
-              }
-            }
-            break;
-          case "attachment":
-            Zotero.CURRENT_ATTACHMENT = item;
-            Zotero.CURRENT_ARTICLE = await this.getZoteroItem(Zotero.CURRENT_ATTACHMENT._parentID);
-            break;
-          case "journalArticle":
-            Zotero.CURRENT_ARTICLE = item;
-            break;
-          case "note": 
-            Zotero.CURRENT_NOTE = item;
-            Zotero.CURRENT_ARTICLE = await this.getZoteroItem(Zotero.CURRENT_NOTE._parentID);
-            // eslint-disable-next-line no-case-declarations
-            const isNoteEvent = type === 'item' && Zotero.CURRENT_NOTE;
-            if (isNoteEvent) {
-              switch (event) {
-                case 'add':
-                  activityType = 'add_note';
-                  break;
-                case 'modify':
-                  activityType = 'modify_note';
-                  break;
-                case 'trash':
-                  activityType = 'trash_note';
-                  break;
-                case 'delete':
-                  activityType = 'delete_note';
-                  break;
-              }
-            }
-            break;
-          default: 
-            break;
-        }
-      }
-
-      if (!itemType) itemType = type;
-      const activityData = {
-        activityId,
-        activityType,
-        event,
-        type,
-        itemType,
-        libraryId: Zotero.CURRENT_ARTICLE?._libraryID,
-        collectionIds: Zotero.CURRENT_ARTICLE?._collections,
-        articleId: Zotero.CURRENT_ARTICLE?.id,
-        articleKey: Zotero.CURRENT_ARTICLE?.key,
-        articleTitle: Zotero.CURRENT_ARTICLE?._displayTitle,
-        articleAnnotations: Zotero.CURRENT_ARTICLE?.annotations,
-        articleTags: Zotero.CURRENT_ARTICLE?._tags,
-        attachmentId: Zotero.CURRENT_ATTACHMENT?.id,
-        attachmentKey: Zotero.CURRENT_ATTACHMENT?.key,
-        attachmentPath: Zotero.CURRENT_ATTACHMENT?._attachmentPath,
-        annotationId: Zotero.CURRENT_ANNOTATION?.id,
-        annotationKey: Zotero.CURRENT_ANNOTATION?.key,
-        annotationText: Zotero.CURRENT_ANNOTATION?._annotationText,
-        annotationComment: Zotero.CURRENT_ANNOTATION?._annotationComment,
-        annotationTags: Zotero.CURRENT_ANNOTATION?._tags,
-        annotationColor: Zotero.CURRENT_ANNOTATION?._annotationColor,
-        noteId: Zotero.CURRENT_NOTE?.id,
-        noteKey: Zotero.CURRENT_NOTE?.key,
-        noteText: Zotero.CURRENT_NOTE?._noteText,
-        extraData: {
-          articleItem: Zotero.CURRENT_ARTICLE,
-          attachmentItem: Zotero.CURRENT_ATTACHMENT,
-          annotationItem: Zotero.CURRENT_ANNOTATION,
-          noteItem: Zotero.CURRENT_NOTE,
-        }
-      };
-
-      ztoolkit.log("[ZoTracer] Logging zotero item:", Zotero.CURRENT_ARTICLE);
-      ztoolkit.log("[ZoTracer] Logging zotero attachment:", Zotero.CURRENT_ATTACHMENT);
-      ztoolkit.log("[ZoTracer] Logging zotero annotation:", Zotero.CURRENT_ANNOTATION);
-      ztoolkit.log("[ZoTracer] Logging zotero note:", Zotero.CURRENT_NOTE);
-      ztoolkit.log("[ZoTracer] Logging activity:", activityData);
-
-      await DatabaseManager.getInstance().logActivity(
-        activityData
-      );
-      this.cleanupCurrentItemWhenSave();
-
-    } catch (error) {
-      const err = error as Error;
-      ztoolkit.log("[ZoTracer] Error logging activity:", { 
-        error: err,
-        type,
-        event,
-        ids,
-        errorMessage: err.message,
-        stack: err.stack
+      ztoolkit.log("[ZoTracer] Metadata synchronization finished", {
+        completed,
+        total: ids.length,
+        elapsedMS: Date.now() - started,
       });
+    })();
+    this.synchronization = task
+      .catch((error) => {
+        ztoolkit.log("[ZoTracer] Metadata synchronization failed", error);
+      })
+      .finally(() => {
+        this.synchronization = undefined;
+      });
+    return this.synchronization;
+  }
+  private static async getItem(id: number) {
+    const item = await Zotero.Items.getAsync(id);
+    if (item) await item.loadAllData?.();
+    return item;
+  }
+  private static snapshot(item: any, includeText: boolean): ItemData {
+    const field = (name: string): string => item.getField(name) || "";
+    const type = item.itemType;
+    const data: ItemData = {
+      key: item.key,
+      libraryID: item.libraryID,
+      localID: item.id,
+      itemType: type,
+      title: field("title"),
+      tags: item.getTags?.(),
+      collectionIDs: item.getCollections?.(),
+      trashed: !!item.deleted,
+      deleted: false,
+    };
+    if (type === "annotation") {
+      data.color = item.annotationColor;
+      data.annotationType = item.annotationType;
+      if (includeText) {
+        data.body = item.annotationText ?? "";
+        data.comment = item.annotationComment ?? "";
+      }
+    } else if (type === "note" && includeText) data.body = item.getNote();
+    else if (!["attachment", "note", "annotation"].includes(type)) {
+      const name = field("publicationTitle");
+      data.article = {
+        doi: field("DOI"),
+        publicationDate: field("date"),
+        volume: field("volume"),
+        issue: field("issue"),
+        pages: field("pages"),
+        journal: name
+          ? {
+              name,
+              abbreviation: field("journalAbbreviation"),
+              issn: field("ISSN") || undefined,
+            }
+          : null,
+        creators: (item.getCreatorsJSON?.() || item.getCreators?.())?.map(
+          (c: any) => ({
+            firstName: c.firstName,
+            lastName: c.lastName,
+            name: c.name,
+            fieldMode: c.fieldMode,
+            creatorType:
+              c.creatorType ||
+              (c.creatorTypeID !== undefined
+                ? Zotero.CreatorTypes.getName(c.creatorTypeID)
+                : "author"),
+            creatorID: c.creatorID,
+          }),
+        ),
+      };
     }
+    return data;
+  }
+  private static async process(
+    data: ActivityLogParams,
+    id: string | number,
+    record = true,
+    synchronizationEpoch?: number,
+  ) {
+    const manager = DatabaseManager.getInstance();
+    let localID: number | undefined;
+    if (data.type === "tab") {
+      const info = data.extraData?.[id] || {};
+      localID =
+        Zotero.Reader.getByTabID(String(id))?.itemID ||
+        info.itemID ||
+        this.tabs.get(String(id));
+      if (localID) this.tabs.set(String(id), localID);
+    } else if (data.type === "item-tag")
+      localID = Number(String(id).split("-")[0]);
+    else if (data.type === "collection-item")
+      localID = Number(String(id).split("-")[1]);
+    else localID = Number(id);
+    if (!localID || !Number.isFinite(localID)) return;
+    const item = await this.getItem(localID);
+    let subject: ItemData | undefined,
+      article: ItemData | undefined,
+      attachment: ItemData | undefined;
+    if (item) {
+      subject = this.snapshot(
+        item,
+        record &&
+          ["add", "modify"].includes(data.event) &&
+          data.type === "item",
+      );
+      let current = item;
+      const visited = new Set<number>([current.id]);
+      while (current.parentID) {
+        const parent = await this.getItem(current.parentID);
+        if (!parent || visited.has(parent.id)) break;
+        visited.add(parent.id);
+        if (current.id === item.id) subject.parentKey = parent.key;
+        const snapshot = this.snapshot(parent, false);
+        if (snapshot.itemType === "attachment") attachment = snapshot;
+        if (snapshot.article) article = snapshot;
+        current = parent;
+      }
+      if (!item.parentID) subject.parentKey = null;
+      if (subject.article) article = subject;
+      if (attachment && article) attachment.parentKey = article.key;
+      if (subject.itemType === "attachment") attachment = subject;
+    } else {
+      if (!["delete", "trash", "close"].includes(data.event)) return;
+      subject = await manager.findItemByLocalID(localID);
+      if (!subject) return;
+      // Existing database relations supply article ancestry without guessing from global state.
+      const ancestry = await this.cachedParents(subject);
+      article = ancestry.article;
+      attachment = ancestry.attachment;
+    }
+    if (!subject) return;
+    if (data.event === "delete") subject.deleted = true;
+    if (data.event === "trash") subject.trashed = true;
+    const event =
+      data.type === "item-tag" || data.type === "collection-item"
+        ? "modify"
+        : data.event;
+    const activity: ActivityData = {
+      event,
+      sourceType: data.type,
+      sourceID: String(id),
+      subject,
+      article,
+      attachment,
+      record,
+      timestamp: data.timestamp,
+      sourceEvent: data.event,
+    };
+    // A background observation must not consume a newly received user's change.
+    if (
+      !record &&
+      (!this.accepting || synchronizationEpoch !== this.activityEpoch)
+    )
+      return;
+    await manager.logActivity(activity);
+    if (data.type === "tab" && data.event === "close")
+      this.tabs.delete(String(id));
+  }
+  private static async cachedParents(subject: ItemData) {
+    return (
+      (await DatabaseManager.getInstance().getCachedParents?.(subject)) || {}
+    );
   }
 }

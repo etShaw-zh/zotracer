@@ -5,3 +5,6 @@ pnpm-lock.yaml
 yarn.lock
 .DS_Store
 .env
+
+# Local agent planning documents
+docs/superpowers/

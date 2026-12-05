@@ -7,6 +7,19 @@ import { HttpClient } from "./utils/http";
 import { UIManager } from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
 
+let notifierID: string | undefined;
+let storageStopped = false;
+
+async function stopStorage() {
+  storageStopped = true;
+  if (notifierID) {
+    Zotero.Notifier.unregisterObserver(notifierID);
+    notifierID = undefined;
+  }
+  await ActivityLog.stop();
+  await DatabaseManager.getInstance().cleanup();
+}
+
 async function onStartup() {
   await Promise.all([
     Zotero.initializationPromise,
@@ -26,9 +39,9 @@ async function onStartup() {
   const dbManager = DatabaseManager.getInstance();
   // bootstrap.js skips onShutdown on APP_SHUTDOWN, so app quit needs
   // its own listener. Register before opening SQLite to cover quits during init.
-  Zotero.addShutdownListener(() => dbManager.cleanup());
+  Zotero.addShutdownListener(() => stopStorage());
   await dbManager.init();
-  if (Zotero.closing) {
+  if (Zotero.closing || storageStopped) {
     return;
   }
   Zotero.ZoTracer.DatabaseManager = DatabaseManager;
@@ -38,22 +51,23 @@ async function onStartup() {
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
-
-  Zotero.CURRENT_COLLECTION = null;
-  Zotero.CURRENT_ARTICLE = null;
-  Zotero.CURRENT_ATTACHMENT = null;
-  Zotero.CURRENT_ANNOTATION = null;
-  Zotero.CURRENT_NOTE = null;
+  void ActivityLog.synchronize().catch((error) => {
+    ztoolkit.log(
+      "[ZoTracer] Background metadata synchronization failed",
+      error,
+    );
+  });
 }
 
 async function onMainWindowLoad(win: Window): Promise<void> {
+  if (storageStopped) return;
   try {
     // Create ztoolkit for every window
     addon.data.ztoolkit = createZToolkit();
-    
+
     // Set window for UI manager
     UIManager.getInstance().setWindow(win);
-    
+
     // Register UI elements
     UIManager.getInstance().registerToolbarButton();
 
@@ -67,7 +81,9 @@ async function onMainWindowLoad(win: Window): Promise<void> {
 async function initializeWindowResources(win: Window) {
   try {
     // @ts-ignore This is a moz feature
-    win.MozXULElement.insertFTLIfNeeded(`${addon.data.config.addonRef}-mainWindow.ftl`);
+    win.MozXULElement.insertFTLIfNeeded(
+      `${addon.data.config.addonRef}-mainWindow.ftl`,
+    );
   } catch (error) {
     ztoolkit.log("[ZoTracer] Error initializing window resources:", error);
   }
@@ -79,14 +95,14 @@ function onMainWindowUnload(win: Window): Promise<void> {
 
 async function onShutdown(): Promise<void> {
   // Cleanup database
-  await DatabaseManager.getInstance().cleanup();
+  await stopStorage();
 
   // Cleanup UI
   UIManager.getInstance().unregisterUI();
-  
+
   // Unregister all
   ztoolkit.unregisterAll();
-  
+
   // Remove addon object
   addon.data.alive = false;
   delete Zotero[addon.data.config.addonInstance];
@@ -105,25 +121,59 @@ async function onNotify(
   }
 }
 
-type NotifierType = "item" | "file" | "tab" | "collection" | "search" | "share" | "share-items" | "tag" | "group" | "relation" | "feed" | "feedItem";
+type NotifierType =
+  | "item"
+  | "file"
+  | "tab"
+  | "collection"
+  | "search"
+  | "share"
+  | "share-items"
+  | "tag"
+  | "group"
+  | "relation"
+  | "feed"
+  | "feedItem";
 
-type Notify = (event: string, type: string, ids: (string | number)[], extraData: any) => void;
+type Notify = (
+  event: string,
+  type: string,
+  ids: (string | number)[],
+  extraData: any,
+) => void;
 
 function registerActivityNotifier() {
   const callback = {
-    notify(event: string, type: string, ids: (string | number)[], extraData: any) {
+    notify(
+      event: string,
+      type: string,
+      ids: (string | number)[],
+      extraData: any,
+    ) {
       if (!addon?.data.alive) {
-        Zotero.Notifier.unregisterObserver(notifierID);
+        if (notifierID) Zotero.Notifier.unregisterObserver(notifierID);
         return;
       }
       // Only call onNotify for supported activity types
-      if (type === "item" || type === "file" || type === "tab") {
-        onNotify(event, type as ActivityType, ids, extraData);
+      if (
+        type === "item" ||
+        type === "file" ||
+        type === "tab" ||
+        type === "item-tag" ||
+        type === "collection-item"
+      ) {
+        return onNotify(event, type as ActivityType, ids, extraData);
       }
-    }
+    },
   };
 
-  const notifierID = Zotero.Notifier.registerObserver(callback, ["item", "file", "tab"]);
+  notifierID = Zotero.Notifier.registerObserver(callback, [
+    "item",
+    "file",
+    "tab",
+    "item-tag",
+    "collection-item",
+  ]);
 }
 
 function registerPrefs() {
@@ -162,5 +212,5 @@ export default {
   onPrefsEvent,
   onNotify,
   onShortcuts,
-  onDialogEvents
+  onDialogEvents,
 };

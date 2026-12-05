@@ -1,3 +1,7 @@
+import { initializeDatabase } from "./db/migration";
+import { ActivityRepository } from "./db/repository";
+import type { ActivityData, ItemData } from "./db/types";
+
 export class DatabaseManager {
   private static instance: DatabaseManager;
   private db: any;
@@ -20,6 +24,7 @@ export class DatabaseManager {
     // The activity log window also calls init(). Reuse both an in-flight
     // initialization and an initialized connection instead of leaking the old one.
     if (!this.initPromise) {
+      this.stopping = false;
       this.initPromise = this.initialize();
     }
     return this.initPromise;
@@ -28,7 +33,10 @@ export class DatabaseManager {
   private async initialize() {
     try {
       this.db = new Zotero.DBConnection("ZoTracer");
-      await this.createTables();
+      await initializeDatabase(this.db, (progress) => {
+        ztoolkit.log("[ZoTracer] Database initialization", progress);
+      });
+      this.repository = new ActivityRepository(this.db);
       ztoolkit.log("ZoTracer database initialized successfully");
     } catch (error) {
       await this.cleanupConnection();
@@ -38,141 +46,90 @@ export class DatabaseManager {
     }
   }
 
-  private async createTables() {
-    const queries = [
-      `CREATE TABLE IF NOT EXISTS user_activities (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp TEXT NOT NULL,
-        activityId TEXT NOT NULL,
-        activityType TEXT NOT NULL,
-        event TEXT NOT NULL,
-        type TEXT NOT NULL,
-        itemType TEXT NOT NULL,
-        libraryId INTEGER,
-        collectionIds TEXT,
-        articleId INTEGER,
-        articleKey TEXT,
-        articleTitle TEXT,
-        articleAnnotations TEXT,
-        articleTags TEXT,
-        attachmentId INTEGER,
-        attachmentKey TEXT,
-        attachmentPath TEXT,
-        annotationId INTEGER,
-        annotationKey TEXT,
-        annotationText TEXT,
-        annotationComment TEXT,
-        annotationTags TEXT,
-        annotationColor TEXT,
-        noteId INTEGER,
-        noteKey TEXT,
-        noteText TEXT,
-        extraData TEXT
-      )`
-    ];
+  private repository!: ActivityRepository;
+  private work: Promise<void> = Promise.resolve();
+  private stopping = false;
 
-    for (const query of queries) {
-      await this.db.queryAsync(query);
-    }
+  private run<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.stopping)
+      return Promise.reject(new Error("ZoTracer database is shutting down"));
+    const task = this.work.then(async () => {
+      if (!this.initPromise) await this.init();
+      else await this.initPromise;
+      return operation();
+    });
+    this.work = task.then(
+      () => {},
+      () => {},
+    );
+    return task;
   }
 
-  private static formatTimestamp(date: Date): string {
-    return date.toLocaleString("zh-CN", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    }).replace(/\//g, "-").replace(",", "");
+  public logActivity(data: ActivityData) {
+    return this.run(() => this.repository.record(data));
   }
 
-  public async logActivity(activityData: any) {
-    const timestamp = DatabaseManager.formatTimestamp(new Date());
-    const query = `INSERT INTO user_activities (
-      timestamp, activityId, activityType, event, type, itemType,
-      libraryId, collectionIds, articleId, articleKey, articleTitle,
-      articleAnnotations, articleTags, attachmentId, attachmentKey,
-      attachmentPath, annotationId, annotationKey, annotationText,
-      annotationComment, annotationTags, annotationColor, noteId,
-      noteKey, noteText, extraData
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-    
-    const params = [
-      timestamp,
-      activityData.activityId || null,
-      activityData.activityType || null,
-      activityData.event || null,
-      activityData.type || null,
-      activityData.itemType || null,
-      activityData.libraryId || null,
-      activityData.collectionIds ? JSON.stringify(activityData.collectionIds) : null,
-      activityData.articleId || null,
-      activityData.articleKey || null,
-      activityData.articleTitle || null,
-      activityData.articleAnnotations ? JSON.stringify(activityData.articleAnnotations) : null,
-      activityData.articleTags ? JSON.stringify(activityData.articleTags) : null,
-      activityData.attachmentId || null,
-      activityData.attachmentKey || null,
-      activityData.attachmentPath || null,
-      activityData.annotationId || null,
-      activityData.annotationKey || null,
-      activityData.annotationText || null,
-      activityData.annotationComment || null,
-      activityData.annotationTags ? JSON.stringify(activityData.annotationTags) : null,
-      activityData.annotationColor || null,
-      activityData.noteId || null,
-      activityData.noteKey || null,
-      activityData.noteText || null,
-      activityData.extraData ? JSON.stringify(activityData.extraData) : null
-    ];
-
-    try {
-      await this.db.queryAsync(query, params);
-    } catch (error) {
-      ztoolkit.log("[ZoTracer] Error logging activity:", { error, activityData });
-      throw error;
-    }
+  public syncItem(data: ItemData) {
+    return this.run(() =>
+      this.db.executeTransaction(() => this.repository.syncItem(data)),
+    );
   }
 
-  public async getActivities(
-    limit?: number,
-    offset: number = 0
-  ) {
-    let query = `SELECT * FROM user_activities ORDER BY timestamp DESC`;
-    const params: any[] = [];
-    
-    if (limit) {
-      query += ` LIMIT ? OFFSET ?`;
-      params.push(limit, offset);
-    } else if (offset > 0) {
-      query += ` OFFSET ?`;
-      params.push(offset);
-    }
-    
-    return await this.db.queryAsync(query, params);
+  public findItemByLocalID(id: number) {
+    return this.run(() => this.repository.findLocalItem(id));
   }
 
-  public async getActivitiesSimple() {
-    const query = `SELECT * FROM user_activities WHERE articleKey IS NOT NULL ORDER BY timestamp DESC`;
-    return await this.db.queryAsync(query);
+  public getCachedParents(item: ItemData) {
+    return this.run(() => this.repository.getCachedParents(item));
   }
 
-  public async getTags() {
-    const query = `SELECT DISTINCT annotationTags FROM user_activities WHERE annotationTags IS NOT NULL`;
-    return await this.db.queryAsync(query);
+  public getTrackedItemIDs(): Promise<number[]> {
+    return this.run(async () =>
+      (
+        await this.db.queryAsync(
+          "SELECT DISTINCT local_item_id FROM items WHERE local_item_id IS NOT NULL AND deleted_at IS NULL",
+        )
+      ).map((r: any) => r.local_item_id),
+    );
   }
 
-  public async getColors() {
-    const query = `SELECT DISTINCT annotationColor FROM user_activities WHERE annotationColor IS NOT NULL`;
-    return await this.db.queryAsync(query);
+  public getActivities(limit?: number, offset = 0) {
+    return this.run(() => this.repository.getActivities(limit, offset));
+  }
+
+  public getActivitiesSimple() {
+    return this.run(() => this.repository.getActivities(undefined, 0, true));
+  }
+
+  public getTags() {
+    return this.run(
+      async () =>
+        await this.db.queryAsync(
+          "SELECT DISTINCT json_extract(details_json, '$.annotationTags') annotationTags FROM activities WHERE json_type(details_json, '$.annotationTags')='array'",
+        ),
+    );
+  }
+
+  public getColors() {
+    return this.run(
+      async () =>
+        await this.db.queryAsync(
+          "SELECT DISTINCT json_extract(details_json, '$.annotationColor') annotationColor FROM activities WHERE json_type(details_json, '$.annotationColor')='text'",
+        ),
+    );
+  }
+
+  // Explicit maintenance only: SQLite reuses freed pages without shrinking the file.
+  public compactDatabase() {
+    return this.run(() => this.db.queryAsync("VACUUM"));
   }
 
   public async cleanup() {
+    this.stopping = true;
     if (!this.cleanupPromise) {
       this.cleanupPromise = (async () => {
         try {
+          await this.work;
           // A quit can arrive while the initial query is opening SQLite.
           await this.initPromise;
         } catch {

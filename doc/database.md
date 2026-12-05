@@ -1,0 +1,66 @@
+# Activity database
+
+ZoTracer stores its own `ZoTracer.sqlite` in Zotero's data directory. It does not change Zotero's library database.
+
+## Model
+
+- `items`: current identity, parent, title, collection membership and trash/deletion state of articles, attachments, annotations and notes. Known identities use `(library_id, zotero_key)`; local IDs are a lookup cache.
+- `articles`, `authors`, `article_authors`, `journals`, `journal_identifiers`: current bibliographic facts and creator order/role. Names alone do not establish a shared author/journal identity. Valid ISSNs allow journal matching; conflicting identifiers are retained as an unresolved observation without merging journals.
+- `tags`, `item_tags`: current library-scoped labels and their manual/automatic type.
+- `activities`: append-only effective operations, reception time, original notification type/event, historical article association, and small operation details. Current metadata is joined when displaying article titles and bibliography.
+- `contents`: deduplicated text/HTML. `content_id` references the operation's body and `comment_content_id` its comment. Hash matches are verified against the full text. `items.state_json` holds content references and a bounded current-state comparison cache, not a copy of the body.
+- `schema_migrations`: completed schema migrations.
+
+There are no item version or research session tables. Activities may reference an article even after the subject moves or is deleted. Parent/child identities are resolved per notification, without shared CURRENT\_\* globals.
+
+## Recording rules
+
+New download, redraw, refresh and index notifications are not persisted. Creating/loading a background tab is not counted as viewing an article. Selecting, opening, closing and page-change operations remain distinct evidence, not proof of reading duration. The implementation does not guess whether two different notification kinds represent the same user action.
+
+Annotation/note add and modify operations capture text only when relevant. Modification events with no change in observed fields are suppressed. A comment-only edit stores its changed comment, not another copy of the quote; a color-only edit has no new text. Empty strings are preserved as explicit clearing operations. Article metadata changes update current facts and are retained as small hidden activities, rather than inflating the research timeline. Relation add/remove notifications retain their original source event while using change detection.
+
+The existing timeline/statistics/Flomo interface is served through a compatibility projection; returned `annotationText`, `annotationComment` and `noteText` are the content of that operation, not a reconstruction of the entire item. This intentionally avoids attributing old text to unrelated operations. Legacy activity types are preserved in the projection.
+
+The graph covers observed/tracked items. After the toolbar is ready, tracked identities are refreshed from Zotero in the background without creating fictitious reading or creation events. The scan yields between items, gives live notifications priority, and cancels remaining work on shutdown. This is not a full-library indexing pass. Historical labels and library identities missing from old records are not invented. Unresolved legacy identities are isolated by key/local ID and bound to live identities only when the local ID and key agree.
+
+## Migration and recovery
+
+On first initialization with the old `user_activities` table:
+
+1. Await Zotero's SQLite backup API and require a successful result. The backup uses suffix `before-normalized-v1`, normally creating `ZoTracer.sqlite.before-normalized-v1.bak` next to the database. Failure aborts initialization before changing tables.
+2. Create the new schema and migrate in batches of 250 within one transaction. Each batch reuses identical entity observations and content lookups, with bounded caches, rather than rewriting them for every historical event. All legacy activity rows are retained, including background noise; noise is hidden from the default research timeline but remains accessible through `getActivities()`.
+3. Deduplicate operation text and extract whitelisted bibliographic fields when a legacy object's key matches the article. Full serialized objects and unrelated context are not copied. The backup retains the original representation.
+4. Preserve original legacy timestamp strings and mark their epoch time as unknown (`occurred_at IS NULL`). No timezone or millisecond precision is invented. Equal timestamp strings sort by activity ID.
+5. Check activity counts and foreign keys, remove the old table, and record schema completion. A failed transaction leaves the old schema/data intact; restarting can retry.
+
+Keep the backup until the migrated timeline and exports have been checked. To restore an old-format database for an older plugin, quit Zotero fully and restore the backup using that older plugin; do not mix an old main database file with newer WAL/SHM sidecars. Migration consumes temporary disk space and can take time for a large history; it must complete before the plugin begins recording.
+
+Zotero's database connection and in-flight notifier work are drained on app quit and plugin disable. Accepted writes are serialized; the connection is permanently retired after cleanup so late work cannot reopen it.
+
+## Space reclamation
+
+Dropping the old table frees SQLite pages for reuse, but does not necessarily shrink the file. Automatic VACUUM during startup or shutdown is deliberately avoided. After checking migration, explicit maintenance can be run from Zotero's JavaScript console:
+
+```js
+await Zotero.ZoTracer.DatabaseManager.getInstance().compactDatabase();
+```
+
+Compaction runs on the same serialized connection outside a transaction. It may take time and require temporary disk space. Backup files remain separate and are not removed automatically.
+
+## Development verification
+
+Use Node.js 24 or newer (`node:sqlite` is used only by tests, never bundled in the plugin).
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+Tests cover real SQLite schema/queries, migration rollback and backup refusal, operation/content deduplication, unresolved identities, tags/creators, deleted subject ancestry, notification draining and removal of toolkit protocol bridges. Zotero-specific UI behavior still requires manual validation with an actual Zotero installation.
+
+## First-start performance
+
+The first upgrade opens the old database, creates a SQLite backup, migrates all historical events, and validates the result. This one-time migration must finish before new writes begin; subsequent starts check the schema version and skip it. Initialization logs identify checking, backup, migration progress, and readiness with elapsed milliseconds. Background metadata synchronization reports its own duration separately.
+
+For a synthetic 1,000-row history containing repeated snapshots, batching reduced migration SQL calls from 9,034 to 1,064. This measures redundant work, not a promise about wall-clock time on a real Zotero library; backup I/O, text sizes and unique entities still affect the first upgrade.

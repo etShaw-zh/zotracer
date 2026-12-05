@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { loadTS, Connection } = require("./helpers/sqlite.cjs");
 
 function loadModule(path, globals, imports = {}) {
   const context = {
@@ -22,7 +23,7 @@ function loadModule(path, globals, imports = {}) {
   return context.exports;
 }
 
-function setup() {
+function setup(activityOverrides = {}) {
   const events = [];
   const listeners = [];
   const connections = [];
@@ -31,11 +32,11 @@ function setup() {
     finishClose = resolve;
   });
   const Zotero = {
-    DBConnection: class {
+    DBConnection: class extends Connection {
       constructor() {
+        super();
         connections.push(this);
       }
-      async queryAsync() {}
       async closeDatabase(permanent) {
         assert.equal(permanent, true);
         events.push("closing");
@@ -54,7 +55,7 @@ function setup() {
       events.push("unregistered");
     },
   };
-  const { DatabaseManager } = loadModule("src/modules/database.ts", {
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
     Zotero,
     ztoolkit,
   });
@@ -68,6 +69,13 @@ function setup() {
     },
     {
       "./modules/database": { DatabaseManager },
+      "./modules/activitiesLog": {
+        ActivityLog: {
+          stop: async () => {},
+          synchronize: async () => {},
+          ...activityOverrides,
+        },
+      },
       "./utils/locale": { initLocale() {}, getString() {} },
       "./modules/ui": {
         UIManager: { getInstance: () => ({ unregisterUI() {} }) },
@@ -210,7 +218,11 @@ test("quit during startup waits for initialization and closes its connection", a
   const pending = new Promise((resolve) => {
     finishQuery = resolve;
   });
-  env.Zotero.DBConnection.prototype.queryAsync = () => pending;
+  const originalQuery = Connection.prototype.queryAsync;
+  env.Zotero.DBConnection.prototype.queryAsync = async function (...args) {
+    await pending;
+    return originalQuery.apply(this, args);
+  };
   const starting = env.hooks.onStartup();
   await new Promise(setImmediate);
   assert.equal(
@@ -235,8 +247,9 @@ test("quit during startup waits for initialization and closes its connection", a
 test("failed initialization releases its connection and allows a retry", async () => {
   const env = setup();
   let fail = true;
-  env.Zotero.DBConnection.prototype.queryAsync = async () => {
+  env.Zotero.DBConnection.prototype.queryAsync = async function (...args) {
     if (fail) throw new Error("schema query failed");
+    return Connection.prototype.queryAsync.apply(this, args);
   };
   env.finishClose();
   const manager = env.DatabaseManager.getInstance();
@@ -259,4 +272,57 @@ test("initialization after cleanup uses a fresh connection", async () => {
   assert.equal(env.connections.length, 2);
   await manager.cleanup();
   assert.deepEqual(env.events, ["closing", "closed", "closing", "closed"]);
+});
+
+test("application shutdown drains a queued write before closing SQLite", async () => {
+  const env = setup();
+  await env.hooks.onStartup();
+  const connection = env.connections[0];
+  let finish;
+  const pending = new Promise((resolve) => (finish = resolve));
+  const query = connection.queryAsync.bind(connection);
+  connection.queryAsync = async (sql, params) => {
+    if (sql.startsWith("INSERT INTO activities")) await pending;
+    return query(sql, params);
+  };
+  const manager = env.DatabaseManager.getInstance();
+  const writing = manager.logActivity({
+    event: "select",
+    sourceType: "tab",
+    sourceID: "tab",
+    subject: { key: "FILE0001", libraryID: 1, itemType: "attachment" },
+  });
+  await new Promise(setImmediate);
+  const closing = env.listeners[0]();
+  await new Promise(setImmediate);
+  assert.deepEqual(env.events, []);
+  finish();
+  env.finishClose();
+  await Promise.all([writing, closing]);
+  assert.deepEqual(env.events, ["closing", "closed"]);
+});
+
+test("startup does not wait for all tracked metadata to synchronize", async () => {
+  let finish;
+  const sync = new Promise((resolve) => (finish = resolve));
+  let started = false;
+  const env = setup({
+    synchronize: () => {
+      started = true;
+      return sync;
+    },
+  });
+  let ready = false;
+  const starting = env.hooks.onStartup().then(() => (ready = true));
+  await new Promise(setImmediate);
+  assert.equal(started, true);
+  assert.equal(
+    ready,
+    true,
+    "startup must be ready while metadata is still synchronizing",
+  );
+  finish();
+  await starting;
+  env.finishClose();
+  await env.hooks.onShutdown();
 });

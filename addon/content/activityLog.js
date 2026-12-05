@@ -143,6 +143,10 @@ const ZoTracerActivityLog = {
         }
     },
 
+    articleGroupKey: function(activity) {
+        return `${activity.libraryId ?? 'legacy'}:${activity.articleId ?? activity.articleKey ?? 'other'}`;
+    },
+
     updateActivityLog: async function(type) {
         console.log("[ZoTracer] Updating activity log with type:", type);
         try {
@@ -376,7 +380,7 @@ const ZoTracerActivityLog = {
         // Group activities by article title
         const groupedByArticle = {};
         activities.forEach(activity => {
-            const articleKey = activity.articleKey || 'Other Activities';
+            const articleKey = this.articleGroupKey(activity);
             const articleTitle = activity.articleTitle || 'Other Activities';
             if (!groupedByArticle[articleKey]) {
                 groupedByArticle[articleKey] = {
@@ -546,7 +550,7 @@ const ZoTracerActivityLog = {
             // Group activities by article
             const groupedByArticle = {};
             filteredActivities.forEach(activity => {
-                const articleKey = activity.articleKey || 'Other Activities';
+                const articleKey = this.articleGroupKey(activity);
                 if (!groupedByArticle[articleKey]) {
                     groupedByArticle[articleKey] = [];
                 }
@@ -666,6 +670,9 @@ const ZoTracerActivityLog = {
             'highlight_annotation': 'Highlighted text',
             'modify_annotation': 'Modified annotation',
             'add_note': 'Added note',
+            'modify_note': 'Modified note',
+            'modify_tags': 'Updated tags',
+            'modify_collections': 'Updated collections',
             'modify_item': 'Modified item',
             'select_tab': 'Selected tab',
             'trash_item': 'Moved to trash',
@@ -711,7 +718,7 @@ const ZoTracerActivityLog = {
         }
 
         // Add note text if available
-        if (activity.activityType === 'add_note' && activity.noteText) {
+        if (activity.activityType.includes('note') && activity.noteText) {
             try {
                 const noteContent = activity.noteText.match(/<p>(.*?)<\/p>/);
                 if (noteContent && noteContent[1]) {
@@ -1138,11 +1145,8 @@ const ZoTracerActivityLog = {
         });
     },
     getActivityCount(activity) {
-        // Count annotations, notes, and other activities separately
-        const annotationCount = activity.annotationText ? 1 : 0;
-        const noteCount = activity.noteText ? 1 : 0;
-        const otherCount = activity.activityType !== 'highlight_annotation' && activity.activityType !== 'underline_annotation' && activity.activityType !== 'add_note' ? 1 : 0;
-        return annotationCount + noteCount + otherCount;
+        // One normalized operation is one activity, regardless of its payload.
+        return 1;
     },
 };
 

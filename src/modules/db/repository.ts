@@ -1,0 +1,246 @@
+import type { ActivityData, Connection, Hash } from "./types";
+import { EntityStore } from "./entities";
+import {
+  identity,
+  isIgnored,
+  stableJSON,
+  state,
+  tagsJSON,
+  timestampText,
+  operationNames,
+} from "./model";
+export { identity, isIgnored, stableJSON } from "./model";
+
+export class ActivityRepository extends EntityStore {
+  constructor(
+    db: Connection,
+    private hash: Hash = (text) => Zotero.Utilities.Internal.md5(text),
+  ) {
+    super(db);
+  }
+  async putContent(body: string, format = "json"): Promise<number> {
+    const hash = this.hash(body);
+    const rows = await this.db.queryAsync(
+      "SELECT id,body FROM contents WHERE content_hash=? AND format=?",
+      [hash, format],
+    );
+    const found = rows.find((r) => r.body === body);
+    if (found) return found.id;
+    await this.db.queryAsync(
+      "INSERT INTO contents (content_hash,format,body) VALUES (?,?,?)",
+      [hash, format, body],
+    );
+    return (await this.one("SELECT last_insert_rowid() id")).id;
+  }
+  async record(data: ActivityData): Promise<void> {
+    if (isIgnored(data.event, data.sourceType)) return;
+    await this.db.executeTransaction(async () => {
+      const articleID = data.article
+        ? await this.syncItem({
+            ...data.article,
+            article: data.article.article || {},
+          })
+        : null;
+      const attachmentID = data.attachment
+        ? await this.syncItem(data.attachment, articleID ?? undefined)
+        : null;
+      const subjectID = data.subject
+        ? await this.syncItem(
+            data.subject,
+            (data.subject.itemType === "annotation"
+              ? attachmentID
+              : data.subject.itemType === "attachment" ||
+                  data.subject.itemType === "note"
+                ? articleID
+                : undefined) ?? undefined,
+          )
+        : null;
+      const old =
+        subjectID === null
+          ? undefined
+          : await this.one("SELECT state_json FROM items WHERE id=?", [
+              subjectID,
+            ]);
+      const previous = JSON.parse(old?.state_json || "{}");
+      const observed = JSON.parse(
+        stableJSON(state(data.subject || { key: "", itemType: "" })),
+      );
+      const captureText =
+        data.record !== false &&
+        data.sourceType === "item" &&
+        ["add", "modify"].includes(data.event);
+      if (captureText && data.subject?.body !== undefined)
+        observed.bodyRef = await this.putContent(
+          data.subject.body,
+          data.subject.itemType === "note" ? "html" : "text",
+        );
+      if (captureText && data.subject?.comment !== undefined)
+        observed.commentRef = await this.putContent(
+          data.subject.comment,
+          "text",
+        );
+      const next = { ...previous, ...observed };
+      const changed = stableJSON(previous) !== stableJSON(next);
+      if (subjectID !== null)
+        await this.db.queryAsync("UPDATE items SET state_json=? WHERE id=?", [
+          stableJSON(next),
+          subjectID,
+        ]);
+      if (
+        data.record === false ||
+        ([
+          "add",
+          "modify",
+          "move",
+          "remove",
+          "trash",
+          "restore",
+          "delete",
+        ].includes(data.event) &&
+          old?.state_json != null &&
+          !changed)
+      )
+        return;
+      const itemType = data.subject?.itemType;
+      const includesText =
+        ["annotation", "note"].includes(itemType || "") &&
+        ["add", "modify"].includes(data.event);
+      const contentID =
+        includesText &&
+        (data.event === "add" || previous.bodyRef !== next.bodyRef)
+          ? (next.bodyRef ?? null)
+          : null;
+      const commentID =
+        includesText &&
+        (data.event === "add" || previous.commentRef !== next.commentRef)
+          ? (next.commentRef ?? null)
+          : null;
+      const details: any = {
+        itemType,
+        changedFields: Object.keys(next).filter(
+          (k) =>
+            stableJSON(previous[k] ?? null) !== stableJSON(next[k] ?? null),
+        ),
+      };
+      if (itemType === "annotation") {
+        details.annotationType = data.subject?.annotationType;
+        details.annotationColor = data.subject?.color;
+        details.annotationTags =
+          data.subject?.tags === undefined
+            ? undefined
+            : tagsJSON(data.subject.tags);
+      }
+      if (
+        data.subject?.tags !== undefined &&
+        stableJSON(previous.tags ?? []) !== stableJSON(next.tags)
+      ) {
+        details.tagsAdded = next.tags.filter(
+          (t: any) => !(previous.tags || []).some((v: any) => v.tag === t.tag),
+        );
+        details.tagsRemoved = (previous.tags || []).filter(
+          (t: any) => !next.tags.some((v: any) => v.tag === t.tag),
+        );
+      }
+      if (previous.parentKey !== next.parentKey) {
+        details.oldParentKey = previous.parentKey;
+        details.newParentKey = next.parentKey;
+      }
+      const ms = data.timestamp ?? Date.now();
+      await this.db.queryAsync(
+        `INSERT INTO activities (occurred_at,timestamp,recorded_at,event_type,subject_item_id,article_id,attachment_id,source_type,source_event,source_id,details_json,content_id,comment_content_id,visible)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          ms,
+          timestampText(ms),
+          Date.now(),
+          `${itemType || data.sourceType}_${operationNames[data.event] || data.event}`,
+          subjectID,
+          articleID,
+          attachmentID ?? (itemType === "attachment" ? subjectID : null),
+          data.sourceType,
+          data.sourceEvent ?? data.event,
+          data.sourceID,
+          stableJSON(details),
+          contentID,
+          commentID,
+          itemType &&
+          !["note", "annotation", "attachment"].includes(itemType) &&
+          data.event === "modify" &&
+          data.sourceType === "item"
+            ? 0
+            : 1,
+        ],
+      );
+    });
+  }
+  async getActivities(limit?: number, offset = 0, onlyArticles = false) {
+    if (
+      (limit !== undefined && (!Number.isInteger(limit) || limit < 0)) ||
+      !Number.isInteger(offset) ||
+      offset < 0
+    )
+      throw new Error("Invalid activity pagination");
+    let sql = `SELECT a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,
+      p.zotero_key article_key,p.local_item_id article_local_id,p.title article_title,p.library_id,p.collection_ids,
+      f.zotero_key attachment_key,f.local_item_id attachment_local_id,c.body content_body,cc.body comment_body
+      FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
+      LEFT JOIN items f ON f.id=a.attachment_id LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
+      ${onlyArticles ? "WHERE a.article_id IS NOT NULL AND a.visible=1" : ""} ORDER BY a.timestamp DESC,a.id DESC`;
+    const params: any[] = [];
+    if (limit !== undefined || offset) {
+      sql += " LIMIT ? OFFSET ?";
+      params.push(limit ?? -1, offset);
+    }
+    return (await this.db.queryAsync(sql, params)).map((r) => {
+      const d = JSON.parse(r.details_json),
+        content = { body: r.content_body, comment: r.comment_body };
+      const kind = d.itemType || r.item_type;
+      let activityType =
+        d.legacyActivityType || `${r.source_event}_${r.source_type}`;
+      if (
+        !d.legacyActivityType &&
+        r.source_type === "item" &&
+        kind === "annotation"
+      )
+        activityType =
+          r.source_event === "add"
+            ? `${d.annotationType || "highlight"}_annotation`
+            : `${r.source_event}_annotation`;
+      if (!d.legacyActivityType && r.source_type === "item" && kind === "note")
+        activityType = `${r.source_event}_note`;
+      if (!d.legacyActivityType && r.source_type === "item-tag")
+        activityType = "modify_tags";
+      if (!d.legacyActivityType && r.source_type === "collection-item")
+        activityType = "modify_collections";
+      return {
+        id: r.id,
+        timestamp: r.timestamp,
+        activityId: r.source_id,
+        activityType,
+        event: r.source_event,
+        type: r.source_type,
+        itemType: kind,
+        libraryId: r.library_id,
+        articleId: r.article_local_id,
+        articleKey: r.article_key,
+        articleTitle: r.article_title,
+        collectionIds: d.collectionIds ?? r.collection_ids,
+        attachmentId: r.attachment_local_id,
+        attachmentKey: r.attachment_key,
+        annotationId: kind === "annotation" ? r.subject_local_id : null,
+        annotationKey: kind === "annotation" ? r.subject_key : null,
+        annotationText: kind === "annotation" ? (content.body ?? null) : null,
+        annotationComment:
+          kind === "annotation" ? (content.comment ?? null) : null,
+        annotationColor: d.annotationColor ?? null,
+        annotationTags:
+          d.annotationTags === undefined
+            ? null
+            : JSON.stringify(d.annotationTags),
+        noteId: kind === "note" ? r.subject_local_id : null,
+        noteKey: kind === "note" ? r.subject_key : null,
+        noteText: kind === "note" ? (content.body ?? null) : null,
+      };
+    });
+  }
+}
