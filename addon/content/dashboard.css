@@ -4537,3 +4537,95 @@ select {
     position: static;
   }
 }
+
+/* ==========================================================================
+   Sidebar vertical rhythm alignment & CJK typography polish
+   ========================================================================== */
+.sidebar .nav-caption,
+.account-block .account-caption {
+  padding: 0 12px;
+}
+
+.account-block .account-link {
+  padding: 11px 12px;
+  gap: 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--tone-737c76, #737c76);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.account-block .account-link > span:first-child svg {
+  width: 18px;
+  height: 18px;
+}
+
+.account-block .account-link > span:last-child svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.7;
+}
+
+.account-block .account-link:hover {
+  background: var(--tone-f6f8f6, #f6f8f6);
+  color: var(--tone-253c30, #253c30);
+}
+
+.account-block .account-link:hover > span:last-child svg {
+  opacity: 1;
+}
+
+#dashboard-app[data-sidebar="collapsed"] .account-block .account-link {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+}
+
+:root[data-locale="zh"] {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+:root[data-locale="zh"] .app-shell:not([data-sidebar="collapsed"]) {
+  grid-template-columns: 204px minmax(0, 1fr);
+}
+
+:root[data-locale="zh"] .sidebar-header .brand {
+  row-gap: 5px;
+}
+
+:root[data-locale="zh"] .sidebar-header .brand-tagline {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+}
+
+:root[data-locale="zh"] .sidebar .nav-caption,
+:root[data-locale="zh"] .account-block .account-caption {
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.08em;
+}
+
+:root[data-locale="zh"] .sidebar .nav-button,
+:root[data-locale="zh"] .account-block .account-link {
+  font-size: 13.5px;
+  letter-spacing: 0.015em;
+}
+
+:root[data-locale="zh"] #github-link {
+  font-size: 12px;
+}
+
+@media (max-height: 760px) {
+  .sidebar .nav-button,
+  .account-block .account-link {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}

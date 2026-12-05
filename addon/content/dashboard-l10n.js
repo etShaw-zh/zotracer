@@ -454,14 +454,14 @@
     "nav-caption-workspace": "工作区",
     "nav-caption-discovery": "发现",
     "nav-caption-account": "账户",
-    "nav-overview": "概览",
-    "nav-activity": "活动",
-    "nav-rankings": "排行",
-    "nav-milestones": "里程碑",
-    "nav-subscriptions": "订阅",
+    "nav-overview": "研究概览",
+    "nav-activity": "活动记录",
+    "nav-rankings": "文献排行",
+    "nav-milestones": "个人里程碑",
+    "nav-subscriptions": "文献订阅",
     "nav-open-zotero": "打开 Zotero",
-    "nav-settings": "设置",
-    "sidebar-star": "星标",
+    "nav-settings": "偏好设置",
+    "sidebar-star": "Star",
     "sidebar-github-unavailable": "在 GitHub 上打开 ZoTracer。星标数不可用。",
     "sidebar-github-stars": "在 GitHub 上打开 ZoTracer。{ $count } 个星标。",
     "sidebar-github-stars-cached":
@@ -469,17 +469,17 @@
     "eyebrow-workspace": "你的研究工作区",
     "eyebrow-discovery": "发现",
     "eyebrow-settings": "设置",
-    "view-overview-title": "概览",
+    "view-overview-title": "研究概览",
     "view-overview-subtitle": "换个视角，看看你想法背后的工作。",
-    "view-activity-title": "活动",
+    "view-activity-title": "活动记录",
     "view-activity-subtitle": "回顾一路走来的文献、批注与思考。",
-    "view-rankings-title": "排行",
+    "view-rankings-title": "文献排行",
     "view-rankings-subtitle": "你反复回到的文献、作者与期刊。",
-    "view-milestones-title": "里程碑",
+    "view-milestones-title": "个人里程碑",
     "view-milestones-subtitle": "始于微小，渐成日常。",
-    "view-subscriptions-title": "订阅",
+    "view-subscriptions-title": "文献订阅",
     "view-subscriptions-subtitle": "追踪新成果，探索当前问题之外的想法。",
-    "view-settings-title": "设置",
+    "view-settings-title": "偏好设置",
     "view-settings-subtitle": "外观、语言、更新与本地数据。",
     "status-ready": "随时可用",
     "status-updated": "更新于 { $time }",
@@ -953,8 +953,18 @@
     ["data-l10n-title", "title"],
     ["data-l10n-placeholder", "placeholder"],
   ];
+  function applyLocaleTag(scope) {
+    const doc = scope || root.document;
+    const el = doc && doc.documentElement;
+    if (!el || !el.setAttribute) return;
+    const current = locale();
+    el.setAttribute("lang", current);
+    if (el.dataset)
+      el.dataset.locale = current.toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
   function applyAttributes(scope) {
     const doc = scope || root.document;
+    applyLocaleTag(doc);
     if (!doc || !doc.querySelectorAll) return;
     for (const [attribute, property] of ATTRIBUTES) {
       for (const element of doc.querySelectorAll("[" + attribute + "]")) {

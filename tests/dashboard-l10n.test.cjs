@@ -70,7 +70,7 @@ test("an interface language override replaces Fluent and the app locale", () => 
     };
     assert.equal(l10n.overrideLanguage(), "zh-CN");
     assert.equal(l10n.locale(), "zh-CN");
-    assert.equal(l10n.t("nav-settings"), "设置");
+    assert.equal(l10n.t("nav-settings"), "偏好设置");
     globalThis.Zotero = { locale: "en-US", Prefs: { get: () => "auto" } };
     assert.equal(l10n.overrideLanguage(), null);
     assert.equal(l10n.t("nav-settings"), "Settings");
@@ -101,7 +101,15 @@ test("applyMarkup repaints leaf text and attributes under an override", () => {
       this.attributes[key] = value;
     },
   };
+  const rootAttrs = {};
+  const docElement = {
+    dataset: {},
+    setAttribute(key, value) {
+      rootAttrs[key] = value;
+    },
+  };
   const doc = {
+    documentElement: docElement,
     l10n: null,
     querySelectorAll: (selector) =>
       selector === "[data-l10n-id]"
@@ -117,9 +125,11 @@ test("applyMarkup repaints leaf text and attributes under an override", () => {
       },
     };
     l10n.applyMarkup(doc);
-    assert.equal(leaf.textContent, "设置");
+    assert.equal(leaf.textContent, "偏好设置");
     assert.equal(container.textContent, "keep");
-    assert.equal(labelled.attributes["aria-label"], "设置");
+    assert.equal(labelled.attributes["aria-label"], "偏好设置");
+    assert.equal(rootAttrs.lang, "zh-CN");
+    assert.equal(docElement.dataset.locale, "zh");
   } finally {
     if (previous === undefined) delete globalThis.Zotero;
     else globalThis.Zotero = previous;
