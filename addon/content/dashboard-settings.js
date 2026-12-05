@@ -1,0 +1,641 @@
+/* global module, ZoTracerActivityLog, Zotero, Cc, Ci */
+// Settings view: appearance, language, updates, local data transfer and
+// developer diagnostics.
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else api.attach(ZoTracerActivityLog, Zotero, root.window);
+})(globalThis, function (root) {
+  const L10n = root.ZoTracerL10n || null;
+  const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
+  const prefix = "extensions.zotero.zotracer.dashboard.";
+  const RELEASES =
+    "https://api.github.com/repos/etShaw-zh/zotracer/releases/latest";
+  const THEMES = ["light", "dark", "system"];
+  const LANGUAGES = [
+    ["auto", "settings-language-auto"],
+    ["en-US", "settings-language-en"],
+    ["zh-CN", "settings-language-zh"],
+  ];
+  const TABS = ["personal", "app", "developer"];
+  const STAT_ROWS = [
+    ["settings-stats-activities", "activities"],
+    ["settings-stats-items", "items"],
+    ["settings-stats-articles", "articles"],
+    ["settings-stats-journals", "journals"],
+    ["settings-stats-authors", "authors"],
+    ["settings-stats-contents", "contents"],
+  ];
+
+  function parseVersion(value) {
+    const match = /^v?(\d+(?:\.\d+)*)/.exec(String(value || "").trim());
+    return match ? match[1].split(".").map(Number) : null;
+  }
+  function isNewer(latest, current) {
+    const a = parseVersion(latest),
+      b = parseVersion(current);
+    if (!a || !b) return false;
+    for (let index = 0; index < Math.max(a.length, b.length); index++) {
+      const x = a[index] || 0,
+        y = b[index] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value >= 1024 * 1024)
+      return tr("settings-size-mb", { size: (value / 1048576).toFixed(1) });
+    if (value >= 1024)
+      return tr("settings-size-kb", { size: Math.round(value / 1024) });
+    return tr("settings-size-bytes", { size: value });
+  }
+  function readPref(zotero, key, fallback) {
+    try {
+      const value = zotero.Prefs.get(prefix + key, true);
+      return value === undefined || value === null ? fallback : value;
+    } catch {
+      return fallback;
+    }
+  }
+  function writePref(zotero, key, value) {
+    try {
+      zotero.Prefs.set(prefix + key, value, true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function fetchLatestRelease(zotero) {
+    const xhr = await zotero.HTTP.request("GET", RELEASES, {
+      responseType: "json",
+      timeout: 8000,
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    const release = xhr && xhr.response;
+    if (!release || typeof release.tag_name !== "string")
+      throw new Error("Invalid release response");
+    return {
+      version: release.tag_name,
+      url:
+        release.html_url ||
+        "https://github.com/etShaw-zh/zotracer/releases/latest",
+    };
+  }
+
+  function attach(ui, zotero, win) {
+    const state = {
+      tab: "personal",
+      languagePending: false,
+      update: { status: "idle", version: "", url: "", error: "", checkedAt: 0 },
+      data: { status: "idle", mode: "", message: "", error: "" },
+      stats: { status: "idle", value: null, error: "" },
+    };
+    const node = (tag, cls, text) => ui.node(tag, cls, text);
+    const button = (text, action, cls = "") => {
+      const element = node("button", cls, text);
+      element.type = "button";
+      element.addEventListener("click", action);
+      return element;
+    };
+    function currentVersion() {
+      const text = ui.byId("dashboard-version")?.textContent || "";
+      return text.replace(/^v/i, "").trim();
+    }
+    async function getManager() {
+      if (!ui.manager)
+        ui.manager = zotero.ZoTracer.DatabaseManager.getInstance();
+      await ui.manager.init();
+      return ui.manager;
+    }
+    function pickFile(mode) {
+      const title = tr(
+        mode === "save" ? "settings-data-export" : "settings-data-import",
+      );
+      const Picker = zotero.FilePicker;
+      if (typeof Picker === "function") {
+        const picker = new Picker();
+        picker.init(
+          win,
+          title,
+          mode === "save" ? picker.modeSave : picker.modeOpen,
+        );
+        picker.appendFilter("ZoTracer data (*.sqlite)", "*.sqlite");
+        if (mode === "save") picker.defaultString = "zotracer-data.sqlite";
+        return Promise.resolve(picker.pick()).then((file) => file || null);
+      }
+      return new Promise((resolve, reject) => {
+        try {
+          const picker = Cc["@mozilla.org/filepicker;1"].createInstance(
+            Ci.nsIFilePicker,
+          );
+          picker.init(
+            win,
+            title,
+            mode === "save"
+              ? Ci.nsIFilePicker.modeSave
+              : Ci.nsIFilePicker.modeOpen,
+          );
+          picker.appendFilter("ZoTracer data (*.sqlite)", "*.sqlite");
+          if (mode === "save") picker.defaultString = "zotracer-data.sqlite";
+          picker.open({
+            done: (result) =>
+              resolve(
+                result === Ci.nsIFilePicker.returnOK ? picker.file : null,
+              ),
+          });
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }
+    function redraw() {
+      const active = win.document?.activeElement?.id || "";
+      draw();
+      if (active) ui.byId(active)?.focus?.();
+    }
+    function card(parent, titleId, descriptionId) {
+      const section = node("section", "settings-card");
+      section.append(node("h3", "", tr(titleId)));
+      if (descriptionId)
+        section.append(node("p", "settings-description", tr(descriptionId)));
+      parent.append(section);
+      return section;
+    }
+    function switchRow(parent, labelId, checked, onChange, id) {
+      const label = node("label", "settings-switch");
+      const input = node("input", "");
+      input.type = "checkbox";
+      input.checked = !!checked;
+      input.id = id;
+      input.addEventListener("change", () => onChange(input.checked));
+      label.append(input, node("span", "", tr(labelId)));
+      parent.append(label);
+      return input;
+    }
+    function statusLine(parent) {
+      const status = node("p", "settings-status");
+      status.setAttribute("role", "status");
+      parent.append(status);
+      return status;
+    }
+
+    function buildPersonal(panel) {
+      const appearance = card(
+        panel,
+        "settings-appearance-title",
+        "settings-appearance-description",
+      );
+      const group = node("div", "settings-segmented");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", tr("settings-appearance-title"));
+      const current = ui.getTheme?.() || "system";
+      for (const choice of THEMES) {
+        const segment = button(
+          tr("theme-" + choice),
+          () => {
+            ui.setTheme?.(choice);
+            ui.debug?.("theme", choice);
+            redraw();
+          },
+          "settings-segment",
+        );
+        segment.dataset.themeChoice = choice;
+        segment.setAttribute("aria-pressed", String(current === choice));
+        group.append(segment);
+      }
+      appearance.append(group);
+
+      const language = card(
+        panel,
+        "settings-language-title",
+        "settings-language-description",
+      );
+      const row = node("div", "settings-row");
+      const select = node("select", "settings-select");
+      select.id = "settings-language";
+      select.setAttribute("aria-label", tr("settings-language-title"));
+      for (const [value, labelId] of LANGUAGES) {
+        const option = node("option", "", tr(labelId));
+        option.value = value;
+        select.append(option);
+      }
+      select.value = readPref(zotero, "language", "auto");
+      select.addEventListener("change", () => {
+        writePref(zotero, "language", select.value);
+        state.languagePending = true;
+        ui.debug?.("language", select.value);
+        redraw();
+      });
+      const reload = button(
+        tr("settings-language-reload"),
+        () => win.location.reload(),
+        "settings-button",
+      );
+      reload.id = "settings-language-reload";
+      row.append(select, reload);
+      language.append(row);
+      if (state.languagePending)
+        language.append(
+          node("p", "settings-note", tr("settings-language-pending")),
+        );
+    }
+
+    function buildApp(panel) {
+      const update = card(panel, "settings-update-title", null);
+      switchRow(
+        update,
+        "settings-update-auto",
+        readPref(zotero, "autoUpdate", false) === true,
+        (checked) => {
+          writePref(zotero, "autoUpdate", checked);
+          ui.debug?.("automatic update checks", checked);
+        },
+        "settings-auto-update",
+      );
+      update.append(
+        node(
+          "p",
+          "settings-description",
+          tr("settings-update-auto-description"),
+        ),
+      );
+      const actions = node("div", "settings-row");
+      const check = button(
+        state.update.status === "checking"
+          ? tr("settings-update-checking")
+          : tr("settings-update-check"),
+        () => void checkUpdate(),
+        "settings-button",
+      );
+      check.id = "settings-check-update";
+      check.disabled = state.update.status === "checking";
+      actions.append(check);
+      update.append(actions);
+      const updateStatus = statusLine(update);
+      if (state.update.status === "checking")
+        updateStatus.textContent = tr("settings-update-checking");
+      else if (state.update.status === "failed")
+        updateStatus.textContent = tr("settings-update-failed", {
+          error: state.update.error,
+        });
+      else if (state.update.status === "available") {
+        updateStatus.append(
+          tr("settings-update-available", {
+            version: state.update.version,
+          }),
+        );
+        const download = button(
+          tr("settings-update-download"),
+          () => zotero.launchURL(state.update.url),
+          "settings-button",
+        );
+        download.id = "settings-update-download";
+        updateStatus.append(" ", download);
+      } else if (state.update.status === "current")
+        updateStatus.textContent = tr("settings-update-current", {
+          version: state.update.version,
+        });
+      if (state.update.checkedAt)
+        updateStatus.append(
+          node(
+            "span",
+            "settings-note",
+            " " +
+              tr("settings-update-last", {
+                time: new Date(state.update.checkedAt).toLocaleString(
+                  L10n?.locale?.() || "en-US",
+                ),
+              }),
+          ),
+        );
+
+      const data = card(
+        panel,
+        "settings-data-title",
+        "settings-data-description",
+      );
+      const dataRow = node("div", "settings-row");
+      const exportButton = button(
+        tr("settings-data-export"),
+        () => void exportData(),
+        "settings-button",
+      );
+      exportButton.id = "settings-data-export";
+      exportButton.disabled = state.data.status === "busy";
+      const importButton = button(
+        tr("settings-data-import"),
+        () => void importData(),
+        "settings-button",
+      );
+      importButton.id = "settings-data-import";
+      importButton.disabled = state.data.status === "busy";
+      dataRow.append(exportButton, importButton);
+      data.append(dataRow);
+      const dataStatus = statusLine(data);
+      if (state.data.status === "busy")
+        dataStatus.textContent = tr(
+          state.data.mode === "import"
+            ? "settings-data-importing"
+            : "settings-data-exporting",
+        );
+      else if (state.data.status === "failed")
+        dataStatus.textContent = tr("settings-data-failed", {
+          error: state.data.error,
+        });
+      else if (state.data.message) dataStatus.textContent = state.data.message;
+    }
+
+    function buildDeveloper(panel) {
+      const debug = card(
+        panel,
+        "settings-debug-title",
+        "settings-debug-description",
+      );
+      switchRow(
+        debug,
+        "settings-debug-enable",
+        readPref(zotero, "debugLogging", false) === true,
+        (checked) => {
+          writePref(zotero, "debugLogging", checked);
+          ui.debug?.("debug logging", checked);
+        },
+        "settings-debug-logging",
+      );
+
+      const stats = card(panel, "settings-stats-title", null);
+      const refresh = button(
+        tr("settings-stats-refresh"),
+        () => void loadStats(),
+        "settings-button",
+      );
+      refresh.id = "settings-stats-refresh";
+      stats.append(refresh);
+      const status = statusLine(stats);
+      if (state.stats.status === "loading")
+        status.textContent = tr("settings-stats-loading");
+      else if (state.stats.status === "failed")
+        status.textContent = tr("settings-stats-failed", {
+          error: state.stats.error,
+        });
+      const value = state.stats.value;
+      if (!value) return;
+      const list = node("dl", "settings-stats");
+      for (const [labelId, key] of STAT_ROWS) {
+        const row = node("div", "settings-stat");
+        row.append(
+          node("dt", "", tr(labelId)),
+          node("dd", "", ui.number(Number(value[key]) || 0)),
+        );
+        list.append(row);
+      }
+      const unknown = tr("settings-stats-unknown");
+      const extras = [
+        ["settings-stats-schema", String(value.schemaVersion ?? unknown)],
+        [
+          "settings-stats-size",
+          value.bytes ? formatBytes(value.bytes) : unknown,
+        ],
+        ["settings-stats-path", value.path || unknown],
+      ];
+      for (const [labelId, text] of extras) {
+        const row = node("div", "settings-stat");
+        row.append(node("dt", "", tr(labelId)), node("dd", "", text));
+        list.append(row);
+      }
+      stats.append(list);
+    }
+
+    function draw() {
+      const host = ui.byId("settings-view");
+      if (!host) return;
+      host.replaceChildren();
+      const layout = node("div", "settings-layout");
+      const tabs = node("div", "settings-tabs");
+      tabs.setAttribute("role", "tablist");
+      tabs.setAttribute("aria-label", tr("settings-nav-label"));
+      const panels = node("div", "settings-panels");
+      for (const name of TABS) {
+        const tab = button(
+          tr("settings-tab-" + name),
+          () => {
+            state.tab = name;
+            redraw();
+          },
+          "settings-tab",
+        );
+        tab.id = "settings-tab-" + name;
+        tab.dataset.settingsTab = name;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", String(state.tab === name));
+        tab.setAttribute("aria-controls", "settings-panel-" + name);
+        tabs.append(tab);
+        const panel = node("section", "settings-panel");
+        panel.id = "settings-panel-" + name;
+        panel.dataset.settingsPanel = name;
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", tab.id);
+        panel.hidden = state.tab !== name;
+        panels.append(panel);
+      }
+      layout.append(tabs, panels);
+      host.append(layout);
+      buildPersonal(panels.children[0]);
+      buildApp(panels.children[1]);
+      buildDeveloper(panels.children[2]);
+    }
+
+    async function checkUpdate({ silent = false } = {}) {
+      state.update = { ...state.update, status: "checking", error: "" };
+      if (!silent) redraw();
+      try {
+        const release = await fetchLatestRelease(zotero);
+        const newer = isNewer(release.version, currentVersion());
+        state.update = {
+          status: newer ? "available" : "current",
+          version: release.version,
+          url: release.url,
+          error: "",
+          checkedAt: Date.now(),
+        };
+        writePref(zotero, "lastUpdateCheck", state.update.checkedAt);
+        ui.debug?.("update check", state.update.status, release.version);
+        if (newer && silent)
+          ui.notice?.(
+            tr("settings-update-available", { version: release.version }),
+            "success",
+          );
+      } catch (error) {
+        state.update = {
+          ...state.update,
+          status: "failed",
+          error: error?.message || String(error),
+          checkedAt: Date.now(),
+        };
+        ui.debug?.("update check failed", state.update.error);
+      }
+      if (ui.view === "settings") redraw();
+    }
+
+    async function loadStats() {
+      state.stats = { status: "loading", value: state.stats.value, error: "" };
+      redraw();
+      try {
+        const manager = await getManager();
+        state.stats = {
+          status: "idle",
+          value: await manager.getStatistics(),
+          error: "",
+        };
+      } catch (error) {
+        state.stats = {
+          status: "failed",
+          value: null,
+          error: error?.message || String(error),
+        };
+      }
+      redraw();
+    }
+
+    async function exportData() {
+      let file;
+      try {
+        file = await pickFile("save");
+      } catch (error) {
+        state.data = {
+          status: "failed",
+          mode: "export",
+          message: "",
+          error: error?.message || String(error),
+        };
+        redraw();
+        return;
+      }
+      if (!file) {
+        state.data = {
+          status: "idle",
+          mode: "",
+          message: tr("settings-data-cancelled"),
+          error: "",
+        };
+        redraw();
+        return;
+      }
+      const path = file.path || String(file);
+      state.data = { status: "busy", mode: "export", message: "", error: "" };
+      redraw();
+      try {
+        // The database layer replaces an existing target after the save picker
+        // confirmed the overwrite.
+        const manager = await getManager();
+        const result = await manager.exportDatabase(path);
+        ui.debug?.("exported", result.path || path);
+        state.data = {
+          status: "idle",
+          mode: "",
+          message: tr("settings-data-exported", {
+            size: formatBytes(result.bytes),
+            path: result.path || path,
+          }),
+          error: "",
+        };
+      } catch (error) {
+        state.data = {
+          status: "failed",
+          mode: "export",
+          message: "",
+          error: error?.message || String(error),
+        };
+      }
+      redraw();
+    }
+
+    async function importData() {
+      let file;
+      try {
+        file = await pickFile("open");
+      } catch (error) {
+        state.data = {
+          status: "failed",
+          mode: "import",
+          message: "",
+          error: error?.message || String(error),
+        };
+        redraw();
+        return;
+      }
+      if (!file) {
+        state.data = {
+          status: "idle",
+          mode: "",
+          message: tr("settings-data-cancelled"),
+          error: "",
+        };
+        redraw();
+        return;
+      }
+      state.data = { status: "busy", mode: "import", message: "", error: "" };
+      redraw();
+      try {
+        const manager = await getManager();
+        const result = await manager.importDatabase(file.path || String(file));
+        const added =
+          (result.activities || 0) +
+          (result.items || 0) +
+          (result.articles || 0);
+        ui.debug?.("imported", JSON.stringify(result));
+        state.data = {
+          status: "idle",
+          mode: "",
+          message: added
+            ? tr("settings-data-imported", {
+                activities: ui.number(result.activities || 0),
+                items: ui.number(result.items || 0),
+                skipped: ui.number(result.skipped || 0),
+              })
+            : tr("settings-data-nothing", {
+                skipped: ui.number(result.skipped || 0),
+              }),
+          error: "",
+        };
+        await ui.loadData?.();
+      } catch (error) {
+        state.data = {
+          status: "failed",
+          mode: "import",
+          message: "",
+          error: error?.message || String(error),
+        };
+      }
+      redraw();
+    }
+
+    ui.debug = (message, ...args) => {
+      if (readPref(zotero, "debugLogging", false) !== true) return;
+      try {
+        zotero.debug?.("[ZoTracer] " + message, ...args);
+      } catch {
+        /* logging must never break the dashboard */
+      }
+    };
+    ui.renderSettings = function () {
+      draw.call(this);
+      if (state.stats.status === "idle" && !state.stats.value) void loadStats();
+      if (state.update.status === "idle") {
+        state.update = {
+          ...state.update,
+          checkedAt: Number(readPref(zotero, "lastUpdateCheck", 0)) || 0,
+        };
+        redraw();
+      }
+    };
+    const bind = ui.bind;
+    ui.bind = function () {
+      bind.call(this);
+      if (readPref(zotero, "autoUpdate", false) === true)
+        void checkUpdate({ silent: true });
+    };
+  }
+
+  return { parseVersion, isNewer, formatBytes, fetchLatestRelease, attach };
+});

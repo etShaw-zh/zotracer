@@ -1,0 +1,355 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+require("../addon/content/dashboard-l10n.js");
+const api = require("../addon/content/dashboard-settings.js");
+
+const flush = async () => {
+  for (let index = 0; index < 4; index++)
+    await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+class Element {
+  constructor(tag, text) {
+    this.tag = tag;
+    this.textContent = text ?? "";
+    this.children = [];
+    this.listeners = {};
+    this.attributes = {};
+    this.dataset = {};
+    this.hidden = false;
+  }
+  append(...nodes) {
+    for (const node of nodes) {
+      // Mirrors the DOM: strings become text, elements become children.
+      if (typeof node === "string") this.textContent += node;
+      else this.children.push(node);
+    }
+  }
+  replaceChildren(...nodes) {
+    this.children = nodes;
+  }
+  setAttribute(key, value) {
+    this.attributes[key] = value;
+  }
+  getAttribute(key) {
+    return this.attributes[key];
+  }
+  addEventListener(type, fn) {
+    this.listeners[type] = fn;
+  }
+  focus() {}
+  all() {
+    return [
+      this,
+      ...this.children
+        .filter((node) => typeof node?.all === "function")
+        .flatMap((node) => node.all()),
+    ];
+  }
+}
+
+function frontend(options = {}) {
+  const prefs = new Map(options.prefs || []);
+  const launched = [];
+  const debugged = [];
+  const loaded = [];
+  const host = new Element("div");
+  const version = new Element("small", options.version ?? "v1.0.6");
+  const themeCalls = [];
+  let theme = "system";
+  let nextFile = options.file ?? null;
+  const manager = {
+    init: async () => {},
+    getStatistics: async () =>
+      options.statistics ?? {
+        activities: 10,
+        items: 5,
+        articles: 3,
+        journals: 2,
+        authors: 4,
+        contents: 6,
+        schemaVersion: 3,
+        path: "/tmp/zotracer.sqlite",
+        bytes: 2097152,
+      },
+    exportDatabase: async (path) => {
+      manager.exported = path;
+      return { path, bytes: options.exportBytes ?? 1048576 };
+    },
+    importDatabase: async (path) => {
+      manager.imported = path;
+      return (
+        options.imported ?? {
+          activities: 3,
+          items: 2,
+          articles: 1,
+          journals: 0,
+          authors: 0,
+          contents: 0,
+          skipped: 7,
+        }
+      );
+    },
+  };
+  class FilePicker {
+    constructor() {
+      this.modeOpen = 0;
+      this.modeSave = 1;
+    }
+    init() {}
+    appendFilter() {}
+    pick() {
+      return Promise.resolve(nextFile);
+    }
+  }
+  const zotero = {
+    Prefs: {
+      get: (key) => prefs.get(key),
+      set: (key, value) => prefs.set(key, value),
+    },
+    HTTP: {
+      request: async () => {
+        if (typeof options.release === "function") return options.release();
+        return (
+          options.release ?? {
+            response: { tag_name: "v1.0.6", html_url: "https://example.org" },
+          }
+        );
+      },
+    },
+    launchURL: (url) => launched.push(url),
+    debug: (...args) => debugged.push(args),
+    FilePicker,
+    ZoTracer: { DatabaseManager: { getInstance: () => manager } },
+  };
+  const ui = {
+    view: "settings",
+    byId: (id) => {
+      if (id === "settings-view") return host;
+      if (id === "dashboard-version") return version;
+      return host.all().find((node) => node.id === id) || null;
+    },
+    node: (tag, cls, text) => {
+      const element = new Element(tag, text);
+      element.className = cls;
+      return element;
+    },
+    number: (value) => String(value),
+    getTheme: () => theme,
+    setTheme: (choice) => {
+      theme = choice;
+      themeCalls.push(choice);
+    },
+    notice: (message, kind) => loaded.push(["notice", message, kind]),
+    loadData: async () => loaded.push(["load"]),
+  };
+  const win = {
+    document: { activeElement: { id: "" } },
+    location: {
+      reload: () => loaded.push(["reload"]),
+    },
+  };
+  api.attach(ui, zotero, win);
+  return {
+    ui,
+    host,
+    prefs,
+    launched,
+    debugged,
+    loaded,
+    manager,
+    themeCalls,
+    setFile: (file) => (nextFile = file),
+    find: (id) => host.all().find((node) => node.id === id),
+    texts: () => host.all().map((node) => String(node.textContent)),
+  };
+}
+
+test("version comparison only reports strictly newer releases", () => {
+  assert.equal(api.isNewer("v1.2.0", "1.1.9"), true);
+  assert.equal(api.isNewer("1.0.6", "v1.0.6"), false);
+  assert.equal(api.isNewer("1.0", "1.0.0"), false);
+  assert.equal(api.isNewer("1.0.1", "1.0"), true);
+  assert.equal(api.isNewer("not-a-version", "1.0.0"), false);
+  assert.deepEqual(api.parseVersion("v2.3.4"), [2, 3, 4]);
+});
+
+test("byte sizes use the closest unit", () => {
+  assert.equal(api.formatBytes(512), "512 B");
+  assert.equal(api.formatBytes(2048), "2 KB");
+  assert.equal(api.formatBytes(5 * 1024 * 1024), "5.0 MB");
+  assert.equal(api.formatBytes(0), "0 B");
+});
+
+test("settings render three category tabs and show one panel at a time", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const tabs = f.host.all().filter((node) => node.className === "settings-tab");
+  assert.deepEqual(
+    tabs.map((node) => node.attributes.role),
+    ["tab", "tab", "tab"],
+  );
+  assert.equal(tabs[0].attributes["aria-selected"], "true");
+  const panels = f.host
+    .all()
+    .filter((node) => node.className === "settings-panel");
+  assert.deepEqual(
+    panels.map((node) => node.hidden),
+    [false, true, true],
+  );
+  tabs[1].listeners.click();
+  await flush();
+  const after = f.host
+    .all()
+    .filter((node) => node.className === "settings-panel");
+  assert.deepEqual(
+    after.map((node) => node.hidden),
+    [true, false, true],
+  );
+});
+
+test("the appearance control reuses the shared theme state", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const dark = f.host.all().find((node) => node.dataset.themeChoice === "dark");
+  assert.equal(dark.attributes["aria-pressed"], "false");
+  dark.listeners.click();
+  await flush();
+  assert.deepEqual(f.themeCalls, ["dark"]);
+  const pressed = f.host
+    .all()
+    .find((node) => node.dataset.themeChoice === "dark");
+  assert.equal(pressed.attributes["aria-pressed"], "true");
+});
+
+test("choosing a language stores the override and asks for a reload", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const select = f.find("settings-language");
+  select.value = "zh-CN";
+  select.listeners.change();
+  await flush();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.dashboard.language"),
+    "zh-CN",
+  );
+  assert.ok(f.texts().some((text) => text.includes("Reload the dashboard")));
+  f.find("settings-language-reload").listeners.click();
+  assert.deepEqual(f.loaded, [["reload"]]);
+});
+
+test("toggles persist the automatic update and debug preferences", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const auto = f.find("settings-auto-update");
+  auto.checked = true;
+  auto.listeners.change();
+  const debug = f.find("settings-debug-logging");
+  f.ui.debug("before");
+  assert.deepEqual(f.debugged, []);
+  debug.checked = true;
+  debug.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.dashboard.autoUpdate"),
+    true,
+  );
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.dashboard.debugLogging"),
+    true,
+  );
+  f.ui.debug("visible");
+  assert.ok(
+    f.debugged.some((args) => args[0] === "[ZoTracer] visible"),
+    "debug output is written once logging is enabled",
+  );
+});
+
+test("a newer release is reported with a download link", async () => {
+  const f = frontend({
+    release: () => ({
+      response: {
+        tag_name: "v9.9.9",
+        html_url: "https://example.org/release",
+      },
+    }),
+  });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-check-update").listeners.click();
+  await flush();
+  assert.ok(f.texts().some((text) => text.includes("9.9.9")));
+  f.find("settings-update-download").listeners.click();
+  assert.deepEqual(f.launched, ["https://example.org/release"]);
+});
+
+test("an up-to-date install and a failed check report their own state", async () => {
+  const current = frontend();
+  current.ui.renderSettings();
+  await flush();
+  current.find("settings-check-update").listeners.click();
+  await flush();
+  assert.ok(current.texts().some((text) => text.includes("up to date")));
+
+  const failing = frontend({
+    release: () => {
+      throw new Error("offline");
+    },
+  });
+  failing.ui.renderSettings();
+  await flush();
+  failing.find("settings-check-update").listeners.click();
+  await flush();
+  assert.ok(failing.texts().some((text) => text.includes("offline")));
+});
+
+test("database statistics list counts, size and file path", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const rows = f.host
+    .all()
+    .filter((node) => node.className === "settings-stat");
+  assert.equal(rows.length, 9);
+  const values = rows.map((row) => row.children[1].textContent);
+  assert.ok(values.includes("10"));
+  assert.ok(values.includes("3"));
+  assert.ok(values.includes("2.0 MB"));
+  assert.ok(values.includes("/tmp/zotracer.sqlite"));
+});
+
+test("export writes the chosen path and reports the file size", async () => {
+  const f = frontend({ file: { path: "/tmp/out.sqlite" } });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-data-export").listeners.click();
+  await flush();
+  assert.equal(f.manager.exported, "/tmp/out.sqlite");
+  assert.ok(f.texts().some((text) => text.includes("/tmp/out.sqlite")));
+  assert.ok(f.texts().some((text) => text.includes("1.0 MB")));
+});
+
+test("import merges and reloads the dashboard data", async () => {
+  const f = frontend({ file: { path: "/tmp/in.sqlite" } });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-data-import").listeners.click();
+  await flush();
+  assert.equal(f.manager.imported, "/tmp/in.sqlite");
+  assert.ok(f.texts().some((text) => text.includes("3")));
+  assert.ok(f.texts().some((text) => text.includes("7")));
+  assert.ok(f.loaded.some((entry) => entry[0] === "load"));
+});
+
+test("a cancelled picker imports nothing", async () => {
+  const f = frontend({ file: null });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-data-import").listeners.click();
+  await flush();
+  assert.equal(f.manager.imported, undefined);
+  assert.ok(f.texts().some((text) => text.includes("Cancelled")));
+});

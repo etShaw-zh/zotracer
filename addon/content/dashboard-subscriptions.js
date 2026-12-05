@@ -113,6 +113,7 @@
     function draw() {
       const host = this.byId("subscriptions-view");
       if (!host) return;
+      ui.debug?.("draw subscriptions");
       host.replaceChildren();
       const node = (tag, cls, text) => this.node(tag, cls, text);
       const button = (text, action, cls = "") => {

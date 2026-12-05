@@ -105,6 +105,7 @@ const ZoTracerActivityLog = {
       calendar: "M4 5h16v16H4V5Zm0 5h16M8 3v4m8-4v4m-9 7h2m4 0h2m-8 3h2",
       layers: "m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5",
       spark: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z",
+      settings: "M4 7h9M15 5v4M17 7h3M4 17h3M9 15v4M11 17h9",
     };
     const svg = globalThis.document.createElementNS(
       "http://www.w3.org/2000/svg",
@@ -194,6 +195,7 @@ const ZoTracerActivityLog = {
   bind() {
     this.bound = true;
     l10n?.applyAttributes();
+    l10n?.applyMarkup?.();
     globalThis.document.title = msg("window-title");
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
       const label = msg("nav-" + el.dataset.view);
@@ -352,6 +354,7 @@ const ZoTracerActivityLog = {
     notice.textContent = message;
   },
   async loadData() {
+    this.debug?.("load activity data");
     if (!this.manager) return this.init();
     const refresh = this.byId("refresh-btn");
     refresh.disabled = true;
@@ -404,6 +407,10 @@ const ZoTracerActivityLog = {
   },
   isDiscoveryView(view = this.view) {
     return view === "subscriptions";
+  },
+  // Views that show neither the period toolbar nor the activity filters.
+  isStaticView(view = this.view) {
+    return view === "milestones" || view === "settings";
   },
   workspaceRows() {
     if (
@@ -494,9 +501,14 @@ const ZoTracerActivityLog = {
   },
   switchView(view) {
     this.view = view;
+    this.debug?.("switch view", view);
     this.text("page-title", msg("view-" + view + "-title"));
     globalThis.document.querySelector(".eyebrow").textContent = msg(
-      this.isDiscoveryView(view) ? "eyebrow-discovery" : "eyebrow-workspace",
+      view === "settings"
+        ? "eyebrow-settings"
+        : this.isDiscoveryView(view)
+          ? "eyebrow-discovery"
+          : "eyebrow-workspace",
     );
     this.byId("dashboard-status").hidden =
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
@@ -507,6 +519,7 @@ const ZoTracerActivityLog = {
       "rankings",
       "milestones",
       "subscriptions",
+      "settings",
     ])
       this.byId("view-" + name).hidden = name !== view;
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
@@ -517,14 +530,14 @@ const ZoTracerActivityLog = {
     this.renderScopeControls();
     if (this.range) this.updatePeriodNavigation();
     globalThis.document.querySelector(".toolbar").hidden =
-      view === "milestones" || this.isDiscoveryView(view);
+      this.isStaticView(view) || this.isDiscoveryView(view);
     this.byId("custom-range").hidden =
-      view === "milestones" ||
+      this.isStaticView(view) ||
       this.isDiscoveryView(view) ||
       this.period !== "custom";
     this.updateFilterPanel();
     this.byId("focus-filter").hidden =
-      view === "milestones" ||
+      this.isStaticView(view) ||
       this.isDiscoveryView(view) ||
       !(this.focusedArticles || this.evidenceIDs || this.collectionFocus);
     if (this.ready) {
@@ -533,6 +546,7 @@ const ZoTracerActivityLog = {
       if (view === "milestones") this.renderMilestones();
     }
     if (this.isDiscoveryView(view)) this.renderSubscriptions();
+    if (view === "settings") this.renderSettings?.();
     globalThis.document.querySelector(".workspace").scrollTop = 0;
   },
   setPeriod(period) {
@@ -562,7 +576,7 @@ const ZoTracerActivityLog = {
       period !== "custom" || this.isDiscoveryView();
     this.byId("period-navigation").hidden =
       !["today", "week", "month"].includes(period) ||
-      this.view === "milestones" ||
+      this.isStaticView() ||
       this.isDiscoveryView();
     this.render();
   },
@@ -578,7 +592,7 @@ const ZoTracerActivityLog = {
   updatePeriodNavigation() {
     const visible =
       ["today", "week", "month"].includes(this.period) &&
-      this.view !== "milestones" &&
+      !this.isStaticView() &&
       !this.isDiscoveryView();
     this.byId("period-navigation").hidden = !visible;
     if (!visible) return;
@@ -621,7 +635,7 @@ const ZoTracerActivityLog = {
   },
   updateFilterPanel() {
     this.byId("filter-panel").hidden =
-      !this.filtersOpen || this.view === "milestones" || this.isDiscoveryView();
+      !this.filtersOpen || this.isStaticView() || this.isDiscoveryView();
     this.byId("filter-button").setAttribute(
       "aria-expanded",
       String(!!this.filtersOpen),
@@ -706,7 +720,7 @@ const ZoTracerActivityLog = {
     this.byId("filter-count").hidden = !count;
     this.byId("focus-filter").hidden =
       !(this.focusedArticles || this.evidenceIDs || this.collectionFocus) ||
-      this.view === "milestones" ||
+      this.isStaticView() ||
       this.isDiscoveryView();
     this.renderFilters();
     this.renderOverview();

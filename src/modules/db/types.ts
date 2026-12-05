@@ -6,6 +6,8 @@ export interface Connection {
     suffix: string;
     force: boolean;
   }): Promise<boolean>;
+  /** Absolute path of the backing SQLite file when the driver exposes one. */
+  path?: string;
 }
 export interface TagData {
   tag: string;

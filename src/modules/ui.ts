@@ -2,12 +2,36 @@ import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
 
+const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
+// Mirrors addon.ftl for the two collection-tree messages. The dashboard can
+// override the interface language, and this entry has to follow it; Fluent
+// here always resolves through the Zotero locale.
+const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
+  "en-US": {
+    "reading-history-label": "Reading History",
+    "reading-history-tooltip": "Open ZoTracer reading history",
+  },
+  "zh-CN": {
+    "reading-history-label": "阅读历史",
+    "reading-history-tooltip": "打开 ZoTracer 阅读历史",
+  },
+};
+
 /**
  * Resolve a Fluent message, falling back to English when the catalog is not
  * loaded yet or the message is missing. getString returns the prefixed id in
  * both cases, which must never reach the collection tree.
  */
 function localizedString(id: string, fallback: string): string {
+  try {
+    const language = Zotero.Prefs.get(LANGUAGE_PREF, true);
+    if (language === "en-US" || language === "zh-CN") {
+      const override = LANGUAGE_OVERRIDES[language][id];
+      if (override) return override;
+    }
+  } catch {
+    /* preferences may be unavailable */
+  }
   try {
     const value = getString(id);
     return value && !value.startsWith(`${config.addonRef}-`) ? value : fallback;

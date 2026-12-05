@@ -6,6 +6,14 @@ import {
 import { readDashboardCollections } from "./dashboardCollections";
 import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
+import {
+  exportDatabase,
+  importDatabase,
+  readStatistics,
+  type DatabaseExportResult,
+  type DatabaseImportResult,
+  type DatabaseStatistics,
+} from "./db/transfer";
 import type { ActivityData, ItemData } from "./db/types";
 
 export class DatabaseManager {
@@ -190,6 +198,23 @@ export class DatabaseManager {
   // Explicit maintenance only: SQLite reuses freed pages without shrinking the file.
   public compactDatabase() {
     return this.run(() => this.db.queryAsync("VACUUM"));
+  }
+
+  public getStatistics(): Promise<DatabaseStatistics> {
+    return this.run(() => readStatistics(this.db));
+  }
+
+  public exportDatabase(targetPath: string): Promise<DatabaseExportResult> {
+    return this.run(() => exportDatabase(this.db, targetPath));
+  }
+
+  public importDatabase(sourcePath: string): Promise<DatabaseImportResult> {
+    return this.run(async () => {
+      const result = await importDatabase(this.db, sourcePath);
+      // The merged rows have to be read again by the panels.
+      this.subscriptionEpoch++;
+      return result;
+    });
   }
 
   public async cleanup() {

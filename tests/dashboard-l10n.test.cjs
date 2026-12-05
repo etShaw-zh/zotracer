@@ -52,6 +52,80 @@ test("every dashboard markup localization key exists", () => {
   assert.deepEqual(args, [], "markup keys must not require arguments");
 });
 
+test("the embedded zh-CN table mirrors the zh-CN dashboard locale", () => {
+  const zh = messages("zh-CN");
+  assert.deepEqual(Object.keys(l10n.zh).sort(), [...zh.keys()].sort());
+  for (const [id, value] of zh)
+    assert.equal(l10n.zh[id], value, `zh-CN mismatch for ${id}`);
+});
+
+test("an interface language override replaces Fluent and the app locale", () => {
+  const previous = globalThis.Zotero;
+  try {
+    globalThis.Zotero = {
+      locale: "en-US",
+      Prefs: {
+        get: (key) => (key === l10n.languagePref ? "zh-CN" : undefined),
+      },
+    };
+    assert.equal(l10n.overrideLanguage(), "zh-CN");
+    assert.equal(l10n.locale(), "zh-CN");
+    assert.equal(l10n.t("nav-settings"), "设置");
+    globalThis.Zotero = { locale: "en-US", Prefs: { get: () => "auto" } };
+    assert.equal(l10n.overrideLanguage(), null);
+    assert.equal(l10n.t("nav-settings"), "Settings");
+  } finally {
+    if (previous === undefined) delete globalThis.Zotero;
+    else globalThis.Zotero = previous;
+  }
+});
+
+test("applyMarkup repaints leaf text and attributes under an override", () => {
+  const previous = globalThis.Zotero;
+  const leaf = {
+    children: [],
+    dataset: { l10nId: "zotracer-nav-settings" },
+    textContent: "Settings",
+  };
+  const container = {
+    children: [{}],
+    dataset: { l10nId: "zotracer-view-settings-title" },
+    textContent: "keep",
+  };
+  const labelled = {
+    children: [],
+    dataset: {},
+    attributes: {},
+    getAttribute: () => "zotracer-nav-settings",
+    setAttribute(key, value) {
+      this.attributes[key] = value;
+    },
+  };
+  const doc = {
+    l10n: null,
+    querySelectorAll: (selector) =>
+      selector === "[data-l10n-id]"
+        ? [leaf, container]
+        : selector === "[data-l10n-aria-label]"
+          ? [labelled]
+          : [],
+  };
+  try {
+    globalThis.Zotero = {
+      Prefs: {
+        get: (key) => (key === l10n.languagePref ? "zh-CN" : undefined),
+      },
+    };
+    l10n.applyMarkup(doc);
+    assert.equal(leaf.textContent, "设置");
+    assert.equal(container.textContent, "keep");
+    assert.equal(labelled.attributes["aria-label"], "设置");
+  } finally {
+    if (previous === undefined) delete globalThis.Zotero;
+    else globalThis.Zotero = previous;
+  }
+});
+
 test("t() interpolates arguments and falls back to the message id", () => {
   assert.equal(l10n.t("subs-page", { page: 2, pages: 5 }), "Page 2 of 5");
   assert.equal(l10n.t("does-not-exist"), "does-not-exist");

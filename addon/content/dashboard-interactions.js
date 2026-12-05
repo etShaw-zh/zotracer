@@ -690,6 +690,19 @@
   win
     .matchMedia?.("(prefers-color-scheme: dark)")
     .addEventListener("change", applyTheme);
+  function setTheme(choice) {
+    if (!["light", "dark", "system"].includes(choice)) return;
+    theme = choice;
+    try {
+      Zotero.Prefs.set(pref, theme, true);
+    } catch {
+      /* preview without native preferences */
+    }
+    applyTheme();
+  }
+  // Shared with the settings view so both controls stay in sync.
+  ui.getTheme = () => theme;
+  ui.setTheme = setTheme;
   function closeMenu() {
     menu?.remove();
     menu = null;
@@ -713,13 +726,7 @@
       button.setAttribute("role", "menuitemradio");
       button.setAttribute("aria-checked", String(theme === choice));
       button.addEventListener("click", () => {
-        theme = choice;
-        try {
-          Zotero.Prefs.set(pref, theme, true);
-        } catch {
-          /* preview without native preferences */
-        }
-        applyTheme();
+        setTheme(choice);
         closeMenu();
         trigger.focus();
       });

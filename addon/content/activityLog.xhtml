@@ -114,6 +114,16 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             >ACCOUNT</html:div
           >
           <html:button
+            class="nav-button"
+            data-view="settings"
+            aria-label="Settings"
+            title="Settings"
+            ><html:span data-icon="settings"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-settings"
+              >Settings</html:span
+            ></html:button
+          >
+          <html:button
             id="open-zotero"
             class="nav-item account-link"
             aria-label="Open Zotero"
@@ -824,6 +834,14 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         data-l10n-aria-label="view-subscriptions-title"
         ><html:div id="subscriptions-view"></html:div
       ></html:section>
+      <html:section
+        id="view-settings"
+        class="view-panel"
+        hidden="hidden"
+        aria-label="Settings"
+        data-l10n-aria-label="view-settings-title"
+        ><html:div id="settings-view"></html:div
+      ></html:section>
       <html:footer class="workspace-footer"
         ><html:span
           >ZoTracer
@@ -863,5 +881,9 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
   <html:script
     type="application/javascript"
     src="chrome://zotracer/content/dashboard-subscriptions.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-settings.js"
   />
 </window>
