@@ -1,6 +1,8 @@
 export class DatabaseManager {
   private static instance: DatabaseManager;
   private db: any;
+  private initPromise?: Promise<void>;
+  private cleanupPromise?: Promise<void>;
 
   private constructor() {}
 
@@ -12,11 +14,25 @@ export class DatabaseManager {
   }
 
   public async init() {
+    if (Zotero.closing || this.cleanupPromise) {
+      throw new Error("ZoTracer database is shutting down");
+    }
+    // The activity log window also calls init(). Reuse both an in-flight
+    // initialization and an initialized connection instead of leaking the old one.
+    if (!this.initPromise) {
+      this.initPromise = this.initialize();
+    }
+    return this.initPromise;
+  }
+
+  private async initialize() {
     try {
       this.db = new Zotero.DBConnection("ZoTracer");
       await this.createTables();
       ztoolkit.log("ZoTracer database initialized successfully");
     } catch (error) {
+      await this.cleanupConnection();
+      this.initPromise = undefined;
       ztoolkit.log("Error initializing ZoTracer database:", error);
       throw error;
     }
@@ -154,8 +170,30 @@ export class DatabaseManager {
   }
 
   public async cleanup() {
+    if (!this.cleanupPromise) {
+      this.cleanupPromise = (async () => {
+        try {
+          // A quit can arrive while the initial query is opening SQLite.
+          await this.initPromise;
+        } catch {
+          // Failed initialization already closes its connection.
+        }
+        await this.cleanupConnection();
+        this.initPromise = undefined;
+      })();
+    }
+    try {
+      await this.cleanupPromise;
+    } finally {
+      this.cleanupPromise = undefined;
+    }
+  }
+
+  private async cleanupConnection() {
     if (this.db) {
-      await this.db.closeDatabase();
+      // Retire this DBConnection, including its backup idle observer, so late
+      // queries cannot reopen it. A later init() creates a fresh DBConnection.
+      await this.db.closeDatabase(true);
       this.db = null;
     }
   }

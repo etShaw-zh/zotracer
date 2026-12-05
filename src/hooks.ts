@@ -24,7 +24,13 @@ async function onStartup() {
 
   // Initialize and attach DatabaseManager
   const dbManager = DatabaseManager.getInstance();
+  // bootstrap.js skips onShutdown on APP_SHUTDOWN, so app quit needs
+  // its own listener. Register before opening SQLite to cover quits during init.
+  Zotero.addShutdownListener(() => dbManager.cleanup());
   await dbManager.init();
+  if (Zotero.closing) {
+    return;
+  }
   Zotero.ZoTracer.DatabaseManager = DatabaseManager;
   Zotero.ZoTracer.HttpClient = HttpClient;
 
@@ -71,9 +77,9 @@ function onMainWindowUnload(win: Window): Promise<void> {
   return Promise.resolve();
 }
 
-function onShutdown(): void {
+async function onShutdown(): Promise<void> {
   // Cleanup database
-  DatabaseManager.getInstance().cleanup();
+  await DatabaseManager.getInstance().cleanup();
 
   // Cleanup UI
   UIManager.getInstance().unregisterUI();
