@@ -1,3 +1,4 @@
+import { validateInsightRun } from "./insight-history";
 import { mergeCharteroSegments } from "../charteroData";
 import { stableJSON, timestampText } from "./model";
 import { SCHEMA_VERSION } from "./schema";
@@ -935,6 +936,28 @@ async function mergeSource(db: Connection): Promise<DatabaseImportResult> {
     if (legacyId !== null) usedLegacyIds.add(legacyId);
     activityKeys.add(key);
     result.activities++;
+  }
+  // Insight snapshots contain only portable payload IDs, so no native item
+  // remapping is required. Older exports legitimately have no history table.
+  const insightColumns = await sourceColumns(db, "insight_runs");
+  if (insightColumns.has("snapshot_json")) {
+    const snapshots = await db.queryAsync(
+      `SELECT id,snapshot_json FROM ${IMPORT_ALIAS}.insight_runs`,
+    );
+    for (const row of snapshots) {
+      const existing = await db.queryAsync(
+        "SELECT id FROM insight_runs WHERE id=?",
+        [row.id],
+      );
+      if (existing.length) continue;
+      const snapshot = validateInsightRun(JSON.parse(row.snapshot_json));
+      if (snapshot.id !== row.id)
+        throw new Error("Invalid imported Insight identity");
+      await db.queryAsync(
+        "INSERT INTO insight_runs (id,created_at,snapshot_json) VALUES (?,?,?)",
+        [snapshot.id, snapshot.createdAt, stableJSON(snapshot)],
+      );
+    }
   }
   return result;
 }

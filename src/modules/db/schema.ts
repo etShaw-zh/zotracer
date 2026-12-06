@@ -1,5 +1,13 @@
 import type { Connection } from "./types";
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
+export async function createInsightSchema(db: Connection) {
+  await db.queryAsync(
+    "CREATE TABLE IF NOT EXISTS insight_runs (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, snapshot_json TEXT NOT NULL)",
+  );
+  await db.queryAsync(
+    "CREATE INDEX IF NOT EXISTS insight_runs_created ON insight_runs(created_at DESC,id DESC)",
+  );
+}
 export async function createHistorySchema(db: Connection) {
   await db.queryAsync(
     "CREATE TABLE IF NOT EXISTS history_backfill (id INTEGER PRIMARY KEY CHECK(id=1), state_json TEXT NOT NULL)",
@@ -59,5 +67,6 @@ const tables = [
 export async function createSchema(db: Connection) {
   for (const query of tables) await db.queryAsync(query);
   await createHistorySchema(db);
+  await createInsightSchema(db);
   await createImportSchema(db);
 }

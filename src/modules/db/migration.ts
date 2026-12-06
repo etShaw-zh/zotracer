@@ -1,6 +1,7 @@
 import { MigrationBatch } from "./migration-batch";
 import {
   createSchema,
+  createInsightSchema,
   createHistorySchema,
   createImportSchema,
   SCHEMA_VERSION,
@@ -75,17 +76,19 @@ export async function initializeDatabase(
       report("ready");
       return;
     }
-    if ([1, 2, 3, 4].includes(rows[0]?.version)) {
+    if ([1, 2, 3, 4, 5].includes(rows[0]?.version)) {
       await db.executeTransaction(async () => {
-        for (const table of [
-          "subscription_aliases",
-          "subscription_identities",
-          "subscription_provenance",
-          "subscription_articles",
-          "subscription_sources",
-          "subscription_state",
-        ])
-          await db.queryAsync("DROP TABLE IF EXISTS " + table);
+        if (rows[0]?.version < 5)
+          for (const table of [
+            "subscription_aliases",
+            "subscription_identities",
+            "subscription_provenance",
+            "subscription_articles",
+            "subscription_sources",
+            "subscription_state",
+          ])
+            await db.queryAsync("DROP TABLE IF EXISTS " + table);
+        await createInsightSchema(db);
         await createHistorySchema(db);
         await createImportSchema(db);
         await db.queryAsync(

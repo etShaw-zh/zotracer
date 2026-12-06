@@ -179,3 +179,55 @@ test("preview and sent records preserve explicit shared/title-only provenance", 
     "subscriptions",
   );
 });
+
+test("supports configurable batches up to 100 records / 64 KB and scales request timeout", async () => {
+  const items = Array.from({ length: 60 }, (_, i) => ({
+    id: `e-${i + 1}`,
+    title: `Paper ${i + 1}`,
+    text: `Fragment text ${i + 1}`,
+    date: "2026-01-01",
+    tags: ["topic"],
+  }));
+  const fifty = api.buildPayload(items, { maxRecords: 50 });
+  assert.equal(fifty.count, 50);
+  assert.equal(fifty.truncated, true);
+  assert.equal(fifty.bytes, Buffer.byteLength(fifty.serialized));
+
+  const large = api.buildPayload([
+    { id: "e-big", title: "Big", text: "a".repeat(20000), date: "2026-01-01" },
+  ]);
+  assert.equal(large.count, 1);
+  assert.ok(large.bytes > 16000 && large.bytes <= 64000);
+
+  let sentTimeout = 0;
+  await api.generate({
+    request: async (_method, _url, opts) => {
+      sentTimeout = opts.timeout;
+      return {
+        status: 200,
+        response: {
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  insights: [
+                    {
+                      title: "Summary",
+                      text: "Across 50 records",
+                      evidenceIds: ["e-1"],
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        },
+      };
+    },
+    endpoint: "https://example.org/v1",
+    model: "test-model",
+    payload: fifty,
+    language: "en-US",
+  });
+  assert.equal(sentTimeout, 90000);
+});

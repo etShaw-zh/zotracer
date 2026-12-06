@@ -6,11 +6,28 @@
 })(globalThis, function (root) {
   const tr = (id, args) => root.ZoTracerL10n?.t(id, args) || id;
   const views = ["rediscover", "insights", "wander"];
+  const INSIGHT_LIMIT_PRESETS = [20, 50, 100];
+  const INSIGHT_MAX_RECORDS = 100;
   function attach(ui, zotero, win, dependencies = {}) {
     const model = dependencies.model || root.ZoTracerDiscoveryModel;
     const insights = dependencies.insights || root.ZoTracerInsights;
     const now = dependencies.now || (() => new Date());
     const state = {
+      history: [],
+      historyLoaded: false,
+      historyLoading: false,
+      historyError: false,
+      historyMore: false,
+      selectedRun: null,
+      selectedId: null,
+      selection: 0,
+      composerOpen: false,
+      pendingRun: null,
+      saveBusy: false,
+      saveError: "",
+      confirmDeleteId: null,
+      deleteBusy: false,
+      deleteError: "",
       data: null,
       source: "personal",
       selectedSources: { collaborative: null, subscriptions: null },
@@ -29,10 +46,13 @@
       current: null,
       steps: 0,
       context: false,
-      result: [],
       aiError: "",
       busy: false,
       busyCount: 0,
+      customSelection: null,
+      previewVisible: 30,
+      resetComposerScroll: false,
+      resetReaderScroll: false,
     };
     const periods = ui.model || root.ZoTracerDashboard;
     const defaultCustomRange = () => {
@@ -53,6 +73,12 @@
       anchor: now(),
       from: initialCustom.from,
       to: initialCustom.to,
+      maxRecords: 20,
+    };
+    const resetSelection = () => {
+      state.customSelection = null;
+      state.previewVisible = Math.max(config.maxRecords, 30);
+      state.resetComposerScroll = true;
     };
     const aiConfig = dependencies.aiConfig || ui.aiConfig;
     win.addEventListener?.("click", (event) => {
@@ -72,6 +98,30 @@
       draw();
     });
     const node = (tag, cls, text) => ui.node(tag, cls, text);
+    const manager = () => {
+      if (!ui.manager)
+        ui.manager = zotero.ZoTracer.DatabaseManager.getInstance();
+      return ui.manager;
+    };
+    function openComposer() {
+      state.confirmDeleteId = null;
+      state.deleteError = "";
+      state.composerOpen = true;
+      draw();
+      ui.byId("insights-composer-close")?.focus?.();
+    }
+    function closeComposer() {
+      state.composerOpen = false;
+      draw();
+      ui.byId("discovery-toolbar-action")?.focus?.();
+    }
+    const onKeydown = (event) => {
+      if (event.key === "Escape" && state.composerOpen) {
+        event.preventDefault?.();
+        closeComposer();
+      }
+    };
+    win.addEventListener?.("keydown", onKeydown);
     const button = (text, action, cls = "discovery-button") => {
       const el = node("button", cls, text);
       el.type = "button";
@@ -112,7 +162,6 @@
     }
     const clearAI = () => {
       state.operation++;
-      state.result = [];
       state.aiError = "";
       state.busy = false;
       state.busyCount = 0;
@@ -124,6 +173,7 @@
         state.revision++;
         clearAI();
         unsubscribe?.();
+        win.removeEventListener?.("keydown", onKeydown);
         state.evidence = [];
         state.data = null;
       },
@@ -387,28 +437,54 @@
           setup,
           configured,
           payload: null,
+          candidates: [],
+          selectedIds: new Set(),
+          effectiveLimit: config.maxRecords,
           destination: "",
           status: "",
           canGenerate: false,
         };
       }
-      const selected = selectedEvidence().map((e) => ({
+      const candidates = selectedEvidence().map((e) => ({
         ...e,
         date: e.timestamp,
       }));
-      if (!selected.length) {
+      if (!candidates.length) {
         return {
           setup,
           configured,
           payload: null,
+          candidates: [],
+          selectedIds: new Set(),
+          effectiveLimit: config.maxRecords,
           destination: "",
           status: tr("discovery-no-period-evidence"),
           canGenerate: false,
         };
       }
+      const manual = state.customSelection !== null;
+      const chosen = manual
+        ? candidates.filter((e) => state.customSelection.has(e.id))
+        : candidates.slice(0, config.maxRecords);
+      const selectedIds = new Set(chosen.map((e) => e.id));
+      const effectiveLimit = manual ? INSIGHT_MAX_RECORDS : config.maxRecords;
+      if (!chosen.length) {
+        return {
+          setup,
+          configured,
+          payload: null,
+          candidates,
+          selectedIds,
+          effectiveLimit,
+          destination: "",
+          status: tr("insights-none-selected"),
+          canGenerate: false,
+        };
+      }
       let payload = null;
       try {
-        payload = insights.buildPayload(selected, {
+        payload = insights.buildPayload(manual ? chosen : candidates, {
+          maxRecords: effectiveLimit,
           language: root.ZoTracerL10n?.locale?.() || "en-US",
         });
       } catch {
@@ -416,6 +492,9 @@
           setup,
           configured,
           payload: null,
+          candidates,
+          selectedIds,
+          effectiveLimit,
           destination: "",
           status: tr("discovery-preview-data-failed"),
           canGenerate: false,
@@ -426,6 +505,9 @@
           setup,
           configured: false,
           payload,
+          candidates,
+          selectedIds,
+          effectiveLimit,
           destination: "",
           status: tr("ai-not-configured"),
           canGenerate: false,
@@ -438,6 +520,9 @@
           setup,
           configured: true,
           payload,
+          candidates,
+          selectedIds,
+          effectiveLimit,
           destination,
           status: "",
           canGenerate: true,
@@ -447,6 +532,9 @@
           setup,
           configured: true,
           payload,
+          candidates,
+          selectedIds,
+          effectiveLimit,
           destination: "",
           status: tr("discovery-preview-config-failed"),
           canGenerate: false,
@@ -466,7 +554,36 @@
       state.busy = true;
       state.busyCount = payload.count;
       state.aiError = "";
-      state.result = [];
+      const range = validRange();
+      const options =
+        state.source === "collaborative" ? state.groups : state.feeds;
+      const selected = state.selectedSources[state.source] ?? null;
+      const snapshot = {
+        id:
+          root.crypto?.randomUUID?.() ||
+          `insight-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        createdAt: +now(),
+        provider: String(preview.setup.provider || "custom"),
+        model: String(preview.setup.model),
+        endpoint: preview.destination,
+        source: state.source,
+        sourceIds: selected === null ? null : selected.map(String),
+        sourceNames:
+          state.source === "personal"
+            ? []
+            : options
+                .filter(
+                  (item) =>
+                    selected === null || selected.includes(String(item.id)),
+                )
+                .map((item) => item.name),
+        range: {
+          period: config.period,
+          start: range.start.toISOString(),
+          end: range.end.toISOString(),
+        },
+        records: JSON.parse(JSON.stringify(payload.records)),
+      };
       draw();
       try {
         const result = await insights.generate({
@@ -478,11 +595,29 @@
           payload,
           language: root.ZoTracerL10n?.locale?.() || "en-US",
         });
-        if (state.disposed || operation !== state.operation) return;
-        state.result = result;
+        const completed = {
+          ...snapshot,
+          title: result[0].title,
+          results: result,
+        };
+        if (state.disposed || operation !== state.operation) {
+          await manager().saveInsightRun(completed);
+          return;
+        }
+        state.selection++;
+        state.pendingRun = {
+          ...snapshot,
+          title: result[0].title,
+          results: result,
+        };
+        state.selectedRun = state.pendingRun;
+        state.selectedId = state.pendingRun.id;
+        await savePending();
       } catch {
-        if (!state.disposed && operation === state.operation)
+        if (!state.disposed && operation === state.operation) {
           state.aiError = tr("discovery-generation-failed");
+          state.composerOpen = true;
+        }
       } finally {
         if (!state.disposed && operation === state.operation) {
           state.busy = false;
@@ -490,6 +625,295 @@
           draw();
         }
       }
+    }
+    async function selectRun(id) {
+      const selection = ++state.selection;
+      state.selectedId = id;
+      state.resetReaderScroll = true;
+      state.confirmDeleteId = null;
+      state.deleteError = "";
+      state.historyError = false;
+      draw();
+      try {
+        const run =
+          state.pendingRun?.id === id
+            ? state.pendingRun
+            : await manager().getInsightRun(id);
+        if (state.disposed || selection !== state.selection) return;
+        if (!run) throw new Error("Missing Insight run");
+        state.selectedRun = run;
+      } catch {
+        if (!state.disposed && selection === state.selection)
+          state.historyError = true;
+      }
+      if (!state.disposed) draw();
+    }
+    async function loadHistory(append = false) {
+      if (state.historyLoading || state.disposed) return;
+      state.historyLoading = true;
+      state.historyError = false;
+      draw();
+      try {
+        const rows = await manager().listInsightRuns({
+          limit: 30,
+          offset: append ? state.history.length : 0,
+        });
+        if (state.disposed) return;
+        state.history = append ? state.history.concat(rows) : rows;
+        state.historyMore = rows.length === 30;
+        state.historyLoaded = true;
+        if (!state.selectedRun && rows.length) await selectRun(rows[0].id);
+      } catch {
+        if (!state.disposed) state.historyError = true;
+      } finally {
+        state.historyLoading = false;
+        if (!state.disposed) draw();
+      }
+    }
+    async function savePending() {
+      if (!state.pendingRun || state.saveBusy) return;
+      const pending = state.pendingRun;
+      state.saveBusy = true;
+      state.saveError = "";
+      draw();
+      try {
+        await manager().saveInsightRun(pending);
+        if (state.disposed) return;
+        state.pendingRun = null;
+        state.saveError = "";
+        state.selectedRun = pending;
+        state.selectedId = pending.id;
+        state.composerOpen = false;
+        await loadHistory();
+      } catch {
+        if (!state.disposed) {
+          state.composerOpen = false;
+          state.saveError = tr("insights-save-failed");
+        }
+      } finally {
+        state.saveBusy = false;
+        if (!state.disposed) draw();
+      }
+    }
+    async function deleteRun(id) {
+      if (state.deleteBusy || state.disposed) return;
+      if (state.pendingRun?.id === id) {
+        state.pendingRun = null;
+        state.saveError = "";
+        state.confirmDeleteId = null;
+        state.deleteError = "";
+        if (state.history.length) await selectRun(state.history[0].id);
+        else {
+          state.selectedRun = null;
+          state.selectedId = null;
+          draw();
+        }
+        return;
+      }
+      state.deleteBusy = true;
+      state.deleteError = "";
+      draw();
+      try {
+        await manager().deleteInsightRun(id);
+        if (state.disposed) return;
+        const removedIndex = state.history.findIndex((item) => item.id === id);
+        state.history = state.history.filter((item) => item.id !== id);
+        state.confirmDeleteId = null;
+        if (state.selectedId === id) {
+          const next =
+            state.history[removedIndex] || state.history[removedIndex - 1];
+          state.selectedRun = null;
+          state.selectedId = null;
+          if (next) await selectRun(next.id);
+        }
+      } catch {
+        if (!state.disposed) state.deleteError = tr("insights-delete-failed");
+      } finally {
+        state.deleteBusy = false;
+        if (!state.disposed) draw();
+      }
+    }
+    function renderHistory(host) {
+      const layout = node("div", "insights-history-layout");
+      const list = node("aside", "insights-history-list");
+      list.setAttribute("aria-label", tr("insights-history"));
+      list.append(node("h3", "", tr("insights-history")));
+      if (state.historyLoading)
+        list.append(node("p", "muted", tr("discovery-loading")));
+      if (state.historyError)
+        list.append(
+          button(tr("insights-history-retry"), () => void loadHistory()),
+        );
+      if (!state.history.length && !state.historyLoading)
+        list.append(node("p", "muted", tr("insights-history-empty")));
+      const pending = state.pendingRun;
+      const visibleHistory =
+        pending && !state.history.some((run) => run.id === pending.id)
+          ? [
+              {
+                ...pending,
+                recordCount: pending.records.length,
+                resultCount: pending.results.length,
+              },
+              ...state.history,
+            ]
+          : state.history;
+      for (const run of visibleHistory) {
+        const item = button(
+          "",
+          () => void selectRun(run.id),
+          "insights-history-item" +
+            (run.id === state.selectedId ? " selected" : ""),
+        );
+        item.setAttribute("aria-pressed", String(run.id === state.selectedId));
+        item.append(
+          node("strong", "", run.title),
+          node("span", "muted", date(new Date(run.createdAt).toISOString())),
+          node(
+            "span",
+            "muted",
+            `${run.model} · ${tr("insights-records", { count: ui.number(run.recordCount) })}`,
+          ),
+        );
+        list.append(item);
+      }
+      if (state.historyMore)
+        list.append(
+          button(tr("insights-history-more"), () => void loadHistory(true)),
+        );
+      const reader = node("section", "insights-reader");
+      reader.id = "insights-current-result";
+      const run = state.selectedRun;
+      if (!run) {
+        const emptyState = node("div", "insights-reader-empty-state");
+        const start = button(
+          tr("insights-new-action"),
+          openComposer,
+          "discovery-button discovery-primary",
+        );
+        start.id = "insights-empty-new";
+        start.disabled = state.busy || state.saveBusy;
+        emptyState.append(
+          node("p", "discovery-empty", tr("insights-reader-empty")),
+          start,
+        );
+        reader.append(emptyState);
+      } else {
+        const header = node("div", "insights-reader-head");
+        const actions = node("div", "insights-delete-controls");
+        if (state.confirmDeleteId === run.id) {
+          const confirmBtn = button(
+            tr("insights-delete-confirm"),
+            () => void deleteRun(run.id),
+            "discovery-button insights-danger-button",
+          );
+          confirmBtn.id = "insights-delete-confirm";
+          confirmBtn.disabled = state.deleteBusy;
+          const cancelBtn = button(tr("insights-delete-cancel"), () => {
+            state.confirmDeleteId = null;
+            state.deleteError = "";
+            draw();
+          });
+          cancelBtn.id = "insights-delete-cancel";
+          cancelBtn.disabled = state.deleteBusy;
+          actions.append(confirmBtn, cancelBtn);
+        } else {
+          const deleteBtn = button(
+            tr("insights-delete"),
+            () => {
+              state.confirmDeleteId = run.id;
+              state.deleteError = "";
+              draw();
+            },
+            "text-button insights-delete-button",
+          );
+          deleteBtn.id = "insights-delete-run";
+          deleteBtn.disabled = state.deleteBusy || state.saveBusy;
+          actions.append(deleteBtn);
+        }
+        header.append(node("h2", "", run.title), actions);
+        reader.append(
+          header,
+          node(
+            "p",
+            "insights-run-meta muted",
+            `${date(new Date(run.createdAt).toISOString())} · ${run.provider} · ${run.model}`,
+          ),
+          node(
+            "p",
+            "insights-run-meta muted",
+            `${run.sourceNames.length ? run.sourceNames.join(", ") : tr("discovery-source-" + run.source)} · ${date(run.range.start)} – ${date(run.range.end)}`,
+          ),
+        );
+        if (state.deleteError) {
+          const errorEl = node("p", "discovery-status", state.deleteError);
+          errorEl.setAttribute("role", "status");
+          reader.append(errorEl);
+        }
+        if (state.pendingRun?.id === run.id) {
+          reader.append(
+            node(
+              "p",
+              "discovery-status",
+              state.saveError || tr("insights-unsaved"),
+            ),
+          );
+          const retry = button(
+            tr("insights-retry-save"),
+            () => void savePending(),
+          );
+          retry.id = "insights-retry-save";
+          retry.disabled = state.saveBusy;
+          reader.append(retry);
+        }
+        const resultArea = node("div", "discovery-results");
+        (run.results || []).forEach((result, index) => {
+          const card = node("article", "discovery-card discovery-insight");
+          const heading = node("div", "discovery-insight-head");
+          heading.append(
+            node(
+              "span",
+              "discovery-insight-index",
+              String(index + 1).padStart(2, "0"),
+            ),
+            node("h3", "", result.title),
+          );
+          card.append(
+            heading,
+            node("p", "discovery-insight-text", result.text),
+          );
+          const details = node("details", "discovery-context");
+          details.append(
+            node(
+              "summary",
+              "",
+              tr("discovery-evidence-count", {
+                count: result.evidenceIds.length,
+              }),
+            ),
+          );
+          for (const id of result.evidenceIds) {
+            const record = run.records.find((item) => item.id === id);
+            if (!record) continue;
+            const evidence = node("div", "discovery-evidence");
+            evidence.append(
+              node("h4", "", record.title),
+              node("p", "muted", date(record.date)),
+              node("blockquote", "discovery-quote", record.text),
+              tags(record.tags),
+            );
+            const live = state.evidence.find((item) => item.id === id);
+            const source = live ? openSource(live) : null;
+            if (source) evidence.append(source);
+            details.append(evidence);
+          }
+          card.append(details);
+          resultArea.append(card);
+        });
+        reader.append(resultArea);
+      }
+      layout.append(list, reader);
+      host.append(layout);
     }
     function renderInsights(host, preview, footer) {
       if (status(host) || empty(host)) return;
@@ -523,94 +947,162 @@
         host.append(loading);
         return;
       }
-      if (state.result.length && !state.aiError) {
-        const resultArea = node("div", "discovery-results");
-        state.result.forEach((result, idx) => {
-          const card = node("article", "discovery-card discovery-insight");
-          const top = node("div", "discovery-card-top");
-          top.append(
-            node("span", "discovery-chip", tr("discovery-ai-label")),
-            node("span", "muted", String(idx + 1).padStart(2, "0")),
-          );
-          card.append(
-            top,
-            node("h3", "", result.title),
-            node("p", "discovery-insight-text", result.text),
-          );
-          const details = node("details", "discovery-context");
-          details.append(
-            node(
-              "summary",
-              "",
-              tr("discovery-evidence-count", {
-                count: result.evidenceIds.length,
-              }),
-            ),
-          );
-          for (const id of result.evidenceIds) {
-            const e = state.evidence.find((e) => e.id === id);
-            if (e) {
-              const evidence = node("div", "discovery-evidence");
-              evidence.append(node("h4", "", e.title), fragment(e));
-              details.append(evidence);
-            }
-          }
-          card.append(details);
-          resultArea.append(card);
-        });
-        host.append(resultArea);
-        return;
-      }
       const statusText = state.aiError || preview?.status || "";
       const p = preview?.payload;
-      if (!statusText && !p) return;
+      const candidates = preview?.candidates || [];
+      if (!statusText && !p && !candidates.length) return;
       const panel = node("section", "discovery-insights-compose");
       if (statusText) {
         const message = node("p", "discovery-status", statusText);
         message.setAttribute("role", "status");
         panel.append(message);
       }
-      if (p) {
+      if (candidates.length) {
         const previewArea = node("div", "discovery-payload");
-        const banner = node("div", "discovery-preview-banner");
-        const head = node("div", "discovery-preview-head");
-        head.append(
+        if (p) {
+          const banner = node("div", "discovery-preview-banner");
+          const head = node("div", "discovery-preview-head");
+          head.append(
+            node(
+              "p",
+              "discovery-preview-title",
+              preview.destination
+                ? tr("discovery-send-summary", {
+                    count: ui.number(p.count),
+                    endpoint: preview.destination,
+                  })
+                : tr("discovery-preview-summary", {
+                    count: ui.number(p.count),
+                  }),
+            ),
+          );
+          if (p.truncated) {
+            const badge = node(
+              "span",
+              "discovery-preview-badge",
+              tr("discovery-truncated-badge"),
+            );
+            badge.title = tr("discovery-payload-truncated", {
+              limit: ui.number(preview.effectiveLimit || config.maxRecords),
+            });
+            head.append(badge);
+          }
+          banner.append(
+            head,
+            node(
+              "p",
+              "discovery-preview-note",
+              tr("discovery-send-disclosure"),
+            ),
+          );
+          const details = node("details", "discovery-raw-payload");
+          details.append(
+            node("summary", "", tr("discovery-exact-payload")),
+            node("pre", "", JSON.stringify({ records: p.records }, null, 2)),
+          );
+          banner.append(details);
+          previewArea.append(banner);
+        }
+
+        const selectionBar = node("div", "discovery-selection-bar");
+        const limitGroup = node("div", "discovery-limit-group");
+        limitGroup.append(
+          node("span", "discovery-limit-label", tr("insights-limit-label")),
+        );
+        const limitControl = node(
+          "div",
+          "period-control discovery-limit-control",
+        );
+        limitControl.setAttribute("aria-label", tr("insights-limit-label"));
+        for (const preset of INSIGHT_LIMIT_PRESETS) {
+          const active =
+            state.customSelection === null && config.maxRecords === preset;
+          const pick = button(
+            tr("insights-limit-option", { count: ui.number(preset) }),
+            () => {
+              config.maxRecords = preset;
+              resetSelection();
+              clearAI();
+              draw();
+            },
+            active ? "selected" : "",
+          );
+          pick.id = "insights-limit-" + preset;
+          pick.setAttribute("aria-pressed", String(active));
+          pick.disabled = state.busy;
+          limitControl.append(pick);
+        }
+        limitGroup.append(limitControl);
+
+        const selectionMeta = node("div", "discovery-selection-meta");
+        const bytes =
+          p?.bytes ??
+          (p?.serialized
+            ? encodeURIComponent(p.serialized).replace(/%[A-F\d]{2}/gi, "x")
+                .length
+            : 0);
+        selectionMeta.append(
           node(
-            "p",
-            "discovery-preview-title",
-            preview.destination
-              ? tr("discovery-send-summary", {
-                  count: ui.number(p.count),
-                  endpoint: preview.destination,
-                })
-              : tr("discovery-preview-summary", {
-                  count: ui.number(p.count),
-                }),
+            "span",
+            "muted",
+            tr("insights-selected-count", {
+              selected: ui.number(p ? p.count : 0),
+              total: ui.number(candidates.length),
+              kb: (bytes / 1024).toFixed(1),
+            }),
           ),
         );
-        if (p.truncated) {
-          const badge = node(
-            "span",
-            "discovery-preview-badge",
-            tr("discovery-truncated-badge"),
-          );
-          badge.title = tr("discovery-payload-truncated");
-          head.append(badge);
-        }
-        banner.append(
-          head,
-          node("p", "discovery-preview-note", tr("discovery-send-disclosure")),
+        const selectAllCount = Math.min(candidates.length, config.maxRecords);
+        const selectAll = button(
+          tr("insights-select-all", { count: ui.number(selectAllCount) }),
+          () => {
+            state.customSelection = new Set(
+              candidates.slice(0, selectAllCount).map((item) => item.id),
+            );
+            clearAI();
+            draw();
+          },
+          "text-button",
         );
-        const details = node("details", "discovery-raw-payload");
-        details.append(
-          node("summary", "", tr("discovery-exact-payload")),
-          node("pre", "", JSON.stringify({ records: p.records }, null, 2)),
+        selectAll.id = "insights-select-all";
+        selectAll.disabled = state.busy;
+        const clearSel = button(
+          tr("insights-clear-selection"),
+          () => {
+            state.customSelection = new Set();
+            clearAI();
+            draw();
+          },
+          "text-button",
         );
-        banner.append(details);
-        previewArea.append(banner);
+        clearSel.id = "insights-clear-selection";
+        clearSel.disabled = state.busy || !preview.selectedIds?.size;
+        selectionMeta.append(selectAll, clearSel);
+        selectionBar.append(limitGroup, selectionMeta);
+        previewArea.append(selectionBar);
+
+        const payloadById = new Map(
+          (p?.records || []).map((rec) => [rec.id, rec]),
+        );
+        const selectedIds = preview.selectedIds || new Set();
+        const visibleCount = Math.min(candidates.length, state.previewVisible);
         const list = node("div", "discovery-preview-list");
-        (p.records || []).forEach((rec, idx) => {
-          const item = node("article", "discovery-preview-item");
+        candidates.slice(0, visibleCount).forEach((candidate, idx) => {
+          const isSelected = selectedIds.has(candidate.id);
+          const rec = payloadById.get(candidate.id) || {
+            id: candidate.id,
+            title: candidate.title || "",
+            text: candidate.text || "",
+            date: candidate.timestamp || candidate.date || "",
+            tags: Array.isArray(candidate.tags) ? candidate.tags : [],
+            evidenceType: candidate.evidenceType,
+          };
+          const item = node(
+            "article",
+            isSelected
+              ? "discovery-preview-item"
+              : "discovery-preview-item is-unselected",
+          );
           const itemHead = node("div", "discovery-preview-item-head");
           const typeKey =
             rec.evidenceType === "title-only"
@@ -619,7 +1111,34 @@
                 ? "discovery-note"
                 : "discovery-annotation";
           const metaLeft = node("div", "discovery-preview-item-badges");
+          const check = node("input", "discovery-preview-check");
+          check.type = "checkbox";
+          check.checked = isSelected;
+          check.disabled =
+            state.busy ||
+            (!isSelected && selectedIds.size >= INSIGHT_MAX_RECORDS);
+          check.setAttribute("data-preview-select", candidate.id);
+          check.setAttribute(
+            "aria-label",
+            tr("insights-item-select-aria", { index: ui.number(idx + 1) }),
+          );
+          check.addEventListener("change", () => {
+            const next = new Set(
+              state.customSelection === null
+                ? selectedIds
+                : state.customSelection,
+            );
+            if (check.checked) {
+              if (next.size < INSIGHT_MAX_RECORDS) next.add(candidate.id);
+            } else {
+              next.delete(candidate.id);
+            }
+            state.customSelection = next;
+            clearAI();
+            draw();
+          });
           metaLeft.append(
+            check,
             node(
               "span",
               "discovery-preview-index",
@@ -627,6 +1146,15 @@
             ),
             node("span", "discovery-chip", tr(typeKey)),
           );
+          if (isSelected && p && !payloadById.has(candidate.id)) {
+            metaLeft.append(
+              node(
+                "span",
+                "discovery-preview-omitted",
+                tr("insights-omitted-by-size"),
+              ),
+            );
+          }
           itemHead.append(metaLeft, node("span", "muted", date(rec.date)));
           item.append(itemHead);
           if (rec.evidenceType === "title-only") {
@@ -658,6 +1186,21 @@
           list.append(item);
         });
         previewArea.append(list);
+        if (candidates.length > visibleCount) {
+          const more = button(
+            tr("insights-show-more-candidates", {
+              remaining: ui.number(candidates.length - visibleCount),
+            }),
+            () => {
+              state.previewVisible += 50;
+              draw();
+            },
+            "discovery-button discovery-preview-more",
+          );
+          more.id = "insights-show-more-candidates";
+          more.disabled = state.busy;
+          previewArea.append(more);
+        }
         panel.append(previewArea);
         if (footer) {
           const send = button(
@@ -666,7 +1209,11 @@
             "discovery-button discovery-primary",
           );
           send.id = "discovery-generate";
-          send.disabled = !preview.canGenerate || state.busy;
+          send.disabled =
+            !preview.canGenerate ||
+            state.busy ||
+            state.saveBusy ||
+            !!state.pendingRun;
           footer.append(send);
         }
       }
@@ -705,6 +1252,7 @@
               if (!config.from) config.from = defaults.from;
               if (!config.to) config.to = defaults.to;
             }
+            resetSelection();
             clearAI();
             draw();
           },
@@ -728,6 +1276,7 @@
           input.setAttribute("aria-label", tr("custom-" + name));
           input.addEventListener("change", () => {
             config[name] = input.value;
+            resetSelection();
             clearAI();
             draw();
           });
@@ -749,6 +1298,7 @@
             direction,
             now(),
           );
+          resetSelection();
           clearAI();
           draw();
         };
@@ -789,6 +1339,7 @@
           "↺",
           () => {
             config.anchor = now();
+            resetSelection();
             clearAI();
             draw();
           },
@@ -850,6 +1401,8 @@
         () => selectIDs([]),
         "text-button",
       );
+      all.disabled = state.busy;
+      clear.disabled = state.busy;
       clear.id = "discovery-sources-clear";
       actions.append(
         node(
@@ -871,6 +1424,7 @@
           const row = node("label", "discovery-source-option");
           const input = node("input", "");
           input.type = "checkbox";
+          input.disabled = state.busy;
           input.checked = chosen.includes(String(item.id));
           input.id = "discovery-source-option-" + item.id;
           input.addEventListener("change", () =>
@@ -903,12 +1457,38 @@
       if (state.disposed || !views.includes(ui.view)) return;
       const host = ui.byId("discovery-" + ui.view);
       if (!host) return;
+      const resetComposerScroll = state.resetComposerScroll;
+      const resetReaderScroll = state.resetReaderScroll;
+      state.resetComposerScroll = false;
+      state.resetReaderScroll = false;
+      const scrollSnapshot = {
+        ".insights-composer-body": resetComposerScroll
+          ? 0
+          : host.querySelector?.(".insights-composer-body")?.scrollTop || 0,
+        ".insights-history-list":
+          host.querySelector?.(".insights-history-list")?.scrollTop || 0,
+        ".insights-reader": resetReaderScroll
+          ? 0
+          : host.querySelector?.(".insights-reader")?.scrollTop || 0,
+        ".discovery-scroll":
+          host.querySelector?.(".discovery-scroll")?.scrollTop || 0,
+      };
+      const rawPayloadOpen =
+        !resetComposerScroll &&
+        Boolean(host.querySelector?.(".discovery-raw-payload")?.open);
+      const active = win.document?.activeElement;
+      const focusedInHost = Boolean(active && host.contains?.(active));
+      const focusSelect = focusedInHost
+        ? active.getAttribute?.("data-preview-select") || ""
+        : "";
+      const focusId =
+        focusedInHost && !focusSelect && active.id ? active.id : "";
       host.replaceChildren();
       const toolbar = ui.byId("discovery-toolbar");
       if (!toolbar) return;
       toolbar.replaceChildren();
       toolbar.hidden = false;
-      if (ui.view === "insights") toolbar.append(timeControls());
+
       const insightsPreview =
         ui.view === "insights" &&
         !state.loading &&
@@ -932,6 +1512,7 @@
           },
           source === state.source ? "selected" : "",
         );
+        pick.disabled = state.busy;
         pick.id = "discovery-source-" + source;
         pick.setAttribute("aria-pressed", String(source === state.source));
         pick.append(
@@ -946,49 +1527,74 @@
       }
       sources.append(segments);
       if (ui.view !== "wander") {
+        const isInsights = ui.view === "insights";
         const configured = aiConfig?.ready() || false;
-        const setup = ui.view === "insights" && !configured;
-        const title = tr(
-          setup
-            ? "settings-tab-ai"
-            : ui.view === "insights"
-              ? "discovery-generate"
-              : "discovery-refresh",
-        );
+        const title = isInsights
+          ? tr("insights-new-action")
+          : tr("discovery-refresh");
         const action = button(
           "",
           () => {
-            if (setup) ui.openAISettings?.();
-            else if (ui.view === "insights") void runGenerate(insightsPreview);
+            if (isInsights) openComposer();
             else void ui.renderDiscovery(true);
           },
           "discovery-toolbar-action" +
-            (setup ? " discovery-setup-action" : "") +
-            (ui.view === "insights" && configured ? " discovery-primary" : ""),
+            (isInsights ? " discovery-compose-action" : "") +
+            (isInsights && configured ? " discovery-primary" : ""),
         );
         action.id = "discovery-toolbar-action";
         action.setAttribute("aria-label", title);
         action.title = title;
-        action.append(
-          ui.icon(
-            setup
-              ? "settings"
-              : ui.view === "insights"
-                ? "sparkles"
-                : "refresh",
-          ),
-        );
-        if (setup) action.append(node("span", "", title));
+        action.append(ui.icon(isInsights ? "sparkles" : "refresh"));
+        if (isInsights) action.append(node("span", "", title));
         action.disabled =
-          !setup &&
-          (state.loading ||
-            state.busy ||
-            (ui.view === "insights" && !insightsPreview?.canGenerate));
+          state.busy || state.saveBusy || (!isInsights && state.loading);
         sources.append(action);
       }
-      toolbar.append(sources);
+      if (ui.view === "insights") {
+        const action =
+          sources.querySelector?.("#discovery-toolbar-action") ||
+          sources.children[sources.children.length - 1];
+        const left = node("div", "insights-toolbar-left");
+        if (state.busy) {
+          const busyBanner = node("div", "insights-busy-banner");
+          busyBanner.setAttribute("role", "status");
+          const spinner = node("span", "insights-busy-spinner");
+          spinner.setAttribute("aria-hidden", "true");
+          busyBanner.append(
+            spinner,
+            node("span", "", tr("insights-generating-banner")),
+          );
+          if (!state.composerOpen) {
+            const viewProgress = button(
+              tr("insights-view-progress"),
+              openComposer,
+              "text-button",
+            );
+            viewProgress.id = "insights-view-progress";
+            busyBanner.append(viewProgress);
+          }
+          left.append(busyBanner);
+        } else {
+          const unsaved =
+            state.pendingRun &&
+            !state.history.some((run) => run.id === state.pendingRun.id);
+          const total = state.history.length + (unsaved ? 1 : 0);
+          if (total > 0) {
+            left.append(
+              node(
+                "span",
+                "insights-toolbar-summary muted",
+                tr("insights-history-count", { count: ui.number(total) }),
+              ),
+            );
+          }
+        }
+        if (left.children.length) toolbar.append(left);
+        if (action) toolbar.append(action);
+      } else toolbar.append(sources);
       const shell = node("section", "discovery-content-shell");
-      shell.append(informationBar());
+      if (ui.view !== "insights") shell.append(informationBar());
       const body = node("div", "discovery-scroll");
       body.id = "discovery-scroll-" + ui.view;
       body.setAttribute("role", "region");
@@ -999,24 +1605,96 @@
         state.loading ||
         state.error ||
         !state.evidence.length ||
-        !(
-          ui.view === "wander" ||
-          (ui.view === "insights" &&
-            !state.busy &&
-            !(state.result.length && !state.aiError) &&
-            Boolean(insightsPreview?.payload))
-        );
-      if (ui.view === "insights" && config.period === "custom" && !validRange())
-        body.append(
-          node("p", "discovery-range-error", tr("error-invalid-range")),
-        );
-      if (state.data?.issues?.length)
+        ui.view !== "wander";
+      if (state.data?.issues?.length && ui.view !== "insights")
         body.append(node("p", "discovery-status", state.data.issues.join(" ")));
       if (ui.view === "rediscover") renderReview(body);
       else if (ui.view === "wander") renderWander(body, footer);
-      else renderInsights(body, insightsPreview, footer);
-      shell.append(body, footer);
+      else renderHistory(body);
+      if (ui.view === "insights") footer.hidden = true;
+      if (ui.view === "insights") shell.append(body);
+      else shell.append(body, footer);
       host.append(shell);
+      if (ui.view === "insights" && state.composerOpen) {
+        const overlay = node("div", "insights-composer-overlay");
+        const drawer = node("section", "insights-composer");
+        drawer.id = "insights-composer";
+        drawer.setAttribute("role", "dialog");
+        drawer.setAttribute("aria-modal", "true");
+        drawer.setAttribute("aria-label", tr("insights-compose-title"));
+        const heading = node("div", "insights-composer-header");
+        const close = button(tr("insights-compose-close"), closeComposer);
+        close.id = "insights-composer-close";
+        heading.append(node("h2", "", tr("insights-compose-title")), close);
+        const controls = node("div", "insights-composer-controls");
+        controls.append(timeControls(), sources);
+        const draft = node("div", "insights-composer-body");
+        if (config.period === "custom" && !validRange())
+          draft.append(
+            node("p", "discovery-range-error", tr("error-invalid-range")),
+          );
+        if (state.data?.issues?.length)
+          draft.append(
+            node("p", "discovery-status", state.data.issues.join(" ")),
+          );
+        const actions = node("div", "discovery-content-actions");
+        actions.id = "insights-composer-actions";
+        if (!aiConfig?.ready()) {
+          const settings = button(tr("settings-tab-ai"), () =>
+            ui.openAISettings?.(),
+          );
+          settings.id = "insights-ai-settings";
+          actions.append(settings);
+        }
+        renderInsights(draft, insightsPreview, actions);
+        actions.hidden = !actions.children.length;
+        drawer.append(heading, controls, informationBar(), draft, actions);
+        drawer.addEventListener("keydown", (event) => {
+          if (event.key !== "Tab" || !drawer.querySelectorAll) return;
+          const controls = Array.from(
+            drawer.querySelectorAll(
+              "button:not([disabled]), input:not([disabled]), summary, [tabindex='0']",
+            ),
+          );
+          const first = controls[0],
+            last = controls[controls.length - 1];
+          const active = win.document?.activeElement;
+          if (event.shiftKey && active === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && active === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        });
+        overlay.append(drawer);
+        overlay.addEventListener("click", (event) => {
+          if (event.target === overlay) closeComposer();
+        });
+        host.append(overlay);
+      }
+      if (rawPayloadOpen) {
+        const raw = host.querySelector?.(".discovery-raw-payload");
+        if (raw) raw.open = true;
+      }
+      if (focusSelect) {
+        const target = Array.from(
+          host.querySelectorAll?.("[data-preview-select]") || [],
+        ).find(
+          (el) => el.getAttribute?.("data-preview-select") === focusSelect,
+        );
+        target?.focus?.({ preventScroll: true });
+      } else if (focusId) {
+        const target = Array.from(host.querySelectorAll?.("[id]") || []).find(
+          (el) => el.id === focusId,
+        );
+        target?.focus?.({ preventScroll: true });
+      }
+      for (const [selector, top] of Object.entries(scrollSnapshot)) {
+        if (!top) continue;
+        const container = host.querySelector?.(selector);
+        if (container) container.scrollTop = top;
+      }
     }
 
     ui.invalidateDiscovery = function () {
@@ -1028,6 +1706,7 @@
       state.current = null;
       state.tag = "";
       state.context = false;
+      resetSelection();
       clearAI();
       if (views.includes(ui.view)) void ui.renderDiscovery();
     };
@@ -1041,7 +1720,10 @@
       }
       draw();
       if (state.promise) return state.promise;
-      if (state.data) return Promise.resolve();
+      if (state.data)
+        return ui.view === "insights" && !state.historyLoaded
+          ? loadHistory()
+          : Promise.resolve();
       const revision = state.revision;
       state.loading = true;
       state.error = false;
@@ -1051,6 +1733,8 @@
           if (!ui.manager)
             ui.manager = zotero.ZoTracer.DatabaseManager.getInstance();
           await ui.manager.init?.();
+          if (ui.view === "insights" && !state.historyLoaded)
+            await loadHistory();
           if (state.disposed || revision !== state.revision) return;
           const selectedSource = state.source,
             selectedIDs = state.selectedSources[state.source];

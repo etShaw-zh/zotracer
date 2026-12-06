@@ -1,3 +1,7 @@
+import {
+  InsightHistoryRepository,
+  type InsightRun,
+} from "./db/insight-history";
 import { AIStorage, type AIUsageEvent } from "./aiStorage";
 import { DiscoveryRepository } from "./db/discovery";
 import { CharteroImportRepository } from "./db/chartero-import";
@@ -109,6 +113,18 @@ export class DatabaseManager {
     return this.run(() => this.aiStorage.recordAIUsage(event));
   }
 
+  public saveInsightRun(input: InsightRun) {
+    return this.run(() => new InsightHistoryRepository(this.db).save(input));
+  }
+  public listInsightRuns(options: { limit?: number; offset?: number } = {}) {
+    return this.run(() => new InsightHistoryRepository(this.db).list(options));
+  }
+  public getInsightRun(id: string) {
+    return this.run(() => new InsightHistoryRepository(this.db).get(id));
+  }
+  public deleteInsightRun(id: string) {
+    return this.run(() => new InsightHistoryRepository(this.db).remove(id));
+  }
   public logActivity(data: ActivityData) {
     return this.run(() => this.repository.record(data));
   }

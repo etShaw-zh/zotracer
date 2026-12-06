@@ -12,6 +12,7 @@ class Element {
     this.listeners = {};
     this.attributes = {};
     this.value = "";
+    this.scrollTop = 0;
   }
   append(...nodes) {
     this.children.push(...nodes);
@@ -22,8 +23,40 @@ class Element {
   setAttribute(k, v) {
     this.attributes[k] = v;
   }
+  getAttribute(k) {
+    return this.attributes[k];
+  }
   addEventListener(k, fn) {
     this.listeners[k] = fn;
+  }
+  contains(node) {
+    return this.all().includes(node);
+  }
+  querySelectorAll(selector) {
+    if (selector.startsWith("#")) {
+      const id = selector.slice(1);
+      return this.all().filter((n) => n.id === id);
+    }
+    if (selector.startsWith(".")) {
+      const cls = selector.slice(1);
+      return this.all().filter((n) =>
+        String(n.className || "")
+          .split(/\s+/)
+          .includes(cls),
+      );
+    }
+    if (selector === "[data-preview-select]") {
+      return this.all().filter(
+        (n) => n.attributes?.["data-preview-select"] !== undefined,
+      );
+    }
+    if (selector === "[id]") {
+      return this.all().filter((n) => Boolean(n.id));
+    }
+    return [];
+  }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
   }
   all() {
     return [
@@ -45,6 +78,7 @@ function setup(fetch, options = {}) {
   hosts.set("discovery-toolbar", new Element("div"));
   const unload = {};
   const requests = [];
+  const history = options.history || [];
   let generated = 0;
   const evidence = {
     id: "e1",
@@ -65,6 +99,25 @@ function setup(fetch, options = {}) {
     icon: (name) => new Element("svg", name),
     model: require("../addon/content/dashboard-model.js"),
     manager: {
+      listInsightRuns: async ({ limit = 100, offset = 0 } = {}) =>
+        history.slice(offset, offset + limit).map((r) => ({
+          ...r,
+          recordCount: r.records.length,
+          resultCount: r.results.length,
+        })),
+      getInsightRun: async (id) => history.find((r) => r.id === id) || null,
+      saveInsightRun: async (run) => {
+        if (options.saveError) throw Error("storage");
+        history.push(JSON.parse(JSON.stringify(run)));
+        return run;
+      },
+      deleteInsightRun: async (id) => {
+        if (options.deleteError) throw Error("delete failed");
+        const index = history.findIndex((r) => r.id === id);
+        if (index === -1) return false;
+        history.splice(index, 1);
+        return true;
+      },
       getDiscoveryEvidence:
         fetch || (async () => ({ rows: [evidence], total: 1, limit: 2000 })),
     },
@@ -93,12 +146,7 @@ function setup(fetch, options = {}) {
     nextWander: (pool) => pool[0],
   };
   const insights = {
-    buildPayload: (rows) => ({
-      records: rows,
-      serialized: JSON.stringify(rows),
-      count: rows.length,
-      truncated: false,
-    }),
+    buildPayload: transport.buildPayload,
     validateEndpoint: (x) => x,
     generate: async (...args) => {
       generated++;
@@ -116,7 +164,12 @@ function setup(fetch, options = {}) {
   api.attach(
     ui,
     zotero,
-    { addEventListener: (k, fn) => (unload[k] = fn) },
+    {
+      addEventListener: (k, fn) => (unload[k] = fn),
+      removeEventListener: (k, fn) => {
+        if (unload[k] === fn) delete unload[k];
+      },
+    },
     { model, insights, now: () => new Date("2020-01-15") },
   );
   return {
@@ -125,6 +178,7 @@ function setup(fetch, options = {}) {
     unload,
     requests,
     aiConfig,
+    history,
     get generated() {
       return generated;
     },
@@ -195,7 +249,7 @@ test("late evidence cannot render after window unload", async () => {
   await loading;
   assert.equal(JSON.stringify([...f.hosts.values()]), before);
 });
-test("insights render payload preview immediately and send directly with loading state on Generate", async () => {
+test("insights open a material panel and send explicitly while preserving existing results", async () => {
   let resolveGenerate;
   const f = setup(undefined, {
     generate: () =>
@@ -206,6 +260,7 @@ test("insights render payload preview immediately and send directly with loading
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   await flush();
+  find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-endpoint"), undefined);
   assert.ok(all(f).some((n) => n.className === "discovery-payload"));
   assert.equal(find(f, "discovery-generate").disabled, true);
@@ -218,7 +273,7 @@ test("insights render payload preview immediately and send directly with loading
   assert.equal(find(f, "discovery-generate").disabled, false);
   assert.equal(find(f, "discovery-toolbar-action").disabled, false);
 
-  find(f, "discovery-toolbar-action").listeners.click();
+  find(f, "discovery-generate").listeners.click();
   assert.equal(f.generated, 1);
   assert.ok(all(f).some((n) => n.className === "discovery-insights-loading"));
   assert.ok(all(f).some((n) => n.className === "discovery-spinner"));
@@ -235,10 +290,11 @@ test("insights render payload preview immediately and send directly with loading
   assert.ok(all(f).some((n) => n.className === "discovery-results"));
   assert.equal(find(f, "discovery-toolbar-action").disabled, false);
 
+  find(f, "discovery-toolbar-action").listeners.click();
   f.aiConfig.update({ model: "other-model" });
   assert.equal(
     all(f).some((n) => n.className === "discovery-results"),
-    false,
+    true,
   );
   assert.ok(all(f).some((n) => n.className === "discovery-payload"));
   assert.equal(find(f, "discovery-generate").disabled, false);
@@ -260,6 +316,7 @@ test("configured insights distinguish an empty recent period from missing AI set
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   await flush();
+  find(f, "discovery-toolbar-action").listeners.click();
   f.aiConfig.update({ apiKey: "configured-key" });
   assert.equal(f.generated, 0);
   assert.ok(
@@ -269,7 +326,7 @@ test("configured insights distinguish an empty recent period from missing AI set
         globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
     ),
   );
-  assert.equal(find(f, "discovery-toolbar-action").disabled, true);
+  assert.equal(find(f, "discovery-generate")?.disabled ?? true, true);
   find(f, "discovery-period-all").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   assert.equal(find(f, "discovery-toolbar-action").disabled, false);
@@ -280,6 +337,7 @@ test("changing discovery sources updates live preview directly and renders RSS a
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   f.aiConfig.update({ apiKey: "configured" });
+  find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   f.ui.manager.getDiscoverySubscriptions = async () => ({
     sources: [{ id: 5, name: "A journal" }],
@@ -337,20 +395,22 @@ test("late personal data cannot replace a newly selected subscription source", a
   assert.ok(all(f).some((n) => n.textContent === "RSS stays selected"));
 });
 
-test("Insights toolbar opens settings until configured and time changes immediately update live preview", async () => {
+test("Insights panel offers AI settings and date changes only update the draft", async () => {
   const f = setup();
   let opened = 0;
   f.ui.openAISettings = () => opened++;
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   find(f, "discovery-toolbar-action").listeners.click();
+  find(f, "insights-ai-settings").listeners.click();
   assert.equal(opened, 1);
   f.aiConfig.update({ apiKey: "configured" });
+  find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   assert.equal(find(f, "discovery-toolbar-action").disabled, false);
   find(f, "discovery-period-today").listeners.click();
   assert.equal(find(f, "discovery-generate"), undefined);
-  assert.equal(find(f, "discovery-toolbar-action").disabled, true);
+  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
   assert.ok(
     all(f).some(
       (n) =>
@@ -442,6 +502,7 @@ test("Insights custom range defaults to current month to date with separator and
   await f.ui.renderDiscovery();
   await flush();
 
+  find(f, "discovery-toolbar-action").listeners.click();
   find(f, "discovery-period-custom").listeners.click();
   assert.equal(find(f, "discovery-date-from").value, "2020-01-01");
   assert.equal(find(f, "discovery-date-to").value, "2020-01-15");
@@ -466,6 +527,32 @@ test("Insights custom range defaults to current month to date with separator and
     .find((n) => n.className === "discovery-content-actions");
   assert.equal(footer.hidden, false);
   assert.ok(footer.all().some((n) => n.id === "discovery-generate"));
+});
+
+test("saved insights survive draft changes and a newly opened dashboard", async () => {
+  const f = setup();
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+  f.aiConfig.update({ apiKey: "configured" });
+  find(f, "discovery-toolbar-action").listeners.click();
+  assert.equal(f.generated, 0);
+  await find(f, "discovery-generate").listeners.click();
+  await flush();
+  assert.equal(f.history.length, 1);
+  assert.ok(find(f, "insights-current-result"));
+  find(f, "discovery-toolbar-action").listeners.click();
+  find(f, "discovery-period-today").listeners.click();
+  assert.ok(find(f, "insights-current-result"));
+  assert.ok(all(f).some((n) => n.textContent === "A connection"));
+  assert.equal(f.generated, 1);
+  const reopened = setup(undefined, { history: f.history });
+  reopened.ui.view = "insights";
+  await reopened.ui.renderDiscovery();
+  await flush();
+  assert.ok(all(reopened).some((n) => n.textContent === "A connection"));
+  assert.ok(all(reopened).some((n) => n.textContent === "A research thought"));
+  assert.equal(reopened.generated, 0);
 });
 
 test("buildEvidence and openSource preserve annotation identity for reader navigation", async () => {
@@ -517,4 +604,305 @@ test("buildEvidence and openSource preserve annotation identity for reader navig
     annotationId: 88,
     annotationKey: "ANNKEY88",
   });
+});
+
+test("insights history switches runs, loads more, and supports two-step deletion", async () => {
+  const makeRun = (id, createdAt, title, findingText) => ({
+    id,
+    createdAt,
+    title,
+    provider: "openai",
+    model: "test-model",
+    endpoint: "https://example.test/v1",
+    source: "personal",
+    sourceIds: null,
+    sourceNames: [],
+    range: {
+      period: "month",
+      start: "2020-01-01T00:00:00.000Z",
+      end: "2020-01-15T23:59:59.999Z",
+    },
+    records: [
+      {
+        id: "e1",
+        title: "Paper",
+        text: "A research thought",
+        date: "2020-01-02",
+        tags: ["topic"],
+      },
+    ],
+    results: [{ title, text: findingText, evidenceIds: ["e1"] }],
+  });
+  const history = Array.from({ length: 31 }, (_, i) =>
+    makeRun(
+      `run-${String(i + 1).padStart(8, "0")}`,
+      100000 - i * 1000,
+      `Insight ${i + 1}`,
+      `Body ${i + 1}`,
+    ),
+  );
+  const f = setup(undefined, { history });
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+
+  let items = all(f).filter((n) =>
+    (n.className || "").includes("insights-history-item"),
+  );
+  assert.equal(items.length, 30);
+  assert.ok(all(f).some((n) => n.textContent === "Body 1"));
+
+  // Switch to the second saved run.
+  await items[1].listeners.click();
+  await flush();
+  assert.ok(all(f).some((n) => n.textContent === "Body 2"));
+
+  // Load more history items (31st entry).
+  const loadMore = all(f).find(
+    (n) =>
+      n.tag === "button" &&
+      n.textContent === globalThis.ZoTracerL10n.t("insights-history-more"),
+  );
+  assert.ok(loadMore);
+  await loadMore.listeners.click();
+  await flush();
+  items = all(f).filter((n) =>
+    (n.className || "").includes("insights-history-item"),
+  );
+  assert.equal(items.length, 31);
+
+  // Cancel delete keeps record intact; confirm deletes and selects the next run.
+  find(f, "insights-delete-run").listeners.click();
+  assert.ok(find(f, "insights-delete-confirm"));
+  find(f, "insights-delete-cancel").listeners.click();
+  assert.equal(find(f, "insights-delete-confirm"), undefined);
+
+  find(f, "insights-delete-run").listeners.click();
+  await find(f, "insights-delete-confirm").listeners.click();
+  await flush();
+  assert.equal(f.history.length, 30);
+  assert.equal(
+    all(f).some((n) => n.textContent === "Body 2"),
+    false,
+  );
+  assert.ok(all(f).some((n) => n.textContent === "Body 3"));
+});
+
+test("save failures stay isolated from composer draft and retry clears pending state", async () => {
+  const options = { saveError: true };
+  const f = setup(undefined, options);
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+  f.aiConfig.update({ apiKey: "configured" });
+
+  find(f, "discovery-toolbar-action").listeners.click();
+  await find(f, "discovery-generate").listeners.click();
+  await flush();
+
+  assert.equal(f.history.length, 0);
+  assert.equal(find(f, "insights-composer"), undefined);
+  assert.ok(find(f, "insights-retry-save"));
+  assert.ok(
+    all(f).some(
+      (n) =>
+        n.textContent === globalThis.ZoTracerL10n.t("insights-save-failed"),
+    ),
+  );
+
+  // Opening composer for a new draft must not show the save error inside composer.
+  find(f, "discovery-toolbar-action").listeners.click();
+  const composer = find(f, "insights-composer");
+  assert.ok(composer);
+  assert.equal(
+    composer
+      .all()
+      .some(
+        (n) =>
+          n.textContent === globalThis.ZoTracerL10n.t("insights-save-failed"),
+      ),
+    false,
+  );
+  find(f, "insights-composer-close").listeners.click();
+
+  // Retry saving once storage recovers.
+  options.saveError = false;
+  await find(f, "insights-retry-save").listeners.click();
+  await flush();
+  assert.equal(f.history.length, 1);
+  assert.equal(find(f, "insights-retry-save"), undefined);
+});
+
+test("composer places range errors inside drawer, handles Escape/busy banner, and cleans up on unload", async () => {
+  let resolveGenerate;
+  const f = setup(undefined, {
+    generate: () => new Promise((resolve) => (resolveGenerate = resolve)),
+  });
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+  f.aiConfig.update({ apiKey: "configured" });
+
+  // Open via empty-state CTA button.
+  find(f, "insights-empty-new").listeners.click();
+  assert.ok(find(f, "insights-composer"));
+
+  // Invalid custom range error belongs inside composer, never inside history scroll region.
+  find(f, "discovery-period-custom").listeners.click();
+  find(f, "discovery-date-from").value = "2020-02-01";
+  find(f, "discovery-date-from").listeners.change();
+  const composer = find(f, "insights-composer");
+  const scroll = find(f, "discovery-scroll-insights");
+  assert.ok(
+    composer.all().some((n) => n.className === "discovery-range-error"),
+  );
+  assert.equal(
+    scroll.all().some((n) => n.className === "discovery-range-error"),
+    false,
+  );
+
+  // Switch back to Month, start generating, close via Escape, and verify busy banner reopens drawer.
+  find(f, "discovery-period-month").listeners.click();
+  find(f, "discovery-generate").listeners.click();
+  assert.equal(typeof f.unload.keydown, "function");
+  f.unload.keydown({ key: "Escape", preventDefault() {} });
+  assert.equal(find(f, "insights-composer"), undefined);
+  assert.ok(find(f, "insights-view-progress"));
+  find(f, "insights-view-progress").listeners.click();
+  assert.ok(find(f, "insights-composer"));
+  assert.ok(all(f).some((n) => n.className === "discovery-insights-loading"));
+
+  resolveGenerate([
+    { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
+  ]);
+  await flush();
+  assert.equal(find(f, "insights-view-progress"), undefined);
+
+  f.unload.unload();
+  assert.equal(f.unload.keydown, undefined);
+});
+
+test("insights composer supports limit presets (20/50/100) and per-record checkbox selection", async () => {
+  const candidates = Array.from({ length: 35 }, (_, i) => ({
+    id: `e-${i + 1}`,
+    articleKey: `art-${i + 1}`,
+    title: `Paper ${i + 1}`,
+    text: `Thought ${i + 1}`,
+    timestamp: `2020-01-${String((i % 14) + 1).padStart(2, "0")} 12:00:00`,
+    tags: ["topic"],
+    kind: "note",
+    articleId: i + 1,
+  }));
+  let sentPayload = null;
+  const f = setup(
+    async () => ({ rows: candidates, total: candidates.length, limit: 2000 }),
+    {
+      generate: async (args) => {
+        sentPayload = args.payload;
+        return [
+          {
+            title: "Synthesis",
+            text: "Selected insight",
+            evidenceIds: [args.payload.records[0].id],
+          },
+        ];
+      },
+    },
+  );
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+  f.aiConfig.update({ apiKey: "configured" });
+
+  find(f, "discovery-toolbar-action").listeners.click();
+
+  // Default limit is 20; 30 items are initially rendered (20 checked, 10 unchecked) + show-more button for remaining 5.
+  let checks = all(f).filter((n) => n.className === "discovery-preview-check");
+  assert.equal(checks.length, 30);
+  assert.equal(checks.filter((c) => c.checked).length, 20);
+  assert.ok(find(f, "insights-show-more-candidates"));
+
+  // Switch limit preset to 50 -> all 35 candidates become selected and visible.
+  find(f, "insights-limit-50").listeners.click();
+  checks = all(f).filter((n) => n.className === "discovery-preview-check");
+  assert.equal(checks.length, 35);
+  assert.equal(checks.filter((c) => c.checked).length, 35);
+  assert.equal(find(f, "insights-show-more-candidates"), undefined);
+
+  // Uncheck the first candidate -> stays visible with .is-unselected and excluded from payload.
+  const firstCheck = checks.find(
+    (c) => c.attributes["data-preview-select"] === "e-1",
+  );
+  firstCheck.checked = false;
+  firstCheck.listeners.change();
+  const itemCards = all(f).filter(
+    (n) =>
+      n.tag === "article" &&
+      (n.className || "").includes("discovery-preview-item"),
+  );
+  assert.equal(itemCards.length, 35);
+  assert.ok(itemCards[0].className.includes("is-unselected"));
+
+  // Generate sends the exact 34 remaining checked items (without e-1).
+  await find(f, "discovery-generate").listeners.click();
+  await flush();
+  assert.equal(sentPayload.count, 34);
+  assert.equal(
+    sentPayload.records.some((r) => r.id === "e-1"),
+    false,
+  );
+
+  // Reopen composer, click Clear -> disables Generate and shows empty-selection notice; Select top restores 50-cap (35).
+  find(f, "discovery-toolbar-action").listeners.click();
+  find(f, "insights-clear-selection").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, true);
+  assert.ok(
+    all(f).some(
+      (n) =>
+        n.textContent === globalThis.ZoTracerL10n.t("insights-none-selected"),
+    ),
+  );
+  find(f, "insights-select-all").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, false);
+  checks = all(f).filter((n) => n.className === "discovery-preview-check");
+  assert.equal(checks.filter((c) => c.checked).length, 35);
+});
+
+test("insights composer preserves scroll position when toggling checkboxes or showing more, and resets on period change", async () => {
+  const candidates = Array.from({ length: 45 }, (_, i) => ({
+    id: `e-${i + 1}`,
+    articleKey: `art-${i + 1}`,
+    title: `Paper ${i + 1}`,
+    text: `Thought ${i + 1}`,
+    timestamp: `2020-01-${String((i % 14) + 1).padStart(2, "0")} 12:00:00`,
+    tags: ["topic"],
+    kind: "note",
+    articleId: i + 1,
+  }));
+  const f = setup(async () => ({
+    rows: candidates,
+    total: candidates.length,
+    limit: 2000,
+  }));
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+
+  find(f, "discovery-toolbar-action").listeners.click();
+  const host = f.hosts.get("discovery-insights");
+  const getScrollBody = () => host.querySelector(".insights-composer-body");
+
+  getScrollBody().scrollTop = 240;
+  const targetCheck = all(f).find(
+    (n) => n.attributes?.["data-preview-select"] === "e-25",
+  );
+  targetCheck.checked = true;
+  targetCheck.listeners.change();
+  assert.equal(getScrollBody().scrollTop, 240);
+
+  find(f, "insights-show-more-candidates").listeners.click();
+  assert.equal(getScrollBody().scrollTop, 240);
+
+  find(f, "discovery-period-all").listeners.click();
+  assert.equal(getScrollBody().scrollTop, 0);
 });

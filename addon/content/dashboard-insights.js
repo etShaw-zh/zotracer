@@ -5,8 +5,8 @@
   else root.ZoTracerInsights = factory();
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const MAX_CHARS = 16000;
-  const MAX_RECORDS = 20;
+  const MAX_CHARS = 64000;
+  const MAX_RECORDS = 100;
   const clean = (value, limit) =>
     typeof value === "string" ? value.trim().slice(0, limit) : "";
   const serialize = (records) => JSON.stringify({ records });
@@ -111,10 +111,12 @@
       ids.add(record.id);
     }
     if (!records.length) throw new Error("No valid evidence to send.");
+    const serialized = serialize(records);
     return {
       records,
-      serialized: serialize(records),
+      serialized,
       count: records.length,
+      bytes: size(serialized),
       truncated,
     };
   }
@@ -224,6 +226,8 @@
     const headers = { "Content-Type": "application/json" };
     if (apiKey) headers.Authorization = "Bearer " + apiKey;
     let response;
+    const timeout =
+      checked.count > 20 || size(checked.serialized) > 16000 ? 90000 : 45000;
     try {
       response = await request("POST", endpoint, {
         body: JSON.stringify({
@@ -240,7 +244,7 @@
         }),
         headers,
         responseType: "json",
-        timeout: 45000,
+        timeout,
         logBodyLength: 0,
         debug: false,
         errorDelayMax: 0,
