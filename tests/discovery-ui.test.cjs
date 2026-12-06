@@ -61,6 +61,8 @@ function setup(fetch) {
     node: (tag, cls, text) =>
       Object.assign(new Element(tag, text), { className: cls }),
     number: String,
+    icon: (name) => new Element("svg", name),
+    model: require("../addon/content/dashboard-model.js"),
     manager: {
       getDiscoveryEvidence:
         fetch || (async () => ({ rows: [evidence], total: 1, limit: 2000 })),
@@ -201,14 +203,14 @@ test("insights require an exact preview before generating and changing config in
   f.aiConfig.update({ endpoint: "https://example.test/v1" });
   f.aiConfig.update({ model: "test-model", apiKey: "test-key" });
   assert.equal(f.generated, 0);
-  await find(f, "discovery-preview").listeners.click();
+  await find(f, "discovery-toolbar-action").listeners.click();
   const send = find(f, "discovery-generate");
   assert.ok(send);
   assert.equal(send.disabled, false);
   f.aiConfig.update({ model: "other-model" });
   assert.equal(find(f, "discovery-generate").disabled, true);
   assert.equal(f.generated, 0);
-  await find(f, "discovery-preview").listeners.click();
+  await find(f, "discovery-toolbar-action").listeners.click();
   await find(f, "discovery-generate").listeners.click();
   await flush();
   assert.equal(f.generated, 1);
@@ -230,7 +232,7 @@ test("configured insights distinguish an empty recent period from missing AI set
   await f.ui.renderDiscovery();
   await flush();
   f.aiConfig.update({ apiKey: "configured-key" });
-  await find(f, "discovery-preview").listeners.click();
+  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(f.generated, 0);
   assert.ok(
     all(f).some(
@@ -239,12 +241,8 @@ test("configured insights distinguish an empty recent period from missing AI set
         globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
     ),
   );
-  const range = find(f, "discovery-evidence-period");
-  assert.ok(range);
-  assert.ok(range.children.some((n) => n.value === "0"));
-  range.value = "0";
-  range.listeners.change();
-  await find(f, "discovery-preview").listeners.click();
+  find(f, "discovery-period-all").listeners.click();
+  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
 });
 
@@ -253,7 +251,7 @@ test("changing discovery sources invalidates AI preview and renders RSS as title
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   f.aiConfig.update({ apiKey: "configured" });
-  await find(f, "discovery-preview").listeners.click();
+  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   f.ui.manager.getDiscoverySubscriptions = async () => ({
     sources: [{ id: 5, name: "A journal" }],
@@ -268,12 +266,11 @@ test("changing discovery sources invalidates AI preview and renders RSS as title
       },
     ],
   });
-  find(f, "discovery-source").value = "subscriptions";
-  find(f, "discovery-source").listeners.change();
+  find(f, "discovery-source-subscriptions").listeners.click();
   await flush();
   assert.equal(find(f, "discovery-generate").disabled, true);
   assert.ok(all(f).some((n) => n.className === "discovery-provenance-note"));
-  await find(f, "discovery-preview").listeners.click();
+  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   f.ui.view = "rediscover";
   await f.ui.renderDiscovery();
@@ -303,11 +300,73 @@ test("late personal data cannot replace a newly selected subscription source", a
       },
     ],
   });
-  find(f, "discovery-source").value = "subscriptions";
-  find(f, "discovery-source").listeners.change();
+  find(f, "discovery-source-subscriptions").listeners.click();
   await flush();
   resolve({ rows: [], total: 0, limit: 2000 });
   await initial;
-  assert.equal(find(f, "discovery-source").value, "subscriptions");
+  assert.equal(
+    find(f, "discovery-source-subscriptions").attributes["aria-pressed"],
+    "true",
+  );
   assert.ok(all(f).some((n) => n.textContent === "RSS stays selected"));
+});
+
+test("Insights toolbar opens settings until configured and time changes invalidate preview", async () => {
+  const f = setup();
+  let opened = 0;
+  f.ui.openAISettings = () => opened++;
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  find(f, "discovery-toolbar-action").listeners.click();
+  assert.equal(opened, 1);
+  f.aiConfig.update({ apiKey: "configured" });
+  find(f, "discovery-toolbar-action").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, false);
+  find(f, "discovery-period-today").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, true);
+  assert.equal(f.generated, 0);
+});
+
+test("source multi-select preserves choices across pages, empty means no evidence", async () => {
+  const calls = [];
+  const f = setup(async (options) => {
+    calls.push(options);
+    return {
+      sources: [
+        { id: 2, name: "Team A" },
+        { id: 3, name: "Team B" },
+      ],
+      rows:
+        options.groupIds?.length === 0
+          ? []
+          : [
+              {
+                id: "shared",
+                title: "Shared thought",
+                text: "Evidence",
+                timestamp: "2020-01-01",
+                tags: [],
+                kind: "note",
+                libraryID: 2,
+              },
+            ],
+      total: 1,
+      limit: 2000,
+    };
+  });
+  await f.ui.renderDiscovery();
+  find(f, "discovery-source-collaborative").listeners.click();
+  await flush();
+  const option = find(f, "discovery-source-option-2");
+  option.checked = false;
+  option.listeners.change();
+  await flush();
+  assert.deepEqual(calls.at(-1).groupIds, ["3"]);
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  assert.equal(find(f, "discovery-source-option-2").checked, false);
+  find(f, "discovery-sources-clear").listeners.click();
+  await flush();
+  assert.deepEqual(calls.at(-1).groupIds, []);
+  assert.ok(all(f).some((n) => n.className === "discovery-empty"));
 });

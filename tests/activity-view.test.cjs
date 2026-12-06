@@ -492,7 +492,8 @@ test("Activity view displays the header summary instead of the updated status", 
 
   view.switchView("rankings");
   assert.equal(byId("overview-summary").hidden, true);
-  assert.equal(byId("header-status").hidden, false);
+  assert.equal(byId("header-status").hidden, true);
+  assert.equal(byId("ranking-summary").hidden, false);
 
   view.switchView("milestones");
   assert.equal(byId("overview-summary").hidden, true);

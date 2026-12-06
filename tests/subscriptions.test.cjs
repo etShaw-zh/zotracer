@@ -376,6 +376,12 @@ test("Discovery subscriptions filters authoritative feed IDs before a global new
   assert.ok(selected.articles.every((article) => article.libraryId === 7));
   assert.equal(selected.sources.length, 2);
   assert.equal(selected.capReached, false);
+  assert.equal((await repo.readDiscovery(metadata, [])).articles.length, 0);
+  assert.equal(
+    (await repo.readDiscovery(metadata, [7, 8])).articles.length,
+    2000,
+  );
+  await assert.rejects(repo.readDiscovery(metadata, [7, 99]), /source/i);
   await assert.rejects(repo.readDiscovery(metadata, 99), /source/i);
   db.queryAsync = async () => {
     throw Error("empty feeds queried");

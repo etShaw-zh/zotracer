@@ -248,7 +248,10 @@ const ZoTracerActivityLog = {
     const showSummary = this.view === "overview" || this.view === "activity";
     const headerStatus = this.byId("header-status");
     if (headerStatus)
-      headerStatus.hidden = this.view === "milestones" || showSummary;
+      headerStatus.hidden =
+        ["milestones", "rankings"].includes(this.view) || showSummary;
+    if (this.byId("ranking-summary"))
+      this.byId("ranking-summary").hidden = this.view !== "rankings";
     const overviewSummary = this.byId("overview-summary");
     if (overviewSummary) overviewSummary.hidden = !showSummary;
     const milestoneSummary = this.byId("milestone-summary");
@@ -754,7 +757,10 @@ const ZoTracerActivityLog = {
     const showSummary = view === "overview" || view === "activity";
     const headerStatus = this.byId("header-status");
     if (headerStatus)
-      headerStatus.hidden = view === "milestones" || showSummary;
+      headerStatus.hidden =
+        ["milestones", "rankings"].includes(view) || showSummary;
+    if (this.byId("ranking-summary"))
+      this.byId("ranking-summary").hidden = view !== "rankings";
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
     const overviewSummary = this.byId("overview-summary");
@@ -1866,6 +1872,22 @@ const ZoTracerActivityLog = {
           ? this.model.rankArticles(rows)
           : this.model.rankEntities(rows, this.relations, kind),
       parent = this.byId("ranking-rows");
+    const summary = this.byId("ranking-summary");
+    if (summary) {
+      summary.replaceChildren();
+      for (const dimension of ["articles", "authors", "journals"]) {
+        const count =
+          dimension === "articles"
+            ? this.model.rankArticles(rows).length
+            : this.model.rankEntities(rows, this.relations, dimension).length;
+        const stat = this.node("div", "ranking-summary-stat");
+        stat.append(
+          this.node("strong", "", this.number(count)),
+          this.node("span", "", msg("ranking-dimension-" + dimension)),
+        );
+        summary.appendChild(stat);
+      }
+    }
     parent.replaceChildren();
     globalThis.document.querySelectorAll("[data-ranking]").forEach((el) => {
       el.classList.toggle("selected", el.dataset.ranking === kind);

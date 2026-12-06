@@ -61,6 +61,16 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           >
           <html:button
             class="nav-button"
+            data-view="rankings"
+            aria-label="Top Focus"
+            title="Top Focus"
+            ><html:span data-icon="trophy"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-rankings"
+              >Top Focus</html:span
+            ></html:button
+          >
+          <html:button
+            class="nav-button"
             data-view="activity"
             aria-label="Activity"
             title="Activity"
@@ -69,16 +79,6 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               >Activity</html:span
             ><html:span id="nav-activity-count" class="nav-count"
               >—</html:span
-            ></html:button
-          >
-          <html:button
-            class="nav-button"
-            data-view="rankings"
-            aria-label="Top Focus"
-            title="Top Focus"
-            ><html:span data-icon="trophy"></html:span
-            ><html:span class="nav-label" data-l10n-id="nav-rankings"
-              >Top Focus</html:span
             ></html:button
           >
           <html:button
@@ -213,6 +213,12 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:span id="updated-at" data-l10n-id="status-ready"
             >Ready when you are</html:span
           ></html:div
+        ><html:div
+          id="ranking-summary"
+          class="ranking-summary"
+          hidden="hidden"
+          aria-live="polite"
+        ></html:div
         ><html:div id="overview-summary" class="overview-total"
           ><html:div class="overview-heading"
             ><html:span class="section-kicker" data-l10n-id="hero-kicker"

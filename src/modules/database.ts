@@ -162,6 +162,7 @@ export class DatabaseManager {
     options: {
       source?: "personal" | "collaborative";
       groupId?: number | string;
+      groupIds?: (number | string)[];
     } = {},
   ) {
     return this.run(async () => {
@@ -178,15 +179,17 @@ export class DatabaseManager {
             String(library.libraryID),
         }));
       let ids = sources.map((library) => library.id);
-      if (options.groupId !== undefined) {
-        const id = Number(options.groupId);
+      const requested =
+        options.groupIds ??
+        (options.groupId === undefined ? undefined : [options.groupId]);
+      if (requested !== undefined) {
+        const selected = [...new Set(requested.map(Number))];
         if (
           source !== "collaborative" ||
-          !Number.isSafeInteger(id) ||
-          !ids.includes(id)
+          selected.some((id) => !Number.isSafeInteger(id) || !ids.includes(id))
         )
           throw new Error("Unknown Discovery group");
-        ids = [id];
+        ids = selected;
       }
       const data = await new DiscoveryRepository(this.db, this.repository).read(
         source === "personal" ? Zotero.Libraries.userLibraryID : ids,
@@ -254,7 +257,7 @@ export class DatabaseManager {
   }
 
   public async getDiscoverySubscriptions(
-    sourceId?: number | string,
+    sourceId?: number | string | (number | string)[],
   ): Promise<SubscriptionsData> {
     const epoch = this.subscriptionEpoch;
     const stopped = () =>

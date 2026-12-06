@@ -13,8 +13,9 @@
     const state = {
       data: null,
       source: "personal",
-      sourceId: "",
+      selectedSources: { collaborative: null, subscriptions: null },
       sourceQuery: "",
+      pickerOpen: false,
       groups: [],
       feeds: [],
       evidence: [],
@@ -34,8 +35,18 @@
       busy: false,
     };
     // Secrets and selected records never enter preferences, exports or logs.
-    const config = { days: 30 };
+    const config = { period: "month", anchor: now(), from: "", to: "" };
+    const periods = ui.model || root.ZoTracerDashboard;
+    let preparePreview = null;
     const aiConfig = dependencies.aiConfig || ui.aiConfig;
+    win.addEventListener?.("click", (event) => {
+      const host = ui.byId("discovery-" + ui.view);
+      const picker = host?.querySelector?.(".discovery-source-picker");
+      if (picker?.open && !picker.contains(event.target)) {
+        picker.open = false;
+        state.pickerOpen = false;
+      }
+    });
     const unsubscribe = aiConfig?.subscribe(() => {
       clearAI();
       draw();
@@ -212,22 +223,6 @@
       );
     }
     function renderReview(host) {
-      const head = node("div", "discovery-toolbar");
-      const label = node("div", "");
-      label.append(
-        node("h3", "", tr("discovery-today")),
-        node(
-          "span",
-          "muted",
-          now().toLocaleDateString(root.ZoTracerL10n?.locale?.() || "en-US"),
-        ),
-      );
-      const refresh = button(tr("discovery-refresh"), () =>
-        ui.renderDiscovery(true),
-      );
-      refresh.disabled = state.loading;
-      head.append(label, refresh);
-      host.append(head);
       if (status(host) || empty(host)) return;
       for (const group of model.dailyPicks(state.evidence, now(), 5)) {
         const e = group.evidence[0];
@@ -265,26 +260,6 @@
           ),
         ),
       );
-      const label = node("label", "discovery-range", tr("discovery-topic"));
-      const select = node("select", "");
-      select.setAttribute("aria-label", tr("discovery-topic"));
-      for (const tag of [
-        "",
-        ...new Set(state.evidence.flatMap((e) => e.tags)),
-      ].sort((a, b) => a.localeCompare(b))) {
-        const option = node("option", "", tag || tr("discovery-all-topics"));
-        option.value = tag;
-        select.append(option);
-      }
-      select.value = state.tag;
-      select.addEventListener("change", () => {
-        state.tag = select.value;
-        state.current = null;
-        state.context = false;
-        draw();
-      });
-      label.append(select);
-      head.append(label);
       host.append(head);
       let current = pool.find((e) => e.id === state.current);
       if (!current) {
@@ -357,59 +332,27 @@
         node("p", "muted", tr("discovery-model-description")),
       );
       const setup = aiConfig?.get() || { endpoint: "", model: "", apiKey: "" };
-      const configured = aiConfig?.ready() || false;
-      const summary = node("div", "discovery-toolbar discovery-model-summary");
-      summary.append(
-        node(
-          "span",
-          "",
-          configured
-            ? tr("discovery-model-configured", { model: setup.model })
-            : tr("ai-not-configured"),
-        ),
-        button(tr("settings-tab-ai"), () => ui.openAISettings?.()),
-      );
-      panel.append(summary);
-      const fields = node("div", "discovery-config-fields");
-      const invalidate = () => {
-        clearAI();
-        previewArea.replaceChildren();
-        resultArea.replaceChildren();
-        send.disabled = true;
-        preview.disabled = !configured;
-        message.textContent = "";
+      const selectEvidence = () => {
+        let range;
+        try {
+          range = periods.periodRange(
+            config.period,
+            now(),
+            config.from,
+            config.to,
+            config.anchor,
+          );
+        } catch {
+          return [];
+        }
+        return state.evidence.filter((e) => {
+          const timestamp = +new Date(String(e.timestamp).replace(" ", "T"));
+          return (
+            timestamp >= +range.start &&
+            timestamp <= Math.min(+range.end, +now())
+          );
+        });
       };
-      const selectEvidence = () =>
-        state.evidence.filter(
-          (e) =>
-            config.days === 0 ||
-            (+new Date(String(e.timestamp).replace(" ", "T")) >=
-              +now() - config.days * 86400000 &&
-              +new Date(String(e.timestamp).replace(" ", "T")) <= +now()),
-        );
-      const range = node("label", "", tr("discovery-time-range"));
-      const select = node("select", "");
-      select.id = "discovery-evidence-period";
-      for (const days of [30, 90, 365, 0]) {
-        const option = node(
-          "option",
-          "",
-          days === 0
-            ? tr("discovery-all-history")
-            : tr("discovery-last-days", { days }),
-        );
-        option.value = String(days);
-        select.append(option);
-      }
-      select.value = String(config.days);
-      select.disabled = state.busy;
-      select.addEventListener("change", () => {
-        config.days = Number(select.value);
-        invalidate();
-        updatePeriodInfo();
-      });
-      range.append(select);
-      fields.append(range);
       const periodInfo = node("p", "discovery-period-info muted");
       periodInfo.setAttribute("role", "status");
       function updatePeriodInfo() {
@@ -426,7 +369,7 @@
         });
       }
       updatePeriodInfo();
-      panel.append(fields, periodInfo);
+      panel.append(periodInfo);
       const controls = node("div", "discovery-actions");
       const previewArea = node("div", "discovery-payload");
       const resultArea = node("div", "discovery-results");
@@ -459,11 +402,12 @@
         );
         previewArea.append(details);
       }
-      const preview = button(tr("discovery-preview"), () => {
+      const previewAction = () => {
         clearAI();
         previewArea.replaceChildren();
         resultArea.replaceChildren();
         send.disabled = true;
+        controls.hidden = true;
         let stage = "config";
         try {
           state.destination = insights.validateEndpoint(setup.endpoint);
@@ -483,6 +427,7 @@
           message.textContent = "";
           paintPreview();
           send.disabled = false;
+          controls.hidden = false;
         } catch {
           state.payload = null;
           message.textContent = tr(
@@ -491,9 +436,8 @@
               : "discovery-preview-data-failed",
           );
         }
-      });
-      preview.id = "discovery-preview";
-      preview.disabled = state.busy || !configured;
+      };
+      preparePreview = previewAction;
       const send = button(
         state.busy ? tr("discovery-generating") : tr("discovery-generate"),
         async () => {
@@ -531,7 +475,8 @@
       );
       send.id = "discovery-generate";
       send.disabled = !state.payload || state.busy;
-      controls.append(preview, send);
+      controls.hidden = !state.payload;
+      controls.append(send);
       panel.append(controls, message, previewArea);
       host.append(panel, resultArea);
       paintPreview();
@@ -565,93 +510,310 @@
       }
       sourceNote(host);
     }
+    function validRange() {
+      try {
+        return periods.periodRange(
+          config.period,
+          now(),
+          config.from,
+          config.to,
+          config.anchor,
+        );
+      } catch {
+        return null;
+      }
+    }
+    function timeControls() {
+      const wrap = node("div", "discovery-time-controls");
+      const control = node("div", "period-control");
+      control.setAttribute("aria-label", tr("period-control-label"));
+      for (const [period, label] of [
+        ["today", "day"],
+        ["week", "week"],
+        ["month", "month"],
+        ["all", "all"],
+        ["custom", "custom"],
+      ]) {
+        const pick = button(
+          tr("period-" + label),
+          () => {
+            config.period = period;
+            clearAI();
+            draw();
+          },
+          config.period === period ? "selected" : "",
+        );
+        pick.id = "discovery-period-" + period;
+        pick.setAttribute("aria-pressed", String(config.period === period));
+        pick.disabled = state.busy;
+        control.append(pick);
+      }
+      wrap.append(control);
+      if (config.period === "custom") {
+        const custom = node("div", "custom-dates");
+        for (const name of ["from", "to"]) {
+          const label = node("label", "");
+          const input = node("input", "");
+          input.type = "date";
+          input.value = config[name];
+          input.disabled = state.busy;
+          input.id = "discovery-date-" + name;
+          input.setAttribute("aria-label", tr("custom-" + name));
+          input.addEventListener("change", () => {
+            config[name] = input.value;
+            clearAI();
+            draw();
+          });
+          label.append(input);
+          custom.append(label);
+        }
+        wrap.append(custom);
+        if (!validRange())
+          wrap.append(
+            node("span", "discovery-range-error", tr("error-invalid-range")),
+          );
+      } else if (config.period !== "all") {
+        const navigation = node("div", "period-navigation");
+        const range = validRange();
+        const current = periods.periodRange(config.period, now());
+        const shift = (direction) => {
+          config.anchor = periods.shiftPeriod(
+            config.period,
+            config.anchor,
+            direction,
+            now(),
+          );
+          clearAI();
+          draw();
+        };
+        const previous = button("‹", () => shift(-1), "period-arrow");
+        previous.setAttribute(
+          "aria-label",
+          tr("period-previous", {
+            unit: tr(
+              "unit-" +
+                { today: "day", week: "week", month: "month" }[config.period],
+            ),
+          }),
+        );
+        const next = button("›", () => shift(1), "period-arrow");
+        next.setAttribute(
+          "aria-label",
+          tr("period-next", {
+            unit: tr(
+              "unit-" +
+                { today: "day", week: "week", month: "month" }[config.period],
+            ),
+          }),
+        );
+        next.disabled = state.busy || +range.start >= +current.start;
+        previous.disabled = state.busy;
+        const caption = node(
+          "span",
+          "",
+          config.period === "today"
+            ? date(range.start.toISOString())
+            : new Intl.DateTimeFormat(
+                root.ZoTracerL10n?.locale?.() || "en-US",
+                { year: "numeric", month: "short", day: "numeric" },
+              ).formatRange(range.start, range.end),
+        );
+        caption.setAttribute("aria-live", "polite");
+        const reset = button(
+          "↺",
+          () => {
+            config.anchor = now();
+            clearAI();
+            draw();
+          },
+          "text-button",
+        );
+        reset.setAttribute("aria-label", tr("period-return-" + config.period));
+        reset.disabled = state.busy || +range.start === +current.start;
+        navigation.append(previous, caption, next, reset);
+        wrap.append(navigation);
+      }
+      return wrap;
+    }
+    function sourcePicker() {
+      const options =
+        state.source === "collaborative" ? state.groups : state.feeds;
+      const selected = state.selectedSources[state.source];
+      const chosen =
+        selected == null ? options.map((item) => String(item.id)) : selected;
+      const picker = node("details", "discovery-source-picker");
+      picker.open = state.pickerOpen;
+      picker.addEventListener("toggle", () => {
+        if (picker.isConnected !== false) state.pickerOpen = picker.open;
+      });
+      const label = tr(
+        state.source === "collaborative"
+          ? "discovery-all-groups"
+          : "discovery-all-feeds",
+      );
+      const summary = node(
+        "summary",
+        "",
+        selected == null || (chosen.length === options.length && options.length)
+          ? label
+          : chosen.length === 1
+            ? options.find((item) => String(item.id) === chosen[0])?.name ||
+              tr("discovery-selected-sources", { count: 1 })
+            : tr("discovery-selected-sources", { count: chosen.length }),
+      );
+      summary.append(ui.icon("chevron"));
+      const popup = node("div", "discovery-source-menu");
+      const search = node("input", "");
+      search.type = "search";
+      search.value = state.sourceQuery;
+      search.placeholder = tr("discovery-find-source");
+      search.setAttribute("aria-label", tr("discovery-find-source"));
+      const actions = node("div", "discovery-source-menu-actions");
+      const selectIDs = (ids) => {
+        state.pickerOpen = true;
+        state.selectedSources[state.source] = ids;
+        ui.invalidateDiscovery();
+      };
+      const all = button(
+        tr("discovery-select-all"),
+        () => selectIDs(null),
+        "text-button",
+      );
+      const clear = button(
+        tr("discovery-clear-sources"),
+        () => selectIDs([]),
+        "text-button",
+      );
+      clear.id = "discovery-sources-clear";
+      actions.append(
+        node(
+          "span",
+          "muted",
+          tr("discovery-selected-sources", { count: chosen.length }),
+        ),
+        all,
+        clear,
+      );
+      const list = node("div", "discovery-source-options");
+      const paint = () => {
+        list.replaceChildren();
+        for (const item of options.filter((item) =>
+          item.name
+            .toLocaleLowerCase()
+            .includes(search.value.toLocaleLowerCase()),
+        )) {
+          const row = node("label", "discovery-source-option");
+          const input = node("input", "");
+          input.type = "checkbox";
+          input.checked = chosen.includes(String(item.id));
+          input.id = "discovery-source-option-" + item.id;
+          input.addEventListener("change", () =>
+            selectIDs(
+              input.checked
+                ? [...new Set([...chosen, String(item.id)])]
+                : chosen.filter((id) => id !== String(item.id)),
+            ),
+          );
+          row.append(input, node("span", "", item.name));
+          list.append(row);
+        }
+      };
+      search.addEventListener("input", () => {
+        state.sourceQuery = search.value;
+        paint();
+      });
+      paint();
+      popup.append(search, actions, list);
+      picker.append(summary, popup);
+      picker.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          picker.open = false;
+          summary.focus?.();
+        }
+      });
+      return picker;
+    }
     function draw() {
       if (state.disposed || !views.includes(ui.view)) return;
       const host = ui.byId("discovery-" + ui.view);
       if (!host) return;
       host.replaceChildren();
-      const sources = node("div", "discovery-source-controls");
-      const label = node("label", "", tr("discovery-material-source"));
-      const select = node("select", "");
-      select.id = "discovery-source";
+      preparePreview = null;
+      const toolbar = node("div", "discovery-top-toolbar");
+      if (ui.view === "insights") toolbar.append(timeControls());
+      const sources = node("div", "discovery-toolbar-right");
+      if (state.source !== "personal") sources.append(sourcePicker());
+      const segments = node("div", "scope-control toolbar-switch");
+      segments.setAttribute("role", "group");
+      segments.setAttribute("aria-label", tr("discovery-material-source"));
       for (const source of ["personal", "collaborative", "subscriptions"]) {
-        const option = node("option", "", tr("discovery-source-" + source));
-        option.value = source;
-        select.append(option);
-      }
-      select.value = state.source;
-      select.addEventListener("change", () => {
-        state.source = select.value;
-        state.sourceId = "";
-        state.sourceQuery = "";
-        ui.invalidateDiscovery();
-      });
-      label.append(select);
-      sources.append(label);
-      if (state.source !== "personal") {
-        const options =
-          state.source === "collaborative" ? state.groups : state.feeds;
-        const sourceLabel = node(
-          "label",
+        const pick = button(
           "",
-          tr(
-            state.source === "collaborative"
-              ? "discovery-group-library"
-              : "discovery-feed-source",
+          () => {
+            state.source = source;
+            state.pickerOpen = false;
+            state.sourceQuery = "";
+            ui.invalidateDiscovery();
+          },
+          source === state.source ? "selected" : "",
+        );
+        pick.id = "discovery-source-" + source;
+        pick.setAttribute("aria-pressed", String(source === state.source));
+        pick.append(
+          ui.icon(
+            { personal: "book", collaborative: "people", subscriptions: "rss" }[
+              source
+            ],
+          ),
+          node("span", "", tr("discovery-source-short-" + source)),
+        );
+        segments.append(pick);
+      }
+      sources.append(segments);
+      if (ui.view !== "wander") {
+        const configured = aiConfig?.ready() || false;
+        const setup = ui.view === "insights" && !configured;
+        const title = tr(
+          setup
+            ? "settings-tab-ai"
+            : ui.view === "insights"
+              ? "discovery-generate"
+              : "discovery-refresh",
+        );
+        const action = button(
+          "",
+          () => {
+            if (setup) ui.openAISettings?.();
+            else if (ui.view === "insights") preparePreview?.();
+            else void ui.renderDiscovery(true);
+          },
+          "discovery-toolbar-action" +
+            (setup ? " discovery-setup-action" : "") +
+            (ui.view === "insights" && configured ? " discovery-primary" : ""),
+        );
+        action.id = "discovery-toolbar-action";
+        action.setAttribute("aria-label", title);
+        action.title = title;
+        action.append(
+          ui.icon(
+            setup
+              ? "settings"
+              : ui.view === "insights"
+                ? "sparkles"
+                : "refresh",
           ),
         );
-        const filter = node("select", "");
-        filter.id = "discovery-source-id";
-        function paintOptions() {
-          filter.replaceChildren();
-          const all = node(
-            "option",
-            "",
-            tr(
-              state.source === "collaborative"
-                ? "discovery-all-groups"
-                : "discovery-all-feeds",
-            ),
-          );
-          all.value = "";
-          filter.append(all);
-          for (const item of options) {
-            if (
-              String(item.id) !== state.sourceId &&
-              state.sourceQuery &&
-              !item.name
-                .toLocaleLowerCase()
-                .includes(state.sourceQuery.toLocaleLowerCase())
-            )
-              continue;
-            const option = node("option", "", item.name);
-            option.value = String(item.id);
-            filter.append(option);
-          }
-          filter.value = state.sourceId;
-        }
-        paintOptions();
-        filter.addEventListener("change", () => {
-          state.sourceId = filter.value;
-          ui.invalidateDiscovery();
-        });
-        sourceLabel.append(filter);
-        sources.append(sourceLabel);
-        if (options.length > 8) {
-          const searchLabel = node("label", "", tr("discovery-find-source"));
-          const search = node("input", "");
-          search.type = "search";
-          search.value = state.sourceQuery;
-          search.placeholder = tr("discovery-find-source");
-          search.addEventListener("input", () => {
-            state.sourceQuery = search.value;
-            paintOptions();
-          });
-          searchLabel.append(search);
-          sources.append(searchLabel);
-        }
+        if (setup) action.append(node("span", "", title));
+        action.disabled =
+          !setup &&
+          (state.loading ||
+            state.busy ||
+            (ui.view === "insights" &&
+              (!state.evidence.length || !validRange())));
+        sources.append(action);
       }
-      host.append(sources);
+      toolbar.append(sources);
+      host.append(toolbar);
       if (state.source !== "personal")
         host.append(
           node(
@@ -704,26 +866,26 @@
           await ui.manager.init?.();
           if (state.disposed || revision !== state.revision) return;
           const selectedSource = state.source,
-            selectedID = state.sourceId;
+            selectedIDs = state.selectedSources[state.source];
           const data =
             selectedSource === "subscriptions"
               ? await ui.manager.getDiscoverySubscriptions(
-                  selectedID || undefined,
+                  selectedIDs ?? undefined,
                 )
               : await ui.manager.getDiscoveryEvidence({
                   source: selectedSource,
-                  ...(selectedID ? { groupId: selectedID } : {}),
+                  ...(selectedIDs !== null && selectedIDs !== undefined
+                    ? { groupIds: selectedIDs }
+                    : {}),
                 });
           if (state.disposed || revision !== state.revision) return;
           if (selectedSource === "subscriptions") {
             state.feeds = data.sources || [];
-            state.evidence = model.buildSubscriptionEvidence(data, {
-              sourceId: selectedID,
-            });
+            state.evidence = model.buildSubscriptionEvidence(data);
             const candidateCount = data.articles.filter(
               (a) =>
-                !selectedID ||
-                a.sourceIds.some((id) => String(id) === selectedID),
+                selectedIDs == null ||
+                a.sourceIds.some((id) => selectedIDs.includes(String(id))),
             ).length;
             state.data = {
               ...data,

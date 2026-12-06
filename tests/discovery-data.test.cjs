@@ -260,6 +260,20 @@ test("manager uses authoritative group libraries and rejects feed or unknown sel
   );
   await manager.getDiscoveryEvidence({ source: "collaborative", groupId: "3" });
   assert.deepEqual(Array.from(calls.at(-1).ids), [3]);
+  await manager.getDiscoveryEvidence({
+    source: "collaborative",
+    groupIds: ["2", 3, 2],
+  });
+  assert.deepEqual(Array.from(calls.at(-1).ids), [2, 3]);
+  await manager.getDiscoveryEvidence({ source: "collaborative", groupIds: [] });
+  assert.deepEqual(Array.from(calls.at(-1).ids), []);
+  await assert.rejects(
+    manager.getDiscoveryEvidence({
+      source: "collaborative",
+      groupIds: [2, 99],
+    }),
+    /group/i,
+  );
   for (const groupId of [1, 4, 99, "bogus"])
     await assert.rejects(
       manager.getDiscoveryEvidence({ source: "collaborative", groupId }),

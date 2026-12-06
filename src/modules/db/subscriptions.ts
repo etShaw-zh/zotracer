@@ -30,14 +30,18 @@ export class SubscriptionsRepository {
   }
   async readDiscovery(
     metadata: SubscriptionSources,
-    sourceId?: number | string,
+    sourceId?: number | string | (number | string)[],
   ): Promise<SubscriptionsData> {
     let ids = [...new Set(metadata.sources.map((source) => source.libraryId))];
     if (sourceId !== undefined) {
-      const id = Number(sourceId);
-      if (!Number.isSafeInteger(id) || !ids.includes(id))
+      const selected = [
+        ...new Set(
+          (Array.isArray(sourceId) ? sourceId : [sourceId]).map(Number),
+        ),
+      ];
+      if (selected.some((id) => !Number.isSafeInteger(id) || !ids.includes(id)))
         throw new Error("Unknown Discovery subscription source");
-      ids = [id];
+      ids = selected;
     }
     return this.readData(metadata, ids);
   }
