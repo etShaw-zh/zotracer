@@ -6047,13 +6047,14 @@ select {
   overflow-y: auto;
 }
 .discovery-insight h3 {
-  font-size: 21px;
-  margin: 17px 0 12px;
+  font-size: 17px;
+  margin: 10px 0 8px;
   overflow-wrap: anywhere;
 }
 .discovery-insight-text {
   white-space: pre-wrap;
-  line-height: 1.9;
+  font-size: 14px;
+  line-height: 1.8;
   overflow-wrap: anywhere;
 }
 .discovery-evidence h4 {
@@ -6391,6 +6392,8 @@ select {
 .discovery-range-error {
   color: var(--muted);
   font-size: 12px;
+  padding: 48px 16px;
+  text-align: center;
 }
 @media (max-width: 700px) {
   .discovery-toolbar-right {
@@ -6512,19 +6515,191 @@ select {
   display: none;
 }
 .discovery-insights-compose {
-  padding: 18px 0;
+  padding: 16px 0 8px;
 }
-.discovery-insights-placeholder {
-  padding: 55px 24px;
-  text-align: center;
+.discovery-preview-banner {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  margin-bottom: 14px;
 }
-.discovery-insights-placeholder h3 {
-  margin: 0 0 9px;
-  font-size: 16px;
-  font-weight: 600;
+.discovery-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
-.discovery-insights-placeholder p {
+.discovery-preview-title {
   margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.discovery-preview-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface, var(--tone-ffffff, #fff));
+  color: var(--muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.discovery-preview-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.discovery-raw-payload {
+  margin-top: 8px;
+}
+.discovery-preview-list {
+  display: flex;
+  flex-direction: column;
+}
+.discovery-preview-item {
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.discovery-preview-item:last-child {
+  border-bottom: 0;
+}
+.discovery-preview-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+.discovery-preview-item-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.discovery-preview-index {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.discovery-preview-heading {
+  margin: 4px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.discovery-preview-text {
+  margin: 0 0 7px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.discovery-preview-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.discovery-preview-source {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.discovery-preview-tags {
+  color: var(--green);
+  font-size: 11px;
+  opacity: 0.85;
+}
+.discovery-insights-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 0 18px;
+}
+.discovery-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid var(--line);
+  border-top-color: var(--green);
+  animation: discovery-spin 0.8s linear infinite;
+}
+.discovery-loading-title {
+  margin: 12px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.discovery-loading-subtitle {
+  margin: 0 0 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.discovery-skeleton-list {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+}
+.discovery-skeleton-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.discovery-skeleton-line {
+  display: block;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--line) 0%,
+    var(--soft) 50%,
+    var(--line) 100%
+  );
+  background-size: 200% 100%;
+  animation: discovery-shimmer 1.4s ease-in-out infinite;
+}
+.discovery-skeleton-short {
+  width: 40%;
+  height: 13px;
+}
+.discovery-skeleton-long {
+  width: 94%;
+}
+.discovery-skeleton-mid {
+  width: 74%;
+}
+@keyframes discovery-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes discovery-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discovery-spinner,
+  .discovery-skeleton-line {
+    animation: none;
+  }
 }
 .discovery-insights-compose .discovery-actions {
   justify-content: flex-end;
@@ -6554,8 +6729,8 @@ select {
   .discovery-info-bar {
     padding-inline: 16px;
   }
-  .discovery-insights-placeholder {
-    padding: 40px 8px;
+  .discovery-insights-loading {
+    padding-top: 20px;
   }
 }
 #discovery-toolbar .period-navigation,
@@ -6564,6 +6739,18 @@ select {
   min-height: 34px;
   margin: 0;
   gap: 6px;
+}
+#discovery-toolbar .custom-dates {
+  justify-content: flex-start;
+  align-items: center;
+}
+#discovery-toolbar .custom-dates > span {
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+}
+#discovery-toolbar .custom-dates label {
+  gap: 0;
 }
 #discovery-toolbar .period-arrow {
   width: 25px;
@@ -6587,9 +6774,12 @@ select {
   flex: none;
 }
 #discovery-toolbar .custom-dates input {
+  width: 126px;
   height: 30px;
-  min-width: 0;
-  max-width: 150px;
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
 }
 /* Keep the operation row stable when date navigation is wider than its slot. */
 #discovery-toolbar {

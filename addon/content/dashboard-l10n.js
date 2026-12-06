@@ -22,9 +22,6 @@
     "discovery-shared-badge": "Shared material",
     "discovery-title-badge": "Article titles",
     "discovery-recent-material": "Recent records",
-    "discovery-start-title": "Find connections in your materials",
-    "discovery-start-description":
-      "Use Generate above to preview the selected records.",
     "discovery-source-short-personal": "Personal",
     "discovery-source-short-collaborative": "Group",
     "discovery-source-short-subscriptions": "Feeds",
@@ -69,7 +66,7 @@
       "{ $count } of { $total } fragments in this period · Latest record: { $date }",
     "discovery-date-unknown": "Unknown date",
     "discovery-no-period-evidence":
-      "The AI configuration is available, but this period has no recorded material from the selected source. Choose a longer period or All recorded history, then preview again.",
+      "This period has no recorded material from the selected source. Choose a longer period or All time.",
     "discovery-preview-config-failed":
       "The saved model configuration is invalid. Check the endpoint and model in AI settings.",
     "discovery-preview-data-failed":
@@ -172,13 +169,16 @@
     "discovery-last-days": "Last { $days } days",
     "discovery-preview": "Preview records",
     "discovery-generating": "Generating…",
+    "discovery-generating-detail": "Analyzing { $count } selected records…",
     "discovery-generate": "Send these records and generate",
+    "discovery-preview-summary": "{ $count } fragments ready to send",
     "discovery-send-summary":
       "{ $count } fragments will be sent to { $endpoint }",
     "discovery-send-disclosure":
       "Sends only the previewed records, including their source and evidence type. No attachments or full-text files are sent. Group material is included only when that source is selected. The provider may charge for this request.",
     "discovery-payload-truncated":
       "The preview is limited to 20 fragments and 16 KB; some text or metadata was shortened.",
+    "discovery-truncated-badge": "Capped at 20 / 16 KB",
     "discovery-exact-payload": "Inspect the exact records to be sent",
     "discovery-preview-failed":
       "Check the endpoint and model, and make sure the selected period contains evidence.",
@@ -761,8 +761,6 @@
     "discovery-shared-badge": "共享材料",
     "discovery-title-badge": "文献标题",
     "discovery-recent-material": "最近记录",
-    "discovery-start-title": "从研究材料中发现联系",
-    "discovery-start-description": "点击上方生成按钮，预览所选材料。",
     "discovery-source-short-personal": "个人",
     "discovery-source-short-collaborative": "协作",
     "discovery-source-short-subscriptions": "订阅",
@@ -804,7 +802,7 @@
       "所选范围 { $count } 条／全部 { $total } 条片段 · 最近记录：{ $date }",
     "discovery-date-unknown": "日期未知",
     "discovery-no-period-evidence":
-      "AI 配置已就绪，但所选来源在该时段没有已记录的材料。请选择更长时段或“全部历史记录”后再次预览。",
+      "所选来源在该时段没有已记录的材料，请选择更长时段或“全部时间”。",
     "discovery-preview-config-failed":
       "已保存的模型配置无效，请在 AI 设置中检查接口地址与模型。",
     "discovery-preview-data-failed":
@@ -903,12 +901,15 @@
     "discovery-last-days": "近 { $days } 天",
     "discovery-preview": "预览将发送的记录",
     "discovery-generating": "正在生成…",
+    "discovery-generating-detail": "正在分析 { $count } 条所选记录，请稍候…",
     "discovery-generate": "发送这些记录并生成",
+    "discovery-preview-summary": "已选 { $count } 条片段，待发送",
     "discovery-send-summary": "将向 { $endpoint } 发送 { $count } 条片段",
     "discovery-send-disclosure":
       "仅发送预览所示记录及其来源、材料类型，不发送附件或全文文件。只有选择协作来源时才包含群组材料；模型服务可能收取费用。",
     "discovery-payload-truncated":
       "预览最多包含 20 条片段、16 KB 内容，部分文字或元数据已截短。",
+    "discovery-truncated-badge": "已按上限截取",
     "discovery-exact-payload": "查看将发送的完整记录",
     "discovery-preview-failed":
       "请检查服务地址、模型名称，以及所选时段是否有记录。",

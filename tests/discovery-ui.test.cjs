@@ -35,7 +35,7 @@ class Element {
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 };
-function setup(fetch) {
+function setup(fetch, options = {}) {
   const hosts = new Map(
     ["rediscover", "insights", "wander"].map((v) => [
       "discovery-" + v,
@@ -100,8 +100,9 @@ function setup(fetch) {
       truncated: false,
     }),
     validateEndpoint: (x) => x,
-    generate: async () => {
+    generate: async (...args) => {
       generated++;
+      if (options.generate) return options.generate(...args);
       return [
         { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
       ];
@@ -194,26 +195,53 @@ test("late evidence cannot render after window unload", async () => {
   await loading;
   assert.equal(JSON.stringify([...f.hosts.values()]), before);
 });
-test("insights require an exact preview before generating and changing config invalidates it", async () => {
-  const f = setup();
+test("insights render payload preview immediately and send directly with loading state on Generate", async () => {
+  let resolveGenerate;
+  const f = setup(undefined, {
+    generate: () =>
+      new Promise((resolve) => {
+        resolveGenerate = resolve;
+      }),
+  });
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   await flush();
   assert.equal(find(f, "discovery-endpoint"), undefined);
+  assert.ok(all(f).some((n) => n.className === "discovery-payload"));
+  assert.equal(find(f, "discovery-generate").disabled, true);
+  assert.equal(f.generated, 0);
+
   f.aiConfig.selectProvider("custom");
   f.aiConfig.update({ endpoint: "https://example.test/v1" });
   f.aiConfig.update({ model: "test-model", apiKey: "test-key" });
   assert.equal(f.generated, 0);
-  await find(f, "discovery-toolbar-action").listeners.click();
-  const send = find(f, "discovery-generate");
-  assert.ok(send);
-  assert.equal(send.disabled, false);
-  f.aiConfig.update({ model: "other-model" });
-  assert.equal(find(f, "discovery-generate").disabled, true);
-  assert.equal(f.generated, 0);
-  await find(f, "discovery-toolbar-action").listeners.click();
-  await find(f, "discovery-generate").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, false);
+  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
+
+  find(f, "discovery-toolbar-action").listeners.click();
+  assert.equal(f.generated, 1);
+  assert.ok(all(f).some((n) => n.className === "discovery-insights-loading"));
+  assert.ok(all(f).some((n) => n.className === "discovery-spinner"));
+  assert.equal(find(f, "discovery-toolbar-action").disabled, true);
+
+  resolveGenerate([
+    { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
+  ]);
   await flush();
+  assert.equal(
+    all(f).some((n) => n.className === "discovery-insights-loading"),
+    false,
+  );
+  assert.ok(all(f).some((n) => n.className === "discovery-results"));
+  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
+
+  f.aiConfig.update({ model: "other-model" });
+  assert.equal(
+    all(f).some((n) => n.className === "discovery-results"),
+    false,
+  );
+  assert.ok(all(f).some((n) => n.className === "discovery-payload"));
+  assert.equal(find(f, "discovery-generate").disabled, false);
   assert.equal(f.generated, 1);
 });
 
@@ -233,7 +261,6 @@ test("configured insights distinguish an empty recent period from missing AI set
   await f.ui.renderDiscovery();
   await flush();
   f.aiConfig.update({ apiKey: "configured-key" });
-  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(f.generated, 0);
   assert.ok(
     all(f).some(
@@ -242,17 +269,17 @@ test("configured insights distinguish an empty recent period from missing AI set
         globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
     ),
   );
+  assert.equal(find(f, "discovery-toolbar-action").disabled, true);
   find(f, "discovery-period-all").listeners.click();
-  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
+  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
 });
 
-test("changing discovery sources invalidates AI preview and renders RSS as titles with provenance", async () => {
+test("changing discovery sources updates live preview directly and renders RSS as titles with provenance", async () => {
   const f = setup();
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
   f.aiConfig.update({ apiKey: "configured" });
-  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   f.ui.manager.getDiscoverySubscriptions = async () => ({
     sources: [{ id: 5, name: "A journal" }],
@@ -269,10 +296,8 @@ test("changing discovery sources invalidates AI preview and renders RSS as title
   });
   find(f, "discovery-source-subscriptions").listeners.click();
   await flush();
-  assert.equal(find(f, "discovery-generate").disabled, true);
-  assert.ok(all(f).some((n) => n.className === "discovery-material-badge"));
-  await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
+  assert.ok(all(f).some((n) => n.className === "discovery-material-badge"));
   f.ui.view = "rediscover";
   await f.ui.renderDiscovery();
   assert.ok(
@@ -312,7 +337,7 @@ test("late personal data cannot replace a newly selected subscription source", a
   assert.ok(all(f).some((n) => n.textContent === "RSS stays selected"));
 });
 
-test("Insights toolbar opens settings until configured and time changes invalidate preview", async () => {
+test("Insights toolbar opens settings until configured and time changes immediately update live preview", async () => {
   const f = setup();
   let opened = 0;
   f.ui.openAISettings = () => opened++;
@@ -321,10 +346,18 @@ test("Insights toolbar opens settings until configured and time changes invalida
   find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(opened, 1);
   f.aiConfig.update({ apiKey: "configured" });
-  find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
+  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
   find(f, "discovery-period-today").listeners.click();
-  assert.equal(find(f, "discovery-generate").disabled, true);
+  assert.equal(find(f, "discovery-generate"), undefined);
+  assert.equal(find(f, "discovery-toolbar-action").disabled, true);
+  assert.ok(
+    all(f).some(
+      (n) =>
+        n.textContent ===
+        globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
+    ),
+  );
   assert.equal(f.generated, 0);
 });
 
@@ -401,4 +434,36 @@ test("Discovery uses the fixed workspace toolbar and a separate scrolling conten
           globalThis.ZoTracerL10n.t("discovery-wander-source"),
       ),
   );
+});
+
+test("Insights custom range defaults to current month to date with separator and renders readable fragment cards with footer CTA", async () => {
+  const f = setup();
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+
+  find(f, "discovery-period-custom").listeners.click();
+  assert.equal(find(f, "discovery-date-from").value, "2020-01-01");
+  assert.equal(find(f, "discovery-date-to").value, "2020-01-15");
+  assert.ok(
+    all(f).some(
+      (n) => n.className === "custom-dates-sep" && n.textContent === "—",
+    ),
+  );
+  assert.equal(
+    all(f).some((n) => n.className === "discovery-range-error"),
+    false,
+  );
+
+  const host = f.hosts.get("discovery-insights");
+  const cards = host
+    .all()
+    .filter((n) => n.className === "discovery-preview-item");
+  assert.equal(cards.length, 1);
+  assert.ok(cards[0].all().some((n) => n.textContent === "A research thought"));
+  const footer = host
+    .all()
+    .find((n) => n.className === "discovery-content-actions");
+  assert.equal(footer.hidden, false);
+  assert.ok(footer.all().some((n) => n.id === "discovery-generate"));
 });

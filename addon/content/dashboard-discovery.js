@@ -29,15 +29,31 @@
       current: null,
       steps: 0,
       context: false,
-      payload: null,
       result: [],
       aiError: "",
       busy: false,
+      busyCount: 0,
     };
-    // Secrets and selected records never enter preferences, exports or logs.
-    const config = { period: "month", anchor: now(), from: "", to: "" };
     const periods = ui.model || root.ZoTracerDashboard;
-    let preparePreview = null;
+    const defaultCustomRange = () => {
+      const today = now();
+      const pad = (n) => String(n).padStart(2, "0");
+      const fmt = (d) =>
+        periods?.dayKey
+          ? periods.dayKey(d)
+          : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      return {
+        from: fmt(new Date(today.getFullYear(), today.getMonth(), 1)),
+        to: fmt(today),
+      };
+    };
+    const initialCustom = defaultCustomRange();
+    const config = {
+      period: "month",
+      anchor: now(),
+      from: initialCustom.from,
+      to: initialCustom.to,
+    };
     const aiConfig = dependencies.aiConfig || ui.aiConfig;
     win.addEventListener?.("click", (event) => {
       const host = ui.byId("discovery-toolbar");
@@ -96,10 +112,10 @@
     }
     const clearAI = () => {
       state.operation++;
-      state.payload = null;
       state.result = [];
       state.aiError = "";
       state.busy = false;
+      state.busyCount = 0;
     };
     win.addEventListener?.(
       "unload",
@@ -350,168 +366,298 @@
       }
       host.append(stage);
     }
-    function renderInsights(host) {
-      if (status(host) || empty(host)) return;
-      const panel = node("section", "discovery-insights-compose");
+    function computeInsightsPreview() {
       const setup = aiConfig?.get() || { endpoint: "", model: "", apiKey: "" };
-      const placeholder = node("div", "discovery-insights-placeholder");
-      placeholder.append(
-        node("h3", "", tr("discovery-start-title")),
-        node("p", "muted", tr("discovery-start-description")),
-      );
-      placeholder.hidden =
-        !!state.payload ||
-        !!state.result.length ||
+      const configured = aiConfig?.ready() || false;
+      if (!validRange()) {
+        return {
+          setup,
+          configured,
+          payload: null,
+          destination: "",
+          status: "",
+          canGenerate: false,
+        };
+      }
+      const selected = selectedEvidence().map((e) => ({
+        ...e,
+        date: e.timestamp,
+      }));
+      if (!selected.length) {
+        return {
+          setup,
+          configured,
+          payload: null,
+          destination: "",
+          status: tr("discovery-no-period-evidence"),
+          canGenerate: false,
+        };
+      }
+      let payload = null;
+      try {
+        payload = insights.buildPayload(selected, {
+          language: root.ZoTracerL10n?.locale?.() || "en-US",
+        });
+      } catch {
+        return {
+          setup,
+          configured,
+          payload: null,
+          destination: "",
+          status: tr("discovery-preview-data-failed"),
+          canGenerate: false,
+        };
+      }
+      if (!configured) {
+        return {
+          setup,
+          configured: false,
+          payload,
+          destination: "",
+          status: tr("ai-not-configured"),
+          canGenerate: false,
+        };
+      }
+      try {
+        const destination = insights.validateEndpoint(setup.endpoint);
+        if (!String(setup.model || "").trim()) throw Error("model");
+        return {
+          setup,
+          configured: true,
+          payload,
+          destination,
+          status: "",
+          canGenerate: true,
+        };
+      } catch {
+        return {
+          setup,
+          configured: true,
+          payload,
+          destination: "",
+          status: tr("discovery-preview-config-failed"),
+          canGenerate: false,
+        };
+      }
+    }
+    async function runGenerate(preview) {
+      if (
+        !preview?.canGenerate ||
+        !preview.payload ||
         state.busy ||
-        !!state.aiError;
-      panel.append(placeholder);
-      const controls = node("div", "discovery-actions");
-      const previewArea = node("div", "discovery-payload");
-      const resultArea = node("div", "discovery-results");
-      const message = node("p", "discovery-status");
-      message.setAttribute("role", "status");
-      message.textContent = state.aiError;
-      function paintPreview() {
-        previewArea.replaceChildren();
-        if (!state.payload) return;
-        const p = state.payload;
-        previewArea.append(
+        state.disposed
+      )
+        return;
+      const payload = preview.payload,
+        operation = ++state.operation;
+      state.busy = true;
+      state.busyCount = payload.count;
+      state.aiError = "";
+      state.result = [];
+      draw();
+      try {
+        const result = await insights.generate({
+          request: (...args) =>
+            ui.aiRequest ? ui.aiRequest(...args) : zotero.HTTP.request(...args),
+          endpoint: preview.setup.endpoint,
+          model: preview.setup.model,
+          apiKey: preview.setup.apiKey,
+          payload,
+          language: root.ZoTracerL10n?.locale?.() || "en-US",
+        });
+        if (state.disposed || operation !== state.operation) return;
+        state.result = result;
+      } catch {
+        if (!state.disposed && operation === state.operation)
+          state.aiError = tr("discovery-generation-failed");
+      } finally {
+        if (!state.disposed && operation === state.operation) {
+          state.busy = false;
+          state.busyCount = 0;
+          draw();
+        }
+      }
+    }
+    function renderInsights(host, preview, footer) {
+      if (status(host) || empty(host)) return;
+      if (state.busy) {
+        const loading = node("section", "discovery-insights-loading");
+        loading.setAttribute("role", "status");
+        loading.setAttribute("aria-live", "polite");
+        const spinner = node("div", "discovery-spinner");
+        spinner.setAttribute("aria-hidden", "true");
+        const count = state.busyCount || preview?.payload?.count || 0;
+        const skeletons = node("div", "discovery-skeleton-list");
+        for (let i = 0; i < 2; i++) {
+          const card = node("div", "discovery-skeleton-card");
+          card.append(
+            node("span", "discovery-skeleton-line discovery-skeleton-short"),
+            node("span", "discovery-skeleton-line discovery-skeleton-long"),
+            node("span", "discovery-skeleton-line discovery-skeleton-mid"),
+          );
+          skeletons.append(card);
+        }
+        loading.append(
+          spinner,
+          node("p", "discovery-loading-title", tr("discovery-generating")),
           node(
             "p",
-            "",
-            tr("discovery-send-summary", {
-              count: ui.number(p.count),
-              endpoint: state.destination,
-            }),
+            "discovery-loading-subtitle",
+            tr("discovery-generating-detail", { count: ui.number(count) }),
           ),
-          node("p", "muted", tr("discovery-send-disclosure")),
+          skeletons,
         );
-        if (p.truncated)
-          previewArea.append(
-            node("p", "muted", tr("discovery-payload-truncated")),
-          );
-        const details = node("details", "");
-        details.append(
-          node("summary", "", tr("discovery-exact-payload")),
-          node("pre", "", p.serialized),
-        );
-        previewArea.append(details);
+        host.append(loading);
+        return;
       }
-      const previewAction = () => {
-        clearAI();
-        previewArea.replaceChildren();
-        resultArea.replaceChildren();
-        send.disabled = true;
-        controls.hidden = true;
-        let stage = "config";
-        try {
-          state.destination = insights.validateEndpoint(setup.endpoint);
-          if (!setup.model.trim()) throw Error("model");
-          const selected = selectedEvidence().map((e) => ({
-            ...e,
-            date: e.timestamp,
-          }));
-          if (!selected.length) {
-            placeholder.hidden = true;
-            message.hidden = false;
-            message.textContent = tr("discovery-no-period-evidence");
-            return;
-          }
-          stage = "payload";
-          state.payload = insights.buildPayload(selected, {
-            language: root.ZoTracerL10n?.locale?.() || "en-US",
-          });
-          message.textContent = "";
-          message.hidden = true;
-          placeholder.hidden = true;
-          paintPreview();
-          send.disabled = false;
-          controls.hidden = false;
-        } catch {
-          state.payload = null;
-          placeholder.hidden = true;
-          message.hidden = false;
-          message.textContent = tr(
-            stage === "config"
-              ? "discovery-preview-config-failed"
-              : "discovery-preview-data-failed",
+      if (state.result.length && !state.aiError) {
+        const resultArea = node("div", "discovery-results");
+        state.result.forEach((result, idx) => {
+          const card = node("article", "discovery-card discovery-insight");
+          const top = node("div", "discovery-card-top");
+          top.append(
+            node("span", "discovery-chip", tr("discovery-ai-label")),
+            node("span", "muted", String(idx + 1).padStart(2, "0")),
           );
-        }
-      };
-      preparePreview = previewAction;
-      const send = button(
-        state.busy ? tr("discovery-generating") : tr("discovery-generate"),
-        async () => {
-          if (!state.payload || state.busy || state.disposed) return;
-          const payload = state.payload,
-            operation = ++state.operation;
-          state.busy = true;
-          state.aiError = "";
-          draw();
-          try {
-            const result = await insights.generate({
-              request: (...args) =>
-                ui.aiRequest
-                  ? ui.aiRequest(...args)
-                  : zotero.HTTP.request(...args),
-              endpoint: setup.endpoint,
-              model: setup.model,
-              apiKey: setup.apiKey,
-              payload,
-              language: root.ZoTracerL10n?.locale?.() || "en-US",
-            });
-            if (state.disposed || operation !== state.operation) return;
-            state.result = result;
-            state.payload = null;
-          } catch {
-            if (!state.disposed && operation === state.operation)
-              state.aiError = tr("discovery-generation-failed");
-          } finally {
-            if (!state.disposed && operation === state.operation) {
-              state.busy = false;
-              draw();
+          card.append(
+            top,
+            node("h3", "", result.title),
+            node("p", "discovery-insight-text", result.text),
+          );
+          const details = node("details", "discovery-context");
+          details.append(
+            node(
+              "summary",
+              "",
+              tr("discovery-evidence-count", {
+                count: result.evidenceIds.length,
+              }),
+            ),
+          );
+          for (const id of result.evidenceIds) {
+            const e = state.evidence.find((e) => e.id === id);
+            if (e) {
+              const evidence = node("div", "discovery-evidence");
+              evidence.append(node("h4", "", e.title), fragment(e));
+              details.append(evidence);
             }
           }
-        },
-        "discovery-button discovery-primary",
-      );
-      send.id = "discovery-generate";
-      send.disabled = !state.payload || state.busy;
-      controls.hidden = !state.payload;
-      controls.append(send);
-      message.hidden = !state.aiError;
-      panel.hidden = !!state.result.length && !state.payload && !state.aiError;
-      panel.append(message, previewArea, controls);
-      host.append(panel, resultArea);
-      paintPreview();
-      for (const result of state.result) {
-        const card = node("article", "discovery-card discovery-insight");
-        card.append(
-          node("span", "discovery-chip", tr("discovery-ai-label")),
-          node("h3", "", result.title),
-          node("p", "discovery-insight-text", result.text),
-        );
-        const details = node("details", "discovery-context");
-        details.append(
+          card.append(details);
+          resultArea.append(card);
+        });
+        host.append(resultArea);
+        return;
+      }
+      const statusText = state.aiError || preview?.status || "";
+      const p = preview?.payload;
+      if (!statusText && !p) return;
+      const panel = node("section", "discovery-insights-compose");
+      if (statusText) {
+        const message = node("p", "discovery-status", statusText);
+        message.setAttribute("role", "status");
+        panel.append(message);
+      }
+      if (p) {
+        const previewArea = node("div", "discovery-payload");
+        const banner = node("div", "discovery-preview-banner");
+        const head = node("div", "discovery-preview-head");
+        head.append(
           node(
-            "summary",
-            "",
-            tr("discovery-evidence-count", {
-              count: result.evidenceIds.length,
-            }),
+            "p",
+            "discovery-preview-title",
+            preview.destination
+              ? tr("discovery-send-summary", {
+                  count: ui.number(p.count),
+                  endpoint: preview.destination,
+                })
+              : tr("discovery-preview-summary", {
+                  count: ui.number(p.count),
+                }),
           ),
         );
-        for (const id of result.evidenceIds) {
-          const e = state.evidence.find((e) => e.id === id);
-          if (e) {
-            const evidence = node("div", "discovery-evidence");
-            evidence.append(node("h4", "", e.title), fragment(e));
-            details.append(evidence);
-          }
+        if (p.truncated) {
+          const badge = node(
+            "span",
+            "discovery-preview-badge",
+            tr("discovery-truncated-badge"),
+          );
+          badge.title = tr("discovery-payload-truncated");
+          head.append(badge);
         }
-        card.append(details);
-        resultArea.append(card);
+        banner.append(
+          head,
+          node("p", "discovery-preview-note", tr("discovery-send-disclosure")),
+        );
+        const details = node("details", "discovery-raw-payload");
+        details.append(
+          node("summary", "", tr("discovery-exact-payload")),
+          node("pre", "", JSON.stringify({ records: p.records }, null, 2)),
+        );
+        banner.append(details);
+        previewArea.append(banner);
+        const list = node("div", "discovery-preview-list");
+        (p.records || []).forEach((rec, idx) => {
+          const item = node("article", "discovery-preview-item");
+          const itemHead = node("div", "discovery-preview-item-head");
+          const typeKey =
+            rec.evidenceType === "title-only"
+              ? "discovery-subscription-title"
+              : rec.evidenceType === "note"
+                ? "discovery-note"
+                : "discovery-annotation";
+          const metaLeft = node("div", "discovery-preview-item-badges");
+          metaLeft.append(
+            node(
+              "span",
+              "discovery-preview-index",
+              String(idx + 1).padStart(2, "0"),
+            ),
+            node("span", "discovery-chip", tr(typeKey)),
+          );
+          itemHead.append(metaLeft, node("span", "muted", date(rec.date)));
+          item.append(itemHead);
+          if (rec.evidenceType === "title-only") {
+            item.append(
+              node("h4", "discovery-preview-heading", rec.title || rec.text),
+            );
+          } else {
+            item.append(node("blockquote", "discovery-preview-text", rec.text));
+          }
+          const itemMeta = node("div", "discovery-preview-item-meta");
+          if (rec.title && rec.evidenceType !== "title-only") {
+            itemMeta.append(
+              node("span", "discovery-preview-source", rec.title),
+            );
+          }
+          if (Array.isArray(rec.tags) && rec.tags.length) {
+            itemMeta.append(
+              node(
+                "span",
+                "discovery-preview-tags",
+                rec.tags
+                  .slice(0, 4)
+                  .map((t) => "# " + t)
+                  .join("　"),
+              ),
+            );
+          }
+          if (itemMeta.children?.length) item.append(itemMeta);
+          list.append(item);
+        });
+        previewArea.append(list);
+        panel.append(previewArea);
+        if (footer) {
+          const send = button(
+            tr("discovery-generate"),
+            () => void runGenerate(preview),
+            "discovery-button discovery-primary",
+          );
+          send.id = "discovery-generate";
+          send.disabled = !preview.canGenerate || state.busy;
+          footer.append(send);
+        }
       }
+      host.append(panel);
     }
     function validRange() {
       try {
@@ -541,6 +687,11 @@
           tr("period-" + label),
           () => {
             config.period = period;
+            if (period === "custom" && (!config.from || !config.to)) {
+              const defaults = defaultCustomRange();
+              if (!config.from) config.from = defaults.from;
+              if (!config.to) config.to = defaults.to;
+            }
             clearAI();
             draw();
           },
@@ -554,7 +705,7 @@
       wrap.append(control);
       if (config.period === "custom") {
         const custom = node("div", "custom-dates");
-        for (const name of ["from", "to"]) {
+        const buildInput = (name) => {
           const label = node("label", "");
           const input = node("input", "");
           input.type = "date";
@@ -568,8 +719,11 @@
             draw();
           });
           label.append(input);
-          custom.append(label);
-        }
+          return label;
+        };
+        const sep = node("span", "custom-dates-sep", "—");
+        sep.setAttribute("aria-hidden", "true");
+        custom.append(buildInput("from"), sep, buildInput("to"));
         wrap.append(custom);
       } else if (config.period !== "all") {
         const navigation = node("div", "period-navigation");
@@ -737,12 +891,18 @@
       const host = ui.byId("discovery-" + ui.view);
       if (!host) return;
       host.replaceChildren();
-      preparePreview = null;
       const toolbar = ui.byId("discovery-toolbar");
       if (!toolbar) return;
       toolbar.replaceChildren();
       toolbar.hidden = false;
       if (ui.view === "insights") toolbar.append(timeControls());
+      const insightsPreview =
+        ui.view === "insights" &&
+        !state.loading &&
+        !state.error &&
+        state.evidence.length
+          ? computeInsightsPreview()
+          : null;
       const sources = node("div", "discovery-toolbar-right");
       if (state.source !== "personal") sources.append(sourcePicker());
       const segments = node("div", "scope-control toolbar-switch");
@@ -786,7 +946,7 @@
           "",
           () => {
             if (setup) ui.openAISettings?.();
-            else if (ui.view === "insights") preparePreview?.();
+            else if (ui.view === "insights") void runGenerate(insightsPreview);
             else void ui.renderDiscovery(true);
           },
           "discovery-toolbar-action" +
@@ -810,8 +970,7 @@
           !setup &&
           (state.loading ||
             state.busy ||
-            (ui.view === "insights" &&
-              (!state.evidence.length || !validRange())));
+            (ui.view === "insights" && !insightsPreview?.canGenerate));
         sources.append(action);
       }
       toolbar.append(sources);
@@ -824,10 +983,16 @@
       body.setAttribute("tabindex", "0");
       const footer = node("div", "discovery-content-actions");
       footer.hidden =
-        ui.view !== "wander" ||
         state.loading ||
         state.error ||
-        !state.evidence.length;
+        !state.evidence.length ||
+        !(
+          ui.view === "wander" ||
+          (ui.view === "insights" &&
+            !state.busy &&
+            !(state.result.length && !state.aiError) &&
+            Boolean(insightsPreview?.payload))
+        );
       if (ui.view === "insights" && config.period === "custom" && !validRange())
         body.append(
           node("p", "discovery-range-error", tr("error-invalid-range")),
@@ -836,7 +1001,7 @@
         body.append(node("p", "discovery-status", state.data.issues.join(" ")));
       if (ui.view === "rediscover") renderReview(body);
       else if (ui.view === "wander") renderWander(body, footer);
-      else renderInsights(body);
+      else renderInsights(body, insightsPreview, footer);
       shell.append(body, footer);
       host.append(shell);
     }
