@@ -42,14 +42,64 @@ test("period shifts cross years without month overflow and clamp the current int
   );
   assert.equal(day(model.periodRange("rolling-week", now).start), "2026-11-29");
 });
-test("six badges have four increasing levels and no single operation unlocks them", () => {
+test("seven badges have four increasing levels and no single reading operation unlocks them", () => {
   const badges = model.milestones([event("2026-12-01")]);
-  assert.equal(badges.length, 6);
+  assert.equal(badges.length, 7);
   assert.ok(badges.every((b) => b.tier === 0 && b.levels.length === 4));
   assert.deepEqual(
     badges.map((b) => b.id),
-    ["rhythm", "papers", "return", "reading", "ink", "practice"],
+    [
+      "rhythm",
+      "papers",
+      "return",
+      "reading",
+      "ink",
+      "practice",
+      "publications",
+    ],
   );
+  assert.equal(badges.find((b) => b.id === "publications").featured, true);
+});
+
+test("publications milestone tracks My Publications thresholds and updates immediately on additions and removals", () => {
+  const makePub = (id, timestamp) => ({
+    id,
+    key: `P${id}`,
+    title: `Work ${id}`,
+    timestamp,
+  });
+
+  const three = model
+    .milestones([], {
+      publications: [
+        makePub(2, "2024-06-01 00:00:00"),
+        makePub(1, "2023-02-10 00:00:00"),
+        makePub(3, "2025-01-20 00:00:00"),
+        makePub(2, "2024-06-01 00:00:00"),
+      ],
+    })
+    .find((b) => b.id === "publications");
+
+  assert.equal(three.metric, 3);
+  assert.equal(three.tier, 2);
+  assert.equal(three.tierName, "Silver");
+  assert.equal(three.target, 10);
+  assert.equal(three.remaining, 7);
+  assert.equal(three.levels[0].reachedAt, "2023-02-10 00:00:00");
+  assert.equal(three.levels[1].reachedAt, "2025-01-20 00:00:00");
+  assert.equal(three.levels[2].reachedAt, null);
+
+  const afterRemove = model
+    .milestones([], {
+      publications: [
+        makePub(1, "2023-02-10 00:00:00"),
+        { id: 4, key: "P4", timestamp: null },
+      ],
+    })
+    .find((b) => b.id === "publications");
+  assert.equal(afterRemove.metric, 2);
+  assert.equal(afterRemove.tier, 1);
+  assert.equal(afterRemove.tierName, "Bronze");
 });
 test("positive evidence deduplicates dates and articles and ignores noise and deletion", () => {
   const rows = [

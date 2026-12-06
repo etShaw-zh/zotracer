@@ -130,7 +130,6 @@
     "focus-clear": "Clear focus",
     "focus-exploring": "Exploring { $label }",
     "focus-collection": "Collection: { $label }",
-    "focus-milestone": "Milestone: { $label }",
     "stat-7-days": "7 days",
     "stat-30-days": "30 days",
     "stat-daily-average": "Daily avg.",
@@ -337,6 +336,13 @@
     "milestone-practice-description":
       "Calendar weeks with at least three active days. Weeks need not be consecutive.",
     "milestone-practice-unit": "active weeks",
+    "milestone-publications-kicker": "Research output",
+    "milestone-publications-title": "In Print",
+    "milestone-publications-description":
+      "Works listed in your Zotero My Publications.",
+    "milestone-publications-unit": "publications",
+    "milestone-publications-note":
+      "Calculated from items currently in Zotero My Publications; additions and removals update on refresh.",
     "milestone-rotate": "Rotate badge. Use left and right arrow keys.",
     "milestone-recorded": "Recorded milestone: { $date }",
     "milestone-recorded-label": "Recorded",
@@ -349,7 +355,9 @@
     "milestone-not-reached": "Not reached",
     "milestone-detail-note":
       "Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.",
-    "milestone-view-related": "View related activities →",
+    "milestone-share-badge": "Share this badge",
+    "milestone-share-short": "Share",
+    "milestone-share-locked": "Unlock to share",
     "milestone-card-aria":
       "{ $title }. { $tier }. { $metric } { $unit }. { $next }. View details",
     "theme-title": "Theme: { $theme }",
@@ -536,6 +544,13 @@
     "share-text-empty":
       "Tracking my Zotero reading and research rhythm with ZoTracer.",
     "share-text-cta": "Get ZoTracer (open-source Zotero plugin): { $url }",
+    "share-badge-modal-title": "Share milestone badge",
+    "share-badge-modal-subtitle":
+      "Create a shareable milestone card generated locally on your device.",
+    "share-badge-kicker": "Personal milestone",
+    "share-badge-reached-on": "Reached { $date }",
+    "share-badge-text":
+      'Unlocked { $tier } "{ $title }" ({ $metric } { $unit }) in ZoTracer!',
   };
   const ZH = {
     "window-title": "ZoTracer · 研究面板",
@@ -649,7 +664,6 @@
     "focus-clear": "清除聚焦",
     "focus-exploring": "正在浏览 { $label }",
     "focus-collection": "收藏夹：{ $label }",
-    "focus-milestone": "里程碑：{ $label }",
     "stat-7-days": "7 天",
     "stat-30-days": "30 天",
     "stat-daily-average": "日均",
@@ -847,6 +861,13 @@
     "milestone-practice-description":
       "至少有三个活跃日的自然周。周与周无需连续。",
     "milestone-practice-unit": "活跃周数",
+    "milestone-publications-kicker": "研究成果",
+    "milestone-publications-title": "成果印记",
+    "milestone-publications-description":
+      "记录在 Zotero「我的出版物」中的学术成果。",
+    "milestone-publications-unit": "项成果",
+    "milestone-publications-note":
+      "基于 Zotero「我的出版物」当前条目统计，增删条目将在刷新面板后同步更新。",
     "milestone-rotate": "旋转徽章。可使用左右方向键。",
     "milestone-recorded": "记录于：{ $date }",
     "milestone-recorded-label": "当前记录",
@@ -859,7 +880,9 @@
     "milestone-not-reached": "未达成",
     "milestone-detail-note":
       "基于本机记录的正向活动计算；更早的历史可能不可用。删除条目不会抹去已记录的活动。",
-    "milestone-view-related": "查看相关活动 →",
+    "milestone-share-badge": "分享这枚徽章",
+    "milestone-share-short": "分享徽章",
+    "milestone-share-locked": "解锁后可分享",
     "milestone-card-aria":
       "{ $title }。{ $tier }。{ $metric } { $unit }。{ $next }。查看详情",
     "theme-title": "主题：{ $theme }",
@@ -1040,6 +1063,12 @@
     "share-text-milestones": "已解锁里程碑徽章：{ $unlocked }/{ $total }。",
     "share-text-empty": "正在使用 ZoTracer 记录我的 Zotero 阅读与研究轨迹。",
     "share-text-cta": "开源 Zotero 插件 ZoTracer 下载地址：{ $url }",
+    "share-badge-modal-title": "分享里程碑徽章",
+    "share-badge-modal-subtitle": "本地生成单枚徽章成就海报，适合保存或分享。",
+    "share-badge-kicker": "个人里程碑",
+    "share-badge-reached-on": "达成于 { $date }",
+    "share-badge-text":
+      "我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！",
   };
   const TABLES = { "en-US": FALLBACK, "zh-CN": ZH };
   const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");

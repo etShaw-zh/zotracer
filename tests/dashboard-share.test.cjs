@@ -141,7 +141,7 @@ test("buildShareCardData aggregates stats, respects privacy defaults, and toggle
   assert.equal(allData.topCollection, null);
   assert.equal(allData.url, share.REPO_URL);
   assert.ok(allData.unlockedCount >= 1);
-  assert.equal(allData.milestones.length, 6);
+  assert.equal(allData.milestones.length, 7);
   assert.equal(allData.qr.version, 3);
 
   const currentWithCol = share.buildShareCardData({
@@ -240,4 +240,76 @@ for (const readyState of ["loading", "complete"])
       vm.runInContext("typeof ZoTracerActivityLog.openShareDialog", context),
       "function",
     );
+    assert.equal(
+      vm.runInContext(
+        "typeof ZoTracerActivityLog.openBadgeShareDialog",
+        context,
+      ),
+      "function",
+    );
   });
+
+test("buildBadgeShareData, buildBadgeShareText, and renderBadgeShareCard render single-badge posters", () => {
+  const tr = (id, args) => l10n.t(id, args);
+  const pubBadge = model
+    .milestones([], {
+      publications: [
+        { id: 1, timestamp: "2023-03-01 00:00:00" },
+        { id: 2, timestamp: "2024-06-15 00:00:00" },
+        { id: 3, timestamp: "2025-11-10 00:00:00" },
+      ],
+    })
+    .find((b) => b.id === "publications");
+
+  const data = share.buildBadgeShareData({
+    milestone: pubBadge,
+    displayName: "Dr. Lin",
+    theme: "forest",
+    locale: "en-US",
+    tr,
+  });
+  assert.equal(data.theme, "forest");
+  assert.equal(data.milestone.id, "publications");
+  assert.equal(data.reachedAt, "2025-11-10 00:00:00");
+  assert.equal(data.milestone.levels.length, 4);
+
+  const text = share.buildBadgeShareText(data, tr);
+  assert.match(text, /In Print/);
+  assert.match(text, /Silver/);
+  assert.ok(text.includes(share.REPO_URL));
+
+  const drawnTexts = [];
+  const noopGrad = { addColorStop() {} };
+  const ctx = {
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    arc() {},
+    arcTo() {},
+    bezierCurveTo() {},
+    fillRect() {},
+    strokeRect() {},
+    fill() {},
+    stroke() {},
+    clip() {},
+    drawImage() {},
+    measureText: (txt) => ({ width: String(txt || "").length * 10 }),
+    createLinearGradient: () => noopGrad,
+    createRadialGradient: () => noopGrad,
+    fillText(txt) {
+      drawnTexts.push(String(txt));
+    },
+  };
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  share.renderBadgeShareCard(canvas, data, { tr });
+  assert.equal(canvas.width, share.BADGE_CARD_WIDTH);
+  assert.equal(canvas.height, share.BADGE_CARD_HEIGHT);
+  assert.ok(drawnTexts.includes("In Print"));
+  assert.ok(drawnTexts.includes("Dr. Lin"));
+  assert.ok(drawnTexts.includes(share.REPO_DISPLAY));
+});

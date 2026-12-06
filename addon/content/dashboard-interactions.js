@@ -318,7 +318,7 @@
     render(defaultUnit);
   }
   function milestoneDetail(m) {
-    const { evidence, reached } = ui.model.milestoneEvidence(ui.activities, m),
+    const reached = m.tier ? m.levels[m.tier - 1]?.reachedAt || null : null,
       title = milestoneTitle(m),
       description = milestoneDescription(m),
       unitLabel = milestoneUnit(m),
@@ -674,24 +674,14 @@
 
     const action = make(
       "button",
-      "tooltip-action badge-detail-action",
-      tr("milestone-view-related"),
+      "tooltip-action badge-detail-action badge-share-action",
+      m.unlocked ? tr("milestone-share-badge") : tr("milestone-share-locked"),
     );
-    action.disabled = !evidence.length;
+    action.type = "button";
+    action.disabled = !m.unlocked;
     action.addEventListener("click", () => {
       closeModal();
-      ui.tags.clear();
-      ui.colors.clear();
-      ui.focusedArticles = null;
-      ui.collectionFocus = null;
-      ui.scope = "all";
-      ui.groupId = null;
-      ui.renderScopeControls();
-      ui.byId("filter-type").value = "all";
-      ui.evidenceIDs = new Set(evidence.map((row) => row.id));
-      ui.text("focus-label", tr("focus-milestone", { label: title }));
-      ui.setPeriod("all");
-      ui.switchView("activity");
+      ui.openBadgeShareDialog?.(m);
     });
 
     panel.append(
@@ -700,7 +690,13 @@
       tierRow,
       specs,
       levels,
-      make("p", "subtle badge-detail-footnote", tr("milestone-detail-note")),
+      make(
+        "p",
+        "subtle badge-detail-footnote",
+        m.id === "publications"
+          ? tr("milestone-publications-note")
+          : tr("milestone-detail-note"),
+      ),
       action,
     );
   }
@@ -1034,9 +1030,10 @@
   ui.renderMilestones = function () {
     milestones.call(this);
     const byId = new Map(this.getMilestones().map((m) => [m.id, m]));
-    [...this.byId("milestone-grid").children].forEach((card, index) => {
+    const bindCard = (card, fallbackIndex) => {
       const m =
-        byId.get(card.dataset.milestoneId) || this.getMilestones()[index];
+        byId.get(card.dataset.milestoneId) ||
+        (fallbackIndex != null ? this.getMilestones()[fallbackIndex] : null);
       if (!m) return;
       card.setAttribute(
         "aria-label",
@@ -1049,7 +1046,26 @@
         }),
       );
       card.addEventListener("click", () => milestoneDetail(m));
-    });
+    };
+    const featuredSlot = this.byId("milestone-featured");
+    if (featuredSlot) {
+      featuredSlot
+        .querySelectorAll(".milestone-featured")
+        .forEach((card) => bindCard(card, null));
+      featuredSlot
+        .querySelectorAll("[data-share-milestone]")
+        .forEach((shareBtn) => {
+          const m = byId.get(shareBtn.dataset.shareMilestone);
+          if (!m) return;
+          shareBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (m.unlocked) ui.openBadgeShareDialog?.(m);
+          });
+        });
+    }
+    [...this.byId("milestone-grid").children].forEach((card, index) =>
+      bindCard(card, index),
+    );
   };
   const render = ui.render;
   ui.render = function () {

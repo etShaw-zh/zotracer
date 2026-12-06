@@ -60,6 +60,8 @@ const ZoTracerActivityLog = {
   scope: "all",
   groupId: null,
   collections: [],
+  publications: [],
+  badgePubSource: null,
   periodAnchor: null,
   rankingPeriodAnchor: null,
   viewedDays: new Map(),
@@ -340,7 +342,6 @@ const ZoTracerActivityLog = {
     this.byId("clear-focus").addEventListener("click", () => {
       this.focusedArticles = null;
       this.collectionFocus = null;
-      this.evidenceIDs = null;
       this.page = 0;
       this.render();
     });
@@ -431,10 +432,14 @@ const ZoTracerActivityLog = {
     this.notice(msg("status-loading"));
     try {
       await this.manager.init();
-      const [rows, relations] = await Promise.all([
+      const [rows, relations, publications] = await Promise.all([
         this.manager.getDashboardActivities(),
         this.manager.getDashboardRelations(),
+        this.manager.getDashboardPublications
+          ? this.manager.getDashboardPublications().catch(() => [])
+          : Promise.resolve([]),
       ]);
+      this.publications = Array.isArray(publications) ? publications : [];
       const collectionData =
         await this.manager.getDashboardCollections(relations);
       this.relations = collectionData.relations;
@@ -573,7 +578,6 @@ const ZoTracerActivityLog = {
     this.scope = scope;
     this.groupId = scope === "collaborative" ? groupId : null;
     this.focusedArticles = null;
-    this.evidenceIDs = null;
     this.collectionFocus = null;
     this.collectionParent = null;
     this.page = 0;
@@ -596,7 +600,6 @@ const ZoTracerActivityLog = {
     this.focusedArticles = null;
     this.collectionFocus = null;
     this.collectionParent = null;
-    this.evidenceIDs = null;
     this.page = 0;
     this.dailySort = null;
     const sort = this.byId("activity-sort");
@@ -750,7 +753,7 @@ const ZoTracerActivityLog = {
       this.isStaticView(view) ||
       this.isDiscoveryView(view) ||
       this.isRankingView(view) ||
-      !(this.focusedArticles || this.evidenceIDs || this.collectionFocus);
+      !(this.focusedArticles || this.collectionFocus);
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
       if (view === "rankings") this.renderRankings();
@@ -961,10 +964,6 @@ const ZoTracerActivityLog = {
       this.nonPeriodFiltered = this.nonPeriodFiltered.filter((r) =>
         this.focusedArticles.has(this.model.articleKey(r)),
       );
-    if (this.evidenceIDs)
-      this.nonPeriodFiltered = this.nonPeriodFiltered.filter((row) =>
-        this.evidenceIDs.has(row.id),
-      );
     if (this.collectionFocus) {
       const focus = this.collectionFocus,
         group = this.model
@@ -1008,7 +1007,7 @@ const ZoTracerActivityLog = {
     const count = this.activeFilterCount();
     this.byId("clear-filters").disabled = !count;
     this.byId("focus-filter").hidden =
-      !(this.focusedArticles || this.evidenceIDs || this.collectionFocus) ||
+      !(this.focusedArticles || this.collectionFocus) ||
       this.isStaticView() ||
       this.isDiscoveryView() ||
       this.isRankingView();
@@ -1493,7 +1492,6 @@ const ZoTracerActivityLog = {
       );
       this.collectionHint?.(button, group);
       button.addEventListener("click", () => {
-        this.evidenceIDs = null;
         this.focusedArticles = null;
         this.collectionFocus = { id: group.id, parent, label: path };
         this.text("focus-label", msg("focus-collection", { label: path }));
@@ -1550,7 +1548,6 @@ const ZoTracerActivityLog = {
       this.renderScopeControls();
     }
     this.collectionFocus = null;
-    this.evidenceIDs = null;
     this.focusedArticles = new Set(keys);
     this.text("focus-label", msg("focus-exploring", { label }));
     this.page = 0;
@@ -1913,9 +1910,15 @@ const ZoTracerActivityLog = {
     }
   },
   getMilestones() {
-    if (this.badgeSource !== this.workspaceRows()) {
+    if (
+      this.badgeSource !== this.workspaceRows() ||
+      this.badgePubSource !== this.publications
+    ) {
       this.badgeSource = this.workspaceRows();
-      this.badges = this.model.milestones(this.workspaceRows());
+      this.badgePubSource = this.publications;
+      this.badges = this.model.milestones(this.workspaceRows(), {
+        publications: this.publications,
+      });
     }
     return this.badges;
   },
@@ -1963,9 +1966,12 @@ const ZoTracerActivityLog = {
       unlocked = milestones.filter((m) => m.unlocked).length,
       total = milestones.length || 1,
       percent = Math.round((unlocked / total) * 100),
+      featuredSlot = this.byId("milestone-featured"),
       parent = this.byId("milestone-grid");
     parent.replaceChildren();
+    if (featuredSlot) featuredSlot.replaceChildren();
     this.text("milestones-unlocked", unlocked);
+    this.text("milestones-total", "/" + total);
     this.text("milestones-percent", percent + "%");
     const allTiers = this.model.tierNames.map((name, index) => ({
       tier: index + 1,
@@ -2006,7 +2012,100 @@ const ZoTracerActivityLog = {
         tierSummary.append(pill);
       }
     }
-    ordered.forEach((m, index) => {
+    const featured = milestones.find((m) => m.featured) || null;
+    if (featured && featuredSlot) {
+      const wrapper = this.node(
+        "div",
+        "milestone-featured-card" + (featured.unlocked ? "" : " locked"),
+      );
+      wrapper.dataset.tier = String(featured.tier);
+      wrapper.dataset.milestoneId = featured.id;
+      const card = this.node(
+        "button",
+        "milestone milestone-featured" + (featured.unlocked ? "" : " locked"),
+      );
+      card.type = "button";
+      card.dataset.tier = String(featured.tier);
+      card.dataset.milestoneId = featured.id;
+      const unitLabel = msg("milestone-" + featured.id + "-unit");
+      const titleRow = this.node("div", "milestone-featured-head");
+      titleRow.append(
+        this.node(
+          "span",
+          "milestone-featured-kicker",
+          msg("milestone-" + featured.id + "-kicker"),
+        ),
+        this.node(
+          "span",
+          "milestone-state milestone-featured-pill",
+          featured.unlocked
+            ? msg(
+                "milestone-tier-" + featured.tierName.toLowerCase(),
+              ).toUpperCase()
+            : msg("milestone-tier-locked").toUpperCase(),
+        ),
+      );
+      const progressWrap = this.node("div", "milestone-featured-progress");
+      const track = this.node("span", "progress-track");
+      const bar = this.node("span");
+      bar.style.width =
+        Math.round((featured.tier >= 4 ? 1 : featured.progress) * 100) + "%";
+      track.append(bar);
+      const nextHint = this.node(
+        "span",
+        "milestone-featured-next",
+        featured.nextTier
+          ? msg("milestone-more-to", {
+              count: this.number(featured.remaining),
+              tier: msg("milestone-tier-" + featured.nextTier.toLowerCase()),
+            })
+          : msg("milestone-highest-tier"),
+      );
+      progressWrap.append(track, nextHint);
+      const statsRow = this.node("div", "milestone-featured-stats");
+      statsRow.append(
+        this.node(
+          "p",
+          "milestone-metric",
+          featured.unlocked
+            ? `${this.number(featured.metric)} ${unitLabel}`
+            : `${this.number(featured.metric)} / ${this.number(featured.target)} ${unitLabel}`,
+        ),
+        progressWrap,
+      );
+      const body = this.node("div", "milestone-featured-body");
+      body.append(
+        titleRow,
+        this.node(
+          "h3",
+          "milestone-title milestone-featured-title",
+          msg("milestone-" + featured.id + "-title"),
+        ),
+        this.node(
+          "p",
+          "milestone-featured-desc",
+          msg("milestone-" + featured.id + "-description"),
+        ),
+        statsRow,
+      );
+      card.append(this.createMedallion(featured), body);
+      const shareBtn = this.node(
+        "button",
+        "milestone-featured-share",
+        msg("milestone-share-short"),
+      );
+      shareBtn.type = "button";
+      shareBtn.dataset.shareMilestone = featured.id;
+      shareBtn.disabled = !featured.unlocked;
+      if (!featured.unlocked) shareBtn.title = msg("milestone-share-locked");
+      wrapper.append(card, shareBtn);
+      featuredSlot.append(wrapper);
+    }
+    const gridItems =
+      featured && featuredSlot
+        ? ordered.filter((m) => m.id !== featured.id)
+        : ordered;
+    gridItems.forEach((m, index) => {
       const card = this.node(
         "button",
         "milestone" + (m.unlocked ? "" : " locked"),

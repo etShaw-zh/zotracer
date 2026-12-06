@@ -121,7 +121,6 @@ filter-available-tags-other = { $count } available tags
 focus-clear = Clear focus
 focus-exploring = Exploring { $label }
 focus-collection = Collection: { $label }
-focus-milestone = Milestone: { $label }
 
 # Overview
 stat-7-days = 7 days
@@ -322,6 +321,11 @@ milestone-ink-unit = note days
 milestone-practice-title = Steady Practice
 milestone-practice-description = Calendar weeks with at least three active days. Weeks need not be consecutive.
 milestone-practice-unit = active weeks
+milestone-publications-kicker = Research output
+milestone-publications-title = In Print
+milestone-publications-description = Works listed in your Zotero My Publications.
+milestone-publications-unit = publications
+milestone-publications-note = Calculated from items currently in Zotero My Publications; additions and removals update on refresh.
 milestone-rotate = Rotate badge. Use left and right arrow keys.
 milestone-recorded = Recorded milestone: { $date }
 milestone-recorded-label = Recorded
@@ -333,7 +337,9 @@ milestone-highest-tier = Highest tier reached
 milestone-more-to = { $count } more to { $tier }
 milestone-not-reached = Not reached
 milestone-detail-note = Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.
-milestone-view-related = View related activities →
+milestone-share-badge = Share this badge
+milestone-share-short = Share
+milestone-share-locked = Unlock to share
 milestone-card-aria = { $title }. { $tier }. { $metric } { $unit }. { $next }. View details
 
 # Theme
@@ -479,6 +485,11 @@ share-text-summary = My Zotero research trace with ZoTracer: { $activities } act
 share-text-milestones = Milestones unlocked: { $unlocked }/{ $total }.
 share-text-empty = Tracking my Zotero reading and research rhythm with ZoTracer.
 share-text-cta = Get ZoTracer (open-source Zotero plugin): { $url }
+share-badge-modal-title = Share milestone badge
+share-badge-modal-subtitle = Create a shareable milestone card generated locally on your device.
+share-badge-kicker = Personal milestone
+share-badge-reached-on = Reached { $date }
+share-badge-text = Unlocked { $tier } "{ $title }" ({ $metric } { $unit }) in ZoTracer!
 
 
 activity-group-details = Show { $count } operations

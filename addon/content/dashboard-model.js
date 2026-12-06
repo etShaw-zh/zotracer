@@ -621,6 +621,16 @@
       art: "badges/practice.png",
       thresholds: [2, 8, 26, 78],
     },
+    {
+      id: "publications",
+      title: "In Print",
+      description: "Works listed in your Zotero My Publications.",
+      unit: "publications",
+      icon: "award",
+      art: "badges/publications.png",
+      thresholds: [1, 3, 10, 25],
+      featured: true,
+    },
   ];
   const milestoneOrder = new Map(
     milestoneDefinitions.map((def, index) => [def.id, index]),
@@ -651,14 +661,48 @@
     date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
     return dayKey(date);
   }
-  function milestones(rows) {
-    const ordered = rows
+  function normalizePublications(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const list = [];
+    raw.forEach((pub, index) => {
+      if (!pub || typeof pub !== "object") return;
+      const dedupeKey =
+        pub.id != null
+          ? "id:" + pub.id
+          : pub.key
+            ? "key:" + pub.key
+            : "idx:" + index;
+      if (seen.has(dedupeKey)) return;
+      seen.add(dedupeKey);
+      const rawTimestamp = pub.timestamp || pub.date || pub.dateAdded || "";
+      const parsed = rawTimestamp ? dateOf(rawTimestamp) : null;
+      const validTime = parsed && Number.isFinite(+parsed) ? +parsed : null;
+      list.push({
+        ...pub,
+        timestamp: validTime !== null ? String(rawTimestamp) : null,
+        _time: validTime,
+      });
+    });
+    return list.sort((a, b) => {
+      if (a._time !== null && b._time !== null && a._time !== b._time)
+        return a._time - b._time;
+      if (a._time !== null && b._time === null) return -1;
+      if (a._time === null && b._time !== null) return 1;
+      return String(a.id ?? a.key ?? "").localeCompare(
+        String(b.id ?? b.key ?? ""),
+      );
+    });
+  }
+  function milestones(rows, options = {}) {
+    const ordered = (rows || [])
       .filter(
         (row) =>
           positiveActivity(row) && Number.isFinite(+dateOf(row.timestamp)),
       )
       .slice()
       .sort((a, b) => dateOf(a.timestamp) - dateOf(b.timestamp));
+    const pubs = normalizePublications(options?.publications);
     const days = new Set(),
       papers = new Set(),
       annotated = new Set(),
@@ -678,7 +722,18 @@
         reading: annotated.size,
         ink: noteDays.size,
         practice: weeks.size,
+        publications: pubs.length,
       };
+    }
+    const pubDef = milestoneDefinitions.find(
+      (def) => def.id === "publications",
+    );
+    if (pubDef) {
+      pubDef.thresholds.forEach((target, index) => {
+        if (pubs.length >= target) {
+          dates.publications[index] = pubs[target - 1]?.timestamp || null;
+        }
+      });
     }
     for (const row of ordered) {
       const day = dayKey(row.timestamp),
@@ -698,11 +753,13 @@
       }
       if (/^(add|modify)_note$/.test(row.activityType)) noteDays.add(day);
       const values = metrics();
-      for (const def of milestoneDefinitions)
+      for (const def of milestoneDefinitions) {
+        if (def.id === "publications") continue;
         def.thresholds.forEach((target, index) => {
           if (!dates[def.id][index] && values[def.id] >= target)
             dates[def.id][index] = row.timestamp;
         });
+      }
     }
     const values = metrics();
     return milestoneDefinitions.map((def) => {
@@ -710,21 +767,27 @@
         tier = def.thresholds.filter((target) => metric >= target).length;
       const target = def.thresholds[Math.min(tier, 3)],
         lower = tier ? def.thresholds[tier - 1] : 0;
-      const evidence = ordered.filter((row) => {
-        const article = articleKey(row);
-        if (def.id === "papers") return Boolean(article);
-        if (def.id === "return") return returns.has(article);
-        if (def.id === "reading")
-          return (
-            Boolean(article) && String(row.activityType).endsWith("_annotation")
-          );
-        if (def.id === "ink")
-          return /^(add|modify)_note$/.test(row.activityType);
-        if (def.id === "practice") return weeks.has(weekKey(row.timestamp));
-        return true;
-      });
+      const evidence =
+        def.id === "publications"
+          ? []
+          : ordered.filter((row) => {
+              const article = articleKey(row);
+              if (def.id === "papers") return Boolean(article);
+              if (def.id === "return") return returns.has(article);
+              if (def.id === "reading")
+                return (
+                  Boolean(article) &&
+                  String(row.activityType).endsWith("_annotation")
+                );
+              if (def.id === "ink")
+                return /^(add|modify)_note$/.test(row.activityType);
+              if (def.id === "practice")
+                return weeks.has(weekKey(row.timestamp));
+              return true;
+            });
       return {
         ...def,
+        featured: Boolean(def.featured),
         metric,
         tier,
         tierName: tier ? tierNames[tier - 1] : "Locked",

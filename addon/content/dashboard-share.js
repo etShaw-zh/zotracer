@@ -14,6 +14,8 @@
   const PREF_PREFIX = "extensions.zotero.zotracer.dashboard.";
   const CARD_WIDTH = 1080;
   const CARD_HEIGHT = 1540;
+  const BADGE_CARD_WIDTH = 1080;
+  const BADGE_CARD_HEIGHT = 1350;
 
   // ISO/IEC 18004 QR Code (Byte mode, EC Level M, Versions 1-6).
   // Version 3-M holds up to 42 UTF-8 bytes in a crisp 29x29 matrix.
@@ -513,6 +515,7 @@
     currentRows = [],
     relations = [],
     collections = [],
+    publications = [],
     rangeMode = "all",
     periodLabel = "",
     displayName = "",
@@ -524,7 +527,9 @@
   }) {
     const rows = rangeMode === "current" ? currentRows : allRows;
     const stats = model.summarize(rows);
-    const allMilestones = model.sortMilestones(model.milestones(allRows));
+    const allMilestones = model.sortMilestones(
+      model.milestones(allRows, { publications }),
+    );
     const unlockedCount = allMilestones.filter((m) => m.unlocked).length;
     const tierCounts = [1, 2, 3, 4]
       .map((tier) => ({
@@ -626,6 +631,67 @@
     }
     lines.push(tr("share-text-cta", { url: data.url }));
     return lines.join("\n");
+  }
+
+  function buildBadgeShareData({
+    milestone,
+    displayName = "",
+    theme = "editorial",
+    locale = "en-US",
+    tr = (id) => id,
+  }) {
+    const tier = Number(milestone?.tier || 0);
+    const tierName =
+      milestone?.tierName ||
+      (tier > 0 ? ["Bronze", "Silver", "Gold", "Diamond"][tier - 1] : "Locked");
+    const levels = Array.isArray(milestone?.levels) ? milestone.levels : [];
+    const reachedAt = tier > 0 ? levels[tier - 1]?.reachedAt || null : null;
+
+    return {
+      theme: theme === "forest" ? "forest" : "editorial",
+      locale,
+      displayName: String(displayName || "")
+        .trim()
+        .slice(0, 32),
+      milestone: {
+        id: String(milestone?.id || ""),
+        tier,
+        tierName,
+        unlocked: Boolean(milestone?.unlocked || tier > 0),
+        metric: Number(milestone?.metric || 0),
+        target: Number(milestone?.target || 0),
+        art: milestone?.art || "",
+        icon: milestone?.icon || "award",
+        levels: levels.map((lvl) => ({
+          name: lvl.name,
+          threshold: Number(lvl.threshold || 0),
+          reachedAt: lvl.reachedAt || null,
+        })),
+      },
+      reachedAt,
+      url: REPO_URL,
+      displayUrl: REPO_DISPLAY,
+      qr: encodeQR(REPO_URL),
+    };
+  }
+
+  function buildBadgeShareText(data, tr) {
+    const fmt = (n) => new Intl.NumberFormat(data.locale).format(n);
+    const m = data.milestone;
+    const title = tr("milestone-" + m.id + "-title");
+    const unit = tr("milestone-" + m.id + "-unit");
+    const tierLabel = tr(
+      "milestone-tier-" + String(m.tierName || "locked").toLowerCase(),
+    );
+    return [
+      tr("share-badge-text", {
+        tier: tierLabel,
+        title,
+        metric: fmt(m.metric),
+        unit,
+      }),
+      tr("share-text-cta", { url: data.url }),
+    ].join("\n");
   }
 
   // ---- Canvas 2D Poster Renderer ----
@@ -928,6 +994,113 @@
     ctx.restore();
   }
 
+  function drawPosterBackdrop(ctx, width, height, theme, pal) {
+    ctx.save();
+    if (theme === "forest") {
+      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, "#0b1411");
+      bgGrad.addColorStop(0.48, "#102019");
+      bgGrad.addColorStop(1, "#0a1310");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      const emeraldGlow = ctx.createRadialGradient(
+        width * 0.82,
+        170,
+        20,
+        width * 0.82,
+        170,
+        520,
+      );
+      emeraldGlow.addColorStop(0, "rgba(18, 185, 129, 0.16)");
+      emeraldGlow.addColorStop(1, "rgba(18, 185, 129, 0)");
+      ctx.fillStyle = emeraldGlow;
+      ctx.fillRect(0, 0, width, 760);
+
+      const goldGlow = ctx.createRadialGradient(
+        180,
+        height * 0.68,
+        20,
+        180,
+        height * 0.68,
+        460,
+      );
+      goldGlow.addColorStop(0, "rgba(217, 163, 73, 0.08)");
+      goldGlow.addColorStop(1, "rgba(217, 163, 73, 0)");
+      ctx.fillStyle = goldGlow;
+      ctx.fillRect(0, Math.max(0, height - 900), width, 900);
+    } else {
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, width, height);
+
+      const paperWash = ctx.createLinearGradient(0, 0, 0, 320);
+      paperWash.addColorStop(0, "rgba(7, 136, 102, 0.045)");
+      paperWash.addColorStop(1, "rgba(7, 136, 102, 0)");
+      ctx.fillStyle = paperWash;
+      ctx.fillRect(0, 0, width, 320);
+    }
+
+    ctx.strokeStyle =
+      theme === "forest"
+        ? "rgba(255, 255, 255, 0.07)"
+        : "rgba(24, 32, 28, 0.06)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, width - 36, height - 36);
+    ctx.restore();
+  }
+
+  function drawPosterFooter(ctx, opts) {
+    const { width, pad, pal, sans, data, qrBoxSize = 196, tr } = opts;
+    let y = opts.y;
+
+    ctx.strokeStyle = pal.divider;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pad, y);
+    ctx.lineTo(width - pad, y);
+    ctx.stroke();
+
+    y += 26;
+    const qrX = width - pad - qrBoxSize;
+    const qrY = y - 4;
+    drawQRCanvas(ctx, data.qr, qrX, qrY, qrBoxSize, pal);
+
+    drawBrandMark(ctx, pad, y + 6, 44);
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 26px ${sans}`;
+    ctx.fillText("ZoTracer", pad + 58, y + 8);
+
+    ctx.fillStyle = pal.inkSoft;
+    ctx.font = `500 18px ${sans}`;
+    const promoLines = wrapLines(
+      ctx,
+      tr("share-footer-tagline"),
+      qrX - pad - 36,
+      2,
+    );
+    promoLines.forEach((line, idx) => {
+      ctx.fillText(line, pad, y + 64 + idx * 27);
+    });
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `600 16px ${sans}`;
+    ctx.fillText(data.displayUrl, pad, y + 128);
+
+    ctx.fillStyle = pal.faint;
+    ctx.font = `500 14px ${sans}`;
+    ctx.fillText(tr("share-footer-local"), pad, y + 158);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = pal.muted;
+    ctx.font = `600 13px ${sans}`;
+    ctx.fillText(
+      tr("share-qr-caption"),
+      qrX + qrBoxSize / 2,
+      qrY + qrBoxSize + 10,
+    );
+    ctx.textAlign = "left";
+  }
+
   function renderShareCard(canvas, data, options = {}) {
     const { badgeImages = new Map(), tr = (id) => id } = options;
     canvas.width = CARD_WIDTH;
@@ -944,59 +1117,7 @@
     const contentW = CARD_WIDTH - pad * 2;
 
     // 1. Background canvas & subtle atmosphere
-    ctx.save();
-    if (data.theme === "forest") {
-      const bgGrad = ctx.createLinearGradient(0, 0, CARD_WIDTH, CARD_HEIGHT);
-      bgGrad.addColorStop(0, "#0b1411");
-      bgGrad.addColorStop(0.48, "#102019");
-      bgGrad.addColorStop(1, "#0a1310");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-
-      const emeraldGlow = ctx.createRadialGradient(
-        CARD_WIDTH * 0.82,
-        170,
-        20,
-        CARD_WIDTH * 0.82,
-        170,
-        520,
-      );
-      emeraldGlow.addColorStop(0, "rgba(18, 185, 129, 0.16)");
-      emeraldGlow.addColorStop(1, "rgba(18, 185, 129, 0)");
-      ctx.fillStyle = emeraldGlow;
-      ctx.fillRect(0, 0, CARD_WIDTH, 760);
-
-      const goldGlow = ctx.createRadialGradient(
-        180,
-        CARD_HEIGHT * 0.68,
-        20,
-        180,
-        CARD_HEIGHT * 0.68,
-        460,
-      );
-      goldGlow.addColorStop(0, "rgba(217, 163, 73, 0.08)");
-      goldGlow.addColorStop(1, "rgba(217, 163, 73, 0)");
-      ctx.fillStyle = goldGlow;
-      ctx.fillRect(0, 600, CARD_WIDTH, 900);
-    } else {
-      ctx.fillStyle = pal.bg;
-      ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-
-      const paperWash = ctx.createLinearGradient(0, 0, 0, 320);
-      paperWash.addColorStop(0, "rgba(7, 136, 102, 0.045)");
-      paperWash.addColorStop(1, "rgba(7, 136, 102, 0)");
-      ctx.fillStyle = paperWash;
-      ctx.fillRect(0, 0, CARD_WIDTH, 320);
-    }
-
-    // Subtle outer frame border
-    ctx.strokeStyle =
-      data.theme === "forest"
-        ? "rgba(255, 255, 255, 0.07)"
-        : "rgba(24, 32, 28, 0.06)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(18, 18, CARD_WIDTH - 36, CARD_HEIGHT - 36);
-    ctx.restore();
+    drawPosterBackdrop(ctx, CARD_WIDTH, CARD_HEIGHT, data.theme, pal);
 
     // 2. Masthead header
     let y = 58;
@@ -1372,57 +1493,263 @@
     });
 
     // 6. Promotional Footer with Scannable QR Code
-    y += badgeCardH + 26;
+    drawPosterFooter(ctx, {
+      width: CARD_WIDTH,
+      y: y + badgeCardH + 26,
+      pad,
+      pal,
+      sans,
+      data,
+      qrBoxSize: 196,
+      tr,
+    });
+
+    return canvas;
+  }
+
+  function renderBadgeShareCard(canvas, data, options = {}) {
+    const { badgeImages = new Map(), tr = (id) => id } = options;
+    canvas.width = BADGE_CARD_WIDTH;
+    canvas.height = BADGE_CARD_HEIGHT;
+    const ctx = canvas.getContext("2d");
+    const pal = PALETTES[data.theme] || PALETTES.editorial;
+    const sans = fontStack(data.locale, false);
+    const fmt = (n) => new Intl.NumberFormat(data.locale).format(n);
+    const fmtDate = (iso) => {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime())
+        ? String(iso).slice(0, 10)
+        : d.toLocaleDateString(data.locale, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          });
+    };
+    const isZh = String(data.locale || "")
+      .toLowerCase()
+      .startsWith("zh");
+    const pad = 64;
+    const contentW = BADGE_CARD_WIDTH - pad * 2;
+    const m = data.milestone;
+
+    drawPosterBackdrop(
+      ctx,
+      BADGE_CARD_WIDTH,
+      BADGE_CARD_HEIGHT,
+      data.theme,
+      pal,
+    );
+
+    // 1. Header
+    let y = 54;
+    drawBrandMark(ctx, pad, y, 50);
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 28px ${sans}`;
+    ctx.textBaseline = "top";
+    ctx.fillText("ZoTracer", pad + 64, y + 2);
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `600 ${isZh ? 14 : 12}px ${sans}`;
+    const kicker = tr("share-badge-kicker");
+    ctx.fillText(isZh ? kicker : kicker.toUpperCase(), pad + 65, y + 34);
+
+    if (data.displayName) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = pal.inkSoft;
+      ctx.font = `600 20px ${sans}`;
+      ctx.fillText(
+        truncateText(ctx, data.displayName, 360),
+        BADGE_CARD_WIDTH - pad,
+        y + 14,
+      );
+      ctx.textAlign = "left";
+    }
+
+    y += 72;
     ctx.strokeStyle = pal.divider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(pad, y);
-    ctx.lineTo(CARD_WIDTH - pad, y);
+    ctx.lineTo(BADGE_CARD_WIDTH - pad, y);
     ctx.stroke();
 
-    y += 26;
-    const qrBoxSize = 196;
-    const qrX = CARD_WIDTH - pad - qrBoxSize;
-    const qrY = y - 4;
+    // 2. Central Medallion Hero Card
+    y += 24;
+    const heroH = 604;
+    roundRectPath(ctx, pad, y, contentW, heroH, 24);
+    ctx.fillStyle = pal.card;
+    ctx.fill();
+    ctx.strokeStyle = pal.cardBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
-    drawQRCanvas(ctx, data.qr, qrX, qrY, qrBoxSize, pal);
+    const TIER_GLOW_RGB = {
+      0: "130, 145, 138",
+      1: "198, 128, 76",
+      2: "136, 152, 165",
+      3: "214, 167, 56",
+      4: "76, 175, 204",
+    };
+    const medalCx = BADGE_CARD_WIDTH / 2;
+    const medalCy = y + 196;
+    const medalR = 148;
+    const glowR = medalR + 46;
+    const glowRgb = TIER_GLOW_RGB[m.tier] || TIER_GLOW_RGB[0];
+    ctx.save();
+    const glow = ctx.createRadialGradient(
+      medalCx,
+      medalCy,
+      medalR * 0.45,
+      medalCx,
+      medalCy,
+      glowR,
+    );
+    glow.addColorStop(
+      0,
+      `rgba(${glowRgb}, ${data.theme === "forest" ? 0.24 : 0.14})`,
+    );
+    glow.addColorStop(1, `rgba(${glowRgb}, 0)`);
+    ctx.beginPath();
+    ctx.arc(medalCx, medalCy, glowR, 0, Math.PI * 2);
+    ctx.fillStyle = glow;
+    ctx.fill();
+    ctx.restore();
 
-    // Left promo block
-    drawBrandMark(ctx, pad, y + 6, 44);
+    drawMedallionCanvas(
+      ctx,
+      medalCx,
+      medalCy,
+      medalR,
+      m,
+      badgeImages.get(m.id) || null,
+    );
+
+    const tierLabel = tr(
+      "milestone-tier-" + String(m.tierName || "locked").toLowerCase(),
+    );
+    const tierText = isZh ? tierLabel : tierLabel.toUpperCase();
+    ctx.font = `700 20px ${sans}`;
+    const pillW = ctx.measureText(tierText).width + 44;
+    const pillH = 44;
+    const pillX = Math.round((BADGE_CARD_WIDTH - pillW) / 2);
+    const pillY = y + 370;
+    roundRectPath(ctx, pillX, pillY, pillW, pillH, 22);
+    ctx.fillStyle = pal.tierBg[m.tier] || pal.tierBg[0];
+    ctx.fill();
+    ctx.fillStyle = pal.tierInk[m.tier] || pal.tierInk[0];
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tierText, BADGE_CARD_WIDTH / 2, pillY + pillH / 2 + 0.5);
+
+    ctx.textBaseline = "top";
     ctx.fillStyle = pal.ink;
-    ctx.font = `700 26px ${sans}`;
-    ctx.fillText("ZoTracer", pad + 58, y + 8);
+    ctx.font = `700 50px ${sans}`;
+    const badgeTitle = truncateText(
+      ctx,
+      tr("milestone-" + m.id + "-title"),
+      contentW - 96,
+    );
+    ctx.fillText(badgeTitle, BADGE_CARD_WIDTH / 2, pillY + 62);
 
     ctx.fillStyle = pal.inkSoft;
-    ctx.font = `500 18px ${sans}`;
-    const promoLines = wrapLines(
+    ctx.font = `500 22px ${sans}`;
+    const descLines = wrapLines(
       ctx,
-      tr("share-footer-tagline"),
-      qrX - pad - 36,
+      tr("milestone-" + m.id + "-description"),
+      contentW - 128,
       2,
     );
-    promoLines.forEach((line, idx) => {
-      ctx.fillText(line, pad, y + 64 + idx * 27);
+    descLines.forEach((line, idx) => {
+      ctx.fillText(line, BADGE_CARD_WIDTH / 2, pillY + 132 + idx * 32);
+    });
+    ctx.textAlign = "left";
+
+    // 3. Stats & 4-Tier History Card
+    y += heroH + 22;
+    const statsH = 264;
+    const innerPad = 32;
+    roundRectPath(ctx, pad, y, contentW, statsH, 22);
+    ctx.fillStyle = pal.card;
+    ctx.fill();
+    ctx.strokeStyle = pal.cardBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    const metricStr = fmt(m.metric);
+    const unitStr = tr("milestone-" + m.id + "-unit");
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 58px ${sans}`;
+    ctx.fillText(metricStr, pad + innerPad, y + 24);
+    const metricW = ctx.measureText(metricStr).width;
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `500 24px ${sans}`;
+    ctx.fillText(unitStr, pad + innerPad + metricW + 12, y + 50);
+
+    if (data.reachedAt) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = pal.accent;
+      ctx.font = `600 18px ${sans}`;
+      ctx.fillText(
+        tr("share-badge-reached-on", { date: fmtDate(data.reachedAt) }),
+        pad + contentW - innerPad,
+        y + 52,
+      );
+      ctx.textAlign = "left";
+    }
+
+    const tierDivY = y + 108;
+    ctx.strokeStyle = pal.divider;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(pad + innerPad, tierDivY);
+    ctx.lineTo(pad + contentW - innerPad, tierDivY);
+    ctx.stroke();
+
+    const tierColW = (contentW - innerPad * 2) / 4;
+    const tierTopY = tierDivY + 22;
+    m.levels.forEach((lvl, idx) => {
+      const tx = pad + innerPad + idx * tierColW;
+      const reached = Boolean(lvl.reachedAt);
+      const lvlColors = TIER_RINGS[idx + 1] || TIER_RINGS[0];
+      ctx.beginPath();
+      ctx.arc(tx + 7, tierTopY + 11, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = reached ? lvlColors[1] : pal.faint;
+      ctx.fill();
+
+      ctx.fillStyle = reached ? pal.ink : pal.muted;
+      ctx.font = `700 19px ${sans}`;
+      ctx.fillText(
+        tr("milestone-tier-" + String(lvl.name).toLowerCase()),
+        tx + 22,
+        tierTopY,
+      );
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 16px ${sans}`;
+      ctx.fillText(
+        truncateText(ctx, `${fmt(lvl.threshold)} ${unitStr}`, tierColW - 14),
+        tx,
+        tierTopY + 38,
+      );
+
+      ctx.fillStyle = reached ? pal.accent : pal.faint;
+      ctx.font = `600 16px ${sans}`;
+      ctx.fillText(reached ? fmtDate(lvl.reachedAt) : "—", tx, tierTopY + 68);
     });
 
-    ctx.fillStyle = pal.accent;
-    ctx.font = `600 16px ${sans}`;
-    ctx.fillText(data.displayUrl, pad, y + 128);
-
-    ctx.fillStyle = pal.faint;
-    ctx.font = `500 14px ${sans}`;
-    ctx.fillText(tr("share-footer-local"), pad, y + 158);
-
-    // QR scan caption neatly centered under QR
-    ctx.textAlign = "center";
-    ctx.fillStyle = pal.muted;
-    ctx.font = `600 13px ${sans}`;
-    ctx.fillText(
-      tr("share-qr-caption"),
-      qrX + qrBoxSize / 2,
-      qrY + qrBoxSize + 10,
-    );
-    ctx.textAlign = "left";
+    // 4. Footer
+    drawPosterFooter(ctx, {
+      width: BADGE_CARD_WIDTH,
+      y: y + statsH + 26,
+      pad,
+      pal,
+      sans,
+      data,
+      qrBoxSize: 176,
+      tr,
+    });
 
     return canvas;
   }
@@ -1651,7 +1978,18 @@
       if (restoreFocus?.isConnected) restoreFocus.focus();
     }
 
-    async function openShareDialog() {
+    async function openShareModal({
+      titleId,
+      subtitleId,
+      previewFrameClass = "share-preview-frame",
+      cardWidth = CARD_WIDTH,
+      cardHeight = CARD_HEIGHT,
+      showDashboardControls = false,
+      getFilename,
+      renderPoster,
+      getCopyText,
+      getMilestonesForImages,
+    }) {
       closeShareDialog();
       restoreFocus = doc.activeElement;
 
@@ -1668,14 +2006,14 @@
       const panel = make("section", "dashboard-dialog share-dialog");
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-modal", "true");
-      panel.setAttribute("aria-label", tr("share-modal-title"));
+      panel.setAttribute("aria-label", tr(titleId));
       panel.tabIndex = -1;
 
       const header = make("div", "dialog-heading share-dialog-heading");
       const titleGroup = make("div", "share-title-group");
       titleGroup.append(
-        make("h2", "", tr("share-modal-title")),
-        make("p", "share-modal-subtitle", tr("share-modal-subtitle")),
+        make("h2", "", tr(titleId)),
+        make("p", "share-modal-subtitle", tr(subtitleId)),
       );
       const closeBtn = make("button", "dialog-close", "×");
       closeBtn.type = "button";
@@ -1687,10 +2025,10 @@
 
       // Left: live preview
       const previewPane = make("div", "share-preview-pane");
-      const previewFrame = make("div", "share-preview-frame");
+      const previewFrame = make("div", previewFrameClass);
       const canvas = make("canvas", "share-canvas");
-      canvas.width = CARD_WIDTH;
-      canvas.height = CARD_HEIGHT;
+      canvas.width = cardWidth;
+      canvas.height = cardHeight;
       canvas.setAttribute("aria-label", tr("share-preview-aria"));
       previewFrame.append(canvas);
       previewPane.append(previewFrame);
@@ -1722,23 +2060,41 @@
         return btn;
       });
 
-      // Scope selector
-      const scopeToggle = make("div", "segmented share-segmented");
-      const scopeButtons = [
-        ["all", "share-scope-all"],
-        ["current", "share-scope-current"],
-      ].map(([value, labelId]) => {
-        const btn = make("button", "", tr(labelId));
-        btn.type = "button";
-        btn.dataset.shareScope = value;
-        btn.addEventListener("click", () => {
-          state.rangeMode = value;
-          syncControls();
+      const scopeButtons = [];
+      let scopeToggle = null;
+      let privacyRow = null;
+      if (showDashboardControls) {
+        scopeToggle = make("div", "segmented share-segmented");
+        [
+          ["all", "share-scope-all"],
+          ["current", "share-scope-current"],
+        ].forEach(([value, labelId]) => {
+          const btn = make("button", "", tr(labelId));
+          btn.type = "button";
+          btn.dataset.shareScope = value;
+          btn.addEventListener("click", () => {
+            state.rangeMode = value;
+            syncControls();
+            redraw();
+          });
+          scopeToggle.append(btn);
+          scopeButtons.push(btn);
+        });
+
+        privacyRow = make("label", "share-checkbox");
+        const collectionCheck = make("input", "");
+        collectionCheck.type = "checkbox";
+        collectionCheck.id = "share-include-collection";
+        collectionCheck.checked = state.includeTopCollection;
+        collectionCheck.addEventListener("change", () => {
+          state.includeTopCollection = collectionCheck.checked;
           redraw();
         });
-        scopeToggle.append(btn);
-        return btn;
-      });
+        privacyRow.append(
+          collectionCheck,
+          make("span", "", tr("share-include-collection")),
+        );
+      }
 
       // Display name input
       const nameInput = make("input", "share-input");
@@ -1753,21 +2109,6 @@
         writePref(zotero, "shareName", state.displayName.trim());
         redraw();
       });
-
-      // Privacy option: top collection
-      const privacyRow = make("label", "share-checkbox");
-      const collectionCheck = make("input", "");
-      collectionCheck.type = "checkbox";
-      collectionCheck.id = "share-include-collection";
-      collectionCheck.checked = state.includeTopCollection;
-      collectionCheck.addEventListener("change", () => {
-        state.includeTopCollection = collectionCheck.checked;
-        redraw();
-      });
-      privacyRow.append(
-        collectionCheck,
-        make("span", "", tr("share-include-collection")),
-      );
 
       // Action buttons
       const actions = make("div", "share-actions");
@@ -1805,15 +2146,13 @@
 
       const qrHint = make("p", "share-qr-hint", tr("share-qr-hint"));
 
-      controls.append(
-        fieldGroup("share-style-label", styleToggle),
-        fieldGroup("share-scope-label", scopeToggle),
-        fieldGroup("share-name-label", nameInput),
-        privacyRow,
-        actions,
-        feedback,
-        qrHint,
-      );
+      controls.append(fieldGroup("share-style-label", styleToggle));
+      if (scopeToggle) {
+        controls.append(fieldGroup("share-scope-label", scopeToggle));
+      }
+      controls.append(fieldGroup("share-name-label", nameInput));
+      if (privacyRow) controls.append(privacyRow);
+      controls.append(actions, feedback, qrHint);
 
       layout.append(previewPane, controls);
       panel.append(header, layout);
@@ -1840,36 +2179,20 @@
       }
 
       function redraw() {
-        const allRows = ui.workspaceRows
-          ? ui.workspaceRows()
-          : ui.activities || [];
-        const currentRows = Array.isArray(ui.filtered) ? ui.filtered : allRows;
-        latestData = buildShareCardData({
-          model: ui.model,
-          allRows,
-          currentRows,
-          relations: ui.relations || [],
-          collections: ui.collections || [],
-          rangeMode: state.rangeMode,
-          periodLabel: currentPeriodLabel(),
-          displayName: state.displayName,
-          includeTopCollection: state.includeTopCollection,
-          theme: state.theme,
-          locale: L10n ? L10n.locale() : "en-US",
-          tr,
-        });
-        renderShareCard(canvas, latestData, {
-          badgeImages: badgeCache,
-          tr,
-        });
+        latestData = renderPoster(canvas, state);
       }
 
       saveBtn.addEventListener("click", async () => {
         saveBtn.disabled = true;
         try {
           const stamp = ui.model.dayKey(new Date()) || "card";
-          const filename = `zotracer-card-${stamp}.png`;
-          const result = await savePng(canvas, filename, zotero, win, tr);
+          const result = await savePng(
+            canvas,
+            getFilename(stamp),
+            zotero,
+            win,
+            tr,
+          );
           if (!result.cancelled) {
             setFeedback(tr("share-feedback-saved"), "success");
           }
@@ -1903,7 +2226,7 @@
       copyTextBtn.addEventListener("click", async () => {
         if (!latestData) return;
         try {
-          const text = buildShareText(latestData, tr);
+          const text = getCopyText(latestData);
           const copied = await copyTextToClipboard(text, zotero, win);
           setFeedback(
             copied
@@ -1954,15 +2277,88 @@
       redraw();
       panel.focus();
 
-      // Load medallion PNG artwork asynchronously and repaint crisply.
-      const milestones = ui.getMilestones
-        ? ui.getMilestones()
-        : ui.model.milestones(ui.workspaceRows ? ui.workspaceRows() : []);
-      await ensureBadgeImages(milestones);
+      await ensureBadgeImages(getMilestonesForImages());
       if (modal) redraw();
     }
 
+    async function openShareDialog() {
+      return openShareModal({
+        titleId: "share-modal-title",
+        subtitleId: "share-modal-subtitle",
+        previewFrameClass: "share-preview-frame",
+        cardWidth: CARD_WIDTH,
+        cardHeight: CARD_HEIGHT,
+        showDashboardControls: true,
+        getFilename: (stamp) => `zotracer-card-${stamp}.png`,
+        renderPoster: (canvas, state) => {
+          const allRows = ui.workspaceRows
+            ? ui.workspaceRows()
+            : ui.activities || [];
+          const currentRows = Array.isArray(ui.filtered)
+            ? ui.filtered
+            : allRows;
+          const data = buildShareCardData({
+            model: ui.model,
+            allRows,
+            currentRows,
+            relations: ui.relations || [],
+            collections: ui.collections || [],
+            publications: ui.publications || [],
+            rangeMode: state.rangeMode,
+            periodLabel: currentPeriodLabel(),
+            displayName: state.displayName,
+            includeTopCollection: state.includeTopCollection,
+            theme: state.theme,
+            locale: L10n ? L10n.locale() : "en-US",
+            tr,
+          });
+          renderShareCard(canvas, data, {
+            badgeImages: badgeCache,
+            tr,
+          });
+          return data;
+        },
+        getCopyText: (data) => buildShareText(data, tr),
+        getMilestonesForImages: () =>
+          ui.getMilestones
+            ? ui.getMilestones()
+            : ui.model.milestones(ui.workspaceRows ? ui.workspaceRows() : [], {
+                publications: ui.publications || [],
+              }),
+      });
+    }
+
+    async function openBadgeShareDialog(milestone) {
+      if (!milestone) return;
+      return openShareModal({
+        titleId: "share-badge-modal-title",
+        subtitleId: "share-badge-modal-subtitle",
+        previewFrameClass: "share-preview-frame share-preview-frame-badge",
+        cardWidth: BADGE_CARD_WIDTH,
+        cardHeight: BADGE_CARD_HEIGHT,
+        showDashboardControls: false,
+        getFilename: (stamp) => `zotracer-badge-${milestone.id}-${stamp}.png`,
+        renderPoster: (canvas, state) => {
+          const data = buildBadgeShareData({
+            milestone,
+            displayName: state.displayName,
+            theme: state.theme,
+            locale: L10n ? L10n.locale() : "en-US",
+            tr,
+          });
+          renderBadgeShareCard(canvas, data, {
+            badgeImages: badgeCache,
+            tr,
+          });
+          return data;
+        },
+        getCopyText: (data) => buildBadgeShareText(data, tr),
+        getMilestonesForImages: () => [milestone],
+      });
+    }
+
     ui.openShareDialog = openShareDialog;
+    ui.openBadgeShareDialog = openBadgeShareDialog;
     ui.closeShareDialog = closeShareDialog;
 
     const bindShare = () => {
@@ -1985,11 +2381,16 @@
     REPO_DISPLAY,
     CARD_WIDTH,
     CARD_HEIGHT,
+    BADGE_CARD_WIDTH,
+    BADGE_CARD_HEIGHT,
     encodeQR,
     buildHeatmap,
     buildShareCardData,
     buildShareText,
+    buildBadgeShareData,
+    buildBadgeShareText,
     renderShareCard,
+    renderBadgeShareCard,
     attach,
   };
 });

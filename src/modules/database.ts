@@ -9,6 +9,7 @@ import {
   type SubscriptionsData,
 } from "./db/subscriptions";
 import { readDashboardCollections } from "./dashboardCollections";
+import { readDashboardPublications } from "./dashboardPublications";
 import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
 import {
@@ -139,6 +140,10 @@ export class DatabaseManager {
 
   public getDashboardCollections(relations: any[]) {
     return this.run(() => readDashboardCollections(relations));
+  }
+
+  public getDashboardPublications() {
+    return this.run(() => readDashboardPublications());
   }
 
   public getDashboardDetails(ids: number[]) {

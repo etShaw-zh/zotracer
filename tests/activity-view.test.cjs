@@ -286,7 +286,6 @@ test("changing scope clears drilldowns but preserves existing content and date f
   view.colors.add("#abc");
   view.period = "week";
   view.focusedArticles = new Set([1]);
-  view.evidenceIDs = new Set([2]);
   view.collectionFocus = { id: 1 };
   view.setScope("collaborative", "2");
   assert.equal(view.scope, "collaborative");
@@ -295,7 +294,6 @@ test("changing scope clears drilldowns but preserves existing content and date f
   assert.equal(view.tags.size, 1);
   assert.equal(view.colors.size, 1);
   assert.equal(view.focusedArticles, null);
-  assert.equal(view.evidenceIDs, null);
   assert.equal(view.collectionFocus, null);
 });
 
@@ -786,7 +784,6 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     view.focusedArticles = new Set(["1:10"]);
     view.collectionFocus = { id: 3 };
     view.collectionParent = 2;
-    view.evidenceIDs = new Set([101]);
     view.page = 3;
     view.rankSort = { key: "title", direction: "ascending" };
     view.dailySort = { key: "total", direction: "descending" };
@@ -809,7 +806,6 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     assert.equal(view.focusedArticles, null);
     assert.equal(view.collectionFocus, null);
     assert.equal(view.collectionParent, null);
-    assert.equal(view.evidenceIDs, null);
     assert.equal(view.page, 0);
     assert.equal(view.dailySort, null);
     assert.equal(byId("activity-sort").value, "recent");
@@ -1034,25 +1030,43 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
       history: [],
       art: "",
     },
+    {
+      id: "publications",
+      featured: true,
+      unlocked: true,
+      tier: 1,
+      tierName: "Bronze",
+      metric: 2,
+      target: 3,
+      remaining: 1,
+      nextTier: "Silver",
+      progress: 0.5,
+      unit: "publications",
+      levels: [],
+      art: "",
+    },
   ];
 
   view.renderMilestones();
-  assert.equal(byId("milestones-unlocked").textContent, 3);
-  assert.equal(byId("milestones-percent").textContent, "50%");
+  assert.equal(byId("milestones-unlocked").textContent, 4);
+  assert.equal(byId("milestones-total").textContent, "/7");
+  assert.equal(byId("milestones-percent").textContent, "57%");
 
   const segments = byId("milestone-meter").children;
   assert.equal(segments.length, 2);
   assert.equal(segments[0].dataset.tier, "1");
-  assert.equal(segments[0].style.width, (1 / 6) * 100 + "%");
+  assert.equal(segments[0].style.width, (2 / 7) * 100 + "%");
   assert.equal(segments[1].dataset.tier, "2");
-  assert.equal(segments[1].style.width, (2 / 6) * 100 + "%");
+  assert.equal(segments[1].style.width, (2 / 7) * 100 + "%");
 
   const legends = byId("milestone-tier-counts").children;
   assert.equal(legends.length, 4);
   assert.deepEqual(
     legends.map((pill) => pill.children[2].textContent),
-    ["1", "2", "0", "0"],
+    ["2", "2", "0", "0"],
   );
+  assert.equal(byId("milestone-featured").children.length, 1);
+  assert.equal(byId("milestone-grid").children.length, 6);
 });
 
 test("Top Focus lives in Discovery sidebar and keeps filters and period independent from Workspace", () => {

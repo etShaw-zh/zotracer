@@ -121,7 +121,6 @@ filter-available-tags-other = { $count } 个可用标签
 focus-clear = 清除聚焦
 focus-exploring = 正在浏览 { $label }
 focus-collection = 收藏夹：{ $label }
-focus-milestone = 里程碑：{ $label }
 
 # 概览
 stat-7-days = 7 天
@@ -322,6 +321,11 @@ milestone-ink-unit = 笔记天数
 milestone-practice-title = 稳定实践
 milestone-practice-description = 至少有三个活跃日的自然周。周与周无需连续。
 milestone-practice-unit = 活跃周数
+milestone-publications-kicker = 研究成果
+milestone-publications-title = 成果印记
+milestone-publications-description = 记录在 Zotero「我的出版物」中的学术成果。
+milestone-publications-unit = 项成果
+milestone-publications-note = 基于 Zotero「我的出版物」当前条目统计，增删条目将在刷新面板后同步更新。
 milestone-rotate = 旋转徽章。可使用左右方向键。
 milestone-recorded = 记录于：{ $date }
 milestone-recorded-label = 当前记录
@@ -333,7 +337,9 @@ milestone-highest-tier = 已达最高等级
 milestone-more-to = 还差 { $count } 达到 { $tier }
 milestone-not-reached = 未达成
 milestone-detail-note = 基于本机记录的正向活动计算；更早的历史可能不可用。删除条目不会抹去已记录的活动。
-milestone-view-related = 查看相关活动 →
+milestone-share-badge = 分享这枚徽章
+milestone-share-short = 分享徽章
+milestone-share-locked = 解锁后可分享
 milestone-card-aria = { $title }。{ $tier }。{ $metric } { $unit }。{ $next }。查看详情
 
 # 主题
@@ -479,6 +485,11 @@ share-text-summary = 用 ZoTracer 记录的 Zotero 研究轨迹：在 { $days } 
 share-text-milestones = 已解锁里程碑徽章：{ $unlocked }/{ $total }。
 share-text-empty = 正在使用 ZoTracer 记录我的 Zotero 阅读与研究轨迹。
 share-text-cta = 开源 Zotero 插件 ZoTracer 下载地址：{ $url }
+share-badge-modal-title = 分享里程碑徽章
+share-badge-modal-subtitle = 本地生成单枚徽章成就海报，适合保存或分享。
+share-badge-kicker = 个人里程碑
+share-badge-reached-on = 达成于 { $date }
+share-badge-text = 我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！
 
 
 activity-group-details = 查看 { $count } 条操作

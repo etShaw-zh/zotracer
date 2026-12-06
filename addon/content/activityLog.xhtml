@@ -219,7 +219,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:div class="milestone-headline"
             ><html:div class="milestone-ratio"
               ><html:strong id="milestones-unlocked">0</html:strong
-              ><html:span>/6</html:span></html:div
+              ><html:span id="milestones-total">/7</html:span></html:div
             ><html:div class="milestone-secondary"
               ><html:span data-l10n-id="milestones-summary-prefix"
                 >Unlocked</html:span
@@ -895,6 +895,10 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           aria-label="Personal milestones"
           data-l10n-aria-label="view-milestones-title"
           ><html:div class="milestone-shell"
+            ><html:div
+              id="milestone-featured"
+              class="milestone-featured-slot"
+            ></html:div
             ><html:div id="milestone-grid" class="milestone-grid"></html:div
             ><html:div class="milestone-footer">
               <html:p class="milestone-suggestion"
