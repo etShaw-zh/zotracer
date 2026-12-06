@@ -103,6 +103,14 @@
         key,
         libraryID,
         articleId: r.articleId || undefined,
+        attachmentId: r.attachmentId || undefined,
+        attachmentKey: r.attachmentKey || undefined,
+        annotationId:
+          kind === "annotation" ? r.annotationId || undefined : undefined,
+        annotationKey:
+          kind === "annotation"
+            ? r.annotationKey || key || undefined
+            : undefined,
         itemID: r.articleId || r.noteId || r.annotationId,
       });
     }

@@ -1613,12 +1613,97 @@ const ZoTracerActivityLog = {
     this.switchView("activity");
     this.render();
   },
-  openArticle(row) {
-    if (row.articleId) {
-      const pane = Zotero.getActiveZoteroPane();
-      Zotero.getMainWindow()?.focus();
-      pane?.selectItem(row.articleId);
+  isAnnotationTarget(row) {
+    if (!row) return false;
+    if (row.activityType === "delete_annotation" || row.event === "delete")
+      return false;
+    if (
+      row.itemType !== "annotation" &&
+      row.kind !== "annotation" &&
+      !row.annotationKey &&
+      !row.annotationId
+    )
+      return false;
+    return Boolean(row.annotationKey || row.annotationId);
+  },
+  focusMainWindow() {
+    const win = Zotero.getMainWindow?.();
+    if (!win) return;
+    if (
+      win.STATE_MINIMIZED !== undefined &&
+      win.windowState === win.STATE_MINIMIZED
+    )
+      win.restore?.();
+    win.focus?.();
+  },
+  async selectArticle(articleId) {
+    if (!articleId) return false;
+    const pane = Zotero.getActiveZoteroPane?.();
+    this.focusMainWindow();
+    return pane?.selectItem?.(articleId);
+  },
+  async openAnnotation(row) {
+    const getItem = async (id) => {
+      if (!id || !Zotero.Items) return null;
+      return Zotero.Items.getAsync
+        ? Zotero.Items.getAsync(id)
+        : Zotero.Items.get?.(id) || null;
+    };
+    const getByKey = async (libraryId, key) => {
+      if (!libraryId || !key || !Zotero.Items) return null;
+      if (Zotero.Items.getByLibraryAndKeyAsync)
+        return Zotero.Items.getByLibraryAndKeyAsync(libraryId, key);
+      return Zotero.Items.getByLibraryAndKey?.(libraryId, key) || null;
+    };
+    const libraryId = row.libraryId ?? row.libraryID;
+    let annotationItem = null;
+    let attachmentItem = null;
+    try {
+      annotationItem =
+        (await getItem(row.annotationId)) ||
+        (await getByKey(libraryId, row.annotationKey));
+      if (
+        annotationItem?.deleted ||
+        (annotationItem?.isAnnotation && !annotationItem.isAnnotation())
+      )
+        return this.selectArticle(row.articleId);
+      const annotationKey = annotationItem?.key || row.annotationKey || null;
+      const attachmentId =
+        annotationItem?.parentItemID ||
+        annotationItem?.parentID ||
+        row.attachmentId ||
+        null;
+      attachmentItem =
+        (await getItem(attachmentId)) ||
+        (await getByKey(libraryId, row.attachmentKey));
+      if (attachmentItem?.deleted) return this.selectArticle(row.articleId);
+      if (annotationKey && (attachmentItem || attachmentId)) {
+        const location = { annotationID: annotationKey };
+        this.focusMainWindow();
+        if (attachmentItem && Zotero.FileHandlers?.open) {
+          const opened = await Zotero.FileHandlers.open(attachmentItem, {
+            location,
+          });
+          if (opened !== false) return true;
+        } else if (attachmentId && Zotero.Reader?.open) {
+          await Zotero.Reader.open(attachmentId, location);
+          return true;
+        }
+      }
+    } catch (error) {
+      this.debug?.("open annotation failed", error?.message || String(error));
     }
+    return this.selectArticle(
+      row.articleId ||
+        attachmentItem?.parentItemID ||
+        attachmentItem?.parentID ||
+        null,
+    );
+  },
+  openArticle(row) {
+    if (!row) return;
+    if (this.isAnnotationTarget(row)) return this.openAnnotation(row);
+    return this.selectArticle(row.articleId);
   },
   normalizePageSize(value) {
     const parsed = Number.parseInt(String(value ?? "").trim(), 10);
@@ -1716,6 +1801,21 @@ const ZoTracerActivityLog = {
       ),
     ];
   },
+  createExcerptNode(text, sourceRow) {
+    if (this.isAnnotationTarget(sourceRow)) {
+      const button = this.node(
+        "button",
+        "operation-excerpt operation-excerpt-link",
+        text,
+      );
+      button.type = "button";
+      button.title = msg("open-annotation-title");
+      button.setAttribute("aria-label", msg("open-annotation-title"));
+      button.addEventListener("click", () => this.openArticle(sourceRow));
+      return button;
+    }
+    return this.node("p", "operation-excerpt", text);
+  },
   renderActivityGroup(group) {
     const row = group.rows[0],
       category = this.model.category(row);
@@ -1745,6 +1845,18 @@ const ZoTracerActivityLog = {
       badge.dataset.category = this.model.category({ activityType: type });
       actions.appendChild(badge);
     }
+    const annotationIds = [
+      ...new Set(
+        group.rows
+          .filter((item) => this.isAnnotationTarget(item))
+          .map((item) => item.annotationKey || item.annotationId),
+      ),
+    ];
+    const singleAnnotation =
+      group.rows.every((item) => this.isAnnotationTarget(item)) &&
+      annotationIds.length === 1
+        ? group.rows.find((item) => this.isAnnotationTarget(item))
+        : null;
     const title = this.node(
       "button",
       "article-link",
@@ -1752,18 +1864,23 @@ const ZoTracerActivityLog = {
         msg("article-standalone", { type: row.itemType || "activity" }),
     );
     title.type = "button";
-    title.disabled = !row.articleId;
-    title.addEventListener("click", () => this.openArticle(row));
+    title.disabled = !row.articleId && !singleAnnotation;
+    title.addEventListener("click", () =>
+      this.openArticle(singleAnnotation || { articleId: row.articleId }),
+    );
     content.append(actions, title);
     for (const label of new Set(
       group.rows.map((row) => this.originLabel(row)).filter(Boolean),
     ))
       content.append(this.node("p", "activity-origin", label));
-    const previews = [
-      ...new Set(group.rows.flatMap((row) => this.activityTexts(row))),
-    ];
-    for (const text of previews.slice(0, 2))
-      content.appendChild(this.node("p", "operation-excerpt", text));
+    const previewMap = new Map();
+    for (const groupRow of group.rows) {
+      for (const text of this.activityTexts(groupRow)) {
+        if (!previewMap.has(text)) previewMap.set(text, groupRow);
+      }
+    }
+    for (const [text, sourceRow] of [...previewMap.entries()].slice(0, 2))
+      content.appendChild(this.createExcerptNode(text, sourceRow));
     const tags = [
       ...new Set(group.rows.flatMap((row) => this.model.tagNames(row))),
     ].slice(0, 5);
@@ -1802,10 +1919,22 @@ const ZoTracerActivityLog = {
               this.activityTime(operation.timestamp),
             ),
           );
+          if (this.isAnnotationTarget(operation)) {
+            const locate = this.node(
+              "button",
+              "text-button operation-locate",
+              msg("open-annotation-action"),
+            );
+            locate.type = "button";
+            locate.title = msg("open-annotation-title");
+            locate.setAttribute("aria-label", msg("open-annotation-title"));
+            locate.addEventListener("click", () => this.openArticle(operation));
+            item.append(locate);
+          }
           const origin = this.originLabel(operation);
           if (origin) item.append(this.node("p", "activity-origin", origin));
           for (const text of this.activityTexts(operation, Infinity))
-            item.appendChild(this.node("p", "operation-excerpt", text));
+            item.appendChild(this.createExcerptNode(text, operation));
           operations.appendChild(item);
         }
       } catch (error) {

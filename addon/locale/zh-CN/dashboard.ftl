@@ -206,6 +206,8 @@ tooltip-close = 关闭提示
 dialog-close = 关闭对话框
 open-in-zotero = 在 Zotero 中打开
 open-article-aria = 在 Zotero 中打开 { $title }
+open-annotation-action = 定位标注 ↗
+open-annotation-title = 在 Zotero 阅读器中定位此标注
 
 # 活动视图
 activity-title = 活动详情

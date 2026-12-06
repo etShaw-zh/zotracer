@@ -467,3 +467,54 @@ test("Insights custom range defaults to current month to date with separator and
   assert.equal(footer.hidden, false);
   assert.ok(footer.all().some((n) => n.id === "discovery-generate"));
 });
+
+test("buildEvidence and openSource preserve annotation identity for reader navigation", async () => {
+  const discoveryModel = require("../addon/content/dashboard-discovery-model.js");
+  const built = discoveryModel.buildEvidence([
+    {
+      id: 91,
+      itemType: "annotation",
+      libraryId: 1,
+      articleId: 42,
+      articleKey: "ARTKEY42",
+      articleTitle: "Annotation Paper",
+      attachmentId: 77,
+      attachmentKey: "ATTKEY77",
+      annotationId: 88,
+      annotationKey: "ANNKEY88",
+      annotationText: "Key highlighted passage",
+      timestamp: "2026-12-06 10:00:00",
+    },
+  ]);
+  assert.equal(built.length, 1);
+  assert.equal(built[0].attachmentId, 77);
+  assert.equal(built[0].attachmentKey, "ATTKEY77");
+  assert.equal(built[0].annotationId, 88);
+  assert.equal(built[0].annotationKey, "ANNKEY88");
+
+  const f = setup(async () => ({
+    rows: built,
+    total: 1,
+    limit: 2000,
+  }));
+  let openedRow = null;
+  f.ui.openArticle = (row) => {
+    openedRow = row;
+  };
+  await f.ui.renderDiscovery();
+  await flush();
+  const open = all(f).find(
+    (n) => n.attributes?.["data-discovery-source"] === "91",
+  );
+  assert.ok(open);
+  open.listeners.click();
+  assert.deepEqual(openedRow, {
+    articleId: 42,
+    libraryId: 1,
+    itemType: "annotation",
+    attachmentId: 77,
+    attachmentKey: "ATTKEY77",
+    annotationId: 88,
+    annotationKey: "ANNKEY88",
+  });
+});

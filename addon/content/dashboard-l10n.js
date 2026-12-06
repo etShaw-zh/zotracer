@@ -388,6 +388,8 @@
     "dialog-close": "Close dialog",
     "open-in-zotero": "Open in Zotero",
     "open-article-aria": "Open { $title } in Zotero",
+    "open-annotation-action": "Locate annotation ↗",
+    "open-annotation-title": "Locate this annotation in Zotero reader",
     "activity-title": "Activity details",
     "activity-group-page-range": "{ $from }–{ $to } of { $total } groups",
     "activity-group-details": "Show { $count } operations",
@@ -1110,6 +1112,8 @@
     "dialog-close": "关闭对话框",
     "open-in-zotero": "在 Zotero 中打开",
     "open-article-aria": "在 Zotero 中打开 { $title }",
+    "open-annotation-action": "定位标注 ↗",
+    "open-annotation-title": "在 Zotero 阅读器中定位此标注",
     "activity-title": "活动详情",
     "activity-group-page-range": "第 { $from }–{ $to } 组，共 { $total } 组",
     "activity-group-details": "查看 { $count } 条操作",
@@ -1592,7 +1596,7 @@
     try {
       const ready = doc.l10n && doc.l10n.ready;
       if (ready && typeof ready.then === "function")
-        ready.then(paint, () => { });
+        ready.then(paint, () => {});
     } catch {
       /* nothing to wait for */
     }

@@ -932,7 +932,7 @@
           const row = this.filtered.find(
             (r) => this.model.articleKey(r) === rank.id,
           );
-          if (row) this.openArticle(row);
+          if (row?.articleId) this.openArticle({ articleId: row.articleId });
         });
         button.replaceWith(wrapper);
         wrapper.append(button, open);

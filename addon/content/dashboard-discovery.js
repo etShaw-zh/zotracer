@@ -131,7 +131,11 @@
     );
     function openSource(e) {
       const id = e.articleId || e.itemID;
-      if (!id) {
+      const isAnnotation =
+        e.kind === "annotation" ||
+        e.evidenceType === "annotation" ||
+        Boolean(e.annotationKey || e.annotationId);
+      if (!id && !isAnnotation) {
         if (e.kind !== "article") return null;
         let url = "";
         try {
@@ -155,7 +159,16 @@
       }
       const b = button(
         tr("discovery-open-source"),
-        () => ui.openArticle({ articleId: id }),
+        () =>
+          ui.openArticle({
+            articleId: e.articleId || (!isAnnotation ? id : undefined),
+            libraryId: e.libraryID ?? e.libraryId,
+            itemType: isAnnotation ? "annotation" : e.kind,
+            attachmentId: e.attachmentId,
+            attachmentKey: e.attachmentKey,
+            annotationId: isAnnotation ? e.annotationId : undefined,
+            annotationKey: isAnnotation ? e.annotationKey || e.key : undefined,
+          }),
         "discovery-link",
       );
       b.setAttribute("data-discovery-source", e.id);

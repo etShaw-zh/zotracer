@@ -1644,3 +1644,311 @@ test("initial load keeps toolbar controls stable and floats status notice out of
   assert.equal(statusClassDuringLoad, "notice loading");
   assert.equal(byId("dashboard-status").hidden, true);
 });
+
+test("openArticle opens annotation in Zotero reader and falls back to article selection", async () => {
+  const fileOpenCalls = [];
+  const readerOpenCalls = [];
+  const selectCalls = [];
+  let focusCalls = 0;
+  let restoreCalls = 0;
+  let itemsMap = new Map();
+  let itemsByKeyMap = new Map();
+  let fileOpenResult = true;
+  let fileHandlersAvailable = true;
+
+  const mainWindow = {
+    STATE_MINIMIZED: 2,
+    windowState: 2,
+    restore() {
+      restoreCalls++;
+      this.windowState = 0;
+    },
+    focus() {
+      focusCalls++;
+    },
+  };
+
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    ZoTracerDashboard: model,
+    Zotero: {
+      getMainWindow: () => mainWindow,
+      getActiveZoteroPane: () => ({
+        selectItem(id) {
+          selectCalls.push(id);
+        },
+      }),
+      Items: {
+        async getAsync(id) {
+          return itemsMap.get(id) || null;
+        },
+        async getByLibraryAndKeyAsync(libraryId, key) {
+          return itemsByKeyMap.get(`${libraryId}:${key}`) || null;
+        },
+      },
+      get FileHandlers() {
+        return fileHandlersAvailable
+          ? {
+              async open(item, params) {
+                fileOpenCalls.push({ item, params });
+                return fileOpenResult;
+              },
+            }
+          : null;
+      },
+      Reader: {
+        async open(itemID, location) {
+          readerOpenCalls.push({ itemID, location });
+        },
+      },
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+
+  const attachment = {
+    id: 200,
+    key: "ATTKEY01",
+    parentItemID: 100,
+    deleted: false,
+  };
+  const annotation = {
+    id: 300,
+    key: "ANNKEY01",
+    parentItemID: 200,
+    deleted: false,
+    isAnnotation: () => true,
+  };
+  itemsMap.set(200, attachment);
+  itemsMap.set(300, annotation);
+
+  // 1. Live annotation row opens Zotero.FileHandlers.open with location.annotationID and does not selectItem.
+  const opened = await view.openArticle({
+    articleId: 100,
+    libraryId: 1,
+    itemType: "annotation",
+    annotationId: 300,
+    annotationKey: "ANNKEY01",
+    attachmentId: 200,
+  });
+  assert.equal(opened, true);
+  assert.equal(restoreCalls, 1);
+  assert.equal(focusCalls, 1);
+  assert.equal(selectCalls.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(fileOpenCalls)), [
+    { item: attachment, params: { location: { annotationID: "ANNKEY01" } } },
+  ]);
+
+  // 2. Annotation resolved without attachmentId on the row uses annotation.parentItemID.
+  fileOpenCalls.length = 0;
+  itemsByKeyMap.set("1:ANNKEY01", annotation);
+  await view.openArticle({
+    articleId: 100,
+    libraryId: 1,
+    itemType: "annotation",
+    annotationKey: "ANNKEY01",
+  });
+  assert.equal(fileOpenCalls.length, 1);
+  assert.equal(fileOpenCalls[0].item, attachment);
+  assert.deepEqual(JSON.parse(JSON.stringify(fileOpenCalls[0].params)), {
+    location: { annotationID: "ANNKEY01" },
+  });
+  assert.equal(selectCalls.length, 0);
+
+  // 3. Fallback to Zotero.Reader.open when FileHandlers is unavailable.
+  fileHandlersAvailable = false;
+  await view.openArticle({
+    articleId: 100,
+    libraryId: 1,
+    itemType: "annotation",
+    annotationId: 300,
+    annotationKey: "ANNKEY01",
+    attachmentId: 200,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(readerOpenCalls)), [
+    { itemID: 200, location: { annotationID: "ANNKEY01" } },
+  ]);
+  assert.equal(selectCalls.length, 0);
+
+  // 4. Fallback to selectItem when FileHandlers.open returns false (e.g. missing PDF).
+  fileHandlersAvailable = true;
+  fileOpenResult = false;
+  await view.openArticle({
+    articleId: 100,
+    libraryId: 1,
+    itemType: "annotation",
+    annotationId: 300,
+    annotationKey: "ANNKEY01",
+    attachmentId: 200,
+  });
+  assert.deepEqual(selectCalls, [100]);
+
+  // 5. Deleted annotation or delete_annotation event selects the parent article instead of opening reader.
+  fileOpenResult = true;
+  fileOpenCalls.length = 0;
+  selectCalls.length = 0;
+  itemsMap.set(301, { ...annotation, id: 301, deleted: true });
+  await view.openArticle({
+    articleId: 100,
+    libraryId: 1,
+    itemType: "annotation",
+    annotationId: 301,
+    annotationKey: "ANNDEAD1",
+    attachmentId: 200,
+  });
+  await view.openArticle({
+    articleId: 100,
+    libraryId: 1,
+    itemType: "annotation",
+    activityType: "delete_annotation",
+    annotationId: 300,
+    annotationKey: "ANNKEY01",
+    attachmentId: 200,
+  });
+  assert.equal(fileOpenCalls.length, 0);
+  assert.deepEqual(selectCalls, [100, 100]);
+});
+
+test("renderActivityGroup routes annotation excerpts and locate buttons to exact annotations", async () => {
+  class Element {
+    constructor(tag, cls, text) {
+      this.tag = tag;
+      this.className = cls || "";
+      this.textContent = text || "";
+      this.children = [];
+      this.dataset = {};
+      this.attributes = {};
+      this.listeners = {};
+      this.disabled = false;
+    }
+    append(...nodes) {
+      this.children.push(...nodes);
+    }
+    appendChild(node) {
+      this.append(node);
+      return node;
+    }
+    replaceChildren(...nodes) {
+      this.children = nodes;
+    }
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    }
+    setAttribute(k, v) {
+      this.attributes[k] = v;
+    }
+    all() {
+      return [this, ...this.children.flatMap((n) => (n.all ? n.all() : []))];
+    }
+  }
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.node = (...args) => new Element(...args);
+  view.icon = () => new Element("svg");
+  const opened = [];
+  view.openArticle = (row) => opened.push(row);
+
+  const annRow1 = {
+    id: 1,
+    timestamp: "2026-12-06T10:00:00.000Z",
+    activityType: "highlight_annotation",
+    itemType: "annotation",
+    libraryId: 1,
+    articleId: 10,
+    articleTitle: "Paper A",
+    attachmentId: 20,
+    annotationId: 31,
+    annotationKey: "KEY00031",
+    annotationText: "First highlighted sentence",
+  };
+  const annRow2 = {
+    id: 2,
+    timestamp: "2026-12-06T10:05:00.000Z",
+    activityType: "modify_annotation",
+    itemType: "annotation",
+    libraryId: 1,
+    articleId: 10,
+    articleTitle: "Paper A",
+    attachmentId: 20,
+    annotationId: 32,
+    annotationKey: "KEY00032",
+    annotationText: "Second highlighted sentence",
+  };
+
+  // Single-annotation group: clicking title or preview opens the annotation directly.
+  const singleEntry = view.renderActivityGroup({
+    rows: [annRow1],
+    types: [{ type: "highlight_annotation", count: 1 }],
+    start: annRow1.timestamp,
+    end: annRow1.timestamp,
+  });
+  const singleTitle = singleEntry
+    .all()
+    .find((n) => n.className === "article-link");
+  const singleExcerpt = singleEntry
+    .all()
+    .find((n) => n.className.includes("operation-excerpt-link"));
+  assert.ok(singleTitle);
+  assert.ok(singleExcerpt);
+  singleTitle.listeners.click();
+  singleExcerpt.listeners.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [annRow1, annRow1]);
+
+  // Multi-annotation group: title opens the parent article, while preview excerpts & expanded locate buttons target each annotation.
+  opened.length = 0;
+  view.fullRows = async (rows) => rows;
+  const multiEntry = view.renderActivityGroup({
+    rows: [annRow1, annRow2],
+    types: [
+      { type: "highlight_annotation", count: 1 },
+      { type: "modify_annotation", count: 1 },
+    ],
+    start: annRow1.timestamp,
+    end: annRow2.timestamp,
+  });
+  const multiTitle = multiEntry
+    .all()
+    .find((n) => n.className === "article-link");
+  const multiExcerpts = multiEntry
+    .all()
+    .filter((n) => n.className.includes("operation-excerpt-link"));
+  assert.equal(multiExcerpts.length, 2);
+  multiTitle.listeners.click();
+  multiExcerpts[1].listeners.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [
+    { articleId: 10 },
+    annRow2,
+  ]);
+
+  const details = multiEntry
+    .all()
+    .find(
+      (n) => n.tag === "details" && n.className === "activity-group-details",
+    );
+  details.open = true;
+  await details.listeners.toggle();
+  const locateButtons = details
+    .all()
+    .filter((n) => n.className.includes("operation-locate"));
+  assert.equal(locateButtons.length, 2);
+  opened.length = 0;
+  locateButtons[0].listeners.click();
+  locateButtons[1].listeners.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [annRow1, annRow2]);
+});

@@ -206,6 +206,8 @@ tooltip-close = Close tooltip
 dialog-close = Close dialog
 open-in-zotero = Open in Zotero
 open-article-aria = Open { $title } in Zotero
+open-annotation-action = Locate annotation ↗
+open-annotation-title = Locate this annotation in Zotero reader
 
 # Activity view
 activity-title = Activity details
