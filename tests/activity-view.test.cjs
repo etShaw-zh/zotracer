@@ -1217,3 +1217,136 @@ test("Top Focus lives in Discovery sidebar and keeps filters and period independ
   assert.equal(view.filtered.length, 1);
   assert.equal(view.rankingRows.length, 2);
 });
+
+test("switching to milestones silently refreshes publications without redundant redraws or stale overwrites", async () => {
+  const nodes = new Map();
+  const makeNode = (tag, cls, text) => ({
+    tag,
+    className: cls || "",
+    textContent: text ?? "",
+    value: "",
+    hidden: false,
+    disabled: false,
+    style: { setProperty() {} },
+    dataset: {},
+    children: [],
+    classList: { toggle() {} },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+    },
+    addEventListener() {},
+    setAttribute() {},
+    removeAttribute() {},
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode("div"));
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {}, closed: false },
+    document: {
+      querySelector: () => ({ textContent: "", scrollTop: 0 }),
+      querySelectorAll: () => [],
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = makeNode;
+  view.icon = () => makeNode("svg");
+  view.text = (id, text) => (byId(id).textContent = text);
+  view.number = String;
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.render = () => {};
+  const notices = [];
+  view.notice = (message) => notices.push(message);
+
+  let renderCount = 0;
+  view.renderMilestones = () => {
+    renderCount += 1;
+  };
+  const flushMicrotasks = () => new Promise((resolve) => setImmediate(resolve));
+
+  const initialPubs = [
+    { id: 1, itemType: "journalArticle", title: "Paper 1", creators: [] },
+  ];
+  const updatedPubs = [
+    { id: 1, itemType: "journalArticle", title: "Paper 1", creators: [] },
+    { id: 2, itemType: "conferencePaper", title: "Paper 2", creators: [] },
+  ];
+
+  // 1. Changed publications trigger an immediate render + silent refresh render.
+  let nextResponse = () => Promise.resolve(updatedPubs);
+  view.publications = initialPubs;
+  view.ready = true;
+  view.manager = {
+    getDashboardPublications: () => nextResponse(),
+  };
+
+  view.switchView("milestones");
+  assert.equal(renderCount, 1);
+  await flushMicrotasks();
+  assert.equal(renderCount, 2);
+  assert.deepEqual(view.publications, updatedPubs);
+  assert.equal(notices.length, 0);
+  assert.equal(byId("refresh-btn").disabled, false);
+
+  // 2. Unchanged publications do not trigger a second render.
+  renderCount = 0;
+  nextResponse = () =>
+    Promise.resolve([
+      { id: 1, itemType: "journalArticle", title: "Paper 1", creators: [] },
+      { id: 2, itemType: "conferencePaper", title: "Paper 2", creators: [] },
+    ]);
+  view.switchView("overview");
+  view.switchView("milestones");
+  assert.equal(renderCount, 1);
+  await flushMicrotasks();
+  assert.equal(renderCount, 1);
+
+  // 3. Stale out-of-order response is ignored when a newer request resolves first.
+  renderCount = 0;
+  let resolveSlow;
+  const slowPromise = new Promise((resolve) => {
+    resolveSlow = resolve;
+  });
+  const stalePubs = [
+    { id: 99, itemType: "book", title: "Stale Paper", creators: [] },
+  ];
+  const freshPubs = [
+    { id: 3, itemType: "bookSection", title: "Fresh Paper", creators: [] },
+  ];
+  nextResponse = () => slowPromise;
+  const firstRefresh = view.refreshPublications();
+  nextResponse = () => Promise.resolve(freshPubs);
+  const secondRefresh = view.refreshPublications();
+  await secondRefresh;
+  assert.deepEqual(view.publications, freshPubs);
+  assert.equal(renderCount, 1);
+
+  resolveSlow(stalePubs);
+  await firstRefresh;
+  assert.deepEqual(view.publications, freshPubs);
+  assert.equal(renderCount, 1);
+
+  // 4. Rejected query fails silently without wiping existing publications.
+  nextResponse = () => Promise.reject(new Error("SQLite busy"));
+  await view.refreshPublications();
+  assert.deepEqual(view.publications, freshPubs);
+  assert.equal(notices.length, 0);
+});

@@ -62,6 +62,7 @@ const ZoTracerActivityLog = {
   collections: [],
   publications: [],
   badgePubSource: null,
+  publicationsRequestId: 0,
   periodAnchor: null,
   rankingPeriodAnchor: null,
   viewedDays: new Map(),
@@ -432,6 +433,7 @@ const ZoTracerActivityLog = {
     this.notice(msg("status-loading"));
     try {
       await this.manager.init();
+      const pubRequestId = ++this.publicationsRequestId;
       const [rows, relations, publications] = await Promise.all([
         this.manager.getDashboardActivities(),
         this.manager.getDashboardRelations(),
@@ -439,7 +441,8 @@ const ZoTracerActivityLog = {
           ? this.manager.getDashboardPublications().catch(() => [])
           : Promise.resolve([]),
       ]);
-      this.publications = Array.isArray(publications) ? publications : [];
+      if (pubRequestId === this.publicationsRequestId)
+        this.publications = Array.isArray(publications) ? publications : [];
       const collectionData =
         await this.manager.getDashboardCollections(relations);
       this.relations = collectionData.relations;
@@ -478,6 +481,30 @@ const ZoTracerActivityLog = {
       );
     } finally {
       refresh.disabled = false;
+    }
+  },
+  publicationsEqual(a, b) {
+    if (a === b) return true;
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false;
+    return JSON.stringify(a) === JSON.stringify(b);
+  },
+  async refreshPublications() {
+    if (!this.manager?.getDashboardPublications) return;
+    const requestId = ++this.publicationsRequestId;
+    try {
+      const publications = await this.manager.getDashboardPublications();
+      if (requestId !== this.publicationsRequestId || globalThis.window?.closed)
+        return;
+      const next = Array.isArray(publications) ? publications : [];
+      if (this.publicationsEqual(this.publications, next)) return;
+      this.publications = next;
+      if (this.ready && this.view === "milestones") this.renderMilestones();
+    } catch (error) {
+      this.debug?.(
+        "refresh publications failed",
+        error?.message || String(error),
+      );
     }
   },
   isDiscoveryView(view = this.view) {
@@ -757,7 +784,10 @@ const ZoTracerActivityLog = {
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
       if (view === "rankings") this.renderRankings();
-      if (view === "milestones") this.renderMilestones();
+      if (view === "milestones") {
+        this.renderMilestones();
+        void this.refreshPublications();
+      }
     }
     if (this.isDiscoveryView(view)) this.renderSubscriptions();
     if (view === "settings") this.renderSettings?.();
