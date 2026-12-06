@@ -143,7 +143,11 @@ function setup(fetch, options = {}) {
           ]
         : [],
     wanderPool: (rows, tag) => rows.filter((r) => !tag || r.tags.includes(tag)),
-    nextWander: (pool) => pool[0],
+    nextWander: (pool, currentID) => {
+      if (!pool.length) return undefined;
+      const idx = pool.findIndex((r) => r.id === String(currentID));
+      return pool[(idx + 1) % pool.length];
+    },
   };
   const insights = {
     buildPayload: transport.buildPayload,
@@ -470,10 +474,17 @@ test("Discovery uses the fixed workspace toolbar and a separate scrolling conten
   await f.ui.renderDiscovery();
   const toolbar = f.hosts.get("discovery-toolbar");
   assert.ok(toolbar);
-  assert.ok(toolbar.all().some((n) => n.id === "discovery-toolbar-action"));
+  assert.ok(toolbar.all().some((n) => n.id === "discovery-source-personal"));
+  assert.equal(
+    toolbar.all().some((n) => n.id === "discovery-toolbar-action"),
+    false,
+  );
   const page = f.hosts.get("discovery-rediscover");
   assert.ok(page.all().some((n) => n.className === "discovery-scroll"));
   assert.ok(!page.all().some((n) => n.className === "discovery-top-toolbar"));
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  assert.ok(toolbar.all().some((n) => n.id === "discovery-toolbar-action"));
   f.ui.view = "wander";
   await f.ui.renderDiscovery();
   const wander = f.hosts.get("discovery-wander");
@@ -905,4 +916,285 @@ test("insights composer preserves scroll position when toggling checkboxes or sh
 
   find(f, "discovery-period-all").listeners.click();
   assert.equal(getScrollBody().scrollTop, 0);
+});
+
+test("wander card adapts quote sizing, separates header/source metadata, and handles RSS items without empty nodes", async () => {
+  const shortText = "Brief quote";
+  const mediumText = "M".repeat(120);
+  const longText = "L".repeat(300);
+  const rows = [
+    {
+      id: "w-short",
+      articleKey: "a1",
+      libraryID: 1,
+      title: "Short Paper",
+      text: shortText,
+      timestamp: "2020-01-10 09:00:00",
+      tags: ["theory", "methods"],
+      kind: "annotation",
+      articleId: 11,
+    },
+    {
+      id: "w-medium",
+      articleKey: "a2",
+      libraryID: 1,
+      title: "Medium Paper",
+      text: mediumText,
+      timestamp: "2020-01-11 09:00:00",
+      tags: [],
+      kind: "note",
+      articleId: 12,
+    },
+    {
+      id: "w-long",
+      articleKey: "a3",
+      libraryID: 1,
+      title: "Long Paper",
+      text: longText,
+      timestamp: "2020-01-12 09:00:00",
+      tags: ["one"],
+      kind: "note",
+      articleId: 13,
+    },
+    {
+      id: "w-rss",
+      articleKey: "a4",
+      libraryID: 5,
+      title: "Subscription Paper Title",
+      text: "Subscription Paper Title",
+      timestamp: "2020-01-13 09:00:00",
+      tags: [],
+      kind: "article",
+      authors: "",
+      journal: "",
+      publicationDate: "",
+      url: "https://example.org/paper",
+    },
+  ];
+  const f = setup(async () => ({ rows, total: rows.length, limit: 2000 }));
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  await flush();
+
+  const wander = f.hosts.get("discovery-wander");
+  const getQuote = () =>
+    wander.all().find((n) => (n.className || "").includes("discovery-quote"));
+  const getStep = () =>
+    wander.all().find((n) => n.className === "discovery-step");
+
+  // Card 1: short annotation with separated chip, date, encounter pill, and tag pills
+  assert.ok(getQuote().className.includes("is-short"));
+  assert.equal(
+    wander
+      .all()
+      .find((n) => (n.className || "").includes("discovery-chip-annotation"))
+      .textContent,
+    globalThis.ZoTracerL10n.t("discovery-annotation"),
+  );
+  assert.ok(
+    wander
+      .all()
+      .some(
+        (n) => n.className === "discovery-wander-date muted" && n.textContent,
+      ),
+  );
+  assert.equal(
+    getStep().textContent,
+    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "1" }),
+  );
+  assert.equal(
+    wander.all().filter((n) => n.className === "discovery-tag-pill").length,
+    2,
+  );
+
+  // Card 2: medium note without tags -> no empty tag container
+  find(f, "discovery-wander-next").listeners.click();
+  assert.ok(getQuote().className.includes("is-medium"));
+  assert.equal(
+    wander.all().filter((n) => n.className === "discovery-wander-tags").length,
+    0,
+  );
+  assert.equal(
+    getStep().textContent,
+    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "2" }),
+  );
+
+  // Card 3: long note
+  find(f, "discovery-wander-next").listeners.click();
+  assert.ok(getQuote().className.includes("is-long"));
+
+  // Card 4: RSS article without bibliography metadata -> omits empty .discovery-wander-bib
+  find(f, "discovery-wander-next").listeners.click();
+  assert.equal(getQuote(), undefined);
+  assert.ok(
+    wander
+      .all()
+      .some(
+        (n) =>
+          n.className === "discovery-article-heading" &&
+          n.textContent === "Subscription Paper Title",
+      ),
+  );
+  assert.equal(
+    wander
+      .all()
+      .some((n) => (n.className || "").includes("discovery-wander-bib")),
+    false,
+  );
+});
+
+test("wander context toggle disables when isolated, excludes self, and updates active state", async () => {
+  const rows = [
+    {
+      id: "w-1",
+      articleKey: "shared-art",
+      libraryID: 1,
+      title: "Shared Paper",
+      text: "First fragment",
+      timestamp: "2020-01-10 09:00:00",
+      tags: [],
+      kind: "annotation",
+      articleId: 21,
+    },
+    {
+      id: "w-2",
+      articleKey: "shared-art",
+      libraryID: 1,
+      title: "Shared Paper",
+      text: "Second fragment",
+      timestamp: "2020-01-11 09:00:00",
+      tags: [],
+      kind: "note",
+      articleId: 21,
+    },
+    {
+      id: "w-3",
+      articleKey: "solo-art",
+      libraryID: 1,
+      title: "Solo Paper",
+      text: "Only fragment",
+      timestamp: "2020-01-12 09:00:00",
+      tags: [],
+      kind: "note",
+      articleId: 22,
+    },
+  ];
+  const f = setup(async () => ({ rows, total: rows.length, limit: 2000 }));
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  await flush();
+
+  const wander = f.hosts.get("discovery-wander");
+  let toggle = find(f, "discovery-wander-context-toggle");
+  assert.equal(toggle.disabled, false);
+  assert.equal(
+    toggle.textContent,
+    globalThis.ZoTracerL10n.t("discovery-wander-context-count", { count: "1" }),
+  );
+  assert.equal(toggle.attributes["aria-pressed"], "false");
+
+  // Open context -> shows w-2, excludes current w-1
+  toggle.listeners.click();
+  toggle = find(f, "discovery-wander-context-toggle");
+  assert.equal(toggle.attributes["aria-pressed"], "true");
+  assert.ok(toggle.className.includes("is-active"));
+  const contextPanel = wander
+    .all()
+    .find((n) => n.className === "discovery-wander-context");
+  assert.ok(contextPanel);
+  const fragmentTexts = contextPanel
+    .all()
+    .filter((n) => n.className === "discovery-fragment")
+    .map((frag) =>
+      frag
+        .all()
+        .map((child) => child.textContent)
+        .join(" "),
+    );
+  assert.equal(fragmentTexts.length, 1);
+  assert.ok(fragmentTexts[0].includes("Second fragment"));
+  assert.equal(fragmentTexts[0].includes("First fragment"), false);
+
+  // Step twice to reach solo-art (w-3) -> context closes and toggle disables
+  find(f, "discovery-wander-next").listeners.click();
+  find(f, "discovery-wander-next").listeners.click();
+  toggle = find(f, "discovery-wander-context-toggle");
+  assert.equal(toggle.disabled, true);
+  assert.equal(toggle.attributes["aria-pressed"], "false");
+  assert.equal(
+    wander.all().some((n) => n.className === "discovery-wander-context"),
+    false,
+  );
+});
+
+test("wander ArrowRight shortcut steps cleanly, resets scroll, and ignores editable targets", async () => {
+  const rows = [
+    {
+      id: "w-1",
+      articleKey: "a1",
+      libraryID: 1,
+      title: "Paper 1",
+      text: "First thought",
+      timestamp: "2020-01-10 09:00:00",
+      tags: [],
+      kind: "note",
+      articleId: 31,
+    },
+    {
+      id: "w-2",
+      articleKey: "a2",
+      libraryID: 1,
+      title: "Paper 2",
+      text: "Second thought",
+      timestamp: "2020-01-11 09:00:00",
+      tags: [],
+      kind: "note",
+      articleId: 32,
+    },
+  ];
+  const f = setup(async () => ({ rows, total: rows.length, limit: 2000 }));
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  await flush();
+
+  const wander = f.hosts.get("discovery-wander");
+  wander.querySelector(".discovery-scroll").scrollTop = 180;
+
+  // Ignored when target is an INPUT element
+  f.unload.keydown({
+    key: "ArrowRight",
+    target: { tagName: "INPUT" },
+    preventDefault() {},
+  });
+  assert.equal(
+    wander.all().find((n) => n.className === "discovery-step").textContent,
+    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "1" }),
+  );
+  assert.equal(wander.querySelector(".discovery-scroll").scrollTop, 180);
+
+  // Ignored on other views
+  f.ui.view = "rediscover";
+  f.unload.keydown({ key: "ArrowRight", preventDefault() {} });
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  assert.equal(
+    wander.all().find((n) => n.className === "discovery-step").textContent,
+    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "1" }),
+  );
+
+  // Valid ArrowRight advances wander and resets scrollTop to 0
+  wander.querySelector(".discovery-scroll").scrollTop = 180;
+  let prevented = false;
+  f.unload.keydown({
+    key: "ArrowRight",
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  assert.equal(
+    wander.all().find((n) => n.className === "discovery-step").textContent,
+    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "2" }),
+  );
+  assert.equal(wander.querySelector(".discovery-scroll").scrollTop, 0);
 });

@@ -53,6 +53,7 @@
       previewVisible: 30,
       resetComposerScroll: false,
       resetReaderScroll: false,
+      resetWanderScroll: false,
     };
     const periods = ui.model || root.ZoTracerDashboard;
     const defaultCustomRange = () => {
@@ -115,10 +116,50 @@
       draw();
       ui.byId("discovery-toolbar-action")?.focus?.();
     }
+    function wanderQuoteSizeClass(text) {
+      const len = String(text || "").trim().length;
+      if (len <= 90) return "is-short";
+      if (len <= 260) return "is-medium";
+      return "is-long";
+    }
+    function stepWander(pool, currentId) {
+      state.current = model.nextWander(pool, currentId)?.id;
+      state.steps++;
+      state.context = false;
+      state.resetWanderScroll = true;
+    }
     const onKeydown = (event) => {
       if (event.key === "Escape" && state.composerOpen) {
         event.preventDefault?.();
         closeComposer();
+        return;
+      }
+      if (
+        ui.view === "wander" &&
+        !state.loading &&
+        !state.error &&
+        !state.pickerOpen &&
+        !state.composerOpen &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        const target = event.target;
+        const tag = target?.tagName?.toUpperCase?.() || "";
+        if (
+          ["INPUT", "TEXTAREA", "SELECT"].includes(tag) ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        if (event.key === "ArrowRight") {
+          const pool = model.wanderPool(state.evidence, state.tag);
+          if (pool.length >= 2) {
+            event.preventDefault?.();
+            stepWander(pool, state.current);
+            draw();
+          }
+        }
       }
     };
     win.addEventListener?.("keydown", onKeydown);
@@ -380,54 +421,159 @@
         host.append(node("p", "discovery-empty", tr("discovery-no-topic")));
         return;
       }
+      const related = state.evidence.filter(
+        (e) => relatedTo(current, e) && e.id !== current.id,
+      );
+      if (!related.length) state.context = false;
       const stage = node("div", "discovery-wander-stage");
-      stage.append(
+      const card = node("article", "discovery-card discovery-wander-card");
+      const head = node("div", "discovery-wander-head");
+      const meta = node("div", "discovery-wander-meta");
+      meta.append(
         node(
-          "div",
+          "span",
+          "discovery-chip discovery-chip-" + current.kind,
+          kind(current),
+        ),
+      );
+      const currentDate = date(current.timestamp);
+      if (currentDate) {
+        meta.append(node("span", "discovery-wander-date muted", currentDate));
+      }
+      head.append(
+        meta,
+        node(
+          "span",
           "discovery-step",
           tr("discovery-encounter", { count: ui.number(state.steps) }),
         ),
       );
-      const card = node("article", "discovery-card discovery-wander-card");
-      card.append(
-        node(
-          "span",
-          "discovery-chip",
-          kind(current) + " · " + date(current.timestamp),
-        ),
-      );
-      content(card, current);
-      const source = openSource(current);
-      if (source) card.append(source);
+      card.append(head);
+
+      const body = node("div", "discovery-wander-body");
+      if (current.kind === "article") {
+        body.append(node("h3", "discovery-article-heading", current.title));
+        const bib = bibliography(current);
+        if (bib) body.append(node("p", "discovery-wander-bib muted", bib));
+      } else {
+        body.append(
+          node(
+            "blockquote",
+            "discovery-quote " + wanderQuoteSizeClass(current.text),
+            current.text,
+          ),
+        );
+      }
+      card.append(body);
+
+      const sourceLink = openSource(current);
+      const tagList = Array.isArray(current.tags)
+        ? current.tags.slice(0, 6)
+        : [];
+      const hasSourceTitle =
+        current.kind !== "article" && Boolean(current.title);
+      if (hasSourceTitle || sourceLink || tagList.length) {
+        const sourceStrip = node("div", "discovery-wander-source");
+        if (hasSourceTitle || sourceLink) {
+          const row = node("div", "discovery-wander-source-row");
+          if (hasSourceTitle) {
+            row.append(node("h3", "discovery-source-title", current.title));
+          }
+          if (sourceLink) row.append(sourceLink);
+          sourceStrip.append(row);
+        }
+        if (tagList.length) {
+          const pills = node("div", "discovery-wander-tags");
+          for (const t of tagList) {
+            pills.append(node("span", "discovery-tag-pill", "# " + t));
+          }
+          sourceStrip.append(pills);
+        }
+        card.append(sourceStrip);
+      }
       stage.append(card);
+
+      if (state.context && related.length) {
+        const details = node("section", "discovery-wander-context");
+        const ctxHead = node("div", "discovery-wander-context-head");
+        const closeCtx = button(
+          tr("insights-compose-close"),
+          () => {
+            state.context = false;
+            draw();
+          },
+          "text-button",
+        );
+        ctxHead.append(
+          node(
+            "h4",
+            "",
+            tr("discovery-wander-context-heading", {
+              count: ui.number(related.length),
+            }),
+          ),
+          closeCtx,
+        );
+        const list = node("div", "discovery-wander-context-list");
+        related.slice(0, 8).forEach((e) => {
+          const wrap = node("div", "discovery-fragment");
+          const fragHead = node("div", "discovery-fragment-head");
+          const fragDate = date(e.timestamp);
+          fragHead.append(
+            node(
+              "p",
+              "discovery-fragment-meta",
+              fragDate ? kind(e) + " · " + fragDate : kind(e),
+            ),
+          );
+          const fragSource = openSource(e);
+          if (fragSource) fragHead.append(fragSource);
+          wrap.append(
+            fragHead,
+            node(e.kind === "article" ? "h4" : "blockquote", "", e.text),
+          );
+          list.append(wrap);
+        });
+        details.append(ctxHead, list);
+        stage.append(details);
+      }
+      host.append(stage);
+
       const actions = footer;
       const next = button(
         tr("discovery-next"),
         () => {
-          state.current = model.nextWander(pool, current.id)?.id;
-          state.steps++;
-          state.context = false;
+          stepWander(pool, current.id);
           draw();
         },
         "discovery-button discovery-primary",
       );
+      next.id = "discovery-wander-next";
+      next.title = tr("discovery-wander-next-hint");
       next.disabled = pool.length < 2;
-      actions.append(
-        next,
-        button(tr("discovery-context"), () => {
+      const contextBtn = button(
+        related.length
+          ? tr("discovery-wander-context-count", {
+              count: ui.number(related.length),
+            })
+          : tr("discovery-context"),
+        () => {
           state.context = !state.context;
           draw();
-        }),
+        },
+        "discovery-button" +
+          (state.context && related.length ? " is-active" : ""),
       );
-      if (state.context) {
-        const details = node("div", "discovery-wander-context");
-        state.evidence
-          .filter((e) => relatedTo(current, e))
-          .slice(0, 8)
-          .forEach((e) => details.append(fragment(e)));
-        stage.append(details);
+      contextBtn.id = "discovery-wander-context-toggle";
+      contextBtn.setAttribute(
+        "aria-pressed",
+        String(Boolean(state.context && related.length)),
+      );
+      contextBtn.disabled = !related.length;
+      if (!related.length) {
+        contextBtn.title = tr("discovery-wander-no-context");
       }
-      host.append(stage);
+      actions.append(next, contextBtn);
     }
     function computeInsightsPreview() {
       const setup = aiConfig?.get() || { endpoint: "", model: "", apiKey: "" };
@@ -1459,8 +1605,10 @@
       if (!host) return;
       const resetComposerScroll = state.resetComposerScroll;
       const resetReaderScroll = state.resetReaderScroll;
+      const resetWanderScroll = state.resetWanderScroll;
       state.resetComposerScroll = false;
       state.resetReaderScroll = false;
+      state.resetWanderScroll = false;
       const scrollSnapshot = {
         ".insights-composer-body": resetComposerScroll
           ? 0
@@ -1471,7 +1619,9 @@
           ? 0
           : host.querySelector?.(".insights-reader")?.scrollTop || 0,
         ".discovery-scroll":
-          host.querySelector?.(".discovery-scroll")?.scrollTop || 0,
+          ui.view === "wander" && resetWanderScroll
+            ? 0
+            : host.querySelector?.(".discovery-scroll")?.scrollTop || 0,
       };
       const rawPayloadOpen =
         !resetComposerScroll &&
@@ -1526,35 +1676,20 @@
         segments.append(pick);
       }
       sources.append(segments);
-      if (ui.view !== "wander") {
-        const isInsights = ui.view === "insights";
+      if (ui.view === "insights") {
         const configured = aiConfig?.ready() || false;
-        const title = isInsights
-          ? tr("insights-new-action")
-          : tr("discovery-refresh");
+        const title = tr("insights-new-action");
         const action = button(
           "",
-          () => {
-            if (isInsights) openComposer();
-            else void ui.renderDiscovery(true);
-          },
-          "discovery-toolbar-action" +
-            (isInsights ? " discovery-compose-action" : "") +
-            (isInsights && configured ? " discovery-primary" : ""),
+          () => openComposer(),
+          "discovery-toolbar-action discovery-compose-action" +
+            (configured ? " discovery-primary" : ""),
         );
         action.id = "discovery-toolbar-action";
         action.setAttribute("aria-label", title);
         action.title = title;
-        action.append(ui.icon(isInsights ? "sparkles" : "refresh"));
-        if (isInsights) action.append(node("span", "", title));
-        action.disabled =
-          state.busy || state.saveBusy || (!isInsights && state.loading);
-        sources.append(action);
-      }
-      if (ui.view === "insights") {
-        const action =
-          sources.querySelector?.("#discovery-toolbar-action") ||
-          sources.children[sources.children.length - 1];
+        action.append(ui.icon("sparkles"), node("span", "", title));
+        action.disabled = state.busy || state.saveBusy;
         const left = node("div", "insights-toolbar-left");
         if (state.busy) {
           const busyBanner = node("div", "insights-busy-banner");

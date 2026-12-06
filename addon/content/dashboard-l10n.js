@@ -156,6 +156,10 @@
     "discovery-no-topic": "No fragments match this topic.",
     "discovery-encounter": "Encounter { $count }",
     "discovery-next": "Take another step",
+    "discovery-wander-next-hint": "Take another step (→)",
+    "discovery-wander-context-count": "Revisit context · { $count }",
+    "discovery-wander-no-context": "No other recorded fragments for this item",
+    "discovery-wander-context-heading": "More from this item ({ $count })",
     "discovery-single-record": "Only one fragment is available in this topic.",
     "discovery-model-title": "Generate from your recorded thoughts",
     "discovery-model-description":
@@ -923,6 +927,10 @@
     "discovery-no-topic": "这个主题下暂无片段。",
     "discovery-encounter": "第 { $count } 次偶遇",
     "discovery-next": "再走一步",
+    "discovery-wander-next-hint": "再走一步（→）",
+    "discovery-wander-context-count": "看看上下文 · { $count }",
+    "discovery-wander-no-context": "该文献暂无其他已记录片段",
+    "discovery-wander-context-heading": "同文献其他片段（{ $count }）",
     "discovery-single-record": "当前主题只有一条片段。",
     "discovery-model-title": "从你的研究片段中寻找联系",
     "discovery-model-description":
