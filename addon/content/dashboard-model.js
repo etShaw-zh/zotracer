@@ -629,7 +629,24 @@
       icon: "award",
       art: "badges/publications.png",
       thresholds: [1, 3, 10, 25],
-      featured: true,
+    },
+    {
+      id: "formats",
+      title: "Across Forms",
+      description: "Distinct work types listed in your Zotero My Publications.",
+      unit: "work types",
+      icon: "journal",
+      art: "badges/formats.png",
+      thresholds: [2, 3, 4, 6],
+    },
+    {
+      id: "coauthors",
+      title: "Co-Authors",
+      description: "Distinct collaborators across your Zotero My Publications.",
+      unit: "coauthors",
+      icon: "people",
+      art: "badges/coauthors.png",
+      thresholds: [2, 6, 15, 35],
     },
   ];
   const milestoneOrder = new Map(
@@ -694,6 +711,35 @@
       );
     });
   }
+  function publicationCreatorKey(creator) {
+    if (typeof creator === "string") {
+      return creator
+        .normalize("NFKC")
+        .trim()
+        .replace(/\s+/gu, " ")
+        .replace(/([\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, "$1")
+        .toLowerCase();
+    }
+    if (!creator || typeof creator !== "object") return "";
+    const clean = (v) =>
+      String(v || "")
+        .normalize("NFKC")
+        .trim()
+        .replace(/\s+/gu, " ");
+    const first = clean(creator.firstName ?? creator.givenName);
+    const last = clean(creator.lastName ?? creator.familyName);
+    const han = /^[\p{Script=Han}]+$/u;
+    let raw = "";
+    if (first && last) {
+      raw =
+        han.test(first) && han.test(last) ? last + first : `${first} ${last}`;
+    } else {
+      raw = clean(creator.name || last || first);
+    }
+    return raw
+      .replace(/([\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, "$1")
+      .toLowerCase();
+  }
   function milestones(rows, options = {}) {
     const ordered = (rows || [])
       .filter(
@@ -714,6 +760,86 @@
     const dates = Object.fromEntries(
       milestoneDefinitions.map((def) => [def.id, []]),
     );
+    const pubTypes = new Set();
+    const coauthorSet = new Set();
+    const pubCreatorLists = pubs.map((pub) => {
+      const seen = new Set();
+      const keys = [];
+      for (const creator of Array.isArray(pub.creators) ? pub.creators : []) {
+        const key = publicationCreatorKey(creator);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        keys.push(key);
+      }
+      return keys;
+    });
+    const creatorFreq = new Map();
+    const soloFreq = new Map();
+    const firstOrder = new Map();
+    pubCreatorLists.forEach((keys, pubIndex) => {
+      if (keys.length === 1) {
+        soloFreq.set(keys[0], (soloFreq.get(keys[0]) || 0) + 1);
+      }
+      keys.forEach((key, pos) => {
+        creatorFreq.set(key, (creatorFreq.get(key) || 0) + 1);
+        if (!firstOrder.has(key)) {
+          firstOrder.set(key, pubIndex * 1000 + pos);
+        }
+      });
+    });
+    let selfKey = null;
+    if (pubs.length >= 2 && creatorFreq.size) {
+      let bestScore = null;
+      for (const [key, count] of creatorFreq.entries()) {
+        if (count < 2) continue;
+        const solo = soloFreq.get(key) || 0;
+        const order = firstOrder.get(key) ?? 999999;
+        if (
+          !bestScore ||
+          count > bestScore.count ||
+          (count === bestScore.count && solo > bestScore.solo) ||
+          (count === bestScore.count &&
+            solo === bestScore.solo &&
+            order < bestScore.order)
+        ) {
+          bestScore = { key, count, solo, order };
+        }
+      }
+      selfKey = bestScore?.key || null;
+    }
+
+    const defById = Object.fromEntries(
+      milestoneDefinitions.map((def) => [def.id, def]),
+    );
+    pubs.forEach((pub, index) => {
+      const count = index + 1;
+      defById.publications?.thresholds.forEach((target, tierIdx) => {
+        if (!dates.publications[tierIdx] && count >= target) {
+          dates.publications[tierIdx] = pub.timestamp || null;
+        }
+      });
+      const itemType = String(pub.itemType || "").trim();
+      if (itemType) pubTypes.add(itemType);
+      defById.formats?.thresholds.forEach((target, tierIdx) => {
+        if (!dates.formats[tierIdx] && pubTypes.size >= target) {
+          dates.formats[tierIdx] = pub.timestamp || null;
+        }
+      });
+      const keys = pubCreatorLists[index] || [];
+      if (keys.length >= 2) {
+        const collaborators =
+          selfKey && keys.includes(selfKey)
+            ? keys.filter((k) => k !== selfKey)
+            : keys.slice(1);
+        for (const key of collaborators) coauthorSet.add(key);
+      }
+      defById.coauthors?.thresholds.forEach((target, tierIdx) => {
+        if (!dates.coauthors[tierIdx] && coauthorSet.size >= target) {
+          dates.coauthors[tierIdx] = pub.timestamp || null;
+        }
+      });
+    });
+
     function metrics() {
       return {
         rhythm: days.size,
@@ -723,18 +849,15 @@
         ink: noteDays.size,
         practice: weeks.size,
         publications: pubs.length,
+        formats: pubTypes.size,
+        coauthors: coauthorSet.size,
       };
     }
-    const pubDef = milestoneDefinitions.find(
-      (def) => def.id === "publications",
-    );
-    if (pubDef) {
-      pubDef.thresholds.forEach((target, index) => {
-        if (pubs.length >= target) {
-          dates.publications[index] = pubs[target - 1]?.timestamp || null;
-        }
-      });
-    }
+    const publicationBadgeIds = new Set([
+      "publications",
+      "formats",
+      "coauthors",
+    ]);
     for (const row of ordered) {
       const day = dayKey(row.timestamp),
         article = articleKey(row),
@@ -754,7 +877,7 @@
       if (/^(add|modify)_note$/.test(row.activityType)) noteDays.add(day);
       const values = metrics();
       for (const def of milestoneDefinitions) {
-        if (def.id === "publications") continue;
+        if (publicationBadgeIds.has(def.id)) continue;
         def.thresholds.forEach((target, index) => {
           if (!dates[def.id][index] && values[def.id] >= target)
             dates[def.id][index] = row.timestamp;
@@ -767,27 +890,24 @@
         tier = def.thresholds.filter((target) => metric >= target).length;
       const target = def.thresholds[Math.min(tier, 3)],
         lower = tier ? def.thresholds[tier - 1] : 0;
-      const evidence =
-        def.id === "publications"
-          ? []
-          : ordered.filter((row) => {
-              const article = articleKey(row);
-              if (def.id === "papers") return Boolean(article);
-              if (def.id === "return") return returns.has(article);
-              if (def.id === "reading")
-                return (
-                  Boolean(article) &&
-                  String(row.activityType).endsWith("_annotation")
-                );
-              if (def.id === "ink")
-                return /^(add|modify)_note$/.test(row.activityType);
-              if (def.id === "practice")
-                return weeks.has(weekKey(row.timestamp));
-              return true;
-            });
+      const evidence = publicationBadgeIds.has(def.id)
+        ? []
+        : ordered.filter((row) => {
+            const article = articleKey(row);
+            if (def.id === "papers") return Boolean(article);
+            if (def.id === "return") return returns.has(article);
+            if (def.id === "reading")
+              return (
+                Boolean(article) &&
+                String(row.activityType).endsWith("_annotation")
+              );
+            if (def.id === "ink")
+              return /^(add|modify)_note$/.test(row.activityType);
+            if (def.id === "practice") return weeks.has(weekKey(row.timestamp));
+            return true;
+          });
       return {
         ...def,
-        featured: Boolean(def.featured),
         metric,
         tier,
         tierName: tier ? tierNames[tier - 1] : "Locked",

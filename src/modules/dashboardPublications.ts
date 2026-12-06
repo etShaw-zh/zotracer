@@ -1,3 +1,10 @@
+export interface PublicationCreator {
+  firstName: string;
+  lastName: string;
+  fieldMode: number;
+  creatorType: string;
+}
+
 export interface DashboardPublication {
   id: number;
   key: string;
@@ -7,6 +14,7 @@ export interface DashboardPublication {
   date: string;
   dateAdded: string;
   timestamp: string | null;
+  creators: PublicationCreator[];
 }
 
 function pad2(n: number): string {
@@ -128,7 +136,58 @@ export async function readDashboardPublications(): Promise<
         date,
         dateAdded,
         timestamp: normalizePublicationTimestamp(date, dateAdded),
+        creators: [],
       });
+    }
+
+    const creatorsByItemId = new Map<number, PublicationCreator[]>();
+    const creatorSql = `
+      SELECT
+        ic.itemID AS itemId,
+        c.firstName AS firstName,
+        c.lastName AS lastName,
+        c.fieldMode AS fieldMode,
+        ct.creatorType AS creatorType
+      FROM publicationsItems pi
+      JOIN items i ON i.itemID = pi.itemID
+      JOIN itemTypes it ON it.itemTypeID = i.itemTypeID
+      LEFT JOIN deletedItems di ON di.itemID = i.itemID
+      JOIN itemCreators ic ON ic.itemID = i.itemID
+      JOIN creators c ON c.creatorID = ic.creatorID
+      JOIN creatorTypes ct ON ct.creatorTypeID = ic.creatorTypeID
+      WHERE i.libraryID = ?
+        AND di.itemID IS NULL
+        AND it.typeName NOT IN ('attachment', 'note', 'annotation')
+      ORDER BY ic.itemID ASC, ic.orderIndex ASC
+    `;
+    try {
+      const creatorRows =
+        (await queryAsync.call(Zotero.DB, creatorSql, [userLibraryID])) || [];
+      if (Array.isArray(creatorRows)) {
+        for (const cRow of creatorRows) {
+          const itemId = Number(cRow?.itemId);
+          if (!Number.isInteger(itemId) || itemId <= 0) continue;
+          let list = creatorsByItemId.get(itemId);
+          if (!list) {
+            list = [];
+            creatorsByItemId.set(itemId, list);
+          }
+          list.push({
+            firstName: String(cRow?.firstName || ""),
+            lastName: String(cRow?.lastName || ""),
+            fieldMode: Number(cRow?.fieldMode) || 0,
+            creatorType: String(cRow?.creatorType || "author"),
+          });
+        }
+      }
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Publication creators unavailable", error);
+    }
+
+    for (const pub of publications) {
+      if (pub.id > 0 && creatorsByItemId.has(pub.id)) {
+        pub.creators = creatorsByItemId.get(pub.id) || [];
+      }
     }
 
     publications.sort((a, b) => {

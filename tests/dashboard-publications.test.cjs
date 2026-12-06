@@ -37,8 +37,8 @@ test("normalizePublicationTimestamp handles Zotero date formats and dateAdded fa
   );
 });
 
-test("readDashboardPublications reads, deduplicates, sorts, and keeps missing-date works", async () => {
-  let capturedSql = "";
+test("readDashboardPublications reads, deduplicates, attaches creators, and keeps missing-date works", async () => {
+  const sqlCalls = [];
   let capturedParams = null;
 
   const { readDashboardPublications } = loadTS(
@@ -48,8 +48,33 @@ test("readDashboardPublications reads, deduplicates, sorts, and keeps missing-da
         Libraries: { userLibraryID: 1 },
         DB: {
           queryAsync: async (sql, params) => {
-            capturedSql = sql;
+            sqlCalls.push(sql);
             capturedParams = params;
+            if (sql.includes("itemCreators")) {
+              return [
+                {
+                  itemId: 11,
+                  firstName: "明",
+                  lastName: "王",
+                  fieldMode: 0,
+                  creatorType: "author",
+                },
+                {
+                  itemId: 11,
+                  firstName: "Alice",
+                  lastName: "Chen",
+                  fieldMode: 0,
+                  creatorType: "author",
+                },
+                {
+                  itemId: 22,
+                  firstName: "明",
+                  lastName: "王",
+                  fieldMode: 0,
+                  creatorType: "author",
+                },
+              ];
+            }
             return [
               {
                 id: 22,
@@ -96,15 +121,52 @@ test("readDashboardPublications reads, deduplicates, sorts, and keeps missing-da
 
   const items = await readDashboardPublications();
   assert.deepEqual([...capturedParams], [1]);
-  assert.match(capturedSql, /publicationsItems/);
-  assert.match(capturedSql, /deletedItems/);
-  assert.match(capturedSql, /LEFT JOIN itemData d_date/);
+  assert.match(sqlCalls[0], /publicationsItems/);
+  assert.match(sqlCalls[0], /deletedItems/);
+  assert.match(sqlCalls[0], /LEFT JOIN itemData d_date/);
+  assert.equal(sqlCalls.length, 2);
   assert.equal(items.length, 3);
   assert.equal(items[0].id, 11);
+  assert.equal(items[0].creators.length, 2);
+  assert.equal(items[0].creators[1].firstName, "Alice");
   assert.equal(items[1].id, 33);
+  assert.equal(items[1].creators.length, 0);
   assert.equal(items[2].id, 22);
+  assert.equal(items[2].creators.length, 1);
   assert.equal(items[1].timestamp, "2024-01-10 10:15:00");
   assert.equal(items[2].timestamp, "2025-08-01 00:00:00");
+});
+
+test("readDashboardPublications degrades gracefully when creators query fails", async () => {
+  const { readDashboardPublications } = loadTS(
+    "src/modules/dashboardPublications.ts",
+    {
+      Zotero: {
+        Libraries: { userLibraryID: 1 },
+        DB: {
+          queryAsync: async (sql) => {
+            if (sql.includes("itemCreators")) {
+              throw new Error("missing creator column");
+            }
+            return [
+              {
+                id: 7,
+                key: "PUB7",
+                libraryId: 1,
+                itemType: "journalArticle",
+                title: "Paper",
+                date: "2024-02-01",
+                dateAdded: "2024-02-02 00:00:00",
+              },
+            ];
+          },
+        },
+      },
+    },
+  );
+  const items = await readDashboardPublications();
+  assert.equal(items.length, 1);
+  assert.equal(items[0].creators.length, 0);
 });
 
 test("readDashboardPublications returns an empty array when Zotero.DB errors or is absent", async () => {

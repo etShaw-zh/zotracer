@@ -1032,7 +1032,6 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
     },
     {
       id: "publications",
-      featured: true,
       unlocked: true,
       tier: 1,
       tierName: "Bronze",
@@ -1045,19 +1044,47 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
       levels: [],
       art: "",
     },
+    {
+      id: "formats",
+      unlocked: false,
+      tier: 0,
+      tierName: "Locked",
+      metric: 1,
+      target: 2,
+      remaining: 1,
+      nextTier: "Bronze",
+      progress: 0.5,
+      unit: "work types",
+      levels: [],
+      art: "",
+    },
+    {
+      id: "coauthors",
+      unlocked: false,
+      tier: 0,
+      tierName: "Locked",
+      metric: 0,
+      target: 2,
+      remaining: 2,
+      nextTier: "Bronze",
+      progress: 0,
+      unit: "coauthors",
+      levels: [],
+      art: "",
+    },
   ];
 
   view.renderMilestones();
   assert.equal(byId("milestones-unlocked").textContent, 4);
-  assert.equal(byId("milestones-total").textContent, "/7");
-  assert.equal(byId("milestones-percent").textContent, "57%");
+  assert.equal(byId("milestones-total").textContent, "/9");
+  assert.equal(byId("milestones-percent").textContent, "44%");
 
   const segments = byId("milestone-meter").children;
   assert.equal(segments.length, 2);
   assert.equal(segments[0].dataset.tier, "1");
-  assert.equal(segments[0].style.width, (2 / 7) * 100 + "%");
+  assert.equal(segments[0].style.width, (2 / 9) * 100 + "%");
   assert.equal(segments[1].dataset.tier, "2");
-  assert.equal(segments[1].style.width, (2 / 7) * 100 + "%");
+  assert.equal(segments[1].style.width, (2 / 9) * 100 + "%");
 
   const legends = byId("milestone-tier-counts").children;
   assert.equal(legends.length, 4);
@@ -1065,8 +1092,7 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
     legends.map((pill) => pill.children[2].textContent),
     ["2", "2", "0", "0"],
   );
-  assert.equal(byId("milestone-featured").children.length, 1);
-  assert.equal(byId("milestone-grid").children.length, 6);
+  assert.equal(byId("milestone-grid").children.length, 9);
 });
 
 test("Top Focus lives in Discovery sidebar and keeps filters and period independent from Workspace", () => {

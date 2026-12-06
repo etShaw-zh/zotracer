@@ -321,10 +321,15 @@ milestone-ink-unit = 笔记天数
 milestone-practice-title = 稳定实践
 milestone-practice-description = 至少有三个活跃日的自然周。周与周无需连续。
 milestone-practice-unit = 活跃周数
-milestone-publications-kicker = 研究成果
 milestone-publications-title = 成果印记
 milestone-publications-description = 记录在 Zotero「我的出版物」中的学术成果。
 milestone-publications-unit = 项成果
+milestone-formats-title = 多元著述
+milestone-formats-description = Zotero「我的出版物」涵盖的不同成果类型数。
+milestone-formats-unit = 种类型
+milestone-coauthors-title = 学术同行
+milestone-coauthors-description = Zotero「我的出版物」中合作发表的不同合作者数。
+milestone-coauthors-unit = 位合作者
 milestone-publications-note = 基于 Zotero「我的出版物」当前条目统计，增删条目将在刷新面板后同步更新。
 milestone-rotate = 旋转徽章。可使用左右方向键。
 milestone-recorded = 记录于：{ $date }
@@ -338,7 +343,6 @@ milestone-more-to = 还差 { $count } 达到 { $tier }
 milestone-not-reached = 未达成
 milestone-detail-note = 基于本机记录的正向活动计算；更早的历史可能不可用。删除条目不会抹去已记录的活动。
 milestone-share-badge = 分享这枚徽章
-milestone-share-short = 分享徽章
 milestone-share-locked = 解锁后可分享
 milestone-card-aria = { $title }。{ $tier }。{ $metric } { $unit }。{ $next }。查看详情
 
@@ -490,6 +494,11 @@ share-badge-modal-subtitle = 本地生成单枚徽章成就海报，适合保存
 share-badge-kicker = 个人里程碑
 share-badge-reached-on = 达成于 { $date }
 share-badge-text = 我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！
+share-badges-label = 展示徽章
+share-badges-auto = 自动按等级
+share-badges-count = 已选 { $count }/6
+share-badges-reset = 重置
+share-badges-hint = 最多选 6 枚，不足 6 枚自动按最高等级递补。
 
 
 activity-group-details = 查看 { $count } 条操作

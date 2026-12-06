@@ -509,6 +509,31 @@
     });
   }
 
+  function selectShareMilestones(
+    sortedMilestones,
+    selectedIds = [],
+    maxCount = 6,
+  ) {
+    const list = Array.isArray(sortedMilestones) ? sortedMilestones : [];
+    const byId = new Map(list.map((m) => [m.id, m]));
+    const picked = [];
+    const seen = new Set();
+    for (const rawId of Array.isArray(selectedIds) ? selectedIds : []) {
+      const id = String(rawId || "");
+      if (!byId.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      picked.push(byId.get(id));
+      if (picked.length >= maxCount) break;
+    }
+    for (const item of list) {
+      if (picked.length >= maxCount) break;
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      picked.push(item);
+    }
+    return picked;
+  }
+
   function buildShareCardData({
     model,
     allRows = [],
@@ -516,6 +541,7 @@
     relations = [],
     collections = [],
     publications = [],
+    selectedBadgeIds = [],
     rangeMode = "all",
     periodLabel = "",
     displayName = "",
@@ -529,6 +555,11 @@
     const stats = model.summarize(rows);
     const allMilestones = model.sortMilestones(
       model.milestones(allRows, { publications }),
+    );
+    const showcaseMilestones = selectShareMilestones(
+      allMilestones,
+      selectedBadgeIds,
+      6,
     );
     const unlockedCount = allMilestones.filter((m) => m.unlocked).length;
     const tierCounts = [1, 2, 3, 4]
@@ -596,6 +627,7 @@
       lastDate,
       stats,
       milestones: allMilestones,
+      showcaseMilestones,
       unlockedCount,
       tierCounts,
       heatmap,
@@ -1434,63 +1466,65 @@
     const rowTops = [y + 64, y + 202];
     const medalR = 42;
 
-    data.milestones.slice(0, 6).forEach((m, idx) => {
-      const colIdx = idx % badgeCols;
-      const rowIdx = Math.floor(idx / badgeCols);
-      const sx = pad + innerPad + colIdx * slotW;
-      const sy = rowTops[rowIdx];
+    (data.showcaseMilestones || data.milestones)
+      .slice(0, 6)
+      .forEach((m, idx) => {
+        const colIdx = idx % badgeCols;
+        const rowIdx = Math.floor(idx / badgeCols);
+        const sx = pad + innerPad + colIdx * slotW;
+        const sy = rowTops[rowIdx];
 
-      const medalCx = sx + medalR + 4;
-      const medalCy = sy + medalR + 10;
-      drawMedallionCanvas(
-        ctx,
-        medalCx,
-        medalCy,
-        medalR,
-        m,
-        badgeImages.get(m.id) || null,
-      );
-
-      const textX = sx + medalR * 2 + 20;
-      const textMaxW = slotW - (medalR * 2 + 28);
-
-      // Badge title
-      ctx.fillStyle = m.unlocked ? pal.ink : pal.muted;
-      ctx.font = `700 16px ${sans}`;
-      ctx.fillText(
-        truncateText(ctx, tr("milestone-" + m.id + "-title"), textMaxW),
-        textX,
-        sy + 12,
-      );
-
-      // Tier pill
-      const tierLabel = tr(
-        "milestone-tier-" + String(m.tierName).toLowerCase(),
-      );
-      ctx.font = `700 11px ${sans}`;
-      const badgeText = isZh ? tierLabel : tierLabel.toUpperCase();
-      const tW = ctx.measureText(badgeText).width + 16;
-      roundRectPath(ctx, textX, sy + 40, tW, 22, 11);
-      ctx.fillStyle = pal.tierBg[m.tier] || pal.tierBg[0];
-      ctx.fill();
-      ctx.fillStyle = pal.tierInk[m.tier] || pal.tierInk[0];
-      ctx.textBaseline = "middle";
-      ctx.fillText(badgeText, textX + 8, sy + 51.5);
-      ctx.textBaseline = "top";
-
-      // Metric value + unit
-      ctx.fillStyle = pal.muted;
-      ctx.font = `500 13px ${sans}`;
-      ctx.fillText(
-        truncateText(
+        const medalCx = sx + medalR + 4;
+        const medalCy = sy + medalR + 10;
+        drawMedallionCanvas(
           ctx,
-          `${fmt(m.metric)} ${tr("milestone-" + m.id + "-unit")}`,
-          textMaxW,
-        ),
-        textX,
-        sy + 72,
-      );
-    });
+          medalCx,
+          medalCy,
+          medalR,
+          m,
+          badgeImages.get(m.id) || null,
+        );
+
+        const textX = sx + medalR * 2 + 20;
+        const textMaxW = slotW - (medalR * 2 + 28);
+
+        // Badge title
+        ctx.fillStyle = m.unlocked ? pal.ink : pal.muted;
+        ctx.font = `700 16px ${sans}`;
+        ctx.fillText(
+          truncateText(ctx, tr("milestone-" + m.id + "-title"), textMaxW),
+          textX,
+          sy + 12,
+        );
+
+        // Tier pill
+        const tierLabel = tr(
+          "milestone-tier-" + String(m.tierName).toLowerCase(),
+        );
+        ctx.font = `700 11px ${sans}`;
+        const badgeText = isZh ? tierLabel : tierLabel.toUpperCase();
+        const tW = ctx.measureText(badgeText).width + 16;
+        roundRectPath(ctx, textX, sy + 40, tW, 22, 11);
+        ctx.fillStyle = pal.tierBg[m.tier] || pal.tierBg[0];
+        ctx.fill();
+        ctx.fillStyle = pal.tierInk[m.tier] || pal.tierInk[0];
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeText, textX + 8, sy + 51.5);
+        ctx.textBaseline = "top";
+
+        // Metric value + unit
+        ctx.fillStyle = pal.muted;
+        ctx.font = `500 13px ${sans}`;
+        ctx.fillText(
+          truncateText(
+            ctx,
+            `${fmt(m.metric)} ${tr("milestone-" + m.id + "-unit")}`,
+            textMaxW,
+          ),
+          textX,
+          sy + 72,
+        );
+      });
 
     // 6. Promotional Footer with Scannable QR Code
     drawPosterFooter(ctx, {
@@ -1995,11 +2029,25 @@
 
       const activeTheme =
         doc.documentElement.dataset.theme === "dark" ? "forest" : "editorial";
+      const readSavedBadges = () => {
+        try {
+          const raw = readPref(zotero, "shareBadges", "[]");
+          const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (!Array.isArray(parsed)) return [];
+          return [...new Set(parsed.map((id) => String(id || "")))]
+            .filter(Boolean)
+            .slice(0, 6);
+        } catch {
+          return [];
+        }
+      };
+
       const state = {
         theme: activeTheme,
         rangeMode: "all",
         displayName: String(readPref(zotero, "shareName", "") || ""),
         includeTopCollection: false,
+        selectedBadgeIds: showDashboardControls ? readSavedBadges() : [],
       };
 
       modal = make("div", "dialog-backdrop share-backdrop");
@@ -2063,6 +2111,10 @@
       const scopeButtons = [];
       let scopeToggle = null;
       let privacyRow = null;
+      let badgeSection = null;
+      let badgeChips = [];
+      let badgeStatusEl = null;
+      let badgeResetBtn = null;
       if (showDashboardControls) {
         scopeToggle = make("div", "segmented share-segmented");
         [
@@ -2080,6 +2132,79 @@
           scopeToggle.append(btn);
           scopeButtons.push(btn);
         });
+
+        const availableBadges = ui.model.sortMilestones(
+          ui.getMilestones
+            ? ui.getMilestones()
+            : ui.model.milestones(ui.workspaceRows ? ui.workspaceRows() : [], {
+                publications: ui.publications || [],
+              }),
+        );
+        const validIds = new Set(availableBadges.map((m) => m.id));
+        state.selectedBadgeIds = state.selectedBadgeIds.filter((id) =>
+          validIds.has(id),
+        );
+
+        badgeSection = make("div", "share-field share-badge-field");
+        const badgeHeader = make("div", "share-badge-header");
+        badgeHeader.append(
+          make("div", "share-field-label", tr("share-badges-label")),
+        );
+        const badgeMeta = make("div", "share-badge-meta");
+        badgeStatusEl = make("span", "");
+        badgeResetBtn = make(
+          "button",
+          "share-badge-reset",
+          tr("share-badges-reset"),
+        );
+        badgeResetBtn.type = "button";
+        badgeResetBtn.addEventListener("click", () => {
+          state.selectedBadgeIds = [];
+          writePref(zotero, "shareBadges", "[]");
+          syncControls();
+          redraw();
+        });
+        badgeMeta.append(badgeStatusEl, badgeResetBtn);
+        badgeHeader.append(badgeMeta);
+
+        const badgePicker = make("div", "share-badge-picker");
+        badgeChips = availableBadges.map((m) => {
+          const chip = make("button", "share-badge-chip");
+          chip.type = "button";
+          chip.dataset.badgeId = m.id;
+          chip.dataset.tier = String(m.tier || 0);
+          chip.append(
+            make("span", "share-badge-dot"),
+            make("span", "", tr("milestone-" + m.id + "-title")),
+          );
+          chip.addEventListener("click", () => {
+            const idx = state.selectedBadgeIds.indexOf(m.id);
+            if (idx >= 0) {
+              state.selectedBadgeIds = state.selectedBadgeIds.filter(
+                (id) => id !== m.id,
+              );
+            } else if (state.selectedBadgeIds.length < 6) {
+              state.selectedBadgeIds = [...state.selectedBadgeIds, m.id];
+            } else {
+              return;
+            }
+            writePref(
+              zotero,
+              "shareBadges",
+              JSON.stringify(state.selectedBadgeIds),
+            );
+            syncControls();
+            redraw();
+          });
+          badgePicker.append(chip);
+          return chip;
+        });
+
+        badgeSection.append(
+          badgeHeader,
+          badgePicker,
+          make("p", "share-badge-hint", tr("share-badges-hint")),
+        );
 
         privacyRow = make("label", "share-checkbox");
         const collectionCheck = make("input", "");
@@ -2151,6 +2276,7 @@
         controls.append(fieldGroup("share-scope-label", scopeToggle));
       }
       controls.append(fieldGroup("share-name-label", nameInput));
+      if (badgeSection) controls.append(badgeSection);
       if (privacyRow) controls.append(privacyRow);
       controls.append(actions, feedback, qrHint);
 
@@ -2176,6 +2302,26 @@
           btn.classList.toggle("selected", selected);
           btn.setAttribute("aria-pressed", String(selected));
         });
+        if (badgeChips.length) {
+          const chosen = new Set(state.selectedBadgeIds);
+          const full = state.selectedBadgeIds.length >= 6;
+          badgeChips.forEach((chip) => {
+            const selected = chosen.has(chip.dataset.badgeId);
+            chip.classList.toggle("selected", selected);
+            chip.setAttribute("aria-pressed", String(selected));
+            chip.disabled = !selected && full;
+          });
+          if (badgeStatusEl) {
+            badgeStatusEl.textContent = state.selectedBadgeIds.length
+              ? tr("share-badges-count", {
+                  count: state.selectedBadgeIds.length,
+                })
+              : tr("share-badges-auto");
+          }
+          if (badgeResetBtn) {
+            badgeResetBtn.hidden = state.selectedBadgeIds.length === 0;
+          }
+        }
       }
 
       function redraw() {
@@ -2304,6 +2450,7 @@
             relations: ui.relations || [],
             collections: ui.collections || [],
             publications: ui.publications || [],
+            selectedBadgeIds: state.selectedBadgeIds,
             rangeMode: state.rangeMode,
             periodLabel: currentPeriodLabel(),
             displayName: state.displayName,
@@ -2385,6 +2532,7 @@
     BADGE_CARD_HEIGHT,
     encodeQR,
     buildHeatmap,
+    selectShareMilestones,
     buildShareCardData,
     buildShareText,
     buildBadgeShareData,

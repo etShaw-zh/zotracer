@@ -1966,10 +1966,8 @@ const ZoTracerActivityLog = {
       unlocked = milestones.filter((m) => m.unlocked).length,
       total = milestones.length || 1,
       percent = Math.round((unlocked / total) * 100),
-      featuredSlot = this.byId("milestone-featured"),
       parent = this.byId("milestone-grid");
     parent.replaceChildren();
-    if (featuredSlot) featuredSlot.replaceChildren();
     this.text("milestones-unlocked", unlocked);
     this.text("milestones-total", "/" + total);
     this.text("milestones-percent", percent + "%");
@@ -2012,100 +2010,7 @@ const ZoTracerActivityLog = {
         tierSummary.append(pill);
       }
     }
-    const featured = milestones.find((m) => m.featured) || null;
-    if (featured && featuredSlot) {
-      const wrapper = this.node(
-        "div",
-        "milestone-featured-card" + (featured.unlocked ? "" : " locked"),
-      );
-      wrapper.dataset.tier = String(featured.tier);
-      wrapper.dataset.milestoneId = featured.id;
-      const card = this.node(
-        "button",
-        "milestone milestone-featured" + (featured.unlocked ? "" : " locked"),
-      );
-      card.type = "button";
-      card.dataset.tier = String(featured.tier);
-      card.dataset.milestoneId = featured.id;
-      const unitLabel = msg("milestone-" + featured.id + "-unit");
-      const titleRow = this.node("div", "milestone-featured-head");
-      titleRow.append(
-        this.node(
-          "span",
-          "milestone-featured-kicker",
-          msg("milestone-" + featured.id + "-kicker"),
-        ),
-        this.node(
-          "span",
-          "milestone-state milestone-featured-pill",
-          featured.unlocked
-            ? msg(
-                "milestone-tier-" + featured.tierName.toLowerCase(),
-              ).toUpperCase()
-            : msg("milestone-tier-locked").toUpperCase(),
-        ),
-      );
-      const progressWrap = this.node("div", "milestone-featured-progress");
-      const track = this.node("span", "progress-track");
-      const bar = this.node("span");
-      bar.style.width =
-        Math.round((featured.tier >= 4 ? 1 : featured.progress) * 100) + "%";
-      track.append(bar);
-      const nextHint = this.node(
-        "span",
-        "milestone-featured-next",
-        featured.nextTier
-          ? msg("milestone-more-to", {
-              count: this.number(featured.remaining),
-              tier: msg("milestone-tier-" + featured.nextTier.toLowerCase()),
-            })
-          : msg("milestone-highest-tier"),
-      );
-      progressWrap.append(track, nextHint);
-      const statsRow = this.node("div", "milestone-featured-stats");
-      statsRow.append(
-        this.node(
-          "p",
-          "milestone-metric",
-          featured.unlocked
-            ? `${this.number(featured.metric)} ${unitLabel}`
-            : `${this.number(featured.metric)} / ${this.number(featured.target)} ${unitLabel}`,
-        ),
-        progressWrap,
-      );
-      const body = this.node("div", "milestone-featured-body");
-      body.append(
-        titleRow,
-        this.node(
-          "h3",
-          "milestone-title milestone-featured-title",
-          msg("milestone-" + featured.id + "-title"),
-        ),
-        this.node(
-          "p",
-          "milestone-featured-desc",
-          msg("milestone-" + featured.id + "-description"),
-        ),
-        statsRow,
-      );
-      card.append(this.createMedallion(featured), body);
-      const shareBtn = this.node(
-        "button",
-        "milestone-featured-share",
-        msg("milestone-share-short"),
-      );
-      shareBtn.type = "button";
-      shareBtn.dataset.shareMilestone = featured.id;
-      shareBtn.disabled = !featured.unlocked;
-      if (!featured.unlocked) shareBtn.title = msg("milestone-share-locked");
-      wrapper.append(card, shareBtn);
-      featuredSlot.append(wrapper);
-    }
-    const gridItems =
-      featured && featuredSlot
-        ? ordered.filter((m) => m.id !== featured.id)
-        : ordered;
-    gridItems.forEach((m, index) => {
+    ordered.forEach((m, index) => {
       const card = this.node(
         "button",
         "milestone" + (m.unlocked ? "" : " locked"),

@@ -693,7 +693,7 @@
       make(
         "p",
         "subtle badge-detail-footnote",
-        m.id === "publications"
+        ["publications", "formats", "coauthors"].includes(m.id)
           ? tr("milestone-publications-note")
           : tr("milestone-detail-note"),
       ),
@@ -1030,10 +1030,9 @@
   ui.renderMilestones = function () {
     milestones.call(this);
     const byId = new Map(this.getMilestones().map((m) => [m.id, m]));
-    const bindCard = (card, fallbackIndex) => {
+    [...this.byId("milestone-grid").children].forEach((card, index) => {
       const m =
-        byId.get(card.dataset.milestoneId) ||
-        (fallbackIndex != null ? this.getMilestones()[fallbackIndex] : null);
+        byId.get(card.dataset.milestoneId) || this.getMilestones()[index];
       if (!m) return;
       card.setAttribute(
         "aria-label",
@@ -1046,26 +1045,7 @@
         }),
       );
       card.addEventListener("click", () => milestoneDetail(m));
-    };
-    const featuredSlot = this.byId("milestone-featured");
-    if (featuredSlot) {
-      featuredSlot
-        .querySelectorAll(".milestone-featured")
-        .forEach((card) => bindCard(card, null));
-      featuredSlot
-        .querySelectorAll("[data-share-milestone]")
-        .forEach((shareBtn) => {
-          const m = byId.get(shareBtn.dataset.shareMilestone);
-          if (!m) return;
-          shareBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (m.unlocked) ui.openBadgeShareDialog?.(m);
-          });
-        });
-    }
-    [...this.byId("milestone-grid").children].forEach((card, index) =>
-      bindCard(card, index),
-    );
+    });
   };
   const render = ui.render;
   ui.render = function () {

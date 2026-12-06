@@ -336,11 +336,18 @@
     "milestone-practice-description":
       "Calendar weeks with at least three active days. Weeks need not be consecutive.",
     "milestone-practice-unit": "active weeks",
-    "milestone-publications-kicker": "Research output",
     "milestone-publications-title": "In Print",
     "milestone-publications-description":
       "Works listed in your Zotero My Publications.",
     "milestone-publications-unit": "publications",
+    "milestone-formats-title": "Across Forms",
+    "milestone-formats-description":
+      "Distinct work types listed in your Zotero My Publications.",
+    "milestone-formats-unit": "work types",
+    "milestone-coauthors-title": "Co-Authors",
+    "milestone-coauthors-description":
+      "Distinct collaborators across your Zotero My Publications.",
+    "milestone-coauthors-unit": "coauthors",
     "milestone-publications-note":
       "Calculated from items currently in Zotero My Publications; additions and removals update on refresh.",
     "milestone-rotate": "Rotate badge. Use left and right arrow keys.",
@@ -356,7 +363,6 @@
     "milestone-detail-note":
       "Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.",
     "milestone-share-badge": "Share this badge",
-    "milestone-share-short": "Share",
     "milestone-share-locked": "Unlock to share",
     "milestone-card-aria":
       "{ $title }. { $tier }. { $metric } { $unit }. { $next }. View details",
@@ -551,6 +557,12 @@
     "share-badge-reached-on": "Reached { $date }",
     "share-badge-text":
       'Unlocked { $tier } "{ $title }" ({ $metric } { $unit }) in ZoTracer!',
+    "share-badges-label": "Featured badges",
+    "share-badges-auto": "Auto top 6",
+    "share-badges-count": "{ $count }/6 selected",
+    "share-badges-reset": "Reset",
+    "share-badges-hint":
+      "Pick up to 6; remaining slots fill with your highest tiers.",
   };
   const ZH = {
     "window-title": "ZoTracer · 研究面板",
@@ -861,11 +873,18 @@
     "milestone-practice-description":
       "至少有三个活跃日的自然周。周与周无需连续。",
     "milestone-practice-unit": "活跃周数",
-    "milestone-publications-kicker": "研究成果",
     "milestone-publications-title": "成果印记",
     "milestone-publications-description":
       "记录在 Zotero「我的出版物」中的学术成果。",
     "milestone-publications-unit": "项成果",
+    "milestone-formats-title": "多元著述",
+    "milestone-formats-description":
+      "Zotero「我的出版物」涵盖的不同成果类型数。",
+    "milestone-formats-unit": "种类型",
+    "milestone-coauthors-title": "学术同行",
+    "milestone-coauthors-description":
+      "Zotero「我的出版物」中合作发表的不同合作者数。",
+    "milestone-coauthors-unit": "位合作者",
     "milestone-publications-note":
       "基于 Zotero「我的出版物」当前条目统计，增删条目将在刷新面板后同步更新。",
     "milestone-rotate": "旋转徽章。可使用左右方向键。",
@@ -881,7 +900,6 @@
     "milestone-detail-note":
       "基于本机记录的正向活动计算；更早的历史可能不可用。删除条目不会抹去已记录的活动。",
     "milestone-share-badge": "分享这枚徽章",
-    "milestone-share-short": "分享徽章",
     "milestone-share-locked": "解锁后可分享",
     "milestone-card-aria":
       "{ $title }。{ $tier }。{ $metric } { $unit }。{ $next }。查看详情",
@@ -1069,6 +1087,11 @@
     "share-badge-reached-on": "达成于 { $date }",
     "share-badge-text":
       "我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！",
+    "share-badges-label": "展示徽章",
+    "share-badges-auto": "自动按等级",
+    "share-badges-count": "已选 { $count }/6",
+    "share-badges-reset": "重置",
+    "share-badges-hint": "最多选 6 枚，不足 6 枚自动按最高等级递补。",
   };
   const TABLES = { "en-US": FALLBACK, "zh-CN": ZH };
   const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");

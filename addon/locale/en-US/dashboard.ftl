@@ -321,10 +321,15 @@ milestone-ink-unit = note days
 milestone-practice-title = Steady Practice
 milestone-practice-description = Calendar weeks with at least three active days. Weeks need not be consecutive.
 milestone-practice-unit = active weeks
-milestone-publications-kicker = Research output
 milestone-publications-title = In Print
 milestone-publications-description = Works listed in your Zotero My Publications.
 milestone-publications-unit = publications
+milestone-formats-title = Across Forms
+milestone-formats-description = Distinct work types listed in your Zotero My Publications.
+milestone-formats-unit = work types
+milestone-coauthors-title = Co-Authors
+milestone-coauthors-description = Distinct collaborators across your Zotero My Publications.
+milestone-coauthors-unit = coauthors
 milestone-publications-note = Calculated from items currently in Zotero My Publications; additions and removals update on refresh.
 milestone-rotate = Rotate badge. Use left and right arrow keys.
 milestone-recorded = Recorded milestone: { $date }
@@ -338,7 +343,6 @@ milestone-more-to = { $count } more to { $tier }
 milestone-not-reached = Not reached
 milestone-detail-note = Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.
 milestone-share-badge = Share this badge
-milestone-share-short = Share
 milestone-share-locked = Unlock to share
 milestone-card-aria = { $title }. { $tier }. { $metric } { $unit }. { $next }. View details
 
@@ -490,6 +494,11 @@ share-badge-modal-subtitle = Create a shareable milestone card generated locally
 share-badge-kicker = Personal milestone
 share-badge-reached-on = Reached { $date }
 share-badge-text = Unlocked { $tier } "{ $title }" ({ $metric } { $unit }) in ZoTracer!
+share-badges-label = Featured badges
+share-badges-auto = Auto top 6
+share-badges-count = { $count }/6 selected
+share-badges-reset = Reset
+share-badges-hint = Pick up to 6; remaining slots fill with your highest tiers.
 
 
 activity-group-details = Show { $count } operations

@@ -42,9 +42,9 @@ test("period shifts cross years without month overflow and clamp the current int
   );
   assert.equal(day(model.periodRange("rolling-week", now).start), "2026-11-29");
 });
-test("seven badges have four increasing levels and no single reading operation unlocks them", () => {
+test("nine badges have four increasing levels and no single reading operation unlocks them", () => {
   const badges = model.milestones([event("2026-12-01")]);
-  assert.equal(badges.length, 7);
+  assert.equal(badges.length, 9);
   assert.ok(badges.every((b) => b.tier === 0 && b.levels.length === 4));
   assert.deepEqual(
     badges.map((b) => b.id),
@@ -56,48 +56,84 @@ test("seven badges have four increasing levels and no single reading operation u
       "ink",
       "practice",
       "publications",
+      "formats",
+      "coauthors",
     ],
   );
-  assert.equal(badges.find((b) => b.id === "publications").featured, true);
+  assert.ok(badges.every((b) => !b.featured));
 });
 
-test("publications milestone tracks My Publications thresholds and updates immediately on additions and removals", () => {
-  const makePub = (id, timestamp) => ({
+test("publications, formats, and coauthors track output counts, types, and deduplicated collaborators", () => {
+  const makePub = (
+    id,
+    timestamp,
+    itemType = "journalArticle",
+    creators = [],
+  ) => ({
     id,
     key: `P${id}`,
     title: `Work ${id}`,
+    itemType,
+    creators,
     timestamp,
   });
+  const self = { firstName: "明", lastName: "王" };
+  const coA = { firstName: "Alice", lastName: "Chen" };
+  const coB = { firstName: "小伟", lastName: "李" };
+  const coBVariant = { name: "李小伟" };
 
-  const three = model
+  const pubs = [
+    makePub(2, "2024-06-01 00:00:00", "conferencePaper", [self, coA]),
+    makePub(1, "2023-02-10 00:00:00", "journalArticle", [self]),
+    makePub(3, "2025-01-20 00:00:00", "bookSection", [coB, self, coA]),
+    makePub(4, "2025-06-15 00:00:00", "bookSection", [self, coBVariant]),
+    makePub(2, "2024-06-01 00:00:00", "conferencePaper", [self, coA]),
+  ];
+
+  const byId = new Map(
+    model.milestones([], { publications: pubs }).map((b) => [b.id, b]),
+  );
+
+  const pubBadge = byId.get("publications");
+  assert.equal(pubBadge.metric, 4);
+  assert.equal(pubBadge.tier, 2);
+  assert.equal(pubBadge.tierName, "Silver");
+  assert.equal(pubBadge.levels[0].reachedAt, "2023-02-10 00:00:00");
+  assert.equal(pubBadge.levels[1].reachedAt, "2025-01-20 00:00:00");
+  assert.equal(pubBadge.levels[2].reachedAt, null);
+
+  const formatsBadge = byId.get("formats");
+  assert.equal(formatsBadge.metric, 3);
+  assert.equal(formatsBadge.tier, 2);
+  assert.equal(formatsBadge.levels[0].reachedAt, "2024-06-01 00:00:00");
+  assert.equal(formatsBadge.levels[1].reachedAt, "2025-01-20 00:00:00");
+
+  // Solo paper adds 0 coauthors; self ("王明") is excluded across all papers; coB == coBVariant
+  const coauthorsBadge = byId.get("coauthors");
+  assert.equal(coauthorsBadge.metric, 2);
+  assert.equal(coauthorsBadge.tier, 1);
+  assert.equal(coauthorsBadge.tierName, "Bronze");
+  assert.equal(coauthorsBadge.levels[0].reachedAt, "2025-01-20 00:00:00");
+
+  // Single multi-authored publication falls back to excluding creatorKeys[0]
+  const singleCo = model
     .milestones([], {
       publications: [
-        makePub(2, "2024-06-01 00:00:00"),
-        makePub(1, "2023-02-10 00:00:00"),
-        makePub(3, "2025-01-20 00:00:00"),
-        makePub(2, "2024-06-01 00:00:00"),
+        makePub(9, "2026-01-01 00:00:00", "preprint", [self, coA, coB]),
       ],
     })
-    .find((b) => b.id === "publications");
-
-  assert.equal(three.metric, 3);
-  assert.equal(three.tier, 2);
-  assert.equal(three.tierName, "Silver");
-  assert.equal(three.target, 10);
-  assert.equal(three.remaining, 7);
-  assert.equal(three.levels[0].reachedAt, "2023-02-10 00:00:00");
-  assert.equal(three.levels[1].reachedAt, "2025-01-20 00:00:00");
-  assert.equal(three.levels[2].reachedAt, null);
+    .find((b) => b.id === "coauthors");
+  assert.equal(singleCo.metric, 2);
+  assert.equal(singleCo.tier, 1);
 
   const afterRemove = model
     .milestones([], {
       publications: [
-        makePub(1, "2023-02-10 00:00:00"),
-        { id: 4, key: "P4", timestamp: null },
+        makePub(1, "2023-02-10 00:00:00", "journalArticle", [self]),
       ],
     })
     .find((b) => b.id === "publications");
-  assert.equal(afterRemove.metric, 2);
+  assert.equal(afterRemove.metric, 1);
   assert.equal(afterRemove.tier, 1);
   assert.equal(afterRemove.tierName, "Bronze");
 });

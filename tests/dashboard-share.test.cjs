@@ -141,7 +141,8 @@ test("buildShareCardData aggregates stats, respects privacy defaults, and toggle
   assert.equal(allData.topCollection, null);
   assert.equal(allData.url, share.REPO_URL);
   assert.ok(allData.unlockedCount >= 1);
-  assert.equal(allData.milestones.length, 7);
+  assert.equal(allData.milestones.length, 9);
+  assert.equal(allData.showcaseMilestones.length, 6);
   assert.equal(allData.qr.version, 3);
 
   const currentWithCol = share.buildShareCardData({
@@ -312,4 +313,46 @@ test("buildBadgeShareData, buildBadgeShareText, and renderBadgeShareCard render 
   assert.ok(drawnTexts.includes("In Print"));
   assert.ok(drawnTexts.includes("Dr. Lin"));
   assert.ok(drawnTexts.includes(share.REPO_DISPLAY));
+});
+
+test("selectShareMilestones honors selected IDs up to 6 and fills remaining slots by highest tier", () => {
+  const sorted = [
+    { id: "return", tier: 3 },
+    { id: "publications", tier: 2 },
+    { id: "papers", tier: 2 },
+    { id: "reading", tier: 1 },
+    { id: "ink", tier: 1 },
+    { id: "rhythm", tier: 0 },
+    { id: "practice", tier: 0 },
+    { id: "formats", tier: 0 },
+    { id: "coauthors", tier: 0 },
+  ];
+
+  // Empty selection takes top 6
+  assert.deepEqual(
+    share.selectShareMilestones(sorted, []).map((m) => m.id),
+    ["return", "publications", "papers", "reading", "ink", "rhythm"],
+  );
+
+  // Partial selection places chosen badges first and fills remaining slots by tier order
+  assert.deepEqual(
+    share
+      .selectShareMilestones(sorted, ["coauthors", "ink", "unknown", "ink"])
+      .map((m) => m.id),
+    ["coauthors", "ink", "return", "publications", "papers", "reading"],
+  );
+
+  // Selection of more than 6 caps strictly at 6
+  assert.equal(
+    share.selectShareMilestones(sorted, [
+      "formats",
+      "coauthors",
+      "practice",
+      "rhythm",
+      "ink",
+      "reading",
+      "papers",
+    ]).length,
+    6,
+  );
 });
