@@ -789,6 +789,8 @@ const ZoTracerActivityLog = {
       this.updatePeriodNavigation();
     globalThis.document.querySelector(".toolbar").hidden =
       this.isStaticView(view) || this.isDiscoveryView(view);
+    const discoveryToolbar = this.byId("discovery-toolbar");
+    if (discoveryToolbar) discoveryToolbar.hidden = !this.isDiscoveryView(view);
     this.updateFilterPanel();
     this.setActivityMoreOpen(false);
     this.byId("focus-filter").hidden =
@@ -1863,25 +1865,81 @@ const ZoTracerActivityLog = {
   renderRankings() {
     const rows = this.rankingRows || this.filtered,
       kind = this.ranking,
-      ranks =
-        kind === "articles"
-          ? this.model.rankArticles(rows)
-          : this.model.rankEntities(rows, this.relations, kind),
+      articleRanks = this.model.rankArticles(rows),
+      authorRanks = this.model.rankEntities(rows, this.relations, "authors"),
+      journalRanks = this.model.rankEntities(rows, this.relations, "journals"),
+      ranksByDimension = {
+        articles: articleRanks,
+        authors: authorRanks,
+        journals: journalRanks,
+      },
+      ranks = ranksByDimension[kind] || articleRanks,
       parent = this.byId("ranking-rows");
     const summary = this.byId("ranking-summary");
     if (summary) {
-      summary.replaceChildren();
-      for (const dimension of ["articles", "authors", "journals"]) {
-        const count =
-          dimension === "articles"
-            ? this.model.rankArticles(rows).length
-            : this.model.rankEntities(rows, this.relations, dimension).length;
-        const stat = this.node("div", "ranking-summary-stat");
-        stat.append(
-          this.node("strong", "", this.number(count)),
-          this.node("span", "", msg("ranking-dimension-" + dimension)),
-        );
-        summary.appendChild(stat);
+      const top3 = ranks.slice(0, 3);
+      const articleCounts = new Map(articleRanks.map((a) => [a.id, a.count]));
+      const top3ArticleIDs = new Set();
+      for (const item of top3) {
+        if (kind === "articles") {
+          top3ArticleIDs.add(item.id);
+        } else {
+          for (const id of item.articleIDs || []) top3ArticleIDs.add(id);
+        }
+      }
+      let top3Activity = 0;
+      for (const id of top3ArticleIDs)
+        top3Activity += articleCounts.get(id) || 0;
+      const top3Share = rows.length
+        ? Math.min(1, top3Activity / rows.length)
+        : 0;
+      if (this.byId("ranking-total-count"))
+        this.text("ranking-total-count", this.number(ranks.length));
+      if (this.byId("ranking-top3-percent"))
+        this.text("ranking-top3-percent", Math.round(top3Share * 100) + "%");
+      const meter = this.byId("ranking-meter");
+      if (meter) {
+        meter.replaceChildren();
+        const rawSum = top3.reduce((sum, item) => sum + (item.count || 0), 0);
+        if (top3Share > 0 && rawSum > 0) {
+          top3.forEach((item, idx) => {
+            if (!item.count) return;
+            const segment = this.node("span", "ranking-meter-segment");
+            if (segment.dataset) segment.dataset.rank = String(idx + 1);
+            if (segment.style)
+              segment.style.width =
+                (item.count / rawSum) * top3Share * 100 + "%";
+            const label = item.untitled ? msg("article-untitled") : item.title;
+            segment.title =
+              label + ": " + Math.round((item.count / rows.length) * 100) + "%";
+            meter.appendChild(segment);
+          });
+        }
+      }
+      const countsEl = this.byId("ranking-dimension-counts");
+      if (countsEl) {
+        countsEl.replaceChildren();
+        for (const dimension of ["articles", "authors", "journals"]) {
+          const pill = this.node(
+            "span",
+            "ranking-dimension-pill" + (dimension === kind ? " active" : ""),
+          );
+          if (pill.dataset) pill.dataset.dimension = dimension;
+          pill.append(
+            this.node("span", "ranking-dimension-dot"),
+            this.node(
+              "span",
+              "ranking-dimension-label",
+              msg("ranking-dimension-" + dimension),
+            ),
+            this.node(
+              "strong",
+              "ranking-dimension-value",
+              this.number(ranksByDimension[dimension].length),
+            ),
+          );
+          countsEl.appendChild(pill);
+        }
       }
     }
     parent.replaceChildren();

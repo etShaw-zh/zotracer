@@ -40,7 +40,7 @@
     let preparePreview = null;
     const aiConfig = dependencies.aiConfig || ui.aiConfig;
     win.addEventListener?.("click", (event) => {
-      const host = ui.byId("discovery-" + ui.view);
+      const host = ui.byId("discovery-toolbar");
       const picker = host?.querySelector?.(".discovery-source-picker");
       if (picker?.open && !picker.contains(event.target)) {
         picker.open = false;
@@ -197,30 +197,70 @@
       host.append(el);
       return true;
     }
-    function sourceNote(host) {
-      if (!state.data) return;
-      const capped =
-        state.data.capReached ?? state.data.total >= state.data.limit;
-      host.append(
-        node(
-          "p",
-          "discovery-footnote",
-          tr(
-            state.source === "subscriptions"
-              ? capped
-                ? "discovery-rss-count-capped"
-                : "discovery-rss-count"
-              : capped
-                ? "discovery-data-capped"
-                : "discovery-data-source",
-            {
-              count: ui.number(state.evidence.length),
-              limit: ui.number(state.data.limit),
-              source: sourceLabel(),
-            },
-          ),
+    function selectedEvidence() {
+      const range = validRange();
+      if (!range) return [];
+      return state.evidence.filter((e) => {
+        const timestamp = +new Date(String(e.timestamp).replace(" ", "T"));
+        return (
+          timestamp >= +range.start && timestamp <= Math.min(+range.end, +now())
+        );
+      });
+    }
+    function informationBar() {
+      const bar = node("div", "discovery-info-bar");
+      const count =
+        ui.view === "insights"
+          ? selectedEvidence().length
+          : state.evidence.length;
+      const label = node(
+        "span",
+        "discovery-material-count",
+        tr(
+          state.source === "subscriptions"
+            ? "discovery-material-articles"
+            : "discovery-material-fragments",
+          { count: state.loading ? "—" : ui.number(count) },
         ),
       );
+      label.setAttribute("role", "status");
+      bar.append(label);
+      if (state.source !== "personal") {
+        const badge = node(
+          "span",
+          "discovery-material-badge",
+          tr(
+            state.source === "collaborative"
+              ? "discovery-shared-badge"
+              : "discovery-title-badge",
+          ),
+        );
+        badge.title = tr(
+          state.source === "collaborative"
+            ? "discovery-shared-material"
+            : "discovery-title-only-material",
+        );
+        bar.append(badge);
+      }
+      if (state.data?.capReached) {
+        const capped = node(
+          "span",
+          "discovery-cap-notice",
+          tr("discovery-recent-material"),
+        );
+        capped.title = tr(
+          state.source === "subscriptions"
+            ? "discovery-rss-count-capped"
+            : "discovery-data-capped",
+          {
+            count: ui.number(count),
+            limit: ui.number(state.data.limit || 2000),
+            source: sourceLabel(),
+          },
+        );
+        bar.append(capped);
+      }
+      return bar;
     }
     function renderReview(host) {
       if (status(host) || empty(host)) return;
@@ -243,24 +283,10 @@
         card.append(context(e));
         host.append(card);
       }
-      sourceNote(host);
     }
-    function renderWander(host) {
+    function renderWander(host, footer) {
       const pool = model.wanderPool(state.evidence, state.tag);
       if (status(host) || empty(host)) return;
-      const head = node("div", "discovery-toolbar");
-      head.append(
-        node(
-          "span",
-          "muted",
-          tr(
-            state.source === "subscriptions"
-              ? "discovery-wander-subscriptions"
-              : "discovery-wander-source",
-          ),
-        ),
-      );
-      host.append(head);
       let current = pool.find((e) => e.id === state.current);
       if (!current) {
         current = model.nextWander(pool, null);
@@ -291,7 +317,7 @@
       const source = openSource(current);
       if (source) card.append(source);
       stage.append(card);
-      const actions = node("div", "discovery-actions");
+      const actions = footer;
       const next = button(
         tr("discovery-next"),
         () => {
@@ -310,7 +336,6 @@
           draw();
         }),
       );
-      stage.append(actions);
       if (state.context) {
         const details = node("div", "discovery-wander-context");
         state.evidence
@@ -319,57 +344,23 @@
           .forEach((e) => details.append(fragment(e)));
         stage.append(details);
       }
-      if (pool.length === 1)
-        stage.append(node("p", "muted", tr("discovery-single-record")));
       host.append(stage);
-      sourceNote(host);
     }
     function renderInsights(host) {
       if (status(host) || empty(host)) return;
-      const panel = node("section", "discovery-card discovery-config");
-      panel.append(
-        node("h3", "", tr("discovery-model-title")),
-        node("p", "muted", tr("discovery-model-description")),
-      );
+      const panel = node("section", "discovery-insights-compose");
       const setup = aiConfig?.get() || { endpoint: "", model: "", apiKey: "" };
-      const selectEvidence = () => {
-        let range;
-        try {
-          range = periods.periodRange(
-            config.period,
-            now(),
-            config.from,
-            config.to,
-            config.anchor,
-          );
-        } catch {
-          return [];
-        }
-        return state.evidence.filter((e) => {
-          const timestamp = +new Date(String(e.timestamp).replace(" ", "T"));
-          return (
-            timestamp >= +range.start &&
-            timestamp <= Math.min(+range.end, +now())
-          );
-        });
-      };
-      const periodInfo = node("p", "discovery-period-info muted");
-      periodInfo.setAttribute("role", "status");
-      function updatePeriodInfo() {
-        const timestamps = state.evidence
-          .map((e) => +new Date(String(e.timestamp).replace(" ", "T")))
-          .filter(Number.isFinite);
-        const latest = timestamps.length
-          ? date(new Date(Math.max(...timestamps)).toISOString())
-          : tr("discovery-date-unknown");
-        periodInfo.textContent = tr("discovery-period-count", {
-          count: ui.number(selectEvidence().length),
-          total: ui.number(state.evidence.length),
-          date: latest,
-        });
-      }
-      updatePeriodInfo();
-      panel.append(periodInfo);
+      const placeholder = node("div", "discovery-insights-placeholder");
+      placeholder.append(
+        node("h3", "", tr("discovery-start-title")),
+        node("p", "muted", tr("discovery-start-description")),
+      );
+      placeholder.hidden =
+        !!state.payload ||
+        !!state.result.length ||
+        state.busy ||
+        !!state.aiError;
+      panel.append(placeholder);
       const controls = node("div", "discovery-actions");
       const previewArea = node("div", "discovery-payload");
       const resultArea = node("div", "discovery-results");
@@ -412,11 +403,13 @@
         try {
           state.destination = insights.validateEndpoint(setup.endpoint);
           if (!setup.model.trim()) throw Error("model");
-          const selected = selectEvidence().map((e) => ({
+          const selected = selectedEvidence().map((e) => ({
             ...e,
             date: e.timestamp,
           }));
           if (!selected.length) {
+            placeholder.hidden = true;
+            message.hidden = false;
             message.textContent = tr("discovery-no-period-evidence");
             return;
           }
@@ -425,11 +418,14 @@
             language: root.ZoTracerL10n?.locale?.() || "en-US",
           });
           message.textContent = "";
+          placeholder.hidden = true;
           paintPreview();
           send.disabled = false;
           controls.hidden = false;
         } catch {
           state.payload = null;
+          placeholder.hidden = true;
+          message.hidden = false;
           message.textContent = tr(
             stage === "config"
               ? "discovery-preview-config-failed"
@@ -461,6 +457,7 @@
             });
             if (state.disposed || operation !== state.operation) return;
             state.result = result;
+            state.payload = null;
           } catch {
             if (!state.disposed && operation === state.operation)
               state.aiError = tr("discovery-generation-failed");
@@ -477,7 +474,9 @@
       send.disabled = !state.payload || state.busy;
       controls.hidden = !state.payload;
       controls.append(send);
-      panel.append(controls, message, previewArea);
+      message.hidden = !state.aiError;
+      panel.hidden = !!state.result.length && !state.payload && !state.aiError;
+      panel.append(message, previewArea, controls);
       host.append(panel, resultArea);
       paintPreview();
       for (const result of state.result) {
@@ -508,7 +507,6 @@
         card.append(details);
         resultArea.append(card);
       }
-      sourceNote(host);
     }
     function validRange() {
       try {
@@ -739,7 +737,10 @@
       if (!host) return;
       host.replaceChildren();
       preparePreview = null;
-      const toolbar = node("div", "discovery-top-toolbar");
+      const toolbar = ui.byId("discovery-toolbar");
+      if (!toolbar) return;
+      toolbar.replaceChildren();
+      toolbar.hidden = false;
       if (ui.view === "insights") toolbar.append(timeControls());
       const sources = node("div", "discovery-toolbar-right");
       if (state.source !== "personal") sources.append(sourcePicker());
@@ -813,25 +814,28 @@
         sources.append(action);
       }
       toolbar.append(sources);
-      host.append(toolbar);
-      if (state.source !== "personal")
-        host.append(
-          node(
-            "p",
-            "discovery-provenance-note",
-            tr(
-              state.source === "collaborative"
-                ? "discovery-shared-material"
-                : "discovery-title-only-material",
-            ),
-          ),
-        );
+      const shell = node("section", "discovery-content-shell");
+      shell.append(informationBar());
+      const body = node("div", "discovery-scroll");
+      body.id = "discovery-scroll-" + ui.view;
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", tr("view-" + ui.view + "-title"));
+      body.setAttribute("tabindex", "0");
+      const footer = node("div", "discovery-content-actions");
+      footer.hidden =
+        ui.view !== "wander" ||
+        state.loading ||
+        state.error ||
+        !state.evidence.length;
       if (state.data?.issues?.length)
-        host.append(node("p", "discovery-status", state.data.issues.join(" ")));
-      if (ui.view === "rediscover") renderReview(host);
-      else if (ui.view === "wander") renderWander(host);
-      else renderInsights(host);
+        body.append(node("p", "discovery-status", state.data.issues.join(" ")));
+      if (ui.view === "rediscover") renderReview(body);
+      else if (ui.view === "wander") renderWander(body, footer);
+      else renderInsights(body);
+      shell.append(body, footer);
+      host.append(shell);
     }
+
     ui.invalidateDiscovery = function () {
       state.revision++;
       state.promise = null;

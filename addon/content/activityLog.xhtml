@@ -61,16 +61,6 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           >
           <html:button
             class="nav-button"
-            data-view="rankings"
-            aria-label="Top Focus"
-            title="Top Focus"
-            ><html:span data-icon="trophy"></html:span
-            ><html:span class="nav-label" data-l10n-id="nav-rankings"
-              >Top Focus</html:span
-            ></html:button
-          >
-          <html:button
-            class="nav-button"
             data-view="activity"
             aria-label="Activity"
             title="Activity"
@@ -79,6 +69,16 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               >Activity</html:span
             ><html:span id="nav-activity-count" class="nav-count"
               >—</html:span
+            ></html:button
+          >
+          <html:button
+            class="nav-button"
+            data-view="rankings"
+            aria-label="Top Focus"
+            title="Top Focus"
+            ><html:span data-icon="trophy"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-rankings"
+              >Top Focus</html:span
             ></html:button
           >
           <html:button
@@ -200,10 +200,28 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ></html:div
         ><html:div
           id="ranking-summary"
-          class="ranking-summary"
+          class="ranking-total"
           hidden="hidden"
           aria-live="polite"
-        ></html:div
+          ><html:div class="ranking-headline"
+            ><html:div class="ranking-ratio"
+              ><html:strong id="ranking-total-count">0</html:strong></html:div
+            ><html:div class="ranking-secondary"
+              ><html:span data-l10n-id="ranking-top3-prefix"
+                >Top 3 share</html:span
+              >
+              <html:strong id="ranking-top3-percent">0%</html:strong></html:div
+            ></html:div
+          ><html:div
+            class="progress-track ranking-meter"
+            id="ranking-meter"
+            aria-label="Top 3 concentration"
+            data-l10n-aria-label="ranking-meter-aria"
+          ></html:div
+          ><html:div
+            id="ranking-dimension-counts"
+            class="ranking-dimension-counts"
+          ></html:div></html:div
         ><html:div id="overview-summary" class="overview-total"
           ><html:div class="overview-heading"
             ><html:span class="section-kicker" data-l10n-id="hero-kicker"
@@ -454,6 +472,11 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             aria-label="Refresh data"
             data-l10n-aria-label="toolbar-refresh"
             ><html:span data-icon="refresh"></html:span></html:button></html:div
+      ></html:div>
+      <html:div
+        id="discovery-toolbar"
+        class="discovery-top-toolbar"
+        hidden="hidden"
       ></html:div>
       <html:div class="workspace-scroll" id="workspace-scroll">
         <html:div class="focus-banner" id="focus-filter" hidden="hidden"

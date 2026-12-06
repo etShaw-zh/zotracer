@@ -1098,11 +1098,18 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
 
 test("Top Focus lives in Workspace and keeps its filters and period independent from activity", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
-  const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
+  const overviewNavPos = xhtml.indexOf('data-view="overview"');
+  const activityNavPos = xhtml.indexOf('data-view="activity"');
   const rankingsNavPos = xhtml.indexOf('data-view="rankings"');
+  const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
   const accountPos = xhtml.indexOf('data-l10n-id="nav-caption-account"');
   assert.ok(discoveryPos > 0);
-  assert.ok(rankingsNavPos < discoveryPos && discoveryPos < accountPos);
+  assert.ok(
+    overviewNavPos < activityNavPos &&
+      activityNavPos < rankingsNavPos &&
+      rankingsNavPos < discoveryPos &&
+      discoveryPos < accountPos,
+  );
 
   const nodes = new Map();
   const makeNode = (tag, cls, text) => ({
@@ -1348,4 +1355,170 @@ test("switching to milestones silently refreshes publications without redundant 
   await view.refreshPublications();
   assert.deepEqual(view.publications, freshPubs);
   assert.equal(notices.length, 0);
+});
+
+test("renderRankings populates 3-band summary with deduplicated Top 3 share and active dimension legend", () => {
+  const nodes = new Map();
+  const makeNode = (tag, cls, text) => ({
+    tag,
+    className: cls || "",
+    textContent: text ?? "",
+    title: "",
+    style: {},
+    dataset: {},
+    children: [],
+    classList: {
+      toggle(name, force) {
+        const set = new Set(
+          String(this.owner.className).split(/\s+/).filter(Boolean),
+        );
+        if (force) set.add(name);
+        else set.delete(name);
+        this.owner.className = [...set].join(" ");
+      },
+    },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+    },
+    addEventListener() {},
+    setAttribute() {},
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) {
+      const n = makeNode("div");
+      n.classList.owner = n;
+      nodes.set(id, n);
+    }
+    return nodes.get(id);
+  };
+  const nodeWithOwner = (tag, cls, text) => {
+    const n = makeNode(tag, cls, text);
+    n.classList.owner = n;
+    return n;
+  };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: () => ({}),
+      querySelectorAll: () => [],
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = nodeWithOwner;
+  view.text = (id, text) => (byId(id).textContent = String(text));
+  view.number = String;
+  view.date = () => "Dec 6";
+
+  // 4 articles with 6+2+1+1 = 10 activities; shared coauthors must cap Top 3 share at <= 100%.
+  const ts = "2026-12-05T10:00:00Z";
+  view.rankingRows = [
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: i + 1,
+      libraryId: 1,
+      articleId: 1,
+      articleTitle: "A1",
+      timestamp: ts,
+      activityType: "open_file",
+    })),
+    ...Array.from({ length: 2 }, (_, i) => ({
+      id: 10 + i,
+      libraryId: 1,
+      articleId: 2,
+      articleTitle: "A2",
+      timestamp: ts,
+      activityType: "open_file",
+    })),
+    {
+      id: 20,
+      libraryId: 1,
+      articleId: 3,
+      articleTitle: "A3",
+      timestamp: ts,
+      activityType: "open_file",
+    },
+    {
+      id: 30,
+      libraryId: 1,
+      articleId: 4,
+      articleTitle: "A4",
+      timestamp: ts,
+      activityType: "open_file",
+    },
+  ];
+  view.relations = [
+    {
+      libraryId: 1,
+      articleId: 1,
+      authors: [
+        { id: 1, name: "Auth 1" },
+        { id: 2, name: "Auth 2" },
+      ],
+      journal: { id: 1, name: "J1" },
+    },
+    {
+      libraryId: 1,
+      articleId: 2,
+      authors: [
+        { id: 1, name: "Auth 1" },
+        { id: 3, name: "Auth 3" },
+      ],
+      journal: { id: 2, name: "J2" },
+    },
+    {
+      libraryId: 1,
+      articleId: 3,
+      authors: [{ id: 4, name: "Auth 4" }],
+      journal: { id: 3, name: "J3" },
+    },
+    {
+      libraryId: 1,
+      articleId: 4,
+      authors: [{ id: 5, name: "Auth 5" }],
+      journal: { id: 4, name: "J4" },
+    },
+  ];
+
+  // Articles ranking: 4 total, Top 3 = 6+2+1 = 9 / 10 = 90%.
+  view.ranking = "articles";
+  view.renderRankings();
+  assert.equal(byId("ranking-total-count").textContent, "4");
+  assert.equal(byId("ranking-top3-percent").textContent, "90%");
+  const articleSegments = byId("ranking-meter").children;
+  assert.equal(articleSegments.length, 3);
+  assert.deepEqual(
+    articleSegments.map((s) => s.style.width),
+    ["60%", "20%", "10%"],
+  );
+  const articleLegend = byId("ranking-dimension-counts").children;
+  assert.equal(articleLegend.length, 3);
+  assert.ok(articleLegend[0].className.includes("active"));
+  assert.equal(articleLegend[1].className.includes("active"), false);
+  assert.equal(articleLegend[0].children[2].textContent, "4");
+  assert.equal(articleLegend[1].children[2].textContent, "5");
+  assert.equal(articleLegend[2].children[2].textContent, "4");
+
+  // Authors ranking: Auth 1(8), Auth 2(6), Auth 3(2) cover articles {1,2} = 8 / 10 = 80% (not 160%).
+  view.ranking = "authors";
+  view.renderRankings();
+  assert.equal(byId("ranking-total-count").textContent, "5");
+  assert.equal(byId("ranking-top3-percent").textContent, "80%");
+  const authorLegend = byId("ranking-dimension-counts").children;
+  assert.equal(authorLegend[0].className.includes("active"), false);
+  assert.ok(authorLegend[1].className.includes("active"));
 });

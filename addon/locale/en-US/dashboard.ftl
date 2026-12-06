@@ -578,7 +578,7 @@ discovery-payload-truncated = The preview is limited to 20 fragments and 16 KB; 
 discovery-exact-payload = Inspect the exact records to be sent
 discovery-preview-failed = Check the endpoint and model, and make sure the selected period contains evidence.
 discovery-generation-failed = Generation failed. Check your service, model, API key and connection. The response must include valid evidence references.
-discovery-ai-label = AI generated · Verify against sources
+discovery-ai-label = AI insights
 discovery-evidence-count = View evidence · { $count } fragments
 
 # Shared AI provider settings
@@ -646,9 +646,9 @@ discovery-shared-material = Group-library notes and annotations are shared mater
 discovery-title-only-material = Based on titles recorded in subscription history. No abstract or full text is inferred; insights can suggest topics, not paper findings.
 discovery-subscription-title = Recorded subscription title
 discovery-open-publication = Open publication ↗
-discovery-empty-personal = Add notes or text annotations in your personal library, then refresh. Reading clicks and RSS imports do not become thoughts.
-discovery-empty-collaborative = No eligible text notes or annotations were recorded in these group libraries. Try another group or refresh records.
-discovery-empty-subscriptions = No literature titles were recorded for this subscription selection. Check Subscriptions or choose another source.
+discovery-empty-personal = No recorded notes or text annotations in your personal library yet.
+discovery-empty-collaborative = No recorded notes or text annotations in the selected group libraries.
+discovery-empty-subscriptions = No recorded article titles in these feeds. Try another source.
 discovery-rss-count = { $count } recorded titles · Subscription history · Title-only evidence
 discovery-rss-count-capped = { $count } titles · Showing up to { $limit } recent subscription records · Title-only evidence
 discovery-wander-subscriptions = Wander through recorded literature titles
@@ -664,3 +664,13 @@ discovery-clear-sources = Clear
 ranking-dimension-articles = Articles
 ranking-dimension-authors = Authors
 ranking-dimension-journals = Journals
+ranking-top3-prefix = Top 3 share
+ranking-meter-aria = Top 3 concentration
+
+discovery-material-articles = { $count } articles
+discovery-material-fragments = { $count } fragments
+discovery-shared-badge = Shared material
+discovery-title-badge = Article titles
+discovery-recent-material = Recent records
+discovery-start-title = Find connections in your materials
+discovery-start-description = Use Generate above to preview the selected records.

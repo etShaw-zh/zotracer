@@ -17,6 +17,14 @@
     "eyebrow-subscriptions": "SUBSCRIPTIONS",
     "discovery-material-source": "Material source",
     "discovery-source-personal": "Personal study",
+    "discovery-material-articles": "{ $count } articles",
+    "discovery-material-fragments": "{ $count } fragments",
+    "discovery-shared-badge": "Shared material",
+    "discovery-title-badge": "Article titles",
+    "discovery-recent-material": "Recent records",
+    "discovery-start-title": "Find connections in your materials",
+    "discovery-start-description":
+      "Use Generate above to preview the selected records.",
     "discovery-source-short-personal": "Personal",
     "discovery-source-short-collaborative": "Group",
     "discovery-source-short-subscriptions": "Feeds",
@@ -26,6 +34,8 @@
     "ranking-dimension-articles": "Articles",
     "ranking-dimension-authors": "Authors",
     "ranking-dimension-journals": "Journals",
+    "ranking-top3-prefix": "Top 3 share",
+    "ranking-meter-aria": "Top 3 concentration",
     "discovery-source-collaborative": "Collaborative research",
     "discovery-source-subscriptions": "Subscription discoveries",
     "discovery-group-library": "Group library",
@@ -40,11 +50,11 @@
     "discovery-subscription-title": "Recorded subscription title",
     "discovery-open-publication": "Open publication ↗",
     "discovery-empty-personal":
-      "Add notes or text annotations in your personal library, then refresh. Reading clicks and RSS imports do not become thoughts.",
+      "No recorded notes or text annotations in your personal library yet.",
     "discovery-empty-collaborative":
-      "No eligible text notes or annotations were recorded in these group libraries. Try another group or refresh records.",
+      "No recorded notes or text annotations in the selected group libraries.",
     "discovery-empty-subscriptions":
-      "No literature titles were recorded for this subscription selection. Check Subscriptions or choose another source.",
+      "No recorded article titles in these feeds. Try another source.",
     "discovery-rss-count":
       "{ $count } recorded titles · Subscription history · Title-only evidence",
     "discovery-rss-count-capped":
@@ -174,7 +184,7 @@
       "Check the endpoint and model, and make sure the selected period contains evidence.",
     "discovery-generation-failed":
       "Generation failed. Check your service, model, API key and connection. The response must include valid evidence references.",
-    "discovery-ai-label": "AI generated · Verify against sources",
+    "discovery-ai-label": "AI insights",
     "discovery-evidence-count": "View evidence · { $count } fragments",
     "window-title": "ZoTracer · Research dashboard",
     "sidebar-tagline": "YOUR RESEARCH JOURNEY, AT A GLANCE",
@@ -733,6 +743,13 @@
     "eyebrow-subscriptions": "订阅",
     "discovery-material-source": "材料来源",
     "discovery-source-personal": "个人积累",
+    "discovery-material-articles": "{ $count } 篇文献",
+    "discovery-material-fragments": "{ $count } 条材料",
+    "discovery-shared-badge": "共享材料",
+    "discovery-title-badge": "文献标题",
+    "discovery-recent-material": "最近记录",
+    "discovery-start-title": "从研究材料中发现联系",
+    "discovery-start-description": "点击上方生成按钮，预览所选材料。",
     "discovery-source-short-personal": "个人",
     "discovery-source-short-collaborative": "协作",
     "discovery-source-short-subscriptions": "订阅",
@@ -742,6 +759,8 @@
     "ranking-dimension-articles": "文献",
     "ranking-dimension-authors": "作者",
     "ranking-dimension-journals": "期刊",
+    "ranking-top3-prefix": "Top 3 占比",
+    "ranking-meter-aria": "前三项集中度",
     "discovery-source-collaborative": "协作积累",
     "discovery-source-subscriptions": "订阅新知",
     "discovery-group-library": "协作文库",
@@ -755,12 +774,11 @@
       "依据订阅历史中记录的文献标题，不推断摘要或全文；洞察可提示主题线索，不代表论文研究结论。",
     "discovery-subscription-title": "订阅文献标题",
     "discovery-open-publication": "打开文献链接 ↗",
-    "discovery-empty-personal":
-      "在个人文库中留下笔记或文字批注后，点击刷新。阅读点击不会作为思考片段展示。",
+    "discovery-empty-personal": "个人文库中暂无已记录的笔记或文字批注。",
     "discovery-empty-collaborative":
-      "这些协作文库中暂无已记录的文字批注或笔记。可切换群组或刷新记录。",
+      "所选协作文库中暂无已记录的笔记或文字批注。",
     "discovery-empty-subscriptions":
-      "所选订阅源暂无已记录的文献标题，可查看文献订阅页面或切换来源。",
+      "所选订阅源暂无已记录的文献标题，试试其他来源。",
     "discovery-rss-count": "{ $count } 篇已记录文献 · 订阅历史 · 仅标题依据",
     "discovery-rss-count-capped":
       "{ $count } 篇文献 · 最多展示最近 { $limit } 条订阅记录 · 仅标题依据",
@@ -883,7 +901,7 @@
       "请检查服务地址、模型名称，以及所选时段是否有记录。",
     "discovery-generation-failed":
       "生成失败，请检查服务、模型、API Key 和网络；返回内容必须包含有效的证据引用。",
-    "discovery-ai-label": "AI 生成 · 请核对原始记录",
+    "discovery-ai-label": "AI 洞察",
     "discovery-evidence-count": "查看依据 · { $count } 条片段",
     "window-title": "ZoTracer · 研究面板",
     "sidebar-tagline": "你的研究轨迹，一目了然",

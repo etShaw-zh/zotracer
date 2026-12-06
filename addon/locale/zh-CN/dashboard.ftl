@@ -578,7 +578,7 @@ discovery-payload-truncated = 预览最多包含 20 条片段、16 KB 内容，�
 discovery-exact-payload = 查看将发送的完整记录
 discovery-preview-failed = 请检查服务地址、模型名称，以及所选时段是否有记录。
 discovery-generation-failed = 生成失败，请检查服务、模型、API Key 和网络；返回内容必须包含有效的证据引用。
-discovery-ai-label = AI 生成 · 请核对原始记录
+discovery-ai-label = AI 洞察
 discovery-evidence-count = 查看依据 · { $count } 条片段
 
 # Shared AI provider settings
@@ -646,9 +646,9 @@ discovery-shared-material = 这里展示群组文库中的共享笔记与批注�
 discovery-title-only-material = 依据订阅历史中记录的文献标题，不推断摘要或全文；洞察可提示主题线索，不代表论文研究结论。
 discovery-subscription-title = 订阅文献标题
 discovery-open-publication = 打开文献链接 ↗
-discovery-empty-personal = 在个人文库中留下笔记或文字批注后，点击刷新。阅读点击不会作为思考片段展示。
-discovery-empty-collaborative = 这些协作文库中暂无已记录的文字批注或笔记。可切换群组或刷新记录。
-discovery-empty-subscriptions = 所选订阅源暂无已记录的文献标题，可查看文献订阅页面或切换来源。
+discovery-empty-personal = 个人文库中暂无已记录的笔记或文字批注。
+discovery-empty-collaborative = 所选协作文库中暂无已记录的笔记或文字批注。
+discovery-empty-subscriptions = 所选订阅源暂无已记录的文献标题，试试其他来源。
 discovery-rss-count = { $count } 篇已记录文献 · 订阅历史 · 仅标题依据
 discovery-rss-count-capped = { $count } 篇文献 · 最多展示最近 { $limit } 条订阅记录 · 仅标题依据
 discovery-wander-subscriptions = 在已记录的订阅文献中漫步
@@ -664,3 +664,13 @@ discovery-clear-sources = 清空
 ranking-dimension-articles = 文献
 ranking-dimension-authors = 作者
 ranking-dimension-journals = 期刊
+ranking-top3-prefix = Top 3 占比
+ranking-meter-aria = 前三项集中度
+
+discovery-material-articles = { $count } 篇文献
+discovery-material-fragments = { $count } 条材料
+discovery-shared-badge = 共享材料
+discovery-title-badge = 文献标题
+discovery-recent-material = 最近记录
+discovery-start-title = 从研究材料中发现联系
+discovery-start-description = 点击上方生成按钮，预览所选材料。

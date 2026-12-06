@@ -42,6 +42,7 @@ function setup(fetch) {
       new Element("div"),
     ]),
   );
+  hosts.set("discovery-toolbar", new Element("div"));
   const unload = {};
   const requests = [];
   let generated = 0;
@@ -269,7 +270,7 @@ test("changing discovery sources invalidates AI preview and renders RSS as title
   find(f, "discovery-source-subscriptions").listeners.click();
   await flush();
   assert.equal(find(f, "discovery-generate").disabled, true);
-  assert.ok(all(f).some((n) => n.className === "discovery-provenance-note"));
+  assert.ok(all(f).some((n) => n.className === "discovery-material-badge"));
   await find(f, "discovery-toolbar-action").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
   f.ui.view = "rediscover";
@@ -369,4 +370,35 @@ test("source multi-select preserves choices across pages, empty means no evidenc
   await flush();
   assert.deepEqual(calls.at(-1).groupIds, []);
   assert.ok(all(f).some((n) => n.className === "discovery-empty"));
+});
+
+test("Discovery uses the fixed workspace toolbar and a separate scrolling content shell", async () => {
+  const f = setup();
+  await f.ui.renderDiscovery();
+  const toolbar = f.hosts.get("discovery-toolbar");
+  assert.ok(toolbar);
+  assert.ok(toolbar.all().some((n) => n.id === "discovery-toolbar-action"));
+  const page = f.hosts.get("discovery-rediscover");
+  assert.ok(page.all().some((n) => n.className === "discovery-scroll"));
+  assert.ok(!page.all().some((n) => n.className === "discovery-top-toolbar"));
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  const wander = f.hosts.get("discovery-wander");
+  const footer = wander
+    .all()
+    .find((n) => n.className === "discovery-content-actions");
+  assert.ok(
+    footer.children.some(
+      (n) => n.textContent === globalThis.ZoTracerL10n.t("discovery-next"),
+    ),
+  );
+  assert.ok(
+    !wander
+      .all()
+      .some(
+        (n) =>
+          n.textContent ===
+          globalThis.ZoTracerL10n.t("discovery-wander-source"),
+      ),
+  );
 });
