@@ -42,7 +42,11 @@
     win.addEventListener?.("click", (event) => {
       const host = ui.byId("discovery-toolbar");
       const picker = host?.querySelector?.(".discovery-source-picker");
-      if (picker?.open && !picker.contains(event.target)) {
+      if (
+        picker?.open &&
+        !picker.contains(event.target) &&
+        !event.target.closest?.(".discovery-source-picker")
+      ) {
         picker.open = false;
         state.pickerOpen = false;
       }
@@ -418,6 +422,7 @@
             language: root.ZoTracerL10n?.locale?.() || "en-US",
           });
           message.textContent = "";
+          message.hidden = true;
           placeholder.hidden = true;
           paintPreview();
           send.disabled = false;
@@ -566,10 +571,6 @@
           custom.append(label);
         }
         wrap.append(custom);
-        if (!validRange())
-          wrap.append(
-            node("span", "discovery-range-error", tr("error-invalid-range")),
-          );
       } else if (config.period !== "all") {
         const navigation = node("div", "period-navigation");
         const range = validRange();
@@ -827,6 +828,10 @@
         state.loading ||
         state.error ||
         !state.evidence.length;
+      if (ui.view === "insights" && config.period === "custom" && !validRange())
+        body.append(
+          node("p", "discovery-range-error", tr("error-invalid-range")),
+        );
       if (state.data?.issues?.length)
         body.append(node("p", "discovery-status", state.data.issues.join(" ")));
       if (ui.view === "rediscover") renderReview(body);

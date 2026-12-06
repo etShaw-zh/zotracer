@@ -6558,3 +6558,89 @@ select {
     padding: 40px 8px;
   }
 }
+#discovery-toolbar .period-navigation,
+#discovery-toolbar .custom-dates {
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  gap: 6px;
+}
+#discovery-toolbar .period-arrow {
+  width: 25px;
+  height: 26px;
+  font-size: 19px;
+  border-radius: 6px;
+  flex: none;
+}
+#discovery-toolbar .period-navigation > span {
+  min-width: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+#discovery-toolbar .period-navigation > .text-button {
+  margin: 0;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  font-size: 17px;
+  flex: none;
+}
+#discovery-toolbar .custom-dates input {
+  height: 30px;
+  min-width: 0;
+  max-width: 150px;
+}
+/* Keep the operation row stable when date navigation is wider than its slot. */
+#discovery-toolbar {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+#discovery-toolbar .discovery-time-controls {
+  display: contents;
+}
+#discovery-toolbar .period-control {
+  grid-column: 1;
+}
+#discovery-toolbar .period-navigation,
+#discovery-toolbar .custom-dates {
+  grid-column: 2;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+#discovery-toolbar .discovery-toolbar-right {
+  grid-column: 3;
+}
+@media (max-width: 1220px) {
+  #discovery-toolbar .discovery-source-picker {
+    max-width: 156px;
+  }
+  #discovery-toolbar .discovery-source-picker summary {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+}
+@media (max-width: 1050px) {
+  #discovery-toolbar {
+    display: flex;
+    min-height: 88px;
+    align-content: flex-end;
+  }
+  #discovery-toolbar .discovery-time-controls {
+    display: flex;
+    flex-wrap: nowrap;
+    flex-basis: 100%;
+    gap: 12px;
+  }
+  #discovery-toolbar .period-control {
+    flex-shrink: 0;
+  }
+  #discovery-toolbar .period-navigation,
+  #discovery-toolbar .custom-dates {
+    flex: 1 1 auto;
+  }
+}
