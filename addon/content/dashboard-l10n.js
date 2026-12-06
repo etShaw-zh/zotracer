@@ -928,7 +928,7 @@
     "nav-overview": "活动概览",
     "nav-activity": "活动明细",
     "nav-rankings": "高频关注",
-    "nav-milestones": "个人里程碑",
+    "nav-milestones": "里程碑",
     "nav-subscriptions": "文献订阅",
     "nav-open-zotero": "打开 Zotero",
     "nav-settings": "偏好设置",
@@ -946,7 +946,7 @@
     "view-activity-subtitle": "回顾一路走来的文献、批注与思考。",
     "view-rankings-title": "高频关注",
     "view-rankings-subtitle": "你反复回到的文献、作者与期刊。",
-    "view-milestones-title": "个人里程碑",
+    "view-milestones-title": "里程碑",
     "view-milestones-subtitle": "始于微小，渐成日常。",
     "view-subscriptions-title": "文献订阅",
     "view-subscriptions-subtitle": "追踪新成果，探索当前问题之外的想法。",
@@ -1449,7 +1449,7 @@
     "share-text-cta": "开源 Zotero 插件 ZoTracer 下载地址：{ $url }",
     "share-badge-modal-title": "分享里程碑徽章",
     "share-badge-modal-subtitle": "本地生成单枚徽章成就海报，适合保存或分享。",
-    "share-badge-kicker": "个人里程碑",
+    "share-badge-kicker": "里程碑",
     "share-badge-reached-on": "达成于 { $date }",
     "share-badge-text":
       "我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！",
@@ -1592,7 +1592,7 @@
     try {
       const ready = doc.l10n && doc.l10n.ready;
       if (ready && typeof ready.then === "function")
-        ready.then(paint, () => {});
+        ready.then(paint, () => { });
     } catch {
       /* nothing to wait for */
     }
