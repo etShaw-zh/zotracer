@@ -102,6 +102,9 @@
       data: { status: "idle", mode: "", message: "", error: "" },
       stats: { status: "idle", value: null, error: "" },
     };
+    const folds = {};
+    const scrollPositions = new Map();
+    const controlLabels = new WeakMap();
     const node = (tag, cls, text) => ui.node(tag, cls, text);
     const button = (text, action, cls = "") => {
       const element = node("button", cls, text);
@@ -166,35 +169,102 @@
     function redraw() {
       const active = win.document?.activeElement?.id || "";
       draw();
-      if (active) ui.byId(active)?.focus?.();
+      if (active) ui.byId(active)?.focus?.({ preventScroll: true });
     }
     function card(parent, titleId, descriptionId) {
-      const section = node("section", "settings-card");
-      section.append(node("h3", "", tr(titleId)));
-      if (descriptionId)
-        section.append(node("p", "settings-description", tr(descriptionId)));
+      const section = node("section", "settings-setting");
+      const label = node("div", "settings-setting-label");
+      const icons = {
+        "settings-appearance-title": "sun",
+        "settings-language-title": "people",
+        "settings-update-title": "refresh",
+        "settings-data-title": "download",
+        "settings-history-title": "history",
+        "settings-chartero-title": "book",
+        "settings-debug-title": "settings",
+        "settings-stats-title": "layers",
+      };
+      if (ui.icon) label.append(ui.icon(icons[titleId] || "settings"));
+      label.append(node("h3", "", tr(titleId)));
+      const body = node("div", "settings-setting-controls");
+      section.append(label, body);
+      controlLabels.set(body, label);
+      if (titleId === "settings-data-title")
+        label.append(
+          node(
+            "small",
+            "settings-setting-note",
+            tr("settings-data-merge-note"),
+          ),
+        );
+      if (
+        descriptionId &&
+        titleId !== "settings-appearance-title" &&
+        titleId !== "settings-language-title" &&
+        ![
+          "settings-history-title",
+          "settings-chartero-title",
+          "settings-data-title",
+        ].includes(titleId)
+      ) {
+        const help = disclosure(
+          "settings-more-info",
+          "settings-details settings-row-help",
+          "settings-help-" + titleId,
+        );
+        help.append(node("p", "settings-description", tr(descriptionId)));
+        body.append(help);
+      }
       parent.append(section);
-      return section;
+      return body;
+    }
+    function disclosure(labelId, cls, id) {
+      const details = node("details", cls);
+      details.id = id;
+      details.open = !!folds[id];
+      const summary = node("summary", "", tr(labelId));
+      if (ui.icon) summary.append(ui.icon("chevron"));
+      details.append(summary);
+      details.addEventListener("toggle", () => {
+        if (details.isConnected !== false) folds[id] = details.open;
+      });
+      return details;
+    }
+    function iconButton(element, labelId, iconName) {
+      element.className = "settings-icon-button";
+      element.textContent = "";
+      element.setAttribute("aria-label", tr(labelId));
+      element.title = tr(labelId);
+      if (ui.icon) element.append(ui.icon(iconName));
+      return element;
+    }
+    function sectionHeading(panel, id) {
+      panel.append(node("h3", "settings-section-heading", tr(id)));
     }
     function switchRow(parent, labelId, checked, onChange, id) {
       const label = node("label", "settings-switch");
       const input = node("input", "");
       input.type = "checkbox";
+      input.setAttribute("role", "switch");
       input.checked = !!checked;
       input.id = id;
       input.addEventListener("change", () => onChange(input.checked));
-      label.append(input, node("span", "", tr(labelId)));
+      label.append(node("span", "", tr(labelId)), input);
       parent.append(label);
       return input;
     }
     function statusLine(parent) {
       const status = node("p", "settings-status");
       status.setAttribute("role", "status");
-      parent.append(status);
+      const label = controlLabels.get(parent);
+      if (label && !parent.className.includes("settings-version-controls"))
+        label.append(status);
+      else parent.append(status);
       return status;
     }
 
     function buildPersonal(panel) {
+      sectionHeading(panel, "settings-section-interface");
       const appearance = card(
         panel,
         "settings-appearance-title",
@@ -214,6 +284,10 @@
           },
           "settings-segment",
         );
+        if (ui.icon)
+          segment.append(
+            ui.icon({ light: "sun", dark: "moon", system: "monitor" }[choice]),
+          );
         segment.dataset.themeChoice = choice;
         segment.setAttribute("aria-pressed", String(current === choice));
         group.append(segment);
@@ -247,6 +321,7 @@
         "settings-button",
       );
       reload.id = "settings-language-reload";
+      reload.hidden = !state.languagePending;
       row.append(select, reload);
       language.append(row);
       if (state.languagePending)
@@ -255,8 +330,9 @@
         );
     }
 
-    function buildApp(panel) {
-      const update = card(panel, "settings-update-title", null);
+    function buildUpdate(panel) {
+      sectionHeading(panel, "settings-section-update");
+      const update = card(panel, "settings-update-auto", null);
       switchRow(
         update,
         "settings-update-auto",
@@ -267,13 +343,8 @@
         },
         "settings-auto-update",
       );
-      update.append(
-        node(
-          "p",
-          "settings-description",
-          tr("settings-update-auto-description"),
-        ),
-      );
+      const versionRow = card(panel, "settings-current-version", null);
+      versionRow.className += " settings-version-controls";
       const actions = node("div", "settings-row");
       const check = button(
         state.update.status === "checking"
@@ -283,10 +354,12 @@
         "settings-button",
       );
       check.id = "settings-check-update";
+      iconButton(check, "settings-update-check", "refresh");
       check.disabled = state.update.status === "checking";
       actions.append(check);
-      update.append(actions);
-      const updateStatus = statusLine(update);
+      versionRow.append(actions);
+      const updateStatus = statusLine(versionRow);
+      updateStatus.textContent = "ZoTracer v" + currentVersion();
       if (state.update.status === "checking")
         updateStatus.textContent = tr("settings-update-checking");
       else if (state.update.status === "failed")
@@ -311,19 +384,14 @@
           version: state.update.version,
         });
       if (state.update.checkedAt)
-        updateStatus.append(
-          node(
-            "span",
-            "settings-note",
-            " " +
-              tr("settings-update-last", {
-                time: new Date(state.update.checkedAt).toLocaleString(
-                  L10n?.locale?.() || "en-US",
-                ),
-              }),
+        check.title = tr("settings-update-last", {
+          time: new Date(state.update.checkedAt).toLocaleString(
+            L10n?.locale?.() || "en-US",
           ),
-        );
-
+        });
+    }
+    function buildApp(panel) {
+      sectionHeading(panel, "settings-section-backup");
       const data = card(
         panel,
         "settings-data-title",
@@ -336,6 +404,7 @@
         "settings-button",
       );
       exportButton.id = "settings-data-export";
+      if (ui.icon) exportButton.append(ui.icon("download"));
       exportButton.disabled = state.data.status === "busy";
       const importButton = button(
         tr("settings-data-import"),
@@ -343,6 +412,7 @@
         "settings-button",
       );
       importButton.id = "settings-data-import";
+      if (ui.icon) importButton.append(ui.icon("upload"));
       importButton.disabled = state.data.status === "busy";
       dataRow.append(exportButton, importButton);
       data.append(dataRow);
@@ -359,6 +429,7 @@
         });
       else if (state.data.message) dataStatus.textContent = state.data.message;
 
+      sectionHeading(panel, "settings-section-recovery");
       const history = card(
         panel,
         "settings-history-title",
@@ -370,6 +441,7 @@
         "settings-button",
       );
       recheck.id = "settings-history-check";
+      iconButton(recheck, "settings-history-check", "refresh");
       recheck.disabled =
         state.history.busy || state.history.value?.status === "running";
       history.append(recheck);
@@ -403,6 +475,7 @@
           "settings-button",
         );
         recheck.id = "settings-chartero-check";
+        iconButton(recheck, "settings-chartero-check", "refresh");
         recheck.disabled =
           state.chartero.busy || state.chartero.value?.status === "running";
         chartero.append(recheck);
@@ -445,15 +518,25 @@
         },
         "settings-debug-logging",
       );
+    }
+    function buildStatistics(panel, technical = false) {
+      const stats = disclosure(
+        technical ? "settings-technical-title" : "settings-stats-title",
+        "settings-details settings-statistics",
+        technical
+          ? "settings-technical-details"
+          : "settings-statistics-details",
+      );
+      panel.append(stats);
 
-      const stats = card(panel, "settings-stats-title", null);
       const refresh = button(
         tr("settings-stats-refresh"),
         () => void loadStats(),
         "settings-button",
       );
       refresh.id = "settings-stats-refresh";
-      stats.append(refresh);
+      if (!technical) stats.append(refresh);
+      iconButton(refresh, "settings-stats-refresh", "refresh");
       const status = statusLine(stats);
       if (state.stats.status === "loading")
         status.textContent = tr("settings-stats-loading");
@@ -464,7 +547,7 @@
       const value = state.stats.value;
       if (!value) return;
       const list = node("dl", "settings-stats");
-      for (const [labelId, key] of STAT_ROWS) {
+      for (const [labelId, key] of technical ? [] : STAT_ROWS) {
         const row = node("div", "settings-stat");
         row.append(
           node("dt", "", tr(labelId)),
@@ -481,7 +564,9 @@
         ],
         ["settings-stats-path", value.path || unknown],
       ];
-      for (const [labelId, text] of extras) {
+      for (const [labelId, text] of technical
+        ? extras.filter(([id]) => id !== "settings-stats-size")
+        : extras.filter(([id]) => id === "settings-stats-size")) {
         const row = node("div", "settings-stat");
         row.append(node("dt", "", tr(labelId)), node("dd", "", text));
         list.append(row);
@@ -492,9 +577,15 @@
     function draw() {
       const host = ui.byId("settings-view");
       if (!host) return;
+      for (const panel of host.querySelectorAll?.(".settings-panel") || []) {
+        if (!panel.hidden)
+          scrollPositions.set(panel.dataset.settingsPanel, panel.scrollTop);
+      }
       host.replaceChildren();
       const layout = node("div", "settings-layout");
-      const tabs = node("div", "settings-tabs");
+      const tabs = ui.byId("settings-toolbar") || node("div", "settings-tabs");
+      tabs.replaceChildren();
+      tabs.hidden = ui.view !== "settings";
       tabs.setAttribute("role", "tablist");
       tabs.setAttribute("aria-label", tr("settings-nav-label"));
       const panels = node("div", "settings-panels");
@@ -507,9 +598,40 @@
           },
           "settings-tab",
         );
+        if (ui.icon)
+          tab.append(
+            ui.icon(
+              {
+                personal: "settings",
+                app: "layers",
+                ai: "sparkles",
+                developer: "settings",
+              }[name],
+            ),
+          );
         tab.id = "settings-tab-" + name;
         tab.dataset.settingsTab = name;
+        tab.addEventListener("keydown", (event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+            return;
+          event.preventDefault();
+          const index = TABS.indexOf(state.tab);
+          state.tab =
+            event.key === "Home"
+              ? TABS[0]
+              : event.key === "End"
+                ? TABS.at(-1)
+                : TABS[
+                    (index +
+                      (event.key === "ArrowRight" ? 1 : -1) +
+                      TABS.length) %
+                      TABS.length
+                  ];
+          redraw();
+          ui.byId("settings-tab-" + state.tab)?.focus?.();
+        });
         tab.setAttribute("role", "tab");
+        tab.setAttribute("tabindex", state.tab === name ? "0" : "-1");
         tab.setAttribute("aria-selected", String(state.tab === name));
         tab.setAttribute("aria-controls", "settings-panel-" + name);
         tabs.append(tab);
@@ -521,12 +643,32 @@
         panel.hidden = state.tab !== name;
         panels.append(panel);
       }
-      layout.append(tabs, panels);
+      if (!ui.byId("settings-toolbar")) layout.append(tabs);
+      layout.append(panels);
       host.append(layout);
       buildPersonal(panels.children[0]);
+      buildUpdate(panels.children[0]);
       buildApp(panels.children[1]);
+      const recoveryHelp = disclosure(
+        "settings-recovery-scope",
+        "settings-details",
+        "settings-recovery-help",
+      );
+      recoveryHelp.append(
+        node("p", "settings-description", tr("settings-recovery-description")),
+      );
+      panels.children[1].append(recoveryHelp);
+      buildStatistics(panels.children[1]);
       ui.renderAISettings?.(panels.children[2]);
       buildDeveloper(panels.children[3]);
+      buildStatistics(panels.children[3], true);
+      for (const panel of panels.children) {
+        if (!panel.hidden)
+          panel.scrollTop =
+            scrollPositions.get(panel.dataset.settingsPanel) || 0;
+      }
+      const version = ui.byId("settings-header-version");
+      if (version) version.textContent = "ZoTracer v" + currentVersion();
     }
 
     async function checkUpdate({ silent = false } = {}) {

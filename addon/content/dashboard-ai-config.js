@@ -242,6 +242,27 @@
       b.addEventListener("click", action);
       return b;
     };
+    const folds = new Map();
+    const disclosure = (label, id, defaultOpen = false) => {
+      const details = node("details", "settings-details");
+      details.id = id;
+      details.open = folds.has(id) ? folds.get(id) : defaultOpen;
+      const summary = node("summary", "", tr(label));
+      if (ui.icon) summary.append(ui.icon("chevron"));
+      details.append(summary);
+      details.addEventListener("toggle", () => {
+        if (details.isConnected !== false) folds.set(id, details.open);
+      });
+      return details;
+    };
+    const compactButton = (element, label, icon) => {
+      element.className = "settings-icon-button";
+      element.textContent = "";
+      element.setAttribute("aria-label", tr(label));
+      element.title = tr(label);
+      if (ui.icon) element.append(ui.icon(icon));
+      return element;
+    };
     const format = (v) => (ui.number ? ui.number(v) : String(v));
     const canFetch = (v) => {
       try {
@@ -306,8 +327,13 @@
     });
     function renderUsage(parent) {
       const card = node("section", "settings-card ai-usage-card");
-      card.append(
-        node("h3", "", tr("ai-usage-title")),
+      const usageHeading = node("div", "settings-usage-heading");
+      usageHeading.append(
+        node("h3", "settings-section-heading", tr("ai-usage-title")),
+      );
+      card.append(usageHeading);
+      const usageDetails = disclosure("ai-usage-details", "ai-usage-details");
+      usageDetails.append(
         node("p", "settings-description", tr("ai-usage-description")),
       );
       const rows = state.usage?.rows || [],
@@ -338,7 +364,8 @@
         card.append(node("p", "settings-status", tr("ai-usage-failed-load")));
       const refresh = button(tr("ai-usage-refresh"), () => void loadUsage());
       refresh.disabled = state.usageLoading;
-      card.append(refresh);
+      compactButton(refresh, "ai-usage-refresh", "refresh");
+      usageHeading.append(refresh);
       if (generation.length) {
         const wrap = node("div", "ai-usage-table");
         const table = node("table", "");
@@ -385,9 +412,9 @@
         }
         table.append(body);
         wrap.append(table);
-        card.append(wrap);
+        usageDetails.append(wrap);
       }
-      card.append(
+      usageDetails.append(
         node(
           "p",
           "settings-description",
@@ -400,17 +427,25 @@
           }),
         ),
       );
+      card.append(usageDetails);
       parent.append(card);
     }
     ui.renderAISettings = function (parent) {
+      const scrollTop = parent.scrollTop || 0;
+      const focused = win.document?.activeElement;
+      const activeID = focused && parent.contains?.(focused) ? focused.id : "";
       state.parent = parent;
       parent.replaceChildren();
       const value = store.get(),
         provider = providers.find((p) => p.id === value.provider);
       const card = node("section", "settings-card ai-settings-card");
       card.append(
-        node("h3", "", tr("ai-settings-title")),
-        node("p", "settings-description", tr("ai-settings-description")),
+        node("h3", "settings-section-heading", tr("ai-settings-title")),
+      );
+      const connection = disclosure(
+        "ai-connection-options",
+        "ai-connection-options",
+        ["custom", "local"].includes(value.provider),
       );
       const fields = node("div", "ai-settings-fields"),
         status = node("p", "settings-status");
@@ -486,7 +521,24 @@
             repaint();
           });
         label.append(input);
-        fields.append(label);
+        if (key === "apiKey") {
+          const reveal = button(
+            "",
+            () => {
+              input.type = input.type === "password" ? "text" : "password";
+              reveal.setAttribute(
+                "aria-pressed",
+                String(input.type === "text"),
+              );
+            },
+            "ai-key-visibility",
+          );
+          compactButton(reveal, "ai-key-visibility", "eye");
+          reveal.setAttribute("aria-pressed", "false");
+          label.append(reveal);
+        }
+        if (key === "endpoint") connection.append(label);
+        else fields.append(label);
       }
       const modelLabel = node("label", "", tr("ai-model"));
       modelSelect = node("select", "settings-select");
@@ -555,16 +607,18 @@
         },
         "ai-fetch-models",
       );
+      compactButton(fetchModels, "ai-models-fetch", "refresh");
       modelLabel.append(modelSelect, manual, fetchModels);
       fields.append(modelLabel);
       refreshAvailability();
-      card.append(
-        fields,
-        node("p", "settings-description", tr("ai-key-persistent")),
-        node("p", "settings-description", tr("ai-models-help")),
-      );
+      const help = disclosure("settings-more-info", "ai-settings-help");
+      for (const id of ["ai-key-persistent", "ai-models-help"])
+        help.append(node("p", "settings-description", tr(id)));
+      card.append(fields, connection, help);
       if (value.provider === "qwen")
-        card.append(node("p", "settings-description", tr("ai-qwen-region")));
+        connection.append(
+          node("p", "settings-description", tr("ai-qwen-region")),
+        );
       const actions = node("div", "settings-row");
       const save = button(
         tr("ai-save"),
@@ -582,16 +636,23 @@
         },
         "ai-save",
       );
+      if (ui.icon) save.append(ui.icon("check"));
       actions.append(save);
       if (provider.docs)
         actions.append(
           button(tr("ai-provider-docs"), () => zotero.launchURL(provider.docs)),
         );
+      actions.className += " ai-config-actions";
       card.append(actions, status);
       parent.append(card);
       renderUsage(parent);
       if (!state.usage && !state.usageLoading && !state.usageError)
         void loadUsage();
+      parent.scrollTop = scrollTop;
+      if (activeID)
+        parent
+          .querySelector?.("#" + activeID)
+          ?.focus?.({ preventScroll: true });
     };
   }
   return { providers, createStore, attach };

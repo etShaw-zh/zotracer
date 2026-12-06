@@ -101,7 +101,7 @@
     "ai-usage-refresh": "Refresh usage",
     "ai-model-list-calls":
       "Model-list requests: { $count } (counted separately, no token estimate).",
-    "settings-tab-ai": "AI settings",
+    "settings-tab-ai": "AI",
     "ai-settings-title": "AI provider and model",
     "ai-settings-description":
       "Choose a preset or a custom OpenAI-compatible Chat Completions service. Models and endpoints remain editable. Fetching models sends no research content.",
@@ -226,8 +226,7 @@
     "view-subscriptions-subtitle":
       "Follow new work and explore ideas beyond your current questions.",
     "view-settings-title": "Settings",
-    "view-settings-subtitle":
-      "Appearance, language, AI, updates and local data.",
+    "view-settings-subtitle": "Make ZoTracer fit your research habits.",
     "status-ready": "Ready when you are",
     "status-updated": "Updated { $time }",
     "status-loading": "Loading your research activity…",
@@ -578,9 +577,23 @@
     "subs-next": "Next",
     "subs-page": "Page { $page } of { $pages }",
     "settings-nav-label": "Settings categories",
-    "settings-tab-personal": "Personal",
-    "settings-tab-app": "Application",
-    "settings-tab-developer": "Developer",
+    "settings-tab-personal": "General",
+    "settings-section-interface": "Interface",
+    "settings-section-update": "Version updates",
+    "settings-current-version": "Current version",
+    "settings-section-backup": "Backup and transfer",
+    "settings-section-recovery": "History recovery",
+    "settings-more-info": "Details",
+    "settings-technical-title": "Technical information",
+    "settings-data-merge-note": "Imported records are merged",
+    "settings-recovery-scope": "Recovery scope",
+    "settings-recovery-description":
+      "Library history recovers document additions using Zotero dates. Chartero imports dated reading records. Rechecking skips records already imported.",
+    "ai-connection-options": "Connection options",
+    "ai-key-visibility": "Show or hide API key",
+    "ai-usage-details": "Usage details",
+    "settings-tab-app": "Data",
+    "settings-tab-developer": "Advanced",
     "settings-appearance-title": "Appearance",
     "settings-appearance-description": "Choose how the dashboard looks.",
     "settings-language-title": "Language",
@@ -611,7 +624,7 @@
     "settings-history-running":
       "Recovering library history: { $processed } / { $total } items checked.",
     "settings-history-complete":
-      "History checked: { $imported } additions recovered; { $skipped } items skipped.",
+      "Recovered { $imported } additions · { $skipped } skipped",
     "settings-history-pending": "Library history has not been checked yet.",
     "settings-history-failed":
       "History recovery failed: { $error }. Recheck to resume safely.",
@@ -623,7 +636,7 @@
     "settings-chartero-running":
       "Importing Chartero history: { $processed } / { $total } records checked.",
     "settings-chartero-complete":
-      "Chartero history checked: { $imported } reading records imported; { $skipped } records skipped.",
+      "Imported { $imported } reading records · { $skipped } skipped",
     "settings-chartero-pending":
       "Chartero reading history has not been checked yet.",
     "settings-chartero-failed":
@@ -637,8 +650,8 @@
 
     "settings-data-description":
       "Everything stays on this device. Export a copy, or merge data from another computer.",
-    "settings-data-export": "Export local data",
-    "settings-data-import": "Import data from another computer",
+    "settings-data-export": "Export",
+    "settings-data-import": "Import",
     "settings-data-exporting": "Exporting…",
     "settings-data-importing": "Importing…",
     "settings-data-exported": "Exported { $size } to { $path }",
@@ -822,7 +835,7 @@
     "ai-usage-refresh": "刷新用量",
     "ai-model-list-calls":
       "模型列表请求：{ $count } 次（单独统计，不估算 token）。",
-    "settings-tab-ai": "AI 设置",
+    "settings-tab-ai": "AI",
     "ai-settings-title": "AI 提供方与模型",
     "ai-settings-description":
       "选择预设提供方或自定义兼容 OpenAI Chat Completions 的服务。模型名称和接口地址均可修改，获取模型列表不会发送研究内容。",
@@ -937,7 +950,7 @@
     "view-subscriptions-title": "文献订阅",
     "view-subscriptions-subtitle": "追踪新成果，探索当前问题之外的想法。",
     "view-settings-title": "偏好设置",
-    "view-settings-subtitle": "外观、语言、AI、更新与本地数据。",
+    "view-settings-subtitle": "让 ZoTracer 更适合你的研究习惯。",
     "status-ready": "随时可用",
     "status-updated": "更新于 { $time }",
     "status-loading": "正在加载你的研究活动…",
@@ -1279,9 +1292,23 @@
     "subs-next": "下一页",
     "subs-page": "第 { $page } 页，共 { $pages } 页",
     "settings-nav-label": "设置分类",
-    "settings-tab-personal": "个人",
-    "settings-tab-app": "应用",
-    "settings-tab-developer": "开发者",
+    "settings-tab-personal": "常规",
+    "settings-section-interface": "界面",
+    "settings-section-update": "版本更新",
+    "settings-current-version": "当前版本",
+    "settings-section-backup": "备份与迁移",
+    "settings-section-recovery": "历史补录",
+    "settings-more-info": "说明",
+    "settings-technical-title": "技术信息",
+    "settings-data-merge-note": "导入时合并已有记录",
+    "settings-recovery-scope": "补录范围",
+    "settings-recovery-description":
+      "文库历史按 Zotero 添加日期补录入库记录；Chartero 导入有日期的阅读记录。重复检查会跳过已导入记录。",
+    "ai-connection-options": "连接选项",
+    "ai-key-visibility": "显示／隐藏密钥",
+    "ai-usage-details": "用量明细",
+    "settings-tab-app": "数据",
+    "settings-tab-developer": "高级",
     "settings-appearance-title": "外观",
     "settings-appearance-description": "选择面板的外观。",
     "settings-language-title": "多语言",
@@ -1311,7 +1338,7 @@
     "settings-history-running":
       "正在补录文库历史：已检查 { $processed } / { $total } 个条目。",
     "settings-history-complete":
-      "历史检查完成：补录 { $imported } 条添加活动，跳过 { $skipped } 个条目。",
+      "补录 { $imported } 条入库记录 · 跳过 { $skipped } 条",
     "settings-history-pending": "尚未检查文库历史。",
     "settings-history-failed":
       "历史补录失败：{ $error }。可重新检查以安全继续。",
@@ -1323,7 +1350,7 @@
     "settings-chartero-running":
       "正在导入 Chartero 历史：已检查 { $processed } / { $total } 条记录。",
     "settings-chartero-complete":
-      "Chartero 历史检查完成：导入 { $imported } 条阅读记录，跳过 { $skipped } 条记录。",
+      "导入 { $imported } 条阅读记录 · 跳过 { $skipped } 条",
     "settings-chartero-pending": "尚未检查 Chartero 阅读历史。",
     "settings-chartero-failed":
       "Chartero 导入失败：{ $error }。可重新检查以安全继续。",
@@ -1336,8 +1363,8 @@
 
     "settings-data-description":
       "所有数据都保存在本机。可以导出一份副本，或合并其它电脑的数据。",
-    "settings-data-export": "导出本地数据",
-    "settings-data-import": "导入其它电脑数据",
+    "settings-data-export": "导出",
+    "settings-data-import": "导入",
     "settings-data-exporting": "导出中…",
     "settings-data-importing": "导入中…",
     "settings-data-exported": "已导出 { $size } 到 { $path }",

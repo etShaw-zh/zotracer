@@ -515,3 +515,32 @@ test("Chartero reading labels preserve shared attribution and reading detail", (
   assert.match(label, /120 s/);
   assert.match(label, /3 pages/);
 });
+
+test("settings group updates with appearance and keep database statistics under Data", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const personal = f.find("settings-panel-personal").all();
+  const data = f.find("settings-panel-app").all();
+  const advanced = f.find("settings-panel-developer").all();
+  assert.ok(personal.some((n) => n.id === "settings-check-update"));
+  assert.ok(!data.some((n) => n.id === "settings-check-update"));
+  assert.ok(data.some((n) => n.id === "settings-stats-refresh"));
+  assert.ok(!advanced.some((n) => n.id === "settings-stats-refresh"));
+  assert.equal(f.find("settings-language-reload").hidden, true);
+  assert.equal(f.find("settings-auto-update").attributes.role, "switch");
+  assert.ok(data.some((n) => n.tag === "details"));
+});
+
+test("settings preserve the active panel scroll position during asynchronous refresh", async () => {
+  const f = frontend();
+  f.host.querySelectorAll = () =>
+    f.host.all().filter((n) => n.className === "settings-panel");
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-tab-app").listeners.click();
+  f.find("settings-panel-app").scrollTop = 250;
+  f.ui.renderSettings();
+  await flush();
+  assert.equal(f.find("settings-panel-app").scrollTop, 250);
+});

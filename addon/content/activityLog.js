@@ -88,6 +88,9 @@ const ZoTracerActivityLog = {
   },
   icon(name) {
     const paths = {
+      check: "m5 12 4 4L19 6",
+      upload: "M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5",
+      eye: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
       chart: "M4 18V9m5 9V4m5 14v-7m5 7V7M3 21h18",
       history: "M3 10a9 9 0 1 1 2 9M3 4v6h6m3-4v6l4 2",
       trophy:
@@ -756,7 +759,7 @@ const ZoTracerActivityLog = {
     const headerStatus = this.byId("header-status");
     if (headerStatus)
       headerStatus.hidden =
-        ["milestones", "rankings"].includes(view) || showSummary;
+        ["milestones", "rankings", "settings"].includes(view) || showSummary;
     if (this.byId("ranking-summary"))
       this.byId("ranking-summary").hidden = view !== "rankings";
     const milestoneSummary = this.byId("milestone-summary");
@@ -789,6 +792,10 @@ const ZoTracerActivityLog = {
       this.updatePeriodNavigation();
     globalThis.document.querySelector(".toolbar").hidden =
       this.isStaticView(view) || this.isDiscoveryView(view);
+    const settingsToolbar = this.byId("settings-toolbar");
+    if (settingsToolbar) settingsToolbar.hidden = view !== "settings";
+    const settingsVersion = this.byId("settings-header-version");
+    if (settingsVersion) settingsVersion.hidden = view !== "settings";
     const discoveryToolbar = this.byId("discovery-toolbar");
     if (discoveryToolbar) discoveryToolbar.hidden = !this.isDiscoveryView(view);
     this.updateFilterPanel();

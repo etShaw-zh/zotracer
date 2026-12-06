@@ -74,6 +74,12 @@ test("key entry enables models, saves via vault, preserves switching and tracks 
     await flush();
     const find = (id) => host.querySelector("#" + id);
     assert.equal(requests.length, 0);
+    assert.ok(find("ai-connection-options"));
+    assert.equal(find("ai-connection-options").open, false);
+    find("ai-key-visibility").listeners.click();
+    assert.equal(find("ai-api-key").type, "text");
+    find("ai-key-visibility").listeners.click();
+    assert.equal(find("ai-api-key").type, "password");
     assert.equal(find("ai-model-select").disabled, true);
     find("ai-api-key").value = "secret";
     find("ai-api-key").listeners.input();
