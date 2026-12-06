@@ -518,7 +518,7 @@ const ZoTracerActivityLog = {
     }
   },
   isDiscoveryView(view = this.view) {
-    return ["subscriptions", "rediscover", "insights", "wander"].includes(view);
+    return ["rediscover", "insights", "wander"].includes(view);
   },
   isRankingView(view = this.view) {
     return view === "rankings";
@@ -745,11 +745,9 @@ const ZoTracerActivityLog = {
     globalThis.document.querySelector(".eyebrow").textContent = msg(
       view === "settings"
         ? "eyebrow-settings"
-        : view === "subscriptions"
-          ? "eyebrow-subscriptions"
-          : this.isDiscoveryView(view)
-            ? "eyebrow-discovery"
-            : "eyebrow-workspace",
+        : this.isDiscoveryView(view)
+          ? "eyebrow-discovery"
+          : "eyebrow-workspace",
     );
     this.byId("dashboard-status").hidden =
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
@@ -772,7 +770,6 @@ const ZoTracerActivityLog = {
       "activity",
       "rankings",
       "milestones",
-      "subscriptions",
       "rediscover",
       "insights",
       "wander",
@@ -807,7 +804,6 @@ const ZoTracerActivityLog = {
         void this.refreshPublications();
       }
     }
-    if (view === "subscriptions") this.renderSubscriptions();
     if (["rediscover", "insights", "wander"].includes(view))
       void this.renderDiscovery?.();
     if (view === "settings") this.renderSettings?.();

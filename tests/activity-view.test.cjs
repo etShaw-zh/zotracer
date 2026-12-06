@@ -1100,11 +1100,9 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
   const rankingsNavPos = xhtml.indexOf('data-view="rankings"');
-  const subsNavPos = xhtml.indexOf('data-view="subscriptions"');
   const accountPos = xhtml.indexOf('data-l10n-id="nav-caption-account"');
   assert.ok(discoveryPos > 0);
-  assert.ok(rankingsNavPos < discoveryPos && discoveryPos < subsNavPos);
-  assert.ok(subsNavPos < accountPos);
+  assert.ok(rankingsNavPos < discoveryPos && discoveryPos < accountPos);
 
   const nodes = new Map();
   const makeNode = (tag, cls, text) => ({

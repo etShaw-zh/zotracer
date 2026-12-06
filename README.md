@@ -38,11 +38,9 @@ Explore activity across your **collections**, then drill into the records under 
 
 </details>
 
-## Discover new work
+## Revisit ideas and discover connections
 
-**Subscriptions** shows captured Zotero RSS items in two columns: sources on the left, searchable and sortable articles on the right.
-
-<img src="doc/imgs/readme/subscriptions.png" alt="Subscriptions with a source list beside searchable recorded literature" width="1000" />
+**Rediscover**, **Insights**, and **Wander** explore your recorded research materials. Choose personal notes, shared group-library materials, or recorded subscription titles as the source. Manage RSS subscriptions directly in Zotero.
 
 ## Recognize the practice behind the work
 
@@ -73,7 +71,7 @@ ZoTracer is also listed in [Zotero Add-ons](https://github.com/syt2/zotero-addon
 - **Appearance:** choose Light, Dark, or System, and match Zotero's language or select English / 简体中文.
 - **Local data tools:** inspect SQLite statistics, export a database backup, or import and merge one. Settings also include update checks and debug logging.
 
-[Explore the dashboard guide](doc/dashboard.md) for navigation, filters, collection rules, milestones, and subscriptions.
+[Explore the dashboard guide](doc/dashboard.md) for navigation, filters, collection rules, milestones, and discovery.
 
 </details>
 
