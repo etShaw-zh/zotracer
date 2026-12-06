@@ -1522,3 +1522,125 @@ test("renderRankings populates 3-band summary with deduplicated Top 3 share and 
   assert.equal(authorLegend[0].className.includes("active"), false);
   assert.ok(authorLegend[1].className.includes("active"));
 });
+
+test("initial load keeps toolbar controls stable and floats status notice out of flow", async () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  assert.match(
+    xhtml,
+    /<html:button[^>]*id="period-next"[^>]*disabled="disabled"[^>]*>/,
+  );
+  assert.match(
+    xhtml,
+    /<html:button[^>]*id="period-current"[^>]*disabled="disabled"[^>]*>\s*↺\s*<\/html:button\s*>/,
+  );
+  assert.doesNotMatch(
+    xhtml,
+    /<html:button[^>]*id="period-current"[^>]*>\s*This month\s*<\/html:button\s*>/,
+  );
+  assert.match(
+    xhtml,
+    /<html:div[^>]*id="dashboard-status"[^>]*class="notice loading"[^>]*>/,
+  );
+  assert.match(xhtml, /<html:span id="all-active-days">—<\/html:span\s*>/);
+
+  const css = fs.readFileSync("addon/content/dashboard.css", "utf8");
+  assert.match(css, /\.workspace-scroll\s*\{[^}]*position:\s*relative;/);
+  assert.match(css, /#dashboard-status\.notice\s*\{[^}]*position:\s*absolute;/);
+  assert.match(css, /\.toolbar-dates\s*\{[^}]*overflow-y:\s*hidden;/);
+  assert.match(
+    css,
+    /\.page-header \.overview-total \.category-cards\s*\{[^}]*min-height:\s*16px;/,
+  );
+  assert.match(css, /\.heatmap\s*\{[^}]*min-height:\s*100px;/);
+  const overviewPanelMatch = css.match(
+    /#view-overview:not\(\[hidden\]\)\s*\{[^}]*\}/,
+  );
+  assert.ok(overviewPanelMatch);
+  assert.doesNotMatch(overviewPanelMatch[0], /min-height:\s*100%/);
+
+  const nodes = new Map();
+  const makeNode = (id) => ({
+    id,
+    value: "",
+    textContent: "",
+    className: "",
+    title: "",
+    hidden: false,
+    disabled: false,
+    attributes: {},
+    style: {},
+    children: [],
+    get firstChild() {
+      return this.children[0] || null;
+    },
+    addEventListener() {},
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    removeAttribute(name) {
+      delete this.attributes[name];
+    },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    appendChild(child) {
+      this.children.push(child);
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    classList: { toggle() {} },
+  });
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode(id));
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      title: "",
+      addEventListener() {},
+      getElementById: byId,
+      querySelector: () => ({ textContent: "" }),
+      querySelectorAll: () => [],
+      createElementNS: () => makeNode("ns"),
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.bind();
+
+  assert.ok(byId("selected-period").textContent.length > 0);
+  assert.equal(byId("period-current").textContent, "↺");
+  assert.equal(byId("period-current").disabled, true);
+  assert.equal(byId("period-next").disabled, true);
+
+  let statusClassDuringLoad = "";
+  view.manager = {
+    async init() {},
+    async getDashboardActivities() {
+      statusClassDuringLoad = byId("dashboard-status").className;
+      return [];
+    },
+    async getDashboardRelations() {
+      return [];
+    },
+    async getDashboardPublications() {
+      return [];
+    },
+    async getDashboardCollections() {
+      return { relations: [], collections: [], libraries: [] };
+    },
+  };
+  view.render = () => {};
+  await view.loadData();
+  assert.equal(statusClassDuringLoad, "notice loading");
+  assert.equal(byId("dashboard-status").hidden, true);
+});

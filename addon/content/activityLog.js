@@ -430,6 +430,10 @@ const ZoTracerActivityLog = {
     this.customDateTo = defaultTo;
     this.rankingDateFrom = defaultFrom;
     this.rankingDateTo = defaultTo;
+    if (this.model?.periodRange) {
+      this.range = this.model.periodRange(this.period, this.periodAnchor);
+      this.updatePeriodNavigation();
+    }
   },
   notice(message, kind = "") {
     const notice = this.byId("dashboard-status");
@@ -442,7 +446,7 @@ const ZoTracerActivityLog = {
     if (!this.manager) return this.init();
     const refresh = this.byId("refresh-btn");
     refresh.disabled = true;
-    this.notice(msg("status-loading"));
+    this.notice(msg("status-loading"), "loading");
     try {
       await this.manager.init();
       const pubRequestId = ++this.publicationsRequestId;

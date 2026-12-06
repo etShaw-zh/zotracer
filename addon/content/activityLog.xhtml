@@ -336,11 +336,15 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               id="period-next"
               class="period-arrow"
               aria-label="Next month"
+              disabled="disabled"
               >›</html:button
             >
             <html:span id="period-partial" class="subtle"></html:span>
-            <html:button id="period-current" class="text-button"
-              >This month</html:button
+            <html:button
+              id="period-current"
+              class="text-button"
+              disabled="disabled"
+              >↺</html:button
             >
           </html:div>
           <html:div class="custom-dates" id="custom-range" hidden="hidden"
@@ -500,7 +504,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         >
         <html:div
           id="dashboard-status"
-          class="notice"
+          class="notice loading"
           role="status"
           aria-live="polite"
           data-l10n-id="status-loading"
@@ -551,8 +555,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                     >First activity</html:span
                   >
                   <html:strong id="first-activity">—</html:strong></html:span
-                ><html:span id="all-active-days"
-                  >— active days</html:span
+                ><html:span id="all-active-days">—</html:span
                 ></html:div
               ></html:section
             >
