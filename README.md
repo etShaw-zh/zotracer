@@ -1,17 +1,19 @@
 # ZoTracer
 
-[![Latest release](https://img.shields.io/github/v/release/etShaw-zh/zotracer?style=flat-square&color=078866)](https://github.com/etShaw-zh/zotracer/releases)
-[![Zotero 7–10](https://img.shields.io/badge/Zotero-7--10-078866?style=flat-square&logo=zotero&logoColor=white)](https://www.zotero.org/)
-[![License](https://img.shields.io/github/license/etShaw-zh/zotracer?style=flat-square&color=555555)](LICENSE)
-**[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Get started](#get-started) · [简体中文](doc/README-zhCN.md)
+[![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=logo=github)](https://github.com/windingwind/zotero-plugin-template)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![zotero target version](https://img.shields.io/badge/Zotero-7|8|9|10-green?style=&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
+</br>
+[![Latest release](https://img.shields.io/github/v/release/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/releases)
+[![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
+[![Issues](https://img.shields.io/github/issues/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/issues)
+[![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
 
 <br />
 
 <img src="doc/imgs/social-preview.jpg" alt="ZoTracer overview with research activity trends and calendar heatmap" width="1000" />
 
-</div>
-
-> **[v2.0.3](https://github.com/etShaw-zh/zotracer/releases/tag/v2.0.3)** brings a more compact dashboard, grouped activity history, inline filters, and refreshed discovery views.
+<br />
 
 ## See how your research unfolds
 
@@ -20,8 +22,6 @@ Reading, annotations, notes, and library changes leave a trail. ZoTracer brings 
 ## Return to an idea
 
 Choose **Day, Week, Month, All time, or a Custom range**. Navigate adjacent days, weeks, and months inline. Switch between **All, Personal, and Group** in the toolbar. Filter directly in Activity by category or annotation color; expand **Tags** to search labels with activity counts, ordered from most frequent to least frequent. Open the original item in Zotero when you want to pick up the thread.
-
-Consecutive operations on the same article share one title, with action types and counts above it. Expand a group to inspect individual timestamps, annotations, comments, and notes. Switching articles, crossing a day boundary, or leaving a gap of more than 30 minutes starts a new group.
 
 <img src="doc/imgs/readme/activity.png" alt="Grouped article activity with inline category and color filters and tag activity counts" width="1000" />
 

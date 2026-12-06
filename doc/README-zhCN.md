@@ -1,16 +1,17 @@
 # ZoTracer
-[![最新版本](https://img.shields.io/github/v/release/etShaw-zh/zotracer?style=flat-square&color=078866)](https://github.com/etShaw-zh/zotracer/releases)
-[![Zotero 7–10](https://img.shields.io/badge/Zotero-7--10-078866?style=flat-square&logo=zotero&logoColor=white)](https://www.zotero.org/)
-[![License](https://img.shields.io/github/license/etShaw-zh/zotracer?style=flat-square&color=555555)](../LICENSE)
-**[下载 ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [快速开始](#快速开始) · [English](../README.md)
+
+[![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=logo=github)](https://github.com/windingwind/zotero-plugin-template)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![zotero target version](https://img.shields.io/badge/Zotero-7|8|9|10-green?style=&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
+</br>
+[![Latest release](https://img.shields.io/github/v/release/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/releases)
+[![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
+[![Issues](https://img.shields.io/github/issues/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/issues)
+[![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
 
 <br />
 
 <img src="imgs/social-preview.jpg" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
-
-</div>
-
-> **[v2.0.3](https://github.com/etShaw-zh/zotracer/releases/tag/v2.0.3)** 优化了面板布局，新增连续活动分组与内嵌筛选，并调整了「高频关注」和「文献订阅」页面。
 
 ## 看见研究如何展开
 
@@ -19,8 +20,6 @@
 ## 回到一个想法
 
 在**日、周、月、全部时间或自定义区间**之间切换，并通过日期导航翻阅相邻的日、周、月。在工具栏切换**全部、个人、协作**三种范围。活动明细页可直接按活动类型和批注颜色筛选；展开**标签**后，可搜索标签，并查看各标签对应的活动数，标签按次数从高到低排列。需要继续阅读时，可以直接回到 Zotero 中的原文献。
-
-同一篇文献的连续操作会合并为一组，只显示一次标题，并在上方汇总活动类型与次数。展开后可以查看每条操作的时间、批注、评论和笔记。切换文献、跨越日期，或相邻操作间隔超过 30 分钟时，会另起一组。
 
 <img src="imgs/readme/activity.png" alt="连续文献活动分组，包含内嵌类型、颜色筛选及标签计数" width="1000" />
 
