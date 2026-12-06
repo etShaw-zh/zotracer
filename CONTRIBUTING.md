@@ -87,3 +87,7 @@ performance still requires validation against a real Zotero history.
 - Exclude build outputs, local configuration, credentials and generated files unless the repository intentionally tracks them. In particular, do not add an untracked generated `typings/i10n.d.ts` merely because a build created it.
 - Keep internal agent planning documents such as `docs/superpowers/plans/` local; do not commit them. The `docs/superpowers/` directory is ignored.
 - Creating a local commit does not imply permission to push or publish it.
+
+## Adding a milestone badge
+
+To add a new milestone badge consistently across artwork, calculation logic, localization, and tests, follow the checklist in [doc/dashboard.md](doc/dashboard.md#adding-a-badge).

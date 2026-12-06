@@ -2,7 +2,7 @@
 
 Open the dashboard through **Reading History**, directly beneath **Recently Read** in the personal library’s collection tree. Clicking or pressing Enter/Space opens the existing dashboard window; repeated activation focuses it. The action preserves the current document-source selection and does not accept item drops. It follows the native library’s collapse and Recently Read visibility/filter state. The previous toolbar entry is removed.
 
-The dashboard (localized in English and Simplified Chinese) summarizes recorded interactions. It does not infer reading duration, completion or research quality. All badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters.
+The dashboard (localized in English and Simplified Chinese) summarizes recorded interactions. It does not infer reading duration, completion or research quality. Activity-based badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters, while publication badges read Zotero's built-in My Publications collection without modifying Zotero data.
 
 ## Calendar navigation
 
@@ -18,14 +18,19 @@ The overview's 7-day and 30-day summary cards remain rolling windows relative to
 
 Every badge progresses through Bronze, Silver, Gold and Diamond. There is no requirement to unlock another badge first and no streak reset. Historical evidence can immediately grant several tiers. Reached dates reflect the earliest qualifying event in the available local history, rather than an assertion about activity before recording began.
 
-| Badge           | Metric                                                     | Bronze | Silver | Gold | Diamond |
-| --------------- | ---------------------------------------------------------- | -----: | -----: | ---: | ------: |
-| Research Rhythm | Distinct active dates                                      |      7 |     30 |  100 |     365 |
-| Paper Trail     | Distinct positively interacted articles                    |     10 |     50 |  200 |     800 |
-| Return to Ideas | Articles interacted with on at least three distinct dates  |      3 |     15 |   50 |     150 |
-| Close Reading   | Distinct articles with annotation creation or modification |      5 |     25 |  100 |     300 |
-| Thinking in Ink | Distinct dates with note creation or modification          |      3 |     15 |   60 |     180 |
-| Steady Practice | Calendar weeks with at least three active dates            |      2 |      8 |   26 |      78 |
+| Badge           | Metric                                                          | Bronze | Silver | Gold | Diamond |
+| --------------- | --------------------------------------------------------------- | -----: | -----: | ---: | ------: |
+| Research Rhythm | Distinct active dates                                           |      7 |     30 |  100 |     365 |
+| Paper Trail     | Distinct positively interacted articles                         |     10 |     50 |  200 |     800 |
+| Return to Ideas | Articles interacted with on at least three distinct dates       |      3 |     15 |   50 |     150 |
+| Close Reading   | Distinct articles with annotation creation or modification      |      5 |     25 |  100 |     300 |
+| Thinking in Ink | Distinct dates with note creation or modification               |      3 |     15 |   60 |     180 |
+| Steady Practice | Calendar weeks with at least three active dates                 |      2 |      8 |   26 |      78 |
+| In Print        | Items in Zotero's My Publications                               |      1 |      3 |   10 |      25 |
+| Across Forms    | Distinct item types in Zotero's My Publications                 |      2 |      3 |    4 |       6 |
+| Co-Authors      | Distinct collaborators in My Publications (auto-excluding self) |      2 |      6 |   15 |      35 |
+
+The three My Publications badges (`In Print`, `Across Forms`, and `Co-Authors`) query Zotero's `publicationsItems` and creator metadata read-only when opening the dashboard, pressing Refresh, completing settings sync/import, and silently when switching to the Milestones view. For `Co-Authors`, normalized creator names automatically exclude the user's own name detected across My Publications.
 
 Positive evidence includes `select_tab`, `open_file`, `pageChange_file`, `add_annotation`, `modify_annotation`, `highlight_annotation`, `image_annotation`, `add_note` and `modify_note`. Download, redraw, indexing, library-only changes, closing, tagging, trashing and deletion do not advance badges.
 
@@ -33,7 +38,18 @@ Repeated operations on the same date do not multiply day metrics. Articles are d
 
 Deleting an item in Zotero does not erase its earlier positive activity evidence. Purging or replacing the plugin's recorded history can change computed levels; levels are derived rather than permanently stored in a separate achievement table.
 
-Earned badges sort ahead of locked ones by tier, with each badge rendered as a 256×256 transparent PNG medallion framed by a metallic Bronze/Silver/Gold/Diamond ring (falling back to its SVG icon if artwork fails to load). The shared page header displays the unlocked ratio, progress bar, and earned tier counts. Cards show the current tier or locked progress bar and metric; progress bars measure advancement within the current tier interval (for example, 62 active days is Silver, 38 more to Gold, and `(62 - 30) / (100 - 30)` progress). Clicking a badge opens a detail dialog with an interactive 3D coin, metallic tier pill, four-step tier track, all four thresholds and reached dates, and a link to contributing activity records. Return-to-Ideas evidence includes articles that have met the three-date requirement; Steady-Practice evidence includes weeks that have met the three-day requirement.
+All badges render uniformly left-to-right with automatic wrapping in a responsive 1-, 2-, or 3-column grid, sorted with earned tiers ahead of locked ones. Each badge renders as a 256×256 transparent PNG medallion framed by a metallic Bronze/Silver/Gold/Diamond ring (falling back to its SVG icon if artwork fails to load). The shared page header displays the unlocked ratio, progress bar, and earned tier counts. Cards show the current tier or locked progress bar and metric; progress bars measure advancement within the current tier interval (for example, 62 active days is Silver, 38 more to Gold, and `(62 - 30) / (100 - 30)` progress). Clicking any badge opens a detail dialog with an interactive 3D coin, metallic tier pill, four-step tier track, all four thresholds and reached dates, and a single-badge **Share** button. The full research share card always showcases 6 badges: users can choose up to 6 badges in the share dialog (persisted in `shareBadges`), with remaining slots auto-filled by the highest-tier unlocked badges. Return-to-Ideas evidence includes articles that have met the three-date requirement; Steady-Practice evidence includes weeks that have met the three-day requirement.
+
+### Adding a badge
+
+To add a new milestone badge, update these four places:
+
+1. **Artwork**: Place a `256×256` RGBA transparent PNG medallion at `addon/content/badges/<id>.png` (`tests/dashboard-growth.test.cjs` validates dimensions and alpha channel).
+2. **Data model**: Register the badge ID and thresholds in `milestoneDefinitions`, compute its metric and tier-reached dates in `milestones`, and keep `milestoneEvidence` consistent in [addon/content/dashboard-model.js](../addon/content/dashboard-model.js). If the badge reads from My Publications, include its ID in `milestone-publications-note` handling inside [addon/content/dashboard-interactions.js](../addon/content/dashboard-interactions.js).
+3. **Localization (all 4 tables)**: Add matching keys in [addon/locale/en-US/dashboard.ftl](../addon/locale/en-US/dashboard.ftl), [addon/locale/zh-CN/dashboard.ftl](../addon/locale/zh-CN/dashboard.ftl), and both the `en-US` and `zh-CN` tables in [addon/content/dashboard-l10n.js](../addon/content/dashboard-l10n.js).
+4. **Markup fallback and tests**: Update the initial `/<total>` fallback in `#milestones-total` in [addon/content/activityLog.xhtml](../addon/content/activityLog.xhtml) and update badge counts, enumerations, and artwork assertions in [tests/dashboard-growth.test.cjs](../tests/dashboard-growth.test.cjs) and [tests/activity-view.test.cjs](../tests/activity-view.test.cjs), then run `npm test`.
+
+`.milestone-grid` wraps automatically across 1/2/3 columns and `#milestones-total` updates dynamically from the computed array. The full research share card keeps a fixed 6-badge showcase slot (`selectShareMilestones`, `maxCount = 6`), and new badges appear automatically in the share dialog's badge picker.
 
 ## Collection activity chart
 
