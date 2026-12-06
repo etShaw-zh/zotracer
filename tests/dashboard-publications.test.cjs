@@ -50,6 +50,11 @@ test("readDashboardPublications reads, deduplicates, attaches creators, and keep
           queryAsync: async (sql, params) => {
             sqlCalls.push(sql);
             capturedParams = params;
+            const command = sql
+              .match(/^[^a-z]*[^ ]+/i)
+              ?.toString()
+              .toLowerCase();
+            if (!["select", "pragma"].includes(command)) return undefined;
             if (sql.includes("itemCreators")) {
               return [
                 {
@@ -125,6 +130,15 @@ test("readDashboardPublications reads, deduplicates, attaches creators, and keep
   assert.match(sqlCalls[0], /deletedItems/);
   assert.match(sqlCalls[0], /LEFT JOIN itemData d_date/);
   assert.equal(sqlCalls.length, 2);
+  for (const sql of sqlCalls) {
+    assert.equal(
+      sql
+        .match(/^[^a-z]*[^ ]+/i)
+        ?.toString()
+        .toLowerCase(),
+      "select",
+    );
+  }
   assert.equal(items.length, 3);
   assert.equal(items[0].id, 11);
   assert.equal(items[0].creators.length, 2);

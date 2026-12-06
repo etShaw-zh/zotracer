@@ -84,9 +84,9 @@ export async function readDashboardPublications(): Promise<
     return [];
   }
 
-  const sql = `
-    SELECT
-      i.itemID AS id,
+  // Start immediately with "SELECT " so Zotero.DB.queryAsync's /^[^a-z]*[^ ]+/i
+  // command classifier recognizes the statement as "select".
+  const sql = `SELECT i.itemID AS id,
       i.key AS key,
       i.libraryID AS libraryId,
       it.typeName AS itemType,
@@ -141,9 +141,7 @@ export async function readDashboardPublications(): Promise<
     }
 
     const creatorsByItemId = new Map<number, PublicationCreator[]>();
-    const creatorSql = `
-      SELECT
-        ic.itemID AS itemId,
+    const creatorSql = `SELECT ic.itemID AS itemId,
         c.firstName AS firstName,
         c.lastName AS lastName,
         c.fieldMode AS fieldMode,
