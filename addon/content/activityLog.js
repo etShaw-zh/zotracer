@@ -98,6 +98,12 @@ const ZoTracerActivityLog = {
       people:
         "M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8-1a2 2 0 1 0 0-4m-14 15v-2a6 6 0 0 1 12 0v2m3-6c3 0 4 2 4 5",
       journal: "M5 3h14v18H5V3Zm4 5h6m-6 4h6m-6 4h4",
+      sparkles:
+        "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM4 3v4M2 5h4",
+      insights:
+        "M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4m3-4s2-4 6-4 6 4 6 4-2 4-6 4-6-4-6-4Zm6-1v2",
+      wander:
+        "M8 3c2 0 3 3 2 5S6 9 6 7s0-4 2-4Zm8 6c2 0 3 3 2 5s-4 1-4-1 0-4 2-4ZM6 12l3 1-1 4-3-1 1-4Zm8 6 3 1-1 3-3-1 1-3Z",
       arrow: "M5 12h14m-5-5 5 5-5 5",
       chevron: "m9 6 6 6-6 6",
       rss: "M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
@@ -462,6 +468,7 @@ const ZoTracerActivityLog = {
         topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
       }));
       this.ready = true;
+      this.invalidateDiscovery?.();
       this.page = 0;
       this.notice("");
       this.render();
@@ -508,7 +515,7 @@ const ZoTracerActivityLog = {
     }
   },
   isDiscoveryView(view = this.view) {
-    return view === "subscriptions";
+    return ["subscriptions", "rediscover", "insights", "wander"].includes(view);
   },
   isRankingView(view = this.view) {
     return view === "rankings";
@@ -735,9 +742,11 @@ const ZoTracerActivityLog = {
     globalThis.document.querySelector(".eyebrow").textContent = msg(
       view === "settings"
         ? "eyebrow-settings"
-        : this.isDiscoveryView(view) || this.isRankingView(view)
-          ? "eyebrow-discovery"
-          : "eyebrow-workspace",
+        : view === "subscriptions"
+          ? "eyebrow-subscriptions"
+          : this.isDiscoveryView(view)
+            ? "eyebrow-discovery"
+            : "eyebrow-workspace",
     );
     this.byId("dashboard-status").hidden =
       this.isDiscoveryView(view) || !this.byId("dashboard-status").textContent;
@@ -758,6 +767,9 @@ const ZoTracerActivityLog = {
       "rankings",
       "milestones",
       "subscriptions",
+      "rediscover",
+      "insights",
+      "wander",
       "settings",
     ])
       this.byId("view-" + name).hidden = name !== view;
@@ -789,7 +801,9 @@ const ZoTracerActivityLog = {
         void this.refreshPublications();
       }
     }
-    if (this.isDiscoveryView(view)) this.renderSubscriptions();
+    if (view === "subscriptions") this.renderSubscriptions();
+    if (["rediscover", "insights", "wander"].includes(view))
+      void this.renderDiscovery?.();
     if (view === "settings") this.renderSettings?.();
     const workspaceScroll =
       globalThis.document.querySelector(".workspace-scroll");

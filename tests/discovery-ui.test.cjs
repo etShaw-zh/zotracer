@@ -1,0 +1,313 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+require("../addon/content/dashboard-l10n.js");
+const api = require("../addon/content/dashboard-discovery.js");
+const configAPI = require("../addon/content/dashboard-ai-config.js");
+const transport = require("../addon/content/dashboard-insights.js");
+class Element {
+  constructor(tag, text = "") {
+    this.tag = tag;
+    this.textContent = text;
+    this.children = [];
+    this.listeners = {};
+    this.attributes = {};
+    this.value = "";
+  }
+  append(...nodes) {
+    this.children.push(...nodes);
+  }
+  replaceChildren(...nodes) {
+    this.children = nodes;
+  }
+  setAttribute(k, v) {
+    this.attributes[k] = v;
+  }
+  addEventListener(k, fn) {
+    this.listeners[k] = fn;
+  }
+  all() {
+    return [
+      this,
+      ...this.children.filter((c) => c?.all).flatMap((c) => c.all()),
+    ];
+  }
+}
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+};
+function setup(fetch) {
+  const hosts = new Map(
+    ["rediscover", "insights", "wander"].map((v) => [
+      "discovery-" + v,
+      new Element("div"),
+    ]),
+  );
+  const unload = {};
+  const requests = [];
+  let generated = 0;
+  const evidence = {
+    id: "e1",
+    articleKey: "a1",
+    title: "An article",
+    text: "A research thought",
+    timestamp: "2020-01-01 12:00:00",
+    tags: ["topic"],
+    kind: "note",
+    articleId: 42,
+  };
+  const ui = {
+    view: "rediscover",
+    byId: (id) => hosts.get(id),
+    node: (tag, cls, text) =>
+      Object.assign(new Element(tag, text), { className: cls }),
+    number: String,
+    manager: {
+      getDiscoveryEvidence:
+        fetch || (async () => ({ rows: [evidence], total: 1, limit: 2000 })),
+    },
+    openArticle(row) {
+      ui.opened = row.articleId;
+    },
+  };
+  const model = {
+    buildEvidence: (rows) => rows,
+    buildSubscriptionEvidence:
+      require("../addon/content/dashboard-discovery-model.js")
+        .buildSubscriptionEvidence,
+    dailyPicks: (rows) =>
+      rows.length
+        ? [
+            {
+              articleKey: "a1",
+              title: rows[0].title,
+              tags: ["topic"],
+              evidence: rows,
+              reason: "older-note",
+            },
+          ]
+        : [],
+    wanderPool: (rows, tag) => rows.filter((r) => !tag || r.tags.includes(tag)),
+    nextWander: (pool) => pool[0],
+  };
+  const insights = {
+    buildPayload: (rows) => ({
+      records: rows,
+      serialized: JSON.stringify(rows),
+      count: rows.length,
+      truncated: false,
+    }),
+    validateEndpoint: (x) => x,
+    generate: async () => {
+      generated++;
+      return [
+        { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
+      ];
+    },
+  };
+  const zotero = { HTTP: { request: async (...args) => requests.push(args) } };
+  const aiConfig = configAPI.createStore({
+    validateEndpoint: transport.validateEndpoint,
+  });
+  ui.aiConfig = aiConfig;
+  api.attach(
+    ui,
+    zotero,
+    { addEventListener: (k, fn) => (unload[k] = fn) },
+    { model, insights, now: () => new Date("2020-01-15") },
+  );
+  return {
+    ui,
+    hosts,
+    unload,
+    requests,
+    aiConfig,
+    get generated() {
+      return generated;
+    },
+  };
+}
+const all = (f) => [...f.hosts.values()].flatMap((h) => h.all());
+const find = (f, id) => all(f).find((n) => n.id === id);
+test("discovery loads evidence on demand, opens source and never calls a model automatically", async () => {
+  let reads = 0;
+  const f = setup(async () => {
+    reads++;
+    return {
+      rows: [
+        {
+          id: "e1",
+          articleKey: "a1",
+          title: "An article",
+          text: "A thought",
+          timestamp: "2020-01-01",
+          tags: [],
+          kind: "note",
+          articleId: 42,
+        },
+      ],
+      total: 1,
+      limit: 2000,
+    };
+  });
+  assert.equal(reads, 0);
+  await f.ui.renderDiscovery();
+  await flush();
+  assert.equal(reads, 1);
+  assert.equal(f.generated, 0);
+  const open = all(f).find(
+    (n) => n.attributes?.["data-discovery-source"] === "e1",
+  );
+  assert.ok(open);
+  open.listeners.click();
+  assert.equal(f.ui.opened, 42);
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  assert.equal(reads, 1);
+  assert.equal(f.requests.length, 0);
+});
+test("empty and error states are recoverable without affecting workspace", async () => {
+  let fail = true;
+  const f = setup(async () => {
+    if (fail) throw Error("DB not ready");
+    return { rows: [], total: 0, limit: 2000 };
+  });
+  await f.ui.renderDiscovery();
+  await flush();
+  assert.ok(find(f, "discovery-retry"));
+  fail = false;
+  await f.ui.renderDiscovery(true);
+  await flush();
+  assert.ok(all(f).some((n) => n.className === "discovery-empty"));
+  assert.equal(f.generated, 0);
+});
+test("late evidence cannot render after window unload", async () => {
+  let resolve;
+  const f = setup(() => new Promise((r) => (resolve = r)));
+  const loading = f.ui.renderDiscovery();
+  await Promise.resolve();
+  f.unload.unload();
+  const before = JSON.stringify([...f.hosts.values()]);
+  resolve({ rows: [], total: 0, limit: 2000 });
+  await loading;
+  assert.equal(JSON.stringify([...f.hosts.values()]), before);
+});
+test("insights require an exact preview before generating and changing config invalidates it", async () => {
+  const f = setup();
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+  assert.equal(find(f, "discovery-endpoint"), undefined);
+  f.aiConfig.selectProvider("custom");
+  f.aiConfig.update({ endpoint: "https://example.test/v1" });
+  f.aiConfig.update({ model: "test-model", apiKey: "test-key" });
+  assert.equal(f.generated, 0);
+  await find(f, "discovery-preview").listeners.click();
+  const send = find(f, "discovery-generate");
+  assert.ok(send);
+  assert.equal(send.disabled, false);
+  f.aiConfig.update({ model: "other-model" });
+  assert.equal(find(f, "discovery-generate").disabled, true);
+  assert.equal(f.generated, 0);
+  await find(f, "discovery-preview").listeners.click();
+  await find(f, "discovery-generate").listeners.click();
+  await flush();
+  assert.equal(f.generated, 1);
+});
+
+test("configured insights distinguish an empty recent period from missing AI settings and allow all history", async () => {
+  const old = {
+    id: "old",
+    articleKey: "a",
+    title: "Older article",
+    text: "Recorded thought",
+    timestamp: "2018-06-01 12:00:00",
+    tags: [],
+    kind: "note",
+    articleId: 42,
+  };
+  const f = setup(async () => ({ rows: [old], total: 1, limit: 2000 }));
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  await flush();
+  f.aiConfig.update({ apiKey: "configured-key" });
+  await find(f, "discovery-preview").listeners.click();
+  assert.equal(f.generated, 0);
+  assert.ok(
+    all(f).some(
+      (n) =>
+        n.textContent ===
+        globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
+    ),
+  );
+  const range = find(f, "discovery-evidence-period");
+  assert.ok(range);
+  assert.ok(range.children.some((n) => n.value === "0"));
+  range.value = "0";
+  range.listeners.change();
+  await find(f, "discovery-preview").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, false);
+});
+
+test("changing discovery sources invalidates AI preview and renders RSS as titles with provenance", async () => {
+  const f = setup();
+  f.ui.view = "insights";
+  await f.ui.renderDiscovery();
+  f.aiConfig.update({ apiKey: "configured" });
+  await find(f, "discovery-preview").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, false);
+  f.ui.manager.getDiscoverySubscriptions = async () => ({
+    sources: [{ id: 5, name: "A journal" }],
+    articles: [
+      {
+        id: 8,
+        title: "A recorded RSS title",
+        firstSeenAt: "2020-01-02 12:00:00",
+        sourceIds: [5],
+        libraryId: 5,
+        localItemId: 88,
+      },
+    ],
+  });
+  find(f, "discovery-source").value = "subscriptions";
+  find(f, "discovery-source").listeners.change();
+  await flush();
+  assert.equal(find(f, "discovery-generate").disabled, true);
+  assert.ok(all(f).some((n) => n.className === "discovery-provenance-note"));
+  await find(f, "discovery-preview").listeners.click();
+  assert.equal(find(f, "discovery-generate").disabled, false);
+  f.ui.view = "rediscover";
+  await f.ui.renderDiscovery();
+  assert.ok(
+    all(f).some(
+      (n) =>
+        n.className === "discovery-article-heading" &&
+        n.textContent === "A recorded RSS title",
+    ),
+  );
+  assert.equal(f.generated, 0);
+});
+test("late personal data cannot replace a newly selected subscription source", async () => {
+  let resolve;
+  const f = setup(() => new Promise((r) => (resolve = r)));
+  const initial = f.ui.renderDiscovery();
+  await Promise.resolve();
+  f.ui.manager.getDiscoverySubscriptions = async () => ({
+    sources: [],
+    articles: [
+      {
+        id: 8,
+        title: "RSS stays selected",
+        firstSeenAt: "2020-01-01",
+        sourceIds: [],
+        libraryId: 5,
+      },
+    ],
+  });
+  find(f, "discovery-source").value = "subscriptions";
+  find(f, "discovery-source").listeners.change();
+  await flush();
+  resolve({ rows: [], total: 0, limit: 2000 });
+  await initial;
+  assert.equal(find(f, "discovery-source").value, "subscriptions");
+  assert.ok(all(f).some((n) => n.textContent === "RSS stays selected"));
+});

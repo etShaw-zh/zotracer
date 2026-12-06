@@ -73,6 +73,16 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           >
           <html:button
             class="nav-button"
+            data-view="rankings"
+            aria-label="Top Focus"
+            title="Top Focus"
+            ><html:span data-icon="trophy"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-rankings"
+              >Top Focus</html:span
+            ></html:button
+          >
+          <html:button
+            class="nav-button"
             data-view="milestones"
             aria-label="Milestones"
             title="Milestones"
@@ -88,13 +98,38 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           >
           <html:button
             class="nav-button"
-            data-view="rankings"
-            aria-label="Top Focus"
-            title="Top Focus"
-            ><html:span data-icon="trophy"></html:span
-            ><html:span class="nav-label" data-l10n-id="nav-rankings"
-              >Top Focus</html:span
+            data-view="rediscover"
+            aria-label="Rediscover"
+            title="Rediscover"
+            ><html:span data-icon="sparkles"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-rediscover"
+              >Rediscover</html:span
             ></html:button
+          >
+          <html:button
+            class="nav-button"
+            data-view="insights"
+            aria-label="Insights"
+            title="Insights"
+            ><html:span data-icon="insights"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-insights"
+              >Insights</html:span
+            ></html:button
+          >
+          <html:button
+            class="nav-button"
+            data-view="wander"
+            aria-label="Wander"
+            title="Wander"
+            ><html:span data-icon="wander"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-wander"
+              >Wander</html:span
+            ></html:button
+          >
+          <html:div
+            class="nav-caption subscriptions-caption"
+            data-l10n-id="nav-caption-subscriptions"
+            >SUBSCRIPTIONS</html:div
           >
           <html:button
             class="nav-button"
@@ -919,6 +954,27 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           ><html:div id="subscriptions-view"></html:div
         ></html:section>
         <html:section
+          id="view-rediscover"
+          hidden="hidden"
+          aria-label="rediscover"
+          data-l10n-aria-label="view-rediscover-title"
+          ><html:div id="discovery-rediscover" class="discovery-view"></html:div
+        ></html:section>
+        <html:section
+          id="view-insights"
+          hidden="hidden"
+          aria-label="insights"
+          data-l10n-aria-label="view-insights-title"
+          ><html:div id="discovery-insights" class="discovery-view"></html:div
+        ></html:section>
+        <html:section
+          id="view-wander"
+          hidden="hidden"
+          aria-label="wander"
+          data-l10n-aria-label="view-wander-title"
+          ><html:div id="discovery-wander" class="discovery-view"></html:div
+        ></html:section>
+        <html:section
           id="view-settings"
           class="view-panel"
           hidden="hidden"
@@ -966,6 +1022,26 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
   <html:script
     type="application/javascript"
     src="chrome://zotracer/content/dashboard-subscriptions.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-discovery-model.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-insights.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-ai-client.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-ai-config.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-discovery.js"
   />
   <html:script
     type="application/javascript"

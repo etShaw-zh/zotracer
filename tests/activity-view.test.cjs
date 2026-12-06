@@ -1095,14 +1095,14 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
   assert.equal(byId("milestone-grid").children.length, 9);
 });
 
-test("Top Focus lives in Discovery sidebar and keeps filters and period independent from Workspace", () => {
+test("Top Focus lives in Workspace and keeps its filters and period independent from activity", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
   const rankingsNavPos = xhtml.indexOf('data-view="rankings"');
   const subsNavPos = xhtml.indexOf('data-view="subscriptions"');
   const accountPos = xhtml.indexOf('data-l10n-id="nav-caption-account"');
   assert.ok(discoveryPos > 0);
-  assert.ok(rankingsNavPos > discoveryPos && rankingsNavPos < subsNavPos);
+  assert.ok(rankingsNavPos < discoveryPos && discoveryPos < subsNavPos);
   assert.ok(subsNavPos < accountPos);
 
   const nodes = new Map();
@@ -1196,10 +1196,10 @@ test("Top Focus lives in Discovery sidebar and keeps filters and period independ
   view.libraries = [{ id: 1, type: "user", name: "My Library" }];
   view.ready = true;
 
-  // Switching to rankings uses Discovery eyebrow and hides workspace focus banner.
+  // Switching to rankings uses Workspace eyebrow and hides activity focus banner.
   view.focusedArticles = new Set(["1:10"]);
   view.switchView("rankings");
-  assert.equal(eyebrow.textContent, "eyebrow-discovery");
+  assert.equal(eyebrow.textContent, "eyebrow-workspace");
   assert.equal(byId("focus-filter").hidden, true);
   assert.equal(toolbar.hidden, false);
 

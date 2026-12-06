@@ -1,0 +1,598 @@
+/* global module, ZoTracerActivityLog, Zotero */
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else {
+    root.ZoTracerAIConfig = api;
+    api.attach(ZoTracerActivityLog, Zotero, root.window);
+  }
+})(globalThis, function (root) {
+  const providers = Object.freeze([
+    {
+      id: "openai",
+      name: "OpenAI",
+      endpoint: "https://api.openai.com/v1/chat/completions",
+      model: "gpt-5.4-mini",
+      models: ["gpt-5.4-mini", "gpt-5.4"],
+      docs: "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    },
+    {
+      id: "deepseek",
+      name: "DeepSeek",
+      endpoint: "https://api.deepseek.com/chat/completions",
+      model: "deepseek-flash",
+      models: ["deepseek-flash", "deepseek-v4-pro"],
+      docs: "https://api-docs.deepseek.com/",
+    },
+    {
+      id: "qwen",
+      name: "Qwen / 阿里云百炼",
+      endpoint:
+        "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      model: "qwen-plus",
+      models: ["qwen-plus", "qwen-turbo", "qwen-max"],
+      docs: "https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope",
+    },
+    {
+      id: "gemini",
+      name: "Google Gemini",
+      endpoint:
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      model: "gemini-4-hydrogen",
+      models: ["gemini-4-hydrogen"],
+      docs: "https://ai.google.dev/gemini-api/docs/openai",
+    },
+    {
+      id: "local",
+      name: "ai-provider-local",
+      endpoint: "http://127.0.0.1:11434/v1/chat/completions",
+      model: "",
+      models: [],
+    },
+    {
+      id: "custom",
+      name: "ai-provider-custom",
+      endpoint: "",
+      model: "",
+      models: [],
+    },
+  ]);
+  function createStore({
+    read = () => null,
+    write = () => {},
+    validateEndpoint,
+    readKey = async () => "",
+    writeKey = async () => {},
+  } = {}) {
+    const profiles = new Map(
+      providers.map((p) => [p.id, { endpoint: p.endpoint, model: p.model }]),
+    );
+    const secrets = new Map(),
+      listeners = new Set();
+    let provider = "openai",
+      revision = 0,
+      disposed = false;
+    const validProfile = (input) => {
+      if (!input || typeof input.model !== "string" || input.model.length > 200)
+        return null;
+      try {
+        return {
+          endpoint: validateEndpoint(input.endpoint),
+          model: input.model.trim(),
+        };
+      } catch {
+        return null;
+      }
+    };
+    try {
+      const saved = JSON.parse(read() || "null");
+      if (saved) {
+        for (const p of providers) {
+          const profile = validProfile(saved.profiles?.[p.id]);
+          if (profile) profiles.set(p.id, profile);
+        }
+        if (profiles.has(saved.provider)) {
+          provider = saved.provider;
+          const legacy = validProfile(saved);
+          if (legacy) profiles.set(provider, legacy);
+        }
+      }
+    } catch {
+      /* Keep defaults for unreadable metadata. */
+    }
+    const notify = () => {
+      if (!disposed) listeners.forEach((fn) => fn());
+    };
+    const identity = (p = provider, endpoint = profiles.get(p).endpoint) => {
+      try {
+        return p + ":" + validateEndpoint(endpoint);
+      } catch {
+        return p + ":" + endpoint;
+      }
+    };
+    const get = () => ({
+      ...profiles.get(provider),
+      provider,
+      apiKey: secrets.get(identity())?.key || "",
+    });
+    async function loadKey() {
+      const snapshot = get(),
+        id = identity();
+      if (secrets.has(id) || disposed) return;
+      let endpoint;
+      try {
+        endpoint = validateEndpoint(snapshot.endpoint);
+      } catch {
+        return;
+      }
+      const key = await readKey(snapshot.provider, endpoint);
+      if (disposed || identity() !== id || secrets.has(id)) return;
+      secrets.set(id, {
+        key: typeof key === "string" ? key : "",
+        dirty: false,
+      });
+      notify();
+    }
+    return {
+      get,
+      loadKey,
+      update(patch) {
+        revision++;
+        const profile = { ...profiles.get(provider) };
+        for (const k of ["endpoint", "model"])
+          if (typeof patch[k] === "string")
+            profile[k] = patch[k].slice(0, k === "model" ? 200 : 2000);
+        profiles.set(provider, profile);
+        if (typeof patch.apiKey === "string")
+          secrets.set(identity(), {
+            key: patch.apiKey.slice(0, 4096),
+            dirty: true,
+          });
+        notify();
+      },
+      async selectProvider(id) {
+        if (!profiles.has(id) || disposed) return;
+        revision++;
+        provider = id;
+        notify();
+        await loadKey();
+      },
+      async save() {
+        if (disposed) throw Error("Settings closed");
+        const token = revision,
+          id = identity();
+        const current = () =>
+          !disposed && revision === token && identity() === id;
+        await loadKey();
+        if (!current() || !secrets.has(id))
+          throw Error("Settings changed during save");
+        const snapshot = get();
+        const endpoint = validateEndpoint(snapshot.endpoint);
+        if (!snapshot.model.trim()) throw Error("Missing model");
+        await writeKey(snapshot.provider, endpoint, snapshot.apiKey);
+        if (!current()) throw Error("Settings changed during save");
+        const saved = {};
+        for (const [id, p] of profiles) {
+          const profile = validProfile(p);
+          if (profile) saved[id] = profile;
+        }
+        write(
+          JSON.stringify({
+            version: 2,
+            provider: snapshot.provider,
+            profiles: saved,
+          }),
+        );
+      },
+      ready() {
+        try {
+          const value = get();
+          const endpoint = validateEndpoint(value.endpoint);
+          return (
+            !!value.model.trim() &&
+            (!!value.apiKey.trim() || endpoint.startsWith("http://"))
+          );
+        } catch {
+          return false;
+        }
+      },
+      subscribe(fn) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+      dispose() {
+        disposed = true;
+        revision++;
+        secrets.clear();
+        listeners.clear();
+      },
+    };
+  }
+  function attach(ui, zotero, win) {
+    const tr = (id, args) => root.ZoTracerL10n?.t(id, args) || id;
+    const pref = "extensions.zotero.zotracer.dashboard.aiConfiguration";
+    const client = root.ZoTracerAIClient;
+    const getManager = () =>
+      ui.manager || zotero.ZoTracer.DatabaseManager.getInstance();
+    const store = createStore({
+      read: () => zotero.Prefs.get(pref, true),
+      write: (v) => zotero.Prefs.set(pref, v, true),
+      validateEndpoint: root.ZoTracerInsights.validateEndpoint,
+      readKey: (p, e) => getManager().getAIKey(p, e),
+      writeKey: (p, e, k) => getManager().saveAIKey(p, e, k),
+    });
+    ui.aiConfig = store;
+    const state = {
+      disposed: false,
+      parent: null,
+      revision: 0,
+      models: new Map(),
+      loading: false,
+      error: "",
+      usage: null,
+      usageLoading: false,
+      usageError: false,
+    };
+    const identity = (v) => v.provider + ":" + v.endpoint;
+    const node = (tag, cls, text) => ui.node(tag, cls, text);
+    const button = (text, action, id) => {
+      const b = node("button", "settings-button", text);
+      b.type = "button";
+      if (id) b.id = id;
+      b.addEventListener("click", action);
+      return b;
+    };
+    const format = (v) => (ui.number ? ui.number(v) : String(v));
+    const canFetch = (v) => {
+      try {
+        const endpoint = root.ZoTracerInsights.validateEndpoint(v.endpoint);
+        return !!v.apiKey.trim() || endpoint.startsWith("http://");
+      } catch {
+        return false;
+      }
+    };
+    const repaint = () => {
+      if (
+        !state.disposed &&
+        ui.view === "settings" &&
+        state.parent?.isConnected !== false
+      )
+        ui.renderAISettings(state.parent);
+    };
+    async function loadUsage() {
+      if (state.usageLoading || state.disposed) return;
+      state.usageLoading = true;
+      try {
+        state.usage = await getManager().getAIUsage();
+        state.usageError = false;
+      } catch {
+        state.usageError = true;
+      } finally {
+        state.usageLoading = false;
+        repaint();
+      }
+    }
+    ui.aiRequest = function (method, url, options) {
+      const value = store.get();
+      const kind = method === "GET" ? "models" : "generation";
+      const request = client.createTrackedRequest(
+        (...args) => zotero.HTTP.request(...args),
+        (event) => getManager().recordAIUsage(event),
+        {
+          provider: value.provider,
+          endpoint: root.ZoTracerInsights.validateEndpoint(value.endpoint),
+          model: kind === "models" ? "(models)" : value.model,
+          kind,
+        },
+      );
+      return request(method, url, options).finally(() => {
+        state.usage = null;
+      });
+    };
+    win.addEventListener?.(
+      "unload",
+      () => {
+        state.disposed = true;
+        state.revision++;
+        state.parent = null;
+        state.models.clear();
+        store.dispose();
+      },
+      { once: true },
+    );
+    void store.loadKey().then(repaint, () => {
+      state.error = "ai-key-load-failed";
+      repaint();
+    });
+    function renderUsage(parent) {
+      const card = node("section", "settings-card ai-usage-card");
+      card.append(
+        node("h3", "", tr("ai-usage-title")),
+        node("p", "settings-description", tr("ai-usage-description")),
+      );
+      const rows = state.usage?.rows || [],
+        generation = rows.filter((r) => r.kind === "generation");
+      const sum = (key) => generation.reduce((n, r) => n + (r[key] || 0), 0);
+      const stats = node("div", "ai-usage-summary");
+      for (const [label, value] of [
+        ["ai-usage-calls", sum("calls")],
+        ["ai-usage-failed", sum("failed")],
+        [
+          "ai-usage-total",
+          sum("knownTotal")
+            ? format(sum("totalTokens")) + (sum("unknownUsage") ? " + ?" : "")
+            : sum("calls")
+              ? tr("ai-usage-unknown")
+              : 0,
+        ],
+      ]) {
+        const item = node("div", "");
+        item.append(
+          node("span", "settings-description", tr(label)),
+          node("strong", "", String(value)),
+        );
+        stats.append(item);
+      }
+      card.append(stats);
+      if (state.usageError)
+        card.append(node("p", "settings-status", tr("ai-usage-failed-load")));
+      const refresh = button(tr("ai-usage-refresh"), () => void loadUsage());
+      refresh.disabled = state.usageLoading;
+      card.append(refresh);
+      if (generation.length) {
+        const wrap = node("div", "ai-usage-table");
+        const table = node("table", "");
+        const head = node("thead", "");
+        const header = node("tr", "");
+        for (const label of [
+          "ai-provider",
+          "ai-model",
+          "ai-usage-calls",
+          "ai-usage-input",
+          "ai-usage-output",
+          "ai-usage-total",
+        ])
+          header.append(node("th", "", tr(label)));
+        head.append(header);
+        table.append(head);
+        const body = node("tbody", "");
+        for (const row of generation) {
+          const line = node("tr", "");
+          const provider = providers.find((p) => p.id === row.provider);
+          const token = (field, known) =>
+            row[known]
+              ? format(row[field]) +
+                (row[known] < row.succeeded + row.failed ? " + ?" : "")
+              : tr("ai-usage-unknown");
+          const providerCell = node(
+            "td",
+            "",
+            provider?.name.startsWith("ai-")
+              ? tr(provider.name)
+              : provider?.name || row.provider,
+          );
+          providerCell.append(node("small", "ai-usage-endpoint", row.endpoint));
+          line.append(providerCell);
+          for (const text of [
+            row.model,
+            format(row.calls),
+            token("inputTokens", "knownInput"),
+            token("outputTokens", "knownOutput"),
+            token("totalTokens", "knownTotal"),
+          ])
+            line.append(node("td", "", text));
+          body.append(line);
+        }
+        table.append(body);
+        wrap.append(table);
+        card.append(wrap);
+      }
+      card.append(
+        node(
+          "p",
+          "settings-description",
+          tr("ai-model-list-calls", {
+            count: format(
+              rows
+                .filter((r) => r.kind === "models")
+                .reduce((n, r) => n + r.calls, 0),
+            ),
+          }),
+        ),
+      );
+      parent.append(card);
+    }
+    ui.renderAISettings = function (parent) {
+      state.parent = parent;
+      parent.replaceChildren();
+      const value = store.get(),
+        provider = providers.find((p) => p.id === value.provider);
+      const card = node("section", "settings-card ai-settings-card");
+      card.append(
+        node("h3", "", tr("ai-settings-title")),
+        node("p", "settings-description", tr("ai-settings-description")),
+      );
+      const fields = node("div", "ai-settings-fields"),
+        status = node("p", "settings-status");
+      status.setAttribute("role", "status");
+      if (state.error) status.textContent = tr(state.error);
+      const providerLabel = node("label", "", tr("ai-provider")),
+        select = node("select", "settings-select");
+      select.id = "ai-provider";
+      for (const p of providers) {
+        const option = node(
+          "option",
+          "",
+          p.name.startsWith("ai-") ? tr(p.name) : p.name,
+        );
+        option.value = p.id;
+        select.append(option);
+      }
+      select.value = value.provider;
+      select.addEventListener("change", async () => {
+        state.revision++;
+        state.loading = false;
+        state.error = "";
+        try {
+          const pending = store.selectProvider(select.value);
+          ui.renderAISettings(parent);
+          await pending;
+        } catch {
+          state.error = "ai-key-load-failed";
+        }
+        repaint();
+      });
+      providerLabel.append(select);
+      fields.append(providerLabel);
+      let fetchModels, modelSelect, manual;
+      const refreshAvailability = () => {
+        const enabled = canFetch(store.get());
+        if (fetchModels) fetchModels.disabled = !enabled || state.loading;
+        if (modelSelect) modelSelect.disabled = !enabled;
+        if (manual) manual.disabled = !enabled;
+      };
+      for (const [key, id, type] of [
+        ["endpoint", "ai-endpoint", "url"],
+        ["apiKey", "ai-api-key", "password"],
+      ]) {
+        const label = node("label", "", tr(id)),
+          input = node("input", "settings-input");
+        input.id = id;
+        input.type = type;
+        input.value = value[key];
+        input.autocomplete = "off";
+        input.placeholder =
+          key === "apiKey"
+            ? tr("ai-key-placeholder")
+            : "https://…/v1/chat/completions";
+        input.addEventListener("input", () => {
+          state.revision++;
+          state.loading = false;
+          store.update({ [key]: input.value });
+          if (key === "endpoint") {
+            const secret = parent.querySelector?.("#ai-api-key");
+            if (secret) secret.value = store.get().apiKey;
+          }
+          status.textContent = "";
+          refreshAvailability();
+        });
+        if (key === "endpoint")
+          input.addEventListener("change", async () => {
+            try {
+              await store.loadKey();
+            } catch {
+              state.error = "ai-key-load-failed";
+            }
+            repaint();
+          });
+        label.append(input);
+        fields.append(label);
+      }
+      const modelLabel = node("label", "", tr("ai-model"));
+      modelSelect = node("select", "settings-select");
+      modelSelect.id = "ai-model-select";
+      const cached = state.models.get(identity(value));
+      const available =
+        cached?.key === value.apiKey ? cached.models : provider.models;
+      for (const name of [
+        ...new Set([...(value.model ? [value.model] : []), ...available]),
+      ]) {
+        const option = node("option", "", name);
+        option.value = name;
+        modelSelect.append(option);
+      }
+      const custom = node("option", "", tr("ai-model-manual"));
+      custom.value = "__custom__";
+      modelSelect.append(custom);
+      modelSelect.value = value.model || "__custom__";
+      manual = node("input", "settings-input");
+      manual.id = "ai-model";
+      manual.value = value.model;
+      manual.hidden = modelSelect.value !== "__custom__";
+      manual.placeholder = tr("discovery-model-placeholder");
+      modelSelect.addEventListener("change", () => {
+        manual.hidden = modelSelect.value !== "__custom__";
+        if (!manual.hidden) {
+          store.update({ model: "" });
+          manual.value = "";
+          manual.focus?.();
+        } else {
+          store.update({ model: modelSelect.value });
+          manual.value = modelSelect.value;
+        }
+      });
+      manual.addEventListener("input", () =>
+        store.update({ model: manual.value }),
+      );
+      fetchModels = button(
+        state.loading ? tr("ai-models-loading") : tr("ai-models-fetch"),
+        async () => {
+          const snapshot = store.get(),
+            token = ++state.revision;
+          state.loading = true;
+          state.error = "";
+          ui.renderAISettings(parent);
+          try {
+            const models = await client.listModels({
+              request: (...args) => ui.aiRequest(...args),
+              endpoint: snapshot.endpoint,
+              apiKey: snapshot.apiKey,
+            });
+            if (state.disposed || token !== state.revision) return;
+            state.models.set(identity(snapshot), {
+              key: snapshot.apiKey,
+              models,
+            });
+          } catch {
+            if (!state.disposed && token === state.revision)
+              state.error = "ai-models-failed";
+          } finally {
+            if (!state.disposed && token === state.revision) {
+              state.loading = false;
+              repaint();
+            }
+          }
+        },
+        "ai-fetch-models",
+      );
+      modelLabel.append(modelSelect, manual, fetchModels);
+      fields.append(modelLabel);
+      refreshAvailability();
+      card.append(
+        fields,
+        node("p", "settings-description", tr("ai-key-persistent")),
+        node("p", "settings-description", tr("ai-models-help")),
+      );
+      if (value.provider === "qwen")
+        card.append(node("p", "settings-description", tr("ai-qwen-region")));
+      const actions = node("div", "settings-row");
+      const save = button(
+        tr("ai-save"),
+        async () => {
+          save.disabled = true;
+          status.textContent = tr("ai-saving");
+          try {
+            await store.save();
+            status.textContent = tr("ai-saved");
+          } catch {
+            status.textContent = tr("ai-save-failed");
+          } finally {
+            save.disabled = false;
+          }
+        },
+        "ai-save",
+      );
+      actions.append(save);
+      if (provider.docs)
+        actions.append(
+          button(tr("ai-provider-docs"), () => zotero.launchURL(provider.docs)),
+        );
+      card.append(actions, status);
+      parent.append(card);
+      renderUsage(parent);
+      if (!state.usage && !state.usageLoading && !state.usageError)
+        void loadUsage();
+    };
+  }
+  return { providers, createStore, attach };
+});

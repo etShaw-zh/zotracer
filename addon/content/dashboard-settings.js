@@ -17,7 +17,7 @@
     ["en-US", "settings-language-en"],
     ["zh-CN", "settings-language-zh"],
   ];
-  const TABS = ["personal", "app", "developer"];
+  const TABS = ["personal", "app", "ai", "developer"];
   const STAT_ROWS = [
     ["settings-stats-activities", "activities"],
     ["settings-stats-items", "items"],
@@ -525,7 +525,8 @@
       host.append(layout);
       buildPersonal(panels.children[0]);
       buildApp(panels.children[1]);
-      buildDeveloper(panels.children[2]);
+      ui.renderAISettings?.(panels.children[2]);
+      buildDeveloper(panels.children[3]);
     }
 
     async function checkUpdate({ silent = false } = {}) {
@@ -779,6 +780,10 @@
       } catch {
         /* logging must never break the dashboard */
       }
+    };
+    ui.openAISettings = function () {
+      state.tab = "ai";
+      ui.switchView("settings");
     };
     ui.renderSettings = function () {
       draw.call(this);

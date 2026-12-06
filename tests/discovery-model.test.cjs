@@ -1,0 +1,170 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const m = require("../addon/content/dashboard-discovery-model.js");
+const row = (id, text, extra = {}) => ({
+  id,
+  noteKey: "N" + id,
+  noteText: text,
+  itemType: "note",
+  articleKey: "A",
+  articleTitle: "Paper",
+  libraryId: 1,
+  timestamp: "2025-01-01 12:00:00",
+  ...extra,
+});
+test("normalizes inert HTML/entities and deduplicates newest per article", () => {
+  assert.equal(
+    m.normalizeText("<p>Hello&nbsp;&amp; &#65;</p><script>bad()</script>"),
+    "Hello & A",
+  );
+  const e = m.buildEvidence([
+    row(1, "<p>Hello</p>"),
+    row(2, "Hello", { timestamp: "2026-01-01 12:00:00" }),
+    row(3, "", { annotationText: null }),
+  ]);
+  assert.equal(e.length, 1);
+  assert.equal(e[0].id, "2");
+  assert.equal(
+    m.buildEvidence([
+      row(1, "same", { articleKey: null }),
+      row(2, "same", { articleKey: null }),
+    ]).length,
+    2,
+  );
+});
+test("daily groups stable, prefer older evidence and wander never repeats", () => {
+  const e = m.buildEvidence([
+    row(1, "old", { subjectTags: [{ tag: "work" }] }),
+    row(2, "recent", { articleKey: "B", timestamp: "2026-12-05 00:00:00" }),
+  ]);
+  const now = new Date(2026, 11, 6);
+  assert.deepEqual(m.dailyPicks(e, now), m.dailyPicks(e, now));
+  assert.equal(m.dailyPicks(e, now).length, 1);
+  assert.equal(m.dailyPicks(e, now)[0].reason, "older-note");
+  assert.equal(m.wanderPool(e, "work").length, 1);
+  assert.equal(m.nextWander(e, "1", () => 0).id, "2");
+});
+
+test("plain annotation comparison symbols remain original text", () => {
+  const text = "If x < y and z > q, continue";
+  const evidence = m.buildEvidence([
+    {
+      id: 1,
+      itemType: "annotation",
+      annotationKey: "A",
+      libraryId: 1,
+      timestamp: "2026-01-01",
+      annotationText: text,
+      annotationComment: "<literal>",
+    },
+  ]);
+  assert.equal(evidence[0].text, text + " <literal>");
+});
+
+test("personal evidence excludes shared rows unless collaborative is explicit", () => {
+  const rows = [
+    row(1, "mine", { attribution: "personal" }),
+    row(2, "shared", { libraryId: 7, attribution: "shared-unattributed" }),
+  ];
+  assert.equal(m.buildEvidence(rows).length, 1);
+  assert.equal(m.buildEvidence(rows)[0].sourceType, "personal");
+  assert.equal(m.buildEvidence(rows)[0].attribution, "personal");
+  const shared = m.buildEvidence([rows[1]], { source: "collaborative" });
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].sourceType, "collaborative");
+  assert.equal(shared[0].attribution, "shared-unattributed");
+  assert.equal(shared[0].evidenceType, "note");
+  assert.equal(
+    m.dailyPicks(
+      m.buildEvidence([row(1, "same"), row(2, "same", { libraryId: 7 })]),
+      new Date(2026, 11, 6),
+    ).length,
+    2,
+  );
+});
+
+const rssData = () => ({
+  sources: [
+    { id: 7, name: "Feed A" },
+    { id: 9, name: "Feed B" },
+  ],
+  articles: [
+    {
+      id: 10,
+      title: "  Real title  ",
+      abstract: "Never use this",
+      firstSeenAt: "2025-01-02 03:04:05",
+      publicationDate: "1999-01-01",
+      sourceIds: [7, 9],
+      libraryId: 7,
+      localItemId: 20,
+      authors: "Author",
+      journal: "Journal",
+      doi: "10.1234/test",
+      url: "https://example.org",
+    },
+  ],
+});
+test("subscription evidence keeps title-only provenance and actual item identity", () => {
+  const [e] = m.buildSubscriptionEvidence(rssData());
+  assert.equal(e.text, "Real title");
+  assert.equal(e.title, "Real title");
+  assert.equal(e.id, "rss:10");
+  assert.equal(e.articleKey, "rss:10");
+  assert.equal(e.sourceType, "subscriptions");
+  assert.equal(e.attribution, "source");
+  assert.equal(e.evidenceType, "title-only");
+  assert.equal(e.kind, "article");
+  assert.equal(e.libraryID, 7);
+  assert.equal(e.itemID, 20);
+  assert.equal(e.articleId, 20);
+  assert.deepEqual(e.sourceNames, ["Feed A", "Feed B"]);
+  assert.equal(e.timestamp, "2025-01-02T03:04:05.000Z");
+  assert.equal(e.publicationDate, "1999-01-01");
+  assert.equal(
+    m.buildSubscriptionEvidence(rssData(), { sourceId: "9" }).length,
+    1,
+  );
+  assert.equal(
+    m.buildSubscriptionEvidence(rssData(), { sourceId: 20 }).length,
+    0,
+  );
+  assert.equal(
+    m.dailyPicks([e], new Date(2026, 11, 6))[0].reason,
+    "older-article",
+  );
+  assert.equal(
+    m.dailyPicks([e], new Date(2025, 0, 2))[0].reason,
+    "recorded-article",
+  );
+});
+test("subscription dates remain recorded dates and unknown dates are never invented", () => {
+  const data = rssData();
+  data.articles.push({
+    ...data.articles[0],
+    id: 11,
+    firstSeenAt: 1735787045000,
+  });
+  data.articles.push({ ...data.articles[0], id: 12, firstSeenAt: "invalid" });
+  data.articles.push({ ...data.articles[0], id: 13, title: " " });
+  data.articles.push({ ...data.articles[0] });
+  const e = m.buildSubscriptionEvidence(data);
+  assert.equal(e.length, 3);
+  assert.equal(
+    e.find((x) => x.id === "rss:11").timestamp,
+    "2025-01-02T03:04:05.000Z",
+  );
+  assert.equal(e.find((x) => x.id === "rss:12").timestamp, "");
+});
+test("subscription evidence is bounded to newest 2000 unique records", () => {
+  const data = rssData();
+  data.articles = Array.from({ length: 2002 }, (_, id) => ({
+    ...data.articles[0],
+    id,
+    firstSeenAt: 1700000000000 + id,
+  }));
+  const e = m.buildSubscriptionEvidence(data);
+  assert.equal(e.length, 2000);
+  assert.equal(e[0].id, "rss:2001");
+  assert.equal(e.at(-1).id, "rss:2");
+});

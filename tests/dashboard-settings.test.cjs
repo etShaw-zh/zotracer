@@ -195,14 +195,14 @@ test("byte sizes use the closest unit", () => {
   assert.equal(api.formatBytes(0), "0 B");
 });
 
-test("settings render three category tabs and show one panel at a time", async () => {
+test("settings render four category tabs and show one panel at a time", async () => {
   const f = frontend();
   f.ui.renderSettings();
   await flush();
   const tabs = f.host.all().filter((node) => node.className === "settings-tab");
   assert.deepEqual(
     tabs.map((node) => node.attributes.role),
-    ["tab", "tab", "tab"],
+    ["tab", "tab", "tab", "tab"],
   );
   assert.equal(tabs[0].attributes["aria-selected"], "true");
   const panels = f.host
@@ -210,7 +210,7 @@ test("settings render three category tabs and show one panel at a time", async (
     .filter((node) => node.className === "settings-panel");
   assert.deepEqual(
     panels.map((node) => node.hidden),
-    [false, true, true],
+    [false, true, true, true],
   );
   tabs[1].listeners.click();
   await flush();
@@ -219,7 +219,7 @@ test("settings render three category tabs and show one panel at a time", async (
     .filter((node) => node.className === "settings-panel");
   assert.deepEqual(
     after.map((node) => node.hidden),
-    [true, false, true],
+    [true, false, true, true],
   );
 });
 

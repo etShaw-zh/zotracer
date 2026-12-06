@@ -1,3 +1,5 @@
+import { AIStorage, type AIUsageEvent } from "./aiStorage";
+import { DiscoveryRepository } from "./db/discovery";
 import { CharteroImportRepository } from "./db/chartero-import";
 import { ZoteroCharteroSource, CHARTERO_RULE_VERSION } from "./charteroImport";
 import { runImportJob } from "./importJob";
@@ -85,6 +87,28 @@ export class DatabaseManager {
     return task;
   }
 
+  private aiStorage = new AIStorage();
+
+  public getAIKey(provider: string, endpoint: string): Promise<string> {
+    return this.run(() => this.aiStorage.getAIKey(provider, endpoint));
+  }
+
+  public saveAIKey(
+    provider: string,
+    endpoint: string,
+    key: string,
+  ): Promise<void> {
+    return this.run(() => this.aiStorage.saveAIKey(provider, endpoint, key));
+  }
+
+  public getAIUsage() {
+    return this.run(() => this.aiStorage.getAIUsage());
+  }
+
+  public recordAIUsage(event: AIUsageEvent) {
+    return this.run(() => this.aiStorage.recordAIUsage(event));
+  }
+
   public logActivity(data: ActivityData) {
     return this.run(() => this.repository.record(data));
   }
@@ -132,6 +156,44 @@ export class DatabaseManager {
         visibleOnly: true,
       }),
     );
+  }
+
+  public getDiscoveryEvidence(
+    options: {
+      source?: "personal" | "collaborative";
+      groupId?: number | string;
+    } = {},
+  ) {
+    return this.run(async () => {
+      const source = options.source ?? "personal";
+      if (source !== "personal" && source !== "collaborative")
+        throw new Error("Unknown Discovery source");
+      const sources = Zotero.Libraries.getAll()
+        .filter((library) => library.libraryType === "group")
+        .map((library) => ({
+          id: library.libraryID,
+          name:
+            library.name ||
+            Zotero.Libraries.getName(library.libraryID) ||
+            String(library.libraryID),
+        }));
+      let ids = sources.map((library) => library.id);
+      if (options.groupId !== undefined) {
+        const id = Number(options.groupId);
+        if (
+          source !== "collaborative" ||
+          !Number.isSafeInteger(id) ||
+          !ids.includes(id)
+        )
+          throw new Error("Unknown Discovery group");
+        ids = [id];
+      }
+      const data = await new DiscoveryRepository(this.db, this.repository).read(
+        source === "personal" ? Zotero.Libraries.userLibraryID : ids,
+        { shared: source === "collaborative" },
+      );
+      return { ...data, sources };
+    });
   }
 
   public getDashboardRelations() {
@@ -189,6 +251,24 @@ export class DatabaseManager {
       });
     }
     return this.subscriptionsPromise;
+  }
+
+  public async getDiscoverySubscriptions(
+    sourceId?: number | string,
+  ): Promise<SubscriptionsData> {
+    const epoch = this.subscriptionEpoch;
+    const stopped = () =>
+      this.stopping || !!Zotero.closing || epoch !== this.subscriptionEpoch;
+    if (stopped()) throw new Error("ZoTracer database is shutting down");
+    const metadata = await readSubscriptionSources(stopped);
+    if (stopped()) throw new Error("ZoTracer database is shutting down");
+    return this.run(async () => {
+      if (stopped()) throw new Error("ZoTracer database is shutting down");
+      return new SubscriptionsRepository(this.db).readDiscovery(
+        metadata,
+        sourceId,
+      );
+    });
   }
 
   public getTags() {

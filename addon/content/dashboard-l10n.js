@@ -13,6 +13,160 @@
   const RESOURCE = NAMESPACE + "-dashboard.ftl";
   const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
   const FALLBACK = {
+    "nav-caption-subscriptions": "SUBSCRIPTIONS",
+    "eyebrow-subscriptions": "SUBSCRIPTIONS",
+    "discovery-material-source": "Material source",
+    "discovery-source-personal": "Personal study",
+    "discovery-source-collaborative": "Collaborative research",
+    "discovery-source-subscriptions": "Subscription discoveries",
+    "discovery-group-library": "Group library",
+    "discovery-feed-source": "Subscription source",
+    "discovery-all-groups": "All group libraries",
+    "discovery-all-feeds": "All subscriptions",
+    "discovery-find-source": "Find a source",
+    "discovery-shared-material":
+      "Group-library notes and annotations are shared material. They do not establish your personal reading or views.",
+    "discovery-title-only-material":
+      "Based on titles recorded in subscription history. No abstract or full text is inferred; insights can suggest topics, not paper findings.",
+    "discovery-subscription-title": "Recorded subscription title",
+    "discovery-open-publication": "Open publication ↗",
+    "discovery-empty-personal":
+      "Add notes or text annotations in your personal library, then refresh. Reading clicks and RSS imports do not become thoughts.",
+    "discovery-empty-collaborative":
+      "No eligible text notes or annotations were recorded in these group libraries. Try another group or refresh records.",
+    "discovery-empty-subscriptions":
+      "No literature titles were recorded for this subscription selection. Check Subscriptions or choose another source.",
+    "discovery-rss-count":
+      "{ $count } recorded titles · Subscription history · Title-only evidence",
+    "discovery-rss-count-capped":
+      "{ $count } titles · Showing up to { $limit } recent subscription records · Title-only evidence",
+    "discovery-wander-subscriptions":
+      "Wander through recorded literature titles",
+    "discovery-reason-older-article": "A previously recorded paper",
+    "discovery-reason-recorded-article": "A subscription lead",
+    "discovery-model-configured": "Configured · { $model }",
+    "discovery-all-history": "All recorded history",
+    "discovery-period-count":
+      "{ $count } of { $total } fragments in this period · Latest record: { $date }",
+    "discovery-date-unknown": "Unknown date",
+    "discovery-no-period-evidence":
+      "The AI configuration is available, but this period has no recorded material from the selected source. Choose a longer period or All recorded history, then preview again.",
+    "discovery-preview-config-failed":
+      "The saved model configuration is invalid. Check the endpoint and model in AI settings.",
+    "discovery-preview-data-failed":
+      "Unable to prepare the selected fragments. Refresh records and try again; no model request was sent.",
+    "ai-key-persistent":
+      "Saved API keys are kept in the local password manager, separately for each provider and endpoint. Switching restores the corresponding key. Blank the key and save to remove it.",
+    "ai-key-placeholder": "Enter API key, then choose a model",
+    "ai-key-load-failed":
+      "Unable to read the saved API key. Check access to the local password manager.",
+    "ai-model-manual": "Enter a custom model…",
+    "ai-models-fetch": "Fetch available models",
+    "ai-models-loading": "Loading models…",
+    "ai-models-failed":
+      "Unable to fetch models. Check the key and endpoint; you can still choose a preset or enter a model manually.",
+    "ai-models-help":
+      "Enter a key to enable model selection. Fetch queries the provider’s model-list API; it does not generate content. Suggested models remain available if listing is unsupported. Local HTTP services may omit a key.",
+    "ai-saving": "Saving…",
+    "ai-usage-title": "Model usage",
+    "ai-usage-description":
+      "Local cumulative request counts and provider-reported tokens. Failed requests count as attempts; missing token fields remain unknown. These are usage records, not a provider billing statement.",
+    "ai-usage-calls": "Calls",
+    "ai-usage-failed": "Failed requests",
+    "ai-usage-total": "Total tokens",
+    "ai-usage-input": "Input tokens",
+    "ai-usage-output": "Output tokens",
+    "ai-usage-unknown": "Unknown",
+    "ai-usage-failed-load":
+      "Unable to load saved usage records. Please refresh.",
+    "ai-usage-refresh": "Refresh usage",
+    "ai-model-list-calls":
+      "Model-list requests: { $count } (counted separately, no token estimate).",
+    "settings-tab-ai": "AI settings",
+    "ai-settings-title": "AI provider and model",
+    "ai-settings-description":
+      "Choose a preset or a custom OpenAI-compatible Chat Completions service. Models and endpoints remain editable. Fetching models sends no research content.",
+    "ai-provider": "Provider",
+    "ai-provider-local": "Local compatible service",
+    "ai-provider-custom": "Custom compatible service",
+    "ai-endpoint": "Chat Completions endpoint",
+    "ai-model": "Model ID",
+    "ai-api-key": "API key",
+    "ai-key-window-only":
+      "Keys are saved per provider and endpoint in the local password manager.",
+    "ai-qwen-region":
+      "The preset uses the Beijing endpoint. For another region or a workspace-specific domain, replace the endpoint with the one from your Alibaba Cloud console; regional keys may differ.",
+    "ai-save": "Save configuration",
+    "ai-saved": "Profile and API key saved locally.",
+    "ai-save-failed":
+      "Unable to save. Check the endpoint, model and access to the local password manager.",
+    "ai-provider-docs": "Provider documentation ↗",
+    "ai-not-configured":
+      "Configure a model and API key in AI settings first. Local HTTP services may omit the key.",
+    "nav-rediscover": "Rediscover",
+    "nav-insights": "Insights",
+    "nav-wander": "Wander",
+    "view-rediscover-title": "Rediscover",
+    "view-rediscover-subtitle":
+      "Revisit recorded research materials and let research threads grow.",
+    "view-insights-title": "Insights",
+    "view-insights-subtitle":
+      "Find connections in your selected research materials, with evidence you can revisit.",
+    "view-wander-title": "Wander",
+    "view-wander-subtitle":
+      "Step off the familiar path and meet a research lead.",
+    "discovery-note": "Note",
+    "discovery-annotation": "Annotation",
+    "discovery-open-source": "Open in Zotero ↗",
+    "discovery-context": "Revisit context",
+    "discovery-loading": "Finding your recorded thoughts…",
+    "discovery-load-failed": "Unable to load local evidence. Please retry.",
+    "discovery-retry": "Retry",
+    "discovery-empty-title": "No recorded material here yet",
+    "discovery-empty-description":
+      "Add notes or text annotations in your personal library, then refresh. Reading clicks and RSS imports do not become thoughts.",
+    "discovery-data-source":
+      "{ $count } distinct fragments · { $source } · Local activity history",
+    "discovery-data-capped":
+      "{ $count } fragments from up to { $limit } recent events · { $source }",
+    "discovery-today": "Today’s research threads",
+    "discovery-refresh": "Refresh records",
+    "discovery-reason-older-note": "An earlier thought",
+    "discovery-reason-older-annotation": "A passage worth revisiting",
+    "discovery-reason-recorded-thought": "A recorded thought",
+    "discovery-wander-source": "Wander through notes and annotations",
+    "discovery-topic": "Topic",
+    "discovery-all-topics": "All topics",
+    "discovery-no-topic": "No fragments match this topic.",
+    "discovery-encounter": "Encounter { $count }",
+    "discovery-next": "Take another step",
+    "discovery-single-record": "Only one fragment is available in this topic.",
+    "discovery-model-title": "Generate from your recorded thoughts",
+    "discovery-model-description":
+      "Configure the model in Preferences → AI settings. Preview records here before explicitly sending them.",
+    "discovery-endpoint": "Endpoint",
+    "discovery-model": "Model",
+    "discovery-api-key": "API key (optional for local services)",
+    "discovery-model-placeholder": "Provider’s model ID",
+    "discovery-key-placeholder": "Kept in this window only",
+    "discovery-time-range": "Evidence period",
+    "discovery-last-days": "Last { $days } days",
+    "discovery-preview": "Preview records",
+    "discovery-generating": "Generating…",
+    "discovery-generate": "Send these records and generate",
+    "discovery-send-summary":
+      "{ $count } fragments will be sent to { $endpoint }",
+    "discovery-send-disclosure":
+      "Sends only the previewed records, including their source and evidence type. No attachments or full-text files are sent. Group material is included only when that source is selected. The provider may charge for this request.",
+    "discovery-payload-truncated":
+      "The preview is limited to 20 fragments and 16 KB; some text or metadata was shortened.",
+    "discovery-exact-payload": "Inspect the exact records to be sent",
+    "discovery-preview-failed":
+      "Check the endpoint and model, and make sure the selected period contains evidence.",
+    "discovery-generation-failed":
+      "Generation failed. Check your service, model, API key and connection. The response must include valid evidence references.",
+    "discovery-ai-label": "AI generated · Verify against sources",
+    "discovery-evidence-count": "View evidence · { $count } fragments",
     "window-title": "ZoTracer · Research dashboard",
     "sidebar-tagline": "YOUR RESEARCH JOURNEY, AT A GLANCE",
     "sidebar-nav-label": "Primary navigation",
@@ -53,7 +207,8 @@
     "view-subscriptions-subtitle":
       "Follow new work and explore ideas beyond your current questions.",
     "view-settings-title": "Settings",
-    "view-settings-subtitle": "Appearance, language, updates and local data.",
+    "view-settings-subtitle":
+      "Appearance, language, AI, updates and local data.",
     "status-ready": "Ready when you are",
     "status-updated": "Updated { $time }",
     "status-loading": "Loading your research activity…",
@@ -565,6 +720,153 @@
       "Pick up to 6; remaining slots fill with your highest tiers.",
   };
   const ZH = {
+    "nav-caption-subscriptions": "订阅",
+    "eyebrow-subscriptions": "订阅",
+    "discovery-material-source": "材料来源",
+    "discovery-source-personal": "个人积累",
+    "discovery-source-collaborative": "协作积累",
+    "discovery-source-subscriptions": "订阅新知",
+    "discovery-group-library": "协作文库",
+    "discovery-feed-source": "订阅源",
+    "discovery-all-groups": "全部协作文库",
+    "discovery-all-feeds": "全部订阅源",
+    "discovery-find-source": "查找来源",
+    "discovery-shared-material":
+      "这里展示群组文库中的共享笔记与批注，不代表你的个人阅读或观点。",
+    "discovery-title-only-material":
+      "依据订阅历史中记录的文献标题，不推断摘要或全文；洞察可提示主题线索，不代表论文研究结论。",
+    "discovery-subscription-title": "订阅文献标题",
+    "discovery-open-publication": "打开文献链接 ↗",
+    "discovery-empty-personal":
+      "在个人文库中留下笔记或文字批注后，点击刷新。阅读点击不会作为思考片段展示。",
+    "discovery-empty-collaborative":
+      "这些协作文库中暂无已记录的文字批注或笔记。可切换群组或刷新记录。",
+    "discovery-empty-subscriptions":
+      "所选订阅源暂无已记录的文献标题，可查看文献订阅页面或切换来源。",
+    "discovery-rss-count": "{ $count } 篇已记录文献 · 订阅历史 · 仅标题依据",
+    "discovery-rss-count-capped":
+      "{ $count } 篇文献 · 最多展示最近 { $limit } 条订阅记录 · 仅标题依据",
+    "discovery-wander-subscriptions": "在已记录的订阅文献中漫步",
+    "discovery-reason-older-article": "曾记录的文献",
+    "discovery-reason-recorded-article": "一条订阅线索",
+    "discovery-model-configured": "已配置 · { $model }",
+    "discovery-all-history": "全部历史记录",
+    "discovery-period-count":
+      "所选范围 { $count } 条／全部 { $total } 条片段 · 最近记录：{ $date }",
+    "discovery-date-unknown": "日期未知",
+    "discovery-no-period-evidence":
+      "AI 配置已就绪，但所选来源在该时段没有已记录的材料。请选择更长时段或“全部历史记录”后再次预览。",
+    "discovery-preview-config-failed":
+      "已保存的模型配置无效，请在 AI 设置中检查接口地址与模型。",
+    "discovery-preview-data-failed":
+      "无法整理所选片段，请刷新记录后重试；尚未发送模型请求。",
+    "ai-key-persistent":
+      "保存的 API Key 存放在本机密码管理器中，按提供方与接口地址分别保存，切换时会恢复对应密钥。清空密钥并保存可删除。",
+    "ai-key-placeholder": "先填写 API Key，再选择模型",
+    "ai-key-load-failed":
+      "无法读取已保存的 API Key，请检查本机密码管理器的访问状态。",
+    "ai-model-manual": "手动填写模型…",
+    "ai-models-fetch": "获取可用模型",
+    "ai-models-loading": "正在获取模型…",
+    "ai-models-failed":
+      "获取模型失败，请检查密钥与地址；仍可选择建议模型或手动填写。",
+    "ai-models-help":
+      "填写密钥后即可选择模型。“获取可用模型”查询提供方的模型列表，不生成内容；接口不支持列表时，仍可选择建议模型或手动填写。本地 HTTP 服务可不填密钥。",
+    "ai-saving": "正在保存…",
+    "ai-usage-title": "模型调用与用量",
+    "ai-usage-description":
+      "本机累计的请求次数与服务返回的 token 用量。失败请求也计入调用次数，未返回的 token 字段显示未知；此处不是服务商账单。",
+    "ai-usage-calls": "调用次数",
+    "ai-usage-failed": "失败请求",
+    "ai-usage-total": "总 token",
+    "ai-usage-input": "输入 token",
+    "ai-usage-output": "输出 token",
+    "ai-usage-unknown": "未知",
+    "ai-usage-failed-load": "无法读取已保存的用量记录，请刷新重试。",
+    "ai-usage-refresh": "刷新用量",
+    "ai-model-list-calls":
+      "模型列表请求：{ $count } 次（单独统计，不估算 token）。",
+    "settings-tab-ai": "AI 设置",
+    "ai-settings-title": "AI 提供方与模型",
+    "ai-settings-description":
+      "选择预设提供方或自定义兼容 OpenAI Chat Completions 的服务。模型名称和接口地址均可修改，获取模型列表不会发送研究内容。",
+    "ai-provider": "AI 提供方",
+    "ai-provider-local": "本地兼容服务",
+    "ai-provider-custom": "自定义兼容服务",
+    "ai-endpoint": "接口地址（Chat Completions）",
+    "ai-model": "模型名称",
+    "ai-api-key": "API Key",
+    "ai-key-window-only": "密钥按提供方和地址保存在本机密码管理器中。",
+    "ai-qwen-region":
+      "预设使用北京地域接口。如使用其他地域或业务空间专属域名，请按百炼控制台修改地址；不同地域的密钥可能不通用。",
+    "ai-save": "保存配置",
+    "ai-saved": "配置与 API Key 已保存在本机。",
+    "ai-save-failed":
+      "保存失败，请检查接口地址、模型名称及本机密码管理器的访问状态。",
+    "ai-provider-docs": "提供方文档 ↗",
+    "ai-not-configured":
+      "请先在 AI 设置中配置模型与 API Key；本地 HTTP 服务可不填密钥。",
+    "nav-rediscover": "研究回顾",
+    "nav-insights": "研究洞察",
+    "nav-wander": "随机漫步",
+    "view-rediscover-title": "研究回顾",
+    "view-rediscover-subtitle": "重访记录中的研究材料，让线索继续生长。",
+    "view-insights-title": "研究洞察",
+    "view-insights-subtitle":
+      "从所选研究材料中寻找联系，回到原始记录核对依据。",
+    "view-wander-title": "随机漫步",
+    "view-wander-subtitle": "离开熟悉的路径，偶遇一条值得探索的研究线索。",
+    "discovery-note": "笔记",
+    "discovery-annotation": "批注",
+    "discovery-open-source": "在 Zotero 中打开 ↗",
+    "discovery-context": "看看上下文",
+    "discovery-loading": "正在整理你的思考片段…",
+    "discovery-load-failed": "暂时无法读取本地记录，请重试。",
+    "discovery-retry": "重试",
+    "discovery-empty-title": "暂无可探索的记录",
+    "discovery-empty-description":
+      "在个人文库中留下笔记或文字批注后，点击刷新。阅读点击和 RSS 入库记录不会作为思考片段展示。",
+    "discovery-data-source":
+      "{ $count } 条独立片段 · { $source } · 来自本地活动记录",
+    "discovery-data-capped":
+      "{ $count } 条独立片段 · 最多检查最近 { $limit } 条候选记录 · { $source }",
+    "discovery-today": "今天，回看这些研究线索",
+    "discovery-refresh": "刷新记录",
+    "discovery-reason-older-note": "过去留下的思考",
+    "discovery-reason-older-annotation": "值得再读的片段",
+    "discovery-reason-recorded-thought": "最近留下的思考",
+    "discovery-wander-source": "从批注与笔记中漫步",
+    "discovery-topic": "漫步范围",
+    "discovery-all-topics": "全部主题",
+    "discovery-no-topic": "这个主题下暂无片段。",
+    "discovery-encounter": "第 { $count } 次偶遇",
+    "discovery-next": "再走一步",
+    "discovery-single-record": "当前主题只有一条片段。",
+    "discovery-model-title": "从你的研究片段中寻找联系",
+    "discovery-model-description":
+      "在偏好设置 → AI 设置中配置模型。在此预览记录后，再主动发送生成。",
+    "discovery-endpoint": "服务地址",
+    "discovery-model": "模型名称",
+    "discovery-api-key": "API Key（本地服务可留空）",
+    "discovery-model-placeholder": "填写服务商的模型 ID",
+    "discovery-key-placeholder": "仅保留在当前窗口",
+    "discovery-time-range": "记录范围",
+    "discovery-last-days": "近 { $days } 天",
+    "discovery-preview": "预览将发送的记录",
+    "discovery-generating": "正在生成…",
+    "discovery-generate": "发送这些记录并生成",
+    "discovery-send-summary": "将向 { $endpoint } 发送 { $count } 条片段",
+    "discovery-send-disclosure":
+      "仅发送预览所示记录及其来源、材料类型，不发送附件或全文文件。只有选择协作来源时才包含群组材料；模型服务可能收取费用。",
+    "discovery-payload-truncated":
+      "预览最多包含 20 条片段、16 KB 内容，部分文字或元数据已截短。",
+    "discovery-exact-payload": "查看将发送的完整记录",
+    "discovery-preview-failed":
+      "请检查服务地址、模型名称，以及所选时段是否有记录。",
+    "discovery-generation-failed":
+      "生成失败，请检查服务、模型、API Key 和网络；返回内容必须包含有效的证据引用。",
+    "discovery-ai-label": "AI 生成 · 请核对原始记录",
+    "discovery-evidence-count": "查看依据 · { $count } 条片段",
     "window-title": "ZoTracer · 研究面板",
     "sidebar-tagline": "你的研究轨迹，一目了然",
     "sidebar-nav-label": "主导航",
@@ -599,7 +901,7 @@
     "view-subscriptions-title": "文献订阅",
     "view-subscriptions-subtitle": "追踪新成果，探索当前问题之外的想法。",
     "view-settings-title": "偏好设置",
-    "view-settings-subtitle": "外观、语言、更新与本地数据。",
+    "view-settings-subtitle": "外观、语言、AI、更新与本地数据。",
     "status-ready": "随时可用",
     "status-updated": "更新于 { $time }",
     "status-loading": "正在加载你的研究活动…",

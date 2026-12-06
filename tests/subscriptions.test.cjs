@@ -339,3 +339,75 @@ test("subscription SELECT returns recorded rows with Zotero command classificati
   assert.equal(data.articles[0].title, "Recorded RSS title");
   assert.equal(data.sources[0].articleCount, 1);
 });
+
+test("Discovery subscriptions filters authoritative feed IDs before a global newest article cap", async () => {
+  const db = new Connection();
+  await migration().initializeDatabase(db);
+  db.sqlite
+    .exec(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<2102)
+    INSERT INTO items(id,identity_key,library_id,zotero_key,item_type,title)
+    SELECT x,'discovery-'||x,CASE WHEN x=2102 THEN 99 WHEN x%2=0 THEN 7 ELSE 8 END,'key-'||x,'journalArticle','Title '||x FROM n;
+    INSERT INTO articles(item_id) SELECT id FROM items;
+    INSERT INTO activities(timestamp,recorded_at,event_type,article_id,source_type,source_event,source_id,details_json)
+    SELECT printf('2026-%04d',id),id,'add_item',id,'item','add',id,'{}' FROM items;`);
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = async (sql, params) => {
+    assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
+    return query(sql, params);
+  };
+  const repo = new (loadTS(
+    "src/modules/db/subscriptions.ts",
+  ).SubscriptionsRepository)(db);
+  const metadata = {
+    sources: [7, 8].map((libraryId) => ({
+      libraryId,
+      name: String(libraryId),
+      url: "",
+    })),
+    issues: [],
+  };
+  const all = await repo.readDiscovery(metadata);
+  assert.equal(all.limit, 2000);
+  assert.equal(all.capReached, true);
+  assert.equal(all.articles.length, 2000);
+  assert.equal(all.articles[0].id, 2101);
+  assert.equal(all.articles.at(-1).id, 102);
+  const selected = await repo.readDiscovery(metadata, "7");
+  assert.ok(selected.articles.every((article) => article.libraryId === 7));
+  assert.equal(selected.sources.length, 2);
+  assert.equal(selected.capReached, false);
+  await assert.rejects(repo.readDiscovery(metadata, 99), /source/i);
+  db.queryAsync = async () => {
+    throw Error("empty feeds queried");
+  };
+  assert.equal(
+    (await repo.readDiscovery({ sources: [], issues: [] })).articles.length,
+    0,
+  );
+});
+
+test("Discovery subscriptions shutdown during metadata enumeration never opens database", async () => {
+  let finish;
+  const pending = new Promise((resolve) => {
+    finish = resolve;
+  });
+  let opened = 0;
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      DBConnection: class {
+        constructor() {
+          opened++;
+        }
+      },
+      Libraries: { getAll: () => pending },
+      Feeds: { getAll: () => [] },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  const read = manager.getDiscoverySubscriptions();
+  await manager.cleanup();
+  finish([]);
+  await assert.rejects(read, /shutting down|cancelled/);
+  assert.equal(opened, 0);
+  await assert.rejects(manager.getDiscoverySubscriptions(), /shutting down/);
+});
