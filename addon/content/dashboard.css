@@ -7444,6 +7444,11 @@ select {
   grid-column: 3;
   grid-row: 1;
 }
+/* Keep the explicit toggle when Gecko also provides a password reveal icon. */
+#ai-api-key::-moz-reveal {
+  display: none;
+}
+
 #ai-key-visibility {
   grid-column: 3;
   grid-row: 1;
