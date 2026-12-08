@@ -194,11 +194,10 @@
           node("h3", "discovery-article-heading", title),
           node("p", "muted", bibliography(e)),
         );
-      else
-        card.append(
-          node("blockquote", "discovery-quote", e.text),
-          node("h3", "discovery-source-title", title),
-        );
+      else {
+        card.append(node("blockquote", "discovery-quote", e.text));
+        if (title) card.append(node("h3", "discovery-source-title", title));
+      }
       card.append(tags(e.tags));
     }
     const clearAI = () => {
