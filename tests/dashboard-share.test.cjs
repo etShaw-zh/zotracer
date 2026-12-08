@@ -45,67 +45,6 @@ function makeSampleRows() {
   return rows;
 }
 
-test("encodeQR encodes the ZoTracer repository URL as a valid Version 3 QR matrix", () => {
-  const qr = share.encodeQR(share.REPO_URL);
-  assert.equal(qr.version, 3);
-  assert.equal(qr.size, 29);
-  assert.equal(qr.modules.length, 29);
-  assert.ok(qr.modules.every((row) => row.length === 29));
-
-  // Verify the three 7x7 finder patterns (outer dark border + 3x3 dark core).
-  const checkFinder = (top, left) => {
-    for (let dr = 0; dr < 7; dr++) {
-      for (let dc = 0; dc < 7; dc++) {
-        const expected =
-          dr === 0 ||
-          dr === 6 ||
-          dc === 0 ||
-          dc === 6 ||
-          (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
-        assert.equal(
-          qr.modules[top + dr][left + dc],
-          expected,
-          `finder mismatch at (${top + dr}, ${left + dc})`,
-        );
-      }
-    }
-  };
-  checkFinder(0, 0);
-  checkFinder(0, qr.size - 7);
-  checkFinder(qr.size - 7, 0);
-
-  // Verify timing patterns on row 6 and column 6.
-  for (let i = 8; i < qr.size - 8; i++) {
-    assert.equal(qr.modules[6][i], i % 2 === 0);
-    assert.equal(qr.modules[i][6], i % 2 === 0);
-  }
-
-  // Verify fixed dark module at (4*version + 9, 8).
-  assert.equal(qr.modules[4 * qr.version + 9][8], true);
-
-  // Verify format info copies match identically.
-  const copy1 = [
-    ...[0, 1, 2, 3, 4, 5, 7, 8].map((c) => qr.modules[8][c]),
-    ...[7, 5, 4, 3, 2, 1, 0].map((r) => qr.modules[r][8]),
-  ];
-  const copy2 = [
-    ...[0, 1, 2, 3, 4, 5, 6].map((i) => qr.modules[qr.size - 1 - i][8]),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => qr.modules[8][qr.size - 8 + i]),
-  ];
-  assert.deepEqual(copy1, copy2);
-});
-
-test("encodeQR supports shorter and longer URLs across Versions 1-6 and rejects oversized payloads", () => {
-  assert.equal(share.encodeQR("ZoTracer").version, 1);
-  assert.equal(share.encodeQR("https://zotero.org/").version, 2);
-  assert.equal(
-    share.encodeQR("https://github.com/etShaw-zh/zotracer/releases/latest")
-      .version,
-    4,
-  );
-  assert.throws(() => share.encodeQR("x".repeat(120)), /too long/);
-});
-
 test("buildShareCardData aggregates stats, respects privacy defaults, and toggles scope", () => {
   const allRows = makeSampleRows();
   const currentRows = allRows.slice(0, 6);
@@ -139,11 +78,11 @@ test("buildShareCardData aggregates stats, respects privacy defaults, and toggle
   assert.equal(allData.displayName, "Ada Lovelace");
   // Privacy default: top collection is hidden unless opted in.
   assert.equal(allData.topCollection, null);
-  assert.equal(allData.url, share.REPO_URL);
+  assert.equal(allData.url, undefined);
   assert.ok(allData.unlockedCount >= 1);
   assert.equal(allData.milestones.length, 9);
   assert.equal(allData.showcaseMilestones.length, 6);
-  assert.equal(allData.qr.version, 3);
+  assert.equal(allData.qr, undefined);
 
   const currentWithCol = share.buildShareCardData({
     model,
@@ -168,7 +107,7 @@ test("buildShareCardData aggregates stats, respects privacy defaults, and toggle
   assert.equal(currentWithCol.unlockedCount, allData.unlockedCount);
 });
 
-test("buildShareText produces localized caption with repository URL", () => {
+test("buildShareText produces a localized caption without links", () => {
   const allRows = makeSampleRows();
   const tr = (id, args) => l10n.t(id, args);
   const data = share.buildShareCardData({
@@ -181,7 +120,7 @@ test("buildShareText produces localized caption with repository URL", () => {
   });
   const text = share.buildShareText(data, tr);
   assert.match(text, /ZoTracer/);
-  assert.ok(text.includes(share.REPO_URL));
+  assert.doesNotMatch(text, /https?:|github\.com|扫码|Scan to/);
   assert.match(text, /Milestones unlocked:/);
 
   const emptyData = share.buildShareCardData({
@@ -193,7 +132,7 @@ test("buildShareText produces localized caption with repository URL", () => {
     now: new Date("2025-05-20T12:00:00"),
   });
   const emptyText = share.buildShareText(emptyData, tr);
-  assert.ok(emptyText.includes(share.REPO_URL));
+  assert.doesNotMatch(emptyText, /https?:|github\.com/);
 });
 
 for (const readyState of ["loading", "complete"])
@@ -277,7 +216,7 @@ test("buildBadgeShareData, buildBadgeShareText, and renderBadgeShareCard render 
   const text = share.buildBadgeShareText(data, tr);
   assert.match(text, /In Print/);
   assert.match(text, /Silver/);
-  assert.ok(text.includes(share.REPO_URL));
+  assert.doesNotMatch(text, /https?:|github\.com|扫码|Scan to/);
 
   const drawnTexts = [];
   const noopGrad = { addColorStop() {} };
@@ -312,7 +251,10 @@ test("buildBadgeShareData, buildBadgeShareText, and renderBadgeShareCard render 
   assert.equal(canvas.height, share.BADGE_CARD_HEIGHT);
   assert.ok(drawnTexts.includes("In Print"));
   assert.ok(drawnTexts.includes("Dr. Lin"));
-  assert.ok(drawnTexts.includes(share.REPO_DISPLAY));
+  assert.doesNotMatch(
+    drawnTexts.join("\n"),
+    /https?:|github\.com|扫码|Scan to/,
+  );
 });
 
 test("selectShareMilestones honors selected IDs up to 6 and fills remaining slots by highest tier", () => {
@@ -356,3 +298,61 @@ test("selectShareMilestones honors selected IDs up to 6 and fills remaining slot
     6,
   );
 });
+
+for (const locale of ["en-US", "zh-CN"])
+  for (const theme of ["editorial", "forest"])
+    test(`share posters use a link-free branded footer (${locale}, ${theme})`, () => {
+      const context = { Zotero: { locale, Prefs: { get: () => locale } } };
+      require("node:vm").runInNewContext(
+        require("node:fs").readFileSync(
+          require.resolve("../addon/content/dashboard-l10n.js"),
+          "utf8",
+        ),
+        context,
+      );
+      const local = context.ZoTracerL10n;
+      const tr = (id, args) => local.t(id, args);
+      const data = share.buildShareCardData({
+        model,
+        allRows: makeSampleRows(),
+        locale,
+        theme,
+        tr,
+      });
+      const badge = share.buildBadgeShareData({
+        milestone: data.milestones[0],
+        locale,
+        theme,
+        tr,
+      });
+      for (const [render, poster, caption] of [
+        [share.renderShareCard, data, share.buildShareText(data, tr)],
+        [
+          share.renderBadgeShareCard,
+          badge,
+          share.buildBadgeShareText(badge, tr),
+        ],
+      ]) {
+        const texts = [];
+        const ctx = new Proxy(
+          {
+            measureText: (text) => ({ width: String(text).length * 10 }),
+            fillText: (text) => texts.push(String(text)),
+            createLinearGradient: () => ({ addColorStop() {} }),
+            createRadialGradient: () => ({ addColorStop() {} }),
+          },
+          { get: (target, key) => target[key] ?? (() => {}) },
+        );
+        render({ getContext: () => ctx }, poster, { tr });
+        assert.ok(texts.includes(tr("share-footer-reflection")));
+        assert.ok(texts.includes(tr("share-card-kicker")));
+        assert.doesNotMatch(texts.join("\n"), /share-[a-z-]+/);
+        assert.ok(texts.includes(tr("share-footer-local")));
+        assert.ok(texts.includes("ZoTracer"));
+        assert.doesNotMatch(
+          texts.join("\n") + caption,
+          /https?:|github\.com|扫码|Scan to/,
+        );
+        assert.equal(poster.qr, undefined);
+      }
+    });

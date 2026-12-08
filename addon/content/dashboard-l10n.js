@@ -738,8 +738,6 @@
     "share-save-png": "Save PNG",
     "share-copy-image": "Copy image",
     "share-copy-text": "Copy caption",
-    "share-qr-hint":
-      "The QR code links to ZoTracer on GitHub so others can download it easily.",
     "share-save-picker-title": "Save research card",
     "share-feedback-saved": "Saved PNG card.",
     "share-feedback-image-copied": "Copied card image to clipboard.",
@@ -758,9 +756,8 @@
     "share-stat-notes": "Notes",
     "share-milestones-unlocked": "{ $unlocked }/{ $total } unlocked",
     "share-tier-count": "{ $count } { $tier }",
-    "share-footer-tagline": "Open-source research activity tracker for Zotero.",
-    "share-footer-local": "100% local · Stored on your device",
-    "share-qr-caption": "Scan to get ZoTracer",
+    "share-footer-reflection": "Every look back is a step forward.",
+    "share-footer-local": "Recorded locally · Stored on your device",
     "share-quote-revisited":
       "Returned to { $count } papers across multiple days — ideas deepen on the second read.",
     "share-quote-annotations":
@@ -775,7 +772,6 @@
     "share-text-milestones": "Milestones unlocked: { $unlocked }/{ $total }.",
     "share-text-empty":
       "Tracking my Zotero reading and research rhythm with ZoTracer.",
-    "share-text-cta": "Get ZoTracer (open-source Zotero plugin): { $url }",
     "share-badge-modal-title": "Share milestone badge",
     "share-badge-modal-subtitle":
       "Create a shareable milestone card generated locally on your device.",
@@ -1486,7 +1482,6 @@
     "share-save-png": "保存图片",
     "share-copy-image": "复制图片",
     "share-copy-text": "复制文案",
-    "share-qr-hint": "卡片右下角附带下载二维码，扫码即可获取 ZoTracer。",
     "share-save-picker-title": "保存研究分享卡片",
     "share-feedback-saved": "已保存分享卡片图片。",
     "share-feedback-image-copied": "已复制卡片图片到剪贴板。",
@@ -1505,9 +1500,8 @@
     "share-stat-notes": "笔记",
     "share-milestones-unlocked": "已解锁 { $unlocked }/{ $total }",
     "share-tier-count": "{ $count } { $tier }",
-    "share-footer-tagline": "开源的 Zotero 研究活动追踪插件。",
-    "share-footer-local": "本地运行 · 数据仅存于本机",
-    "share-qr-caption": "扫码获取 ZoTracer",
+    "share-footer-reflection": "每一次回望，都是下一步的起点。",
+    "share-footer-local": "本地记录 · 数据仅存于本机",
     "share-quote-revisited":
       "对 { $count } 篇文献反复回读，好想法往往在重读时浮现。",
     "share-quote-annotations":
@@ -1520,7 +1514,6 @@
       "用 ZoTracer 记录的 Zotero 研究轨迹：在 { $days } 个活跃日里阅读了 { $articles } 篇文献，共记录 { $activities } 次活动。",
     "share-text-milestones": "已解锁里程碑徽章：{ $unlocked }/{ $total }。",
     "share-text-empty": "正在使用 ZoTracer 记录我的 Zotero 阅读与研究轨迹。",
-    "share-text-cta": "开源 Zotero 插件 ZoTracer 下载地址：{ $url }",
     "share-badge-modal-title": "分享里程碑徽章",
     "share-badge-modal-subtitle": "本地生成单枚徽章成就海报，适合保存或分享。",
     "share-badge-kicker": "里程碑",
