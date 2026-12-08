@@ -26,3 +26,10 @@ activitylog-column-source = 来源
 # Collection Tree Entry
 reading-history-label = 阅读历史
 reading-history-tooltip = 打开 ZoTracer 阅读历史
+
+# Install/update entry guidance
+reading-history-hint-title = 从这里打开研究面板
+reading-history-hint-description = 点击「阅读历史」，即可在 ZoTracer 研究面板中查看阅读、批注与笔记记录。
+reading-history-hint-open = 打开研究面板
+reading-history-hint-dismiss = 知道了
+reading-history-hint-never = 不再显示

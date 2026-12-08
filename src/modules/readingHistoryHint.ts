@@ -1,0 +1,197 @@
+/** Install/update guidance for the virtualized Reading History action. */
+export const HINT_SEEN_PREF =
+  "extensions.zotero.zotracer.readingHistoryHint.seenVersion";
+export const HINT_DISABLED_PREF =
+  "extensions.zotero.zotracer.readingHistoryHint.disabled";
+
+type HintWindow = Window & {
+  MutationObserver: typeof MutationObserver;
+};
+type HintOptions = {
+  win: Window;
+  container: HTMLElement;
+  version: string;
+  shared: { owner: Window | null };
+  getPref: (key: string) => unknown;
+  setPref: (key: string, value: string | boolean) => void;
+  strings: {
+    title: string;
+    description: string;
+    open: string;
+    dismiss: string;
+    never: string;
+  };
+  open: () => void;
+  onError?: (error: unknown) => void;
+};
+type HintPanel = Element & {
+  openPopup: (anchor: Element, position: string, x: number, y: number) => void;
+  hidePopup: () => void;
+};
+
+export function installReadingHistoryHint(options: HintOptions): () => void {
+  const { win, container, shared, strings } = options;
+  const doc = win.document;
+  let disposed = false;
+  let shown = false;
+  let opening = false;
+  let timer: number | undefined;
+  let panel: HintPanel | undefined;
+  let anchor: HTMLElement | null = null;
+  const handlers: (() => void)[] = [];
+  const listen = (target: EventTarget, type: string, fn: EventListener) => {
+    target.addEventListener(type, fn, true);
+    handlers.push(() => target.removeEventListener(type, fn, true));
+  };
+  function eligible() {
+    return (
+      options.version &&
+      options.getPref(HINT_DISABLED_PREF) !== true &&
+      options.getPref(HINT_SEEN_PREF) !== options.version
+    );
+  }
+  function visible(node: HTMLElement | null): node is HTMLElement {
+    if (!node || !node.isConnected) return false;
+    const rect = node.getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.bottom > Math.max(0, bounds.top) &&
+      rect.top < Math.min(win.innerHeight, bounds.bottom) &&
+      rect.right > Math.max(0, bounds.left) &&
+      rect.left < Math.min(win.innerWidth, bounds.right)
+    );
+  }
+  function hide() {
+    panel?.hidePopup();
+  }
+  function createPanel() {
+    const xulDoc = doc as Document & {
+      createXULElement: (tag: string) => Element;
+    };
+    panel = xulDoc.createXULElement("panel") as HintPanel;
+    panel.setAttribute("id", "zotracer-reading-history-hint");
+    panel.setAttribute("type", "arrow");
+    panel.setAttribute("noautofocus", "true");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "zotracer-hint-title");
+    panel.setAttribute("aria-describedby", "zotracer-hint-description");
+    const make = (tag: string, className: string, text?: string) => {
+      const node = doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
+      node.setAttribute("class", className);
+      if (text) node.textContent = text;
+      return node;
+    };
+    const content = make("div", "zotracer-hint-content");
+    const title = make("h3", "zotracer-hint-title", strings.title);
+    title.setAttribute("id", "zotracer-hint-title");
+    const description = make(
+      "p",
+      "zotracer-hint-description",
+      strings.description,
+    );
+    description.setAttribute("id", "zotracer-hint-description");
+    const never = make("label", "zotracer-hint-never");
+    const checkbox = make(
+      "input",
+      "zotracer-hint-never-input",
+    ) as HTMLInputElement;
+    checkbox.setAttribute("type", "checkbox");
+    never.append(checkbox, make("span", "", strings.never));
+    listen(checkbox, "change", () => {
+      try {
+        options.setPref(HINT_DISABLED_PREF, checkbox.checked);
+      } catch (error) {
+        options.onError?.(error);
+      }
+    });
+    const actions = make("div", "zotracer-hint-actions");
+    const dismiss = make("button", "zotracer-hint-dismiss", strings.dismiss);
+    const open = make("button", "zotracer-hint-open", strings.open);
+    for (const button of [dismiss, open]) button.setAttribute("type", "button");
+    listen(dismiss, "click", () => hide());
+    listen(open, "click", () => {
+      hide();
+      options.open();
+    });
+    listen(panel, "popupshown", () => {
+      opening = false;
+      if (!visible(anchor) || !doc.hasFocus()) {
+        hide();
+        return;
+      }
+      shown = true;
+      try {
+        options.setPref(HINT_SEEN_PREF, options.version);
+      } catch (error) {
+        options.onError?.(error);
+      }
+    });
+    listen(panel, "popuphidden", () => {
+      opening = false;
+      if (shown) dispose();
+      else {
+        anchor = null;
+        if (shared.owner === win) shared.owner = null;
+      }
+    });
+    actions.append(dismiss, open);
+    content.append(title, description, never, actions);
+    panel.append(content);
+    doc.documentElement.append(panel);
+  }
+  function check() {
+    timer = undefined;
+    if (disposed || win.closed) return;
+    if (shown || opening) {
+      if (!visible(anchor)) hide();
+      return;
+    }
+    try {
+      if (!eligible()) {
+        dispose();
+        return;
+      }
+      if ((shared.owner && shared.owner !== win) || !doc.hasFocus()) return;
+      const target = container.querySelector<HTMLElement>(
+        ".zotracer-history-action",
+      );
+      if (!visible(target)) return;
+      shared.owner = win;
+      anchor = target;
+      if (!panel) createPanel();
+      opening = true;
+      panel!.openPopup(anchor, "end_before", 8, 0);
+    } catch (error) {
+      opening = false;
+      if (shared.owner === win) shared.owner = null;
+      options.onError?.(error);
+    }
+  }
+  function schedule() {
+    if (!disposed && timer === undefined) timer = win.setTimeout(check, 0);
+  }
+  const observer = new (win as HintWindow).MutationObserver(schedule);
+  observer.observe(container, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+  });
+  listen(container, "scroll", schedule);
+  listen(win, "resize", schedule);
+  listen(win, "focus", schedule);
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    if (timer !== undefined) win.clearTimeout(timer);
+    observer.disconnect();
+    for (const remove of handlers) remove();
+    hide();
+    panel?.remove();
+    if (shared.owner === win) shared.owner = null;
+  };
+  listen(win, "unload", dispose);
+  schedule();
+  return dispose;
+}
