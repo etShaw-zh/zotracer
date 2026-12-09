@@ -232,6 +232,9 @@ activity-page-size-custom-aria = 自定义每页显示组数
 action-highlight-annotation = 高亮了一段文字
 action-underline-annotation = 给一段文字加了下划线
 action-image-annotation = 创建了图片批注
+action-note-annotation = 添加了便利贴批注
+action-text-annotation = 添加了文字批注
+action-ink-annotation = 添加了手绘批注
 action-modify-annotation = 更新了批注
 action-delete-annotation = 删除了批注
 action-add-note = 添加了笔记
@@ -511,13 +514,14 @@ activity-group-details = 查看 { $count } 条操作
 activity-group-page-range = 第 { $from }–{ $to } 组，共 { $total } 组
 
 settings-history-title = 文库历史
-settings-history-description = 按 Zotero 中的添加日期补录个人和群组文库的文献入库记录，补录范围仅限入库活动。
+settings-history-description = 按 Zotero 中的添加日期补录个人和群组文库的文献入库、批注与笔记创建记录；不重构阅读过程与历史修改记录。
 settings-history-check = 重新检查文库历史
 settings-history-running = 正在补录文库历史：已检查 { $processed } / { $total } 个条目。
-settings-history-complete = 补录 { $imported } 条入库记录 · 跳过 { $skipped } 条
+settings-history-complete = 补录 { $imported } 条记录 · 跳过 { $skipped } 条
 settings-history-pending = 尚未检查文库历史。
 settings-history-failed = 历史补录失败：{ $error }。点击重新检查可继续补录。
 activity-origin-date-added = 根据 Zotero 添加日期补录
+activity-origin-date-added-shared = 根据 Zotero 添加日期补录 · 群组共享记录
 
 settings-chartero-title = Chartero 阅读历史
 settings-chartero-description = 导入 Chartero 保存的阅读记录。群组文库记录会标记为共享记录，与个人阅读记录区分。

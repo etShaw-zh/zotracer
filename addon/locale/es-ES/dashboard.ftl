@@ -232,6 +232,9 @@ activity-page-size-custom-aria = Grupos personalizados por página
 action-highlight-annotation = Resaltó un pasaje
 action-underline-annotation = Subrayó un pasaje
 action-image-annotation = Creó una anotación de imagen
+action-note-annotation = Añadió una anotación de nota
+action-text-annotation = Añadió una anotación de texto
+action-ink-annotation = Añadió una anotación de tinta
 action-modify-annotation = Actualizó una anotación
 action-delete-annotation = Eliminó una anotación
 action-add-note = Añadió una nota
@@ -511,13 +514,14 @@ activity-group-details = Mostrar { $count } operaciones
 activity-group-page-range = { $from }–{ $to } de { $total } grupos
 
 settings-history-title = Historial de la biblioteca
-settings-history-description = Recupera las adiciones de documentos a partir de las fechas de alta guardadas por Zotero. Solo bibliotecas personales y de grupo; no se reconstruyen lecturas, notas ni anotaciones.
+settings-history-description = Recupera los registros de creación de documentos, anotaciones y notas a partir de las fechas de alta guardadas por Zotero. Solo bibliotecas personales y de grupo; no se reconstruyen sesiones de lectura ni historiales de edición.
 settings-history-check = Volver a comprobar el historial de la biblioteca
 settings-history-running = Recuperando el historial de la biblioteca: { $processed } / { $total } elementos comprobados.
-settings-history-complete = Se recuperaron { $imported } adiciones · { $skipped } omitidas
+settings-history-complete = Se recuperaron { $imported } registros · { $skipped } omitidos
 settings-history-pending = El historial de la biblioteca aún no se ha comprobado.
 settings-history-failed = Falló la recuperación del historial: { $error }. Vuelve a comprobar para reanudar de forma segura.
 activity-origin-date-added = Recuperado de la fecha de alta de Zotero
+activity-origin-date-added-shared = Recuperado de la fecha de alta de Zotero · compartido en el grupo / no se te atribuye
 
 settings-chartero-title = Historial de lectura de Chartero
 settings-chartero-description = Importa los registros de lectura que guarda Chartero. Los registros de bibliotecas de grupo son compartidos y no se te atribuyen.

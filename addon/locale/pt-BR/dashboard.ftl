@@ -232,6 +232,9 @@ activity-page-size-custom-aria = Grupos personalizados por página
 action-highlight-annotation = Destacou uma passagem
 action-underline-annotation = Sublinhou uma passagem
 action-image-annotation = Criou uma anotação de imagem
+action-note-annotation = Adicionou uma anotação de nota
+action-text-annotation = Adicionou uma anotação de texto
+action-ink-annotation = Adicionou uma anotação à mão livre
 action-modify-annotation = Atualizou uma anotação
 action-delete-annotation = Excluiu uma anotação
 action-add-note = Adicionou uma nota
@@ -511,13 +514,14 @@ activity-group-details = Mostrar { $count } operações
 activity-group-page-range = { $from }–{ $to } de { $total } grupos
 
 settings-history-title = Histórico da biblioteca
-settings-history-description = Recupera adições de documentos a partir das datas de inclusão guardadas pelo Zotero. Apenas bibliotecas pessoais e de grupo; leituras, notas e anotações não são reconstruídas.
+settings-history-description = Recupera registros de criação de documentos, anotações e notas a partir das datas de inclusão guardadas pelo Zotero. Apenas bibliotecas pessoais e de grupo; sessões de leitura e histórico de edições não são reconstruídos.
 settings-history-check = Verificar novamente o histórico da biblioteca
 settings-history-running = Recuperando o histórico da biblioteca: { $processed } / { $total } itens verificados.
-settings-history-complete = { $imported } adições recuperadas · { $skipped } ignoradas
+settings-history-complete = { $imported } registros recuperados · { $skipped } ignorados
 settings-history-pending = O histórico da biblioteca ainda não foi verificado.
 settings-history-failed = Falha na recuperação do histórico: { $error }. Verifique novamente para retomar com segurança.
 activity-origin-date-added = Recuperado da data de inclusão do Zotero
+activity-origin-date-added-shared = Recuperado da data de inclusão do Zotero · compartilhado em grupo / não atribuído a você
 
 settings-chartero-title = Histórico de leitura do Chartero
 settings-chartero-description = Importa os registros de leitura guardados pelo Chartero. Os registros de bibliotecas de grupo são compartilhados e não são atribuídos a você.

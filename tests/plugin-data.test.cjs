@@ -63,6 +63,87 @@ test("containers require native structural markers, not mentions or titles alone
     ),
     false,
   );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        title: "ZoteroStyle",
+        archive: "ZoteroStyle",
+        programmingLanguage: "JSON",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        programmingLanguage: "JSON",
+        url: "https://github.com/MuiseDestiny/ZoteroStyle",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        title: "Addon Item",
+        citationKey: "AddonItem",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        title: "Addon Item",
+        extra: "Citation Key: AddonItem",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        shortTitle: "careertracker-readlog",
+        archiveLocation: "https://zotero.org/groups/1",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        shortTitle: "careertracker-readlog",
+        programmingLanguage: "JSON",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    e.isPluginDataContainer(
+      item(1, "computerProgram", {
+        title: "Awesome WordPress",
+      }),
+    ),
+    false,
+  );
+  // Missing citationKey field throws on older Zotero 7 builds; helper safely falls back.
+  assert.equal(
+    e.isPluginDataContainer({
+      ...item(1, "computerProgram", {
+        title: "Addon Item",
+        extra: "Citation Key: AddonItem",
+      }),
+      getField: (name) => {
+        if (name === "citationKey") throw new Error("Invalid field");
+        return name === "title"
+          ? "Addon Item"
+          : name === "extra"
+            ? "Citation Key: AddonItem"
+            : "";
+      },
+    }),
+    true,
+  );
 });
 test("descendants resolve parent ancestry read-only and do not classify ordinary note text", async () => {
   const e = env();
@@ -77,6 +158,26 @@ test("descendants resolve parent ancestry read-only and do not classify ordinary
     await e.isPluginDataItem({
       ...item(4, "note"),
       getNote: () => 'Addon Item chartero#ABCDEFGH {"data":{}}',
+    }),
+    false,
+  );
+  // Legacy uninstalled Zotero Style Addon Item without pref or citationKey still catches readingTime notes
+  e.items.set(8, item(8, "computerProgram", { title: "Addon Item" }));
+  assert.equal(
+    await e.isPluginDataItem({
+      ...item(9, "note", {}, 8),
+      getNote: () =>
+        '<p>24DAHNB4 {"readingTime":{"page":16,"data":{"0":60}}}</p>',
+    }),
+    true,
+  );
+  // Ordinary note under a normal item is not excluded even with readingTime text
+  e.items.set(10, item(10, "journalArticle", { title: "Normal Paper" }));
+  assert.equal(
+    await e.isPluginDataItem({
+      ...item(11, "note", {}, 10),
+      getNote: () =>
+        '<p>24DAHNB4 {"readingTime":{"page":16,"data":{"0":60}}}</p>',
     }),
     false,
   );

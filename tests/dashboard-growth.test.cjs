@@ -270,3 +270,68 @@ test("sortMilestones places earned badges by highest tier first and preserves ca
     ["return", "papers", "ink", "practice", "rhythm", "reading"],
   );
 });
+test("personal recovered annotations (all Zotero types) and notes advance milestones while shared-unattributed records do not", () => {
+  const personal = [
+    {
+      ...event("2026-01-01", 1, "highlight_annotation", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-02", 2, "underline_annotation", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-03", 3, "note_annotation", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-04", 4, "text_annotation", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-05", 5, "ink_annotation", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-06", 5, "add_note", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-07", 5, "add_note", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+    {
+      ...event("2026-01-08", 5, "add_note", 1),
+      origin: "zotero-date-added",
+      attribution: "personal",
+    },
+  ];
+  const shared = [
+    {
+      ...event("2026-02-01", 10, "highlight_annotation", 2),
+      origin: "zotero-date-added",
+      attribution: "shared-unattributed",
+    },
+    {
+      ...event("2026-02-02", 11, "add_note", 2),
+      origin: "zotero-date-added",
+      attribution: "shared-unattributed",
+    },
+  ];
+  const byId = new Map(
+    model.milestones([...personal, ...shared]).map((b) => [b.id, b]),
+  );
+  assert.equal(byId.get("reading").metric, 5);
+  assert.equal(byId.get("reading").tier, 1);
+  assert.equal(byId.get("ink").metric, 3);
+  assert.equal(byId.get("ink").tier, 1);
+  assert.equal(byId.get("rhythm").metric, 8);
+  assert.equal(byId.get("papers").metric, 5);
+});

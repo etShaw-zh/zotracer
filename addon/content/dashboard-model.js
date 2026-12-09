@@ -664,11 +664,14 @@
     });
   }
   function positiveActivity(row) {
+    if (row.attribution === "shared-unattributed") return false;
     if (row.activityType === "import_reading")
       return row.attribution === "personal";
     return (
       /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
-      /^(add|modify|highlight|image)_annotation$/.test(row.activityType) ||
+      /^(add|modify|highlight|image|underline|note|text|ink)_annotation$/.test(
+        row.activityType,
+      ) ||
       /^(add|modify)_note$/.test(row.activityType)
     );
   }

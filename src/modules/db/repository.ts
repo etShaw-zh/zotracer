@@ -14,23 +14,9 @@ export { identity, isIgnored, stableJSON } from "./model";
 export class ActivityRepository extends EntityStore {
   constructor(
     db: Connection,
-    private hash: Hash = (text) => Zotero.Utilities.Internal.md5(text),
+    hash: Hash = (text) => Zotero.Utilities.Internal.md5(text),
   ) {
-    super(db);
-  }
-  async putContent(body: string, format = "json"): Promise<number> {
-    const hash = this.hash(body);
-    const rows = await this.db.queryAsync(
-      "SELECT id,body FROM contents WHERE content_hash=? AND format=?",
-      [hash, format],
-    );
-    const found = rows.find((r) => r.body === body);
-    if (found) return found.id;
-    await this.db.queryAsync(
-      "INSERT INTO contents (content_hash,format,body) VALUES (?,?,?)",
-      [hash, format, body],
-    );
-    return (await this.one("SELECT last_insert_rowid() id")).id;
+    super(db, hash);
   }
   async record(data: ActivityData): Promise<void> {
     if (isIgnored(data.event, data.sourceType)) return;
@@ -93,7 +79,9 @@ export class ActivityRepository extends EntityStore {
         data.event === "add" &&
         data.sourceType === "item" &&
         subjectID !== null &&
-        data.subject?.article
+        (data.subject?.article ||
+          data.subject?.itemType === "annotation" ||
+          data.subject?.itemType === "note")
       ) {
         const inferred = await this.one(
           "SELECT id FROM activities WHERE subject_item_id=? AND json_extract(details_json,'$.origin')='zotero-date-added' LIMIT 1",
@@ -101,14 +89,32 @@ export class ActivityRepository extends EntityStore {
         );
         if (inferred) {
           const ms = data.timestamp ?? Date.now();
+          const itemType = data.subject.itemType;
+          const includesText = ["annotation", "note"].includes(itemType);
+          const contentID = includesText ? (next.bodyRef ?? null) : null;
+          const commentID = includesText ? (next.commentRef ?? null) : null;
+          const details: any = { itemType };
+          if (itemType === "annotation") {
+            details.annotationType = data.subject.annotationType;
+            details.annotationColor = data.subject.color;
+            details.annotationTags =
+              data.subject.tags === undefined
+                ? undefined
+                : tagsJSON(data.subject.tags);
+          }
           await this.db.queryAsync(
-            "UPDATE activities SET occurred_at=?,timestamp=?,recorded_at=?,source_id=?,details_json=? WHERE id=?",
+            "UPDATE activities SET occurred_at=?,timestamp=?,recorded_at=?,event_type=?,article_id=?,attachment_id=?,source_id=?,details_json=?,content_id=?,comment_content_id=? WHERE id=?",
             [
               ms,
               timestampText(ms),
               Date.now(),
+              `${itemType}_${operationNames[data.event] || data.event}`,
+              articleID,
+              attachmentID ?? (itemType === "attachment" ? subjectID : null),
               data.sourceID,
-              stableJSON({ itemType: data.subject.itemType }),
+              stableJSON(details),
+              contentID,
+              commentID,
               inferred.id,
             ],
           );

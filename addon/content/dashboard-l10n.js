@@ -30,29 +30,22 @@
     "nav-open-zotero": "Open Zotero",
     "nav-settings": "Settings",
     "sidebar-star": "Star",
-    "sidebar-github-unavailable":
-      "Open ZoTracer on GitHub. Star count unavailable.",
+    "sidebar-github-unavailable": "Open ZoTracer on GitHub. Star count unavailable.",
     "sidebar-github-stars": "Open ZoTracer on GitHub. { $count } stars.",
-    "sidebar-github-stars-cached":
-      "Open ZoTracer on GitHub. { $count } stars (cached).",
+    "sidebar-github-stars-cached": "Open ZoTracer on GitHub. { $count } stars (cached).",
     "eyebrow-workspace": "YOUR RESEARCH WORKSPACE",
     "eyebrow-discovery": "DISCOVERY",
     "eyebrow-settings": "SETTINGS",
     "view-overview-title": "Overview",
-    "view-overview-subtitle":
-      "A little perspective on the work behind your ideas.",
+    "view-overview-subtitle": "A little perspective on the work behind your ideas.",
     "view-activity-title": "Activity",
-    "view-activity-subtitle":
-      "Revisit the articles, annotations and thoughts along the way.",
+    "view-activity-subtitle": "Revisit the articles, annotations and thoughts along the way.",
     "view-rankings-title": "Top Focus",
-    "view-rankings-subtitle":
-      "The articles, authors and journals you return to.",
+    "view-rankings-subtitle": "The articles, authors and journals you return to.",
     "view-milestones-title": "Milestones",
-    "view-milestones-subtitle":
-      "Small beginnings. A practice that keeps growing.",
+    "view-milestones-subtitle": "Small beginnings. A practice that keeps growing.",
     "view-subscriptions-title": "Subscriptions",
-    "view-subscriptions-subtitle":
-      "Follow new work and explore ideas beyond your current questions.",
+    "view-subscriptions-subtitle": "Follow new work and explore ideas beyond your current questions.",
     "view-settings-title": "Settings",
     "view-settings-subtitle": "Make ZoTracer fit your research habits.",
     "status-ready": "Ready when you are",
@@ -135,8 +128,7 @@
     "stat-30-days": "30 days",
     "stat-daily-average": "Daily avg.",
     "stat-active-days": "Active days",
-    "stat-daily-average-title":
-      "Activities per active day in the selected period",
+    "stat-daily-average-title": "Activities per active day in the selected period",
     "overview-top-articles": "Most focused articles",
     "overview-this-period": "This period",
     "overview-first-activity": "First activity",
@@ -159,8 +151,7 @@
     "trend-caption-month": "Activities by month · click to inspect",
     "trend-empty": "No activity in this period",
     "trend-dialog-title": "Activity trend",
-    "trend-dialog-note":
-      "Click a bar to inspect its activity. Empty periods are included.",
+    "trend-dialog-note": "Click a bar to inspect its activity. Empty periods are included.",
     "trend-unit-hour": "Hour",
     "trend-unit-day": "Day",
     "trend-unit-week": "Week",
@@ -195,10 +186,8 @@
     "breakdown-caption-daily": "Select a date to revisit its activity.",
     "breakdown-caption-collections": "Collection totals may overlap.",
     "collections-all": "All collections",
-    "collections-empty":
-      "No collection activity in this period. Try another range or filter.",
-    "collections-row-aria":
-      "{ $path }: { $activities }, { $articles }. View activities",
+    "collections-empty": "No collection activity in this period. Try another range or filter.",
+    "collections-row-aria": "{ $path }: { $activities }, { $articles }. View activities",
     "collections-drill-aria": "Explore subcollections of { $path }",
     "collections-drill-title": "Explore subcollections",
     "collections-breadcrumbs-label": "Collection hierarchy",
@@ -240,6 +229,9 @@
     "action-highlight-annotation": "Highlighted a passage",
     "action-underline-annotation": "Underlined a passage",
     "action-image-annotation": "Created an image annotation",
+    "action-note-annotation": "Added a note annotation",
+    "action-text-annotation": "Added a text annotation",
+    "action-ink-annotation": "Added an ink annotation",
     "action-modify-annotation": "Updated an annotation",
     "action-delete-annotation": "Deleted an annotation",
     "action-add-note": "Added a note",
@@ -273,8 +265,7 @@
     "csv-picker-title": "Export research activity",
     "csv-exported": "Exported { $count } activities.",
     "csv-failed": "Unable to export activity. { $error }",
-    "csv-picker-unavailable":
-      "The file picker is unavailable. Reopen the dashboard after Zotero finishes starting.",
+    "csv-picker-unavailable": "The file picker is unavailable. Reopen the dashboard after Zotero finishes starting.",
     "error-invalid-range": "Choose a valid start and end date.",
     "rankings-by-label": "Rank by",
     "rankings-articles": "Articles",
@@ -291,12 +282,9 @@
     "ranking-title-articles": "Article",
     "ranking-title-authors": "Author",
     "ranking-title-journals": "Journal",
-    "ranking-caption-articles":
-      "Articles with the most recorded interactions in this period.",
-    "ranking-caption-authors":
-      "Activity associated with articles by each author. Coauthors may share the same activity evidence.",
-    "ranking-caption-journals":
-      "Activity associated with articles published in each journal. Based on tracked articles only.",
+    "ranking-caption-articles": "Articles with the most recorded interactions in this period.",
+    "ranking-caption-authors": "Activity associated with articles by each author. Coauthors may share the same activity evidence.",
+    "ranking-caption-journals": "Activity associated with articles published in each journal. Based on tracked articles only.",
     "ranking-last-activity": "Last activity { $date }",
     "ranking-tracked-one": "{ $count } tracked article",
     "ranking-tracked-other": "{ $count } tracked articles",
@@ -314,43 +302,33 @@
     "milestone-tier-diamond": "Diamond",
     "milestone-tier-locked": "Locked",
     "milestone-rhythm-title": "Research Rhythm",
-    "milestone-rhythm-description":
-      "Days with positive reading, annotation or note activity.",
+    "milestone-rhythm-description": "Days with positive reading, annotation or note activity.",
     "milestone-rhythm-unit": "active days",
     "milestone-papers-title": "Paper Trail",
-    "milestone-papers-description":
-      "Distinct articles with positive reading, annotation or note activity.",
+    "milestone-papers-description": "Distinct articles with positive reading, annotation or note activity.",
     "milestone-papers-unit": "articles",
     "milestone-return-title": "Return to Ideas",
-    "milestone-return-description":
-      "Articles revisited on at least three distinct dates.",
+    "milestone-return-description": "Articles revisited on at least three distinct dates.",
     "milestone-return-unit": "revisited articles",
     "milestone-reading-title": "Close Reading",
-    "milestone-reading-description":
-      "Distinct articles where you created or updated annotations.",
+    "milestone-reading-description": "Distinct articles where you created or updated annotations.",
     "milestone-reading-unit": "annotated articles",
     "milestone-ink-title": "Thinking in Ink",
-    "milestone-ink-description":
-      "Distinct dates when you created or updated a note.",
+    "milestone-ink-description": "Distinct dates when you created or updated a note.",
     "milestone-ink-unit": "note days",
     "milestone-practice-title": "Steady Practice",
-    "milestone-practice-description":
-      "Calendar weeks with at least three active days. Weeks need not be consecutive.",
+    "milestone-practice-description": "Calendar weeks with at least three active days. Weeks need not be consecutive.",
     "milestone-practice-unit": "active weeks",
     "milestone-publications-title": "In Print",
-    "milestone-publications-description":
-      "Works listed in your Zotero My Publications.",
+    "milestone-publications-description": "Works listed in your Zotero My Publications.",
     "milestone-publications-unit": "publications",
     "milestone-formats-title": "Across Forms",
-    "milestone-formats-description":
-      "Distinct work types listed in your Zotero My Publications.",
+    "milestone-formats-description": "Distinct work types listed in your Zotero My Publications.",
     "milestone-formats-unit": "work types",
     "milestone-coauthors-title": "Co-Authors",
-    "milestone-coauthors-description":
-      "Distinct collaborators across your Zotero My Publications.",
+    "milestone-coauthors-description": "Distinct collaborators across your Zotero My Publications.",
     "milestone-coauthors-unit": "coauthors",
-    "milestone-publications-note":
-      "Calculated from items currently in Zotero My Publications; additions and removals update on refresh.",
+    "milestone-publications-note": "Calculated from items currently in Zotero My Publications; additions and removals update on refresh.",
     "milestone-rotate": "Rotate badge. Use left and right arrow keys.",
     "milestone-recorded": "Recorded milestone: { $date }",
     "milestone-recorded-label": "Recorded",
@@ -361,12 +339,10 @@
     "milestone-highest-tier": "Highest tier reached",
     "milestone-more-to": "{ $count } more to { $tier }",
     "milestone-not-reached": "Not reached",
-    "milestone-detail-note":
-      "Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.",
+    "milestone-detail-note": "Calculated from positive activity recorded on this device; earlier history may be unavailable. Deleting an item does not erase its recorded activity.",
     "milestone-share-badge": "Share this badge",
     "milestone-share-locked": "Unlock to share",
-    "milestone-card-aria":
-      "{ $title }. { $tier }. { $metric } { $unit }. { $next }. View details",
+    "milestone-card-aria": "{ $title }. { $tier }. { $metric } { $unit }. { $next }. View details",
     "theme-title": "Theme: { $theme }",
     "theme-aria": "Theme: { $theme }. Choose theme",
     "theme-menu-label": "Theme",
@@ -393,8 +369,7 @@
     "subs-count-one": "{ $count } article",
     "subs-count-other": "{ $count } articles",
     "subs-empty-filtered": "No articles match your filters.",
-    "subs-empty-none":
-      "No subscription articles recorded yet. New RSS items received while ZoTracer is running will appear here.",
+    "subs-empty-none": "No subscription articles recorded yet. New RSS items received while ZoTracer is running will appear here.",
     "subs-th-title": "Title",
     "subs-th-published": "Published",
     "subs-th-sources": "Sources",
@@ -411,8 +386,7 @@
     "settings-appearance-title": "Appearance",
     "settings-appearance-description": "Choose how the dashboard looks.",
     "settings-language-title": "Language",
-    "settings-language-description":
-      "Interface language for ZoTracer. Reload the dashboard to apply a change.",
+    "settings-language-description": "Interface language for ZoTracer. Reload the dashboard to apply a change.",
     "settings-language-auto": "Follow Zotero",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -423,12 +397,10 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "Reload dashboard",
-    "settings-language-pending":
-      "Language saved. Reload the dashboard to apply it.",
+    "settings-language-pending": "Language saved. Reload the dashboard to apply it.",
     "settings-update-title": "Updates",
     "settings-update-auto": "Check for updates automatically",
-    "settings-update-auto-description":
-      "Looks for a newer release on GitHub when the dashboard opens.",
+    "settings-update-auto-description": "Looks for a newer release on GitHub when the dashboard opens.",
     "settings-update-check": "Check for updates",
     "settings-update-checking": "Checking…",
     "settings-update-current": "ZoTracer { $version } is up to date.",
@@ -437,17 +409,14 @@
     "settings-update-failed": "Update check failed. { $error }",
     "settings-update-last": "Last checked { $time }",
     "settings-data-title": "Local data",
-    "settings-data-description":
-      "Everything stays on this device. Export a copy, or merge data from another computer.",
+    "settings-data-description": "Everything stays on this device. Export a copy, or merge data from another computer.",
     "settings-data-export": "Export",
     "settings-data-import": "Import",
     "settings-data-exporting": "Exporting…",
     "settings-data-importing": "Importing…",
     "settings-data-exported": "Exported { $size } to { $path }",
-    "settings-data-imported":
-      "Merged { $activities } activities and { $items } items. { $skipped } duplicates skipped.",
-    "settings-data-nothing":
-      "Nothing new to import. { $skipped } duplicates skipped.",
+    "settings-data-imported": "Merged { $activities } activities and { $items } items. { $skipped } duplicates skipped.",
+    "settings-data-nothing": "Nothing new to import. { $skipped } duplicates skipped.",
     "settings-data-failed": "Data operation failed. { $error }",
     "settings-data-cancelled": "Cancelled.",
     "settings-debug-title": "Debug logging",
@@ -473,8 +442,7 @@
     "share-button": "Share card",
     "share-button-aria": "Share research card",
     "share-modal-title": "Share research card",
-    "share-modal-subtitle":
-      "Export a snapshot of your reading activity and milestones.",
+    "share-modal-subtitle": "Export a snapshot of your reading activity and milestones.",
     "share-preview-aria": "Shareable research card preview",
     "share-style-label": "Card style",
     "share-style-editorial": "Editorial Light",
@@ -491,8 +459,7 @@
     "share-save-picker-title": "Save research card",
     "share-feedback-saved": "Saved PNG card.",
     "share-feedback-image-copied": "Copied card image to clipboard.",
-    "share-feedback-image-unsupported":
-      "Image clipboard is unavailable here. Use Save PNG instead.",
+    "share-feedback-image-unsupported": "Image clipboard is unavailable here. Use Save PNG instead.",
     "share-feedback-text-copied": "Copied share caption to clipboard.",
     "share-feedback-error": "Could not complete share action. { $error }",
     "share-card-kicker": "Research Chronicle",
@@ -508,77 +475,56 @@
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "Every look back is a step forward.",
     "share-footer-local": "Recorded locally · Stored on your device",
-    "share-quote-revisited":
-      "Returned to { $count } papers across multiple days — ideas deepen on the second read.",
-    "share-quote-annotations":
-      "Left { $annotations } annotations across { $articles } papers along the way.",
-    "share-quote-rhythm":
-      "Showed up across { $days } active days of steady reading and note-taking.",
-    "share-quote-steady":
-      "Logged { $count } research traces — every reading session leaves a path worth revisiting.",
+    "share-quote-revisited": "Returned to { $count } papers across multiple days — ideas deepen on the second read.",
+    "share-quote-annotations": "Left { $annotations } annotations across { $articles } papers along the way.",
+    "share-quote-rhythm": "Showed up across { $days } active days of steady reading and note-taking.",
+    "share-quote-steady": "Logged { $count } research traces — every reading session leaves a path worth revisiting.",
     "share-quote-empty": "A quiet desk, ready for the next paper.",
-    "share-text-summary":
-      "My Zotero research trace with ZoTracer: { $activities } activities across { $articles } papers over { $days } active days.",
+    "share-text-summary": "My Zotero research trace with ZoTracer: { $activities } activities across { $articles } papers over { $days } active days.",
     "share-text-milestones": "Milestones unlocked: { $unlocked }/{ $total }.",
-    "share-text-empty":
-      "Tracking my Zotero reading and research rhythm with ZoTracer.",
+    "share-text-empty": "Tracking my Zotero reading and research rhythm with ZoTracer.",
     "share-badge-modal-title": "Share milestone badge",
-    "share-badge-modal-subtitle":
-      "Create a shareable milestone card generated locally on your device.",
+    "share-badge-modal-subtitle": "Create a shareable milestone card generated locally on your device.",
     "share-badge-kicker": "Personal milestone",
     "share-badge-reached-on": "Reached { $date }",
-    "share-badge-text":
-      'Unlocked { $tier } "{ $title }" ({ $metric } { $unit }) in ZoTracer!',
+    "share-badge-text": "Unlocked { $tier } \"{ $title }\" ({ $metric } { $unit }) in ZoTracer!",
     "share-badges-label": "Featured badges",
     "share-badges-auto": "Auto top 6",
     "share-badges-count": "{ $count }/6 selected",
     "share-badges-reset": "Reset",
-    "share-badges-hint":
-      "Pick up to 6; remaining slots fill with your highest tiers.",
+    "share-badges-hint": "Pick up to 6; remaining slots fill with your highest tiers.",
     "activity-group-details": "Show { $count } operations",
     "activity-group-page-range": "{ $from }–{ $to } of { $total } groups",
     "settings-history-title": "Library history",
-    "settings-history-description":
-      "Recover document additions from Zotero’s stored added dates. Personal and group libraries only; reading, notes and annotations are not reconstructed.",
+    "settings-history-description": "Recover document, annotation and note creation records from Zotero’s stored added dates. Personal and group libraries only; reading sessions and edit history are not reconstructed.",
     "settings-history-check": "Recheck library history",
-    "settings-history-running":
-      "Recovering library history: { $processed } / { $total } items checked.",
-    "settings-history-complete":
-      "Recovered { $imported } additions · { $skipped } skipped",
+    "settings-history-running": "Recovering library history: { $processed } / { $total } items checked.",
+    "settings-history-complete": "Recovered { $imported } records · { $skipped } skipped",
     "settings-history-pending": "Library history has not been checked yet.",
-    "settings-history-failed":
-      "History recovery failed: { $error }. Recheck to resume safely.",
+    "settings-history-failed": "History recovery failed: { $error }. Recheck to resume safely.",
     "activity-origin-date-added": "Recovered from Zotero’s added date",
+    "activity-origin-date-added-shared": "Recovered from Zotero’s added date · group shared / not attributed to you",
     "settings-chartero-title": "Chartero reading history",
-    "settings-chartero-description":
-      "Import reading records stored by Chartero. Group library records are shared and are not attributed to you.",
+    "settings-chartero-description": "Import reading records stored by Chartero. Group library records are shared and are not attributed to you.",
     "settings-chartero-check": "Recheck Chartero reading history",
-    "settings-chartero-running":
-      "Importing Chartero history: { $processed } / { $total } records checked.",
-    "settings-chartero-complete":
-      "Imported { $imported } reading records · { $skipped } skipped",
-    "settings-chartero-pending":
-      "Chartero reading history has not been checked yet.",
-    "settings-chartero-failed":
-      "Chartero import failed: { $error }. Recheck to resume safely.",
+    "settings-chartero-running": "Importing Chartero history: { $processed } / { $total } records checked.",
+    "settings-chartero-complete": "Imported { $imported } reading records · { $skipped } skipped",
+    "settings-chartero-pending": "Chartero reading history has not been checked yet.",
+    "settings-chartero-failed": "Chartero import failed: { $error }. Recheck to resume safely.",
     "action-import-reading": "Imported Chartero reading",
     "activity-origin-chartero": "Imported from Chartero",
-    "activity-origin-chartero-shared":
-      "Imported from Chartero · group shared / not attributed to you",
+    "activity-origin-chartero-shared": "Imported from Chartero · group shared / not attributed to you",
     "activity-reading-seconds": "{ $seconds } s",
     "activity-reading-pages": "{ $pages } pages",
     "nav-rediscover": "Rediscover",
     "nav-insights": "Insights",
     "nav-wander": "Wander",
     "view-rediscover-title": "Rediscover",
-    "view-rediscover-subtitle":
-      "Revisit recorded research materials and let research threads grow.",
+    "view-rediscover-subtitle": "Revisit recorded research materials and let research threads grow.",
     "view-insights-title": "Insights",
-    "view-insights-subtitle":
-      "Find connections in your selected research materials, with evidence you can revisit.",
+    "view-insights-subtitle": "Find connections in your selected research materials, with evidence you can revisit.",
     "view-wander-title": "Wander",
-    "view-wander-subtitle":
-      "Step off the familiar path and meet a research lead.",
+    "view-wander-subtitle": "Step off the familiar path and meet a research lead.",
     "discovery-note": "Note",
     "discovery-annotation": "Annotation",
     "discovery-open-source": "Open in Zotero ↗",
@@ -587,12 +533,9 @@
     "discovery-load-failed": "Unable to load local evidence. Please retry.",
     "discovery-retry": "Retry",
     "discovery-empty-title": "No recorded material here yet",
-    "discovery-empty-description":
-      "Add notes or text annotations in your personal library, then refresh. Reading clicks and RSS imports do not become thoughts.",
-    "discovery-data-source":
-      "{ $count } distinct fragments · { $source } · Local activity history",
-    "discovery-data-capped":
-      "{ $count } fragments from up to { $limit } recent events · { $source }",
+    "discovery-empty-description": "Add notes or text annotations in your personal library, then refresh. Reading clicks and RSS imports do not become thoughts.",
+    "discovery-data-source": "{ $count } distinct fragments · { $source } · Local activity history",
+    "discovery-data-capped": "{ $count } fragments from up to { $limit } recent events · { $source }",
     "discovery-today": "Today’s research threads",
     "discovery-refresh": "Refresh records",
     "discovery-reason-older-note": "An earlier thought",
@@ -610,8 +553,7 @@
     "discovery-wander-context-heading": "More from this item ({ $count })",
     "discovery-single-record": "Only one fragment is available in this topic.",
     "discovery-model-title": "Generate from your recorded thoughts",
-    "discovery-model-description":
-      "Choose a period and material sources, then preview records before sending them.",
+    "discovery-model-description": "Choose a period and material sources, then preview records before sending them.",
     "discovery-endpoint": "Endpoint",
     "discovery-model": "Model",
     "discovery-api-key": "API key (optional for local services)",
@@ -624,79 +566,58 @@
     "discovery-generating-detail": "Analyzing { $count } selected records…",
     "discovery-generate": "Send these records and generate",
     "discovery-preview-summary": "{ $count } fragments ready to send",
-    "discovery-send-summary":
-      "{ $count } fragments will be sent to { $endpoint }",
-    "discovery-send-disclosure":
-      "Sends only the previewed records, including their source and evidence type. No attachments or full-text files are sent. Group material is included only when that source is selected. The provider may charge for this request.",
-    "discovery-payload-truncated":
-      "Selected records exceeded the { $limit }-fragment or 64 KB limit; some text or metadata was shortened.",
+    "discovery-send-summary": "{ $count } fragments will be sent to { $endpoint }",
+    "discovery-send-disclosure": "Sends only the previewed records, including their source and evidence type. No attachments or full-text files are sent. Group material is included only when that source is selected. The provider may charge for this request.",
+    "discovery-payload-truncated": "Selected records exceeded the { $limit }-fragment or 64 KB limit; some text or metadata was shortened.",
     "discovery-truncated-badge": "Trimmed to fit",
     "discovery-exact-payload": "Inspect the exact records to be sent",
-    "discovery-preview-failed":
-      "Check the endpoint and model, and make sure the selected period contains evidence.",
-    "discovery-generation-failed":
-      "Generation failed. Check your service, model, API key and connection. The response must include valid evidence references.",
+    "discovery-preview-failed": "Check the endpoint and model, and make sure the selected period contains evidence.",
+    "discovery-generation-failed": "Generation failed. Check your service, model, API key and connection. The response must include valid evidence references.",
     "discovery-ai-label": "AI insights",
     "discovery-evidence-count": "View evidence · { $count } fragments",
     "settings-tab-ai": "AI",
     "ai-settings-title": "AI provider and model",
-    "ai-settings-description":
-      "Choose a preset or a custom OpenAI-compatible Chat Completions service. Models and endpoints remain editable. Fetching models sends no research content.",
+    "ai-settings-description": "Choose a preset or a custom OpenAI-compatible Chat Completions service. Models and endpoints remain editable. Fetching models sends no research content.",
     "ai-provider": "Provider",
     "ai-provider-local": "Local compatible service",
     "ai-provider-custom": "Custom compatible service",
     "ai-endpoint": "Chat Completions endpoint",
     "ai-model": "Model ID",
     "ai-api-key": "API key",
-    "ai-key-window-only":
-      "Keys are saved per provider and endpoint in the local password manager.",
-    "ai-qwen-region":
-      "The preset uses the Beijing endpoint. For another region or a workspace-specific domain, replace the endpoint with the one from your Alibaba Cloud console; regional keys may differ.",
+    "ai-key-window-only": "Keys are saved per provider and endpoint in the local password manager.",
+    "ai-qwen-region": "The preset uses the Beijing endpoint. For another region or a workspace-specific domain, replace the endpoint with the one from your Alibaba Cloud console; regional keys may differ.",
     "ai-save": "Save configuration",
     "ai-saved": "Profile and API key saved locally.",
-    "ai-save-failed":
-      "Unable to save. Check the endpoint, model and access to the local password manager.",
+    "ai-save-failed": "Unable to save. Check the endpoint, model and access to the local password manager.",
     "ai-provider-docs": "Provider documentation ↗",
-    "ai-not-configured":
-      "Configure a model and API key in AI settings first. Local HTTP services may omit the key.",
-    "ai-key-persistent":
-      "Saved API keys are kept in the local password manager, separately for each provider and endpoint. Switching restores the corresponding key. Blank the key and save to remove it.",
+    "ai-not-configured": "Configure a model and API key in AI settings first. Local HTTP services may omit the key.",
+    "ai-key-persistent": "Saved API keys are kept in the local password manager, separately for each provider and endpoint. Switching restores the corresponding key. Blank the key and save to remove it.",
     "ai-key-placeholder": "Enter API key, then choose a model",
-    "ai-key-load-failed":
-      "Unable to read the saved API key. Check access to the local password manager.",
+    "ai-key-load-failed": "Unable to read the saved API key. Check access to the local password manager.",
     "ai-model-manual": "Enter a custom model…",
     "ai-models-fetch": "Fetch available models",
     "ai-models-loading": "Loading models…",
-    "ai-models-failed":
-      "Unable to fetch models. Check the key and endpoint; you can still choose a preset or enter a model manually.",
-    "ai-models-help":
-      "Enter a key to enable model selection. Fetch queries the provider’s model-list API; it does not generate content. Suggested models remain available if listing is unsupported. Local HTTP services may omit a key.",
+    "ai-models-failed": "Unable to fetch models. Check the key and endpoint; you can still choose a preset or enter a model manually.",
+    "ai-models-help": "Enter a key to enable model selection. Fetch queries the provider’s model-list API; it does not generate content. Suggested models remain available if listing is unsupported. Local HTTP services may omit a key.",
     "ai-saving": "Saving…",
     "ai-usage-title": "Model usage",
-    "ai-usage-description":
-      "Local cumulative request counts and provider-reported tokens. Failed requests count as attempts; missing token fields remain unknown. These are usage records, not a provider billing statement.",
+    "ai-usage-description": "Local cumulative request counts and provider-reported tokens. Failed requests count as attempts; missing token fields remain unknown. These are usage records, not a provider billing statement.",
     "ai-usage-calls": "Calls",
     "ai-usage-failed": "Failed requests",
     "ai-usage-total": "Total tokens",
     "ai-usage-input": "Input tokens",
     "ai-usage-output": "Output tokens",
     "ai-usage-unknown": "Unknown",
-    "ai-usage-failed-load":
-      "Unable to load saved usage records. Please refresh.",
+    "ai-usage-failed-load": "Unable to load saved usage records. Please refresh.",
     "ai-usage-refresh": "Refresh usage",
-    "ai-model-list-calls":
-      "Model-list requests: { $count } (counted separately, no token estimate).",
+    "ai-model-list-calls": "Model-list requests: { $count } (counted separately, no token estimate).",
     "discovery-model-configured": "Configured · { $model }",
     "discovery-all-history": "All recorded history",
-    "discovery-period-count":
-      "{ $count } of { $total } fragments in this period · Latest record: { $date }",
+    "discovery-period-count": "{ $count } of { $total } fragments in this period · Latest record: { $date }",
     "discovery-date-unknown": "Unknown date",
-    "discovery-no-period-evidence":
-      "This period has no recorded material from the selected source. Choose a longer period or All time.",
-    "discovery-preview-config-failed":
-      "The saved model configuration is invalid. Check the endpoint and model in AI settings.",
-    "discovery-preview-data-failed":
-      "Unable to prepare the selected fragments. Refresh records and try again; no model request was sent.",
+    "discovery-no-period-evidence": "This period has no recorded material from the selected source. Choose a longer period or All time.",
+    "discovery-preview-config-failed": "The saved model configuration is invalid. Check the endpoint and model in AI settings.",
+    "discovery-preview-data-failed": "Unable to prepare the selected fragments. Refresh records and try again; no model request was sent.",
     "nav-caption-subscriptions": "SUBSCRIPTIONS",
     "eyebrow-subscriptions": "SUBSCRIPTIONS",
     "discovery-material-source": "Material source",
@@ -708,24 +629,16 @@
     "discovery-all-groups": "All group libraries",
     "discovery-all-feeds": "All subscriptions",
     "discovery-find-source": "Find a source",
-    "discovery-shared-material":
-      "Group-library notes and annotations are shared material. They do not establish your personal reading or views.",
-    "discovery-title-only-material":
-      "Based on titles recorded in subscription history. No abstract or full text is inferred; insights can suggest topics, not paper findings.",
+    "discovery-shared-material": "Group-library notes and annotations are shared material. They do not establish your personal reading or views.",
+    "discovery-title-only-material": "Based on titles recorded in subscription history. No abstract or full text is inferred; insights can suggest topics, not paper findings.",
     "discovery-subscription-title": "Recorded subscription title",
     "discovery-open-publication": "Open publication ↗",
-    "discovery-empty-personal":
-      "No recorded notes or text annotations in your personal library yet.",
-    "discovery-empty-collaborative":
-      "No recorded notes or text annotations in the selected group libraries.",
-    "discovery-empty-subscriptions":
-      "No recorded article titles in these feeds. Try another source.",
-    "discovery-rss-count":
-      "{ $count } recorded titles · Subscription history · Title-only evidence",
-    "discovery-rss-count-capped":
-      "{ $count } titles · Showing up to { $limit } recent subscription records · Title-only evidence",
-    "discovery-wander-subscriptions":
-      "Wander through recorded literature titles",
+    "discovery-empty-personal": "No recorded notes or text annotations in your personal library yet.",
+    "discovery-empty-collaborative": "No recorded notes or text annotations in the selected group libraries.",
+    "discovery-empty-subscriptions": "No recorded article titles in these feeds. Try another source.",
+    "discovery-rss-count": "{ $count } recorded titles · Subscription history · Title-only evidence",
+    "discovery-rss-count-capped": "{ $count } titles · Showing up to { $limit } recent subscription records · Title-only evidence",
+    "discovery-wander-subscriptions": "Wander through recorded literature titles",
     "discovery-reason-older-article": "A previously recorded paper",
     "discovery-reason-recorded-article": "A subscription lead",
     "discovery-source-short-personal": "Personal",
@@ -750,30 +663,25 @@
     "insights-history-empty": "Your generated insights will appear here.",
     "insights-records": "{ $count } records",
     "insights-history-more": "Load more",
-    "insights-reader-empty":
-      "Generate insights to discover connections in your research.",
+    "insights-reader-empty": "Generate insights to discover connections in your research.",
     "insights-new-action": "New insight",
     "insights-compose-title": "Generate insights",
     "insights-compose-close": "Close",
     "insights-unsaved": "This generated result has not been saved yet.",
     "insights-retry-save": "Retry saving",
-    "insights-save-failed":
-      "Generated result could not be saved. Retry saving without generating again.",
+    "insights-save-failed": "Generated result could not be saved. Retry saving without generating again.",
     "insights-delete": "Delete",
     "insights-delete-confirm": "Confirm delete",
     "insights-delete-cancel": "Cancel",
-    "insights-delete-failed":
-      "Unable to delete this insight record. Try again.",
+    "insights-delete-failed": "Unable to delete this insight record. Try again.",
     "insights-generating-banner": "Generating insights…",
     "insights-view-progress": "View progress",
     "insights-limit-label": "Limit",
     "insights-limit-option": "{ $count }",
-    "insights-selected-count":
-      "{ $selected } of { $total } selected · { $kb } KB",
+    "insights-selected-count": "{ $selected } of { $total } selected · { $kb } KB",
     "insights-select-all": "Select top { $count }",
     "insights-clear-selection": "Clear",
-    "insights-none-selected":
-      "Select at least one record below to generate insights.",
+    "insights-none-selected": "Select at least one record below to generate insights.",
     "insights-show-more-candidates": "Show more ({ $remaining } remaining)",
     "insights-item-select-aria": "Include record { $index }",
     "insights-omitted-by-size": "Over 64 KB limit",
@@ -785,22 +693,19 @@
     "settings-technical-title": "Technical information",
     "settings-data-merge-note": "Imported records are merged",
     "settings-recovery-scope": "Recovery scope",
-    "settings-recovery-description":
-      "Library history recovers document additions using Zotero dates. Chartero imports dated reading records. Rechecking skips records already imported.",
+    "settings-recovery-description": "Library history recovers document additions using Zotero dates. Chartero imports dated reading records. Rechecking skips records already imported.",
     "ai-connection-options": "Connection options",
     "ai-key-visibility": "Show or hide API key",
     "ai-usage-details": "Usage details",
     "settings-current-version": "Current version",
     "settings-update-downloading": "Downloading… { $progress }",
-    "settings-update-installing":
-      "Installing… The dashboard will reopen shortly.",
+    "settings-update-installing": "Installing… The dashboard will reopen shortly.",
     "settings-update-install-failed": "Update failed. { $error }",
     "settings-update-retry": "Retry update",
     "settings-update-manual": "Download manually",
     "settings-update-complete": "Updated to ZoTracer { $version }.",
     "feedback-title": "Feedback",
-    "feedback-privacy":
-      "Describe your issue or suggestion, edit the draft, then submit it on GitHub.",
+    "feedback-privacy": "Describe your issue or suggestion, edit the draft, then submit it on GitHub.",
     "feedback-kind-bug": "Bug",
     "feedback-kind-feature": "Feature request",
     "feedback-kind-migration": "Migration problem",
@@ -810,11 +715,9 @@
     "feedback-loading": "Preparing diagnostics…",
     "feedback-discussions": "Community discussions",
     "feedback-open-issue": "Open GitHub draft",
-    "feedback-review":
-      "Nothing is submitted automatically. Review and submit the draft on GitHub.",
+    "feedback-review": "Nothing is submitted automatically. Review and submit the draft on GitHub.",
     "feedback-title-required": "Enter a short title.",
-    "feedback-too-long":
-      "The draft is too long for a GitHub link. Shorten it and try again.",
+    "feedback-too-long": "The draft is too long for a GitHub link. Shorten it and try again.",
   };
   const ZH = {
     "window-title": "ZoTracer · 研究面板",
@@ -835,8 +738,7 @@
     "sidebar-star": "Star",
     "sidebar-github-unavailable": "在 GitHub 上打开 ZoTracer。星标数不可用。",
     "sidebar-github-stars": "在 GitHub 上打开 ZoTracer。{ $count } 个星标。",
-    "sidebar-github-stars-cached":
-      "在 GitHub 上打开 ZoTracer。{ $count } 个星标（缓存）。",
+    "sidebar-github-stars-cached": "在 GitHub 上打开 ZoTracer。{ $count } 个星标（缓存）。",
     "eyebrow-workspace": "你的研究工作区",
     "eyebrow-discovery": "发现",
     "eyebrow-settings": "设置",
@@ -991,8 +893,7 @@
     "breakdown-caption-collections": "同一活动可能计入多个收藏夹。",
     "collections-all": "全部收藏夹",
     "collections-empty": "本时间段没有收藏夹活动。试试其他范围或筛选条件。",
-    "collections-row-aria":
-      "{ $path }：{ $activities }，{ $articles }。查看活动",
+    "collections-row-aria": "{ $path }：{ $activities }，{ $articles }。查看活动",
     "collections-drill-aria": "浏览 { $path } 的子收藏夹",
     "collections-drill-title": "浏览子收藏夹",
     "collections-breadcrumbs-label": "收藏夹层级",
@@ -1034,6 +935,9 @@
     "action-highlight-annotation": "高亮了一段文字",
     "action-underline-annotation": "给一段文字加了下划线",
     "action-image-annotation": "创建了图片批注",
+    "action-note-annotation": "添加了便利贴批注",
+    "action-text-annotation": "添加了文字批注",
+    "action-ink-annotation": "添加了手绘批注",
     "action-modify-annotation": "更新了批注",
     "action-delete-annotation": "删除了批注",
     "action-add-note": "添加了笔记",
@@ -1067,8 +971,7 @@
     "csv-picker-title": "导出研究活动",
     "csv-exported": "已导出 { $count } 项活动。",
     "csv-failed": "无法导出活动。{ $error }",
-    "csv-picker-unavailable":
-      "文件选择器不可用。请在 Zotero 启动完成后重新打开面板。",
+    "csv-picker-unavailable": "文件选择器不可用。请在 Zotero 启动完成后重新打开面板。",
     "error-invalid-range": "请选择有效的起止日期。",
     "rankings-by-label": "排行依据",
     "rankings-articles": "文献",
@@ -1086,10 +989,8 @@
     "ranking-title-authors": "作者",
     "ranking-title-journals": "期刊",
     "ranking-caption-articles": "按本时间段内的文献活动次数排序。",
-    "ranking-caption-authors":
-      "统计与各作者文献相关的活动。同一篇文献的活动会分别计入其各位作者。",
-    "ranking-caption-journals":
-      "统计与各期刊所载文献相关的活动，范围限于已有活动记录的文献。",
+    "ranking-caption-authors": "统计与各作者文献相关的活动。同一篇文献的活动会分别计入其各位作者。",
+    "ranking-caption-journals": "统计与各期刊所载文献相关的活动，范围限于已有活动记录的文献。",
     "ranking-last-activity": "最近活动 { $date }",
     "ranking-tracked-one": "{ $count } 篇有活动记录的文献",
     "ranking-tracked-other": "{ $count } 篇有活动记录的文献",
@@ -1113,8 +1014,7 @@
     "milestone-papers-description": "有阅读、批注或笔记活动的不同文献数。",
     "milestone-papers-unit": "篇文献",
     "milestone-return-title": "重回想法",
-    "milestone-return-description":
-      "至少在三个不同日期有阅读、批注或笔记活动的文献数。",
+    "milestone-return-description": "至少在三个不同日期有阅读、批注或笔记活动的文献数。",
     "milestone-return-unit": "篇重访文献",
     "milestone-reading-title": "细读",
     "milestone-reading-description": "创建或更新过批注的不同文献数。",
@@ -1123,23 +1023,18 @@
     "milestone-ink-description": "创建或更新过笔记的天数。",
     "milestone-ink-unit": "笔记天数",
     "milestone-practice-title": "稳定实践",
-    "milestone-practice-description":
-      "一周内至少有三个活跃日的自然周数，各周可以不连续。",
+    "milestone-practice-description": "一周内至少有三个活跃日的自然周数，各周可以不连续。",
     "milestone-practice-unit": "活跃周数",
     "milestone-publications-title": "成果印记",
-    "milestone-publications-description":
-      "记录在 Zotero「我的出版物」中的学术成果。",
+    "milestone-publications-description": "记录在 Zotero「我的出版物」中的学术成果。",
     "milestone-publications-unit": "项成果",
     "milestone-formats-title": "多元著述",
-    "milestone-formats-description":
-      "Zotero「我的出版物」涵盖的不同成果类型数。",
+    "milestone-formats-description": "Zotero「我的出版物」涵盖的不同成果类型数。",
     "milestone-formats-unit": "种类型",
     "milestone-coauthors-title": "学术同行",
-    "milestone-coauthors-description":
-      "Zotero「我的出版物」中的合作者人数（排除本人）。",
+    "milestone-coauthors-description": "Zotero「我的出版物」中的合作者人数（排除本人）。",
     "milestone-coauthors-unit": "位合作者",
-    "milestone-publications-note":
-      "按 Zotero「我的出版物」中的当前条目统计，刷新面板后更新。",
+    "milestone-publications-note": "按 Zotero「我的出版物」中的当前条目统计，刷新面板后更新。",
     "milestone-rotate": "旋转徽章。可使用左右方向键。",
     "milestone-recorded": "记录于：{ $date }",
     "milestone-recorded-label": "当前记录",
@@ -1150,12 +1045,10 @@
     "milestone-highest-tier": "已达最高等级",
     "milestone-more-to": "还差 { $count } 达到 { $tier }",
     "milestone-not-reached": "未达成",
-    "milestone-detail-note":
-      "按本机记录的阅读、批注与笔记活动计算。统计范围限于已记录的历史；删除条目后，已有活动记录仍会保留。",
+    "milestone-detail-note": "按本机记录的阅读、批注与笔记活动计算。统计范围限于已记录的历史；删除条目后，已有活动记录仍会保留。",
     "milestone-share-badge": "分享这枚徽章",
     "milestone-share-locked": "解锁后可分享",
-    "milestone-card-aria":
-      "{ $title }。{ $tier }。{ $metric } { $unit }。{ $next }。查看详情",
+    "milestone-card-aria": "{ $title }。{ $tier }。{ $metric } { $unit }。{ $next }。查看详情",
     "theme-title": "主题：{ $theme }",
     "theme-aria": "主题：{ $theme }。选择主题",
     "theme-menu-label": "主题",
@@ -1182,8 +1075,7 @@
     "subs-count-one": "{ $count } 篇文献",
     "subs-count-other": "{ $count } 篇文献",
     "subs-empty-filtered": "没有符合筛选条件的文献。",
-    "subs-empty-none":
-      "尚未记录任何订阅文献。ZoTracer 运行时收到的新 RSS 条目会出现在这里。",
+    "subs-empty-none": "尚未记录任何订阅文献。ZoTracer 运行时收到的新 RSS 条目会出现在这里。",
     "subs-th-title": "标题",
     "subs-th-published": "发表时间",
     "subs-th-sources": "来源",
@@ -1200,8 +1092,7 @@
     "settings-appearance-title": "外观",
     "settings-appearance-description": "选择面板的外观。",
     "settings-language-title": "界面语言",
-    "settings-language-description":
-      "选择 ZoTracer 的界面语言，重新载入面板后生效。",
+    "settings-language-description": "选择 ZoTracer 的界面语言，重新载入面板后生效。",
     "settings-language-auto": "跟随 Zotero",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -1215,8 +1106,7 @@
     "settings-language-pending": "语言已保存，重新载入面板后生效。",
     "settings-update-title": "更新",
     "settings-update-auto": "自动检查更新",
-    "settings-update-auto-description":
-      "打开面板时从 GitHub 检查是否有新版本。",
+    "settings-update-auto-description": "打开面板时从 GitHub 检查是否有新版本。",
     "settings-update-check": "检查更新",
     "settings-update-checking": "检查中…",
     "settings-update-current": "ZoTracer { $version } 已是最新版本。",
@@ -1225,17 +1115,14 @@
     "settings-update-failed": "检查更新失败：{ $error }",
     "settings-update-last": "上次检查：{ $time }",
     "settings-data-title": "本地数据",
-    "settings-data-description":
-      "活动记录保存在本机，可导出备份，或导入并合并其他电脑上的记录。",
+    "settings-data-description": "活动记录保存在本机，可导出备份，或导入并合并其他电脑上的记录。",
     "settings-data-export": "导出",
     "settings-data-import": "导入",
     "settings-data-exporting": "导出中…",
     "settings-data-importing": "导入中…",
     "settings-data-exported": "已导出 { $size } 到 { $path }",
-    "settings-data-imported":
-      "已合并 { $activities } 条活动、{ $items } 个条目，跳过 { $skipped } 条重复记录。",
-    "settings-data-nothing":
-      "没有可导入的新数据，跳过 { $skipped } 条重复记录。",
+    "settings-data-imported": "已合并 { $activities } 条活动、{ $items } 个条目，跳过 { $skipped } 条重复记录。",
+    "settings-data-nothing": "没有可导入的新数据，跳过 { $skipped } 条重复记录。",
     "settings-data-failed": "数据操作失败：{ $error }",
     "settings-data-cancelled": "已取消。",
     "settings-debug-title": "调试日志",
@@ -1278,8 +1165,7 @@
     "share-save-picker-title": "保存研究分享卡片",
     "share-feedback-saved": "已保存分享卡片图片。",
     "share-feedback-image-copied": "已复制卡片图片到剪贴板。",
-    "share-feedback-image-unsupported":
-      "当前环境暂不支持复制图片，请直接点击保存图片。",
+    "share-feedback-image-unsupported": "当前环境暂不支持复制图片，请直接点击保存图片。",
     "share-feedback-text-copied": "已复制分享文案到剪贴板。",
     "share-feedback-error": "操作失败：{ $error }",
     "share-card-kicker": "研究轨迹档案",
@@ -1295,23 +1181,19 @@
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "每一次回望，都是下一步的起点。",
     "share-footer-local": "本地记录 · 数据仅存于本机",
-    "share-quote-revisited":
-      "在多个日期再次访问了 { $count } 篇文献，回顾其中的记录与想法。",
-    "share-quote-annotations":
-      "围绕 { $articles } 篇文献记录了 { $annotations } 次批注活动。",
+    "share-quote-revisited": "在多个日期再次访问了 { $count } 篇文献，回顾其中的记录与想法。",
+    "share-quote-annotations": "围绕 { $articles } 篇文献记录了 { $annotations } 次批注活动。",
     "share-quote-rhythm": "在 { $days } 个活跃日里，持续记录自己的阅读与思考。",
     "share-quote-steady": "已记录 { $count } 次研究活动，留待日后回顾。",
     "share-quote-empty": "安静的书桌，等待翻开下一篇文献。",
-    "share-text-summary":
-      "用 ZoTracer 记录的 Zotero 研究活动：{ $days } 个活跃日，涉及 { $articles } 篇文献，共 { $activities } 次活动。",
+    "share-text-summary": "用 ZoTracer 记录的 Zotero 研究活动：{ $days } 个活跃日，涉及 { $articles } 篇文献，共 { $activities } 次活动。",
     "share-text-milestones": "已解锁里程碑徽章：{ $unlocked }/{ $total }。",
     "share-text-empty": "正在使用 ZoTracer 记录我的 Zotero 阅读与研究轨迹。",
     "share-badge-modal-title": "分享里程碑徽章",
     "share-badge-modal-subtitle": "在本机生成单枚徽章分享卡，可保存或复制。",
     "share-badge-kicker": "里程碑",
     "share-badge-reached-on": "达成于 { $date }",
-    "share-badge-text":
-      "我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！",
+    "share-badge-text": "我在 ZoTracer 解锁了「{ $title }」{ $tier }章（{ $metric } { $unit }）！",
     "share-badges-label": "展示徽章",
     "share-badges-auto": "自动按等级",
     "share-badges-count": "已选 { $count }/6",
@@ -1320,28 +1202,21 @@
     "activity-group-details": "查看 { $count } 条操作",
     "activity-group-page-range": "第 { $from }–{ $to } 组，共 { $total } 组",
     "settings-history-title": "文库历史",
-    "settings-history-description":
-      "按 Zotero 中的添加日期补录个人和群组文库的文献入库记录，补录范围仅限入库活动。",
+    "settings-history-description": "按 Zotero 中的添加日期补录个人和群组文库的文献入库、批注与笔记创建记录；不重构阅读过程与历史修改记录。",
     "settings-history-check": "重新检查文库历史",
-    "settings-history-running":
-      "正在补录文库历史：已检查 { $processed } / { $total } 个条目。",
-    "settings-history-complete":
-      "补录 { $imported } 条入库记录 · 跳过 { $skipped } 条",
+    "settings-history-running": "正在补录文库历史：已检查 { $processed } / { $total } 个条目。",
+    "settings-history-complete": "补录 { $imported } 条记录 · 跳过 { $skipped } 条",
     "settings-history-pending": "尚未检查文库历史。",
-    "settings-history-failed":
-      "历史补录失败：{ $error }。点击重新检查可继续补录。",
+    "settings-history-failed": "历史补录失败：{ $error }。点击重新检查可继续补录。",
     "activity-origin-date-added": "根据 Zotero 添加日期补录",
+    "activity-origin-date-added-shared": "根据 Zotero 添加日期补录 · 群组共享记录",
     "settings-chartero-title": "Chartero 阅读历史",
-    "settings-chartero-description":
-      "导入 Chartero 保存的阅读记录。群组文库记录会标记为共享记录，与个人阅读记录区分。",
+    "settings-chartero-description": "导入 Chartero 保存的阅读记录。群组文库记录会标记为共享记录，与个人阅读记录区分。",
     "settings-chartero-check": "重新检查 Chartero 阅读历史",
-    "settings-chartero-running":
-      "正在导入 Chartero 历史：已检查 { $processed } / { $total } 条记录。",
-    "settings-chartero-complete":
-      "导入 { $imported } 条阅读记录 · 跳过 { $skipped } 条",
+    "settings-chartero-running": "正在导入 Chartero 历史：已检查 { $processed } / { $total } 条记录。",
+    "settings-chartero-complete": "导入 { $imported } 条阅读记录 · 跳过 { $skipped } 条",
     "settings-chartero-pending": "尚未检查 Chartero 阅读历史。",
-    "settings-chartero-failed":
-      "Chartero 导入失败：{ $error }。点击重新检查可继续导入。",
+    "settings-chartero-failed": "Chartero 导入失败：{ $error }。点击重新检查可继续导入。",
     "action-import-reading": "导入了 Chartero 阅读记录",
     "activity-origin-chartero": "从 Chartero 导入",
     "activity-origin-chartero-shared": "从 Chartero 导入 · 群组共享记录",
@@ -1364,12 +1239,9 @@
     "discovery-load-failed": "暂时无法读取本地记录，请重试。",
     "discovery-retry": "重试",
     "discovery-empty-title": "暂无可探索的记录",
-    "discovery-empty-description":
-      "在个人文库中添加笔记或文字批注后，点击刷新。此处展示已记录的笔记与文字批注。",
-    "discovery-data-source":
-      "{ $count } 个片段 · { $source } · 来自本地活动记录",
-    "discovery-data-capped":
-      "{ $count } 个片段 · 检查范围限于最近 { $limit } 条候选记录 · { $source }",
+    "discovery-empty-description": "在个人文库中添加笔记或文字批注后，点击刷新。此处展示已记录的笔记与文字批注。",
+    "discovery-data-source": "{ $count } 个片段 · { $source } · 来自本地活动记录",
+    "discovery-data-capped": "{ $count } 个片段 · 检查范围限于最近 { $limit } 条候选记录 · { $source }",
     "discovery-today": "今天回顾这些记录",
     "discovery-refresh": "刷新记录",
     "discovery-reason-older-note": "以往的笔记",
@@ -1387,8 +1259,7 @@
     "discovery-wander-context-heading": "同一文献的其他片段（{ $count }）",
     "discovery-single-record": "当前主题只有一个片段。",
     "discovery-model-title": "从你的研究片段中寻找联系",
-    "discovery-model-description":
-      "选择时间范围与材料来源，核对预览后再发送生成。",
+    "discovery-model-description": "选择时间范围与材料来源，核对预览后再发送生成。",
     "discovery-endpoint": "服务地址",
     "discovery-model": "模型名称",
     "discovery-api-key": "API 密钥（本地服务可留空）",
@@ -1402,55 +1273,41 @@
     "discovery-generate": "发送这些记录并生成",
     "discovery-preview-summary": "已选 { $count } 条片段，待发送",
     "discovery-send-summary": "将向 { $endpoint } 发送 { $count } 条片段",
-    "discovery-send-disclosure":
-      "仅发送预览所示记录及其来源、材料类型，不发送附件或全文文件。只有选择协作来源时才包含群组材料；模型服务可能收取费用。",
-    "discovery-payload-truncated":
-      "所选记录超出 { $limit } 条或 64 KB 上限，部分文字或相关信息已截短。",
+    "discovery-send-disclosure": "仅发送预览所示记录及其来源、材料类型，不发送附件或全文文件。只有选择协作来源时才包含群组材料；模型服务可能收取费用。",
+    "discovery-payload-truncated": "所选记录超出 { $limit } 条或 64 KB 上限，部分文字或相关信息已截短。",
     "discovery-truncated-badge": "已按上限截取",
     "discovery-exact-payload": "查看将发送的完整记录",
-    "discovery-preview-failed":
-      "请检查服务地址、模型名称，以及所选时段是否有记录。",
-    "discovery-generation-failed":
-      "生成失败，请检查接口地址、模型、API 密钥和网络连接。模型返回的结果也需引用所选材料中的有效记录。",
+    "discovery-preview-failed": "请检查服务地址、模型名称，以及所选时段是否有记录。",
+    "discovery-generation-failed": "生成失败，请检查接口地址、模型、API 密钥和网络连接。模型返回的结果也需引用所选材料中的有效记录。",
     "discovery-ai-label": "AI 洞察",
     "discovery-evidence-count": "查看依据 · { $count } 条片段",
     "settings-tab-ai": "AI",
     "ai-settings-title": "AI 服务与模型",
-    "ai-settings-description":
-      "选择预设服务商，或配置支持 OpenAI Chat Completions 接口的服务。可修改模型名称与接口地址；获取模型列表时仅查询模型信息。",
+    "ai-settings-description": "选择预设服务商，或配置支持 OpenAI Chat Completions 接口的服务。可修改模型名称与接口地址；获取模型列表时仅查询模型信息。",
     "ai-provider": "AI 服务商",
     "ai-provider-local": "本地兼容服务",
     "ai-provider-custom": "自定义兼容服务",
     "ai-endpoint": "接口地址（Chat Completions）",
     "ai-model": "模型名称",
     "ai-api-key": "API Key",
-    "ai-key-window-only":
-      "密钥保存在本机凭据库中，按服务商和接口地址分别保存。",
-    "ai-qwen-region":
-      "预设使用北京地域接口。如使用其他地域或业务空间专属域名，请按百炼控制台修改地址；不同地域的密钥可能不通用。",
+    "ai-key-window-only": "密钥保存在本机凭据库中，按服务商和接口地址分别保存。",
+    "ai-qwen-region": "预设使用北京地域接口。如使用其他地域或业务空间专属域名，请按百炼控制台修改地址；不同地域的密钥可能不通用。",
     "ai-save": "保存配置",
     "ai-saved": "配置与 API Key 已保存在本机。",
-    "ai-save-failed":
-      "保存失败，请检查接口地址、模型名称及本机凭据库是否可访问。",
+    "ai-save-failed": "保存失败，请检查接口地址、模型名称及本机凭据库是否可访问。",
     "ai-provider-docs": "服务商文档 ↗",
-    "ai-not-configured":
-      "请先在 AI 设置中配置模型与 API Key；本地 HTTP 服务可留空密钥。",
-    "ai-key-persistent":
-      "API Key 按服务商与接口地址分别保存在本机凭据库中，切换时会读取对应密钥。清空输入框并保存，可删除该服务地址的密钥。",
+    "ai-not-configured": "请先在 AI 设置中配置模型与 API Key；本地 HTTP 服务可留空密钥。",
+    "ai-key-persistent": "API Key 按服务商与接口地址分别保存在本机凭据库中，切换时会读取对应密钥。清空输入框并保存，可删除该服务地址的密钥。",
     "ai-key-placeholder": "先填写 API Key，再选择模型",
-    "ai-key-load-failed":
-      "无法读取已保存的 API Key，请检查本机凭据库是否可访问。",
+    "ai-key-load-failed": "无法读取已保存的 API Key，请检查本机凭据库是否可访问。",
     "ai-model-manual": "手动填写模型…",
     "ai-models-fetch": "获取可用模型",
     "ai-models-loading": "正在获取模型…",
-    "ai-models-failed":
-      "获取模型失败，请检查密钥与接口地址。也可选择预设模型或手动填写。",
-    "ai-models-help":
-      "填写密钥后可选择模型。“获取可用模型”会查询服务商的模型列表；查询失败时，可选择预设模型或手动填写。本地 HTTP 服务可留空密钥。",
+    "ai-models-failed": "获取模型失败，请检查密钥与接口地址。也可选择预设模型或手动填写。",
+    "ai-models-help": "填写密钥后可选择模型。“获取可用模型”会查询服务商的模型列表；查询失败时，可选择预设模型或手动填写。本地 HTTP 服务可留空密钥。",
     "ai-saving": "正在保存…",
     "ai-usage-title": "模型调用与用量",
-    "ai-usage-description":
-      "显示本机累计请求次数及服务返回的 Token 用量。失败请求也计入次数；未返回的用量显示为未知。实际费用请以服务商账单为准。",
+    "ai-usage-description": "显示本机累计请求次数及服务返回的 Token 用量。失败请求也计入次数；未返回的用量显示为未知。实际费用请以服务商账单为准。",
     "ai-usage-calls": "调用次数",
     "ai-usage-failed": "失败请求",
     "ai-usage-total": "总 Token 数",
@@ -1459,19 +1316,14 @@
     "ai-usage-unknown": "未知",
     "ai-usage-failed-load": "无法读取已保存的用量记录，请刷新重试。",
     "ai-usage-refresh": "刷新用量",
-    "ai-model-list-calls":
-      "模型列表请求：{ $count } 次（单独统计，Token 用量不作估算）。",
+    "ai-model-list-calls": "模型列表请求：{ $count } 次（单独统计，Token 用量不作估算）。",
     "discovery-model-configured": "已配置 · { $model }",
     "discovery-all-history": "全部历史记录",
-    "discovery-period-count":
-      "所选范围 { $count } 条／全部 { $total } 条片段 · 最近记录：{ $date }",
+    "discovery-period-count": "所选范围 { $count } 条／全部 { $total } 条片段 · 最近记录：{ $date }",
     "discovery-date-unknown": "日期未知",
-    "discovery-no-period-evidence":
-      "所选来源在该时段没有已记录的材料，请选择更长时段或“全部时间”。",
-    "discovery-preview-config-failed":
-      "已保存的模型配置无效，请在 AI 设置中检查接口地址与模型。",
-    "discovery-preview-data-failed":
-      "无法整理所选片段，请刷新记录后重试。模型请求尚未发送。",
+    "discovery-no-period-evidence": "所选来源在该时段没有已记录的材料，请选择更长时段或“全部时间”。",
+    "discovery-preview-config-failed": "已保存的模型配置无效，请在 AI 设置中检查接口地址与模型。",
+    "discovery-preview-data-failed": "无法整理所选片段，请刷新记录后重试。模型请求尚未发送。",
     "nav-caption-subscriptions": "订阅",
     "eyebrow-subscriptions": "订阅",
     "discovery-material-source": "材料来源",
@@ -1483,20 +1335,15 @@
     "discovery-all-groups": "全部群组文库",
     "discovery-all-feeds": "全部订阅源",
     "discovery-find-source": "查找来源",
-    "discovery-shared-material":
-      "此处展示群组文库中的共享笔记与批注，按群组来源标记。",
-    "discovery-title-only-material":
-      "订阅材料仅包含已记录的文献标题，可用于寻找主题线索。摘要、全文内容和研究结论需打开原文核对。",
+    "discovery-shared-material": "此处展示群组文库中的共享笔记与批注，按群组来源标记。",
+    "discovery-title-only-material": "订阅材料仅包含已记录的文献标题，可用于寻找主题线索。摘要、全文内容和研究结论需打开原文核对。",
     "discovery-subscription-title": "订阅文献标题",
     "discovery-open-publication": "打开文献链接 ↗",
     "discovery-empty-personal": "个人文库中暂无已记录的笔记或文字批注。",
-    "discovery-empty-collaborative":
-      "所选群组文库中暂无已记录的笔记或文字批注。",
-    "discovery-empty-subscriptions":
-      "所选订阅源暂无已记录的文献标题，试试其他来源。",
+    "discovery-empty-collaborative": "所选群组文库中暂无已记录的笔记或文字批注。",
+    "discovery-empty-subscriptions": "所选订阅源暂无已记录的文献标题，试试其他来源。",
     "discovery-rss-count": "{ $count } 篇文献 · 来自订阅记录 · 仅含标题",
-    "discovery-rss-count-capped":
-      "{ $count } 篇文献 · 展示范围限于最近 { $limit } 条订阅记录 · 仅含标题",
+    "discovery-rss-count-capped": "{ $count } 篇文献 · 展示范围限于最近 { $limit } 条订阅记录 · 仅含标题",
     "discovery-wander-subscriptions": "在已记录的订阅文献中漫步",
     "discovery-reason-older-article": "曾记录的文献",
     "discovery-reason-recorded-article": "一条订阅线索",
@@ -1537,8 +1384,7 @@
     "insights-view-progress": "查看进度",
     "insights-limit-label": "条数上限",
     "insights-limit-option": "{ $count } 条",
-    "insights-selected-count":
-      "已选 { $selected } / { $total } 条 · { $kb } KB",
+    "insights-selected-count": "已选 { $selected } / { $total } 条 · { $kb } KB",
     "insights-select-all": "全选前 { $count } 条",
     "insights-clear-selection": "清空",
     "insights-none-selected": "请先在下方勾选至少 1 条记录。",
@@ -1553,8 +1399,7 @@
     "settings-technical-title": "技术信息",
     "settings-data-merge-note": "导入时合并已有记录",
     "settings-recovery-scope": "补录范围",
-    "settings-recovery-description":
-      "文库历史按 Zotero 中的添加日期补录入库记录；Chartero 历史导入带日期的阅读记录。再次检查时会跳过已导入的记录。",
+    "settings-recovery-description": "文库历史按 Zotero 中的添加日期补录入库记录；Chartero 历史导入带日期的阅读记录。再次检查时会跳过已导入的记录。",
     "ai-connection-options": "连接选项",
     "ai-key-visibility": "显示／隐藏密钥",
     "ai-usage-details": "用量明细",
@@ -1597,38 +1442,29 @@
     "nav-open-zotero": "Zotero öffnen",
     "nav-settings": "Einstellungen",
     "sidebar-star": "Stern",
-    "sidebar-github-unavailable":
-      "ZoTracer auf GitHub öffnen. Sternanzahl nicht verfügbar.",
+    "sidebar-github-unavailable": "ZoTracer auf GitHub öffnen. Sternanzahl nicht verfügbar.",
     "sidebar-github-stars": "ZoTracer auf GitHub öffnen. { $count } Sterne.",
-    "sidebar-github-stars-cached":
-      "ZoTracer auf GitHub öffnen. { $count } Sterne (zwischengespeichert).",
+    "sidebar-github-stars-cached": "ZoTracer auf GitHub öffnen. { $count } Sterne (zwischengespeichert).",
     "eyebrow-workspace": "IHR FORSCHUNGSBEREICH",
     "eyebrow-discovery": "ENTDECKUNG",
     "eyebrow-settings": "EINSTELLUNGEN",
     "view-overview-title": "Übersicht",
-    "view-overview-subtitle":
-      "Ein kleiner Blick auf die Arbeit hinter Ihren Ideen.",
+    "view-overview-subtitle": "Ein kleiner Blick auf die Arbeit hinter Ihren Ideen.",
     "view-activity-title": "Aktivität",
-    "view-activity-subtitle":
-      "Besuchen Sie die Artikel, Markierungen und Gedanken auf Ihrem Weg erneut.",
+    "view-activity-subtitle": "Besuchen Sie die Artikel, Markierungen und Gedanken auf Ihrem Weg erneut.",
     "view-rankings-title": "Rangliste",
-    "view-rankings-subtitle":
-      "Die Artikel, Autoren und Zeitschriften, zu denen Sie zurückkehren.",
+    "view-rankings-subtitle": "Die Artikel, Autoren und Zeitschriften, zu denen Sie zurückkehren.",
     "view-milestones-title": "Meilensteine",
-    "view-milestones-subtitle":
-      "Kleine Anfänge. Eine Praxis, die weiter wächst.",
+    "view-milestones-subtitle": "Kleine Anfänge. Eine Praxis, die weiter wächst.",
     "view-subscriptions-title": "Abonnements",
-    "view-subscriptions-subtitle":
-      "Verfolgen Sie neue Arbeiten und entdecken Sie Ideen jenseits Ihrer aktuellen Fragen.",
+    "view-subscriptions-subtitle": "Verfolgen Sie neue Arbeiten und entdecken Sie Ideen jenseits Ihrer aktuellen Fragen.",
     "view-settings-title": "Einstellungen",
-    "view-settings-subtitle":
-      "Passen Sie ZoTracer an Ihre Forschungsgewohnheiten an.",
+    "view-settings-subtitle": "Passen Sie ZoTracer an Ihre Forschungsgewohnheiten an.",
     "status-ready": "Bereit, wenn Sie es sind",
     "status-updated": "Aktualisiert { $time }",
     "status-loading": "Ihre Forschungsaktivität wird geladen…",
     "status-load-failed": "Aktivität konnte nicht geladen werden. { $error }",
-    "status-refresh-failed":
-      "Aktivität konnte nicht geladen werden. { $error }",
+    "status-refresh-failed": "Aktivität konnte nicht geladen werden. { $error }",
     "footer-tagline": "Eine Spur Ihrer Forschung. Ein Raum für Perspektive.",
     "period-control-label": "Zeitraum",
     "period-day": "Tag",
@@ -1704,15 +1540,13 @@
     "stat-30-days": "30 Tage",
     "stat-daily-average": "Ø pro Tag",
     "stat-active-days": "Aktive Tage",
-    "stat-daily-average-title":
-      "Aktivitäten pro aktivem Tag im gewählten Zeitraum",
+    "stat-daily-average-title": "Aktivitäten pro aktivem Tag im gewählten Zeitraum",
     "overview-top-articles": "Am intensivsten genutzte Artikel",
     "overview-this-period": "Dieser Zeitraum",
     "overview-first-activity": "Erste Aktivität",
     "overview-not-yet": "Noch nicht",
     "overview-all-active-days": "{ $count } aktive Tage insgesamt",
-    "overview-top-articles-empty":
-      "Ihr nächster Artikel beginnt eine neue Spur.",
+    "overview-top-articles-empty": "Ihr nächster Artikel beginnt eine neue Spur.",
     "heatmap-title": "Aktivitätskarte",
     "heatmap-weeks": "26 WOCHEN",
     "heatmap-description": "Kleine Schritte, ein wachsendes Werk.",
@@ -1729,8 +1563,7 @@
     "trend-caption-month": "Aktivitäten nach Monat · zum Prüfen anklicken",
     "trend-empty": "Keine Aktivität in diesem Zeitraum",
     "trend-dialog-title": "Aktivitätstrend",
-    "trend-dialog-note":
-      "Klicken Sie auf einen Balken, um dessen Aktivität zu prüfen. Leere Zeiträume sind enthalten.",
+    "trend-dialog-note": "Klicken Sie auf einen Balken, um dessen Aktivität zu prüfen. Leere Zeiträume sind enthalten.",
     "trend-unit-hour": "Stunde",
     "trend-unit-day": "Tag",
     "trend-unit-week": "Woche",
@@ -1761,17 +1594,12 @@
     "table-articles": "Artikel",
     "table-annotations": "Markierungen",
     "table-notes": "Notizen",
-    "daily-empty":
-      "Keine Aktivität in diesem Zeitraum. Anderen Zeitraum wählen.",
-    "breakdown-caption-daily":
-      "Wählen Sie ein Datum, um dessen Aktivität erneut anzusehen.",
-    "breakdown-caption-collections":
-      "Sammlungssummen können sich überschneiden.",
+    "daily-empty": "Keine Aktivität in diesem Zeitraum. Anderen Zeitraum wählen.",
+    "breakdown-caption-daily": "Wählen Sie ein Datum, um dessen Aktivität erneut anzusehen.",
+    "breakdown-caption-collections": "Sammlungssummen können sich überschneiden.",
     "collections-all": "Alle Sammlungen",
-    "collections-empty":
-      "Keine Sammlungsaktivität in diesem Zeitraum. Anderen Zeitraum oder Filter wählen.",
-    "collections-row-aria":
-      "{ $path }: { $activities }, { $articles }. Aktivitäten anzeigen",
+    "collections-empty": "Keine Sammlungsaktivität in diesem Zeitraum. Anderen Zeitraum oder Filter wählen.",
+    "collections-row-aria": "{ $path }: { $activities }, { $articles }. Aktivitäten anzeigen",
     "collections-drill-aria": "Untersammlungen von { $path } erkunden",
     "collections-drill-title": "Untersammlungen erkunden",
     "collections-breadcrumbs-label": "Sammlungshierarchie",
@@ -1803,8 +1631,7 @@
     "activity-next": "Weiter",
     "activity-summary": "{ $activities } · { $articles }",
     "activity-empty-title": "Hier ist noch nichts.",
-    "activity-empty-hint":
-      "Wählen Sie einen anderen Zeitraum oder löschen Sie die Filter.",
+    "activity-empty-hint": "Wählen Sie einen anderen Zeitraum oder löschen Sie die Filter.",
     "activity-page-range": "{ $from }–{ $to } von { $total }",
     "activity-page-empty": "0 Aktivitäten",
     "activity-page-size-label": "Pro Seite",
@@ -1814,6 +1641,9 @@
     "action-highlight-annotation": "Eine Passage hervorgehoben",
     "action-underline-annotation": "Eine Passage unterstrichen",
     "action-image-annotation": "Eine Bildmarkierung erstellt",
+    "action-note-annotation": "Eine Notizmarkierung hinzugefügt",
+    "action-text-annotation": "Eine Textmarkierung hinzugefügt",
+    "action-ink-annotation": "Eine Freihandmarkierung hinzugefügt",
     "action-modify-annotation": "Eine Markierung aktualisiert",
     "action-delete-annotation": "Eine Markierung gelöscht",
     "action-add-note": "Eine Notiz hinzugefügt",
@@ -1847,8 +1677,7 @@
     "csv-picker-title": "Forschungsaktivität exportieren",
     "csv-exported": "{ $count } Aktivitäten exportiert.",
     "csv-failed": "Export der Aktivität nicht möglich. { $error }",
-    "csv-picker-unavailable":
-      "Die Dateiauswahl ist nicht verfügbar. Öffnen Sie das Dashboard erneut, nachdem Zotero gestartet ist.",
+    "csv-picker-unavailable": "Die Dateiauswahl ist nicht verfügbar. Öffnen Sie das Dashboard erneut, nachdem Zotero gestartet ist.",
     "error-invalid-range": "Wählen Sie ein gültiges Start- und Enddatum.",
     "rankings-by-label": "Sortieren nach",
     "rankings-articles": "Artikel",
@@ -1865,19 +1694,15 @@
     "ranking-title-articles": "Artikel",
     "ranking-title-authors": "Autor",
     "ranking-title-journals": "Zeitschrift",
-    "ranking-caption-articles":
-      "Artikel mit den meisten erfassten Interaktionen in diesem Zeitraum.",
-    "ranking-caption-authors":
-      "Aktivität zu Artikeln der jeweiligen Autoren. Mitautoren können dieselbe Aktivität teilen.",
-    "ranking-caption-journals":
-      "Aktivität zu Artikeln der jeweiligen Zeitschrift. Nur erfasste Artikel.",
+    "ranking-caption-articles": "Artikel mit den meisten erfassten Interaktionen in diesem Zeitraum.",
+    "ranking-caption-authors": "Aktivität zu Artikeln der jeweiligen Autoren. Mitautoren können dieselbe Aktivität teilen.",
+    "ranking-caption-journals": "Aktivität zu Artikeln der jeweiligen Zeitschrift. Nur erfasste Artikel.",
     "ranking-last-activity": "Letzte Aktivität { $date }",
     "ranking-tracked-one": "{ $count } erfasster Artikel",
     "ranking-tracked-other": "{ $count } erfasste Artikel",
     "ranking-empty-articles": "Keine Artikel in diesem Zeitraum einzuordnen.",
     "ranking-empty-authors": "Keine Autoren in diesem Zeitraum einzuordnen.",
-    "ranking-empty-journals":
-      "Keine Zeitschriften in diesem Zeitraum einzuordnen.",
+    "ranking-empty-journals": "Keine Zeitschriften in diesem Zeitraum einzuordnen.",
     "share-of-filtered": "{ $percent }% der gefilterten Aktivität",
     "milestones-none-earned": "0 Abzeichen erhalten",
     "milestones-summary-prefix": "Freigeschaltet",
@@ -1889,61 +1714,47 @@
     "milestone-tier-diamond": "Diamant",
     "milestone-tier-locked": "Gesperrt",
     "milestone-rhythm-title": "Forschungsrhythmus",
-    "milestone-rhythm-description":
-      "Tage mit positiver Lese-, Markierungs- oder Notizaktivität.",
+    "milestone-rhythm-description": "Tage mit positiver Lese-, Markierungs- oder Notizaktivität.",
     "milestone-rhythm-unit": "aktive Tage",
     "milestone-papers-title": "Papierspur",
-    "milestone-papers-description":
-      "Unterschiedliche Artikel mit positiver Lese-, Markierungs- oder Notizaktivität.",
+    "milestone-papers-description": "Unterschiedliche Artikel mit positiver Lese-, Markierungs- oder Notizaktivität.",
     "milestone-papers-unit": "Artikel",
     "milestone-return-title": "Rückkehr zu Ideen",
-    "milestone-return-description":
-      "Artikel, die an mindestens drei verschiedenen Tagen erneut besucht wurden.",
+    "milestone-return-description": "Artikel, die an mindestens drei verschiedenen Tagen erneut besucht wurden.",
     "milestone-return-unit": "erneut besuchte Artikel",
     "milestone-reading-title": "Nahelesen",
-    "milestone-reading-description":
-      "Unterschiedliche Artikel, in denen Sie Markierungen erstellt oder aktualisiert haben.",
+    "milestone-reading-description": "Unterschiedliche Artikel, in denen Sie Markierungen erstellt oder aktualisiert haben.",
     "milestone-reading-unit": "kommentierte Artikel",
     "milestone-ink-title": "Denken in Tinte",
-    "milestone-ink-description":
-      "Unterschiedliche Tage, an denen Sie eine Notiz erstellt oder aktualisiert haben.",
+    "milestone-ink-description": "Unterschiedliche Tage, an denen Sie eine Notiz erstellt oder aktualisiert haben.",
     "milestone-ink-unit": "Notiztage",
     "milestone-practice-title": "Stetige Praxis",
-    "milestone-practice-description":
-      "Kalenderwochen mit mindestens drei aktiven Tagen. Die Wochen müssen nicht aufeinanderfolgen.",
+    "milestone-practice-description": "Kalenderwochen mit mindestens drei aktiven Tagen. Die Wochen müssen nicht aufeinanderfolgen.",
     "milestone-practice-unit": "aktive Wochen",
     "milestone-publications-title": "Im Druck",
-    "milestone-publications-description":
-      "Werke, die in der Sammlung Meine Publikationen in Zotero aufgeführt sind.",
+    "milestone-publications-description": "Werke, die in der Sammlung Meine Publikationen in Zotero aufgeführt sind.",
     "milestone-publications-unit": "Veröffentlichungen",
     "milestone-formats-title": "Über Formen hinweg",
-    "milestone-formats-description":
-      "Unterschiedliche Werktypen, die in der Sammlung Meine Publikationen in Zotero aufgeführt sind.",
+    "milestone-formats-description": "Unterschiedliche Werktypen, die in der Sammlung Meine Publikationen in Zotero aufgeführt sind.",
     "milestone-formats-unit": "Werktypen",
     "milestone-coauthors-title": "Mitautoren",
-    "milestone-coauthors-description":
-      "Unterschiedliche Mitwirkende in der Sammlung Meine Publikationen in Zotero.",
+    "milestone-coauthors-description": "Unterschiedliche Mitwirkende in der Sammlung Meine Publikationen in Zotero.",
     "milestone-coauthors-unit": "Mitautoren",
-    "milestone-publications-note":
-      "Berechnet aus Einträgen, die derzeit in der Sammlung Meine Publikationen in Zotero stehen; Hinzufügungen und Entfernungen werden bei der Aktualisierung übernommen.",
-    "milestone-rotate":
-      "Abzeichen drehen. Mit den Pfeiltasten links und rechts.",
+    "milestone-publications-note": "Berechnet aus Einträgen, die derzeit in der Sammlung Meine Publikationen in Zotero stehen; Hinzufügungen und Entfernungen werden bei der Aktualisierung übernommen.",
+    "milestone-rotate": "Abzeichen drehen. Mit den Pfeiltasten links und rechts.",
     "milestone-recorded": "Erfasster Meilenstein: { $date }",
     "milestone-recorded-label": "Erfasst",
     "milestone-tier-history": "Stufenverlauf",
     "milestone-in-progress": "In Arbeit",
-    "milestone-instruction":
-      "Ziehen zum Drehen · klicken zum Wenden · ← → zum Drehen",
+    "milestone-instruction": "Ziehen zum Drehen · klicken zum Wenden · ← → zum Drehen",
     "milestone-progress-to": "Fortschritt zu { $tier }",
     "milestone-highest-tier": "Höchste erreichte Stufe",
     "milestone-more-to": "Noch { $count } bis { $tier }",
     "milestone-not-reached": "Nicht erreicht",
-    "milestone-detail-note":
-      "Berechnet aus positiver Aktivität, die auf diesem Gerät erfasst wurde; frühere Verläufe fehlen möglicherweise. Das Löschen eines Eintrags entfernt seine erfasste Aktivität nicht.",
+    "milestone-detail-note": "Berechnet aus positiver Aktivität, die auf diesem Gerät erfasst wurde; frühere Verläufe fehlen möglicherweise. Das Löschen eines Eintrags entfernt seine erfasste Aktivität nicht.",
     "milestone-share-badge": "Dieses Abzeichen teilen",
     "milestone-share-locked": "Zum Teilen freischalten",
-    "milestone-card-aria":
-      "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Details anzeigen",
+    "milestone-card-aria": "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Details anzeigen",
     "theme-title": "Design: { $theme }",
     "theme-aria": "Design: { $theme }. Design wählen",
     "theme-menu-label": "Design",
@@ -1970,8 +1781,7 @@
     "subs-count-one": "{ $count } Artikel",
     "subs-count-other": "{ $count } Artikel",
     "subs-empty-filtered": "Keine Artikel passen zu Ihren Filtern.",
-    "subs-empty-none":
-      "Noch keine Abonnementartikel erfasst. Neue RSS-Einträge, die bei laufendem ZoTracer eintreffen, erscheinen hier.",
+    "subs-empty-none": "Noch keine Abonnementartikel erfasst. Neue RSS-Einträge, die bei laufendem ZoTracer eintreffen, erscheinen hier.",
     "subs-th-title": "Titel",
     "subs-th-published": "Veröffentlicht",
     "subs-th-sources": "Quellen",
@@ -1986,11 +1796,9 @@
     "settings-tab-app": "Daten",
     "settings-tab-developer": "Erweitert",
     "settings-appearance-title": "Erscheinungsbild",
-    "settings-appearance-description":
-      "Wählen Sie, wie das Dashboard aussieht.",
+    "settings-appearance-description": "Wählen Sie, wie das Dashboard aussieht.",
     "settings-language-title": "Sprache",
-    "settings-language-description":
-      "Oberflächensprache für ZoTracer. Dashboard neu laden, um eine Änderung anzuwenden.",
+    "settings-language-description": "Oberflächensprache für ZoTracer. Dashboard neu laden, um eine Änderung anzuwenden.",
     "settings-language-auto": "Zotero folgen",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -2001,12 +1809,10 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "Dashboard neu laden",
-    "settings-language-pending":
-      "Sprache gespeichert. Dashboard neu laden, um sie anzuwenden.",
+    "settings-language-pending": "Sprache gespeichert. Dashboard neu laden, um sie anzuwenden.",
     "settings-update-title": "Aktualisierungen",
     "settings-update-auto": "Automatisch nach Updates suchen",
-    "settings-update-auto-description":
-      "Sucht beim Öffnen des Dashboards auf GitHub nach einer neueren Version.",
+    "settings-update-auto-description": "Sucht beim Öffnen des Dashboards auf GitHub nach einer neueren Version.",
     "settings-update-check": "Nach Updates suchen",
     "settings-update-checking": "Wird gesucht…",
     "settings-update-current": "ZoTracer { $version } ist aktuell.",
@@ -2015,17 +1821,14 @@
     "settings-update-failed": "Update-Suche fehlgeschlagen. { $error }",
     "settings-update-last": "Zuletzt geprüft { $time }",
     "settings-data-title": "Lokale Daten",
-    "settings-data-description":
-      "Alles bleibt auf diesem Gerät. Exportieren Sie eine Kopie oder übernehmen Sie Daten von einem anderen Rechner.",
+    "settings-data-description": "Alles bleibt auf diesem Gerät. Exportieren Sie eine Kopie oder übernehmen Sie Daten von einem anderen Rechner.",
     "settings-data-export": "Exportieren",
     "settings-data-import": "Importieren",
     "settings-data-exporting": "Wird exportiert…",
     "settings-data-importing": "Wird importiert…",
     "settings-data-exported": "{ $size } nach { $path } exportiert",
-    "settings-data-imported":
-      "{ $activities } Aktivitäten und { $items } Einträge zusammengeführt. { $skipped } Duplikate übersprungen.",
-    "settings-data-nothing":
-      "Nichts Neues zu importieren. { $skipped } Duplikate übersprungen.",
+    "settings-data-imported": "{ $activities } Aktivitäten und { $items } Einträge zusammengeführt. { $skipped } Duplikate übersprungen.",
+    "settings-data-nothing": "Nichts Neues zu importieren. { $skipped } Duplikate übersprungen.",
     "settings-data-failed": "Datenoperation fehlgeschlagen. { $error }",
     "settings-data-cancelled": "Abgebrochen.",
     "settings-debug-title": "Debug-Protokollierung",
@@ -2044,16 +1847,14 @@
     "settings-stats-size": "Datenbankgröße",
     "settings-stats-path": "Datenbankdatei",
     "settings-stats-unknown": "Unbekannt",
-    "settings-stats-failed":
-      "Statistik konnte nicht gelesen werden. { $error }",
+    "settings-stats-failed": "Statistik konnte nicht gelesen werden. { $error }",
     "settings-size-bytes": "{ $size } B",
     "settings-size-kb": "{ $size } KB",
     "settings-size-mb": "{ $size } MB",
     "share-button": "Karte teilen",
     "share-button-aria": "Forschungskarte teilen",
     "share-modal-title": "Forschungskarte teilen",
-    "share-modal-subtitle":
-      "Exportieren Sie einen Schnappschuss Ihrer Lesehistorie und Meilensteine.",
+    "share-modal-subtitle": "Exportieren Sie einen Schnappschuss Ihrer Lesehistorie und Meilensteine.",
     "share-preview-aria": "Vorschau der teilbaren Forschungskarte",
     "share-style-label": "Kartenstil",
     "share-style-editorial": "Editorial Hell",
@@ -2070,12 +1871,9 @@
     "share-save-picker-title": "Forschungskarte speichern",
     "share-feedback-saved": "PNG-Karte gespeichert.",
     "share-feedback-image-copied": "Kartenbild in die Zwischenablage kopiert.",
-    "share-feedback-image-unsupported":
-      "Bild-Zwischenablage ist hier nicht verfügbar. Verwenden Sie stattdessen PNG speichern.",
-    "share-feedback-text-copied":
-      "Bildunterschrift in die Zwischenablage kopiert.",
-    "share-feedback-error":
-      "Freigabe konnte nicht abgeschlossen werden. { $error }",
+    "share-feedback-image-unsupported": "Bild-Zwischenablage ist hier nicht verfügbar. Verwenden Sie stattdessen PNG speichern.",
+    "share-feedback-text-copied": "Bildunterschrift in die Zwischenablage kopiert.",
+    "share-feedback-error": "Freigabe konnte nicht abgeschlossen werden. { $error }",
     "share-card-kicker": "Forschungschronik",
     "share-card-hero-label": "Erfasste Forschungsaktivitäten",
     "share-card-hero-sub": "{ $articles } Artikel · { $days } aktive Tage",
@@ -2089,95 +1887,67 @@
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "Jeder Rückblick ist ein Schritt nach vorn.",
     "share-footer-local": "Lokal erfasst · Auf Ihrem Gerät gespeichert",
-    "share-quote-revisited":
-      "Sie kehrten über mehrere Tage zu { $count } Papern zurück — Gedanken vertiefen sich beim zweiten Lesen.",
-    "share-quote-annotations":
-      "Sie hinterließen { $annotations } Markierungen in { $articles } Papern.",
-    "share-quote-rhythm":
-      "Sie waren an { $days } aktiven Tagen mit beständigem Lesen und Notieren dabei.",
-    "share-quote-steady":
-      "Sie haben { $count } Forschungsspuren festgehalten — jede Lesesitzung hinterlässt eine lohnenswerte Spur.",
-    "share-quote-empty":
-      "Ein stiller Schreibtisch, bereit für den nächsten Artikel.",
-    "share-text-summary":
-      "Meine Zotero-Forschungsspur mit ZoTracer: { $activities } Aktivitäten in { $articles } Papern an { $days } aktiven Tagen.",
-    "share-text-milestones":
-      "Freigeschaltete Meilensteine: { $unlocked }/{ $total }.",
-    "share-text-empty":
-      "Ich verfolge mein Zotero-Lesen und meinen Forschungsrhythmus mit ZoTracer.",
+    "share-quote-revisited": "Sie kehrten über mehrere Tage zu { $count } Papern zurück — Gedanken vertiefen sich beim zweiten Lesen.",
+    "share-quote-annotations": "Sie hinterließen { $annotations } Markierungen in { $articles } Papern.",
+    "share-quote-rhythm": "Sie waren an { $days } aktiven Tagen mit beständigem Lesen und Notieren dabei.",
+    "share-quote-steady": "Sie haben { $count } Forschungsspuren festgehalten — jede Lesesitzung hinterlässt eine lohnenswerte Spur.",
+    "share-quote-empty": "Ein stiller Schreibtisch, bereit für den nächsten Artikel.",
+    "share-text-summary": "Meine Zotero-Forschungsspur mit ZoTracer: { $activities } Aktivitäten in { $articles } Papern an { $days } aktiven Tagen.",
+    "share-text-milestones": "Freigeschaltete Meilensteine: { $unlocked }/{ $total }.",
+    "share-text-empty": "Ich verfolge mein Zotero-Lesen und meinen Forschungsrhythmus mit ZoTracer.",
     "share-badge-modal-title": "Meilenstein-Abzeichen teilen",
-    "share-badge-modal-subtitle":
-      "Erstellen Sie eine teilbare Meilenstein-Karte, die lokal auf Ihrem Gerät erzeugt wird.",
+    "share-badge-modal-subtitle": "Erstellen Sie eine teilbare Meilenstein-Karte, die lokal auf Ihrem Gerät erzeugt wird.",
     "share-badge-kicker": "Persönlicher Meilenstein",
     "share-badge-reached-on": "Erreicht { $date }",
-    "share-badge-text":
-      '{ $tier } „{ $title }" ({ $metric } { $unit }) in ZoTracer freigeschaltet!',
+    "share-badge-text": "{ $tier } „{ $title }\" ({ $metric } { $unit }) in ZoTracer freigeschaltet!",
     "share-badges-label": "Hervorgehobene Abzeichen",
     "share-badges-auto": "Automatisch Top 6",
     "share-badges-count": "{ $count }/6 ausgewählt",
     "share-badges-reset": "Zurücksetzen",
-    "share-badges-hint":
-      "Wählen Sie bis zu 6; die übrigen Plätze füllen Ihre höchsten Stufen.",
+    "share-badges-hint": "Wählen Sie bis zu 6; die übrigen Plätze füllen Ihre höchsten Stufen.",
     "activity-group-details": "{ $count } Vorgänge anzeigen",
     "activity-group-page-range": "{ $from }–{ $to } von { $total } Gruppen",
     "settings-history-title": "Bibliotheksverlauf",
-    "settings-history-description":
-      "Stellen Sie Dokumentzugänge aus Zoters gespeicherten Zugangsdaten wieder her. Nur persönliche und Gruppenbibliotheken; Lesen, Notizen und Markierungen werden nicht rekonstruiert.",
+    "settings-history-description": "Stellen Sie Dokument-, Markierungs- und Notizeinträge aus Zoters gespeicherten Zugangsdaten wieder her. Nur persönliche und Gruppenbibliotheken; Lesesitzungen und Änderungsverläufe werden nicht rekonstruiert.",
     "settings-history-check": "Bibliotheksverlauf erneut prüfen",
-    "settings-history-running":
-      "Bibliotheksverlauf wird wiederhergestellt: { $processed } / { $total } Einträge geprüft.",
-    "settings-history-complete":
-      "{ $imported } Zugänge wiederhergestellt · { $skipped } übersprungen",
-    "settings-history-pending":
-      "Der Bibliotheksverlauf wurde noch nicht geprüft.",
-    "settings-history-failed":
-      "Wiederherstellung fehlgeschlagen: { $error }. Erneut prüfen, um sicher fortzufahren.",
+    "settings-history-running": "Bibliotheksverlauf wird wiederhergestellt: { $processed } / { $total } Einträge geprüft.",
+    "settings-history-complete": "{ $imported } Einträge wiederhergestellt · { $skipped } übersprungen",
+    "settings-history-pending": "Der Bibliotheksverlauf wurde noch nicht geprüft.",
+    "settings-history-failed": "Wiederherstellung fehlgeschlagen: { $error }. Erneut prüfen, um sicher fortzufahren.",
     "activity-origin-date-added": "Aus Zoters Zugangsdatum wiederhergestellt",
+    "activity-origin-date-added-shared": "Aus Zoters Zugangsdatum wiederhergestellt · Gruppe geteilt / nicht zugeordnet",
     "settings-chartero-title": "Chartero-Lesehistorie",
-    "settings-chartero-description":
-      "Importieren Sie von Chartero gespeicherte Lesedatensätze. Datensätze aus Gruppenbibliotheken sind geteilt und werden Ihnen nicht zugeordnet.",
+    "settings-chartero-description": "Importieren Sie von Chartero gespeicherte Lesedatensätze. Datensätze aus Gruppenbibliotheken sind geteilt und werden Ihnen nicht zugeordnet.",
     "settings-chartero-check": "Chartero-Lesehistorie erneut prüfen",
-    "settings-chartero-running":
-      "Chartero-Verlauf wird importiert: { $processed } / { $total } Datensätze geprüft.",
-    "settings-chartero-complete":
-      "{ $imported } Lesedatensätze importiert · { $skipped } übersprungen",
-    "settings-chartero-pending":
-      "Die Chartero-Lesehistorie wurde noch nicht geprüft.",
-    "settings-chartero-failed":
-      "Chartero-Import fehlgeschlagen: { $error }. Erneut prüfen, um sicher fortzufahren.",
+    "settings-chartero-running": "Chartero-Verlauf wird importiert: { $processed } / { $total } Datensätze geprüft.",
+    "settings-chartero-complete": "{ $imported } Lesedatensätze importiert · { $skipped } übersprungen",
+    "settings-chartero-pending": "Die Chartero-Lesehistorie wurde noch nicht geprüft.",
+    "settings-chartero-failed": "Chartero-Import fehlgeschlagen: { $error }. Erneut prüfen, um sicher fortzufahren.",
     "action-import-reading": "Chartero-Lesedaten importiert",
     "activity-origin-chartero": "Aus Chartero importiert",
-    "activity-origin-chartero-shared":
-      "Aus Chartero importiert · Gruppe geteilt / nicht zugeordnet",
+    "activity-origin-chartero-shared": "Aus Chartero importiert · Gruppe geteilt / nicht zugeordnet",
     "activity-reading-seconds": "{ $seconds } s",
     "activity-reading-pages": "{ $pages } Seiten",
     "nav-rediscover": "Wiederentdecken",
     "nav-insights": "Erkenntnisse",
     "nav-wander": "Streifzug",
     "view-rediscover-title": "Wiederentdecken",
-    "view-rediscover-subtitle":
-      "Besuchen Sie erfasste Forschungsmaterialien erneut und lassen Sie Forschungsfäden wachsen.",
+    "view-rediscover-subtitle": "Besuchen Sie erfasste Forschungsmaterialien erneut und lassen Sie Forschungsfäden wachsen.",
     "view-insights-title": "Erkenntnisse",
-    "view-insights-subtitle":
-      "Finden Sie Verbindungen in Ihren gewählten Materialien, mit Belegen, die Sie erneut ansehen können.",
+    "view-insights-subtitle": "Finden Sie Verbindungen in Ihren gewählten Materialien, mit Belegen, die Sie erneut ansehen können.",
     "view-wander-title": "Streifzug",
-    "view-wander-subtitle":
-      "Verlassen Sie den vertrauten Pfad und stoßen Sie auf einen Forschungshinweis.",
+    "view-wander-subtitle": "Verlassen Sie den vertrauten Pfad und stoßen Sie auf einen Forschungshinweis.",
     "discovery-note": "Notiz",
     "discovery-annotation": "Markierung",
     "discovery-open-source": "In Zotero öffnen ↗",
     "discovery-context": "Kontext erneut ansehen",
     "discovery-loading": "Ihre erfassten Gedanken werden gesucht…",
-    "discovery-load-failed":
-      "Lokale Belege konnten nicht geladen werden. Bitte erneut versuchen.",
+    "discovery-load-failed": "Lokale Belege konnten nicht geladen werden. Bitte erneut versuchen.",
     "discovery-retry": "Erneut versuchen",
     "discovery-empty-title": "Hier ist noch nichts erfasst",
-    "discovery-empty-description":
-      "Fügen Sie Notizen oder Textmarkierungen in Ihrer persönlichen Bibliothek hinzu und aktualisieren Sie dann. Leseklicks und RSS-Importe werden nicht zu Gedanken.",
-    "discovery-data-source":
-      "{ $count } verschiedene Fragmente · { $source } · Lokale Aktivitätshistorie",
-    "discovery-data-capped":
-      "{ $count } Fragmente aus bis zu { $limit } neueren Ereignissen · { $source }",
+    "discovery-empty-description": "Fügen Sie Notizen oder Textmarkierungen in Ihrer persönlichen Bibliothek hinzu und aktualisieren Sie dann. Leseklicks und RSS-Importe werden nicht zu Gedanken.",
+    "discovery-data-source": "{ $count } verschiedene Fragmente · { $source } · Lokale Aktivitätshistorie",
+    "discovery-data-capped": "{ $count } Fragmente aus bis zu { $limit } neueren Ereignissen · { $source }",
     "discovery-today": "Forschungsfäden des Tages",
     "discovery-refresh": "Datensätze aktualisieren",
     "discovery-reason-older-note": "Ein früherer Gedanke",
@@ -2191,13 +1961,11 @@
     "discovery-next": "Noch einen Schritt",
     "discovery-wander-next-hint": "Noch einen Schritt (→)",
     "discovery-wander-context-count": "Kontext erneut ansehen · { $count }",
-    "discovery-wander-no-context":
-      "Keine weiteren erfassten Fragmente zu diesem Eintrag",
+    "discovery-wander-no-context": "Keine weiteren erfassten Fragmente zu diesem Eintrag",
     "discovery-wander-context-heading": "Mehr von diesem Eintrag ({ $count })",
     "discovery-single-record": "In diesem Thema gibt es nur ein Fragment.",
     "discovery-model-title": "Aus Ihren erfassten Gedanken generieren",
-    "discovery-model-description":
-      "Wählen Sie einen Zeitraum und Materialquellen und sehen Sie sich die Datensätze vor dem Senden an.",
+    "discovery-model-description": "Wählen Sie einen Zeitraum und Materialquellen und sehen Sie sich die Datensätze vor dem Senden an.",
     "discovery-endpoint": "Endpunkt",
     "discovery-model": "Modell",
     "discovery-api-key": "API-Schlüssel (optional für lokale Dienste)",
@@ -2207,83 +1975,61 @@
     "discovery-last-days": "Letzte { $days } Tage",
     "discovery-preview": "Datensätze ansehen",
     "discovery-generating": "Wird generiert…",
-    "discovery-generating-detail":
-      "{ $count } ausgewählte Datensätze werden analysiert…",
+    "discovery-generating-detail": "{ $count } ausgewählte Datensätze werden analysiert…",
     "discovery-generate": "Datensätze senden und generieren",
     "discovery-preview-summary": "{ $count } Fragmente bereit zum Senden",
-    "discovery-send-summary":
-      "{ $count } Fragmente werden an { $endpoint } gesendet",
-    "discovery-send-disclosure":
-      "Es werden nur die angezeigten Datensätze gesendet, einschließlich Quelle und Belegtyp. Anhänge und Volltextdateien werden nicht gesendet. Gruppenmaterial wird nur aufgenommen, wenn diese Quelle ausgewählt ist. Der Anbieter kann für diese Anfrage Kosten berechnen.",
-    "discovery-payload-truncated":
-      "Die ausgewählten Datensätze überschritten das Limit von { $limit } Fragmenten oder 64 KB; Texte oder Metadaten wurden gekürzt.",
+    "discovery-send-summary": "{ $count } Fragmente werden an { $endpoint } gesendet",
+    "discovery-send-disclosure": "Es werden nur die angezeigten Datensätze gesendet, einschließlich Quelle und Belegtyp. Anhänge und Volltextdateien werden nicht gesendet. Gruppenmaterial wird nur aufgenommen, wenn diese Quelle ausgewählt ist. Der Anbieter kann für diese Anfrage Kosten berechnen.",
+    "discovery-payload-truncated": "Die ausgewählten Datensätze überschritten das Limit von { $limit } Fragmenten oder 64 KB; Texte oder Metadaten wurden gekürzt.",
     "discovery-truncated-badge": "Gekürzt",
     "discovery-exact-payload": "Die genau gesendeten Datensätze ansehen",
-    "discovery-preview-failed":
-      "Prüfen Sie Endpunkt und Modell und achten Sie darauf, dass der gewählte Zeitraum Belege enthält.",
-    "discovery-generation-failed":
-      "Generierung fehlgeschlagen. Prüfen Sie Dienst, Modell, API-Schlüssel und Verbindung. Die Antwort muss gültige Belegverweise enthalten.",
+    "discovery-preview-failed": "Prüfen Sie Endpunkt und Modell und achten Sie darauf, dass der gewählte Zeitraum Belege enthält.",
+    "discovery-generation-failed": "Generierung fehlgeschlagen. Prüfen Sie Dienst, Modell, API-Schlüssel und Verbindung. Die Antwort muss gültige Belegverweise enthalten.",
     "discovery-ai-label": "AI-Erkenntnisse",
     "discovery-evidence-count": "Belege ansehen · { $count } Fragmente",
     "settings-tab-ai": "AI",
     "ai-settings-title": "AI-Anbieter und Modell",
-    "ai-settings-description":
-      "Wählen Sie eine Vorlage oder einen eigenen OpenAI-kompatiblen Chat-Completions-Dienst. Modelle und Endpunkte bleiben bearbeitbar. Beim Abrufen der Modelle werden keine Forschungsinhalte gesendet.",
+    "ai-settings-description": "Wählen Sie eine Vorlage oder einen eigenen OpenAI-kompatiblen Chat-Completions-Dienst. Modelle und Endpunkte bleiben bearbeitbar. Beim Abrufen der Modelle werden keine Forschungsinhalte gesendet.",
     "ai-provider": "Anbieter",
     "ai-provider-local": "Lokaler kompatibler Dienst",
     "ai-provider-custom": "Eigener kompatibler Dienst",
     "ai-endpoint": "Chat-Completions-Endpunkt",
     "ai-model": "Modell-ID",
     "ai-api-key": "API-Schlüssel",
-    "ai-key-window-only":
-      "Schlüssel werden je Anbieter und Endpunkt im lokalen Passwortmanager gespeichert.",
-    "ai-qwen-region":
-      "Die Vorlage nutzt den Endpunkt in Peking. Für eine andere Region oder eine arbeitsbereichsspezifische Domain ersetzen Sie den Endpunkt durch den aus Ihrer Alibaba-Cloud-Konsole; regionale Schlüssel können abweichen.",
+    "ai-key-window-only": "Schlüssel werden je Anbieter und Endpunkt im lokalen Passwortmanager gespeichert.",
+    "ai-qwen-region": "Die Vorlage nutzt den Endpunkt in Peking. Für eine andere Region oder eine arbeitsbereichsspezifische Domain ersetzen Sie den Endpunkt durch den aus Ihrer Alibaba-Cloud-Konsole; regionale Schlüssel können abweichen.",
     "ai-save": "Konfiguration speichern",
     "ai-saved": "Profil und API-Schlüssel lokal gespeichert.",
-    "ai-save-failed":
-      "Speichern nicht möglich. Prüfen Sie Endpunkt, Modell und Zugriff auf den lokalen Passwortmanager.",
+    "ai-save-failed": "Speichern nicht möglich. Prüfen Sie Endpunkt, Modell und Zugriff auf den lokalen Passwortmanager.",
     "ai-provider-docs": "Anbieterdokumentation ↗",
-    "ai-not-configured":
-      "Richten Sie zuerst in den AI-Einstellungen ein Modell und einen API-Schlüssel ein. Lokale HTTP-Dienste können ohne Schlüssel auskommen.",
-    "ai-key-persistent":
-      "Gespeicherte API-Schlüssel werden getrennt für jeden Anbieter und Endpunkt im lokalen Passwortmanager abgelegt. Beim Wechsel wird der zugehörige Schlüssel wiederhergestellt. Leeren Sie den Schlüssel und speichern Sie, um ihn zu entfernen.",
+    "ai-not-configured": "Richten Sie zuerst in den AI-Einstellungen ein Modell und einen API-Schlüssel ein. Lokale HTTP-Dienste können ohne Schlüssel auskommen.",
+    "ai-key-persistent": "Gespeicherte API-Schlüssel werden getrennt für jeden Anbieter und Endpunkt im lokalen Passwortmanager abgelegt. Beim Wechsel wird der zugehörige Schlüssel wiederhergestellt. Leeren Sie den Schlüssel und speichern Sie, um ihn zu entfernen.",
     "ai-key-placeholder": "API-Schlüssel eingeben, dann Modell wählen",
-    "ai-key-load-failed":
-      "Der gespeicherte API-Schlüssel konnte nicht gelesen werden. Prüfen Sie den Zugriff auf den lokalen Passwortmanager.",
+    "ai-key-load-failed": "Der gespeicherte API-Schlüssel konnte nicht gelesen werden. Prüfen Sie den Zugriff auf den lokalen Passwortmanager.",
     "ai-model-manual": "Eigenes Modell eingeben…",
     "ai-models-fetch": "Verfügbare Modelle abrufen",
     "ai-models-loading": "Modelle werden geladen…",
-    "ai-models-failed":
-      "Modelle konnten nicht abgerufen werden. Prüfen Sie Schlüssel und Endpunkt; Sie können weiterhin eine Vorlage wählen oder ein Modell manuell eingeben.",
-    "ai-models-help":
-      "Geben Sie einen Schlüssel ein, um die Modellauswahl zu aktivieren. Das Abrufen fragt die Modelllisten-API des Anbieters ab; es erzeugt keine Inhalte. Vorgeschlagene Modelle bleiben verfügbar, wenn das Auflisten nicht unterstützt wird. Lokale HTTP-Dienste können ohne Schlüssel auskommen.",
+    "ai-models-failed": "Modelle konnten nicht abgerufen werden. Prüfen Sie Schlüssel und Endpunkt; Sie können weiterhin eine Vorlage wählen oder ein Modell manuell eingeben.",
+    "ai-models-help": "Geben Sie einen Schlüssel ein, um die Modellauswahl zu aktivieren. Das Abrufen fragt die Modelllisten-API des Anbieters ab; es erzeugt keine Inhalte. Vorgeschlagene Modelle bleiben verfügbar, wenn das Auflisten nicht unterstützt wird. Lokale HTTP-Dienste können ohne Schlüssel auskommen.",
     "ai-saving": "Wird gespeichert…",
     "ai-usage-title": "Modellnutzung",
-    "ai-usage-description":
-      "Lokale kumulative Anfragezahlen und vom Anbieter gemeldete Token. Fehlgeschlagene Anfragen zählen als Versuche; fehlende Token-Felder bleiben unbekannt. Dies sind Nutzungsprotokolle, keine Abrechnung des Anbieters.",
+    "ai-usage-description": "Lokale kumulative Anfragezahlen und vom Anbieter gemeldete Token. Fehlgeschlagene Anfragen zählen als Versuche; fehlende Token-Felder bleiben unbekannt. Dies sind Nutzungsprotokolle, keine Abrechnung des Anbieters.",
     "ai-usage-calls": "Aufrufe",
     "ai-usage-failed": "Fehlgeschlagene Anfragen",
     "ai-usage-total": "Token gesamt",
     "ai-usage-input": "Eingabetoken",
     "ai-usage-output": "Ausgabetoken",
     "ai-usage-unknown": "Unbekannt",
-    "ai-usage-failed-load":
-      "Gespeicherte Nutzungsprotokolle konnten nicht geladen werden. Bitte aktualisieren.",
+    "ai-usage-failed-load": "Gespeicherte Nutzungsprotokolle konnten nicht geladen werden. Bitte aktualisieren.",
     "ai-usage-refresh": "Nutzung aktualisieren",
-    "ai-model-list-calls":
-      "Anfragen an die Modellliste: { $count } (getrennt gezählt, keine Token-Schätzung).",
+    "ai-model-list-calls": "Anfragen an die Modellliste: { $count } (getrennt gezählt, keine Token-Schätzung).",
     "discovery-model-configured": "Eingerichtet · { $model }",
     "discovery-all-history": "Gesamter erfasster Verlauf",
-    "discovery-period-count":
-      "{ $count } von { $total } Fragmenten in diesem Zeitraum · Letzter Datensatz: { $date }",
+    "discovery-period-count": "{ $count } von { $total } Fragmenten in diesem Zeitraum · Letzter Datensatz: { $date }",
     "discovery-date-unknown": "Unbekanntes Datum",
-    "discovery-no-period-evidence":
-      "In diesem Zeitraum ist kein Material der gewählten Quelle erfasst. Wählen Sie einen längeren Zeitraum oder den gesamten Zeitraum.",
-    "discovery-preview-config-failed":
-      "Die gespeicherte Modellkonfiguration ist ungültig. Prüfen Sie Endpunkt und Modell in den AI-Einstellungen.",
-    "discovery-preview-data-failed":
-      "Die ausgewählten Fragmente konnten nicht vorbereitet werden. Aktualisieren Sie die Datensätze und versuchen Sie es erneut; es wurde keine Modellanfrage gesendet.",
+    "discovery-no-period-evidence": "In diesem Zeitraum ist kein Material der gewählten Quelle erfasst. Wählen Sie einen längeren Zeitraum oder den gesamten Zeitraum.",
+    "discovery-preview-config-failed": "Die gespeicherte Modellkonfiguration ist ungültig. Prüfen Sie Endpunkt und Modell in den AI-Einstellungen.",
+    "discovery-preview-data-failed": "Die ausgewählten Fragmente konnten nicht vorbereitet werden. Aktualisieren Sie die Datensätze und versuchen Sie es erneut; es wurde keine Modellanfrage gesendet.",
     "nav-caption-subscriptions": "ABONNEMENTS",
     "eyebrow-subscriptions": "ABONNEMENTS",
     "discovery-material-source": "Materialquelle",
@@ -2295,22 +2041,15 @@
     "discovery-all-groups": "Alle Gruppenbibliotheken",
     "discovery-all-feeds": "Alle Abonnements",
     "discovery-find-source": "Quelle suchen",
-    "discovery-shared-material":
-      "Notizen und Markierungen aus Gruppenbibliotheken sind geteiltes Material. Sie belegen weder Ihr persönliches Lesen noch Ihre Ansichten.",
-    "discovery-title-only-material":
-      "Basiert auf Titeln aus der Abonnement-Historie. Es werden weder Abstract noch Volltext abgeleitet; Erkenntnisse können Themen vorschlagen, keine Ergebnisse von Arbeiten.",
+    "discovery-shared-material": "Notizen und Markierungen aus Gruppenbibliotheken sind geteiltes Material. Sie belegen weder Ihr persönliches Lesen noch Ihre Ansichten.",
+    "discovery-title-only-material": "Basiert auf Titeln aus der Abonnement-Historie. Es werden weder Abstract noch Volltext abgeleitet; Erkenntnisse können Themen vorschlagen, keine Ergebnisse von Arbeiten.",
     "discovery-subscription-title": "Erfasster Abonnementtitel",
     "discovery-open-publication": "Veröffentlichung öffnen ↗",
-    "discovery-empty-personal":
-      "In Ihrer persönlichen Bibliothek sind noch keine Notizen oder Textmarkierungen erfasst.",
-    "discovery-empty-collaborative":
-      "In den gewählten Gruppenbibliotheken sind keine Notizen oder Textmarkierungen erfasst.",
-    "discovery-empty-subscriptions":
-      "In diesen Feeds sind keine Artikeltitel erfasst. Versuchen Sie eine andere Quelle.",
-    "discovery-rss-count":
-      "{ $count } erfasste Titel · Abonnement-Historie · Nur Titelbelege",
-    "discovery-rss-count-capped":
-      "{ $count } Titel · Bis zu { $limit } neuere Abonnementeinträge · Nur Titelbelege",
+    "discovery-empty-personal": "In Ihrer persönlichen Bibliothek sind noch keine Notizen oder Textmarkierungen erfasst.",
+    "discovery-empty-collaborative": "In den gewählten Gruppenbibliotheken sind keine Notizen oder Textmarkierungen erfasst.",
+    "discovery-empty-subscriptions": "In diesen Feeds sind keine Artikeltitel erfasst. Versuchen Sie eine andere Quelle.",
+    "discovery-rss-count": "{ $count } erfasste Titel · Abonnement-Historie · Nur Titelbelege",
+    "discovery-rss-count-capped": "{ $count } Titel · Bis zu { $limit } neuere Abonnementeinträge · Nur Titelbelege",
     "discovery-wander-subscriptions": "Durch erfasste Literaturtitel streifen",
     "discovery-reason-older-article": "Ein zuvor erfasster Artikel",
     "discovery-reason-recorded-article": "Ein Abonnementhinweis",
@@ -2336,31 +2075,25 @@
     "insights-history-empty": "Ihre generierten Erkenntnisse erscheinen hier.",
     "insights-records": "{ $count } Datensätze",
     "insights-history-more": "Mehr laden",
-    "insights-reader-empty":
-      "Erkenntnisse generieren, um Verbindungen in Ihrer Forschung zu entdecken.",
+    "insights-reader-empty": "Erkenntnisse generieren, um Verbindungen in Ihrer Forschung zu entdecken.",
     "insights-new-action": "Neue Erkenntnis",
     "insights-compose-title": "Erkenntnisse generieren",
     "insights-compose-close": "Schließen",
-    "insights-unsaved":
-      "Dieses generierte Ergebnis wurde noch nicht gespeichert.",
+    "insights-unsaved": "Dieses generierte Ergebnis wurde noch nicht gespeichert.",
     "insights-retry-save": "Erneut speichern",
-    "insights-save-failed":
-      "Das generierte Ergebnis konnte nicht gespeichert werden. Wiederholen Sie das Speichern, ohne neu zu generieren.",
+    "insights-save-failed": "Das generierte Ergebnis konnte nicht gespeichert werden. Wiederholen Sie das Speichern, ohne neu zu generieren.",
     "insights-delete": "Löschen",
     "insights-delete-confirm": "Löschen bestätigen",
     "insights-delete-cancel": "Abbrechen",
-    "insights-delete-failed":
-      "Dieser Erkenntnisdatensatz konnte nicht gelöscht werden. Versuchen Sie es erneut.",
+    "insights-delete-failed": "Dieser Erkenntnisdatensatz konnte nicht gelöscht werden. Versuchen Sie es erneut.",
     "insights-generating-banner": "Erkenntnisse werden generiert…",
     "insights-view-progress": "Fortschritt ansehen",
     "insights-limit-label": "Limit",
     "insights-limit-option": "{ $count }",
-    "insights-selected-count":
-      "{ $selected } von { $total } ausgewählt · { $kb } KB",
+    "insights-selected-count": "{ $selected } von { $total } ausgewählt · { $kb } KB",
     "insights-select-all": "Top { $count } auswählen",
     "insights-clear-selection": "Zurücksetzen",
-    "insights-none-selected":
-      "Wählen Sie unten mindestens einen Datensatz aus, um Erkenntnisse zu generieren.",
+    "insights-none-selected": "Wählen Sie unten mindestens einen Datensatz aus, um Erkenntnisse zu generieren.",
     "insights-show-more-candidates": "Mehr anzeigen ({ $remaining } übrig)",
     "insights-item-select-aria": "Datensatz { $index } einbeziehen",
     "insights-omitted-by-size": "Über dem 64-KB-Limit",
@@ -2372,23 +2105,19 @@
     "settings-technical-title": "Technische Informationen",
     "settings-data-merge-note": "Importierte Datensätze werden zusammengeführt",
     "settings-recovery-scope": "Umfang der Wiederherstellung",
-    "settings-recovery-description":
-      "Der Bibliotheksverlauf stellt Dokumentzugänge anhand der Zotero-Daten wieder her. Chartero importiert datierte Lesedatensätze. Eine erneute Prüfung überspringt bereits importierte Datensätze.",
+    "settings-recovery-description": "Der Bibliotheksverlauf stellt Dokumentzugänge anhand der Zotero-Daten wieder her. Chartero importiert datierte Lesedatensätze. Eine erneute Prüfung überspringt bereits importierte Datensätze.",
     "ai-connection-options": "Verbindungsoptionen",
     "ai-key-visibility": "API-Schlüssel anzeigen oder ausblenden",
     "ai-usage-details": "Nutzungsdetails",
     "settings-current-version": "Aktuelle Version",
     "settings-update-downloading": "Wird heruntergeladen… { $progress }",
-    "settings-update-installing":
-      "Wird installiert… Das Dashboard wird erneut geöffnet.",
-    "settings-update-install-failed":
-      "Aktualisierung fehlgeschlagen. { $error }",
+    "settings-update-installing": "Wird installiert… Das Dashboard wird erneut geöffnet.",
+    "settings-update-install-failed": "Aktualisierung fehlgeschlagen. { $error }",
     "settings-update-retry": "Erneut versuchen",
     "settings-update-manual": "Manuell herunterladen",
     "settings-update-complete": "Auf ZoTracer { $version } aktualisiert.",
     "feedback-title": "Feedback",
-    "feedback-privacy":
-      "Beschreiben Sie Ihr Problem oder Ihren Vorschlag, bearbeiten Sie den Entwurf und senden Sie ihn auf GitHub.",
+    "feedback-privacy": "Beschreiben Sie Ihr Problem oder Ihren Vorschlag, bearbeiten Sie den Entwurf und senden Sie ihn auf GitHub.",
     "feedback-kind-bug": "Fehler",
     "feedback-kind-feature": "Funktionswunsch",
     "feedback-kind-migration": "Migrationsproblem",
@@ -2398,11 +2127,9 @@
     "feedback-loading": "Diagnose wird vorbereitet…",
     "feedback-discussions": "Community-Diskussionen",
     "feedback-open-issue": "GitHub-Entwurf öffnen",
-    "feedback-review":
-      "Es wird nichts automatisch gesendet. Prüfen und senden Sie den Entwurf auf GitHub.",
+    "feedback-review": "Es wird nichts automatisch gesendet. Prüfen und senden Sie den Entwurf auf GitHub.",
     "feedback-title-required": "Geben Sie einen kurzen Titel ein.",
-    "feedback-too-long":
-      "Der Entwurf ist für einen GitHub-Link zu lang. Kürzen Sie ihn und versuchen Sie es erneut.",
+    "feedback-too-long": "Der Entwurf ist für einen GitHub-Link zu lang. Kürzen Sie ihn und versuchen Sie es erneut.",
   };
   const ES = {
     "window-title": "ZoTracer · Panel de investigación",
@@ -2421,29 +2148,22 @@
     "nav-open-zotero": "Abrir Zotero",
     "nav-settings": "Ajustes",
     "sidebar-star": "Estrella",
-    "sidebar-github-unavailable":
-      "Abre ZoTracer en GitHub. Recuento de estrellas no disponible.",
+    "sidebar-github-unavailable": "Abre ZoTracer en GitHub. Recuento de estrellas no disponible.",
     "sidebar-github-stars": "Abre ZoTracer en GitHub. { $count } estrellas.",
-    "sidebar-github-stars-cached":
-      "Abre ZoTracer en GitHub. { $count } estrellas (en caché).",
+    "sidebar-github-stars-cached": "Abre ZoTracer en GitHub. { $count } estrellas (en caché).",
     "eyebrow-workspace": "TU ESPACIO DE INVESTIGACIÓN",
     "eyebrow-discovery": "DESCUBRIMIENTO",
     "eyebrow-settings": "AJUSTES",
     "view-overview-title": "Resumen",
-    "view-overview-subtitle":
-      "Una perspectiva del trabajo detrás de tus ideas.",
+    "view-overview-subtitle": "Una perspectiva del trabajo detrás de tus ideas.",
     "view-activity-title": "Actividad",
-    "view-activity-subtitle":
-      "Vuelve a los artículos, anotaciones y pensamientos del camino.",
+    "view-activity-subtitle": "Vuelve a los artículos, anotaciones y pensamientos del camino.",
     "view-rankings-title": "Clasificación",
-    "view-rankings-subtitle":
-      "Los artículos, autores y revistas a los que vuelves.",
+    "view-rankings-subtitle": "Los artículos, autores y revistas a los que vuelves.",
     "view-milestones-title": "Hitos",
-    "view-milestones-subtitle":
-      "Comienzos pequeños. Una práctica que no deja de crecer.",
+    "view-milestones-subtitle": "Comienzos pequeños. Una práctica que no deja de crecer.",
     "view-subscriptions-title": "Suscripciones",
-    "view-subscriptions-subtitle":
-      "Sigue trabajos nuevos y explora ideas más allá de tus preguntas actuales.",
+    "view-subscriptions-subtitle": "Sigue trabajos nuevos y explora ideas más allá de tus preguntas actuales.",
     "view-settings-title": "Ajustes",
     "view-settings-subtitle": "Adapta ZoTracer a tus hábitos de investigación.",
     "status-ready": "Listo cuando quieras",
@@ -2451,8 +2171,7 @@
     "status-loading": "Cargando tu actividad de investigación…",
     "status-load-failed": "No se puede cargar tu actividad. { $error }",
     "status-refresh-failed": "No se puede cargar la actividad. { $error }",
-    "footer-tagline":
-      "Un rastro de tu investigación. Un espacio para la perspectiva.",
+    "footer-tagline": "Un rastro de tu investigación. Un espacio para la perspectiva.",
     "period-control-label": "Periodo de tiempo",
     "period-day": "Día",
     "period-week": "Semana",
@@ -2527,15 +2246,13 @@
     "stat-30-days": "30 días",
     "stat-daily-average": "Media diaria",
     "stat-active-days": "Días activos",
-    "stat-daily-average-title":
-      "Actividades por día activo en el periodo seleccionado",
+    "stat-daily-average-title": "Actividades por día activo en el periodo seleccionado",
     "overview-top-articles": "Artículos más destacados",
     "overview-this-period": "Este periodo",
     "overview-first-activity": "Primera actividad",
     "overview-not-yet": "Aún no",
     "overview-all-active-days": "{ $count } días activos en todo el historial",
-    "overview-top-articles-empty":
-      "Tu próximo artículo inicia un nuevo rastro.",
+    "overview-top-articles-empty": "Tu próximo artículo inicia un nuevo rastro.",
     "heatmap-title": "Mapa de actividad",
     "heatmap-weeks": "26 SEMANAS",
     "heatmap-description": "Pasos pequeños, un conjunto de trabajo que crece.",
@@ -2552,8 +2269,7 @@
     "trend-caption-month": "Actividades por mes · haz clic para inspeccionar",
     "trend-empty": "Sin actividad en este periodo",
     "trend-dialog-title": "Tendencia de actividad",
-    "trend-dialog-note":
-      "Haz clic en una barra para inspeccionar su actividad. Los periodos vacíos se incluyen.",
+    "trend-dialog-note": "Haz clic en una barra para inspeccionar su actividad. Los periodos vacíos se incluyen.",
     "trend-unit-hour": "Hora",
     "trend-unit-day": "Día",
     "trend-unit-week": "Semana",
@@ -2585,15 +2301,11 @@
     "table-annotations": "Anotaciones",
     "table-notes": "Notas",
     "daily-empty": "Sin actividad en este periodo. Prueba otro rango.",
-    "breakdown-caption-daily":
-      "Selecciona una fecha para volver a ver su actividad.",
-    "breakdown-caption-collections":
-      "Los totales por colección pueden solaparse.",
+    "breakdown-caption-daily": "Selecciona una fecha para volver a ver su actividad.",
+    "breakdown-caption-collections": "Los totales por colección pueden solaparse.",
     "collections-all": "Todas las colecciones",
-    "collections-empty":
-      "Sin actividad de colecciones en este periodo. Prueba otro rango o filtro.",
-    "collections-row-aria":
-      "{ $path }: { $activities }, { $articles }. Ver actividades",
+    "collections-empty": "Sin actividad de colecciones en este periodo. Prueba otro rango o filtro.",
+    "collections-row-aria": "{ $path }: { $activities }, { $articles }. Ver actividades",
     "collections-drill-aria": "Explorar las subcolecciones de { $path }",
     "collections-drill-title": "Explorar subcolecciones",
     "collections-breadcrumbs-label": "Jerarquía de colecciones",
@@ -2635,6 +2347,9 @@
     "action-highlight-annotation": "Resaltó un pasaje",
     "action-underline-annotation": "Subrayó un pasaje",
     "action-image-annotation": "Creó una anotación de imagen",
+    "action-note-annotation": "Añadió una anotación de nota",
+    "action-text-annotation": "Añadió una anotación de texto",
+    "action-ink-annotation": "Añadió una anotación de tinta",
     "action-modify-annotation": "Actualizó una anotación",
     "action-delete-annotation": "Eliminó una anotación",
     "action-add-note": "Añadió una nota",
@@ -2668,8 +2383,7 @@
     "csv-picker-title": "Exportar la actividad de investigación",
     "csv-exported": "Se exportaron { $count } actividades.",
     "csv-failed": "No se puede exportar la actividad. { $error }",
-    "csv-picker-unavailable":
-      "El selector de archivos no está disponible. Vuelve a abrir el panel cuando Zotero termine de iniciarse.",
+    "csv-picker-unavailable": "El selector de archivos no está disponible. Vuelve a abrir el panel cuando Zotero termine de iniciarse.",
     "error-invalid-range": "Elige una fecha de inicio y de fin válidas.",
     "rankings-by-label": "Ordenar por",
     "rankings-articles": "Artículos",
@@ -2686,12 +2400,9 @@
     "ranking-title-articles": "Artículo",
     "ranking-title-authors": "Autor",
     "ranking-title-journals": "Revista",
-    "ranking-caption-articles":
-      "Artículos con más interacciones registradas en este periodo.",
-    "ranking-caption-authors":
-      "Actividad asociada a artículos de cada autor. Los coautores pueden compartir la misma evidencia de actividad.",
-    "ranking-caption-journals":
-      "Actividad asociada a artículos publicados en cada revista. Solo se basa en artículos registrados.",
+    "ranking-caption-articles": "Artículos con más interacciones registradas en este periodo.",
+    "ranking-caption-authors": "Actividad asociada a artículos de cada autor. Los coautores pueden compartir la misma evidencia de actividad.",
+    "ranking-caption-journals": "Actividad asociada a artículos publicados en cada revista. Solo se basa en artículos registrados.",
     "ranking-last-activity": "Última actividad { $date }",
     "ranking-tracked-one": "{ $count } artículo registrado",
     "ranking-tracked-other": "{ $count } artículos registrados",
@@ -2709,61 +2420,47 @@
     "milestone-tier-diamond": "Diamante",
     "milestone-tier-locked": "Bloqueado",
     "milestone-rhythm-title": "Ritmo de investigación",
-    "milestone-rhythm-description":
-      "Días con actividad positiva de lectura, anotación o nota.",
+    "milestone-rhythm-description": "Días con actividad positiva de lectura, anotación o nota.",
     "milestone-rhythm-unit": "días activos",
     "milestone-papers-title": "Rastro de artículos",
-    "milestone-papers-description":
-      "Artículos distintos con actividad positiva de lectura, anotación o nota.",
+    "milestone-papers-description": "Artículos distintos con actividad positiva de lectura, anotación o nota.",
     "milestone-papers-unit": "artículos",
     "milestone-return-title": "Volver a las ideas",
-    "milestone-return-description":
-      "Artículos revisitados en al menos tres fechas distintas.",
+    "milestone-return-description": "Artículos revisitados en al menos tres fechas distintas.",
     "milestone-return-unit": "artículos revisitados",
     "milestone-reading-title": "Lectura detallada",
-    "milestone-reading-description":
-      "Artículos distintos en los que creaste o actualizaste anotaciones.",
+    "milestone-reading-description": "Artículos distintos en los que creaste o actualizaste anotaciones.",
     "milestone-reading-unit": "artículos anotados",
     "milestone-ink-title": "Pensar con tinta",
-    "milestone-ink-description":
-      "Fechas distintas en las que creaste o actualizaste una nota.",
+    "milestone-ink-description": "Fechas distintas en las que creaste o actualizaste una nota.",
     "milestone-ink-unit": "días con notas",
     "milestone-practice-title": "Práctica constante",
-    "milestone-practice-description":
-      "Semanas del calendario con al menos tres días activos. Las semanas no tienen que ser consecutivas.",
+    "milestone-practice-description": "Semanas del calendario con al menos tres días activos. Las semanas no tienen que ser consecutivas.",
     "milestone-practice-unit": "semanas activas",
     "milestone-publications-title": "En prensa",
-    "milestone-publications-description":
-      "Obras incluidas en Mis publicaciones de Zotero.",
+    "milestone-publications-description": "Obras incluidas en Mis publicaciones de Zotero.",
     "milestone-publications-unit": "publicaciones",
     "milestone-formats-title": "Entre formatos",
-    "milestone-formats-description":
-      "Tipos de obra distintos incluidos en Mis publicaciones de Zotero.",
+    "milestone-formats-description": "Tipos de obra distintos incluidos en Mis publicaciones de Zotero.",
     "milestone-formats-unit": "tipos de obra",
     "milestone-coauthors-title": "Coautores",
-    "milestone-coauthors-description":
-      "Colaboradores distintos en Mis publicaciones de Zotero.",
+    "milestone-coauthors-description": "Colaboradores distintos en Mis publicaciones de Zotero.",
     "milestone-coauthors-unit": "coautores",
-    "milestone-publications-note":
-      "Calculado a partir de los elementos que están ahora en Mis publicaciones de Zotero; las altas y bajas se actualizan al recargar.",
-    "milestone-rotate":
-      "Gira la insignia. Usa las flechas izquierda y derecha.",
+    "milestone-publications-note": "Calculado a partir de los elementos que están ahora en Mis publicaciones de Zotero; las altas y bajas se actualizan al recargar.",
+    "milestone-rotate": "Gira la insignia. Usa las flechas izquierda y derecha.",
     "milestone-recorded": "Hito registrado: { $date }",
     "milestone-recorded-label": "Registrado",
     "milestone-tier-history": "Historial de niveles",
     "milestone-in-progress": "En curso",
-    "milestone-instruction":
-      "Arrastra para girar · haz clic para voltear · ← → para girar",
+    "milestone-instruction": "Arrastra para girar · haz clic para voltear · ← → para girar",
     "milestone-progress-to": "Progreso hacia { $tier }",
     "milestone-highest-tier": "Nivel más alto alcanzado",
     "milestone-more-to": "{ $count } más para { $tier }",
     "milestone-not-reached": "No alcanzado",
-    "milestone-detail-note":
-      "Calculado a partir de la actividad positiva registrada en este dispositivo; el historial anterior puede no estar disponible. Eliminar un elemento no borra su actividad registrada.",
+    "milestone-detail-note": "Calculado a partir de la actividad positiva registrada en este dispositivo; el historial anterior puede no estar disponible. Eliminar un elemento no borra su actividad registrada.",
     "milestone-share-badge": "Compartir esta insignia",
     "milestone-share-locked": "Desbloquea para compartir",
-    "milestone-card-aria":
-      "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Ver detalles",
+    "milestone-card-aria": "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Ver detalles",
     "theme-title": "Tema: { $theme }",
     "theme-aria": "Tema: { $theme }. Elige el tema",
     "theme-menu-label": "Tema",
@@ -2790,8 +2487,7 @@
     "subs-count-one": "{ $count } artículo",
     "subs-count-other": "{ $count } artículos",
     "subs-empty-filtered": "Ningún artículo coincide con tus filtros.",
-    "subs-empty-none":
-      "Aún no hay artículos de suscripción registrados. Los nuevos elementos RSS recibidos mientras ZoTracer esté en marcha aparecerán aquí.",
+    "subs-empty-none": "Aún no hay artículos de suscripción registrados. Los nuevos elementos RSS recibidos mientras ZoTracer esté en marcha aparecerán aquí.",
     "subs-th-title": "Título",
     "subs-th-published": "Publicado",
     "subs-th-sources": "Fuentes",
@@ -2808,8 +2504,7 @@
     "settings-appearance-title": "Apariencia",
     "settings-appearance-description": "Elige el aspecto del panel.",
     "settings-language-title": "Idioma",
-    "settings-language-description":
-      "Idioma de la interfaz de ZoTracer. Recarga el panel para aplicar el cambio.",
+    "settings-language-description": "Idioma de la interfaz de ZoTracer. Recarga el panel para aplicar el cambio.",
     "settings-language-auto": "Seguir a Zotero",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -2820,38 +2515,31 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "Recargar el panel",
-    "settings-language-pending":
-      "Idioma guardado. Recarga el panel para aplicarlo.",
+    "settings-language-pending": "Idioma guardado. Recarga el panel para aplicarlo.",
     "settings-update-title": "Actualizaciones",
     "settings-update-auto": "Buscar actualizaciones automáticamente",
-    "settings-update-auto-description":
-      "Busca una versión más reciente en GitHub al abrir el panel.",
+    "settings-update-auto-description": "Busca una versión más reciente en GitHub al abrir el panel.",
     "settings-update-check": "Buscar actualizaciones",
     "settings-update-checking": "Comprobando…",
     "settings-update-current": "ZoTracer { $version } está actualizado.",
     "settings-update-available": "ZoTracer { $version } ya está disponible.",
     "settings-update-download": "Actualizar ahora",
-    "settings-update-failed":
-      "Falló la comprobación de actualizaciones. { $error }",
+    "settings-update-failed": "Falló la comprobación de actualizaciones. { $error }",
     "settings-update-last": "Última comprobación: { $time }",
     "settings-data-title": "Datos locales",
-    "settings-data-description":
-      "Todo permanece en este dispositivo. Exporta una copia o combina datos de otro equipo.",
+    "settings-data-description": "Todo permanece en este dispositivo. Exporta una copia o combina datos de otro equipo.",
     "settings-data-export": "Exportar",
     "settings-data-import": "Importar",
     "settings-data-exporting": "Exportando…",
     "settings-data-importing": "Importando…",
     "settings-data-exported": "Se exportó { $size } a { $path }",
-    "settings-data-imported":
-      "Se combinaron { $activities } actividades y { $items } elementos. Se omitieron { $skipped } duplicados.",
-    "settings-data-nothing":
-      "No hay nada nuevo que importar. Se omitieron { $skipped } duplicados.",
+    "settings-data-imported": "Se combinaron { $activities } actividades y { $items } elementos. Se omitieron { $skipped } duplicados.",
+    "settings-data-nothing": "No hay nada nuevo que importar. Se omitieron { $skipped } duplicados.",
     "settings-data-failed": "Falló la operación de datos. { $error }",
     "settings-data-cancelled": "Cancelado.",
     "settings-debug-title": "Registro de depuración",
     "settings-debug-enable": "Escribir registros detallados de ZoTracer",
-    "settings-debug-description":
-      "Los registros van a la salida de depuración de Zotero.",
+    "settings-debug-description": "Los registros van a la salida de depuración de Zotero.",
     "settings-stats-title": "Estadísticas de la base de datos",
     "settings-stats-refresh": "Actualizar estadísticas",
     "settings-stats-loading": "Cargando…",
@@ -2872,10 +2560,8 @@
     "share-button": "Compartir tarjeta",
     "share-button-aria": "Compartir la tarjeta de investigación",
     "share-modal-title": "Compartir la tarjeta de investigación",
-    "share-modal-subtitle":
-      "Exporta una instantánea de tu actividad de lectura y tus hitos.",
-    "share-preview-aria":
-      "Vista previa de la tarjeta de investigación compartible",
+    "share-modal-subtitle": "Exporta una instantánea de tu actividad de lectura y tus hitos.",
+    "share-preview-aria": "Vista previa de la tarjeta de investigación compartible",
     "share-style-label": "Estilo de la tarjeta",
     "share-style-editorial": "Editorial claro",
     "share-style-forest": "Bosque oscuro",
@@ -2890,14 +2576,10 @@
     "share-copy-text": "Copiar el texto",
     "share-save-picker-title": "Guardar la tarjeta de investigación",
     "share-feedback-saved": "Tarjeta PNG guardada.",
-    "share-feedback-image-copied":
-      "Imagen de la tarjeta copiada al portapapeles.",
-    "share-feedback-image-unsupported":
-      "El portapapeles de imágenes no está disponible aquí. Usa Guardar PNG.",
-    "share-feedback-text-copied":
-      "Texto de la tarjeta copiado al portapapeles.",
-    "share-feedback-error":
-      "No se pudo completar la acción de compartir. { $error }",
+    "share-feedback-image-copied": "Imagen de la tarjeta copiada al portapapeles.",
+    "share-feedback-image-unsupported": "El portapapeles de imágenes no está disponible aquí. Usa Guardar PNG.",
+    "share-feedback-text-copied": "Texto de la tarjeta copiado al portapapeles.",
+    "share-feedback-error": "No se pudo completar la acción de compartir. { $error }",
     "share-card-kicker": "Crónica de investigación",
     "share-card-hero-label": "Actividades de investigación registradas",
     "share-card-hero-sub": "{ $articles } artículos · { $days } días activos",
@@ -2911,96 +2593,67 @@
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "Cada retrospectiva es un paso adelante.",
     "share-footer-local": "Registrado localmente · Guardado en tu dispositivo",
-    "share-quote-revisited":
-      "Volvió a { $count } artículos en varios días — las ideas se profundizan en la segunda lectura.",
-    "share-quote-annotations":
-      "Dejó { $annotations } anotaciones en { $articles } artículos por el camino.",
-    "share-quote-rhythm":
-      "Estuvo presente { $days } días activos de lectura y toma de notas constante.",
-    "share-quote-steady":
-      "Registró { $count } rastros de investigación — cada sesión de lectura deja un camino que merece revisarse.",
-    "share-quote-empty":
-      "Un escritorio tranquilo, listo para el próximo artículo.",
-    "share-text-summary":
-      "Mi rastro de investigación en Zotero con ZoTracer: { $activities } actividades en { $articles } artículos a lo largo de { $days } días activos.",
+    "share-quote-revisited": "Volvió a { $count } artículos en varios días — las ideas se profundizan en la segunda lectura.",
+    "share-quote-annotations": "Dejó { $annotations } anotaciones en { $articles } artículos por el camino.",
+    "share-quote-rhythm": "Estuvo presente { $days } días activos de lectura y toma de notas constante.",
+    "share-quote-steady": "Registró { $count } rastros de investigación — cada sesión de lectura deja un camino que merece revisarse.",
+    "share-quote-empty": "Un escritorio tranquilo, listo para el próximo artículo.",
+    "share-text-summary": "Mi rastro de investigación en Zotero con ZoTracer: { $activities } actividades en { $articles } artículos a lo largo de { $days } días activos.",
     "share-text-milestones": "Hitos desbloqueados: { $unlocked }/{ $total }.",
-    "share-text-empty":
-      "Sigo mi lectura de Zotero y mi ritmo de investigación con ZoTracer.",
+    "share-text-empty": "Sigo mi lectura de Zotero y mi ritmo de investigación con ZoTracer.",
     "share-badge-modal-title": "Compartir insignia de hito",
-    "share-badge-modal-subtitle":
-      "Crea una tarjeta de hito compartible generada localmente en tu dispositivo.",
+    "share-badge-modal-subtitle": "Crea una tarjeta de hito compartible generada localmente en tu dispositivo.",
     "share-badge-kicker": "Hito personal",
     "share-badge-reached-on": "Alcanzado el { $date }",
-    "share-badge-text":
-      "¡Desbloqueaste { $tier } «{ $title }» ({ $metric } { $unit }) en ZoTracer!",
+    "share-badge-text": "¡Desbloqueaste { $tier } «{ $title }» ({ $metric } { $unit }) en ZoTracer!",
     "share-badges-label": "Insignias destacadas",
     "share-badges-auto": "Las 6 mejores automáticamente",
     "share-badges-count": "{ $count }/6 seleccionadas",
     "share-badges-reset": "Restablecer",
-    "share-badges-hint":
-      "Elige hasta 6; los huecos restantes se rellenan con tus niveles más altos.",
+    "share-badges-hint": "Elige hasta 6; los huecos restantes se rellenan con tus niveles más altos.",
     "activity-group-details": "Mostrar { $count } operaciones",
     "activity-group-page-range": "{ $from }–{ $to } de { $total } grupos",
     "settings-history-title": "Historial de la biblioteca",
-    "settings-history-description":
-      "Recupera las adiciones de documentos a partir de las fechas de alta guardadas por Zotero. Solo bibliotecas personales y de grupo; no se reconstruyen lecturas, notas ni anotaciones.",
-    "settings-history-check":
-      "Volver a comprobar el historial de la biblioteca",
-    "settings-history-running":
-      "Recuperando el historial de la biblioteca: { $processed } / { $total } elementos comprobados.",
-    "settings-history-complete":
-      "Se recuperaron { $imported } adiciones · { $skipped } omitidas",
-    "settings-history-pending":
-      "El historial de la biblioteca aún no se ha comprobado.",
-    "settings-history-failed":
-      "Falló la recuperación del historial: { $error }. Vuelve a comprobar para reanudar de forma segura.",
+    "settings-history-description": "Recupera los registros de creación de documentos, anotaciones y notas a partir de las fechas de alta guardadas por Zotero. Solo bibliotecas personales y de grupo; no se reconstruyen sesiones de lectura ni historiales de edición.",
+    "settings-history-check": "Volver a comprobar el historial de la biblioteca",
+    "settings-history-running": "Recuperando el historial de la biblioteca: { $processed } / { $total } elementos comprobados.",
+    "settings-history-complete": "Se recuperaron { $imported } registros · { $skipped } omitidos",
+    "settings-history-pending": "El historial de la biblioteca aún no se ha comprobado.",
+    "settings-history-failed": "Falló la recuperación del historial: { $error }. Vuelve a comprobar para reanudar de forma segura.",
     "activity-origin-date-added": "Recuperado de la fecha de alta de Zotero",
+    "activity-origin-date-added-shared": "Recuperado de la fecha de alta de Zotero · compartido en el grupo / no se te atribuye",
     "settings-chartero-title": "Historial de lectura de Chartero",
-    "settings-chartero-description":
-      "Importa los registros de lectura que guarda Chartero. Los registros de bibliotecas de grupo son compartidos y no se te atribuyen.",
-    "settings-chartero-check":
-      "Volver a comprobar el historial de lectura de Chartero",
-    "settings-chartero-running":
-      "Importando el historial de Chartero: { $processed } / { $total } registros comprobados.",
-    "settings-chartero-complete":
-      "Se importaron { $imported } registros de lectura · { $skipped } omitidos",
-    "settings-chartero-pending":
-      "El historial de lectura de Chartero aún no se ha comprobado.",
-    "settings-chartero-failed":
-      "Falló la importación de Chartero: { $error }. Vuelve a comprobar para reanudar de forma segura.",
+    "settings-chartero-description": "Importa los registros de lectura que guarda Chartero. Los registros de bibliotecas de grupo son compartidos y no se te atribuyen.",
+    "settings-chartero-check": "Volver a comprobar el historial de lectura de Chartero",
+    "settings-chartero-running": "Importando el historial de Chartero: { $processed } / { $total } registros comprobados.",
+    "settings-chartero-complete": "Se importaron { $imported } registros de lectura · { $skipped } omitidos",
+    "settings-chartero-pending": "El historial de lectura de Chartero aún no se ha comprobado.",
+    "settings-chartero-failed": "Falló la importación de Chartero: { $error }. Vuelve a comprobar para reanudar de forma segura.",
     "action-import-reading": "Importó una lectura de Chartero",
     "activity-origin-chartero": "Importado de Chartero",
-    "activity-origin-chartero-shared":
-      "Importado de Chartero · compartido en el grupo / no se te atribuye",
+    "activity-origin-chartero-shared": "Importado de Chartero · compartido en el grupo / no se te atribuye",
     "activity-reading-seconds": "{ $seconds } s",
     "activity-reading-pages": "{ $pages } páginas",
     "nav-rediscover": "Redescubrir",
     "nav-insights": "Conclusiones",
     "nav-wander": "Divagar",
     "view-rediscover-title": "Redescubrir",
-    "view-rediscover-subtitle":
-      "Revisa los materiales de investigación registrados y deja que crezcan los hilos de investigación.",
+    "view-rediscover-subtitle": "Revisa los materiales de investigación registrados y deja que crezcan los hilos de investigación.",
     "view-insights-title": "Conclusiones",
-    "view-insights-subtitle":
-      "Encuentra conexiones en los materiales de investigación seleccionados, con evidencia que puedes volver a revisar.",
+    "view-insights-subtitle": "Encuentra conexiones en los materiales de investigación seleccionados, con evidencia que puedes volver a revisar.",
     "view-wander-title": "Divagar",
-    "view-wander-subtitle":
-      "Sal del camino conocido y encuentra una pista de investigación.",
+    "view-wander-subtitle": "Sal del camino conocido y encuentra una pista de investigación.",
     "discovery-note": "Nota",
     "discovery-annotation": "Anotación",
     "discovery-open-source": "Abrir en Zotero ↗",
     "discovery-context": "Contexto para revisar",
     "discovery-loading": "Buscando tus pensamientos registrados…",
-    "discovery-load-failed":
-      "No se puede cargar la evidencia local. Inténtalo de nuevo.",
+    "discovery-load-failed": "No se puede cargar la evidencia local. Inténtalo de nuevo.",
     "discovery-retry": "Reintentar",
     "discovery-empty-title": "Aún no hay material registrado aquí",
-    "discovery-empty-description":
-      "Añade notas o anotaciones de texto en tu biblioteca personal y actualiza. Los clics de lectura y las importaciones RSS no se convierten en pensamientos.",
-    "discovery-data-source":
-      "{ $count } fragmentos distintos · { $source } · Historial local de actividad",
-    "discovery-data-capped":
-      "{ $count } fragmentos de hasta { $limit } eventos recientes · { $source }",
+    "discovery-empty-description": "Añade notas o anotaciones de texto en tu biblioteca personal y actualiza. Los clics de lectura y las importaciones RSS no se convierten en pensamientos.",
+    "discovery-data-source": "{ $count } fragmentos distintos · { $source } · Historial local de actividad",
+    "discovery-data-capped": "{ $count } fragmentos de hasta { $limit } eventos recientes · { $source }",
     "discovery-today": "Los hilos de investigación de hoy",
     "discovery-refresh": "Actualizar los registros",
     "discovery-reason-older-note": "Un pensamiento anterior",
@@ -3014,13 +2667,11 @@
     "discovery-next": "Da otro paso",
     "discovery-wander-next-hint": "Da otro paso (→)",
     "discovery-wander-context-count": "Contexto para revisar · { $count }",
-    "discovery-wander-no-context":
-      "No hay otros fragmentos registrados para este elemento",
+    "discovery-wander-no-context": "No hay otros fragmentos registrados para este elemento",
     "discovery-wander-context-heading": "Más de este elemento ({ $count })",
     "discovery-single-record": "Solo hay un fragmento disponible en este tema.",
     "discovery-model-title": "Genera a partir de tus pensamientos registrados",
-    "discovery-model-description":
-      "Elige un periodo y las fuentes de material y previsualiza los registros antes de enviarlos.",
+    "discovery-model-description": "Elige un periodo y las fuentes de material y previsualiza los registros antes de enviarlos.",
     "discovery-endpoint": "Punto de conexión",
     "discovery-model": "Modelo",
     "discovery-api-key": "Clave de API (opcional para servicios locales)",
@@ -3030,84 +2681,61 @@
     "discovery-last-days": "Últimos { $days } días",
     "discovery-preview": "Previsualizar los registros",
     "discovery-generating": "Generando…",
-    "discovery-generating-detail":
-      "Analizando { $count } registros seleccionados…",
+    "discovery-generating-detail": "Analizando { $count } registros seleccionados…",
     "discovery-generate": "Enviar estos registros y generar",
     "discovery-preview-summary": "{ $count } fragmentos listos para enviar",
-    "discovery-send-summary":
-      "Se enviarán { $count } fragmentos a { $endpoint }",
-    "discovery-send-disclosure":
-      "Solo se envían los registros previsualizados, con su origen y tipo de evidencia. No se envían adjuntos ni archivos de texto completo. El material de grupo solo se incluye si esa fuente está seleccionada. El proveedor puede cobrar por esta solicitud.",
-    "discovery-payload-truncated":
-      "Los registros seleccionados superaron el límite de { $limit } fragmentos o de 64 KB; parte del texto o de los metadatos se recortó.",
+    "discovery-send-summary": "Se enviarán { $count } fragmentos a { $endpoint }",
+    "discovery-send-disclosure": "Solo se envían los registros previsualizados, con su origen y tipo de evidencia. No se envían adjuntos ni archivos de texto completo. El material de grupo solo se incluye si esa fuente está seleccionada. El proveedor puede cobrar por esta solicitud.",
+    "discovery-payload-truncated": "Los registros seleccionados superaron el límite de { $limit } fragmentos o de 64 KB; parte del texto o de los metadatos se recortó.",
     "discovery-truncated-badge": "Recortado para encajar",
-    "discovery-exact-payload":
-      "Inspecciona los registros exactos que se enviarán",
-    "discovery-preview-failed":
-      "Comprueba el punto de conexión y el modelo, y asegúrate de que el periodo seleccionado contiene evidencia.",
-    "discovery-generation-failed":
-      "Falló la generación. Comprueba el servicio, el modelo, la clave de API y la conexión. La respuesta debe incluir referencias de evidencia válidas.",
+    "discovery-exact-payload": "Inspecciona los registros exactos que se enviarán",
+    "discovery-preview-failed": "Comprueba el punto de conexión y el modelo, y asegúrate de que el periodo seleccionado contiene evidencia.",
+    "discovery-generation-failed": "Falló la generación. Comprueba el servicio, el modelo, la clave de API y la conexión. La respuesta debe incluir referencias de evidencia válidas.",
     "discovery-ai-label": "Conclusiones de AI",
     "discovery-evidence-count": "Ver evidencia · { $count } fragmentos",
     "settings-tab-ai": "AI",
     "ai-settings-title": "Proveedor y modelo de AI",
-    "ai-settings-description":
-      "Elige un preajuste o un servicio Chat Completions compatible con OpenAI. Los modelos y los puntos de conexión siguen siendo editables. Obtener los modelos no envía contenido de investigación.",
+    "ai-settings-description": "Elige un preajuste o un servicio Chat Completions compatible con OpenAI. Los modelos y los puntos de conexión siguen siendo editables. Obtener los modelos no envía contenido de investigación.",
     "ai-provider": "Proveedor",
     "ai-provider-local": "Servicio local compatible",
     "ai-provider-custom": "Servicio compatible personalizado",
     "ai-endpoint": "Punto de conexión de Chat Completions",
     "ai-model": "ID de modelo",
     "ai-api-key": "Clave de API",
-    "ai-key-window-only":
-      "Las claves se guardan por proveedor y punto de conexión en el gestor de contraseñas local.",
-    "ai-qwen-region":
-      "El preajuste usa el punto de conexión de Pekín. Para otra región o un dominio propio del espacio de trabajo, sustituye el punto de conexión por el de tu consola de Alibaba Cloud; las claves regionales pueden ser distintas.",
+    "ai-key-window-only": "Las claves se guardan por proveedor y punto de conexión en el gestor de contraseñas local.",
+    "ai-qwen-region": "El preajuste usa el punto de conexión de Pekín. Para otra región o un dominio propio del espacio de trabajo, sustituye el punto de conexión por el de tu consola de Alibaba Cloud; las claves regionales pueden ser distintas.",
     "ai-save": "Guardar la configuración",
     "ai-saved": "Perfil y clave de API guardados localmente.",
-    "ai-save-failed":
-      "No se puede guardar. Comprueba el punto de conexión, el modelo y el acceso al gestor de contraseñas local.",
+    "ai-save-failed": "No se puede guardar. Comprueba el punto de conexión, el modelo y el acceso al gestor de contraseñas local.",
     "ai-provider-docs": "Documentación del proveedor ↗",
-    "ai-not-configured":
-      "Configura primero un modelo y una clave de API en los ajustes de AI. Los servicios HTTP locales pueden no necesitar la clave.",
-    "ai-key-persistent":
-      "Las claves de API guardadas se conservan en el gestor de contraseñas local, por separado para cada proveedor y punto de conexión. Al cambiar, se restaura la clave correspondiente. Deja la clave en blanco y guarda para eliminarla.",
+    "ai-not-configured": "Configura primero un modelo y una clave de API en los ajustes de AI. Los servicios HTTP locales pueden no necesitar la clave.",
+    "ai-key-persistent": "Las claves de API guardadas se conservan en el gestor de contraseñas local, por separado para cada proveedor y punto de conexión. Al cambiar, se restaura la clave correspondiente. Deja la clave en blanco y guarda para eliminarla.",
     "ai-key-placeholder": "Introduce la clave de API y elige un modelo",
-    "ai-key-load-failed":
-      "No se puede leer la clave de API guardada. Comprueba el acceso al gestor de contraseñas local.",
+    "ai-key-load-failed": "No se puede leer la clave de API guardada. Comprueba el acceso al gestor de contraseñas local.",
     "ai-model-manual": "Introduce un modelo personalizado…",
     "ai-models-fetch": "Obtener los modelos disponibles",
     "ai-models-loading": "Cargando modelos…",
-    "ai-models-failed":
-      "No se pueden obtener los modelos. Comprueba la clave y el punto de conexión; aún puedes elegir un preajuste o escribir un modelo manualmente.",
-    "ai-models-help":
-      "Introduce una clave para habilitar la selección de modelo. La consulta usa la API de lista de modelos del proveedor; no genera contenido. Los modelos sugeridos siguen disponibles si la lista no es compatible. Los servicios HTTP locales pueden no necesitar clave.",
+    "ai-models-failed": "No se pueden obtener los modelos. Comprueba la clave y el punto de conexión; aún puedes elegir un preajuste o escribir un modelo manualmente.",
+    "ai-models-help": "Introduce una clave para habilitar la selección de modelo. La consulta usa la API de lista de modelos del proveedor; no genera contenido. Los modelos sugeridos siguen disponibles si la lista no es compatible. Los servicios HTTP locales pueden no necesitar clave.",
     "ai-saving": "Guardando…",
     "ai-usage-title": "Uso del modelo",
-    "ai-usage-description":
-      "Recuentos acumulados locales de solicitudes y tokens indicados por el proveedor. Las solicitudes fallidas cuentan como intentos; los campos de tokens ausentes siguen como desconocidos. Son registros de uso, no una factura del proveedor.",
+    "ai-usage-description": "Recuentos acumulados locales de solicitudes y tokens indicados por el proveedor. Las solicitudes fallidas cuentan como intentos; los campos de tokens ausentes siguen como desconocidos. Son registros de uso, no una factura del proveedor.",
     "ai-usage-calls": "Llamadas",
     "ai-usage-failed": "Solicitudes fallidas",
     "ai-usage-total": "Tokens totales",
     "ai-usage-input": "Tokens de entrada",
     "ai-usage-output": "Tokens de salida",
     "ai-usage-unknown": "Desconocido",
-    "ai-usage-failed-load":
-      "No se pueden cargar los registros de uso guardados. Actualiza la página.",
+    "ai-usage-failed-load": "No se pueden cargar los registros de uso guardados. Actualiza la página.",
     "ai-usage-refresh": "Actualizar el uso",
-    "ai-model-list-calls":
-      "Solicitudes de lista de modelos: { $count } (contadas aparte, sin estimación de tokens).",
+    "ai-model-list-calls": "Solicitudes de lista de modelos: { $count } (contadas aparte, sin estimación de tokens).",
     "discovery-model-configured": "Configurado · { $model }",
     "discovery-all-history": "Todo el historial registrado",
-    "discovery-period-count":
-      "{ $count } de { $total } fragmentos en este periodo · Último registro: { $date }",
+    "discovery-period-count": "{ $count } de { $total } fragmentos en este periodo · Último registro: { $date }",
     "discovery-date-unknown": "Fecha desconocida",
-    "discovery-no-period-evidence":
-      "Este periodo no tiene material registrado de la fuente seleccionada. Elige un periodo más largo o Todo el tiempo.",
-    "discovery-preview-config-failed":
-      "La configuración del modelo guardada no es válida. Comprueba el punto de conexión y el modelo en los ajustes de AI.",
-    "discovery-preview-data-failed":
-      "No se pueden preparar los fragmentos seleccionados. Actualiza los registros e inténtalo de nuevo; no se envió ninguna solicitud al modelo.",
+    "discovery-no-period-evidence": "Este periodo no tiene material registrado de la fuente seleccionada. Elige un periodo más largo o Todo el tiempo.",
+    "discovery-preview-config-failed": "La configuración del modelo guardada no es válida. Comprueba el punto de conexión y el modelo en los ajustes de AI.",
+    "discovery-preview-data-failed": "No se pueden preparar los fragmentos seleccionados. Actualiza los registros e inténtalo de nuevo; no se envió ninguna solicitud al modelo.",
     "nav-caption-subscriptions": "SUSCRIPCIONES",
     "eyebrow-subscriptions": "SUSCRIPCIONES",
     "discovery-material-source": "Origen del material",
@@ -3119,24 +2747,16 @@
     "discovery-all-groups": "Todas las bibliotecas de grupo",
     "discovery-all-feeds": "Todas las suscripciones",
     "discovery-find-source": "Buscar una fuente",
-    "discovery-shared-material":
-      "Las notas y anotaciones de una biblioteca de grupo son material compartido. No acreditan tu lectura ni tus opiniones personales.",
-    "discovery-title-only-material":
-      "Basado en los títulos registrados en el historial de suscripciones. No se infiere el resumen ni el texto completo; las conclusiones pueden sugerir temas, no hallazgos de los artículos.",
+    "discovery-shared-material": "Las notas y anotaciones de una biblioteca de grupo son material compartido. No acreditan tu lectura ni tus opiniones personales.",
+    "discovery-title-only-material": "Basado en los títulos registrados en el historial de suscripciones. No se infiere el resumen ni el texto completo; las conclusiones pueden sugerir temas, no hallazgos de los artículos.",
     "discovery-subscription-title": "Título de suscripción registrado",
     "discovery-open-publication": "Abrir publicación ↗",
-    "discovery-empty-personal":
-      "Aún no hay notas ni anotaciones de texto registradas en tu biblioteca personal.",
-    "discovery-empty-collaborative":
-      "No hay notas ni anotaciones de texto registradas en las bibliotecas de grupo seleccionadas.",
-    "discovery-empty-subscriptions":
-      "No hay títulos de artículos registrados en estas fuentes. Prueba con otra fuente.",
-    "discovery-rss-count":
-      "{ $count } títulos registrados · Historial de suscripciones · Evidencia solo de títulos",
-    "discovery-rss-count-capped":
-      "{ $count } títulos · Mostrando hasta { $limit } registros de suscripción recientes · Evidencia solo de títulos",
-    "discovery-wander-subscriptions":
-      "Divaga entre los títulos de literatura registrados",
+    "discovery-empty-personal": "Aún no hay notas ni anotaciones de texto registradas en tu biblioteca personal.",
+    "discovery-empty-collaborative": "No hay notas ni anotaciones de texto registradas en las bibliotecas de grupo seleccionadas.",
+    "discovery-empty-subscriptions": "No hay títulos de artículos registrados en estas fuentes. Prueba con otra fuente.",
+    "discovery-rss-count": "{ $count } títulos registrados · Historial de suscripciones · Evidencia solo de títulos",
+    "discovery-rss-count-capped": "{ $count } títulos · Mostrando hasta { $limit } registros de suscripción recientes · Evidencia solo de títulos",
+    "discovery-wander-subscriptions": "Divaga entre los títulos de literatura registrados",
     "discovery-reason-older-article": "Un artículo registrado anteriormente",
     "discovery-reason-recorded-article": "Una pista de suscripción",
     "discovery-source-short-personal": "Personal",
@@ -3161,30 +2781,25 @@
     "insights-history-empty": "Tus conclusiones generadas aparecerán aquí.",
     "insights-records": "{ $count } registros",
     "insights-history-more": "Cargar más",
-    "insights-reader-empty":
-      "Genera conclusiones para descubrir conexiones en tu investigación.",
+    "insights-reader-empty": "Genera conclusiones para descubrir conexiones en tu investigación.",
     "insights-new-action": "Nueva conclusión",
     "insights-compose-title": "Generar conclusiones",
     "insights-compose-close": "Cerrar",
     "insights-unsaved": "Este resultado generado aún no se ha guardado.",
     "insights-retry-save": "Reintentar guardar",
-    "insights-save-failed":
-      "No se pudo guardar el resultado generado. Reintenta guardar sin generar de nuevo.",
+    "insights-save-failed": "No se pudo guardar el resultado generado. Reintenta guardar sin generar de nuevo.",
     "insights-delete": "Eliminar",
     "insights-delete-confirm": "Confirmar la eliminación",
     "insights-delete-cancel": "Cancelar",
-    "insights-delete-failed":
-      "No se puede eliminar este registro de conclusión. Inténtalo de nuevo.",
+    "insights-delete-failed": "No se puede eliminar este registro de conclusión. Inténtalo de nuevo.",
     "insights-generating-banner": "Generando conclusiones…",
     "insights-view-progress": "Ver el progreso",
     "insights-limit-label": "Límite",
     "insights-limit-option": "{ $count }",
-    "insights-selected-count":
-      "{ $selected } de { $total } seleccionadas · { $kb } KB",
+    "insights-selected-count": "{ $selected } de { $total } seleccionadas · { $kb } KB",
     "insights-select-all": "Seleccionar las { $count } primeras",
     "insights-clear-selection": "Borrar",
-    "insights-none-selected":
-      "Selecciona al menos un registro de abajo para generar conclusiones.",
+    "insights-none-selected": "Selecciona al menos un registro de abajo para generar conclusiones.",
     "insights-show-more-candidates": "Mostrar más ({ $remaining } restantes)",
     "insights-item-select-aria": "Incluir el registro { $index }",
     "insights-omitted-by-size": "Supera el límite de 64 KB",
@@ -3196,8 +2811,7 @@
     "settings-technical-title": "Información técnica",
     "settings-data-merge-note": "Los registros importados se combinan",
     "settings-recovery-scope": "Ámbito de la recuperación",
-    "settings-recovery-description":
-      "El historial de la biblioteca recupera las adiciones de documentos con las fechas de Zotero. Chartero importa registros de lectura con fecha. Volver a comprobar omite los registros ya importados.",
+    "settings-recovery-description": "El historial de la biblioteca recupera las adiciones de documentos con las fechas de Zotero. Chartero importa registros de lectura con fecha. Volver a comprobar omite los registros ya importados.",
     "ai-connection-options": "Opciones de conexión",
     "ai-key-visibility": "Mostrar u ocultar la clave de API",
     "ai-usage-details": "Detalles del uso",
@@ -3209,8 +2823,7 @@
     "settings-update-manual": "Descargar manualmente",
     "settings-update-complete": "Actualizado a ZoTracer { $version }.",
     "feedback-title": "Comentarios",
-    "feedback-privacy":
-      "Describe tu problema o sugerencia, edita el borrador y envíalo en GitHub.",
+    "feedback-privacy": "Describe tu problema o sugerencia, edita el borrador y envíalo en GitHub.",
     "feedback-kind-bug": "Error",
     "feedback-kind-feature": "Solicitud de función",
     "feedback-kind-migration": "Problema de migración",
@@ -3220,11 +2833,9 @@
     "feedback-loading": "Preparando diagnóstico…",
     "feedback-discussions": "Debates de la comunidad",
     "feedback-open-issue": "Abrir borrador en GitHub",
-    "feedback-review":
-      "No se envía nada automáticamente. Revisa y envía el borrador en GitHub.",
+    "feedback-review": "No se envía nada automáticamente. Revisa y envía el borrador en GitHub.",
     "feedback-title-required": "Introduce un título breve.",
-    "feedback-too-long":
-      "El borrador es demasiado largo para un enlace de GitHub. Acórtalo e inténtalo de nuevo.",
+    "feedback-too-long": "El borrador es demasiado largo para un enlace de GitHub. Acórtalo e inténtalo de nuevo.",
   };
   const FR = {
     "window-title": "ZoTracer · Tableau de bord de recherche",
@@ -3243,28 +2854,22 @@
     "nav-open-zotero": "Ouvrir Zotero",
     "nav-settings": "Paramètres",
     "sidebar-star": "Étoile",
-    "sidebar-github-unavailable":
-      "Ouvrir ZoTracer sur GitHub. Nombre d’étoiles indisponible.",
+    "sidebar-github-unavailable": "Ouvrir ZoTracer sur GitHub. Nombre d’étoiles indisponible.",
     "sidebar-github-stars": "Ouvrir ZoTracer sur GitHub. { $count } étoiles.",
-    "sidebar-github-stars-cached":
-      "Ouvrir ZoTracer sur GitHub. { $count } étoiles (en cache).",
+    "sidebar-github-stars-cached": "Ouvrir ZoTracer sur GitHub. { $count } étoiles (en cache).",
     "eyebrow-workspace": "VOTRE ESPACE DE TRAVAIL DE RECHERCHE",
     "eyebrow-discovery": "DÉCOUVERTE",
     "eyebrow-settings": "PARAMÈTRES",
     "view-overview-title": "Vue d’ensemble",
-    "view-overview-subtitle":
-      "Un peu de recul sur le travail derrière vos idées.",
+    "view-overview-subtitle": "Un peu de recul sur le travail derrière vos idées.",
     "view-activity-title": "Activité",
-    "view-activity-subtitle":
-      "Revisitez les articles, annotations et pensées chemin faisant.",
+    "view-activity-subtitle": "Revisitez les articles, annotations et pensées chemin faisant.",
     "view-rankings-title": "Classement",
-    "view-rankings-subtitle":
-      "Les articles, auteurs et revues que vous relisez.",
+    "view-rankings-subtitle": "Les articles, auteurs et revues que vous relisez.",
     "view-milestones-title": "Jalons",
     "view-milestones-subtitle": "De petits débuts. Une pratique qui grandit.",
     "view-subscriptions-title": "Abonnements",
-    "view-subscriptions-subtitle":
-      "Suivez les nouveaux travaux et explorez des idées au-delà de vos questions actuelles.",
+    "view-subscriptions-subtitle": "Suivez les nouveaux travaux et explorez des idées au-delà de vos questions actuelles.",
     "view-settings-title": "Paramètres",
     "view-settings-subtitle": "Adaptez ZoTracer à vos habitudes de recherche.",
     "status-ready": "Prêt quand vous l’êtes",
@@ -3272,8 +2877,7 @@
     "status-loading": "Chargement de votre activité de recherche…",
     "status-load-failed": "Impossible de charger votre activité. { $error }",
     "status-refresh-failed": "Impossible de charger l’activité. { $error }",
-    "footer-tagline":
-      "Une trace de votre recherche. Un espace pour prendre du recul.",
+    "footer-tagline": "Une trace de votre recherche. Un espace pour prendre du recul.",
     "period-control-label": "Période",
     "period-day": "Jour",
     "period-week": "Semaine",
@@ -3348,15 +2952,13 @@
     "stat-30-days": "30 jours",
     "stat-daily-average": "Moy. quotidienne",
     "stat-active-days": "Jours actifs",
-    "stat-daily-average-title":
-      "Activités par jour actif sur la période sélectionnée",
+    "stat-daily-average-title": "Activités par jour actif sur la période sélectionnée",
     "overview-top-articles": "Articles les plus consultés",
     "overview-this-period": "Cette période",
     "overview-first-activity": "Première activité",
     "overview-not-yet": "Pas encore",
     "overview-all-active-days": "{ $count } jours actifs au total",
-    "overview-top-articles-empty":
-      "Votre prochain article ouvre une nouvelle trace.",
+    "overview-top-articles-empty": "Votre prochain article ouvre une nouvelle trace.",
     "heatmap-title": "Carte d’activité",
     "heatmap-weeks": "26 SEMAINES",
     "heatmap-description": "De petits pas, un corpus qui grandit.",
@@ -3373,8 +2975,7 @@
     "trend-caption-month": "Activités par mois · cliquez pour inspecter",
     "trend-empty": "Aucune activité sur cette période",
     "trend-dialog-title": "Tendance d’activité",
-    "trend-dialog-note":
-      "Cliquez sur une barre pour inspecter son activité. Les périodes vides sont incluses.",
+    "trend-dialog-note": "Cliquez sur une barre pour inspecter son activité. Les périodes vides sont incluses.",
     "trend-unit-hour": "Heure",
     "trend-unit-day": "Jour",
     "trend-unit-week": "Semaine",
@@ -3405,17 +3006,12 @@
     "table-articles": "Articles",
     "table-annotations": "Annotations",
     "table-notes": "Notes",
-    "daily-empty":
-      "Aucune activité sur cette période. Essayez une autre période.",
-    "breakdown-caption-daily":
-      "Sélectionnez une date pour revisiter son activité.",
-    "breakdown-caption-collections":
-      "Les totaux par collection peuvent se chevaucher.",
+    "daily-empty": "Aucune activité sur cette période. Essayez une autre période.",
+    "breakdown-caption-daily": "Sélectionnez une date pour revisiter son activité.",
+    "breakdown-caption-collections": "Les totaux par collection peuvent se chevaucher.",
     "collections-all": "Toutes les collections",
-    "collections-empty":
-      "Aucune activité de collection sur cette période. Essayez une autre période ou un autre filtre.",
-    "collections-row-aria":
-      "{ $path } : { $activities }, { $articles }. Voir les activités",
+    "collections-empty": "Aucune activité de collection sur cette période. Essayez une autre période ou un autre filtre.",
+    "collections-row-aria": "{ $path } : { $activities }, { $articles }. Voir les activités",
     "collections-drill-aria": "Explorer les sous-collections de { $path }",
     "collections-drill-title": "Explorer les sous-collections",
     "collections-breadcrumbs-label": "Hiérarchie des collections",
@@ -3434,8 +3030,7 @@
     "open-in-zotero": "Ouvrir dans Zotero",
     "open-article-aria": "Ouvrir { $title } dans Zotero",
     "open-annotation-action": "Localiser l’annotation ↗",
-    "open-annotation-title":
-      "Localiser cette annotation dans le lecteur Zotero",
+    "open-annotation-title": "Localiser cette annotation dans le lecteur Zotero",
     "activity-title": "Détails de l’activité",
     "activity-subtitle": "Votre recherche, étape par étape.",
     "activity-sort-label": "Trier l’activité",
@@ -3458,6 +3053,9 @@
     "action-highlight-annotation": "Passage surligné",
     "action-underline-annotation": "Passage souligné",
     "action-image-annotation": "Annotation d’image créée",
+    "action-note-annotation": "Annotation de note ajoutée",
+    "action-text-annotation": "Annotation de texte ajoutée",
+    "action-ink-annotation": "Annotation manuscrite ajoutée",
     "action-modify-annotation": "Annotation mise à jour",
     "action-delete-annotation": "Annotation supprimée",
     "action-add-note": "Note ajoutée",
@@ -3491,8 +3089,7 @@
     "csv-picker-title": "Exporter l’activité de recherche",
     "csv-exported": "{ $count } activités exportées.",
     "csv-failed": "Impossible d’exporter l’activité. { $error }",
-    "csv-picker-unavailable":
-      "Le sélecteur de fichiers est indisponible. Rouvrez le tableau de bord une fois Zotero démarré.",
+    "csv-picker-unavailable": "Le sélecteur de fichiers est indisponible. Rouvrez le tableau de bord une fois Zotero démarré.",
     "error-invalid-range": "Choisissez une date de début et de fin valides.",
     "rankings-by-label": "Classer par",
     "rankings-articles": "Articles",
@@ -3509,12 +3106,9 @@
     "ranking-title-articles": "Article",
     "ranking-title-authors": "Auteur",
     "ranking-title-journals": "Revue",
-    "ranking-caption-articles":
-      "Articles générant le plus d’interactions enregistrées sur cette période.",
-    "ranking-caption-authors":
-      "Activités associées aux articles de chaque auteur. Les coauteurs peuvent partager les mêmes preuves d’activité.",
-    "ranking-caption-journals":
-      "Activités associées aux articles publiés dans chaque revue. Uniquement les articles suivis.",
+    "ranking-caption-articles": "Articles générant le plus d’interactions enregistrées sur cette période.",
+    "ranking-caption-authors": "Activités associées aux articles de chaque auteur. Les coauteurs peuvent partager les mêmes preuves d’activité.",
+    "ranking-caption-journals": "Activités associées aux articles publiés dans chaque revue. Uniquement les articles suivis.",
     "ranking-last-activity": "Dernière activité { $date }",
     "ranking-tracked-one": "{ $count } article suivi",
     "ranking-tracked-other": "{ $count } articles suivis",
@@ -3532,61 +3126,47 @@
     "milestone-tier-diamond": "Diamant",
     "milestone-tier-locked": "Verrouillé",
     "milestone-rhythm-title": "Rythme de recherche",
-    "milestone-rhythm-description":
-      "Jours avec une activité positive de lecture, d’annotation ou de note.",
+    "milestone-rhythm-description": "Jours avec une activité positive de lecture, d’annotation ou de note.",
     "milestone-rhythm-unit": "jours actifs",
     "milestone-papers-title": "Traces de lecture",
-    "milestone-papers-description":
-      "Articles distincts avec une activité positive de lecture, d’annotation ou de note.",
+    "milestone-papers-description": "Articles distincts avec une activité positive de lecture, d’annotation ou de note.",
     "milestone-papers-unit": "articles",
     "milestone-return-title": "Retour aux idées",
-    "milestone-return-description":
-      "Articles revisités à au moins trois dates distinctes.",
+    "milestone-return-description": "Articles revisités à au moins trois dates distinctes.",
     "milestone-return-unit": "articles revisités",
     "milestone-reading-title": "Lecture attentive",
-    "milestone-reading-description":
-      "Articles distincts où vous avez créé ou modifié des annotations.",
+    "milestone-reading-description": "Articles distincts où vous avez créé ou modifié des annotations.",
     "milestone-reading-unit": "articles annotés",
     "milestone-ink-title": "Réflexion à l’encre",
-    "milestone-ink-description":
-      "Dates distinctes où vous avez créé ou modifié une note.",
+    "milestone-ink-description": "Dates distinctes où vous avez créé ou modifié une note.",
     "milestone-ink-unit": "jours de note",
     "milestone-practice-title": "Pratique régulière",
-    "milestone-practice-description":
-      "Semaines de calendrier comportant au moins trois jours actifs. Les semaines n’ont pas besoin d’être consécutives.",
+    "milestone-practice-description": "Semaines de calendrier comportant au moins trois jours actifs. Les semaines n’ont pas besoin d’être consécutives.",
     "milestone-practice-unit": "semaines actives",
     "milestone-publications-title": "En publication",
-    "milestone-publications-description":
-      "Travaux répertoriés dans vos « Mes publications » Zotero.",
+    "milestone-publications-description": "Travaux répertoriés dans vos « Mes publications » Zotero.",
     "milestone-publications-unit": "publications",
     "milestone-formats-title": "À travers les formes",
-    "milestone-formats-description":
-      "Types d’ouvrages distincts répertoriés dans vos « Mes publications » Zotero.",
+    "milestone-formats-description": "Types d’ouvrages distincts répertoriés dans vos « Mes publications » Zotero.",
     "milestone-formats-unit": "types d’ouvrages",
     "milestone-coauthors-title": "Co-auteurs",
-    "milestone-coauthors-description":
-      "Collaborateurs distincts dans vos « Mes publications » Zotero.",
+    "milestone-coauthors-description": "Collaborateurs distincts dans vos « Mes publications » Zotero.",
     "milestone-coauthors-unit": "coauteurs",
-    "milestone-publications-note":
-      "Calculé à partir des documents actuellement dans vos « Mes publications » Zotero ; les ajouts et retraits sont mis à jour à l’actualisation.",
-    "milestone-rotate":
-      "Faire pivoter le badge. Utilisez les flèches gauche et droite.",
+    "milestone-publications-note": "Calculé à partir des documents actuellement dans vos « Mes publications » Zotero ; les ajouts et retraits sont mis à jour à l’actualisation.",
+    "milestone-rotate": "Faire pivoter le badge. Utilisez les flèches gauche et droite.",
     "milestone-recorded": "Jalon enregistré : { $date }",
     "milestone-recorded-label": "Enregistré",
     "milestone-tier-history": "Historique des paliers",
     "milestone-in-progress": "En cours",
-    "milestone-instruction":
-      "Faites glisser pour pivoter · cliquez pour retourner · ← → pour tourner",
+    "milestone-instruction": "Faites glisser pour pivoter · cliquez pour retourner · ← → pour tourner",
     "milestone-progress-to": "Progression vers le palier { $tier }",
     "milestone-highest-tier": "Palier le plus élevé atteint",
     "milestone-more-to": "Encore { $count } avant le palier { $tier }",
     "milestone-not-reached": "Non atteint",
-    "milestone-detail-note":
-      "Calculé à partir de l’activité positive enregistrée sur cet appareil ; l’historique antérieur peut être indisponible. Supprimer un document n’efface pas son activité enregistrée.",
+    "milestone-detail-note": "Calculé à partir de l’activité positive enregistrée sur cet appareil ; l’historique antérieur peut être indisponible. Supprimer un document n’efface pas son activité enregistrée.",
     "milestone-share-badge": "Partager ce badge",
     "milestone-share-locked": "Débloquez pour partager",
-    "milestone-card-aria":
-      "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Voir les détails",
+    "milestone-card-aria": "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Voir les détails",
     "theme-title": "Thème : { $theme }",
     "theme-aria": "Thème : { $theme }. Choisir le thème",
     "theme-menu-label": "Thème",
@@ -3604,8 +3184,7 @@
     "subs-show-fewer-sources": "Afficher moins de sources",
     "subs-show-all-sources": "Afficher les { $count } sources",
     "subs-literature": "Littérature",
-    "subs-search-placeholder":
-      "Rechercher un titre, un auteur, une revue ou une source",
+    "subs-search-placeholder": "Rechercher un titre, un auteur, une revue ou une source",
     "subs-search-label": "Rechercher dans la littérature",
     "subs-sort-label": "Trier la littérature",
     "subs-sort-date": "Publication la plus récente",
@@ -3614,8 +3193,7 @@
     "subs-count-one": "{ $count } article",
     "subs-count-other": "{ $count } articles",
     "subs-empty-filtered": "Aucun article ne correspond à vos filtres.",
-    "subs-empty-none":
-      "Aucun article d’abonnement enregistré pour l’instant. Les nouveaux éléments RSS reçus pendant l’exécution de ZoTracer apparaîtront ici.",
+    "subs-empty-none": "Aucun article d’abonnement enregistré pour l’instant. Les nouveaux éléments RSS reçus pendant l’exécution de ZoTracer apparaîtront ici.",
     "subs-th-title": "Titre",
     "subs-th-published": "Publié",
     "subs-th-sources": "Sources",
@@ -3630,11 +3208,9 @@
     "settings-tab-app": "Données",
     "settings-tab-developer": "Avancé",
     "settings-appearance-title": "Apparence",
-    "settings-appearance-description":
-      "Choisissez l’apparence du tableau de bord.",
+    "settings-appearance-description": "Choisissez l’apparence du tableau de bord.",
     "settings-language-title": "Langue",
-    "settings-language-description":
-      "Langue de l’interface de ZoTracer. Rechargez le tableau de bord pour appliquer le changement.",
+    "settings-language-description": "Langue de l’interface de ZoTracer. Rechargez le tableau de bord pour appliquer le changement.",
     "settings-language-auto": "Suivre Zotero",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -3645,38 +3221,31 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "Recharger le tableau de bord",
-    "settings-language-pending":
-      "Langue enregistrée. Rechargez le tableau de bord pour l’appliquer.",
+    "settings-language-pending": "Langue enregistrée. Rechargez le tableau de bord pour l’appliquer.",
     "settings-update-title": "Mises à jour",
     "settings-update-auto": "Rechercher les mises à jour automatiquement",
-    "settings-update-auto-description":
-      "Cherche une version plus récente sur GitHub à l’ouverture du tableau de bord.",
+    "settings-update-auto-description": "Cherche une version plus récente sur GitHub à l’ouverture du tableau de bord.",
     "settings-update-check": "Rechercher les mises à jour",
     "settings-update-checking": "Vérification…",
     "settings-update-current": "ZoTracer { $version } est à jour.",
     "settings-update-available": "ZoTracer { $version } est disponible.",
     "settings-update-download": "Mettre à jour",
-    "settings-update-failed":
-      "Échec de la vérification des mises à jour. { $error }",
+    "settings-update-failed": "Échec de la vérification des mises à jour. { $error }",
     "settings-update-last": "Dernière vérification { $time }",
     "settings-data-title": "Données locales",
-    "settings-data-description":
-      "Tout reste sur cet appareil. Exportez une copie ou fusionnez des données depuis un autre ordinateur.",
+    "settings-data-description": "Tout reste sur cet appareil. Exportez une copie ou fusionnez des données depuis un autre ordinateur.",
     "settings-data-export": "Exporter",
     "settings-data-import": "Importer",
     "settings-data-exporting": "Exportation…",
     "settings-data-importing": "Importation…",
     "settings-data-exported": "{ $size } exporté vers { $path }",
-    "settings-data-imported":
-      "{ $activities } activités et { $items } documents fusionnés. { $skipped } doublons ignorés.",
-    "settings-data-nothing":
-      "Rien de nouveau à importer. { $skipped } doublons ignorés.",
+    "settings-data-imported": "{ $activities } activités et { $items } documents fusionnés. { $skipped } doublons ignorés.",
+    "settings-data-nothing": "Rien de nouveau à importer. { $skipped } doublons ignorés.",
     "settings-data-failed": "Échec de l’opération sur les données. { $error }",
     "settings-data-cancelled": "Annulé.",
     "settings-debug-title": "Journalisation de débogage",
     "settings-debug-enable": "Écrire des logs détaillés de ZoTracer",
-    "settings-debug-description":
-      "Les logs vont dans la sortie de débogage de Zotero.",
+    "settings-debug-description": "Les logs vont dans la sortie de débogage de Zotero.",
     "settings-stats-title": "Statistiques de la base de données",
     "settings-stats-refresh": "Actualiser les statistiques",
     "settings-stats-loading": "Chargement…",
@@ -3697,8 +3266,7 @@
     "share-button": "Partager la carte",
     "share-button-aria": "Partager la carte de recherche",
     "share-modal-title": "Partager la carte de recherche",
-    "share-modal-subtitle":
-      "Exportez un instantané de votre activité de lecture et de vos jalons.",
+    "share-modal-subtitle": "Exportez un instantané de votre activité de lecture et de vos jalons.",
     "share-preview-aria": "Aperçu de la carte de recherche partageable",
     "share-style-label": "Style de carte",
     "share-style-editorial": "Éditorial clair",
@@ -3714,12 +3282,9 @@
     "share-copy-text": "Copier la légende",
     "share-save-picker-title": "Enregistrer la carte de recherche",
     "share-feedback-saved": "Carte PNG enregistrée.",
-    "share-feedback-image-copied":
-      "Image de la carte copiée dans le presse-papiers.",
-    "share-feedback-image-unsupported":
-      "Le presse-papiers image n’est pas disponible ici. Utilisez plutôt « Enregistrer le PNG ».",
-    "share-feedback-text-copied":
-      "Légende de partage copiée dans le presse-papiers.",
+    "share-feedback-image-copied": "Image de la carte copiée dans le presse-papiers.",
+    "share-feedback-image-unsupported": "Le presse-papiers image n’est pas disponible ici. Utilisez plutôt « Enregistrer le PNG ».",
+    "share-feedback-text-copied": "Légende de partage copiée dans le presse-papiers.",
     "share-feedback-error": "Impossible de terminer le partage. { $error }",
     "share-card-kicker": "Chronique de recherche",
     "share-card-hero-label": "Activités de recherche enregistrées",
@@ -3734,93 +3299,67 @@
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "Chaque regard en arrière est un pas en avant.",
     "share-footer-local": "Enregistré localement · Stocké sur votre appareil",
-    "share-quote-revisited":
-      "Vous êtes revenu à { $count } articles sur plusieurs jours — les idées s’approfondissent à la deuxième lecture.",
-    "share-quote-annotations":
-      "{ $annotations } annotations laissées sur { $articles } articles chemin faisant.",
-    "share-quote-rhythm":
-      "Présent lors de { $days } jours actifs de lecture et de prise de notes régulière.",
-    "share-quote-steady":
-      "{ $count } traces de recherche enregistrées — chaque session de lecture laisse un chemin à revisiter.",
+    "share-quote-revisited": "Vous êtes revenu à { $count } articles sur plusieurs jours — les idées s’approfondissent à la deuxième lecture.",
+    "share-quote-annotations": "{ $annotations } annotations laissées sur { $articles } articles chemin faisant.",
+    "share-quote-rhythm": "Présent lors de { $days } jours actifs de lecture et de prise de notes régulière.",
+    "share-quote-steady": "{ $count } traces de recherche enregistrées — chaque session de lecture laisse un chemin à revisiter.",
     "share-quote-empty": "Un bureau calme, prêt pour le prochain article.",
-    "share-text-summary":
-      "Ma trace de recherche Zotero avec ZoTracer : { $activities } activités sur { $articles } articles et { $days } jours actifs.",
+    "share-text-summary": "Ma trace de recherche Zotero avec ZoTracer : { $activities } activités sur { $articles } articles et { $days } jours actifs.",
     "share-text-milestones": "Jalons débloqués : { $unlocked }/{ $total }.",
-    "share-text-empty":
-      "Je suis ma lecture Zotero et mon rythme de recherche avec ZoTracer.",
+    "share-text-empty": "Je suis ma lecture Zotero et mon rythme de recherche avec ZoTracer.",
     "share-badge-modal-title": "Partager le badge de jalon",
-    "share-badge-modal-subtitle":
-      "Créez une carte de jalon partageable générée localement sur votre appareil.",
+    "share-badge-modal-subtitle": "Créez une carte de jalon partageable générée localement sur votre appareil.",
     "share-badge-kicker": "Jalon personnel",
     "share-badge-reached-on": "Atteint le { $date }",
-    "share-badge-text":
-      "Jalon { $tier } « { $title } » ({ $metric } { $unit }) débloqué dans ZoTracer !",
+    "share-badge-text": "Jalon { $tier } « { $title } » ({ $metric } { $unit }) débloqué dans ZoTracer !",
     "share-badges-label": "Badges à la une",
     "share-badges-auto": "6 premiers automatiques",
     "share-badges-count": "{ $count }/6 sélectionnés",
     "share-badges-reset": "Réinitialiser",
-    "share-badges-hint":
-      "Choisissez-en 6 au maximum ; les places restantes se remplissent avec vos paliers les plus élevés.",
+    "share-badges-hint": "Choisissez-en 6 au maximum ; les places restantes se remplissent avec vos paliers les plus élevés.",
     "activity-group-details": "Afficher { $count } opérations",
     "activity-group-page-range": "{ $from }–{ $to } sur { $total } groupes",
     "settings-history-title": "Historique de la bibliothèque",
-    "settings-history-description":
-      "Récupérez les ajouts de documents à partir des dates d’ajout enregistrées par Zotero. Bibliothèques personnelles et de groupe uniquement ; les lectures, notes et annotations ne sont pas reconstituées.",
+    "settings-history-description": "Récupérez les créations de documents, d’annotations et de notes à partir des dates d’ajout enregistrées par Zotero. Bibliothèques personnelles et de groupe uniquement ; les sessions de lecture et l’historique des modifications ne sont pas reconstitués.",
     "settings-history-check": "Revérifier l’historique de la bibliothèque",
-    "settings-history-running":
-      "Récupération de l’historique de la bibliothèque : { $processed } / { $total } documents vérifiés.",
-    "settings-history-complete":
-      "{ $imported } ajouts récupérés · { $skipped } ignorés",
-    "settings-history-pending":
-      "L’historique de la bibliothèque n’a pas encore été vérifié.",
-    "settings-history-failed":
-      "Échec de la récupération de l’historique : { $error }. Relancez la vérification pour reprendre en sécurité.",
+    "settings-history-running": "Récupération de l’historique de la bibliothèque : { $processed } / { $total } documents vérifiés.",
+    "settings-history-complete": "{ $imported } enregistrements récupérés · { $skipped } ignorés",
+    "settings-history-pending": "L’historique de la bibliothèque n’a pas encore été vérifié.",
+    "settings-history-failed": "Échec de la récupération de l’historique : { $error }. Relancez la vérification pour reprendre en sécurité.",
     "activity-origin-date-added": "Récupéré d’après la date d’ajout Zotero",
+    "activity-origin-date-added-shared": "Récupéré d’après la date d’ajout Zotero · partagé par le groupe / non attribué à vous",
     "settings-chartero-title": "Historique de lecture Chartero",
-    "settings-chartero-description":
-      "Importez les enregistrements de lecture stockés par Chartero. Les enregistrements de bibliothèque de groupe sont partagés et ne vous sont pas attribués.",
+    "settings-chartero-description": "Importez les enregistrements de lecture stockés par Chartero. Les enregistrements de bibliothèque de groupe sont partagés et ne vous sont pas attribués.",
     "settings-chartero-check": "Revérifier l’historique de lecture Chartero",
-    "settings-chartero-running":
-      "Importation de l’historique Chartero : { $processed } / { $total } enregistrements vérifiés.",
-    "settings-chartero-complete":
-      "{ $imported } enregistrements de lecture importés · { $skipped } ignorés",
-    "settings-chartero-pending":
-      "L’historique de lecture Chartero n’a pas encore été vérifié.",
-    "settings-chartero-failed":
-      "Échec de l’import Chartero : { $error }. Relancez la vérification pour reprendre en sécurité.",
+    "settings-chartero-running": "Importation de l’historique Chartero : { $processed } / { $total } enregistrements vérifiés.",
+    "settings-chartero-complete": "{ $imported } enregistrements de lecture importés · { $skipped } ignorés",
+    "settings-chartero-pending": "L’historique de lecture Chartero n’a pas encore été vérifié.",
+    "settings-chartero-failed": "Échec de l’import Chartero : { $error }. Relancez la vérification pour reprendre en sécurité.",
     "action-import-reading": "Lecture Chartero importée",
     "activity-origin-chartero": "Importé de Chartero",
-    "activity-origin-chartero-shared":
-      "Importé de Chartero · partagé par le groupe / non attribué à vous",
+    "activity-origin-chartero-shared": "Importé de Chartero · partagé par le groupe / non attribué à vous",
     "activity-reading-seconds": "{ $seconds } s",
     "activity-reading-pages": "{ $pages } pages",
     "nav-rediscover": "Redécouvrir",
     "nav-insights": "Pistes",
     "nav-wander": "Flâner",
     "view-rediscover-title": "Redécouvrir",
-    "view-rediscover-subtitle":
-      "Revisitez les supports de recherche enregistrés et laissez les fils de recherche se développer.",
+    "view-rediscover-subtitle": "Revisitez les supports de recherche enregistrés et laissez les fils de recherche se développer.",
     "view-insights-title": "Pistes",
-    "view-insights-subtitle":
-      "Trouvez des liens dans vos supports de recherche sélectionnés, avec des preuves que vous pouvez revoir.",
+    "view-insights-subtitle": "Trouvez des liens dans vos supports de recherche sélectionnés, avec des preuves que vous pouvez revoir.",
     "view-wander-title": "Flâner",
-    "view-wander-subtitle":
-      "Quittez les chemins familiers et rencontrez une piste de recherche.",
+    "view-wander-subtitle": "Quittez les chemins familiers et rencontrez une piste de recherche.",
     "discovery-note": "Note",
     "discovery-annotation": "Annotation",
     "discovery-open-source": "Ouvrir dans Zotero ↗",
     "discovery-context": "Revoir le contexte",
     "discovery-loading": "Recherche de vos pensées enregistrées…",
-    "discovery-load-failed":
-      "Impossible de charger les preuves locales. Veuillez réessayer.",
+    "discovery-load-failed": "Impossible de charger les preuves locales. Veuillez réessayer.",
     "discovery-retry": "Réessayer",
     "discovery-empty-title": "Aucun support enregistré ici pour l’instant",
-    "discovery-empty-description":
-      "Ajoutez des notes ou des annotations de texte dans votre bibliothèque personnelle, puis actualisez. Les clics de lecture et les imports RSS ne deviennent pas des pensées.",
-    "discovery-data-source":
-      "{ $count } fragments distincts · { $source } · Historique d’activité locale",
-    "discovery-data-capped":
-      "{ $count } fragments issus d’au plus { $limit } événements récents · { $source }",
+    "discovery-empty-description": "Ajoutez des notes ou des annotations de texte dans votre bibliothèque personnelle, puis actualisez. Les clics de lecture et les imports RSS ne deviennent pas des pensées.",
+    "discovery-data-source": "{ $count } fragments distincts · { $source } · Historique d’activité locale",
+    "discovery-data-capped": "{ $count } fragments issus d’au plus { $limit } événements récents · { $source }",
     "discovery-today": "Fils de recherche du jour",
     "discovery-refresh": "Actualiser les enregistrements",
     "discovery-reason-older-note": "Une pensée antérieure",
@@ -3834,13 +3373,11 @@
     "discovery-next": "Faites un pas de plus",
     "discovery-wander-next-hint": "Faites un pas de plus (→)",
     "discovery-wander-context-count": "Revoir le contexte · { $count }",
-    "discovery-wander-no-context":
-      "Aucun autre fragment enregistré pour ce document",
+    "discovery-wander-no-context": "Aucun autre fragment enregistré pour ce document",
     "discovery-wander-context-heading": "Plus dans ce document ({ $count })",
     "discovery-single-record": "Un seul fragment est disponible pour ce sujet.",
     "discovery-model-title": "Générer à partir de vos pensées enregistrées",
-    "discovery-model-description":
-      "Choisissez une période et des sources de supports, puis prévisualisez les enregistrements avant de les envoyer.",
+    "discovery-model-description": "Choisissez une période et des sources de supports, puis prévisualisez les enregistrements avant de les envoyer.",
     "discovery-endpoint": "Point de terminaison",
     "discovery-model": "Modèle",
     "discovery-api-key": "Clé API (facultative pour les services locaux)",
@@ -3850,84 +3387,61 @@
     "discovery-last-days": "{ $days } derniers jours",
     "discovery-preview": "Prévisualiser les enregistrements",
     "discovery-generating": "Génération…",
-    "discovery-generating-detail":
-      "Analyse de { $count } enregistrements sélectionnés…",
+    "discovery-generating-detail": "Analyse de { $count } enregistrements sélectionnés…",
     "discovery-generate": "Envoyer ces enregistrements et générer",
     "discovery-preview-summary": "{ $count } fragments prêts à être envoyés",
-    "discovery-send-summary":
-      "{ $count } fragments seront envoyés à { $endpoint }",
-    "discovery-send-disclosure":
-      "Seuls les enregistrements prévisualisés sont envoyés, avec leur source et leur type de preuve. Aucun fichier de pièce jointe ou de texte intégral n’est envoyé. Le matériel de groupe n’est inclus que si cette source est sélectionnée. Le fournisseur peut facturer cette requête.",
-    "discovery-payload-truncated":
-      "Les enregistrements sélectionnés ont dépassé la limite de { $limit } fragments ou de 64 KB ; du texte ou des métadonnées ont été abrégés.",
+    "discovery-send-summary": "{ $count } fragments seront envoyés à { $endpoint }",
+    "discovery-send-disclosure": "Seuls les enregistrements prévisualisés sont envoyés, avec leur source et leur type de preuve. Aucun fichier de pièce jointe ou de texte intégral n’est envoyé. Le matériel de groupe n’est inclus que si cette source est sélectionnée. Le fournisseur peut facturer cette requête.",
+    "discovery-payload-truncated": "Les enregistrements sélectionnés ont dépassé la limite de { $limit } fragments ou de 64 KB ; du texte ou des métadonnées ont été abrégés.",
     "discovery-truncated-badge": "Abrégé pour tenir",
-    "discovery-exact-payload":
-      "Inspecter les enregistrements exacts qui seront envoyés",
-    "discovery-preview-failed":
-      "Vérifiez le point de terminaison et le modèle, et assurez-vous que la période sélectionnée contient des preuves.",
-    "discovery-generation-failed":
-      "Échec de la génération. Vérifiez votre service, votre modèle, votre clé API et votre connexion. La réponse doit contenir des références de preuve valides.",
+    "discovery-exact-payload": "Inspecter les enregistrements exacts qui seront envoyés",
+    "discovery-preview-failed": "Vérifiez le point de terminaison et le modèle, et assurez-vous que la période sélectionnée contient des preuves.",
+    "discovery-generation-failed": "Échec de la génération. Vérifiez votre service, votre modèle, votre clé API et votre connexion. La réponse doit contenir des références de preuve valides.",
     "discovery-ai-label": "Pistes AI",
     "discovery-evidence-count": "Voir les preuves · { $count } fragments",
     "settings-tab-ai": "AI",
     "ai-settings-title": "Fournisseur et modèle AI",
-    "ai-settings-description":
-      "Choisissez un préréglage ou un service Chat Completions compatible OpenAI personnalisé. Les modèles et points de terminaison restent modifiables. La récupération des modèles n’envoie aucun contenu de recherche.",
+    "ai-settings-description": "Choisissez un préréglage ou un service Chat Completions compatible OpenAI personnalisé. Les modèles et points de terminaison restent modifiables. La récupération des modèles n’envoie aucun contenu de recherche.",
     "ai-provider": "Fournisseur",
     "ai-provider-local": "Service local compatible",
     "ai-provider-custom": "Service personnalisé compatible",
     "ai-endpoint": "Point de terminaison Chat Completions",
     "ai-model": "Identifiant du modèle",
     "ai-api-key": "Clé API",
-    "ai-key-window-only":
-      "Les clés sont enregistrées par fournisseur et par point de terminaison dans le gestionnaire de mots de passe local.",
-    "ai-qwen-region":
-      "Le préréglage utilise le point de terminaison de Pékin. Pour une autre région ou un domaine propre à votre espace de travail, remplacez le point de terminaison par celui de votre console Alibaba Cloud ; les clés régionales peuvent différer.",
+    "ai-key-window-only": "Les clés sont enregistrées par fournisseur et par point de terminaison dans le gestionnaire de mots de passe local.",
+    "ai-qwen-region": "Le préréglage utilise le point de terminaison de Pékin. Pour une autre région ou un domaine propre à votre espace de travail, remplacez le point de terminaison par celui de votre console Alibaba Cloud ; les clés régionales peuvent différer.",
     "ai-save": "Enregistrer la configuration",
     "ai-saved": "Profil et clé API enregistrés localement.",
-    "ai-save-failed":
-      "Impossible d’enregistrer. Vérifiez le point de terminaison, le modèle et l’accès au gestionnaire de mots de passe local.",
+    "ai-save-failed": "Impossible d’enregistrer. Vérifiez le point de terminaison, le modèle et l’accès au gestionnaire de mots de passe local.",
     "ai-provider-docs": "Documentation du fournisseur ↗",
-    "ai-not-configured":
-      "Configurez d’abord un modèle et une clé API dans les paramètres AI. Les services HTTP locaux peuvent omettre la clé.",
-    "ai-key-persistent":
-      "Les clés API enregistrées sont conservées dans le gestionnaire de mots de passe local, séparément pour chaque fournisseur et point de terminaison. Changer de fournisseur restaure la clé correspondante. Videz la clé et enregistrez pour la supprimer.",
+    "ai-not-configured": "Configurez d’abord un modèle et une clé API dans les paramètres AI. Les services HTTP locaux peuvent omettre la clé.",
+    "ai-key-persistent": "Les clés API enregistrées sont conservées dans le gestionnaire de mots de passe local, séparément pour chaque fournisseur et point de terminaison. Changer de fournisseur restaure la clé correspondante. Videz la clé et enregistrez pour la supprimer.",
     "ai-key-placeholder": "Saisissez une clé API, puis choisissez un modèle",
-    "ai-key-load-failed":
-      "Impossible de lire la clé API enregistrée. Vérifiez l’accès au gestionnaire de mots de passe local.",
+    "ai-key-load-failed": "Impossible de lire la clé API enregistrée. Vérifiez l’accès au gestionnaire de mots de passe local.",
     "ai-model-manual": "Saisissez un modèle personnalisé…",
     "ai-models-fetch": "Récupérer les modèles disponibles",
     "ai-models-loading": "Chargement des modèles…",
-    "ai-models-failed":
-      "Impossible de récupérer les modèles. Vérifiez la clé et le point de terminaison ; vous pouvez toujours choisir un préréglage ou saisir un modèle manuellement.",
-    "ai-models-help":
-      "Saisissez une clé pour activer la sélection des modèles. La récupération interroge l’API de liste des modèles du fournisseur ; elle ne génère aucun contenu. Les modèles suggérés restent disponibles si la liste n’est pas prise en charge. Les services HTTP locaux peuvent omettre une clé.",
+    "ai-models-failed": "Impossible de récupérer les modèles. Vérifiez la clé et le point de terminaison ; vous pouvez toujours choisir un préréglage ou saisir un modèle manuellement.",
+    "ai-models-help": "Saisissez une clé pour activer la sélection des modèles. La récupération interroge l’API de liste des modèles du fournisseur ; elle ne génère aucun contenu. Les modèles suggérés restent disponibles si la liste n’est pas prise en charge. Les services HTTP locaux peuvent omettre une clé.",
     "ai-saving": "Enregistrement…",
     "ai-usage-title": "Utilisation du modèle",
-    "ai-usage-description":
-      "Comptages cumulés locaux de requêtes et jetons rapportés par le fournisseur. Les requêtes échouées comptent comme tentatives ; les champs de jetons manquants restent inconnus. Il s’agit d’enregistrements d’utilisation, pas d’un relevé de facturation du fournisseur.",
+    "ai-usage-description": "Comptages cumulés locaux de requêtes et jetons rapportés par le fournisseur. Les requêtes échouées comptent comme tentatives ; les champs de jetons manquants restent inconnus. Il s’agit d’enregistrements d’utilisation, pas d’un relevé de facturation du fournisseur.",
     "ai-usage-calls": "Appels",
     "ai-usage-failed": "Requêtes échouées",
     "ai-usage-total": "Jetons au total",
     "ai-usage-input": "Jetons d’entrée",
     "ai-usage-output": "Jetons de sortie",
     "ai-usage-unknown": "Inconnu",
-    "ai-usage-failed-load":
-      "Impossible de charger les enregistrements d’utilisation enregistrés. Veuillez actualiser.",
+    "ai-usage-failed-load": "Impossible de charger les enregistrements d’utilisation enregistrés. Veuillez actualiser.",
     "ai-usage-refresh": "Actualiser l’utilisation",
-    "ai-model-list-calls":
-      "Requêtes de liste des modèles : { $count } (comptées séparément, sans estimation de jetons).",
+    "ai-model-list-calls": "Requêtes de liste des modèles : { $count } (comptées séparément, sans estimation de jetons).",
     "discovery-model-configured": "Configuré · { $model }",
     "discovery-all-history": "Tout l’historique enregistré",
-    "discovery-period-count":
-      "{ $count } fragments sur { $total } dans cette période · Dernier enregistrement : { $date }",
+    "discovery-period-count": "{ $count } fragments sur { $total } dans cette période · Dernier enregistrement : { $date }",
     "discovery-date-unknown": "Date inconnue",
-    "discovery-no-period-evidence":
-      "Cette période ne contient aucun support enregistré de la source sélectionnée. Choisissez une période plus longue ou « Depuis le début ».",
-    "discovery-preview-config-failed":
-      "La configuration du modèle enregistrée est invalide. Vérifiez le point de terminaison et le modèle dans les paramètres AI.",
-    "discovery-preview-data-failed":
-      "Impossible de préparer les fragments sélectionnés. Actualisez les enregistrements et réessayez ; aucune requête au modèle n’a été envoyée.",
+    "discovery-no-period-evidence": "Cette période ne contient aucun support enregistré de la source sélectionnée. Choisissez une période plus longue ou « Depuis le début ».",
+    "discovery-preview-config-failed": "La configuration du modèle enregistrée est invalide. Vérifiez le point de terminaison et le modèle dans les paramètres AI.",
+    "discovery-preview-data-failed": "Impossible de préparer les fragments sélectionnés. Actualisez les enregistrements et réessayez ; aucune requête au modèle n’a été envoyée.",
     "nav-caption-subscriptions": "ABONNEMENTS",
     "eyebrow-subscriptions": "ABONNEMENTS",
     "discovery-material-source": "Source des supports",
@@ -3939,24 +3453,16 @@
     "discovery-all-groups": "Toutes les bibliothèques de groupe",
     "discovery-all-feeds": "Tous les abonnements",
     "discovery-find-source": "Trouver une source",
-    "discovery-shared-material":
-      "Les notes et annotations des bibliothèques de groupe sont du matériel partagé. Elles n’établissent ni vos lectures ni vos points de vue personnels.",
-    "discovery-title-only-material":
-      "D’après les titres enregistrés dans l’historique des abonnements. Aucun résumé ni texte intégral n’est déduit ; les pistes peuvent suggérer des sujets, pas les résultats d’un article.",
+    "discovery-shared-material": "Les notes et annotations des bibliothèques de groupe sont du matériel partagé. Elles n’établissent ni vos lectures ni vos points de vue personnels.",
+    "discovery-title-only-material": "D’après les titres enregistrés dans l’historique des abonnements. Aucun résumé ni texte intégral n’est déduit ; les pistes peuvent suggérer des sujets, pas les résultats d’un article.",
     "discovery-subscription-title": "Titre d’abonnement enregistré",
     "discovery-open-publication": "Ouvrir la publication ↗",
-    "discovery-empty-personal":
-      "Aucune note ni annotation de texte enregistrée dans votre bibliothèque personnelle pour l’instant.",
-    "discovery-empty-collaborative":
-      "Aucune note ni annotation de texte enregistrée dans les bibliothèques de groupe sélectionnées.",
-    "discovery-empty-subscriptions":
-      "Aucun titre d’article enregistré dans ces flux. Essayez une autre source.",
-    "discovery-rss-count":
-      "{ $count } titres enregistrés · Historique des abonnements · Preuves basées sur les titres uniquement",
-    "discovery-rss-count-capped":
-      "{ $count } titres · Affichage d’au plus { $limit } enregistrements d’abonnement récents · Preuves basées sur les titres uniquement",
-    "discovery-wander-subscriptions":
-      "Flânez à travers les titres de littérature enregistrés",
+    "discovery-empty-personal": "Aucune note ni annotation de texte enregistrée dans votre bibliothèque personnelle pour l’instant.",
+    "discovery-empty-collaborative": "Aucune note ni annotation de texte enregistrée dans les bibliothèques de groupe sélectionnées.",
+    "discovery-empty-subscriptions": "Aucun titre d’article enregistré dans ces flux. Essayez une autre source.",
+    "discovery-rss-count": "{ $count } titres enregistrés · Historique des abonnements · Preuves basées sur les titres uniquement",
+    "discovery-rss-count-capped": "{ $count } titres · Affichage d’au plus { $limit } enregistrements d’abonnement récents · Preuves basées sur les titres uniquement",
+    "discovery-wander-subscriptions": "Flânez à travers les titres de littérature enregistrés",
     "discovery-reason-older-article": "Un article déjà enregistré",
     "discovery-reason-recorded-article": "Une piste d’abonnement",
     "discovery-source-short-personal": "Personnel",
@@ -3981,30 +3487,25 @@
     "insights-history-empty": "Vos pistes générées apparaîtront ici.",
     "insights-records": "{ $count } enregistrements",
     "insights-history-more": "Charger plus",
-    "insights-reader-empty":
-      "Générez des pistes pour découvrir des liens dans votre recherche.",
+    "insights-reader-empty": "Générez des pistes pour découvrir des liens dans votre recherche.",
     "insights-new-action": "Nouvelle piste",
     "insights-compose-title": "Générer des pistes",
     "insights-compose-close": "Fermer",
     "insights-unsaved": "Ce résultat généré n’a pas encore été enregistré.",
     "insights-retry-save": "Réessayer l’enregistrement",
-    "insights-save-failed":
-      "Le résultat généré n’a pas pu être enregistré. Réessayez l’enregistrement sans régénérer.",
+    "insights-save-failed": "Le résultat généré n’a pas pu être enregistré. Réessayez l’enregistrement sans régénérer.",
     "insights-delete": "Supprimer",
     "insights-delete-confirm": "Confirmer la suppression",
     "insights-delete-cancel": "Annuler",
-    "insights-delete-failed":
-      "Impossible de supprimer cet enregistrement de piste. Réessayez.",
+    "insights-delete-failed": "Impossible de supprimer cet enregistrement de piste. Réessayez.",
     "insights-generating-banner": "Génération des pistes…",
     "insights-view-progress": "Voir la progression",
     "insights-limit-label": "Limite",
     "insights-limit-option": "{ $count }",
-    "insights-selected-count":
-      "{ $selected } sur { $total } sélectionnés · { $kb } KB",
+    "insights-selected-count": "{ $selected } sur { $total } sélectionnés · { $kb } KB",
     "insights-select-all": "Sélectionner les { $count } premiers",
     "insights-clear-selection": "Effacer",
-    "insights-none-selected":
-      "Sélectionnez au moins un enregistrement ci-dessous pour générer des pistes.",
+    "insights-none-selected": "Sélectionnez au moins un enregistrement ci-dessous pour générer des pistes.",
     "insights-show-more-candidates": "Afficher plus ({ $remaining } restants)",
     "insights-item-select-aria": "Inclure l’enregistrement { $index }",
     "insights-omitted-by-size": "Au-delà de la limite de 64 KB",
@@ -4016,23 +3517,19 @@
     "settings-technical-title": "Informations techniques",
     "settings-data-merge-note": "Les enregistrements importés sont fusionnés",
     "settings-recovery-scope": "Périmètre de récupération",
-    "settings-recovery-description":
-      "L’historique de la bibliothèque récupère les ajouts de documents à partir des dates Zotero. Chartero importe des enregistrements de lecture datés. Une nouvelle vérification ignore les enregistrements déjà importés.",
+    "settings-recovery-description": "L’historique de la bibliothèque récupère les ajouts de documents à partir des dates Zotero. Chartero importe des enregistrements de lecture datés. Une nouvelle vérification ignore les enregistrements déjà importés.",
     "ai-connection-options": "Options de connexion",
     "ai-key-visibility": "Afficher ou masquer la clé API",
     "ai-usage-details": "Détails de l’utilisation",
     "settings-current-version": "Version actuelle",
     "settings-update-downloading": "Téléchargement… { $progress }",
-    "settings-update-installing":
-      "Installation… Le tableau de bord va se rouvrir.",
+    "settings-update-installing": "Installation… Le tableau de bord va se rouvrir.",
     "settings-update-install-failed": "Échec de la mise à jour. { $error }",
     "settings-update-retry": "Réessayer",
     "settings-update-manual": "Télécharger manuellement",
-    "settings-update-complete":
-      "Mise à jour vers ZoTracer { $version } terminée.",
+    "settings-update-complete": "Mise à jour vers ZoTracer { $version } terminée.",
     "feedback-title": "Commentaires",
-    "feedback-privacy":
-      "Décrivez votre problème ou votre suggestion, modifiez le brouillon, puis envoyez-le sur GitHub.",
+    "feedback-privacy": "Décrivez votre problème ou votre suggestion, modifiez le brouillon, puis envoyez-le sur GitHub.",
     "feedback-kind-bug": "Bug",
     "feedback-kind-feature": "Demande de fonctionnalité",
     "feedback-kind-migration": "Problème de migration",
@@ -4042,11 +3539,9 @@
     "feedback-loading": "Préparation du diagnostic…",
     "feedback-discussions": "Discussions communautaires",
     "feedback-open-issue": "Ouvrir le brouillon GitHub",
-    "feedback-review":
-      "Rien n’est envoyé automatiquement. Vérifiez et envoyez le brouillon sur GitHub.",
+    "feedback-review": "Rien n’est envoyé automatiquement. Vérifiez et envoyez le brouillon sur GitHub.",
     "feedback-title-required": "Saisissez un titre court.",
-    "feedback-too-long":
-      "Le brouillon est trop long pour un lien GitHub. Raccourcissez-le et réessayez.",
+    "feedback-too-long": "Le brouillon est trop long pour un lien GitHub. Raccourcissez-le et réessayez.",
   };
   const JA = {
     "window-title": "ZoTracer · 研究ダッシュボード",
@@ -4065,12 +3560,9 @@
     "nav-open-zotero": "Zotero を開く",
     "nav-settings": "設定",
     "sidebar-star": "スター",
-    "sidebar-github-unavailable":
-      "GitHub で ZoTracer を開きます。スター数は取得できません。",
-    "sidebar-github-stars":
-      "GitHub で ZoTracer を開きます。スター { $count } 件。",
-    "sidebar-github-stars-cached":
-      "GitHub で ZoTracer を開きます。スター { $count } 件 (キャッシュ)。",
+    "sidebar-github-unavailable": "GitHub で ZoTracer を開きます。スター数は取得できません。",
+    "sidebar-github-stars": "GitHub で ZoTracer を開きます。スター { $count } 件。",
+    "sidebar-github-stars-cached": "GitHub で ZoTracer を開きます。スター { $count } 件 (キャッシュ)。",
     "eyebrow-workspace": "あなたの研究ワークスペース",
     "eyebrow-discovery": "ディスカバリー",
     "eyebrow-settings": "設定",
@@ -4083,8 +3575,7 @@
     "view-milestones-title": "マイルストーン",
     "view-milestones-subtitle": "小さな始まり。積み上がる実践。",
     "view-subscriptions-title": "サブスクリプション",
-    "view-subscriptions-subtitle":
-      "新しい研究を追い、今の問いを超えるアイデアを探す。",
+    "view-subscriptions-subtitle": "新しい研究を追い、今の問いを超えるアイデアを探す。",
     "view-settings-title": "設定",
     "view-settings-subtitle": "ZoTracer をあなたの研究習慣に合わせる。",
     "status-ready": "準備完了",
@@ -4167,8 +3658,7 @@
     "stat-30-days": "30日間",
     "stat-daily-average": "1日平均",
     "stat-active-days": "活動日数",
-    "stat-daily-average-title":
-      "選択した期間の活動日1日あたりのアクティビティ数",
+    "stat-daily-average-title": "選択した期間の活動日1日あたりのアクティビティ数",
     "overview-top-articles": "最も集中した文献",
     "overview-this-period": "今期間",
     "overview-first-activity": "最初のアクティビティ",
@@ -4191,8 +3681,7 @@
     "trend-caption-month": "月別のアクティビティ · クリックで詳細",
     "trend-empty": "この期間のアクティビティはありません",
     "trend-dialog-title": "アクティビティ推移",
-    "trend-dialog-note":
-      "バーをクリックすると内訳を確認できます。アクティビティのない時間帯も含みます。",
+    "trend-dialog-note": "バーをクリックすると内訳を確認できます。アクティビティのない時間帯も含みます。",
     "trend-unit-hour": "時間",
     "trend-unit-day": "日",
     "trend-unit-week": "週",
@@ -4223,17 +3712,12 @@
     "table-articles": "文献",
     "table-annotations": "注釈",
     "table-notes": "ノート",
-    "daily-empty":
-      "この期間のアクティビティはありません。別の期間をお試しください。",
-    "breakdown-caption-daily":
-      "日付を選ぶと、その日のアクティビティを確認できます。",
-    "breakdown-caption-collections":
-      "コレクションの合計は重複する場合があります。",
+    "daily-empty": "この期間のアクティビティはありません。別の期間をお試しください。",
+    "breakdown-caption-daily": "日付を選ぶと、その日のアクティビティを確認できます。",
+    "breakdown-caption-collections": "コレクションの合計は重複する場合があります。",
     "collections-all": "すべてのコレクション",
-    "collections-empty":
-      "この期間のコレクション操作はありません。別の期間またはフィルタをお試しください。",
-    "collections-row-aria":
-      "{ $path }: { $activities } 件、{ $articles } 件。アクティビティを表示",
+    "collections-empty": "この期間のコレクション操作はありません。別の期間またはフィルタをお試しください。",
+    "collections-row-aria": "{ $path }: { $activities } 件、{ $articles } 件。アクティビティを表示",
     "collections-drill-aria": "{ $path } のサブコレクションを見る",
     "collections-drill-title": "サブコレクションを見る",
     "collections-breadcrumbs-label": "コレクションの階層",
@@ -4275,6 +3759,9 @@
     "action-highlight-annotation": "ハイライトを作成",
     "action-underline-annotation": "下線を追加",
     "action-image-annotation": "画像注釈を作成",
+    "action-note-annotation": "付箋注釈を追加",
+    "action-text-annotation": "テキスト注釈を追加",
+    "action-ink-annotation": "手書き注釈を追加",
     "action-modify-annotation": "注釈を更新",
     "action-delete-annotation": "注釈を削除",
     "action-add-note": "ノートを追加",
@@ -4308,8 +3795,7 @@
     "csv-picker-title": "研究アクティビティを書き出す",
     "csv-exported": "{ $count } 件のアクティビティを書き出しました。",
     "csv-failed": "アクティビティを書き出せませんでした。{ $error }",
-    "csv-picker-unavailable":
-      "ファイル選択画面を利用できません。Zotero の起動完了後にダッシュボードを開き直してください。",
+    "csv-picker-unavailable": "ファイル選択画面を利用できません。Zotero の起動完了後にダッシュボードを開き直してください。",
     "error-invalid-range": "有効な開始日と終了日を選んでください。",
     "rankings-by-label": "ランキングの基準",
     "rankings-articles": "文献",
@@ -4327,10 +3813,8 @@
     "ranking-title-authors": "著者",
     "ranking-title-journals": "雑誌",
     "ranking-caption-articles": "この期間で最も多く記録された文献。",
-    "ranking-caption-authors":
-      "各著者の文献に関連したアクティビティ。共著者は同じ根拠を共有する場合があります。",
-    "ranking-caption-journals":
-      "各雑誌に掲載された文献に関連したアクティビティ。追跡された文献のみが対象です。",
+    "ranking-caption-authors": "各著者の文献に関連したアクティビティ。共著者は同じ根拠を共有する場合があります。",
+    "ranking-caption-journals": "各雑誌に掲載された文献に関連したアクティビティ。追跡された文献のみが対象です。",
     "ranking-last-activity": "最終アクティビティ { $date }",
     "ranking-tracked-one": "追跡された文献 { $count } 件",
     "ranking-tracked-other": "追跡された文献 { $count } 件",
@@ -4351,8 +3835,7 @@
     "milestone-rhythm-description": "読書・注釈・ノートが発生した日数。",
     "milestone-rhythm-unit": "活動日数",
     "milestone-papers-title": "論文の軌跡",
-    "milestone-papers-description":
-      "読書・注釈・ノートが発生した異なる文献数。",
+    "milestone-papers-description": "読書・注釈・ノートが発生した異なる文献数。",
     "milestone-papers-unit": "文献",
     "milestone-return-title": "アイデアへの回帰",
     "milestone-return-description": "3つ以上の異なる日付に再訪した文献。",
@@ -4364,23 +3847,18 @@
     "milestone-ink-description": "ノートを作成または更新した異なる日付数。",
     "milestone-ink-unit": "ノートした日数",
     "milestone-practice-title": "継続した実践",
-    "milestone-practice-description":
-      "活動日数が3日以上の週。週が連続している必要はありません。",
+    "milestone-practice-description": "活動日数が3日以上の週。週が連続している必要はありません。",
     "milestone-practice-unit": "活動週数",
     "milestone-publications-title": "出版",
-    "milestone-publications-description":
-      "Zotero の「マイパブリケーション」に登録された作品。",
+    "milestone-publications-description": "Zotero の「マイパブリケーション」に登録された作品。",
     "milestone-publications-unit": "出版数",
     "milestone-formats-title": "多彩な形式",
-    "milestone-formats-description":
-      "Zotero の「マイパブリケーション」に登録された異なる作品形式。",
+    "milestone-formats-description": "Zotero の「マイパブリケーション」に登録された異なる作品形式。",
     "milestone-formats-unit": "作品形式",
     "milestone-coauthors-title": "共著者",
-    "milestone-coauthors-description":
-      "Zotero の「マイパブリケーション」全体での異なる共同研究者。",
+    "milestone-coauthors-description": "Zotero の「マイパブリケーション」全体での異なる共同研究者。",
     "milestone-coauthors-unit": "共著者",
-    "milestone-publications-note":
-      "現在の Zotero「マイパブリケーション」のアイテムから算出。追加と削除は更新時に反映されます。",
+    "milestone-publications-note": "現在の Zotero「マイパブリケーション」のアイテムから算出。追加と削除は更新時に反映されます。",
     "milestone-rotate": "バッジを回転。左右の矢印キーを使います。",
     "milestone-recorded": "記録したマイルストーン: { $date }",
     "milestone-recorded-label": "記録済み",
@@ -4391,12 +3869,10 @@
     "milestone-highest-tier": "到達した最高ティア",
     "milestone-more-to": "{ $tier } まであと { $count }",
     "milestone-not-reached": "未到達",
-    "milestone-detail-note":
-      "この端末で記録した肯定的なアクティビティから算出。過去の履歴は取得できない場合があります。アイテムを削除しても記録したアクティビティは消えません。",
+    "milestone-detail-note": "この端末で記録した肯定的なアクティビティから算出。過去の履歴は取得できない場合があります。アイテムを削除しても記録したアクティビティは消えません。",
     "milestone-share-badge": "このバッジを共有",
     "milestone-share-locked": "解除すると共有できます",
-    "milestone-card-aria":
-      "{ $title }。{ $tier }。{ $metric } { $unit }。{ $next }。詳細を表示",
+    "milestone-card-aria": "{ $title }。{ $tier }。{ $metric } { $unit }。{ $next }。詳細を表示",
     "theme-title": "テーマ: { $theme }",
     "theme-aria": "テーマ: { $theme }。テーマを選択",
     "theme-menu-label": "テーマ",
@@ -4423,8 +3899,7 @@
     "subs-count-one": "{ $count } 件の文献",
     "subs-count-other": "{ $count } 件の文献",
     "subs-empty-filtered": "フィルタに一致する文献はありません。",
-    "subs-empty-none":
-      "サブスクリプションの文献はまだ記録されていません。ZoTracer の実行中に受信した RSS 項目がここに表示されます。",
+    "subs-empty-none": "サブスクリプションの文献はまだ記録されていません。ZoTracer の実行中に受信した RSS 項目がここに表示されます。",
     "subs-th-title": "タイトル",
     "subs-th-published": "掲載日",
     "subs-th-sources": "ソース",
@@ -4441,8 +3916,7 @@
     "settings-appearance-title": "外観",
     "settings-appearance-description": "ダッシュボードの見た目を選びます。",
     "settings-language-title": "言語",
-    "settings-language-description":
-      "ZoTracer の表示言語。変更を反映するにはダッシュボードを再読み込みします。",
+    "settings-language-description": "ZoTracer の表示言語。変更を反映するにはダッシュボードを再読み込みします。",
     "settings-language-auto": "Zotero に合わせる",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -4453,12 +3927,10 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "ダッシュボードを再読み込み",
-    "settings-language-pending":
-      "言語を保存しました。ダッシュボードを再読み込みすると反映されます。",
+    "settings-language-pending": "言語を保存しました。ダッシュボードを再読み込みすると反映されます。",
     "settings-update-title": "アップデート",
     "settings-update-auto": "アップデートを自動で確認",
-    "settings-update-auto-description":
-      "ダッシュボードを開いたとき、GitHub で新しいリリースを確認します。",
+    "settings-update-auto-description": "ダッシュボードを開いたとき、GitHub で新しいリリースを確認します。",
     "settings-update-check": "アップデートを確認",
     "settings-update-checking": "確認中…",
     "settings-update-current": "ZoTracer { $version } は最新です。",
@@ -4467,23 +3939,19 @@
     "settings-update-failed": "アップデートの確認に失敗しました。{ $error }",
     "settings-update-last": "最終確認 { $time }",
     "settings-data-title": "ローカルデータ",
-    "settings-data-description":
-      "すべてはこの端末内に保存されます。コピーを書き出すか、別の端末のデータと統合できます。",
+    "settings-data-description": "すべてはこの端末内に保存されます。コピーを書き出すか、別の端末のデータと統合できます。",
     "settings-data-export": "書き出し",
     "settings-data-import": "読み込み",
     "settings-data-exporting": "書き出し中…",
     "settings-data-importing": "読み込み中…",
     "settings-data-exported": "{ $size } を { $path } に書き出しました",
-    "settings-data-imported":
-      "{ $activities } 件のアクティビティと { $items } 件のアイテムを統合しました。{ $skipped } 件の重複はスキップしました。",
-    "settings-data-nothing":
-      "新しいデータはありません。{ $skipped } 件の重複はスキップしました。",
+    "settings-data-imported": "{ $activities } 件のアクティビティと { $items } 件のアイテムを統合しました。{ $skipped } 件の重複はスキップしました。",
+    "settings-data-nothing": "新しいデータはありません。{ $skipped } 件の重複はスキップしました。",
     "settings-data-failed": "データ操作に失敗しました。{ $error }",
     "settings-data-cancelled": "キャンセルしました。",
     "settings-debug-title": "デバッグログ",
     "settings-debug-enable": "詳細な ZoTracer ログを記録",
-    "settings-debug-description":
-      "ログは Zotero のデバッグ出力に出力されます。",
+    "settings-debug-description": "ログは Zotero のデバッグ出力に出力されます。",
     "settings-stats-title": "データベース統計",
     "settings-stats-refresh": "統計を更新",
     "settings-stats-loading": "読み込み中…",
@@ -4504,8 +3972,7 @@
     "share-button": "カードを共有",
     "share-button-aria": "研究カードを共有",
     "share-modal-title": "研究カードを共有",
-    "share-modal-subtitle":
-      "読書アクティビティとマイルストーンのスナップショットを書き出します。",
+    "share-modal-subtitle": "読書アクティビティとマイルストーンのスナップショットを書き出します。",
     "share-preview-aria": "共有できる研究カードのプレビュー",
     "share-style-label": "カードのスタイル",
     "share-style-editorial": "エディトリアル ライト",
@@ -4521,12 +3988,9 @@
     "share-copy-text": "キャプションをコピー",
     "share-save-picker-title": "研究カードを保存",
     "share-feedback-saved": "PNG カードを保存しました。",
-    "share-feedback-image-copied":
-      "カード画像をクリップボードにコピーしました。",
-    "share-feedback-image-unsupported":
-      "ここでは画像のクリップボードを利用できません。PNG の保存を使ってください。",
-    "share-feedback-text-copied":
-      "共有用キャプションをクリップボードにコピーしました。",
+    "share-feedback-image-copied": "カード画像をクリップボードにコピーしました。",
+    "share-feedback-image-unsupported": "ここでは画像のクリップボードを利用できません。PNG の保存を使ってください。",
+    "share-feedback-text-copied": "共有用キャプションをクリップボードにコピーしました。",
     "share-feedback-error": "共有処理を完了できませんでした。{ $error }",
     "share-card-kicker": "リサーチクロニクル",
     "share-card-hero-label": "記録された研究アクティビティ",
@@ -4541,74 +4005,54 @@
     "share-tier-count": "{ $tier } { $count } 個",
     "share-footer-reflection": "振り返るたびに、一歩前へ。",
     "share-footer-local": "端末内で記録 · 端末に保存",
-    "share-quote-revisited":
-      "複数の日にわたって { $count } 本の論文を再訪 — 二度読むほどアイデアが深まる。",
-    "share-quote-annotations":
-      "読み進める中で { $articles } 本の論文に { $annotations } 件の注釈を残した。",
+    "share-quote-revisited": "複数の日にわたって { $count } 本の論文を再訪 — 二度読むほどアイデアが深まる。",
+    "share-quote-annotations": "読み進める中で { $articles } 本の論文に { $annotations } 件の注釈を残した。",
     "share-quote-rhythm": "読書とノートづけを { $days } 日間続けた。",
-    "share-quote-steady":
-      "{ $count } 件の研究記録を刻んだ — 読書のたびに立ち返る価値のある軌跡が残る。",
+    "share-quote-steady": "{ $count } 件の研究記録を刻んだ — 読書のたびに立ち返る価値のある軌跡が残る。",
     "share-quote-empty": "静かな机。次の論文に備える。",
-    "share-text-summary":
-      "ZoTracer による Zotero の研究軌跡: { $activities } 件のアクティビティ、{ $articles } 本の論文、{ $days } 日間の活動。",
-    "share-text-milestones":
-      "解除したマイルストーン: { $unlocked }/{ $total }。",
-    "share-text-empty":
-      "ZoTracer で Zotero の読書と研究リズムを記録しています。",
+    "share-text-summary": "ZoTracer による Zotero の研究軌跡: { $activities } 件のアクティビティ、{ $articles } 本の論文、{ $days } 日間の活動。",
+    "share-text-milestones": "解除したマイルストーン: { $unlocked }/{ $total }。",
+    "share-text-empty": "ZoTracer で Zotero の読書と研究リズムを記録しています。",
     "share-badge-modal-title": "マイルストーンのバッジを共有",
-    "share-badge-modal-subtitle":
-      "この端末で生成した、共有できるマイルストーンのカードを作成します。",
+    "share-badge-modal-subtitle": "この端末で生成した、共有できるマイルストーンのカードを作成します。",
     "share-badge-kicker": "個人のマイルストーン",
     "share-badge-reached-on": "{ $date } に到達",
-    "share-badge-text":
-      "ZoTracer で{ $tier }「{ $title }」({ $metric } { $unit }) を解除しました！",
+    "share-badge-text": "ZoTracer で{ $tier }「{ $title }」({ $metric } { $unit }) を解除しました！",
     "share-badges-label": "注目のバッジ",
     "share-badges-auto": "上位 6 件を自動選択",
     "share-badges-count": "{ $count }/6 件選択",
     "share-badges-reset": "リセット",
-    "share-badges-hint":
-      "6 件まで選択できます。残りは最高ティアで自動的に埋まります。",
+    "share-badges-hint": "6 件まで選択できます。残りは最高ティアで自動的に埋まります。",
     "activity-group-details": "{ $count } 件の操作を表示",
     "activity-group-page-range": "{ $total } グループ中 { $from }–{ $to }",
     "settings-history-title": "ライブラリ履歴",
-    "settings-history-description":
-      "Zotero に保存された追加日から文書の追加を復元します。個人・グループライブラリのみ対象。読書・ノート・注釈は復元されません。",
+    "settings-history-description": "Zotero に保存された追加日から文書・注釈・ノートの作成記録を復元します。個人・グループライブラリのみ対象。読書セッションや編集履歴は復元されません。",
     "settings-history-check": "ライブラリ履歴を再確認",
-    "settings-history-running":
-      "ライブラリ履歴を復元中: { $processed } / { $total } 件を確認。",
-    "settings-history-complete":
-      "{ $imported } 件を復元 · { $skipped } 件をスキップ",
+    "settings-history-running": "ライブラリ履歴を復元中: { $processed } / { $total } 件を確認。",
+    "settings-history-complete": "{ $imported } 件を復元 · { $skipped } 件をスキップ",
     "settings-history-pending": "ライブラリ履歴はまだ確認されていません。",
-    "settings-history-failed":
-      "履歴の復元に失敗しました: { $error }。再確認すると安全に再開できます。",
+    "settings-history-failed": "履歴の復元に失敗しました: { $error }。再確認すると安全に再開できます。",
     "activity-origin-date-added": "Zotero の追加日から復元",
+    "activity-origin-date-added-shared": "Zotero の追加日から復元 · グループ共有 / あなたには帰属しません",
     "settings-chartero-title": "Chartero の読書履歴",
-    "settings-chartero-description":
-      "Chartero が保存した読書記録を読み込みます。グループライブラリの記録は共有されるため、あなたには帰属しません。",
+    "settings-chartero-description": "Chartero が保存した読書記録を読み込みます。グループライブラリの記録は共有されるため、あなたには帰属しません。",
     "settings-chartero-check": "Chartero の読書履歴を再確認",
-    "settings-chartero-running":
-      "Chartero の履歴を読み込み中: { $processed } / { $total } 件を確認。",
-    "settings-chartero-complete":
-      "{ $imported } 件の読書記録を読み込み · { $skipped } 件をスキップ",
-    "settings-chartero-pending":
-      "Chartero の読書履歴はまだ確認されていません。",
-    "settings-chartero-failed":
-      "Chartero の読み込みに失敗しました: { $error }。再確認すると安全に再開できます。",
+    "settings-chartero-running": "Chartero の履歴を読み込み中: { $processed } / { $total } 件を確認。",
+    "settings-chartero-complete": "{ $imported } 件の読書記録を読み込み · { $skipped } 件をスキップ",
+    "settings-chartero-pending": "Chartero の読書履歴はまだ確認されていません。",
+    "settings-chartero-failed": "Chartero の読み込みに失敗しました: { $error }。再確認すると安全に再開できます。",
     "action-import-reading": "Chartero の読書を読み込み",
     "activity-origin-chartero": "Chartero から読み込み",
-    "activity-origin-chartero-shared":
-      "Chartero から読み込み · グループ共有 / あなたには帰属しません",
+    "activity-origin-chartero-shared": "Chartero から読み込み · グループ共有 / あなたには帰属しません",
     "activity-reading-seconds": "{ $seconds } 秒",
     "activity-reading-pages": "{ $pages } ページ",
     "nav-rediscover": "再発見",
     "nav-insights": "インサイト",
     "nav-wander": "寄り道",
     "view-rediscover-title": "再発見",
-    "view-rediscover-subtitle":
-      "記録した研究素材を振り返り、研究の流れを育てる。",
+    "view-rediscover-subtitle": "記録した研究素材を振り返り、研究の流れを育てる。",
     "view-insights-title": "インサイト",
-    "view-insights-subtitle":
-      "選んだ研究素材の中につながりを見つけ、再訪できる根拠とともに。",
+    "view-insights-subtitle": "選んだ研究素材の中につながりを見つけ、再訪できる根拠とともに。",
     "view-wander-title": "寄り道",
     "view-wander-subtitle": "いつもの道から外れ、研究の手がかりに出会う。",
     "discovery-note": "ノート",
@@ -4616,16 +4060,12 @@
     "discovery-open-source": "Zotero で開く ↗",
     "discovery-context": "コンテキストを振り返る",
     "discovery-loading": "記録した思考を探しています…",
-    "discovery-load-failed":
-      "ローカルの根拠を読み込めませんでした。再試行してください。",
+    "discovery-load-failed": "ローカルの根拠を読み込めませんでした。再試行してください。",
     "discovery-retry": "再試行",
     "discovery-empty-title": "ここにはまだ記録された素材がありません",
-    "discovery-empty-description":
-      "個人ライブラリにノートまたはテキスト注釈を追加してから更新してください。クリックや RSS の取り込みは思考になりません。",
-    "discovery-data-source":
-      "{ $count } 件の異なる断片 · { $source } · ローカルアクティビティ履歴",
-    "discovery-data-capped":
-      "最近の最大 { $limit } 件から { $count } 件の断片 · { $source }",
+    "discovery-empty-description": "個人ライブラリにノートまたはテキスト注釈を追加してから更新してください。クリックや RSS の取り込みは思考になりません。",
+    "discovery-data-source": "{ $count } 件の異なる断片 · { $source } · ローカルアクティビティ履歴",
+    "discovery-data-capped": "最近の最大 { $limit } 件から { $count } 件の断片 · { $source }",
     "discovery-today": "今日の研究の流れ",
     "discovery-refresh": "記録を更新",
     "discovery-reason-older-note": "以前の思考",
@@ -4639,13 +4079,11 @@
     "discovery-next": "さらに一歩",
     "discovery-wander-next-hint": "さらに一歩 (→)",
     "discovery-wander-context-count": "コンテキストを振り返る · { $count }",
-    "discovery-wander-no-context":
-      "このアイテムの他の記録された断片はありません",
+    "discovery-wander-no-context": "このアイテムの他の記録された断片はありません",
     "discovery-wander-context-heading": "このアイテムの続き ({ $count })",
     "discovery-single-record": "このトピックで利用できる断片は 1 件だけです。",
     "discovery-model-title": "記録した思考から生成",
-    "discovery-model-description":
-      "期間と素材ソースを選び、送信前に記録をプレビューします。",
+    "discovery-model-description": "期間と素材ソースを選び、送信前に記録をプレビューします。",
     "discovery-endpoint": "エンドポイント",
     "discovery-model": "モデル",
     "discovery-api-key": "API キー (ローカルサービスでは省略可)",
@@ -4658,79 +4096,58 @@
     "discovery-generating-detail": "選択した { $count } 件の記録を解析中…",
     "discovery-generate": "この記録を送信して生成",
     "discovery-preview-summary": "送信準備ができた { $count } 件の断片",
-    "discovery-send-summary":
-      "{ $count } 件の断片を { $endpoint } に送信します",
-    "discovery-send-disclosure":
-      "プレビューした記録と、その出典および根拠の種類だけを送信します。添付ファイルや全文ファイルは送信されません。グループ共有の素材は該当のソースを選択した場合にのみ含まれます。プロバイダーがこのリクエストに対して課金する場合があります。",
-    "discovery-payload-truncated":
-      "選択した記録が { $limit } 件の断片または 64 KB の上限を超えたため、一部のテキストやメタデータが短縮されました。",
+    "discovery-send-summary": "{ $count } 件の断片を { $endpoint } に送信します",
+    "discovery-send-disclosure": "プレビューした記録と、その出典および根拠の種類だけを送信します。添付ファイルや全文ファイルは送信されません。グループ共有の素材は該当のソースを選択した場合にのみ含まれます。プロバイダーがこのリクエストに対して課金する場合があります。",
+    "discovery-payload-truncated": "選択した記録が { $limit } 件の断片または 64 KB の上限を超えたため、一部のテキストやメタデータが短縮されました。",
     "discovery-truncated-badge": "上限に合わせて短縮",
     "discovery-exact-payload": "送信される記録を正確に確認",
-    "discovery-preview-failed":
-      "エンドポイントとモデルを確認し、選択した期間に根拠が含まれているか確認してください。",
-    "discovery-generation-failed":
-      "生成に失敗しました。サービス、モデル、API キー、接続を確認してください。応答には有効な根拠参照が必要です。",
+    "discovery-preview-failed": "エンドポイントとモデルを確認し、選択した期間に根拠が含まれているか確認してください。",
+    "discovery-generation-failed": "生成に失敗しました。サービス、モデル、API キー、接続を確認してください。応答には有効な根拠参照が必要です。",
     "discovery-ai-label": "AI インサイト",
     "discovery-evidence-count": "根拠を表示 · { $count } 件の断片",
     "settings-tab-ai": "AI",
     "ai-settings-title": "AI プロバイダーとモデル",
-    "ai-settings-description":
-      "プリセット、または OpenAI 互換の Chat Completions サービスを選択します。モデルとエンドポイントは編集できます。モデルの取得で研究内容が送信されることはありません。",
+    "ai-settings-description": "プリセット、または OpenAI 互換の Chat Completions サービスを選択します。モデルとエンドポイントは編集できます。モデルの取得で研究内容が送信されることはありません。",
     "ai-provider": "プロバイダー",
     "ai-provider-local": "ローカル互換サービス",
     "ai-provider-custom": "カスタム互換サービス",
     "ai-endpoint": "Chat Completions エンドポイント",
     "ai-model": "モデル ID",
     "ai-api-key": "API キー",
-    "ai-key-window-only":
-      "キーはプロバイダーとエンドポイントごとにローカルのパスワードマネージャーに保存されます。",
-    "ai-qwen-region":
-      "プリセットは北京のエンドポイントを使用します。別のリージョンやワークスペース固有のドメインを使う場合は、Alibaba Cloud コンソールのエンドポイントに置き換えてください。リージョンによってキーが異なる場合があります。",
+    "ai-key-window-only": "キーはプロバイダーとエンドポイントごとにローカルのパスワードマネージャーに保存されます。",
+    "ai-qwen-region": "プリセットは北京のエンドポイントを使用します。別のリージョンやワークスペース固有のドメインを使う場合は、Alibaba Cloud コンソールのエンドポイントに置き換えてください。リージョンによってキーが異なる場合があります。",
     "ai-save": "設定を保存",
     "ai-saved": "プロファイルと API キーをローカルに保存しました。",
-    "ai-save-failed":
-      "保存できません。エンドポイント、モデル、ローカルのパスワードマネージャーへのアクセスを確認してください。",
+    "ai-save-failed": "保存できません。エンドポイント、モデル、ローカルのパスワードマネージャーへのアクセスを確認してください。",
     "ai-provider-docs": "プロバイダーのドキュメント ↗",
-    "ai-not-configured":
-      "まず AI 設定でモデルと API キーを設定してください。ローカル HTTP サービスではキーを省略できる場合があります。",
-    "ai-key-persistent":
-      "保存した API キーは、プロバイダーとエンドポイントごとにローカルのパスワードマネージャーに保持されます。切り替えると対応するキーが復元されます。キーを空にして保存すると削除されます。",
+    "ai-not-configured": "まず AI 設定でモデルと API キーを設定してください。ローカル HTTP サービスではキーを省略できる場合があります。",
+    "ai-key-persistent": "保存した API キーは、プロバイダーとエンドポイントごとにローカルのパスワードマネージャーに保持されます。切り替えると対応するキーが復元されます。キーを空にして保存すると削除されます。",
     "ai-key-placeholder": "API キーを入力してからモデルを選択",
-    "ai-key-load-failed":
-      "保存した API キーを読み取れませんでした。ローカルのパスワードマネージャーへのアクセスを確認してください。",
+    "ai-key-load-failed": "保存した API キーを読み取れませんでした。ローカルのパスワードマネージャーへのアクセスを確認してください。",
     "ai-model-manual": "カスタムモデルを入力…",
     "ai-models-fetch": "利用可能なモデルを取得",
     "ai-models-loading": "モデルを読み込み中…",
-    "ai-models-failed":
-      "モデルを取得できませんでした。キーとエンドポイントを確認してください。プリセットを選ぶか、手動でモデルを入力することもできます。",
-    "ai-models-help":
-      "キーを入力するとモデル選択が可能になります。取得はプロバイダーのモデル一覧 API に問い合わせるだけで、内容は生成しません。一覧取得に対応していない場合は候補モデルのみ利用できます。ローカル HTTP サービスではキーを省略できる場合があります。",
+    "ai-models-failed": "モデルを取得できませんでした。キーとエンドポイントを確認してください。プリセットを選ぶか、手動でモデルを入力することもできます。",
+    "ai-models-help": "キーを入力するとモデル選択が可能になります。取得はプロバイダーのモデル一覧 API に問い合わせるだけで、内容は生成しません。一覧取得に対応していない場合は候補モデルのみ利用できます。ローカル HTTP サービスではキーを省略できる場合があります。",
     "ai-saving": "保存中…",
     "ai-usage-title": "モデルの使用状況",
-    "ai-usage-description":
-      "ローカルの累計リクエスト数と、プロバイダーが報告したトークン数です。失敗したリクエストも試行として数えます。トークン情報がない場合は不明のままです。これは使用記録であり、プロバイダーの請求明細ではありません。",
+    "ai-usage-description": "ローカルの累計リクエスト数と、プロバイダーが報告したトークン数です。失敗したリクエストも試行として数えます。トークン情報がない場合は不明のままです。これは使用記録であり、プロバイダーの請求明細ではありません。",
     "ai-usage-calls": "呼び出し回数",
     "ai-usage-failed": "失敗したリクエスト",
     "ai-usage-total": "合計トークン",
     "ai-usage-input": "入力トークン",
     "ai-usage-output": "出力トークン",
     "ai-usage-unknown": "不明",
-    "ai-usage-failed-load":
-      "保存した使用記録を読み込めませんでした。再読み込みしてください。",
+    "ai-usage-failed-load": "保存した使用記録を読み込めませんでした。再読み込みしてください。",
     "ai-usage-refresh": "使用状況を更新",
-    "ai-model-list-calls":
-      "モデル一覧の取得: { $count } (別に集計、トークン推定なし)",
+    "ai-model-list-calls": "モデル一覧の取得: { $count } (別に集計、トークン推定なし)",
     "discovery-model-configured": "設定済み · { $model }",
     "discovery-all-history": "記録されたすべての履歴",
-    "discovery-period-count":
-      "この期間に { $total } 件の断片のうち { $count } 件 · 最新記録: { $date }",
+    "discovery-period-count": "この期間に { $total } 件の断片のうち { $count } 件 · 最新記録: { $date }",
     "discovery-date-unknown": "日付不明",
-    "discovery-no-period-evidence":
-      "この期間には選択したソースの記録された素材がありません。より長い期間か全期間を選んでください。",
-    "discovery-preview-config-failed":
-      "保存したモデル設定が無効です。AI 設定のエンドポイントとモデルを確認してください。",
-    "discovery-preview-data-failed":
-      "選択した断片を準備できませんでした。記録を更新して再試行してください。モデルへのリクエストは送信されていません。",
+    "discovery-no-period-evidence": "この期間には選択したソースの記録された素材がありません。より長い期間か全期間を選んでください。",
+    "discovery-preview-config-failed": "保存したモデル設定が無効です。AI 設定のエンドポイントとモデルを確認してください。",
+    "discovery-preview-data-failed": "選択した断片を準備できませんでした。記録を更新して再試行してください。モデルへのリクエストは送信されていません。",
     "nav-caption-subscriptions": "サブスクリプション",
     "eyebrow-subscriptions": "サブスクリプション",
     "discovery-material-source": "素材のソース",
@@ -4742,22 +4159,15 @@
     "discovery-all-groups": "すべてのグループライブラリ",
     "discovery-all-feeds": "すべてのサブスクリプション",
     "discovery-find-source": "ソースを探す",
-    "discovery-shared-material":
-      "グループライブラリのノートと注釈は共有素材です。個人の読書や所見を示すものではありません。",
-    "discovery-title-only-material":
-      "サブスクリプション履歴に記録されたタイトルに基づきます。抄録や本文は推測しません。インサイトは候補のトピックを示しますが、論文の結論を示すものではありません。",
+    "discovery-shared-material": "グループライブラリのノートと注釈は共有素材です。個人の読書や所見を示すものではありません。",
+    "discovery-title-only-material": "サブスクリプション履歴に記録されたタイトルに基づきます。抄録や本文は推測しません。インサイトは候補のトピックを示しますが、論文の結論を示すものではありません。",
     "discovery-subscription-title": "記録されたサブスクリプションのタイトル",
     "discovery-open-publication": "公開元を開く ↗",
-    "discovery-empty-personal":
-      "個人ライブラリにはまだ記録されたノートやテキスト注釈がありません。",
-    "discovery-empty-collaborative":
-      "選択したグループライブラリには記録されたノートやテキスト注釈がありません。",
-    "discovery-empty-subscriptions":
-      "これらのフィードには記録された文献タイトルがありません。別のソースをお試しください。",
-    "discovery-rss-count":
-      "記録されたタイトル { $count } 件 · サブスクリプション履歴 · タイトルのみの根拠",
-    "discovery-rss-count-capped":
-      "タイトル { $count } 件 · 最近のサブスクリプション記録を最大 { $limit } 件表示 · タイトルのみの根拠",
+    "discovery-empty-personal": "個人ライブラリにはまだ記録されたノートやテキスト注釈がありません。",
+    "discovery-empty-collaborative": "選択したグループライブラリには記録されたノートやテキスト注釈がありません。",
+    "discovery-empty-subscriptions": "これらのフィードには記録された文献タイトルがありません。別のソースをお試しください。",
+    "discovery-rss-count": "記録されたタイトル { $count } 件 · サブスクリプション履歴 · タイトルのみの根拠",
+    "discovery-rss-count-capped": "タイトル { $count } 件 · 最近のサブスクリプション記録を最大 { $limit } 件表示 · タイトルのみの根拠",
     "discovery-wander-subscriptions": "記録された文献タイトルを寄り道する",
     "discovery-reason-older-article": "以前記録した論文",
     "discovery-reason-recorded-article": "サブスクリプションの线索",
@@ -4783,30 +4193,25 @@
     "insights-history-empty": "生成したインサイトここに表示されます。",
     "insights-records": "{ $count } 件の記録",
     "insights-history-more": "さらに読み込む",
-    "insights-reader-empty":
-      "インサイトを生成して、研究の中のつながりを見つけましょう。",
+    "insights-reader-empty": "インサイトを生成して、研究の中のつながりを見つけましょう。",
     "insights-new-action": "新しいインサイト",
     "insights-compose-title": "インサイトを生成",
     "insights-compose-close": "閉じる",
     "insights-unsaved": "この生成結果はまだ保存されていません。",
     "insights-retry-save": "保存を再試行",
-    "insights-save-failed":
-      "生成結果を保存できませんでした。再生成せずに保存を再試行してください。",
+    "insights-save-failed": "生成結果を保存できませんでした。再生成せずに保存を再試行してください。",
     "insights-delete": "削除",
     "insights-delete-confirm": "削除を確認",
     "insights-delete-cancel": "キャンセル",
-    "insights-delete-failed":
-      "このインサイト記録を削除できませんでした。もう一度お試しください。",
+    "insights-delete-failed": "このインサイト記録を削除できませんでした。もう一度お試しください。",
     "insights-generating-banner": "インサイトを生成中…",
     "insights-view-progress": "進捗を表示",
     "insights-limit-label": "上限",
     "insights-limit-option": "{ $count } 件",
-    "insights-selected-count":
-      "{ $total } 件中 { $selected } 件選択 · { $kb } KB",
+    "insights-selected-count": "{ $total } 件中 { $selected } 件選択 · { $kb } KB",
     "insights-select-all": "上位 { $count } 件を選択",
     "insights-clear-selection": "クリア",
-    "insights-none-selected":
-      "インサイトを生成するには、下の記録を 1 件以上選択してください。",
+    "insights-none-selected": "インサイトを生成するには、下の記録を 1 件以上選択してください。",
     "insights-show-more-candidates": "もっと見る (残り { $remaining })",
     "insights-item-select-aria": "記録 { $index } を含める",
     "insights-omitted-by-size": "64 KB の上限を超過",
@@ -4818,22 +4223,19 @@
     "settings-technical-title": "技術情報",
     "settings-data-merge-note": "読み込んだ記録は統合されます",
     "settings-recovery-scope": "復元の範囲",
-    "settings-recovery-description":
-      "ライブラリ履歴は Zotero の日付から文書の追加を復元します。Chartero は日付付きの読書記録を読み込みます。再確認時はすでに取り込んだ記録をスキップします。",
+    "settings-recovery-description": "ライブラリ履歴は Zotero の日付から文書の追加を復元します。Chartero は日付付きの読書記録を読み込みます。再確認時はすでに取り込んだ記録をスキップします。",
     "ai-connection-options": "接続オプション",
     "ai-key-visibility": "API キーの表示と非表示",
     "ai-usage-details": "使用状況の詳細",
     "settings-current-version": "現在のバージョン",
     "settings-update-downloading": "ダウンロード中… { $progress }",
-    "settings-update-installing":
-      "インストール中… ダッシュボードが再度開きます。",
+    "settings-update-installing": "インストール中… ダッシュボードが再度開きます。",
     "settings-update-install-failed": "更新に失敗しました。{ $error }",
     "settings-update-retry": "更新を再試行",
     "settings-update-manual": "手動ダウンロード",
     "settings-update-complete": "ZoTracer { $version } に更新しました。",
     "feedback-title": "フィードバック",
-    "feedback-privacy":
-      "問題や提案を記入し、下書きを編集して GitHub で送信してください。",
+    "feedback-privacy": "問題や提案を記入し、下書きを編集して GitHub で送信してください。",
     "feedback-kind-bug": "不具合",
     "feedback-kind-feature": "機能リクエスト",
     "feedback-kind-migration": "移行の問題",
@@ -4843,11 +4245,9 @@
     "feedback-loading": "診断情報を準備中…",
     "feedback-discussions": "コミュニティの議論",
     "feedback-open-issue": "GitHub の下書きを開く",
-    "feedback-review":
-      "自動送信はしません。GitHub で下書きを確認して送信してください。",
+    "feedback-review": "自動送信はしません。GitHub で下書きを確認して送信してください。",
     "feedback-title-required": "短いタイトルを入力してください。",
-    "feedback-too-long":
-      "GitHub リンクに含めるには下書きが長すぎます。短くして再試行してください。",
+    "feedback-too-long": "GitHub リンクに含めるには下書きが長すぎます。短くして再試行してください。",
   };
   const KO = {
     "window-title": "ZoTracer · 리서치 대시보드",
@@ -4866,11 +4266,9 @@
     "nav-open-zotero": "Zotero 열기",
     "nav-settings": "설정",
     "sidebar-star": "스타",
-    "sidebar-github-unavailable":
-      "GitHub에서 ZoTracer 열기. 별 개수를 확인할 수 없습니다.",
+    "sidebar-github-unavailable": "GitHub에서 ZoTracer 열기. 별 개수를 확인할 수 없습니다.",
     "sidebar-github-stars": "GitHub에서 ZoTracer 열기. 스타 { $count }개.",
-    "sidebar-github-stars-cached":
-      "GitHub에서 ZoTracer 열기. 스타 { $count }개(캐시됨).",
+    "sidebar-github-stars-cached": "GitHub에서 ZoTracer 열기. 스타 { $count }개(캐시됨).",
     "eyebrow-workspace": "나의 연구 작업 공간",
     "eyebrow-discovery": "발견",
     "eyebrow-settings": "설정",
@@ -4883,8 +4281,7 @@
     "view-milestones-title": "마일스톤",
     "view-milestones-subtitle": "작은 시작. 계속 자라는 습관.",
     "view-subscriptions-title": "구독",
-    "view-subscriptions-subtitle":
-      "새로운 소식을 따라가며 현재의 질문 너머를 탐색하세요.",
+    "view-subscriptions-subtitle": "새로운 소식을 따라가며 현재의 질문 너머를 탐색하세요.",
     "view-settings-title": "설정",
     "view-settings-subtitle": "ZoTracer를 여러분의 연구 습관에 맞추세요.",
     "status-ready": "준비되었습니다",
@@ -4990,8 +4387,7 @@
     "trend-caption-month": "월별 활동 · 클릭해 자세히 보기",
     "trend-empty": "이 기간에는 활동이 없습니다",
     "trend-dialog-title": "활동 추이",
-    "trend-dialog-note":
-      "막대를 클릭하면 해당 활동을 볼 수 있습니다. 활동이 없는 기간도 포함됩니다.",
+    "trend-dialog-note": "막대를 클릭하면 해당 활동을 볼 수 있습니다. 활동이 없는 기간도 포함됩니다.",
     "trend-unit-hour": "시간",
     "trend-unit-day": "일",
     "trend-unit-week": "주",
@@ -5026,10 +4422,8 @@
     "breakdown-caption-daily": "날짜를 선택해 그날의 활동을 다시 보세요.",
     "breakdown-caption-collections": "컬렉션 합계는 서로 겹칠 수 있습니다.",
     "collections-all": "모든 컬렉션",
-    "collections-empty":
-      "이 기간에는 컬렉션 활동이 없습니다. 다른 범위나 필터를 선택하세요.",
-    "collections-row-aria":
-      "{ $path }: { $activities }, { $articles }. 활동 보기",
+    "collections-empty": "이 기간에는 컬렉션 활동이 없습니다. 다른 범위나 필터를 선택하세요.",
+    "collections-row-aria": "{ $path }: { $activities }, { $articles }. 활동 보기",
     "collections-drill-aria": "{ $path }의 하위 컬렉션 살펴보기",
     "collections-drill-title": "하위 컬렉션 살펴보기",
     "collections-breadcrumbs-label": "컬렉션 계층",
@@ -5071,6 +4465,9 @@
     "action-highlight-annotation": "문단을 형광펜으로 표시함",
     "action-underline-annotation": "문단에 밑줄을 그음",
     "action-image-annotation": "이미지 주석을 만듦",
+    "action-note-annotation": "메모 주석을 추가함",
+    "action-text-annotation": "텍스트 주석을 추가함",
+    "action-ink-annotation": "잉크 주석을 추가함",
     "action-modify-annotation": "주석을 수정함",
     "action-delete-annotation": "주석을 삭제함",
     "action-add-note": "노트를 추가함",
@@ -5104,8 +4501,7 @@
     "csv-picker-title": "연구 활동 내보내기",
     "csv-exported": "활동 { $count }건을 내보냈습니다.",
     "csv-failed": "활동을 내보내지 못했습니다. { $error }",
-    "csv-picker-unavailable":
-      "파일 선택 대화상자를 사용할 수 없습니다. Zotero가 시작한 뒤 대시보드를 다시 여세요.",
+    "csv-picker-unavailable": "파일 선택 대화상자를 사용할 수 없습니다. Zotero가 시작한 뒤 대시보드를 다시 여세요.",
     "error-invalid-range": "올바른 시작일과 종료일을 선택하세요.",
     "rankings-by-label": "순위 기준",
     "rankings-articles": "문헌",
@@ -5123,10 +4519,8 @@
     "ranking-title-authors": "저자",
     "ranking-title-journals": "저널",
     "ranking-caption-articles": "이 기간에 기록된 상호작용이 가장 많은 문헌.",
-    "ranking-caption-authors":
-      "저자별 문헌과 연결된 활동. 공동저자는 같은 활동 근거를 공유할 수 있습니다.",
-    "ranking-caption-journals":
-      "저널별로 게재된 문헌과 연결된 활동. 추적된 문헌만 기준으로 합니다.",
+    "ranking-caption-authors": "저자별 문헌과 연결된 활동. 공동저자는 같은 활동 근거를 공유할 수 있습니다.",
+    "ranking-caption-journals": "저널별로 게재된 문헌과 연결된 활동. 추적된 문헌만 기준으로 합니다.",
     "ranking-last-activity": "최근 활동 { $date }",
     "ranking-tracked-one": "추적된 문헌 { $count }편",
     "ranking-tracked-other": "추적된 문헌 { $count }편",
@@ -5144,42 +4538,34 @@
     "milestone-tier-diamond": "다이아몬드",
     "milestone-tier-locked": "잠금",
     "milestone-rhythm-title": "연구 리듬",
-    "milestone-rhythm-description":
-      "읽기, 주석 또는 노트 활동이 있었던 날짜 수.",
+    "milestone-rhythm-description": "읽기, 주석 또는 노트 활동이 있었던 날짜 수.",
     "milestone-rhythm-unit": "일",
     "milestone-papers-title": "논문 흔적",
-    "milestone-papers-description":
-      "읽기, 주석 또는 노트 활동이 있었던 서로 다른 문헌 수.",
+    "milestone-papers-description": "읽기, 주석 또는 노트 활동이 있었던 서로 다른 문헌 수.",
     "milestone-papers-unit": "편",
     "milestone-return-title": "아이디어로 되돌아가기",
     "milestone-return-description": "서로 다른 최소 3일에 다시 읽은 문헌 수.",
     "milestone-return-unit": "개 문헌",
     "milestone-reading-title": "정독",
-    "milestone-reading-description":
-      "주석을 만들거나 수정한 서로 다른 문헌 수.",
+    "milestone-reading-description": "주석을 만들거나 수정한 서로 다른 문헌 수.",
     "milestone-reading-unit": "개 주석 문헌",
     "milestone-ink-title": "펜으로 생각하기",
     "milestone-ink-description": "노트를 만들거나 수정한 서로 다른 날짜 수.",
     "milestone-ink-unit": "일",
     "milestone-practice-title": "꾸준한 연습",
-    "milestone-practice-description":
-      "활동일이 3일 이상 있는 달력 주 수. 주가 연속일 필요는 없습니다.",
+    "milestone-practice-description": "활동일이 3일 이상 있는 달력 주 수. 주가 연속일 필요는 없습니다.",
     "milestone-practice-unit": "주",
     "milestone-publications-title": "출판으로",
     "milestone-publications-description": "Zotero의 내 출판물에 등록된 저작물.",
     "milestone-publications-unit": "개 출판물",
     "milestone-formats-title": "다양한 형태",
-    "milestone-formats-description":
-      "Zotero의 내 출판물에 등록된 서로 다른 저작 유형 수.",
+    "milestone-formats-description": "Zotero의 내 출판물에 등록된 서로 다른 저작 유형 수.",
     "milestone-formats-unit": "개 형식",
     "milestone-coauthors-title": "공동저자",
-    "milestone-coauthors-description":
-      "Zotero의 내 출판물에 등장하는 서로 다른 공동 연구자 수.",
+    "milestone-coauthors-description": "Zotero의 내 출판물에 등장하는 서로 다른 공동 연구자 수.",
     "milestone-coauthors-unit": "명",
-    "milestone-publications-note":
-      "현재 Zotero의 내 출판물에 있는 아이템으로 계산하며, 추가와 삭제는 새로고침 시 반영됩니다.",
-    "milestone-rotate":
-      "배지를 회전하세요. 왼쪽과 오른쪽 화살표 키를 사용합니다.",
+    "milestone-publications-note": "현재 Zotero의 내 출판물에 있는 아이템으로 계산하며, 추가와 삭제는 새로고침 시 반영됩니다.",
+    "milestone-rotate": "배지를 회전하세요. 왼쪽과 오른쪽 화살표 키를 사용합니다.",
     "milestone-recorded": "기록된 마일스톤: { $date }",
     "milestone-recorded-label": "기록됨",
     "milestone-tier-history": "등급 기록",
@@ -5189,12 +4575,10 @@
     "milestone-highest-tier": "도달한 최고 등급",
     "milestone-more-to": "{ $tier }까지 { $count }개 더",
     "milestone-not-reached": "미달성",
-    "milestone-detail-note":
-      "이 기기에 기록된 활동만으로 계산합니다. 이전 기록은 남아 있지 않을 수 있습니다. 아이템을 삭제해도 기록된 활동은 지워지지 않습니다.",
+    "milestone-detail-note": "이 기기에 기록된 활동만으로 계산합니다. 이전 기록은 남아 있지 않을 수 있습니다. 아이템을 삭제해도 기록된 활동은 지워지지 않습니다.",
     "milestone-share-badge": "이 배지 공유하기",
     "milestone-share-locked": "잠금을 해제하면 공유할 수 있습니다",
-    "milestone-card-aria":
-      "{ $title }. { $tier }. { $metric } { $unit }. { $next }. 자세히 보기",
+    "milestone-card-aria": "{ $title }. { $tier }. { $metric } { $unit }. { $next }. 자세히 보기",
     "theme-title": "테마: { $theme }",
     "theme-aria": "테마: { $theme }. 테마 선택",
     "theme-menu-label": "테마",
@@ -5221,8 +4605,7 @@
     "subs-count-one": "문헌 { $count }편",
     "subs-count-other": "문헌 { $count }편",
     "subs-empty-filtered": "필터와 일치하는 문헌이 없습니다.",
-    "subs-empty-none":
-      "아직 기록된 구독 문헌이 없습니다. ZoTracer가 실행 중 새로 받은 RSS 항목이 여기에 표시됩니다.",
+    "subs-empty-none": "아직 기록된 구독 문헌이 없습니다. ZoTracer가 실행 중 새로 받은 RSS 항목이 여기에 표시됩니다.",
     "subs-th-title": "제목",
     "subs-th-published": "발행일",
     "subs-th-sources": "소스",
@@ -5239,8 +4622,7 @@
     "settings-appearance-title": "모양",
     "settings-appearance-description": "대시보드의 모양을 선택하세요.",
     "settings-language-title": "언어",
-    "settings-language-description":
-      "ZoTracer 인터페이스 언어입니다. 변경 사항은 대시보드를 다시 불러와야 적용됩니다.",
+    "settings-language-description": "ZoTracer 인터페이스 언어입니다. 변경 사항은 대시보드를 다시 불러와야 적용됩니다.",
     "settings-language-auto": "Zotero 따르기",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -5251,12 +4633,10 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "대시보드 다시 불러오기",
-    "settings-language-pending":
-      "언어를 저장했습니다. 대시보드를 다시 불러오면 적용됩니다.",
+    "settings-language-pending": "언어를 저장했습니다. 대시보드를 다시 불러오면 적용됩니다.",
     "settings-update-title": "업데이트",
     "settings-update-auto": "자동으로 업데이트 확인",
-    "settings-update-auto-description":
-      "대시보드를 열 때 GitHub에서 새 릴리스를 확인합니다.",
+    "settings-update-auto-description": "대시보드를 열 때 GitHub에서 새 릴리스를 확인합니다.",
     "settings-update-check": "업데이트 확인",
     "settings-update-checking": "확인 중…",
     "settings-update-current": "최신 버전입니다: ZoTracer { $version }",
@@ -5265,17 +4645,14 @@
     "settings-update-failed": "업데이트 확인에 실패했습니다. { $error }",
     "settings-update-last": "마지막 확인 { $time }",
     "settings-data-title": "로컬 데이터",
-    "settings-data-description":
-      "모든 데이터는 이 기기에 남습니다. 사본을 내보내거나 다른 컴퓨터의 데이터를 병합하세요.",
+    "settings-data-description": "모든 데이터는 이 기기에 남습니다. 사본을 내보내거나 다른 컴퓨터의 데이터를 병합하세요.",
     "settings-data-export": "내보내기",
     "settings-data-import": "가져오기",
     "settings-data-exporting": "내보내는 중…",
     "settings-data-importing": "가져오는 중…",
     "settings-data-exported": "내보내기 완료: { $size } / { $path }",
-    "settings-data-imported":
-      "활동 { $activities }건과 아이템 { $items }건을 병합했습니다. 중복 { $skipped }건은 건너뛰었습니다.",
-    "settings-data-nothing":
-      "새로 가져올 항목이 없습니다. 중복 { $skipped }건은 건너뛰었습니다.",
+    "settings-data-imported": "활동 { $activities }건과 아이템 { $items }건을 병합했습니다. 중복 { $skipped }건은 건너뛰었습니다.",
+    "settings-data-nothing": "새로 가져올 항목이 없습니다. 중복 { $skipped }건은 건너뛰었습니다.",
     "settings-data-failed": "데이터 작업에 실패했습니다. { $error }",
     "settings-data-cancelled": "취소되었습니다.",
     "settings-debug-title": "디버그 로그",
@@ -5318,8 +4695,7 @@
     "share-save-picker-title": "연구 카드 저장",
     "share-feedback-saved": "PNG 카드를 저장했습니다.",
     "share-feedback-image-copied": "카드 이미지를 클립보드에 복사했습니다.",
-    "share-feedback-image-unsupported":
-      "여기서는 이미지 클립보드를 사용할 수 없습니다. 대신 PNG 저장을 사용하세요.",
+    "share-feedback-image-unsupported": "여기서는 이미지 클립보드를 사용할 수 없습니다. 대신 PNG 저장을 사용하세요.",
     "share-feedback-text-copied": "공유 캡션을 클립보드에 복사했습니다.",
     "share-feedback-error": "공유 작업을 완료하지 못했습니다. { $error }",
     "share-card-kicker": "연구 연대기",
@@ -5335,92 +4711,67 @@
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "되돌아볼 때마다 앞으로 나아갑니다.",
     "share-footer-local": "로컬에서 기록 · 기기에 저장",
-    "share-quote-revisited":
-      "여러 날에 걸쳐 { $count }편의 논문을 다시 읽었습니다 — 두 번째 읽음에서 아이디어가 깊어집니다.",
-    "share-quote-annotations":
-      "그동안 { $articles }편의 논문에 주석 { $annotations }개를 남겼습니다.",
-    "share-quote-rhythm":
-      "꾸준한 읽기와 노트 작성으로 { $days }일을 채웠습니다.",
-    "share-quote-steady":
-      "연구 흔적 { $count }건을 기록했습니다 — 모든 읽기 세션에는 다시 찾아볼 가치가 있는 길이 남습니다.",
+    "share-quote-revisited": "여러 날에 걸쳐 { $count }편의 논문을 다시 읽었습니다 — 두 번째 읽음에서 아이디어가 깊어집니다.",
+    "share-quote-annotations": "그동안 { $articles }편의 논문에 주석 { $annotations }개를 남겼습니다.",
+    "share-quote-rhythm": "꾸준한 읽기와 노트 작성으로 { $days }일을 채웠습니다.",
+    "share-quote-steady": "연구 흔적 { $count }건을 기록했습니다 — 모든 읽기 세션에는 다시 찾아볼 가치가 있는 길이 남습니다.",
     "share-quote-empty": "잠잠한 책상, 다음 논문을 기다리며.",
-    "share-text-summary":
-      "ZoTracer로 만든 Zotero 연구 흔적: { $days }일 동안 { $articles }편의 논문에서 { $activities }건의 활동.",
+    "share-text-summary": "ZoTracer로 만든 Zotero 연구 흔적: { $days }일 동안 { $articles }편의 논문에서 { $activities }건의 활동.",
     "share-text-milestones": "해금한 마일스톤: { $unlocked }/{ $total }.",
-    "share-text-empty":
-      "ZoTracer로 Zotero 읽기 기록과 연구 리듬을 기록하고 있습니다.",
+    "share-text-empty": "ZoTracer로 Zotero 읽기 기록과 연구 리듬을 기록하고 있습니다.",
     "share-badge-modal-title": "마일스톤 배지 공유",
-    "share-badge-modal-subtitle":
-      "이 기기에서 로컬로 생성한 공유 가능한 마일스톤 카드를 만드세요.",
+    "share-badge-modal-subtitle": "이 기기에서 로컬로 생성한 공유 가능한 마일스톤 카드를 만드세요.",
     "share-badge-kicker": "개인 마일스톤",
     "share-badge-reached-on": "{ $date } 달성",
-    "share-badge-text":
-      'ZoTracer에서 { $tier } "{ $title }" ({ $metric } { $unit }) 해금!',
+    "share-badge-text": "ZoTracer에서 { $tier } \"{ $title }\" ({ $metric } { $unit }) 해금!",
     "share-badges-label": "추천 배지",
     "share-badges-auto": "상위 6개 자동 선택",
     "share-badges-count": "{ $count }/6개 선택됨",
     "share-badges-reset": "초기화",
-    "share-badges-hint":
-      "최대 6개까지 선택하세요. 남은 자리는 가장 높은 등급으로 채워집니다.",
+    "share-badges-hint": "최대 6개까지 선택하세요. 남은 자리는 가장 높은 등급으로 채워집니다.",
     "activity-group-details": "작업 { $count }건 보기",
     "activity-group-page-range": "{ $from }–{ $to } / 전체 { $total } 그룹",
     "settings-history-title": "라이브러리 기록",
-    "settings-history-description":
-      "Zotero에 저장된 추가 날짜로 문서 추가 이력을 복구합니다. 개인 및 그룹 라이브러리만 지원하며, 읽기, 노트, 주석은 복구되지 않습니다.",
+    "settings-history-description": "Zotero에 저장된 추가 날짜로 문서, 주석 및 노트 생성 기록을 복구합니다. 개인 및 그룹 라이브러리만 지원하며, 읽기 세션과 수정 이력은 복구되지 않습니다.",
     "settings-history-check": "라이브러리 기록 다시 확인",
-    "settings-history-running":
-      "라이브러리 기록 복구 중: 아이템 { $processed } / { $total }개 확인.",
-    "settings-history-complete":
-      "추가 { $imported }건 복구됨 · { $skipped }건 건너뜀",
+    "settings-history-running": "라이브러리 기록 복구 중: 아이템 { $processed } / { $total }개 확인.",
+    "settings-history-complete": "기록 { $imported }건 복구됨 · { $skipped }건 건너뜀",
     "settings-history-pending": "라이브러리 기록을 아직 확인하지 않았습니다.",
-    "settings-history-failed":
-      "기록 복구 실패: { $error }. 다시 확인하면 안전하게 이어서 진행할 수 있습니다.",
+    "settings-history-failed": "기록 복구 실패: { $error }. 다시 확인하면 안전하게 이어서 진행할 수 있습니다.",
     "activity-origin-date-added": "Zotero의 추가 날짜에서 복구됨",
+    "activity-origin-date-added-shared": "Zotero의 추가 날짜에서 복구됨 · 그룹 공유 / 개인 귀속 아님",
     "settings-chartero-title": "Chartero 읽기 기록",
-    "settings-chartero-description":
-      "Chartero에 저장된 읽기 기록을 가져옵니다. 그룹 라이브러리 기록은 공유되며 개인에게 귀속되지 않습니다.",
+    "settings-chartero-description": "Chartero에 저장된 읽기 기록을 가져옵니다. 그룹 라이브러리 기록은 공유되며 개인에게 귀속되지 않습니다.",
     "settings-chartero-check": "Chartero 읽기 기록 다시 확인",
-    "settings-chartero-running":
-      "Chartero 기록 가져오는 중: { $processed } / { $total }개 확인.",
-    "settings-chartero-complete":
-      "읽기 기록 { $imported }건 가져옴 · { $skipped }건 건너뜀",
-    "settings-chartero-pending":
-      "Chartero 읽기 기록을 아직 확인하지 않았습니다.",
-    "settings-chartero-failed":
-      "Chartero 가져오기 실패: { $error }. 다시 확인하면 안전하게 이어서 진행할 수 있습니다.",
+    "settings-chartero-running": "Chartero 기록 가져오는 중: { $processed } / { $total }개 확인.",
+    "settings-chartero-complete": "읽기 기록 { $imported }건 가져옴 · { $skipped }건 건너뜀",
+    "settings-chartero-pending": "Chartero 읽기 기록을 아직 확인하지 않았습니다.",
+    "settings-chartero-failed": "Chartero 가져오기 실패: { $error }. 다시 확인하면 안전하게 이어서 진행할 수 있습니다.",
     "action-import-reading": "Chartero 읽기 기록 가져옴",
     "activity-origin-chartero": "Chartero에서 가져옴",
-    "activity-origin-chartero-shared":
-      "Chartero에서 가져옴 · 그룹 공유 / 개인 귀속 아님",
+    "activity-origin-chartero-shared": "Chartero에서 가져옴 · 그룹 공유 / 개인 귀속 아님",
     "activity-reading-seconds": "{ $seconds }초",
     "activity-reading-pages": "{ $pages }쪽",
     "nav-rediscover": "재발견",
     "nav-insights": "인사이트",
     "nav-wander": "산책",
     "view-rediscover-title": "재발견",
-    "view-rediscover-subtitle":
-      "기록된 연구 자료를 다시 만나고 연구 실을 자라게 하세요.",
+    "view-rediscover-subtitle": "기록된 연구 자료를 다시 만나고 연구 실을 자라게 하세요.",
     "view-insights-title": "인사이트",
-    "view-insights-subtitle":
-      "선택한 연구 자료에서 연결을 찾고, 다시 확인할 수 있는 근거를 함께 살펴보세요.",
+    "view-insights-subtitle": "선택한 연구 자료에서 연결을 찾고, 다시 확인할 수 있는 근거를 함께 살펴보세요.",
     "view-wander-title": "산책",
-    "view-wander-subtitle":
-      "익숙한 길에서 벗어나 새로운 연구 단서를 만나보세요.",
+    "view-wander-subtitle": "익숙한 길에서 벗어나 새로운 연구 단서를 만나보세요.",
     "discovery-note": "노트",
     "discovery-annotation": "주석",
     "discovery-open-source": "Zotero에서 열기 ↗",
     "discovery-context": "맥락 다시 보기",
     "discovery-loading": "기록된 생각을 찾는 중…",
-    "discovery-load-failed":
-      "로컬 근거를 불러오지 못했습니다. 다시 시도하세요.",
+    "discovery-load-failed": "로컬 근거를 불러오지 못했습니다. 다시 시도하세요.",
     "discovery-retry": "다시 시도",
     "discovery-empty-title": "아직 기록된 자료가 없습니다",
-    "discovery-empty-description":
-      "개인 라이브러리에 노트나 텍스트 주석을 추가한 뒤 새로고침하세요. 읽기 클릭과 RSS 가져오기는 생각으로 바뀌지 않습니다.",
-    "discovery-data-source":
-      "서로 다른 조각 { $count }개 · { $source } · 로컬 활동 기록",
-    "discovery-data-capped":
-      "최근 이벤트 최대 { $limit }개에서 { $count }개 조각 · { $source }",
+    "discovery-empty-description": "개인 라이브러리에 노트나 텍스트 주석을 추가한 뒤 새로고침하세요. 읽기 클릭과 RSS 가져오기는 생각으로 바뀌지 않습니다.",
+    "discovery-data-source": "서로 다른 조각 { $count }개 · { $source } · 로컬 활동 기록",
+    "discovery-data-capped": "최근 이벤트 최대 { $limit }개에서 { $count }개 조각 · { $source }",
     "discovery-today": "오늘의 연구 실",
     "discovery-refresh": "기록 새로고침",
     "discovery-reason-older-note": "예전의 생각",
@@ -5438,8 +4789,7 @@
     "discovery-wander-context-heading": "이 아이템의 다른 기록 ({ $count })",
     "discovery-single-record": "이 주제에서는 조각 하나만 볼 수 있습니다.",
     "discovery-model-title": "기록된 생각으로 생성",
-    "discovery-model-description":
-      "기간과 자료 소스를 선택한 뒤, 보내기 전에 기록을 미리보세요.",
+    "discovery-model-description": "기간과 자료 소스를 선택한 뒤, 보내기 전에 기록을 미리보세요.",
     "discovery-endpoint": "엔드포인트",
     "discovery-model": "모델",
     "discovery-api-key": "API 키(로컬 서비스는 선택 사항)",
@@ -5453,77 +4803,57 @@
     "discovery-generate": "이 기록을 보내고 생성",
     "discovery-preview-summary": "전송 준비된 조각 { $count }개",
     "discovery-send-summary": "{ $count }개 조각, 전송 대상: { $endpoint }",
-    "discovery-send-disclosure":
-      "미리보기로 확인한 기록과 그 출처, 근거 유형만 전송합니다. 첨부파일과 전문 파일은 전송되지 않습니다. 그룹 자료는 해당 소스를 선택한 경우에만 포함됩니다. 제공자에 따라 이 요청에 요금이 발생할 수 있습니다.",
-    "discovery-payload-truncated":
-      "선택한 기록이 조각 { $limit }개 또는 64 KB 한도를 초과해 일부 텍스트나 메타데이터가 짧아졌습니다.",
+    "discovery-send-disclosure": "미리보기로 확인한 기록과 그 출처, 근거 유형만 전송합니다. 첨부파일과 전문 파일은 전송되지 않습니다. 그룹 자료는 해당 소스를 선택한 경우에만 포함됩니다. 제공자에 따라 이 요청에 요금이 발생할 수 있습니다.",
+    "discovery-payload-truncated": "선택한 기록이 조각 { $limit }개 또는 64 KB 한도를 초과해 일부 텍스트나 메타데이터가 짧아졌습니다.",
     "discovery-truncated-badge": "한도에 맞게 잘림",
     "discovery-exact-payload": "전송될 정확한 기록 확인",
-    "discovery-preview-failed":
-      "엔드포인트와 모델을 확인하고, 선택한 기간에 근거가 있는지 살펴보세요.",
-    "discovery-generation-failed":
-      "생성에 실패했습니다. 서비스, 모델, API 키, 연결을 확인하세요. 응답에는 유효한 근거 참조가 포함되어야 합니다.",
+    "discovery-preview-failed": "엔드포인트와 모델을 확인하고, 선택한 기간에 근거가 있는지 살펴보세요.",
+    "discovery-generation-failed": "생성에 실패했습니다. 서비스, 모델, API 키, 연결을 확인하세요. 응답에는 유효한 근거 참조가 포함되어야 합니다.",
     "discovery-ai-label": "AI 인사이트",
     "discovery-evidence-count": "근거 보기 · 조각 { $count }개",
     "settings-tab-ai": "AI",
     "ai-settings-title": "AI 제공자 및 모델",
-    "ai-settings-description":
-      "프리셋 또는 직접 만든 OpenAI 호환 Chat Completions 서비스를 선택하세요. 모델과 엔드포인트는 계속 수정할 수 있습니다. 모델 목록을 가져올 때 연구 내용은 전송되지 않습니다.",
+    "ai-settings-description": "프리셋 또는 직접 만든 OpenAI 호환 Chat Completions 서비스를 선택하세요. 모델과 엔드포인트는 계속 수정할 수 있습니다. 모델 목록을 가져올 때 연구 내용은 전송되지 않습니다.",
     "ai-provider": "제공자",
     "ai-provider-local": "로컬 호환 서비스",
     "ai-provider-custom": "사용자 지정 호환 서비스",
     "ai-endpoint": "Chat Completions 엔드포인트",
     "ai-model": "모델 ID",
     "ai-api-key": "API 키",
-    "ai-key-window-only":
-      "키는 제공자와 엔드포인트별로 로컬 비밀번호 관리자에 저장됩니다.",
-    "ai-qwen-region":
-      "이 프리셋은 베이징 엔드포인트를 사용합니다. 다른 리전이나 워크스페이스 전용 도메인을 쓰려면 Alibaba Cloud 콘솔의 엔드포인트로 바꾸세요. 리전별 키는 다를 수 있습니다.",
+    "ai-key-window-only": "키는 제공자와 엔드포인트별로 로컬 비밀번호 관리자에 저장됩니다.",
+    "ai-qwen-region": "이 프리셋은 베이징 엔드포인트를 사용합니다. 다른 리전이나 워크스페이스 전용 도메인을 쓰려면 Alibaba Cloud 콘솔의 엔드포인트로 바꾸세요. 리전별 키는 다를 수 있습니다.",
     "ai-save": "설정 저장",
     "ai-saved": "프로필과 API 키를 로컬에 저장했습니다.",
-    "ai-save-failed":
-      "저장하지 못했습니다. 엔드포인트, 모델, 로컬 비밀번호 관리자 접근 권한을 확인하세요.",
+    "ai-save-failed": "저장하지 못했습니다. 엔드포인트, 모델, 로컬 비밀번호 관리자 접근 권한을 확인하세요.",
     "ai-provider-docs": "제공자 문서 ↗",
-    "ai-not-configured":
-      "먼저 AI 설정에서 모델과 API 키를 구성하세요. 로컬 HTTP 서비스는 키를 생략할 수 있습니다.",
-    "ai-key-persistent":
-      "저장한 API 키는 제공자와 엔드포인트별로 로컬 비밀번호 관리자에 따로 보관됩니다. 전환하면 해당 키가 복원됩니다. 키를 비우고 저장하면 삭제됩니다.",
+    "ai-not-configured": "먼저 AI 설정에서 모델과 API 키를 구성하세요. 로컬 HTTP 서비스는 키를 생략할 수 있습니다.",
+    "ai-key-persistent": "저장한 API 키는 제공자와 엔드포인트별로 로컬 비밀번호 관리자에 따로 보관됩니다. 전환하면 해당 키가 복원됩니다. 키를 비우고 저장하면 삭제됩니다.",
     "ai-key-placeholder": "API 키를 입력한 다음 모델을 선택하세요",
-    "ai-key-load-failed":
-      "저장된 API 키를 읽지 못했습니다. 로컬 비밀번호 관리자 접근 권한을 확인하세요.",
+    "ai-key-load-failed": "저장된 API 키를 읽지 못했습니다. 로컬 비밀번호 관리자 접근 권한을 확인하세요.",
     "ai-model-manual": "사용자 지정 모델 입력…",
     "ai-models-fetch": "사용 가능한 모델 가져오기",
     "ai-models-loading": "모델 불러오는 중…",
-    "ai-models-failed":
-      "모델을 가져오지 못했습니다. 키와 엔드포인트를 확인하세요. 프리셋을 선택하거나 모델을 직접 입력할 수도 있습니다.",
-    "ai-models-help":
-      "키를 입력하면 모델을 선택할 수 있습니다. 가져오기는 제공자의 모델 목록 API만 조회하며 내용을 생성하지 않습니다. 목록 조회를 지원하지 않아도 추천 모델은 계속 사용할 수 있습니다. 로컬 HTTP 서비스는 키를 생략할 수 있습니다.",
+    "ai-models-failed": "모델을 가져오지 못했습니다. 키와 엔드포인트를 확인하세요. 프리셋을 선택하거나 모델을 직접 입력할 수도 있습니다.",
+    "ai-models-help": "키를 입력하면 모델을 선택할 수 있습니다. 가져오기는 제공자의 모델 목록 API만 조회하며 내용을 생성하지 않습니다. 목록 조회를 지원하지 않아도 추천 모델은 계속 사용할 수 있습니다. 로컬 HTTP 서비스는 키를 생략할 수 있습니다.",
     "ai-saving": "저장 중…",
     "ai-usage-title": "모델 사용량",
-    "ai-usage-description":
-      "로컬에 누적된 요청 횟수와 제공자가 보고한 토큰 수입니다. 실패한 요청도 시도 횟수에 포함되며, 토큰 값이 없으면 알 수 없음으로 남습니다. 이는 사용 기록이지 제공자의 청구서는 아닙니다.",
+    "ai-usage-description": "로컬에 누적된 요청 횟수와 제공자가 보고한 토큰 수입니다. 실패한 요청도 시도 횟수에 포함되며, 토큰 값이 없으면 알 수 없음으로 남습니다. 이는 사용 기록이지 제공자의 청구서는 아닙니다.",
     "ai-usage-calls": "호출 횟수",
     "ai-usage-failed": "실패한 요청",
     "ai-usage-total": "전체 토큰",
     "ai-usage-input": "입력 토큰",
     "ai-usage-output": "출력 토큰",
     "ai-usage-unknown": "알 수 없음",
-    "ai-usage-failed-load":
-      "저장된 사용 기록을 불러오지 못했습니다. 새로고침하세요.",
+    "ai-usage-failed-load": "저장된 사용 기록을 불러오지 못했습니다. 새로고침하세요.",
     "ai-usage-refresh": "사용량 새로고침",
-    "ai-model-list-calls":
-      "모델 목록 요청: { $count }회(별도 집계, 토큰 추산 없음).",
+    "ai-model-list-calls": "모델 목록 요청: { $count }회(별도 집계, 토큰 추산 없음).",
     "discovery-model-configured": "설정됨 · { $model }",
     "discovery-all-history": "기록된 전체 이력",
-    "discovery-period-count":
-      "이 기간의 조각 { $total }개 중 { $count }개 · 최근 기록: { $date }",
+    "discovery-period-count": "이 기간의 조각 { $total }개 중 { $count }개 · 최근 기록: { $date }",
     "discovery-date-unknown": "날짜 알 수 없음",
-    "discovery-no-period-evidence":
-      "이 기간에는 선택한 소스의 기록 자료가 없습니다. 더 긴 기간이나 전체 기간을 선택하세요.",
-    "discovery-preview-config-failed":
-      "저장된 모델 설정이 올바르지 않습니다. AI 설정에서 엔드포인트와 모델을 확인하세요.",
-    "discovery-preview-data-failed":
-      "선택한 조각을 준비하지 못했습니다. 기록을 새로고침한 뒤 다시 시도하세요. 모델 요청은 전송되지 않았습니다.",
+    "discovery-no-period-evidence": "이 기간에는 선택한 소스의 기록 자료가 없습니다. 더 긴 기간이나 전체 기간을 선택하세요.",
+    "discovery-preview-config-failed": "저장된 모델 설정이 올바르지 않습니다. AI 설정에서 엔드포인트와 모델을 확인하세요.",
+    "discovery-preview-data-failed": "선택한 조각을 준비하지 못했습니다. 기록을 새로고침한 뒤 다시 시도하세요. 모델 요청은 전송되지 않았습니다.",
     "nav-caption-subscriptions": "구독",
     "eyebrow-subscriptions": "구독",
     "discovery-material-source": "자료 소스",
@@ -5535,21 +4865,15 @@
     "discovery-all-groups": "모든 그룹 라이브러리",
     "discovery-all-feeds": "모든 구독",
     "discovery-find-source": "소스 찾기",
-    "discovery-shared-material":
-      "그룹 라이브러리의 노트와 주석은 공유 자료입니다. 개인의 읽기나 관점을 보여주지 않습니다.",
-    "discovery-title-only-material":
-      "구독 기록에 남은 제목만 근거로 합니다. 초록이나 전문을 추론하지 않으며, 인사이트는 주제를 제안할 수 있지만 논문의 결론을 대신하지 않습니다.",
+    "discovery-shared-material": "그룹 라이브러리의 노트와 주석은 공유 자료입니다. 개인의 읽기나 관점을 보여주지 않습니다.",
+    "discovery-title-only-material": "구독 기록에 남은 제목만 근거로 합니다. 초록이나 전문을 추론하지 않으며, 인사이트는 주제를 제안할 수 있지만 논문의 결론을 대신하지 않습니다.",
     "discovery-subscription-title": "기록된 구독 제목",
     "discovery-open-publication": "출판물 열기 ↗",
-    "discovery-empty-personal":
-      "개인 라이브러리에 기록된 노트나 텍스트 주석이 아직 없습니다.",
-    "discovery-empty-collaborative":
-      "선택한 그룹 라이브러리에 기록된 노트나 텍스트 주석이 없습니다.",
-    "discovery-empty-subscriptions":
-      "이 피드에는 기록된 문헌 제목이 없습니다. 다른 소스를 선택하세요.",
+    "discovery-empty-personal": "개인 라이브러리에 기록된 노트나 텍스트 주석이 아직 없습니다.",
+    "discovery-empty-collaborative": "선택한 그룹 라이브러리에 기록된 노트나 텍스트 주석이 없습니다.",
+    "discovery-empty-subscriptions": "이 피드에는 기록된 문헌 제목이 없습니다. 다른 소스를 선택하세요.",
     "discovery-rss-count": "기록된 제목 { $count }개 · 구독 기록 · 제목만 근거",
-    "discovery-rss-count-capped":
-      "제목 { $count }개 · 최근 구독 기록 최대 { $limit }개 표시 · 제목만 근거",
+    "discovery-rss-count-capped": "제목 { $count }개 · 최근 구독 기록 최대 { $limit }개 표시 · 제목만 근거",
     "discovery-wander-subscriptions": "기록된 문헌 제목 속을 산책",
     "discovery-reason-older-article": "이전에 기록한 논문",
     "discovery-reason-recorded-article": "구독으로 얻은 단서",
@@ -5581,23 +4905,19 @@
     "insights-compose-close": "닫기",
     "insights-unsaved": "이 생성 결과를 아직 저장하지 않았습니다.",
     "insights-retry-save": "저장 다시 시도",
-    "insights-save-failed":
-      "생성 결과를 저장하지 못했습니다. 다시 생성하지 않고 저장을 재시도하세요.",
+    "insights-save-failed": "생성 결과를 저장하지 못했습니다. 다시 생성하지 않고 저장을 재시도하세요.",
     "insights-delete": "삭제",
     "insights-delete-confirm": "삭제 확인",
     "insights-delete-cancel": "취소",
-    "insights-delete-failed":
-      "이 인사이트 기록을 삭제하지 못했습니다. 다시 시도하세요.",
+    "insights-delete-failed": "이 인사이트 기록을 삭제하지 못했습니다. 다시 시도하세요.",
     "insights-generating-banner": "인사이트 생성 중…",
     "insights-view-progress": "진행 보기",
     "insights-limit-label": "제한",
     "insights-limit-option": "{ $count }개",
-    "insights-selected-count":
-      "{ $total }개 중 { $selected }개 선택 · { $kb } KB",
+    "insights-selected-count": "{ $total }개 중 { $selected }개 선택 · { $kb } KB",
     "insights-select-all": "상위 { $count }개 선택",
     "insights-clear-selection": "선택 해제",
-    "insights-none-selected":
-      "인사이트를 생성하려면 아래에서 기록을 하나 이상 선택하세요.",
+    "insights-none-selected": "인사이트를 생성하려면 아래에서 기록을 하나 이상 선택하세요.",
     "insights-show-more-candidates": "더 보기(남은 { $remaining }개)",
     "insights-item-select-aria": "기록 { $index } 포함",
     "insights-omitted-by-size": "64 KB 한도 초과",
@@ -5609,8 +4929,7 @@
     "settings-technical-title": "기술 정보",
     "settings-data-merge-note": "가져온 기록은 병합됩니다",
     "settings-recovery-scope": "복구 범위",
-    "settings-recovery-description":
-      "라이브러리 기록은 Zotero 날짜를 사용해 문서 추가 내역을 복구합니다. Chartero는 날짜가 있는 읽기 기록을 가져옵니다. 다시 확인하면 이미 가져온 기록은 건너뜁니다.",
+    "settings-recovery-description": "라이브러리 기록은 Zotero 날짜를 사용해 문서 추가 내역을 복구합니다. Chartero는 날짜가 있는 읽기 기록을 가져옵니다. 다시 확인하면 이미 가져온 기록은 건너뜁니다.",
     "ai-connection-options": "연결 옵션",
     "ai-key-visibility": "API 키 표시 또는 숨기기",
     "ai-usage-details": "사용량 세부 정보",
@@ -5622,8 +4941,7 @@
     "settings-update-manual": "수동 다운로드",
     "settings-update-complete": "ZoTracer { $version } 업데이트 완료.",
     "feedback-title": "피드백",
-    "feedback-privacy":
-      "문제나 제안을 작성하고 초안을 편집한 후 GitHub에서 제출하세요.",
+    "feedback-privacy": "문제나 제안을 작성하고 초안을 편집한 후 GitHub에서 제출하세요.",
     "feedback-kind-bug": "오류",
     "feedback-kind-feature": "기능 요청",
     "feedback-kind-migration": "마이그레이션 문제",
@@ -5633,11 +4951,9 @@
     "feedback-loading": "진단 정보 준비 중…",
     "feedback-discussions": "커뮤니티 토론",
     "feedback-open-issue": "GitHub 초안 열기",
-    "feedback-review":
-      "자동으로 제출되지 않습니다. GitHub에서 초안을 확인하고 제출하세요.",
+    "feedback-review": "자동으로 제출되지 않습니다. GitHub에서 초안을 확인하고 제출하세요.",
     "feedback-title-required": "간단한 제목을 입력하세요.",
-    "feedback-too-long":
-      "GitHub 링크에 담기에는 초안이 너무 깁니다. 줄인 후 다시 시도하세요.",
+    "feedback-too-long": "GitHub 링크에 담기에는 초안이 너무 깁니다. 줄인 후 다시 시도하세요.",
   };
   const PT = {
     "window-title": "ZoTracer · Painel de pesquisa",
@@ -5656,39 +4972,30 @@
     "nav-open-zotero": "Abrir Zotero",
     "nav-settings": "Configurações",
     "sidebar-star": "Favoritar",
-    "sidebar-github-unavailable":
-      "Abra o ZoTracer no GitHub. Contagem de estrelas indisponível.",
+    "sidebar-github-unavailable": "Abra o ZoTracer no GitHub. Contagem de estrelas indisponível.",
     "sidebar-github-stars": "Abra o ZoTracer no GitHub. { $count } estrelas.",
-    "sidebar-github-stars-cached":
-      "Abra o ZoTracer no GitHub. { $count } estrelas (em cache).",
+    "sidebar-github-stars-cached": "Abra o ZoTracer no GitHub. { $count } estrelas (em cache).",
     "eyebrow-workspace": "SEU ESPAÇO DE TRABALHO",
     "eyebrow-discovery": "DESCOBERTA",
     "eyebrow-settings": "CONFIGURAÇÕES",
     "view-overview-title": "Visão geral",
-    "view-overview-subtitle":
-      "Um pouco de perspectiva sobre o trabalho por trás das suas ideias.",
+    "view-overview-subtitle": "Um pouco de perspectiva sobre o trabalho por trás das suas ideias.",
     "view-activity-title": "Atividade",
-    "view-activity-subtitle":
-      "Revisite os artigos, anotações e pensamentos do caminho.",
+    "view-activity-subtitle": "Revisite os artigos, anotações e pensamentos do caminho.",
     "view-rankings-title": "Ranking",
-    "view-rankings-subtitle":
-      "Os artigos, autores e periódicos que você revisita.",
+    "view-rankings-subtitle": "Os artigos, autores e periódicos que você revisita.",
     "view-milestones-title": "Marcos",
-    "view-milestones-subtitle":
-      "Começos pequenos. Uma prática que não para de crescer.",
+    "view-milestones-subtitle": "Começos pequenos. Uma prática que não para de crescer.",
     "view-subscriptions-title": "Assinaturas",
-    "view-subscriptions-subtitle":
-      "Acompanhe trabalhos novos e explore ideias além das suas perguntas atuais.",
+    "view-subscriptions-subtitle": "Acompanhe trabalhos novos e explore ideias além das suas perguntas atuais.",
     "view-settings-title": "Configurações",
     "view-settings-subtitle": "Ajuste o ZoTracer aos seus hábitos de pesquisa.",
     "status-ready": "Pronto quando você quiser",
     "status-updated": "Atualizado { $time }",
     "status-loading": "Carregando sua atividade de pesquisa…",
     "status-load-failed": "Não foi possível carregar sua atividade. { $error }",
-    "status-refresh-failed":
-      "Não foi possível carregar a atividade. { $error }",
-    "footer-tagline":
-      "Um rastro da sua pesquisa. Um espaço para a perspectiva.",
+    "status-refresh-failed": "Não foi possível carregar a atividade. { $error }",
+    "footer-tagline": "Um rastro da sua pesquisa. Um espaço para a perspectiva.",
     "period-control-label": "Período de tempo",
     "period-day": "Dia",
     "period-week": "Semana",
@@ -5763,8 +5070,7 @@
     "stat-30-days": "30 dias",
     "stat-daily-average": "Média diária",
     "stat-active-days": "Dias ativos",
-    "stat-daily-average-title":
-      "Atividades por dia ativo no período selecionado",
+    "stat-daily-average-title": "Atividades por dia ativo no período selecionado",
     "overview-top-articles": "Artigos mais focados",
     "overview-this-period": "Neste período",
     "overview-first-activity": "Primeira atividade",
@@ -5773,8 +5079,7 @@
     "overview-top-articles-empty": "Seu próximo artigo inicia um novo rastro.",
     "heatmap-title": "Mapa de atividade",
     "heatmap-weeks": "26 SEMANAS",
-    "heatmap-description":
-      "Passos pequenos, um conjunto de trabalho que cresce.",
+    "heatmap-description": "Passos pequenos, um conjunto de trabalho que cresce.",
     "heatmap-aria": "Atividade diária nas últimas 26 semanas",
     "heatmap-footer": "Horário local · clique em um dia para explorar",
     "heatmap-less": "Menos",
@@ -5788,8 +5093,7 @@
     "trend-caption-month": "Atividades por mês · clique para inspecionar",
     "trend-empty": "Nenhuma atividade neste período",
     "trend-dialog-title": "Tendência de atividade",
-    "trend-dialog-note":
-      "Clique em uma barra para inspecionar sua atividade. Períodos vazios estão incluídos.",
+    "trend-dialog-note": "Clique em uma barra para inspecionar sua atividade. Períodos vazios estão incluídos.",
     "trend-unit-hour": "Hora",
     "trend-unit-day": "Dia",
     "trend-unit-week": "Semana",
@@ -5821,15 +5125,11 @@
     "table-annotations": "Anotações",
     "table-notes": "Notas",
     "daily-empty": "Nenhuma atividade neste período. Tente outro intervalo.",
-    "breakdown-caption-daily":
-      "Selecione uma data para revisitar sua atividade.",
-    "breakdown-caption-collections":
-      "Os totais das coleções podem se sobrepor.",
+    "breakdown-caption-daily": "Selecione uma data para revisitar sua atividade.",
+    "breakdown-caption-collections": "Os totais das coleções podem se sobrepor.",
     "collections-all": "Todas as coleções",
-    "collections-empty":
-      "Nenhuma atividade de coleção neste período. Tente outro intervalo ou filtro.",
-    "collections-row-aria":
-      "{ $path }: { $activities }, { $articles }. Ver atividades",
+    "collections-empty": "Nenhuma atividade de coleção neste período. Tente outro intervalo ou filtro.",
+    "collections-row-aria": "{ $path }: { $activities }, { $articles }. Ver atividades",
     "collections-drill-aria": "Explorar subcoleções de { $path }",
     "collections-drill-title": "Explorar subcoleções",
     "collections-breadcrumbs-label": "Hierarquia de coleções",
@@ -5871,6 +5171,9 @@
     "action-highlight-annotation": "Destacou uma passagem",
     "action-underline-annotation": "Sublinhou uma passagem",
     "action-image-annotation": "Criou uma anotação de imagem",
+    "action-note-annotation": "Adicionou uma anotação de nota",
+    "action-text-annotation": "Adicionou uma anotação de texto",
+    "action-ink-annotation": "Adicionou uma anotação à mão livre",
     "action-modify-annotation": "Atualizou uma anotação",
     "action-delete-annotation": "Excluiu uma anotação",
     "action-add-note": "Adicionou uma nota",
@@ -5904,8 +5207,7 @@
     "csv-picker-title": "Exportar a atividade de pesquisa",
     "csv-exported": "{ $count } atividades exportadas.",
     "csv-failed": "Não foi possível exportar a atividade. { $error }",
-    "csv-picker-unavailable":
-      "O seletor de arquivos não está disponível. Reabra o painel depois que o Zotero terminar de iniciar.",
+    "csv-picker-unavailable": "O seletor de arquivos não está disponível. Reabra o painel depois que o Zotero terminar de iniciar.",
     "error-invalid-range": "Escolha uma data inicial e final válidas.",
     "rankings-by-label": "Classificar por",
     "rankings-articles": "Artigos",
@@ -5922,19 +5224,15 @@
     "ranking-title-articles": "Artigo",
     "ranking-title-authors": "Autor",
     "ranking-title-journals": "Periódico",
-    "ranking-caption-articles":
-      "Artigos com mais interações registradas neste período.",
-    "ranking-caption-authors":
-      "Atividade associada a artigos de cada autor. Coautores podem compartilhar a mesma evidência de atividade.",
-    "ranking-caption-journals":
-      "Atividade associada a artigos publicados em cada periódico. Baseado apenas em artigos rastreados.",
+    "ranking-caption-articles": "Artigos com mais interações registradas neste período.",
+    "ranking-caption-authors": "Atividade associada a artigos de cada autor. Coautores podem compartilhar a mesma evidência de atividade.",
+    "ranking-caption-journals": "Atividade associada a artigos publicados em cada periódico. Baseado apenas em artigos rastreados.",
     "ranking-last-activity": "Última atividade { $date }",
     "ranking-tracked-one": "{ $count } artigo rastreado",
     "ranking-tracked-other": "{ $count } artigos rastreados",
     "ranking-empty-articles": "Nenhum artigo para classificar neste período.",
     "ranking-empty-authors": "Nenhum autor para classificar neste período.",
-    "ranking-empty-journals":
-      "Nenhum periódico para classificar neste período.",
+    "ranking-empty-journals": "Nenhum periódico para classificar neste período.",
     "share-of-filtered": "{ $percent }% da atividade filtrada",
     "milestones-none-earned": "0 selos conquistados",
     "milestones-summary-prefix": "Desbloqueado",
@@ -5946,60 +5244,47 @@
     "milestone-tier-diamond": "Diamante",
     "milestone-tier-locked": "Bloqueado",
     "milestone-rhythm-title": "Ritmo de pesquisa",
-    "milestone-rhythm-description":
-      "Dias com atividade positiva de leitura, anotação ou nota.",
+    "milestone-rhythm-description": "Dias com atividade positiva de leitura, anotação ou nota.",
     "milestone-rhythm-unit": "dias ativos",
     "milestone-papers-title": "Trilha de artigos",
-    "milestone-papers-description":
-      "Artigos distintos com atividade positiva de leitura, anotação ou nota.",
+    "milestone-papers-description": "Artigos distintos com atividade positiva de leitura, anotação ou nota.",
     "milestone-papers-unit": "artigos",
     "milestone-return-title": "Retorno às ideias",
-    "milestone-return-description":
-      "Artigos revisitados em pelo menos três datas distintas.",
+    "milestone-return-description": "Artigos revisitados em pelo menos três datas distintas.",
     "milestone-return-unit": "artigos revisitados",
     "milestone-reading-title": "Leitura atenta",
-    "milestone-reading-description":
-      "Artigos distintos em que você criou ou atualizou anotações.",
+    "milestone-reading-description": "Artigos distintos em que você criou ou atualizou anotações.",
     "milestone-reading-unit": "artigos anotados",
     "milestone-ink-title": "Pensar em tinta",
-    "milestone-ink-description":
-      "Datas distintas em que você criou ou atualizou uma nota.",
+    "milestone-ink-description": "Datas distintas em que você criou ou atualizou uma nota.",
     "milestone-ink-unit": "dias com notas",
     "milestone-practice-title": "Prática constante",
-    "milestone-practice-description":
-      "Semanas do calendário com pelo menos três dias ativos. As semanas não precisam ser consecutivas.",
+    "milestone-practice-description": "Semanas do calendário com pelo menos três dias ativos. As semanas não precisam ser consecutivas.",
     "milestone-practice-unit": "semanas ativas",
     "milestone-publications-title": "Em publicação",
-    "milestone-publications-description":
-      "Obras listadas em Minhas Publicações do Zotero.",
+    "milestone-publications-description": "Obras listadas em Minhas Publicações do Zotero.",
     "milestone-publications-unit": "publicações",
     "milestone-formats-title": "Entre formatos",
-    "milestone-formats-description":
-      "Tipos de obra distintos listados em Minhas Publicações do Zotero.",
+    "milestone-formats-description": "Tipos de obra distintos listados em Minhas Publicações do Zotero.",
     "milestone-formats-unit": "tipos de obra",
     "milestone-coauthors-title": "Coautores",
-    "milestone-coauthors-description":
-      "Colaboradores distintos em Minhas Publicações do Zotero.",
+    "milestone-coauthors-description": "Colaboradores distintos em Minhas Publicações do Zotero.",
     "milestone-coauthors-unit": "coautores",
-    "milestone-publications-note":
-      "Calculado a partir dos itens atualmente em Minhas Publicações do Zotero; adições e remoções são atualizadas ao recarregar.",
+    "milestone-publications-note": "Calculado a partir dos itens atualmente em Minhas Publicações do Zotero; adições e remoções são atualizadas ao recarregar.",
     "milestone-rotate": "Gire o selo. Use as setas esquerda e direita.",
     "milestone-recorded": "Marco registrado: { $date }",
     "milestone-recorded-label": "Registrado",
     "milestone-tier-history": "Histórico de níveis",
     "milestone-in-progress": "Em andamento",
-    "milestone-instruction":
-      "Arraste para girar · clique para virar · ← → para girar",
+    "milestone-instruction": "Arraste para girar · clique para virar · ← → para girar",
     "milestone-progress-to": "Progredir para { $tier }",
     "milestone-highest-tier": "Nível mais alto alcançado",
     "milestone-more-to": "Mais { $count } para { $tier }",
     "milestone-not-reached": "Não alcançado",
-    "milestone-detail-note":
-      "Calculado a partir da atividade positiva registrada neste dispositivo; o histórico anterior pode não estar disponível. Excluir um item não apaga a atividade registrada.",
+    "milestone-detail-note": "Calculado a partir da atividade positiva registrada neste dispositivo; o histórico anterior pode não estar disponível. Excluir um item não apaga a atividade registrada.",
     "milestone-share-badge": "Compartilhar este selo",
     "milestone-share-locked": "Desbloqueie para compartilhar",
-    "milestone-card-aria":
-      "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Ver detalhes",
+    "milestone-card-aria": "{ $title }. { $tier }. { $metric } { $unit }. { $next }. Ver detalhes",
     "theme-title": "Tema: { $theme }",
     "theme-aria": "Tema: { $theme }. Escolher o tema",
     "theme-menu-label": "Tema",
@@ -6026,8 +5311,7 @@
     "subs-count-one": "{ $count } artigo",
     "subs-count-other": "{ $count } artigos",
     "subs-empty-filtered": "Nenhum artigo corresponde aos seus filtros.",
-    "subs-empty-none":
-      "Nenhum artigo de assinatura registrado ainda. Novos itens RSS recebidos enquanto o ZoTracer estiver em execução aparecerão aqui.",
+    "subs-empty-none": "Nenhum artigo de assinatura registrado ainda. Novos itens RSS recebidos enquanto o ZoTracer estiver em execução aparecerão aqui.",
     "subs-th-title": "Título",
     "subs-th-published": "Publicado",
     "subs-th-sources": "Fontes",
@@ -6044,8 +5328,7 @@
     "settings-appearance-title": "Aparência",
     "settings-appearance-description": "Escolha a aparência do painel.",
     "settings-language-title": "Idioma",
-    "settings-language-description":
-      "Idioma da interface do ZoTracer. Recarregue o painel para aplicar a alteração.",
+    "settings-language-description": "Idioma da interface do ZoTracer. Recarregue o painel para aplicar a alteração.",
     "settings-language-auto": "Seguir o Zotero",
     "settings-language-en": "English",
     "settings-language-zh": "简体中文",
@@ -6056,12 +5339,10 @@
     "settings-language-fr": "Français",
     "settings-language-pt": "Português (Brasil)",
     "settings-language-reload": "Recarregar o painel",
-    "settings-language-pending":
-      "Idioma salvo. Recarregue o painel para aplicá-lo.",
+    "settings-language-pending": "Idioma salvo. Recarregue o painel para aplicá-lo.",
     "settings-update-title": "Atualizações",
     "settings-update-auto": "Verificar atualizações automaticamente",
-    "settings-update-auto-description":
-      "Procura uma versão mais recente no GitHub quando o painel é aberto.",
+    "settings-update-auto-description": "Procura uma versão mais recente no GitHub quando o painel é aberto.",
     "settings-update-check": "Verificar atualizações",
     "settings-update-checking": "Verificando…",
     "settings-update-current": "ZoTracer { $version } está atualizado.",
@@ -6070,23 +5351,19 @@
     "settings-update-failed": "Falha na verificação de atualização. { $error }",
     "settings-update-last": "Última verificação { $time }",
     "settings-data-title": "Dados locais",
-    "settings-data-description":
-      "Tudo permanece neste dispositivo. Exporte uma cópia ou mescle dados de outro computador.",
+    "settings-data-description": "Tudo permanece neste dispositivo. Exporte uma cópia ou mescle dados de outro computador.",
     "settings-data-export": "Exportar",
     "settings-data-import": "Importar",
     "settings-data-exporting": "Exportando…",
     "settings-data-importing": "Importando…",
     "settings-data-exported": "{ $size } exportado para { $path }",
-    "settings-data-imported":
-      "{ $activities } atividades e { $items } itens mesclados. { $skipped } duplicatas ignoradas.",
-    "settings-data-nothing":
-      "Nada novo para importar. { $skipped } duplicatas ignoradas.",
+    "settings-data-imported": "{ $activities } atividades e { $items } itens mesclados. { $skipped } duplicatas ignoradas.",
+    "settings-data-nothing": "Nada novo para importar. { $skipped } duplicatas ignoradas.",
     "settings-data-failed": "Falha na operação de dados. { $error }",
     "settings-data-cancelled": "Cancelado.",
     "settings-debug-title": "Log de depuração",
     "settings-debug-enable": "Gravar logs detalhados do ZoTracer",
-    "settings-debug-description":
-      "Os logs vão para a saída de depuração do Zotero.",
+    "settings-debug-description": "Os logs vão para a saída de depuração do Zotero.",
     "settings-stats-title": "Estatísticas do banco de dados",
     "settings-stats-refresh": "Atualizar estatísticas",
     "settings-stats-loading": "Carregando…",
@@ -6107,8 +5384,7 @@
     "share-button": "Compartilhar cartão",
     "share-button-aria": "Compartilhar o cartão de pesquisa",
     "share-modal-title": "Compartilhar o cartão de pesquisa",
-    "share-modal-subtitle":
-      "Exporte um instantâneo da sua atividade de leitura e dos seus marcos.",
+    "share-modal-subtitle": "Exporte um instantâneo da sua atividade de leitura e dos seus marcos.",
     "share-preview-aria": "Prévia do cartão de pesquisa compartilhável",
     "share-style-label": "Estilo do cartão",
     "share-style-editorial": "Editorial claro",
@@ -6124,14 +5400,10 @@
     "share-copy-text": "Copiar legenda",
     "share-save-picker-title": "Salvar o cartão de pesquisa",
     "share-feedback-saved": "Cartão PNG salvo.",
-    "share-feedback-image-copied":
-      "Imagem do cartão copiada para a área de transferência.",
-    "share-feedback-image-unsupported":
-      "A área de transferência de imagens não está disponível aqui. Use Salvar PNG.",
-    "share-feedback-text-copied":
-      "Legenda de compartilhamento copiada para a área de transferência.",
-    "share-feedback-error":
-      "Não foi possível concluir a ação de compartilhamento. { $error }",
+    "share-feedback-image-copied": "Imagem do cartão copiada para a área de transferência.",
+    "share-feedback-image-unsupported": "A área de transferência de imagens não está disponível aqui. Use Salvar PNG.",
+    "share-feedback-text-copied": "Legenda de compartilhamento copiada para a área de transferência.",
+    "share-feedback-error": "Não foi possível concluir a ação de compartilhamento. { $error }",
     "share-card-kicker": "Crônica da pesquisa",
     "share-card-hero-label": "Atividades de pesquisa registradas",
     "share-card-hero-sub": "{ $articles } artigos · { $days } dias ativos",
@@ -6144,101 +5416,72 @@
     "share-milestones-unlocked": "{ $unlocked }/{ $total } desbloqueados",
     "share-tier-count": "{ $count } { $tier }",
     "share-footer-reflection": "Cada olhar para trás é um passo à frente.",
-    "share-footer-local":
-      "Registrado localmente · Armazenado no seu dispositivo",
-    "share-quote-revisited":
-      "Retornei a { $count } artigos em vários dias — as ideias se aprofundam na segunda leitura.",
-    "share-quote-annotations":
-      "Deixei { $annotations } anotações em { $articles } artigos pelo caminho.",
-    "share-quote-rhythm":
-      "Compareci em { $days } dias ativos de leitura e anotações constantes.",
-    "share-quote-steady":
-      "Registrei { $count } rastros de pesquisa — cada sessão de leitura deixa um caminho que vale a pena revisitar.",
+    "share-footer-local": "Registrado localmente · Armazenado no seu dispositivo",
+    "share-quote-revisited": "Retornei a { $count } artigos em vários dias — as ideias se aprofundam na segunda leitura.",
+    "share-quote-annotations": "Deixei { $annotations } anotações em { $articles } artigos pelo caminho.",
+    "share-quote-rhythm": "Compareci em { $days } dias ativos de leitura e anotações constantes.",
+    "share-quote-steady": "Registrei { $count } rastros de pesquisa — cada sessão de leitura deixa um caminho que vale a pena revisitar.",
     "share-quote-empty": "Uma mesa silenciosa, pronta para o próximo artigo.",
-    "share-text-summary":
-      "Meu rastro de pesquisa no Zotero com o ZoTracer: { $activities } atividades em { $articles } artigos ao longo de { $days } dias ativos.",
+    "share-text-summary": "Meu rastro de pesquisa no Zotero com o ZoTracer: { $activities } atividades em { $articles } artigos ao longo de { $days } dias ativos.",
     "share-text-milestones": "Marcos desbloqueados: { $unlocked }/{ $total }.",
-    "share-text-empty":
-      "Acompanhando minha leitura e meu ritmo de pesquisa no Zotero com o ZoTracer.",
+    "share-text-empty": "Acompanhando minha leitura e meu ritmo de pesquisa no Zotero com o ZoTracer.",
     "share-badge-modal-title": "Compartilhar o selo do marco",
-    "share-badge-modal-subtitle":
-      "Crie um cartão de marco compartilhável gerado localmente no seu dispositivo.",
+    "share-badge-modal-subtitle": "Crie um cartão de marco compartilhável gerado localmente no seu dispositivo.",
     "share-badge-kicker": "Marco pessoal",
     "share-badge-reached-on": "Alcançado em { $date }",
-    "share-badge-text":
-      'Desbloqueou { $tier } "{ $title }" ({ $metric } { $unit }) no ZoTracer!',
+    "share-badge-text": "Desbloqueou { $tier } \"{ $title }\" ({ $metric } { $unit }) no ZoTracer!",
     "share-badges-label": "Selos em destaque",
     "share-badges-auto": "Os 6 maiores automaticamente",
     "share-badges-count": "{ $count }/6 selecionados",
     "share-badges-reset": "Redefinir",
-    "share-badges-hint":
-      "Escolha até 6; as vagas restantes são preenchidas com os seus níveis mais altos.",
+    "share-badges-hint": "Escolha até 6; as vagas restantes são preenchidas com os seus níveis mais altos.",
     "activity-group-details": "Mostrar { $count } operações",
     "activity-group-page-range": "{ $from }–{ $to } de { $total } grupos",
     "settings-history-title": "Histórico da biblioteca",
-    "settings-history-description":
-      "Recupera adições de documentos a partir das datas de inclusão guardadas pelo Zotero. Apenas bibliotecas pessoais e de grupo; leituras, notas e anotações não são reconstruídas.",
+    "settings-history-description": "Recupera registros de criação de documentos, anotações e notas a partir das datas de inclusão guardadas pelo Zotero. Apenas bibliotecas pessoais e de grupo; sessões de leitura e histórico de edições não são reconstruídos.",
     "settings-history-check": "Verificar novamente o histórico da biblioteca",
-    "settings-history-running":
-      "Recuperando o histórico da biblioteca: { $processed } / { $total } itens verificados.",
-    "settings-history-complete":
-      "{ $imported } adições recuperadas · { $skipped } ignoradas",
-    "settings-history-pending":
-      "O histórico da biblioteca ainda não foi verificado.",
-    "settings-history-failed":
-      "Falha na recuperação do histórico: { $error }. Verifique novamente para retomar com segurança.",
+    "settings-history-running": "Recuperando o histórico da biblioteca: { $processed } / { $total } itens verificados.",
+    "settings-history-complete": "{ $imported } registros recuperados · { $skipped } ignorados",
+    "settings-history-pending": "O histórico da biblioteca ainda não foi verificado.",
+    "settings-history-failed": "Falha na recuperação do histórico: { $error }. Verifique novamente para retomar com segurança.",
     "activity-origin-date-added": "Recuperado da data de inclusão do Zotero",
+    "activity-origin-date-added-shared": "Recuperado da data de inclusão do Zotero · compartilhado em grupo / não atribuído a você",
     "settings-chartero-title": "Histórico de leitura do Chartero",
-    "settings-chartero-description":
-      "Importa os registros de leitura guardados pelo Chartero. Os registros de bibliotecas de grupo são compartilhados e não são atribuídos a você.",
-    "settings-chartero-check":
-      "Verificar novamente o histórico de leitura do Chartero",
-    "settings-chartero-running":
-      "Importando o histórico do Chartero: { $processed } / { $total } registros verificados.",
-    "settings-chartero-complete":
-      "{ $imported } registros de leitura importados · { $skipped } ignorados",
-    "settings-chartero-pending":
-      "O histórico de leitura do Chartero ainda não foi verificado.",
-    "settings-chartero-failed":
-      "Falha na importação do Chartero: { $error }. Verifique novamente para retomar com segurança.",
+    "settings-chartero-description": "Importa os registros de leitura guardados pelo Chartero. Os registros de bibliotecas de grupo são compartilhados e não são atribuídos a você.",
+    "settings-chartero-check": "Verificar novamente o histórico de leitura do Chartero",
+    "settings-chartero-running": "Importando o histórico do Chartero: { $processed } / { $total } registros verificados.",
+    "settings-chartero-complete": "{ $imported } registros de leitura importados · { $skipped } ignorados",
+    "settings-chartero-pending": "O histórico de leitura do Chartero ainda não foi verificado.",
+    "settings-chartero-failed": "Falha na importação do Chartero: { $error }. Verifique novamente para retomar com segurança.",
     "action-import-reading": "Leituras do Chartero importadas",
     "activity-origin-chartero": "Importado do Chartero",
-    "activity-origin-chartero-shared":
-      "Importado do Chartero · compartilhado em grupo / não atribuído a você",
+    "activity-origin-chartero-shared": "Importado do Chartero · compartilhado em grupo / não atribuído a você",
     "activity-reading-seconds": "{ $seconds } s",
     "activity-reading-pages": "{ $pages } páginas",
     "nav-rediscover": "Redescobrir",
     "nav-insights": "Percepções",
     "nav-wander": "Passear",
     "view-rediscover-title": "Redescobrir",
-    "view-rediscover-subtitle":
-      "Revisite os materiais registrados e deixe os fios da pesquisa crescerem.",
+    "view-rediscover-subtitle": "Revisite os materiais registrados e deixe os fios da pesquisa crescerem.",
     "view-insights-title": "Percepções",
-    "view-insights-subtitle":
-      "Encontre conexões nos materiais selecionados, com evidências que você pode revisitar.",
+    "view-insights-subtitle": "Encontre conexões nos materiais selecionados, com evidências que você pode revisitar.",
     "view-wander-title": "Passear",
-    "view-wander-subtitle":
-      "Saia do caminho conhecido e encontre um caminho de pesquisa.",
+    "view-wander-subtitle": "Saia do caminho conhecido e encontre um caminho de pesquisa.",
     "discovery-note": "Nota",
     "discovery-annotation": "Anotação",
     "discovery-open-source": "Abrir no Zotero ↗",
     "discovery-context": "Revisitar o contexto",
     "discovery-loading": "Encontrando seus pensamentos registrados…",
-    "discovery-load-failed":
-      "Não foi possível carregar as evidências locais. Tente novamente.",
+    "discovery-load-failed": "Não foi possível carregar as evidências locais. Tente novamente.",
     "discovery-retry": "Tentar novamente",
     "discovery-empty-title": "Nenhum material registrado aqui ainda",
-    "discovery-empty-description":
-      "Adicione notas ou anotações de texto na sua biblioteca pessoal e atualize. Cliques de leitura e importações RSS não viram pensamentos.",
-    "discovery-data-source":
-      "{ $count } fragmentos distintos · { $source } · Histórico local de atividade",
-    "discovery-data-capped":
-      "{ $count } fragmentos de até { $limit } eventos recentes · { $source }",
+    "discovery-empty-description": "Adicione notas ou anotações de texto na sua biblioteca pessoal e atualize. Cliques de leitura e importações RSS não viram pensamentos.",
+    "discovery-data-source": "{ $count } fragmentos distintos · { $source } · Histórico local de atividade",
+    "discovery-data-capped": "{ $count } fragmentos de até { $limit } eventos recentes · { $source }",
     "discovery-today": "Fios de pesquisa de hoje",
     "discovery-refresh": "Atualizar registros",
     "discovery-reason-older-note": "Um pensamento anterior",
-    "discovery-reason-older-annotation":
-      "Uma passagem que vale a pena revisitar",
+    "discovery-reason-older-annotation": "Uma passagem que vale a pena revisitar",
     "discovery-reason-recorded-thought": "Um pensamento registrado",
     "discovery-wander-source": "Passeie por notas e anotações",
     "discovery-topic": "Tópico",
@@ -6248,14 +5491,11 @@
     "discovery-next": "Dar mais um passo",
     "discovery-wander-next-hint": "Dar mais um passo (→)",
     "discovery-wander-context-count": "Revisitar o contexto · { $count }",
-    "discovery-wander-no-context":
-      "Nenhum outro fragmento registrado para este item",
+    "discovery-wander-no-context": "Nenhum outro fragmento registrado para este item",
     "discovery-wander-context-heading": "Mais deste item ({ $count })",
-    "discovery-single-record":
-      "Apenas um fragmento está disponível neste tópico.",
+    "discovery-single-record": "Apenas um fragmento está disponível neste tópico.",
     "discovery-model-title": "Gerar a partir dos seus pensamentos registrados",
-    "discovery-model-description":
-      "Escolha um período e as fontes de material e pré-visualize os registros antes de enviá-los.",
+    "discovery-model-description": "Escolha um período e as fontes de material e pré-visualize os registros antes de enviá-los.",
     "discovery-endpoint": "Endpoint",
     "discovery-model": "Modelo",
     "discovery-api-key": "Chave de API (opcional para serviços locais)",
@@ -6265,84 +5505,61 @@
     "discovery-last-days": "Últimos { $days } dias",
     "discovery-preview": "Pré-visualizar registros",
     "discovery-generating": "Gerando…",
-    "discovery-generating-detail":
-      "Analisando { $count } registros selecionados…",
+    "discovery-generating-detail": "Analisando { $count } registros selecionados…",
     "discovery-generate": "Enviar estes registros e gerar",
     "discovery-preview-summary": "{ $count } fragmentos prontos para envio",
-    "discovery-send-summary":
-      "{ $count } fragmentos serão enviados para { $endpoint }",
-    "discovery-send-disclosure":
-      "Envia apenas os registros pré-visualizados, incluindo a origem e o tipo de evidência. Nenhum anexo ou arquivo de texto completo é enviado. Material de grupo é incluído apenas quando essa fonte está selecionada. O provedor pode cobrar por esta solicitação.",
-    "discovery-payload-truncated":
-      "Os registros selecionados excederam o limite de { $limit } fragmentos ou 64 KB; parte do texto ou dos metadados foi encurtada.",
+    "discovery-send-summary": "{ $count } fragmentos serão enviados para { $endpoint }",
+    "discovery-send-disclosure": "Envia apenas os registros pré-visualizados, incluindo a origem e o tipo de evidência. Nenhum anexo ou arquivo de texto completo é enviado. Material de grupo é incluído apenas quando essa fonte está selecionada. O provedor pode cobrar por esta solicitação.",
+    "discovery-payload-truncated": "Os registros selecionados excederam o limite de { $limit } fragmentos ou 64 KB; parte do texto ou dos metadados foi encurtada.",
     "discovery-truncated-badge": "Encurtado para caber",
-    "discovery-exact-payload":
-      "Inspecionar os registros exatos que serão enviados",
-    "discovery-preview-failed":
-      "Verifique o endpoint e o modelo e certifique-se de que o período selecionado contém evidências.",
-    "discovery-generation-failed":
-      "Falha na geração. Verifique o serviço, o modelo, a chave de API e a conexão. A resposta deve incluir referências de evidência válidas.",
+    "discovery-exact-payload": "Inspecionar os registros exatos que serão enviados",
+    "discovery-preview-failed": "Verifique o endpoint e o modelo e certifique-se de que o período selecionado contém evidências.",
+    "discovery-generation-failed": "Falha na geração. Verifique o serviço, o modelo, a chave de API e a conexão. A resposta deve incluir referências de evidência válidas.",
     "discovery-ai-label": "Percepções de IA",
     "discovery-evidence-count": "Ver evidências · { $count } fragmentos",
     "settings-tab-ai": "AI",
     "ai-settings-title": "Provedor e modelo de IA",
-    "ai-settings-description":
-      "Escolha uma predefinição ou um serviço Chat Completions compatível com OpenAI personalizado. Modelos e endpoints permanecem editáveis. Buscar modelos não envia conteúdo de pesquisa.",
+    "ai-settings-description": "Escolha uma predefinição ou um serviço Chat Completions compatível com OpenAI personalizado. Modelos e endpoints permanecem editáveis. Buscar modelos não envia conteúdo de pesquisa.",
     "ai-provider": "Provedor",
     "ai-provider-local": "Serviço local compatível",
     "ai-provider-custom": "Serviço compatível personalizado",
     "ai-endpoint": "Endpoint de Chat Completions",
     "ai-model": "ID do modelo",
     "ai-api-key": "Chave de API",
-    "ai-key-window-only":
-      "As chaves são guardadas por provedor e endpoint no gerenciador de senhas local.",
-    "ai-qwen-region":
-      "A predefinição usa o endpoint de Pequim. Para outra região ou um domínio específico do seu espaço de trabalho, substitua o endpoint pelo do seu console da Alibaba Cloud; as chaves regionais podem diferir.",
+    "ai-key-window-only": "As chaves são guardadas por provedor e endpoint no gerenciador de senhas local.",
+    "ai-qwen-region": "A predefinição usa o endpoint de Pequim. Para outra região ou um domínio específico do seu espaço de trabalho, substitua o endpoint pelo do seu console da Alibaba Cloud; as chaves regionais podem diferir.",
     "ai-save": "Salvar configuração",
     "ai-saved": "Perfil e chave de API salvos localmente.",
-    "ai-save-failed":
-      "Não foi possível salvar. Verifique o endpoint, o modelo e o acesso ao gerenciador de senhas local.",
+    "ai-save-failed": "Não foi possível salvar. Verifique o endpoint, o modelo e o acesso ao gerenciador de senhas local.",
     "ai-provider-docs": "Documentação do provedor ↗",
-    "ai-not-configured":
-      "Configure primeiro um modelo e uma chave de API nas configurações de IA. Serviços HTTP locais podem dispensar a chave.",
-    "ai-key-persistent":
-      "As chaves de API salvas ficam no gerenciador de senhas local, separadamente para cada provedor e endpoint. Trocar restaura a chave correspondente. Deixe a chave em branco e salve para removê-la.",
+    "ai-not-configured": "Configure primeiro um modelo e uma chave de API nas configurações de IA. Serviços HTTP locais podem dispensar a chave.",
+    "ai-key-persistent": "As chaves de API salvas ficam no gerenciador de senhas local, separadamente para cada provedor e endpoint. Trocar restaura a chave correspondente. Deixe a chave em branco e salve para removê-la.",
     "ai-key-placeholder": "Digite a chave de API e escolha um modelo",
-    "ai-key-load-failed":
-      "Não foi possível ler a chave de API salva. Verifique o acesso ao gerenciador de senhas local.",
+    "ai-key-load-failed": "Não foi possível ler a chave de API salva. Verifique o acesso ao gerenciador de senhas local.",
     "ai-model-manual": "Digite um modelo personalizado…",
     "ai-models-fetch": "Buscar modelos disponíveis",
     "ai-models-loading": "Carregando modelos…",
-    "ai-models-failed":
-      "Não foi possível buscar os modelos. Verifique a chave e o endpoint; você ainda pode escolher uma predefinição ou digitar um modelo manualmente.",
-    "ai-models-help":
-      "Digite uma chave para habilitar a seleção de modelos. A busca consulta a API de lista de modelos do provedor; não gera conteúdo. Os modelos sugeridos permanecem disponíveis se a listagem não for suportada. Serviços HTTP locais podem dispensar uma chave.",
+    "ai-models-failed": "Não foi possível buscar os modelos. Verifique a chave e o endpoint; você ainda pode escolher uma predefinição ou digitar um modelo manualmente.",
+    "ai-models-help": "Digite uma chave para habilitar a seleção de modelos. A busca consulta a API de lista de modelos do provedor; não gera conteúdo. Os modelos sugeridos permanecem disponíveis se a listagem não for suportada. Serviços HTTP locais podem dispensar uma chave.",
     "ai-saving": "Salvando…",
     "ai-usage-title": "Uso do modelo",
-    "ai-usage-description":
-      "Contagens locais acumuladas de solicitações e tokens informados pelo provedor. Solicitações com falha contam como tentativas; campos de token ausentes permanecem desconhecidos. São registros de uso, não uma fatura do provedor.",
+    "ai-usage-description": "Contagens locais acumuladas de solicitações e tokens informados pelo provedor. Solicitações com falha contam como tentativas; campos de token ausentes permanecem desconhecidos. São registros de uso, não uma fatura do provedor.",
     "ai-usage-calls": "Chamadas",
     "ai-usage-failed": "Solicitações com falha",
     "ai-usage-total": "Total de tokens",
     "ai-usage-input": "Tokens de entrada",
     "ai-usage-output": "Tokens de saída",
     "ai-usage-unknown": "Desconhecido",
-    "ai-usage-failed-load":
-      "Não foi possível carregar os registros de uso salvos. Atualize a página.",
+    "ai-usage-failed-load": "Não foi possível carregar os registros de uso salvos. Atualize a página.",
     "ai-usage-refresh": "Atualizar o uso",
-    "ai-model-list-calls":
-      "Solicitações de lista de modelos: { $count } (contadas separadamente, sem estimativa de tokens).",
+    "ai-model-list-calls": "Solicitações de lista de modelos: { $count } (contadas separadamente, sem estimativa de tokens).",
     "discovery-model-configured": "Configurado · { $model }",
     "discovery-all-history": "Todo o histórico registrado",
-    "discovery-period-count":
-      "{ $count } de { $total } fragmentos neste período · Registro mais recente: { $date }",
+    "discovery-period-count": "{ $count } de { $total } fragmentos neste período · Registro mais recente: { $date }",
     "discovery-date-unknown": "Data desconhecida",
-    "discovery-no-period-evidence":
-      "Este período não tem material registrado da fonte selecionada. Escolha um período maior ou Todo o tempo.",
-    "discovery-preview-config-failed":
-      "A configuração de modelo salva é inválida. Verifique o endpoint e o modelo nas configurações de IA.",
-    "discovery-preview-data-failed":
-      "Não foi possível preparar os fragmentos selecionados. Atualize os registros e tente de novo; nenhuma solicitação ao modelo foi enviada.",
+    "discovery-no-period-evidence": "Este período não tem material registrado da fonte selecionada. Escolha um período maior ou Todo o tempo.",
+    "discovery-preview-config-failed": "A configuração de modelo salva é inválida. Verifique o endpoint e o modelo nas configurações de IA.",
+    "discovery-preview-data-failed": "Não foi possível preparar os fragmentos selecionados. Atualize os registros e tente de novo; nenhuma solicitação ao modelo foi enviada.",
     "nav-caption-subscriptions": "ASSINATURAS",
     "eyebrow-subscriptions": "ASSINATURAS",
     "discovery-material-source": "Origem do material",
@@ -6354,27 +5571,18 @@
     "discovery-all-groups": "Todas as bibliotecas de grupo",
     "discovery-all-feeds": "Todas as assinaturas",
     "discovery-find-source": "Encontrar uma fonte",
-    "discovery-shared-material":
-      "Notas e anotações de bibliotecas de grupo são material compartilhado. Elas não estabelecem sua leitura ou suas opiniões pessoais.",
-    "discovery-title-only-material":
-      "Baseado em títulos registrados no histórico de assinaturas. Nenhum resumo ou texto completo é inferido; as percepções podem sugerir tópicos, não conclusões de artigos.",
+    "discovery-shared-material": "Notas e anotações de bibliotecas de grupo são material compartilhado. Elas não estabelecem sua leitura ou suas opiniões pessoais.",
+    "discovery-title-only-material": "Baseado em títulos registrados no histórico de assinaturas. Nenhum resumo ou texto completo é inferido; as percepções podem sugerir tópicos, não conclusões de artigos.",
     "discovery-subscription-title": "Título de assinatura registrado",
     "discovery-open-publication": "Abrir publicação ↗",
-    "discovery-empty-personal":
-      "Ainda não há notas ou anotações de texto registradas na sua biblioteca pessoal.",
-    "discovery-empty-collaborative":
-      "Não há notas ou anotações de texto registradas nas bibliotecas de grupo selecionadas.",
-    "discovery-empty-subscriptions":
-      "Nenhum título de artigo registrado nestes feeds. Tente outra fonte.",
-    "discovery-rss-count":
-      "{ $count } títulos registrados · Histórico de assinaturas · Evidência apenas por título",
-    "discovery-rss-count-capped":
-      "{ $count } títulos · Mostrando até { $limit } registros de assinatura recentes · Evidência apenas por título",
-    "discovery-wander-subscriptions":
-      "Passeie pelos títulos de literatura registrados",
+    "discovery-empty-personal": "Ainda não há notas ou anotações de texto registradas na sua biblioteca pessoal.",
+    "discovery-empty-collaborative": "Não há notas ou anotações de texto registradas nas bibliotecas de grupo selecionadas.",
+    "discovery-empty-subscriptions": "Nenhum título de artigo registrado nestes feeds. Tente outra fonte.",
+    "discovery-rss-count": "{ $count } títulos registrados · Histórico de assinaturas · Evidência apenas por título",
+    "discovery-rss-count-capped": "{ $count } títulos · Mostrando até { $limit } registros de assinatura recentes · Evidência apenas por título",
+    "discovery-wander-subscriptions": "Passeie pelos títulos de literatura registrados",
     "discovery-reason-older-article": "Um artigo registrado anteriormente",
-    "discovery-reason-recorded-article":
-      "Um caminho de pesquisa a partir de assinaturas",
+    "discovery-reason-recorded-article": "Um caminho de pesquisa a partir de assinaturas",
     "discovery-source-short-personal": "Pessoal",
     "discovery-source-short-collaborative": "Grupo",
     "discovery-source-short-subscriptions": "Feeds",
@@ -6397,30 +5605,25 @@
     "insights-history-empty": "As percepções geradas aparecerão aqui.",
     "insights-records": "{ $count } registros",
     "insights-history-more": "Carregar mais",
-    "insights-reader-empty":
-      "Gere percepções para descobrir conexões na sua pesquisa.",
+    "insights-reader-empty": "Gere percepções para descobrir conexões na sua pesquisa.",
     "insights-new-action": "Nova percepção",
     "insights-compose-title": "Gerar percepções",
     "insights-compose-close": "Fechar",
     "insights-unsaved": "Este resultado gerado ainda não foi salvo.",
     "insights-retry-save": "Tentar salvar novamente",
-    "insights-save-failed":
-      "Não foi possível salvar o resultado gerado. Tente salvar de novo sem gerar novamente.",
+    "insights-save-failed": "Não foi possível salvar o resultado gerado. Tente salvar de novo sem gerar novamente.",
     "insights-delete": "Excluir",
     "insights-delete-confirm": "Confirmar exclusão",
     "insights-delete-cancel": "Cancelar",
-    "insights-delete-failed":
-      "Não foi possível excluir este registro de percepção. Tente novamente.",
+    "insights-delete-failed": "Não foi possível excluir este registro de percepção. Tente novamente.",
     "insights-generating-banner": "Gerando percepções…",
     "insights-view-progress": "Ver o progresso",
     "insights-limit-label": "Limite",
     "insights-limit-option": "{ $count }",
-    "insights-selected-count":
-      "{ $selected } de { $total } selecionadas · { $kb } KB",
+    "insights-selected-count": "{ $selected } de { $total } selecionadas · { $kb } KB",
     "insights-select-all": "Selecionar os { $count } primeiros",
     "insights-clear-selection": "Limpar",
-    "insights-none-selected":
-      "Selecione pelo menos um registro abaixo para gerar percepções.",
+    "insights-none-selected": "Selecione pelo menos um registro abaixo para gerar percepções.",
     "insights-show-more-candidates": "Mostrar mais ({ $remaining } restantes)",
     "insights-item-select-aria": "Incluir o registro { $index }",
     "insights-omitted-by-size": "Acima do limite de 64 KB",
@@ -6432,22 +5635,19 @@
     "settings-technical-title": "Informações técnicas",
     "settings-data-merge-note": "Os registros importados são mesclados",
     "settings-recovery-scope": "Escopo da recuperação",
-    "settings-recovery-description":
-      "O histórico da biblioteca recupera adições de documentos usando as datas do Zotero. O Chartero importa registros de leitura datados. Verificar novamente ignora os registros já importados.",
+    "settings-recovery-description": "O histórico da biblioteca recupera adições de documentos usando as datas do Zotero. O Chartero importa registros de leitura datados. Verificar novamente ignora os registros já importados.",
     "ai-connection-options": "Opções de conexão",
     "ai-key-visibility": "Mostrar ou ocultar a chave de API",
     "ai-usage-details": "Detalhes do uso",
     "settings-current-version": "Versão atual",
     "settings-update-downloading": "Baixando… { $progress }",
-    "settings-update-installing":
-      "Instalando… O painel será reaberto em breve.",
+    "settings-update-installing": "Instalando… O painel será reaberto em breve.",
     "settings-update-install-failed": "Falha na atualização. { $error }",
     "settings-update-retry": "Tentar a atualização novamente",
     "settings-update-manual": "Baixar manualmente",
     "settings-update-complete": "Atualizado para o ZoTracer { $version }.",
     "feedback-title": "Feedback",
-    "feedback-privacy":
-      "Descreva seu problema ou sugestão, edite o rascunho e envie-o no GitHub.",
+    "feedback-privacy": "Descreva seu problema ou sugestão, edite o rascunho e envie-o no GitHub.",
     "feedback-kind-bug": "Erro",
     "feedback-kind-feature": "Solicitação de recurso",
     "feedback-kind-migration": "Problema de migração",
@@ -6457,22 +5657,11 @@
     "feedback-loading": "Preparando diagnóstico…",
     "feedback-discussions": "Discussões da comunidade",
     "feedback-open-issue": "Abrir rascunho no GitHub",
-    "feedback-review":
-      "Nada é enviado automaticamente. Revise e envie o rascunho no GitHub.",
+    "feedback-review": "Nada é enviado automaticamente. Revise e envie o rascunho no GitHub.",
     "feedback-title-required": "Digite um título curto.",
-    "feedback-too-long":
-      "O rascunho é longo demais para um link do GitHub. Encurte-o e tente novamente.",
+    "feedback-too-long": "O rascunho é longo demais para um link do GitHub. Encurte-o e tente novamente.",
   };
-  const TABLES = {
-    "en-US": FALLBACK,
-    "zh-CN": ZH,
-    "de-DE": DE,
-    "es-ES": ES,
-    "fr-FR": FR,
-    "ja-JP": JA,
-    "ko-KR": KO,
-    "pt-BR": PT,
-  };
+  const TABLES = { "en-US": FALLBACK, "zh-CN": ZH, "de-DE": DE, "es-ES": ES, "fr-FR": FR, "ja-JP": JA, "ko-KR": KO, "pt-BR": PT };
   const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");
   // null means "follow Zotero", which keeps Fluent the source of truth.
   function overrideLanguage() {

@@ -34,7 +34,7 @@ Every badge progresses through Bronze, Silver, Gold and Diamond. There is no req
 
 The three My Publications badges (`In Print`, `Across Forms`, and `Co-Authors`) query Zotero's `publicationsItems` and creator metadata read-only when opening the dashboard, pressing Refresh, completing settings sync/import, and silently when switching to the Milestones view. For `Co-Authors`, normalized creator names automatically exclude the user's own name detected across My Publications.
 
-Positive evidence includes `select_tab`, `open_file`, `pageChange_file`, `add_annotation`, `modify_annotation`, `highlight_annotation`, `image_annotation`, `add_note` and `modify_note`. Download, redraw, indexing, library-only changes, closing, tagging, trashing and deletion do not advance badges.
+Positive evidence includes `select_tab`, `open_file`, `pageChange_file`, `add_annotation`, `modify_annotation`, `highlight_annotation`, `image_annotation`, `underline_annotation`, `note_annotation`, `text_annotation`, `ink_annotation`, `add_note`, `modify_note` and personal `import_reading`. Records marked `shared-unattributed` (such as group-library Chartero imports or group-library recovered notes/annotations) do not advance personal badges. Download, redraw, indexing, library-only changes, closing, tagging, trashing and deletion do not advance badges.
 
 Repeated operations on the same date do not multiply day metrics. Articles are distinguished by library plus their recorded identity. Standalone notes count toward active dates and note dates but do not invent an associated article. A qualifying week can reach three days before it ends; qualifying weeks need not be consecutive.
 
@@ -89,9 +89,9 @@ The theme control uses SVG sun/moon/system icons. The GitHub pill opens the ZoTr
 
 ## Library history recovery
 
-ZoTracer can recover document additions from the added dates already stored in Zotero, including for existing users after upgrading. Recovery runs in the background, resumes after interruption and skips items with an existing addition record. It covers personal and group document items; RSS, trashed items, attachments, notes and annotations are excluded.
+ZoTracer can recover document additions as well as annotation and note creation records from the `dateAdded` timestamps already stored in Zotero, including for existing users after upgrading. Recovery runs in the background, resumes after interruption and skips items with an existing addition/creation record. It covers undeleted personal and group library documents, annotations and notes (excluding RSS feeds, attachments, trashed/deleted ancestors, recognized plugin storage containers such as Chartero, Zotero Style and Career Tracker, and importer-generated metadata child notes such as Scopus citation counts, WoS conference dates/locations, Wayback Machine version URLs and arXiv import comments; user notes and web-clipped notes remain included). Modification dates (`dateModified`) are not converted into edit events.
 
-Recovered events are labelled **Recovered from Zotero’s added date** in Activity. They provide an initial library timeline without inventing past reading or annotation activity. Item metadata reflects its current state. See **Settings → Application → Library history** for status or to recheck missing history safely. Rechecking does not clear existing activities.
+Recovered events are labelled **Recovered from Zotero’s added date** in Activity (with a shared-library notice for group-library notes and annotations). They restore an initial library, annotation and note timeline without inventing reading sessions or historical edits. Item metadata and text reflect their current state. Personal-library recovered annotations and notes count as positive evidence for Milestones and feed personal Discovery; group-library recovered annotations and notes are marked `shared-unattributed` and remain excluded from personal milestones. See **Settings → Data → Library history** for status or to recheck missing history safely. Rechecking does not clear existing activities.
 
 ### Plugin updates
 

@@ -1,8 +1,15 @@
 import { EntityStore } from "./entities";
-import { identity, stableJSON, timestampText } from "./model";
+import {
+  identity,
+  stableJSON,
+  state as itemState,
+  tagsJSON,
+  timestampText,
+} from "./model";
 import type { ItemData } from "./types";
 
-export const HISTORY_RULE_VERSION = 2;
+export const HISTORY_RULE_VERSION = 4;
+export type HistoryAttribution = "personal" | "shared-unattributed";
 export interface HistoryState {
   ruleVersion: number;
   sourceKey: string;
@@ -21,6 +28,10 @@ export interface HistoryState {
 export interface HistoryEntry {
   cursor: number;
   item: ItemData | null;
+  article?: ItemData | null;
+  attachment?: ItemData | null;
+  attribution?: HistoryAttribution;
+  excludeRecovered?: ItemData | null;
   dateAdded: string;
 }
 export function dateAddedTime(value: string): number | null {
@@ -48,59 +59,162 @@ export class HistoryBackfillRepository extends EntityStore {
     );
     return state;
   }
+  private async ensureItem(
+    item: ItemData,
+    parentID?: number | null,
+  ): Promise<{ id: number; stateJson: string | null }> {
+    const existing = await this.one(
+      "SELECT id,state_json FROM items WHERE identity_key=?",
+      [identity(item)],
+    );
+    if (existing)
+      return { id: existing.id, stateJson: existing.state_json ?? null };
+    const id = await this.syncItem(item, parentID);
+    return { id, stateJson: null };
+  }
   async commit(entries: HistoryEntry[]): Promise<HistoryState> {
     return this.db.executeTransaction(async () => {
       const state = await this.read();
       if (!state || state.status !== "running")
         throw new Error("History recovery is not running");
       for (const entry of entries) {
+        if (
+          entry.excludeRecovered &&
+          entry.excludeRecovered.libraryID != null &&
+          entry.excludeRecovered.key
+        ) {
+          await this.db.queryAsync(
+            "DELETE FROM activities WHERE subject_item_id=(SELECT id FROM items WHERE identity_key=?) AND json_extract(details_json,'$.origin')='zotero-date-added'",
+            [identity(entry.excludeRecovered)],
+          );
+          state.skipped++;
+          state.cursor = entry.cursor;
+          continue;
+        }
         const item = entry.item;
         const time = dateAddedTime(entry.dateAdded);
+        const isAnnotation = item?.itemType === "annotation";
+        const isNote = item?.itemType === "note";
+        const isTextItem = isAnnotation || isNote;
         if (
           item &&
           item.libraryID != null &&
           item.key &&
           time !== null &&
-          !item.parentKey &&
           !item.deleted &&
           !item.trashed &&
-          !["note", "attachment", "annotation", "feedItem"].includes(
-            item.itemType,
-          )
+          !["attachment", "feedItem"].includes(item.itemType) &&
+          (isTextItem || !item.parentKey)
         ) {
           // Never replace newer metadata/state observed by the live notifier.
-          const existing = await this.one(
-            "SELECT id FROM items WHERE identity_key=?",
-            [identity(item)],
-          );
-          const id = existing?.id ?? (await this.syncItem(item));
-          await this.db.queryAsync(
-            "INSERT OR IGNORE INTO articles (item_id) VALUES (?)",
-            [id],
-          );
+          let subjectID: number;
+          let subjectStateJson: string | null = null;
+          let articleID: number | null = null;
+          let attachmentID: number | null = null;
+          if (isTextItem) {
+            if (
+              entry.article &&
+              entry.article.libraryID === item.libraryID &&
+              entry.article.key &&
+              !entry.article.deleted &&
+              !entry.article.trashed
+            ) {
+              const ensuredArticle = await this.ensureItem({
+                ...entry.article,
+                article: entry.article.article || {},
+              });
+              articleID = ensuredArticle.id;
+              await this.db.queryAsync(
+                "INSERT OR IGNORE INTO articles (item_id) VALUES (?)",
+                [articleID],
+              );
+            }
+            if (
+              entry.attachment &&
+              entry.attachment.libraryID === item.libraryID &&
+              entry.attachment.key &&
+              !entry.attachment.deleted &&
+              !entry.attachment.trashed
+            ) {
+              const ensuredAttachment = await this.ensureItem(
+                entry.attachment,
+                articleID ?? undefined,
+              );
+              attachmentID = ensuredAttachment.id;
+            }
+            const parentDBID = isAnnotation
+              ? (attachmentID ?? undefined)
+              : (articleID ?? attachmentID ?? undefined);
+            const ensuredSubject = await this.ensureItem(item, parentDBID);
+            subjectID = ensuredSubject.id;
+            subjectStateJson = ensuredSubject.stateJson;
+          } else {
+            const ensured = await this.ensureItem(item);
+            subjectID = ensured.id;
+            articleID = subjectID;
+            await this.db.queryAsync(
+              "INSERT OR IGNORE INTO articles (item_id) VALUES (?)",
+              [subjectID],
+            );
+          }
           const added = await this.one(
-            "SELECT id FROM activities WHERE subject_item_id=? AND ((source_type='item' AND source_event='add') OR event_type='add_item' OR json_extract(details_json,'$.legacyActivityType')='add_item') LIMIT 1",
-            [id],
+            "SELECT id FROM activities WHERE subject_item_id=? AND ((source_type='item' AND source_event='add') OR event_type='add_item' OR json_extract(details_json,'$.legacyActivityType') IN ('add_item','add_annotation','highlight_annotation','image_annotation','underline_annotation','add_note')) LIMIT 1",
+            [subjectID],
           );
           if (!added) {
+            let contentID: number | null = null;
+            let commentID: number | null = null;
+            if (isTextItem) {
+              if (item.body !== undefined)
+                contentID = await this.putContent(
+                  item.body,
+                  isNote ? "html" : "text",
+                );
+              if (item.comment !== undefined)
+                commentID = await this.putContent(item.comment, "text");
+              if (subjectStateJson == null) {
+                const observed = JSON.parse(stableJSON(itemState(item)));
+                if (contentID !== null) observed.bodyRef = contentID;
+                if (commentID !== null) observed.commentRef = commentID;
+                await this.db.queryAsync(
+                  "UPDATE items SET state_json=? WHERE id=?",
+                  [stableJSON(observed), subjectID],
+                );
+              }
+            }
+            const details: Record<string, any> = {
+              itemType: item.itemType,
+              origin: "zotero-date-added",
+              dateAdded: entry.dateAdded,
+              ruleVersion: HISTORY_RULE_VERSION,
+            };
+            if (isTextItem) {
+              details.attribution = entry.attribution ?? "personal";
+            }
+            if (isAnnotation) {
+              details.annotationType = item.annotationType;
+              details.annotationColor = item.color;
+              details.annotationTags =
+                item.tags === undefined ? undefined : tagsJSON(item.tags);
+            }
             await this.db.queryAsync(
-              "INSERT INTO activities (occurred_at,timestamp,recorded_at,event_type,subject_item_id,article_id,source_type,source_event,source_id,details_json,visible) VALUES (?,?,?,?,?,?,?,?,?,?,1)",
+              "INSERT INTO activities (occurred_at,timestamp,recorded_at,event_type,subject_item_id,article_id,attachment_id,source_type,source_event,source_id,details_json,content_id,comment_content_id,visible) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
               [
                 time,
                 timestampText(time),
                 Date.now(),
-                `${item.itemType}_added`,
-                id,
-                id,
+                isTextItem
+                  ? `${item.itemType}_created`
+                  : `${item.itemType}_added`,
+                subjectID,
+                articleID,
+                attachmentID,
                 "item",
                 "add",
                 `history:${item.libraryID}:${item.key}`,
-                stableJSON({
-                  itemType: item.itemType,
-                  origin: "zotero-date-added",
-                  dateAdded: entry.dateAdded,
-                  ruleVersion: HISTORY_RULE_VERSION,
-                }),
+                stableJSON(details),
+                contentID,
+                commentID,
               ],
             );
             state.imported++;

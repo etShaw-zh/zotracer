@@ -232,6 +232,9 @@ activity-page-size-custom-aria = 1ページあたりのグループ数を指定
 action-highlight-annotation = ハイライトを作成
 action-underline-annotation = 下線を追加
 action-image-annotation = 画像注釈を作成
+action-note-annotation = 付箋注釈を追加
+action-text-annotation = テキスト注釈を追加
+action-ink-annotation = 手書き注釈を追加
 action-modify-annotation = 注釈を更新
 action-delete-annotation = 注釈を削除
 action-add-note = ノートを追加
@@ -511,13 +514,14 @@ activity-group-details = { $count } 件の操作を表示
 activity-group-page-range = { $total } グループ中 { $from }–{ $to }
 
 settings-history-title = ライブラリ履歴
-settings-history-description = Zotero に保存された追加日から文書の追加を復元します。個人・グループライブラリのみ対象。読書・ノート・注釈は復元されません。
+settings-history-description = Zotero に保存された追加日から文書・注釈・ノートの作成記録を復元します。個人・グループライブラリのみ対象。読書セッションや編集履歴は復元されません。
 settings-history-check = ライブラリ履歴を再確認
 settings-history-running = ライブラリ履歴を復元中: { $processed } / { $total } 件を確認。
 settings-history-complete = { $imported } 件を復元 · { $skipped } 件をスキップ
 settings-history-pending = ライブラリ履歴はまだ確認されていません。
 settings-history-failed = 履歴の復元に失敗しました: { $error }。再確認すると安全に再開できます。
 activity-origin-date-added = Zotero の追加日から復元
+activity-origin-date-added-shared = Zotero の追加日から復元 · グループ共有 / あなたには帰属しません
 
 settings-chartero-title = Chartero の読書履歴
 settings-chartero-description = Chartero が保存した読書記録を読み込みます。グループライブラリの記録は共有されるため、あなたには帰属しません。

@@ -886,7 +886,7 @@ async function mergeSource(db: Connection): Promise<DatabaseImportResult> {
       const details = JSON.parse(row.details_json || "{}");
       if (details.origin === "zotero-date-added") {
         const existing = await db.queryAsync(
-          "SELECT id FROM activities WHERE subject_item_id=? AND ((source_type='item' AND source_event='add') OR event_type='add_item' OR json_extract(details_json,'$.legacyActivityType')='add_item') LIMIT 1",
+          "SELECT id FROM activities WHERE subject_item_id=? AND ((source_type='item' AND source_event='add') OR event_type='add_item' OR json_extract(details_json,'$.legacyActivityType') IN ('add_item','add_annotation','highlight_annotation','image_annotation','underline_annotation','add_note')) LIMIT 1",
           [subjectItemId],
         );
         if (existing.length) {

@@ -232,6 +232,9 @@ activity-page-size-custom-aria = Benutzerdefinierte Gruppen pro Seite
 action-highlight-annotation = Eine Passage hervorgehoben
 action-underline-annotation = Eine Passage unterstrichen
 action-image-annotation = Eine Bildmarkierung erstellt
+action-note-annotation = Eine Notizmarkierung hinzugefügt
+action-text-annotation = Eine Textmarkierung hinzugefügt
+action-ink-annotation = Eine Freihandmarkierung hinzugefügt
 action-modify-annotation = Eine Markierung aktualisiert
 action-delete-annotation = Eine Markierung gelöscht
 action-add-note = Eine Notiz hinzugefügt
@@ -511,13 +514,14 @@ activity-group-details = { $count } Vorgänge anzeigen
 activity-group-page-range = { $from }–{ $to } von { $total } Gruppen
 
 settings-history-title = Bibliotheksverlauf
-settings-history-description = Stellen Sie Dokumentzugänge aus Zoters gespeicherten Zugangsdaten wieder her. Nur persönliche und Gruppenbibliotheken; Lesen, Notizen und Markierungen werden nicht rekonstruiert.
+settings-history-description = Stellen Sie Dokument-, Markierungs- und Notizeinträge aus Zoters gespeicherten Zugangsdaten wieder her. Nur persönliche und Gruppenbibliotheken; Lesesitzungen und Änderungsverläufe werden nicht rekonstruiert.
 settings-history-check = Bibliotheksverlauf erneut prüfen
 settings-history-running = Bibliotheksverlauf wird wiederhergestellt: { $processed } / { $total } Einträge geprüft.
-settings-history-complete = { $imported } Zugänge wiederhergestellt · { $skipped } übersprungen
+settings-history-complete = { $imported } Einträge wiederhergestellt · { $skipped } übersprungen
 settings-history-pending = Der Bibliotheksverlauf wurde noch nicht geprüft.
 settings-history-failed = Wiederherstellung fehlgeschlagen: { $error }. Erneut prüfen, um sicher fortzufahren.
 activity-origin-date-added = Aus Zoters Zugangsdatum wiederhergestellt
+activity-origin-date-added-shared = Aus Zoters Zugangsdatum wiederhergestellt · Gruppe geteilt / nicht zugeordnet
 
 settings-chartero-title = Chartero-Lesehistorie
 settings-chartero-description = Importieren Sie von Chartero gespeicherte Lesedatensätze. Datensätze aus Gruppenbibliotheken sind geteilt und werden Ihnen nicht zugeordnet.

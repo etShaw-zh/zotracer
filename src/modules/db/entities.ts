@@ -1,10 +1,27 @@
-import type { Connection, ItemData } from "./types";
+import type { Connection, Hash, ItemData } from "./types";
 import { identity, stableJSON, tagsJSON } from "./model";
 
 export class EntityStore {
-  constructor(protected db: Connection) {}
+  constructor(
+    protected db: Connection,
+    protected hash: Hash = (text) => Zotero.Utilities.Internal.md5(text),
+  ) {}
   async one(sql: string, params: any[] = []) {
     return (await this.db.queryAsync(sql, params))[0];
+  }
+  async putContent(body: string, format = "json"): Promise<number> {
+    const hash = this.hash(body);
+    const rows = await this.db.queryAsync(
+      "SELECT id,body FROM contents WHERE content_hash=? AND format=?",
+      [hash, format],
+    );
+    const found = rows.find((r) => r.body === body);
+    if (found) return found.id;
+    await this.db.queryAsync(
+      "INSERT INTO contents (content_hash,format,body) VALUES (?,?,?)",
+      [hash, format, body],
+    );
+    return (await this.one("SELECT last_insert_rowid() id")).id;
   }
   async syncItem(item: ItemData, parentID?: number | null): Promise<number> {
     await this.bindLegacyIdentity(item);

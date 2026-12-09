@@ -19,6 +19,9 @@ const ACTION_IDS = {
   highlight_annotation: "action-highlight-annotation",
   underline_annotation: "action-underline-annotation",
   image_annotation: "action-image-annotation",
+  note_annotation: "action-note-annotation",
+  text_annotation: "action-text-annotation",
+  ink_annotation: "action-ink-annotation",
   modify_annotation: "action-modify-annotation",
   delete_annotation: "action-delete-annotation",
   add_note: "action-add-note",
@@ -207,7 +210,11 @@ const ZoTracerActivityLog = {
   },
   originLabel(row) {
     if (row.origin === "zotero-date-added")
-      return msg("activity-origin-date-added");
+      return msg(
+        row.attribution === "shared-unattributed"
+          ? "activity-origin-date-added-shared"
+          : "activity-origin-date-added",
+      );
     if (row.origin !== "chartero") return "";
     const details = [
       msg(

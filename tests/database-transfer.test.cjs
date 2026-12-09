@@ -547,3 +547,117 @@ test("backup merge unions Chartero day evidence and remains idempotent", async (
   assert.equal((await importDatabase(db, file)).activities, 0);
   await db.closeDatabase();
 });
+
+test("merge import deduplicates recovered annotations/notes and prefers live adds", async () => {
+  const { initializeDatabase, ActivityRepository, importDatabase } = modules();
+  const { HistoryBackfillRepository } = loadTS(
+    "src/modules/db/history-backfill.ts",
+    globals(),
+  );
+  const db = new Connection();
+  await initializeDatabase(db);
+  const localBackfill = new HistoryBackfillRepository(db);
+  await localBackfill.save({
+    ruleVersion: 3,
+    sourceKey: "local",
+    status: "running",
+    cursor: 0,
+    upperBound: 10,
+    total: 10,
+    imported: 0,
+    skipped: 0,
+    startedAt: 1,
+    updatedAt: 1,
+    completedAt: null,
+    error: "",
+  });
+  const article = {
+    localID: 1,
+    key: "PAPER1",
+    libraryID: 1,
+    itemType: "journalArticle",
+    title: "Paper 1",
+    article: { creators: [] },
+    tags: [],
+  };
+  const note = {
+    localID: 2,
+    key: "NOTE1",
+    libraryID: 1,
+    itemType: "note",
+    parentKey: "PAPER1",
+    body: "<p>Recovered note</p>",
+    tags: [],
+  };
+  await localBackfill.commit([
+    {
+      cursor: 1,
+      item: note,
+      article,
+      attribution: "personal",
+      dateAdded: "2025-01-10 08:00:00",
+    },
+  ]);
+
+  const file = path.join(
+    os.tmpdir(),
+    `zotracer-note-merge-${Date.now()}.sqlite`,
+  );
+  const source = new FileConnection(file);
+  await initializeDatabase(source);
+  const sourceActivities = new ActivityRepository(source);
+  await sourceActivities.record({
+    event: "add",
+    sourceType: "item",
+    sourceID: "2",
+    article,
+    subject: { ...note, body: "<p>Observed note</p>" },
+    timestamp: Date.UTC(2025, 0, 10, 8, 0, 1),
+  });
+  await source.closeDatabase();
+
+  const merged = await importDatabase(db, file);
+  assert.equal(merged.activities, 1);
+  const rows = await new ActivityRepository(db).getActivities();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].origin, undefined);
+  assert.equal(rows[0].noteText, "<p>Observed note</p>");
+
+  // Re-importing a recovered backup does not duplicate the live observation.
+  const file2 = path.join(
+    os.tmpdir(),
+    `zotracer-note-merge2-${Date.now()}.sqlite`,
+  );
+  const source2 = new FileConnection(file2);
+  await initializeDatabase(source2);
+  const sourceBackfill = new HistoryBackfillRepository(source2);
+  await sourceBackfill.save({
+    ruleVersion: 3,
+    sourceKey: "other",
+    status: "running",
+    cursor: 0,
+    upperBound: 10,
+    total: 10,
+    imported: 0,
+    skipped: 0,
+    startedAt: 1,
+    updatedAt: 1,
+    completedAt: null,
+    error: "",
+  });
+  await sourceBackfill.commit([
+    {
+      cursor: 1,
+      item: note,
+      article,
+      attribution: "personal",
+      dateAdded: "2025-01-10 08:00:00",
+    },
+  ]);
+  await source2.closeDatabase();
+
+  assert.equal((await importDatabase(db, file2)).activities, 0);
+  await db.closeDatabase();
+  fs.rmSync(file, { force: true });
+  fs.rmSync(file2, { force: true });
+});

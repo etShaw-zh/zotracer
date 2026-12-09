@@ -232,6 +232,9 @@ activity-page-size-custom-aria = Custom groups per page
 action-highlight-annotation = Highlighted a passage
 action-underline-annotation = Underlined a passage
 action-image-annotation = Created an image annotation
+action-note-annotation = Added a note annotation
+action-text-annotation = Added a text annotation
+action-ink-annotation = Added an ink annotation
 action-modify-annotation = Updated an annotation
 action-delete-annotation = Deleted an annotation
 action-add-note = Added a note
@@ -511,13 +514,14 @@ activity-group-details = Show { $count } operations
 activity-group-page-range = { $from }–{ $to } of { $total } groups
 
 settings-history-title = Library history
-settings-history-description = Recover document additions from Zotero’s stored added dates. Personal and group libraries only; reading, notes and annotations are not reconstructed.
+settings-history-description = Recover document, annotation and note creation records from Zotero’s stored added dates. Personal and group libraries only; reading sessions and edit history are not reconstructed.
 settings-history-check = Recheck library history
 settings-history-running = Recovering library history: { $processed } / { $total } items checked.
-settings-history-complete = Recovered { $imported } additions · { $skipped } skipped
+settings-history-complete = Recovered { $imported } records · { $skipped } skipped
 settings-history-pending = Library history has not been checked yet.
 settings-history-failed = History recovery failed: { $error }. Recheck to resume safely.
 activity-origin-date-added = Recovered from Zotero’s added date
+activity-origin-date-added-shared = Recovered from Zotero’s added date · group shared / not attributed to you
 
 settings-chartero-title = Chartero reading history
 settings-chartero-description = Import reading records stored by Chartero. Group library records are shared and are not attributed to you.

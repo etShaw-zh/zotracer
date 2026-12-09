@@ -232,6 +232,9 @@ activity-page-size-custom-aria = Groupes personnalisés par page
 action-highlight-annotation = Passage surligné
 action-underline-annotation = Passage souligné
 action-image-annotation = Annotation d’image créée
+action-note-annotation = Annotation de note ajoutée
+action-text-annotation = Annotation de texte ajoutée
+action-ink-annotation = Annotation manuscrite ajoutée
 action-modify-annotation = Annotation mise à jour
 action-delete-annotation = Annotation supprimée
 action-add-note = Note ajoutée
@@ -511,13 +514,14 @@ activity-group-details = Afficher { $count } opérations
 activity-group-page-range = { $from }–{ $to } sur { $total } groupes
 
 settings-history-title = Historique de la bibliothèque
-settings-history-description = Récupérez les ajouts de documents à partir des dates d’ajout enregistrées par Zotero. Bibliothèques personnelles et de groupe uniquement ; les lectures, notes et annotations ne sont pas reconstituées.
+settings-history-description = Récupérez les créations de documents, d’annotations et de notes à partir des dates d’ajout enregistrées par Zotero. Bibliothèques personnelles et de groupe uniquement ; les sessions de lecture et l’historique des modifications ne sont pas reconstitués.
 settings-history-check = Revérifier l’historique de la bibliothèque
 settings-history-running = Récupération de l’historique de la bibliothèque : { $processed } / { $total } documents vérifiés.
-settings-history-complete = { $imported } ajouts récupérés · { $skipped } ignorés
+settings-history-complete = { $imported } enregistrements récupérés · { $skipped } ignorés
 settings-history-pending = L’historique de la bibliothèque n’a pas encore été vérifié.
 settings-history-failed = Échec de la récupération de l’historique : { $error }. Relancez la vérification pour reprendre en sécurité.
 activity-origin-date-added = Récupéré d’après la date d’ajout Zotero
+activity-origin-date-added-shared = Récupéré d’après la date d’ajout Zotero · partagé par le groupe / non attribué à vous
 
 settings-chartero-title = Historique de lecture Chartero
 settings-chartero-description = Importez les enregistrements de lecture stockés par Chartero. Les enregistrements de bibliothèque de groupe sont partagés et ne vous sont pas attribués.

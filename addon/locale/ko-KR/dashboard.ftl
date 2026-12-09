@@ -232,6 +232,9 @@ activity-page-size-custom-aria = 페이지당 사용자 지정 그룹 수
 action-highlight-annotation = 문단을 형광펜으로 표시함
 action-underline-annotation = 문단에 밑줄을 그음
 action-image-annotation = 이미지 주석을 만듦
+action-note-annotation = 메모 주석을 추가함
+action-text-annotation = 텍스트 주석을 추가함
+action-ink-annotation = 잉크 주석을 추가함
 action-modify-annotation = 주석을 수정함
 action-delete-annotation = 주석을 삭제함
 action-add-note = 노트를 추가함
@@ -511,13 +514,14 @@ activity-group-details = 작업 { $count }건 보기
 activity-group-page-range = { $from }–{ $to } / 전체 { $total } 그룹
 
 settings-history-title = 라이브러리 기록
-settings-history-description = Zotero에 저장된 추가 날짜로 문서 추가 이력을 복구합니다. 개인 및 그룹 라이브러리만 지원하며, 읽기, 노트, 주석은 복구되지 않습니다.
+settings-history-description = Zotero에 저장된 추가 날짜로 문서, 주석 및 노트 생성 기록을 복구합니다. 개인 및 그룹 라이브러리만 지원하며, 읽기 세션과 수정 이력은 복구되지 않습니다.
 settings-history-check = 라이브러리 기록 다시 확인
 settings-history-running = 라이브러리 기록 복구 중: 아이템 { $processed } / { $total }개 확인.
-settings-history-complete = 추가 { $imported }건 복구됨 · { $skipped }건 건너뜀
+settings-history-complete = 기록 { $imported }건 복구됨 · { $skipped }건 건너뜀
 settings-history-pending = 라이브러리 기록을 아직 확인하지 않았습니다.
 settings-history-failed = 기록 복구 실패: { $error }. 다시 확인하면 안전하게 이어서 진행할 수 있습니다.
 activity-origin-date-added = Zotero의 추가 날짜에서 복구됨
+activity-origin-date-added-shared = Zotero의 추가 날짜에서 복구됨 · 그룹 공유 / 개인 귀속 아님
 
 settings-chartero-title = Chartero 읽기 기록
 settings-chartero-description = Chartero에 저장된 읽기 기록을 가져옵니다. 그룹 라이브러리 기록은 공유되며 개인에게 귀속되지 않습니다.
