@@ -1,0 +1,348 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const model = require("../addon/content/dashboard-model.js");
+const telemetry = require("../addon/content/dashboard-telemetry.js");
+const settings = require("../addon/content/dashboard-settings.js");
+require("../addon/content/dashboard-l10n.js");
+
+async function loadSchemaModule() {
+  const url = pathToFileURL(
+    path.resolve(__dirname, "..", "services", "telemetry", "src", "schema.ts"),
+  ).href;
+  return import(url);
+}
+
+function makeZoteroMock(initialPrefs = {}) {
+  const prefs = new Map(Object.entries(initialPrefs));
+  const httpCalls = [];
+  return {
+    prefs,
+    httpCalls,
+    version: "7.0.32",
+    isMac: true,
+    locale: "zh-CN",
+    Prefs: {
+      get: (k) => prefs.get(k),
+      set: (k, v) => prefs.set(k, v),
+    },
+    HTTP: {
+      request: async (method, url, opts) => {
+        httpCalls.push({ method, url, opts });
+        return { status: 204, response: null };
+      },
+    },
+  };
+}
+
+test("bucket helpers cover all boundary thresholds cleanly", () => {
+  assert.equal(telemetry.activityBucket(0), "0");
+  assert.equal(telemetry.activityBucket(499), "<500");
+  assert.equal(telemetry.activityBucket(500), "500-1k");
+  assert.equal(telemetry.activityBucket(9999), "1k-10k");
+  assert.equal(telemetry.activityBucket(10000), "10k-50k");
+  assert.equal(telemetry.activityBucket(60000), "50k+");
+
+  assert.equal(telemetry.articleBucket(0), "0");
+  assert.equal(telemetry.articleBucket(49), "<50");
+  assert.equal(telemetry.articleBucket(150), "50-200");
+  assert.equal(telemetry.articleBucket(999), "200-1k");
+  assert.equal(telemetry.articleBucket(3000), "1k-5k");
+  assert.equal(telemetry.articleBucket(8000), "5k+");
+
+  assert.equal(telemetry.contentBucket(0), "0");
+  assert.equal(telemetry.contentBucket(50), "<100");
+  assert.equal(telemetry.contentBucket(400), "100-500");
+  assert.equal(telemetry.contentBucket(1999), "500-2k");
+  assert.equal(telemetry.contentBucket(5000), "2k-10k");
+  assert.equal(telemetry.contentBucket(15000), "10k+");
+
+  assert.equal(telemetry.dbSizeBucket(0), "unknown");
+  assert.equal(telemetry.dbSizeBucket(512 * 1024), "<1mb");
+  assert.equal(telemetry.dbSizeBucket(3 * 1024 * 1024), "1-5mb");
+  assert.equal(telemetry.dbSizeBucket(12 * 1024 * 1024), "5-20mb");
+  assert.equal(telemetry.dbSizeBucket(50 * 1024 * 1024), "20-100mb");
+  assert.equal(telemetry.dbSizeBucket(150 * 1024 * 1024), "100mb+");
+
+  assert.equal(telemetry.activeDaysBucket(0), "0");
+  assert.equal(telemetry.activeDaysBucket(6), "<7");
+  assert.equal(telemetry.activeDaysBucket(20), "7-30");
+  assert.equal(telemetry.activeDaysBucket(60), "30-90");
+  assert.equal(telemetry.activeDaysBucket(200), "90-365");
+  assert.equal(telemetry.activeDaysBucket(500), "365+");
+
+  const now = new Date("2026-12-09T12:00:00Z");
+  assert.equal(telemetry.spanMonthsBucket(null, now), "0");
+  assert.equal(telemetry.spanMonthsBucket("2026-12-01T00:00:00Z", now), "<1");
+  assert.equal(telemetry.spanMonthsBucket("2026-09-01T00:00:00Z", now), "1-6");
+  assert.equal(telemetry.spanMonthsBucket("2025-10-01T00:00:00Z", now), "6-24");
+  assert.equal(telemetry.spanMonthsBucket("2023-01-01T00:00:00Z", now), "24+");
+
+  assert.equal(telemetry.libraryCountBucket(0), "0");
+  assert.equal(telemetry.libraryCountBucket(1), "1");
+  assert.equal(telemetry.libraryCountBucket(4), "2-5");
+  assert.equal(telemetry.libraryCountBucket(8), "6+");
+});
+
+test("buildTelemetryPayload satisfies the worker schema without leaking secrets or library content", async () => {
+  const schemaMod = await loadSchemaModule();
+  const zotero = makeZoteroMock({
+    "extensions.zotero.sync.autoSync": true,
+    "extensions.zotero.sync.server.username": "private_alice",
+    "extensions.zotero.sync.storage.protocol": "webdav",
+    "extensions.zotero.zotracer.dashboard.aiConfiguration":
+      '{"provider":"openai","apiKey":"sk-secret-key"}',
+    "extensions.zotero.zotracer.flomo.webhook.url":
+      "https://flomoapp.com/iwh/supersecret/123",
+    "extensions.zotero.zotracer.dashboard.autoUpdate": true,
+  });
+
+  const ui = {
+    model,
+    getTheme: () => "dark",
+    byId: (id) =>
+      id === "dashboard-version" ? { textContent: "v2.0.7" } : null,
+    libraries: [
+      { id: 1, type: "user", name: "My Secret Library" },
+      { id: 2, type: "group", name: "Private Lab Group" },
+    ],
+    publications: [{ id: 10, title: "Confidential Draft Paper" }],
+    workspaceRows: () => [
+      {
+        id: 1,
+        libraryId: 1,
+        articleId: 50,
+        articleTitle: "Secret Paper Title",
+        timestamp: "2026-10-01T09:00:00Z",
+        activityType: "import_reading",
+        topicTags: ["SensitiveTag"],
+      },
+      {
+        id: 2,
+        libraryId: 2,
+        articleId: 51,
+        articleTitle: "Group Paper",
+        timestamp: "2026-12-08T10:00:00Z",
+        activityType: "highlight_annotation",
+      },
+    ],
+  };
+
+  const now = new Date("2026-12-09T12:00:00Z");
+  const payload = telemetry.buildTelemetryPayload({
+    ui,
+    zotero,
+    stats: {
+      activities: 1200,
+      articles: 88,
+      contents: 210,
+      schemaVersion: 4,
+      bytes: 6 * 1024 * 1024,
+      path: "/Users/alice/Zotero/ZoTracer.sqlite",
+    },
+    historyStatus: { ruleVersion: 4 },
+    charteroStatus: { imported: 12 },
+    featuresUsed: ["overview", "reports", "unknown_feature"],
+    locale: "zh-CN",
+    now,
+  });
+
+  const serialized = JSON.stringify(payload);
+  assert.doesNotMatch(
+    serialized,
+    /private_alice|sk-secret-key|flomoapp|Confidential|Secret Paper|SensitiveTag|ZoTracer\.sqlite/,
+  );
+
+  const check = schemaMod.validateTelemetryPayload(payload, now);
+  assert.equal(check.ok, true, check.ok ? "" : check.error);
+  assert.equal(payload.zoteroSyncStorage, "webdav");
+  assert.equal(payload.hasGroupLibraries, true);
+  assert.equal(payload.hasAiConfigured, true);
+  assert.equal(payload.hasFlomoConfigured, true);
+  assert.equal(payload.hasPublications, true);
+  assert.deepEqual(payload.featuresUsed, ["overview", "reports"]);
+});
+
+test("validateEndpoint, feature tracking, and weekly cadence respect strict opt-in privacy", async () => {
+  assert.equal(telemetry.validateEndpoint(""), "");
+  assert.equal(
+    telemetry.validateEndpoint("https://telemetry.example.com/v1/telemetry"),
+    "https://telemetry.example.com/v1/telemetry",
+  );
+  assert.equal(
+    telemetry.validateEndpoint("http://127.0.0.1:8787/v1/telemetry"),
+    "http://127.0.0.1:8787/v1/telemetry",
+  );
+  assert.throws(() =>
+    telemetry.validateEndpoint("http://example.com/v1/telemetry"),
+  );
+  assert.throws(() =>
+    telemetry.validateEndpoint("https://user:pass@example.com/v1/telemetry"),
+  );
+
+  const zotero = makeZoteroMock({
+    "extensions.zotero.zotracer.telemetry.enabled": false,
+    "extensions.zotero.zotracer.telemetry.endpoint":
+      "https://telemetry.example.com/v1/telemetry",
+  });
+  const ui = { model, activities: [], libraries: [], debug() {} };
+
+  // Disabled by default: feature recording and weekly sending are no-ops
+  assert.equal(telemetry.recordFeatureUse(zotero, "reports"), false);
+  const resDisabled = await telemetry.maybeSendWeekly({ ui, zotero });
+  assert.deepEqual(resDisabled, { sent: false, reason: "disabled" });
+  assert.equal(zotero.httpCalls.length, 0);
+
+  // Enabled: records allowlisted features, sends once per ISO week, then clears features
+  zotero.prefs.set("extensions.zotero.zotracer.telemetry.enabled", true);
+  assert.equal(telemetry.recordFeatureUse(zotero, "reports"), true);
+  assert.equal(telemetry.recordFeatureUse(zotero, "bad-feature"), false);
+
+  const now = new Date("2026-12-09T12:00:00Z");
+  const sent1 = await telemetry.maybeSendWeekly({ ui, zotero, now });
+  assert.equal(sent1.sent, true);
+  assert.equal(zotero.httpCalls.length, 1);
+  assert.deepEqual(sent1.payload.featuresUsed, ["reports"]);
+  assert.deepEqual(telemetry.readRecordedFeatures(zotero), []);
+
+  // Same week: skipped cleanly
+  const sent2 = await telemetry.maybeSendWeekly({
+    ui,
+    zotero,
+    now: new Date("2026-12-10T12:00:00Z"),
+  });
+  assert.deepEqual(sent2, { sent: false, reason: "already-sent" });
+  assert.equal(zotero.httpCalls.length, 1);
+});
+
+test("settings UI defaults telemetry off, displays JSON preview, and wires manual snapshot send", async () => {
+  const zotero = makeZoteroMock();
+  const nodes = new Map();
+  class MockEl {
+    constructor(tag, text) {
+      this.tag = tag;
+      this.textContent = text ?? "";
+      this.children = [];
+      this.listeners = {};
+      this.attributes = {};
+      this.dataset = {};
+      this.hidden = false;
+      this.disabled = false;
+      this.checked = false;
+      this.value = "";
+    }
+    append(...items) {
+      for (const item of items) {
+        if (typeof item === "string") this.textContent += item;
+        else this.children.push(item);
+      }
+    }
+    replaceChildren(...items) {
+      this.children = items;
+    }
+    setAttribute(k, v) {
+      this.attributes[k] = v;
+    }
+    getAttribute(k) {
+      return this.attributes[k];
+    }
+    addEventListener(k, fn) {
+      this.listeners[k] = fn;
+    }
+    focus() {}
+    all() {
+      return [
+        this,
+        ...this.children
+          .filter((c) => typeof c?.all === "function")
+          .flatMap((c) => c.all()),
+      ];
+    }
+  }
+  const host = new MockEl("div");
+  const toolbar = new MockEl("div");
+  const version = new MockEl("small", "v2.0.7");
+  nodes.set("settings-view", host);
+  nodes.set("settings-toolbar", toolbar);
+  nodes.set("dashboard-version", version);
+
+  const ui = {
+    view: "settings",
+    model,
+    activities: [],
+    libraries: [{ id: 1, type: "user", name: "My Library" }],
+    publications: [],
+    byId: (id) => nodes.get(id) || host.all().find((n) => n.id === id) || null,
+    node: (tag, cls, text) => {
+      const el = new MockEl(tag, text);
+      el.className = cls || "";
+      return el;
+    },
+    number: String,
+    getTheme: () => "system",
+    manager: {
+      init: async () => {},
+      getHistoryBackfillStatus: async () => ({
+        status: "complete",
+        ruleVersion: 4,
+      }),
+      getCharteroImportStatus: async () => null,
+      startHistoryBackfill: async () => null,
+      startCharteroImport: async () => null,
+      getStatistics: async () => ({
+        activities: 10,
+        articles: 2,
+        contents: 3,
+        schemaVersion: 4,
+        bytes: 1024,
+      }),
+    },
+    bind() {},
+    debug() {},
+  };
+
+  telemetry.attach(ui, zotero);
+  settings.attach(ui, zotero, {
+    document: { activeElement: null },
+    location: {},
+  });
+  ui.renderSettings();
+
+  const toggle = ui.byId("settings-telemetry-enabled");
+  const sendBtn = ui.byId("settings-telemetry-send");
+  const preview = ui.byId("settings-telemetry-preview");
+  const endpointInput = ui.byId("settings-telemetry-endpoint");
+  assert.ok(toggle);
+  assert.equal(toggle.checked, false);
+  assert.equal(sendBtn.disabled, true);
+  assert.equal(
+    telemetry.DEFAULT_ENDPOINT,
+    "https://zotracer-telemetry.zotracer.workers.dev/v1/telemetry",
+  );
+  assert.equal(endpointInput.value, telemetry.DEFAULT_ENDPOINT);
+  assert.ok(preview.textContent.includes('"schema": 1'));
+
+  // Enabling telemetry without overriding uses the built-in default endpoint
+  toggle.checked = true;
+  toggle.listeners.change();
+  const defaultSendBtn = ui.byId("settings-telemetry-send");
+  assert.equal(defaultSendBtn.disabled, false);
+  await defaultSendBtn.listeners.click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(zotero.httpCalls.length, 1);
+  assert.equal(zotero.httpCalls[0].url, telemetry.DEFAULT_ENDPOINT);
+
+  // Overriding the endpoint with a local loopback URL routes requests there
+  const endpointInput2 = ui.byId("settings-telemetry-endpoint");
+  endpointInput2.value = "http://127.0.0.1:8787/v1/telemetry";
+  endpointInput2.listeners.change();
+
+  const sendBtn2 = ui.byId("settings-telemetry-send");
+  assert.equal(sendBtn2.disabled, false);
+  await sendBtn2.listeners.click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(zotero.httpCalls.length, 2);
+  assert.equal(zotero.httpCalls[1].url, "http://127.0.0.1:8787/v1/telemetry");
+});

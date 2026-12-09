@@ -99,6 +99,14 @@ ZoTracer 也收录于 [Zotero 插件市场](https://github.com/syt2/zotero-addon
 
 </details>
 
+## 网络请求与隐私说明
+
+所有阅读轨迹、批注、笔记和数据库备份均仅保存于本地设备，ZoTracer 仅在以下明确场景才会发起网络请求：
+
+- **GitHub 更新与星标显示**：手动或开启自动检查更新、以及侧栏 Star 计数会请求 GitHub 公开接口。
+- **研究洞察（AI）**：仅将你手动勾选并在预览中确认的内容发送至你自己配置的服务端点。
+- **匿名使用统计（默认关闭）**：仅当你在**偏好设置 → 高级**中主动开启后，每周向接收端点（默认使用官方托管的 Cloudflare Worker，也可自定义）发送一次经分桶处理的环境与数据库规模快照（不含任何个人标识、文件路径、API 密钥或文献/标签内容，发送前可完整预览载荷）。
+
 ## 文档与开发
 
 [研究面板说明](dashboard.md) · [数据库设计](database.md) · [贡献指南](../CONTRIBUTING.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues)

@@ -5,6 +5,10 @@ pnpm-lock.yaml
 yarn.lock
 .DS_Store
 .env
+services/telemetry/node_modules
+services/telemetry/.wrangler
+services/telemetry/.dev.vars
+services/telemetry/worker-configuration.d.ts
 
 # Local agent planning documents
 docs/superpowers/

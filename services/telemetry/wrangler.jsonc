@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "zotracer-telemetry",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+    },
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zotracer-telemetry",
+      "database_id": "e786cb24-1c30-4e96-b21e-f19fe82c1e7b",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // Configure the read token as a Worker secret rather than in config:
+  //   npx wrangler secret put STATS_TOKEN
+}

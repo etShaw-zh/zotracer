@@ -7427,6 +7427,53 @@ select {
 .settings-row-help .settings-description {
   margin: 9px 0 0;
 }
+.settings-setting:has(.settings-telemetry-details) {
+  align-items: start;
+}
+.settings-setting:has(.settings-telemetry-details) > .settings-setting-label {
+  padding-top: 6px;
+}
+.settings-telemetry-details {
+  flex-basis: 100%;
+  border: 0;
+}
+.settings-telemetry-details > summary {
+  justify-content: flex-end;
+  padding: 6px 0 0;
+  font-size: 11px;
+}
+.settings-telemetry-endpoint-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.settings-telemetry-endpoint-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.settings-telemetry-endpoint-row input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+}
+.settings-telemetry-preview {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  max-height: 220px;
+  overflow: auto;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .settings-panel .settings-card {
   padding: 0;
   border: 0;

@@ -5,7 +5,15 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["build/**", "dist/**", "node_modules/**", "scripts/"],
+    ignores: [
+      "build/**",
+      "dist/**",
+      "node_modules/**",
+      "scripts/**",
+      "services/telemetry/node_modules/**",
+      "services/telemetry/.wrangler/**",
+      "services/telemetry/worker-configuration.d.ts",
+    ],
   },
   {
     extends: [eslint.configs.recommended, ...tseslint.configs.recommended],

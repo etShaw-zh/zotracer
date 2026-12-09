@@ -3085,6 +3085,7 @@
     }
 
     async function openShareDialog() {
+      ui.recordTelemetryFeature?.("share");
       return openShareModal({
         titleId: "share-modal-title",
         subtitleId: "share-modal-subtitle",

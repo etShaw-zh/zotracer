@@ -149,6 +149,7 @@
 
     async function handleOpenHTML() {
       if (!ui.lastReport) return;
+      ui.recordTelemetryFeature?.("report_html");
       const button = ui.byId("report-open-html");
       if (button) button.disabled = true;
       try {
@@ -305,6 +306,7 @@
       shareBtn.append(ui.icon("shareCard"));
       shareBtn.addEventListener("click", () => {
         if (!ui.lastReport) return;
+        ui.recordTelemetryFeature?.("report_share");
         void ui.openReportShareDialog?.(ui.lastReport, {
           periodLabel: formatPeriodLabel(ui.lastReport, appLocale()),
           scopeLabel: currentScopeLabel(),

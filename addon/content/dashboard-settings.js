@@ -107,6 +107,7 @@
       update: { status: "idle", version: "", url: "", error: "", checkedAt: 0 },
       data: { status: "idle", mode: "", message: "", error: "" },
       stats: { status: "idle", value: null, error: "" },
+      telemetry: { status: "idle", error: "", sentAt: 0 },
     };
     const updater = zotero.ZoTracer?.Updater;
     let installState = updater?.getState() || { status: "idle" };
@@ -192,6 +193,7 @@
         "settings-history-title": "history",
         "settings-chartero-title": "book",
         "settings-debug-title": "settings",
+        "settings-telemetry-title": "share",
         "settings-stats-title": "layers",
       };
       if (ui.icon) label.append(ui.icon(icons[titleId] || "settings"));
@@ -576,6 +578,203 @@
         },
         "settings-debug-logging",
       );
+      buildTelemetry(panel);
+    }
+
+    async function sendTelemetrySnapshot() {
+      if (!ui.telemetry) return;
+      state.telemetry = { status: "sending", error: "", sentAt: 0 };
+      redraw();
+      try {
+        let stats = state.stats.value;
+        let historyStatus = state.history.value;
+        let charteroStatus = state.chartero.value;
+        try {
+          const manager = await getManager();
+          if (!stats) stats = await manager.getStatistics();
+          if (!historyStatus)
+            historyStatus = await manager.getHistoryBackfillStatus?.();
+          if (!charteroStatus)
+            charteroStatus = await manager.getCharteroImportStatus?.();
+        } catch {
+          /* Telemetry preview falls back cleanly if storage stats fail. */
+        }
+        await ui.telemetry.sendNow({ stats, historyStatus, charteroStatus });
+        state.telemetry = {
+          status: "sent",
+          error: "",
+          sentAt: ui.telemetry.getLastSentAt?.() || Date.now(),
+        };
+      } catch (error) {
+        state.telemetry = {
+          status: "failed",
+          error: error?.message || String(error),
+          sentAt: 0,
+        };
+      }
+      if (!win.closed && ui.view === "settings") redraw();
+    }
+
+    function buildTelemetry(panel) {
+      const tel = card(
+        panel,
+        "settings-telemetry-title",
+        "settings-telemetry-description",
+      );
+      const telPrefix = "extensions.zotero.zotracer.telemetry.";
+      const enabled = ui.telemetry
+        ? ui.telemetry.isEnabled()
+        : (() => {
+            try {
+              return zotero.Prefs.get(telPrefix + "enabled", true) === true;
+            } catch {
+              return false;
+            }
+          })();
+      const endpoint = ui.telemetry
+        ? ui.telemetry.getEndpoint()
+        : (() => {
+            try {
+              return String(
+                zotero.Prefs.get(telPrefix + "endpoint", true) || "",
+              );
+            } catch {
+              return "";
+            }
+          })();
+      const lastSentAt = ui.telemetry
+        ? ui.telemetry.getLastSentAt()
+        : Number(
+            (() => {
+              try {
+                return zotero.Prefs.get(telPrefix + "lastSentAt", true) || 0;
+              } catch {
+                return 0;
+              }
+            })(),
+          ) || 0;
+
+      switchRow(
+        tel,
+        "settings-telemetry-enable",
+        enabled,
+        (checked) => {
+          if (ui.telemetry) ui.telemetry.setEnabled(checked);
+          else {
+            try {
+              zotero.Prefs.set(telPrefix + "enabled", Boolean(checked), true);
+            } catch {
+              /* Ignore pref write errors in partial mocks. */
+            }
+          }
+          state.telemetry = { status: "idle", error: "", sentAt: 0 };
+          ui.debug?.("telemetry enabled", checked);
+          redraw();
+        },
+        "settings-telemetry-enabled",
+      );
+
+      let validEndpoint = Boolean(endpoint.trim());
+      if (validEndpoint && ui.telemetry?.validateEndpoint) {
+        try {
+          ui.telemetry.validateEndpoint(endpoint);
+        } catch {
+          validEndpoint = false;
+        }
+      }
+      const sendBtn = button(
+        tr("settings-telemetry-send"),
+        () => void sendTelemetrySnapshot(),
+        "settings-button",
+      );
+      sendBtn.id = "settings-telemetry-send";
+      sendBtn.disabled =
+        !enabled || !validEndpoint || state.telemetry.status === "sending";
+      tel.append(sendBtn);
+
+      const status = statusLine(tel);
+      if (state.telemetry.status === "sending") {
+        status.textContent = tr("settings-telemetry-sending");
+      } else if (state.telemetry.status === "failed") {
+        status.textContent = tr("settings-telemetry-failed", {
+          error: state.telemetry.error,
+        });
+      } else if (state.telemetry.status === "sent") {
+        status.textContent = tr("settings-telemetry-sent");
+      } else if (!enabled) {
+        status.textContent = tr("settings-telemetry-disabled");
+      } else if (!endpoint.trim()) {
+        status.textContent = tr("settings-telemetry-no-endpoint");
+      } else if (lastSentAt > 0) {
+        status.textContent = tr("settings-telemetry-last-sent", {
+          date: ui.date
+            ? ui.date(lastSentAt, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : new Date(lastSentAt).toLocaleString(),
+        });
+      } else {
+        status.textContent = tr("settings-telemetry-enabled-never");
+      }
+
+      const details = disclosure(
+        "settings-telemetry-details",
+        "settings-details settings-telemetry-details",
+        "settings-telemetry-details",
+      );
+      const endpointWrap = node("div", "settings-telemetry-endpoint-row");
+      const endpointLabel = node(
+        "label",
+        "settings-telemetry-endpoint-label",
+        tr("settings-telemetry-endpoint-label"),
+      );
+      endpointLabel.setAttribute("for", "settings-telemetry-endpoint");
+      const endpointInput = node("input", "settings-select");
+      endpointInput.id = "settings-telemetry-endpoint";
+      endpointInput.type = "url";
+      endpointInput.value = endpoint;
+      endpointInput.placeholder = tr("settings-telemetry-endpoint-placeholder");
+      endpointInput.addEventListener("change", () => {
+        try {
+          if (ui.telemetry) {
+            ui.telemetry.setEndpoint(endpointInput.value);
+          } else {
+            zotero.Prefs.set(
+              telPrefix + "endpoint",
+              String(endpointInput.value || "").trim(),
+              true,
+            );
+          }
+          state.telemetry = { status: "idle", error: "", sentAt: 0 };
+        } catch (error) {
+          state.telemetry = {
+            status: "failed",
+            error: tr("settings-telemetry-endpoint-invalid"),
+            sentAt: 0,
+          };
+          ui.debug?.("telemetry endpoint", error?.message || String(error));
+        }
+        redraw();
+      });
+      endpointWrap.append(endpointLabel, endpointInput);
+      details.append(endpointWrap);
+
+      const preview = node("pre", "settings-telemetry-preview");
+      preview.id = "settings-telemetry-preview";
+      if (ui.telemetry?.previewPayload) {
+        const payload = ui.telemetry.previewPayload({
+          stats: state.stats.value,
+          historyStatus: state.history.value,
+          charteroStatus: state.chartero.value,
+        });
+        preview.textContent = JSON.stringify(payload, null, 2);
+      }
+      details.append(preview);
+      tel.append(details);
     }
     function buildStatistics(panel, technical = false) {
       const stats = disclosure(
@@ -1043,6 +1242,33 @@
       );
       if (readPref(zotero, "autoUpdate", false) === true)
         void checkUpdate({ silent: true });
+      if (ui.telemetry?.isEnabled?.()) {
+        const telemetryTimer = root.setTimeout(() => {
+          if (win.closed) return;
+          void (async () => {
+            try {
+              const manager = await getManager();
+              const [stats, historyStatus, charteroStatus] = await Promise.all([
+                manager.getStatistics?.(),
+                manager.getHistoryBackfillStatus?.(),
+                manager.getCharteroImportStatus?.(),
+              ]);
+              await ui.telemetry.maybeSendWeekly({
+                stats,
+                historyStatus,
+                charteroStatus,
+              });
+            } catch {
+              /* Weekly opt-in telemetry silently ignores background failures. */
+            }
+          })();
+        }, 10000);
+        win.addEventListener?.(
+          "unload",
+          () => root.clearTimeout(telemetryTimer),
+          { once: true },
+        );
+      }
     };
   }
 

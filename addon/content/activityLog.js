@@ -864,6 +864,7 @@ const ZoTracerActivityLog = {
       this.saveCustomDateInputs(this.view);
     this.view = view;
     this.debug?.("switch view", view);
+    this.recordTelemetryFeature?.(view);
     this.text("page-title", msg("view-" + view + "-title"));
     globalThis.document.querySelector(".eyebrow").textContent = msg(
       view === "settings"
