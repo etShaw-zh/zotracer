@@ -91,7 +91,7 @@
       result.push({
         id: String(r.id),
         articleKey,
-        title: r.articleTitle || r.subjectTitle || "Untitled",
+        title: r.articleTitle || r.subjectTitle || "",
         text,
         timestamp: String(r.timestamp),
         tags: [...new Set([...tags(r.subjectTags), ...tags(r.annotationTags)])],

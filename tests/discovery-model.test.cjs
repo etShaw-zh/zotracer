@@ -168,3 +168,10 @@ test("subscription evidence is bounded to newest 2000 unique records", () => {
   assert.equal(e[0].id, "rss:2001");
   assert.equal(e.at(-1).id, "rss:2");
 });
+
+test("untitled evidence keeps the title empty instead of inserting English placeholder text", () => {
+  const evidence = m.buildEvidence([
+    row(1, "A standalone note", { articleTitle: null, subjectTitle: null }),
+  ]);
+  assert.equal(evidence[0].title, "");
+});

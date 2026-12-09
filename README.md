@@ -13,21 +13,23 @@ English | [简体中文](doc/README-zhCN.md)
 
 <img src="doc/imgs/social-preview.jpg" alt="ZoTracer overview with research activity trends and calendar heatmap" width="1000" />
 
-## See how your research unfolds
+## Review your research activity
 
-Reading, annotations, notes, and library edits leave a trail. ZoTracer gathers them into a calendar heatmap, activity trends, and category breakdowns, so you can pick up the thread after a day, a month, or longer.
+ZoTracer records reading, annotations, notes, and library edits in Zotero. A calendar heatmap, trend charts, and category breakdowns help you review your research activity and find earlier records.
 
-## Return to an idea
+## Find activity records
 
-Choose **Day, Week, Month, All time, or a Custom range**. Step through days, weeks, and months without leaving the view. Switch between **All, Personal, and Group** in the toolbar. Consecutive operations on the same article appear together. Filter Activity by category or annotation color; expand **Tags** to search tags, each showing its activity count from most to least frequent. Open the original item in Zotero to keep reading.
+Choose **Day, Week, Month, All time, or a Custom range**, and use date navigation to move between adjacent periods. Select **All, Personal, or Group** in the toolbar to choose which libraries to include.
+
+Consecutive operations on the same article appear together. Filter Activity by category or annotation color. Expand **Tags** to search a list ordered by activity count. Open the original item in Zotero to continue reading.
 
 <img src="doc/imgs/readme/activity.png" alt="Grouped article activity with inline category and color filters and tag activity counts" width="1000" />
 
-Export the selected history as **CSV**, or send it to your [Flomo](https://flomoapp.com/) webhook when you choose to turn a record into a reflection.
+Export the filtered activity records as **CSV**, or manually send them to your [Flomo](https://flomoapp.com/) webhook for later review.
 
-## Follow the subjects and people you return to
+## Explore your research interests
 
-Explore activity across your **collections**, then drill into the records under a branch. **Top Focus** ranks **Articles, Authors, and Journals**, surfacing recurring interests and familiar voices.
+View activity by **collection**, expand subcollections, and open their activity records. **Top Focus** ranks **Articles, Authors, and Journals** to show which papers and sources you return to most often.
 
 <img src="doc/imgs/readme/rankings.png" alt="Top Focus author rankings with compact article, author and journal switches" width="1000" />
 
@@ -40,38 +42,42 @@ Explore activity across your **collections**, then drill into the records under 
 
 ## Revisit ideas and discover connections
 
-**Rediscover** brings earlier notes and annotations back into view. **Wander** presents one fragment at a time in a reading card, with a next step and expandable activity context. Jump back to the original item or annotation in Zotero.
+**Rediscover** shows earlier notes and annotations. **Wander** presents one random fragment at a time, alongside its article and tags. Move to the next fragment, expand related activity records, or open the original item or annotation in Zotero.
 
 <img src="doc/imgs/readme/wander.png" alt="Wander reading card with a recorded annotation, source article and context actions" width="1000" />
 
-Choose personal study, shared group-library materials, or recorded subscription titles as the source. RSS subscriptions are managed in Zotero; subscription discoveries use recorded titles rather than full-text findings.
+Choose notes and annotations from your personal library, shared group-library materials, or recorded subscription titles. RSS subscriptions are managed in Zotero; subscription materials contain title information only.
 
-**Insights** uses an optional OpenAI-compatible service to explore connections between selected materials. Open **New insight**, choose a time range and source, and review the exact records before sending. Generated insights include source evidence and are saved in a local history for later review. Configure the provider, model and API key in **Settings → AI**; the key is stored in the local credential vault.
+**Insights** uses an AI service you configure to explore connections between selected materials. The service must support an OpenAI-compatible API. Configure the provider, model, and API key in **Settings → AI**; the key is stored in Zotero’s local credential vault.
+
+Open **New insight**, choose a time range, source, and records, then review the preview before sending. Results include the supporting records and are saved locally for later review.
 
 <details>
 <summary>Preview materials for an insight</summary>
 
 <img src="doc/imgs/readme/insights.png" alt="New insight drawer with date and source controls and individually selectable evidence" width="1000" />
 
-Only the previewed records are sent after confirmation; attachments and full-text PDFs are excluded. Your chosen provider's pricing and data policies apply.
+Only the previewed records are sent after confirmation; attachments and full-text PDFs are excluded. The selected provider’s data policies apply, and requests may incur charges.
 
 </details>
 
-## Recognize the practice behind the work
+## Track milestones
 
-Milestones track active days, articles explored, ideas revisited, annotated papers, note-taking days, steady weeks, and your Zotero My Publications (works, formats, and co-authors). Each badge moves through **Bronze, Silver, Gold, and Diamond**, with an interactive 3D medallion, the date you reached each tier, and a single-badge share card.
+Milestones use active days, articles with recorded interactions, revisited articles, annotated papers, note-taking days, and weekly activity to calculate badge tiers. They also track works, item types, and co-authors in Zotero’s My Publications.
+
+Each badge has **Bronze, Silver, Gold, and Diamond** tiers. Click a badge to view its 3D medallion, tier requirements and reached dates, or create a single-badge share card.
 
 <img src="doc/imgs/readme/milestones.png" alt="Research milestones with tier progress and 3D medallions" width="1000" />
 
 [See the badge rules and thresholds](doc/dashboard.md#tiered-badges).
 
-## Keep a snapshot of your journey
+## Share your research activity
 
-Create a **PNG share card with a QR code** from the sidebar, choosing up to six badges to showcase (with any open slots filled by your highest tiers). Save or copy the image to share a moment from your research on your own terms.
+Create a **PNG share card** from the sidebar to show activity statistics, a heatmap, and milestones. Choose up to six badges; remaining slots are filled by badge tier. The card contains no QR codes or links and can be saved or copied for sharing.
 
-<img src="doc/imgs/readme/share.png" alt="Locally generated research share card with a QR code" width="1000" />
+<img src="doc/imgs/readme/share.png" alt="Locally generated research share card with a simple branded footer" width="1000" />
 
-Screenshots use invented demonstration data.
+Screenshots use sample data.
 
 ## Get started
 
@@ -86,8 +92,8 @@ ZoTracer is also listed in [Zotero Add-ons](https://github.com/syt2/zotero-addon
 <summary><strong>More ways to make it yours</strong></summary>
 
 - **Appearance:** choose Light, Dark, or System, and match Zotero's language or select English / 简体中文.
-- **History recovery:** recover document-addition records from Zotero’s existing added dates, or import available Chartero reading history. Recovered additions do not imply past reading; Chartero records retain their source, duration and page count when available.
-- **Local data tools:** inspect SQLite statistics, export a database backup, or import and merge one. Settings organize General, Data, AI and Advanced options, including update checks, request/token usage and debug logging.
+- **History recovery:** recover library-addition records from Zotero’s item added dates, or import available Chartero reading history. The former records when documents joined the library; the latter retains source, reading duration, and page count where available.
+- **Data and settings:** view local database statistics, export a backup, or import and merge records. Settings is organized into General, Data, AI, and Advanced sections, with update checks, AI request and token usage, and debug logging.
 
 [Explore the dashboard guide](doc/dashboard.md) for navigation, filters, collection rules, milestones, and discovery.
 

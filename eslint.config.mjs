@@ -43,4 +43,16 @@ export default tseslint.config(
       "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
+  {
+    files: [
+      "addon/content/dashboard-ai-client.js",
+      "addon/content/dashboard-insights.js",
+      "src/modules/db/transfer.ts",
+    ],
+    rules: {
+      // These boundaries deliberately sanitize errors. Retaining raw causes can
+      // expose provider payloads, credentials or database details to callers.
+      "preserve-caught-error": "off",
+    },
+  },
 );

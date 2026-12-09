@@ -1,5 +1,5 @@
 /* global module, ZoTracerActivityLog, Zotero, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
-// Shareable research card: pure QR encoder, summary builder, Canvas 2D poster
+// Shareable research card: summary builder, Canvas 2D poster
 // renderer, and modal UI for exporting or copying a ZoTracer card.
 (function (root, factory) {
   const api = factory(root);
@@ -9,431 +9,11 @@
   else if (typeof ZoTracerActivityLog !== "undefined")
     api.attach(ZoTracerActivityLog, Zotero, root.window);
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
-  const REPO_URL = "https://github.com/etShaw-zh/zotracer";
-  const REPO_DISPLAY = "github.com/etShaw-zh/zotracer";
   const PREF_PREFIX = "extensions.zotero.zotracer.dashboard.";
   const CARD_WIDTH = 1080;
   const CARD_HEIGHT = 1540;
   const BADGE_CARD_WIDTH = 1080;
   const BADGE_CARD_HEIGHT = 1350;
-
-  // ISO/IEC 18004 QR Code (Byte mode, EC Level M, Versions 1-6).
-  // Version 3-M holds up to 42 UTF-8 bytes in a crisp 29x29 matrix.
-  const QR_VERSIONS_M = [
-    null,
-    {
-      version: 1,
-      size: 21,
-      totalData: 16,
-      ecPerBlock: 10,
-      blocks: 1,
-      align: [],
-    },
-    {
-      version: 2,
-      size: 25,
-      totalData: 28,
-      ecPerBlock: 16,
-      blocks: 1,
-      align: [6, 18],
-    },
-    {
-      version: 3,
-      size: 29,
-      totalData: 44,
-      ecPerBlock: 26,
-      blocks: 1,
-      align: [6, 22],
-    },
-    {
-      version: 4,
-      size: 33,
-      totalData: 64,
-      ecPerBlock: 18,
-      blocks: 2,
-      align: [6, 26],
-    },
-    {
-      version: 5,
-      size: 37,
-      totalData: 86,
-      ecPerBlock: 24,
-      blocks: 2,
-      align: [6, 30],
-    },
-    {
-      version: 6,
-      size: 41,
-      totalData: 108,
-      ecPerBlock: 16,
-      blocks: 4,
-      align: [6, 34],
-    },
-  ];
-
-  const GF_EXP = new Uint8Array(512);
-  const GF_LOG = new Uint8Array(256);
-  (() => {
-    let x = 1;
-    for (let i = 0; i < 255; i++) {
-      GF_EXP[i] = x;
-      GF_LOG[x] = i;
-      x <<= 1;
-      if (x & 0x100) x ^= 0x11d;
-    }
-    for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
-  })();
-
-  function gfMul(a, b) {
-    if (a === 0 || b === 0) return 0;
-    return GF_EXP[GF_LOG[a] + GF_LOG[b]];
-  }
-
-  function rsGenerator(degree) {
-    let poly = [1];
-    for (let i = 0; i < degree; i++) {
-      const next = new Array(poly.length + 1).fill(0);
-      const factor = GF_EXP[i];
-      for (let j = 0; j < poly.length; j++) {
-        next[j] ^= poly[j];
-        next[j + 1] ^= gfMul(poly[j], factor);
-      }
-      poly = next;
-    }
-    return poly;
-  }
-
-  function rsRemainder(data, ecCount) {
-    const gen = rsGenerator(ecCount);
-    const rem = new Uint8Array(ecCount);
-    for (let i = 0; i < data.length; i++) {
-      const factor = data[i] ^ rem[0];
-      rem.copyWithin(0, 1);
-      rem[ecCount - 1] = 0;
-      if (factor !== 0) {
-        for (let j = 0; j < ecCount; j++) {
-          rem[j] ^= gfMul(gen[j + 1], factor);
-        }
-      }
-    }
-    return rem;
-  }
-
-  function utf8Bytes(text) {
-    const str = String(text ?? "");
-    if (typeof TextEncoder !== "undefined") {
-      return [...new TextEncoder().encode(str)];
-    }
-    const bytes = [];
-    for (let i = 0; i < str.length; i++) {
-      let code = str.charCodeAt(i);
-      if (code < 0x80) bytes.push(code);
-      else if (code < 0x800) {
-        bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-      } else {
-        bytes.push(
-          0xe0 | (code >> 12),
-          0x80 | ((code >> 6) & 0x3f),
-          0x80 | (code & 0x3f),
-        );
-      }
-    }
-    return bytes;
-  }
-
-  function qrFormatBits(mask) {
-    // EC level M = 0b00, 3-bit mask follows.
-    const data = (0b00 << 3) | (mask & 0x7);
-    let rem = data << 10;
-    for (let i = 14; i >= 10; i--) {
-      if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
-    }
-    return ((data << 10) | rem) ^ 0x5412;
-  }
-
-  function maskMatches(mask, r, c) {
-    switch (mask) {
-      case 0:
-        return (r + c) % 2 === 0;
-      case 1:
-        return r % 2 === 0;
-      case 2:
-        return c % 3 === 0;
-      case 3:
-        return (r + c) % 3 === 0;
-      case 4:
-        return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
-      case 5:
-        return ((r * c) % 2) + ((r * c) % 3) === 0;
-      case 6:
-        return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
-      case 7:
-        return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
-      default:
-        return false;
-    }
-  }
-
-  function qrPenalty(grid) {
-    const n = grid.length;
-    let score = 0;
-
-    // Rule 1: runs of 5+ same-colored modules.
-    for (let r = 0; r < n; r++) {
-      let rowRun = 1;
-      let colRun = 1;
-      for (let c = 1; c < n; c++) {
-        if (grid[r][c] === grid[r][c - 1]) rowRun++;
-        else {
-          if (rowRun >= 5) score += rowRun - 2;
-          rowRun = 1;
-        }
-        if (grid[c][r] === grid[c - 1][r]) colRun++;
-        else {
-          if (colRun >= 5) score += colRun - 2;
-          colRun = 1;
-        }
-      }
-      if (rowRun >= 5) score += rowRun - 2;
-      if (colRun >= 5) score += colRun - 2;
-    }
-
-    // Rule 2: 2x2 same-color blocks.
-    for (let r = 0; r < n - 1; r++) {
-      for (let c = 0; c < n - 1; c++) {
-        const v = grid[r][c];
-        if (
-          v === grid[r][c + 1] &&
-          v === grid[r + 1][c] &&
-          v === grid[r + 1][c + 1]
-        )
-          score += 3;
-      }
-    }
-
-    // Rule 3: finder-like 1:1:3:1:1 patterns with 4 light modules on either side.
-    const matchesFinder = (line, start) => {
-      const a =
-        line[start] &&
-        !line[start + 1] &&
-        line[start + 2] &&
-        line[start + 3] &&
-        line[start + 4] &&
-        !line[start + 5] &&
-        line[start + 6] &&
-        !line[start + 7] &&
-        !line[start + 8] &&
-        !line[start + 9] &&
-        !line[start + 10];
-      const b =
-        !line[start] &&
-        !line[start + 1] &&
-        !line[start + 2] &&
-        !line[start + 3] &&
-        line[start + 4] &&
-        !line[start + 5] &&
-        line[start + 6] &&
-        line[start + 7] &&
-        line[start + 8] &&
-        !line[start + 9] &&
-        line[start + 10];
-      return a || b;
-    };
-    for (let r = 0; r < n; r++) {
-      const row = grid[r];
-      const col = new Array(n);
-      for (let i = 0; i < n; i++) col[i] = grid[i][r];
-      for (let i = 0; i <= n - 11; i++) {
-        if (matchesFinder(row, i)) score += 40;
-        if (matchesFinder(col, i)) score += 40;
-      }
-    }
-
-    // Rule 4: balance of dark modules vs 50%.
-    let dark = 0;
-    for (let r = 0; r < n; r++)
-      for (let c = 0; c < n; c++) if (grid[r][c]) dark++;
-    const pct = (dark * 100) / (n * n);
-    score += Math.floor(Math.abs(pct - 50) / 5) * 10;
-    return score;
-  }
-
-  function encodeQR(text) {
-    const payload = utf8Bytes(text);
-    const spec = QR_VERSIONS_M.find(
-      (entry) => entry && payload.length + 2 <= entry.totalData,
-    );
-    if (!spec) {
-      throw new Error(
-        `QR payload too long (${payload.length} bytes; max 106).`,
-      );
-    }
-
-    // Build bit stream: Byte mode (0100), 8-bit length, payload, terminator, pad bytes.
-    const bits = [];
-    const pushBits = (val, count) => {
-      for (let i = count - 1; i >= 0; i--) bits.push((val >> i) & 1);
-    };
-    pushBits(0b0100, 4);
-    pushBits(payload.length, 8);
-    for (const byte of payload) pushBits(byte, 8);
-    const capacityBits = spec.totalData * 8;
-    const term = Math.min(4, capacityBits - bits.length);
-    pushBits(0, term);
-    while (bits.length % 8 !== 0) bits.push(0);
-
-    const dataCodewords = [];
-    for (let i = 0; i < bits.length; i += 8) {
-      let byte = 0;
-      for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
-      dataCodewords.push(byte);
-    }
-    const padBytes = [0xec, 0x11];
-    for (let i = 0; dataCodewords.length < spec.totalData; i++) {
-      dataCodewords.push(padBytes[i % 2]);
-    }
-
-    // Split into RS blocks (all V1-V6 EC-M blocks have equal data size) and interleave.
-    const blockSize = spec.totalData / spec.blocks;
-    const dataBlocks = [];
-    const ecBlocks = [];
-    for (let b = 0; b < spec.blocks; b++) {
-      const slice = dataCodewords.slice(b * blockSize, (b + 1) * blockSize);
-      dataBlocks.push(slice);
-      ecBlocks.push(rsRemainder(slice, spec.ecPerBlock));
-    }
-    const codewords = [];
-    for (let i = 0; i < blockSize; i++) {
-      for (let b = 0; b < spec.blocks; b++) codewords.push(dataBlocks[b][i]);
-    }
-    for (let i = 0; i < spec.ecPerBlock; i++) {
-      for (let b = 0; b < spec.blocks; b++) codewords.push(ecBlocks[b][i]);
-    }
-
-    const size = spec.size;
-    const base = Array.from({ length: size }, () =>
-      new Array(size).fill(false),
-    );
-    const reserved = Array.from({ length: size }, () =>
-      new Array(size).fill(false),
-    );
-
-    const setModule = (r, c, value) => {
-      if (r < 0 || c < 0 || r >= size || c >= size) return;
-      base[r][c] = value;
-      reserved[r][c] = true;
-    };
-
-    const drawFinder = (top, left) => {
-      for (let dr = -1; dr <= 7; dr++) {
-        for (let dc = -1; dc <= 7; dc++) {
-          const inside = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
-          const border = dr === 0 || dr === 6 || dc === 0 || dc === 6;
-          const center = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
-          setModule(top + dr, left + dc, inside && (border || center));
-        }
-      }
-    };
-    drawFinder(0, 0);
-    drawFinder(0, size - 7);
-    drawFinder(size - 7, 0);
-
-    // Alignment patterns for Version >= 2.
-    for (const r of spec.align) {
-      for (const c of spec.align) {
-        if (reserved[r][c]) continue;
-        for (let dr = -2; dr <= 2; dr++) {
-          for (let dc = -2; dc <= 2; dc++) {
-            const dark =
-              Math.max(Math.abs(dr), Math.abs(dc)) === 2 ||
-              (dr === 0 && dc === 0);
-            setModule(r + dr, c + dc, dark);
-          }
-        }
-      }
-    }
-
-    // Timing patterns.
-    for (let i = 8; i < size - 8; i++) {
-      if (!reserved[6][i]) setModule(6, i, i % 2 === 0);
-      if (!reserved[i][6]) setModule(i, 6, i % 2 === 0);
-    }
-
-    // Dark module + reserve format info areas.
-    setModule(4 * spec.version + 9, 8, true);
-    for (let i = 0; i < 9; i++) {
-      if (i !== 6) {
-        reserved[8][i] = true;
-        reserved[i][8] = true;
-      }
-    }
-    for (let i = 0; i < 8; i++) {
-      reserved[8][size - 1 - i] = true;
-      if (i < 7) reserved[size - 1 - i][8] = true;
-    }
-
-    // Place data bits in 2-column zigzag.
-    let bitIndex = 0;
-    const totalBits = codewords.length * 8;
-    let upward = true;
-    for (let right = size - 1; right >= 1; right -= 2) {
-      if (right === 6) right = 5;
-      for (let step = 0; step < size; step++) {
-        const r = upward ? size - 1 - step : step;
-        for (let dx = 0; dx < 2; dx++) {
-          const c = right - dx;
-          if (reserved[r][c]) continue;
-          let bit = false;
-          if (bitIndex < totalBits) {
-            const byte = codewords[bitIndex >> 3];
-            bit = ((byte >> (7 - (bitIndex & 7))) & 1) === 1;
-          }
-          base[r][c] = bit;
-          bitIndex++;
-        }
-      }
-      upward = !upward;
-    }
-
-    const writeFormat = (grid, mask) => {
-      const fmt = qrFormatBits(mask);
-      const bit = (pos) => ((fmt >> pos) & 1) === 1;
-      // Top-left copy (MSB = bit 14 to LSB = bit 0)
-      const colsTop = [0, 1, 2, 3, 4, 5, 7, 8];
-      for (let i = 0; i < 8; i++) grid[8][colsTop[i]] = bit(14 - i);
-      const rowsLeft = [7, 5, 4, 3, 2, 1, 0];
-      for (let i = 0; i < 7; i++) grid[rowsLeft[i]][8] = bit(6 - i);
-      // Split copy (bottom-left vertical + top-right horizontal)
-      for (let i = 0; i < 7; i++) grid[size - 1 - i][8] = bit(14 - i);
-      for (let i = 0; i < 8; i++) grid[8][size - 8 + i] = bit(7 - i);
-    };
-
-    // Select optimal mask minimizing ISO/IEC 18004 penalty score.
-    let bestMask = 0;
-    let bestScore = Infinity;
-    let bestGrid = null;
-    for (let mask = 0; mask < 8; mask++) {
-      const candidate = base.map((row, r) =>
-        row.map((val, c) =>
-          reserved[r][c] ? val : maskMatches(mask, r, c) ? !val : val,
-        ),
-      );
-      writeFormat(candidate, mask);
-      const score = qrPenalty(candidate);
-      if (score < bestScore) {
-        bestScore = score;
-        bestMask = mask;
-        bestGrid = candidate;
-      }
-    }
-
-    return {
-      version: spec.version,
-      size,
-      mask: bestMask,
-      modules: bestGrid,
-    };
-  }
 
   // Build 26-week heatmap matrix aligned to Sunday..Saturday columns.
   function buildHeatmap(model, rows, endDate = new Date(), weeks = 26) {
@@ -633,9 +213,6 @@
       heatmap,
       topCollection,
       quote,
-      url: REPO_URL,
-      displayUrl: REPO_DISPLAY,
-      qr: encodeQR(REPO_URL),
     };
   }
 
@@ -661,7 +238,6 @@
     } else {
       lines.push(tr("share-text-empty"));
     }
-    lines.push(tr("share-text-cta", { url: data.url }));
     return lines.join("\n");
   }
 
@@ -701,9 +277,6 @@
         })),
       },
       reachedAt,
-      url: REPO_URL,
-      displayUrl: REPO_DISPLAY,
-      qr: encodeQR(REPO_URL),
     };
   }
 
@@ -722,7 +295,6 @@
         metric: fmt(m.metric),
         unit,
       }),
-      tr("share-text-cta", { url: data.url }),
     ].join("\n");
   }
 
@@ -744,9 +316,6 @@
       accentBorder: "rgba(7, 136, 102, 0.24)",
       gold: "#9b7a32",
       heat: ["#eae7dd", "#c7e7d8", "#7ccaa9", "#2fa77a", "#078866"],
-      qrBg: "#ffffff",
-      qrBorder: "#dfd9cb",
-      qrInk: "#13221b",
       tierBg: {
         0: "#eef0ec",
         1: "#f6ede4",
@@ -777,9 +346,6 @@
       accentBorder: "rgba(61, 212, 158, 0.30)",
       gold: "#e0be6d",
       heat: ["#182720", "#174837", "#187153", "#1ba273", "#40dfa3"],
-      qrBg: "#ffffff",
-      qrBorder: "rgba(255, 255, 255, 0.22)",
-      qrInk: "#0e1c16",
       tierBg: {
         0: "rgba(255, 255, 255, 0.06)",
         1: "rgba(198, 128, 76, 0.20)",
@@ -995,37 +561,6 @@
     ctx.restore();
   }
 
-  function drawQRCanvas(ctx, qr, x, y, boxSize, palette) {
-    const quiet = 4;
-    const totalModules = qr.size + quiet * 2;
-    const cell = Math.floor(boxSize / totalModules);
-    const drawSize = cell * totalModules;
-    const padX = x + Math.floor((boxSize - drawSize) / 2);
-    const padY = y + Math.floor((boxSize - drawSize) / 2);
-
-    ctx.save();
-    roundRectPath(ctx, x, y, boxSize, boxSize, 18);
-    ctx.fillStyle = palette.qrBg;
-    ctx.fill();
-    ctx.strokeStyle = palette.qrBorder;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = palette.qrInk;
-    for (let r = 0; r < qr.size; r++) {
-      for (let c = 0; c < qr.size; c++) {
-        if (!qr.modules[r][c]) continue;
-        ctx.fillRect(
-          padX + (c + quiet) * cell,
-          padY + (r + quiet) * cell,
-          cell,
-          cell,
-        );
-      }
-    }
-    ctx.restore();
-  }
-
   function drawPosterBackdrop(ctx, width, height, theme, pal) {
     ctx.save();
     if (theme === "forest") {
@@ -1082,9 +617,9 @@
   }
 
   function drawPosterFooter(ctx, opts) {
-    const { width, pad, pal, sans, data, qrBoxSize = 196, tr } = opts;
-    let y = opts.y;
-
+    const { width, pad, pal, sans, data, tr } = opts;
+    const y = opts.y;
+    ctx.save();
     ctx.strokeStyle = pal.divider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1092,45 +627,36 @@
     ctx.lineTo(width - pad, y);
     ctx.stroke();
 
-    y += 26;
-    const qrX = width - pad - qrBoxSize;
-    const qrY = y - 4;
-    drawQRCanvas(ctx, data.qr, qrX, qrY, qrBoxSize, pal);
-
-    drawBrandMark(ctx, pad, y + 6, 44);
+    ctx.textBaseline = "top";
+    drawBrandMark(ctx, pad, y + 88, 64);
     ctx.fillStyle = pal.ink;
-    ctx.font = `700 26px ${sans}`;
-    ctx.fillText("ZoTracer", pad + 58, y + 8);
+    ctx.font = `700 32px ${sans}`;
+    ctx.fillText("ZoTracer", pad + 82, y + 88);
+    ctx.fillStyle = pal.muted;
+    ctx.font = `500 16px ${sans}`;
+    ctx.fillText(tr("share-card-kicker"), pad + 82, y + 130);
 
+    const reflectionWidth = width - pad * 2 - 340;
     ctx.fillStyle = pal.inkSoft;
-    ctx.font = `500 18px ${sans}`;
-    const promoLines = wrapLines(
+    ctx.font = `600 24px ${fontStack(data.locale, true)}`;
+    const lines = wrapLines(
       ctx,
-      tr("share-footer-tagline"),
-      qrX - pad - 36,
+      tr("share-footer-reflection"),
+      reflectionWidth,
       2,
     );
-    promoLines.forEach((line, idx) => {
-      ctx.fillText(line, pad, y + 64 + idx * 27);
+    ctx.textAlign = "right";
+    lines.forEach((line, index) => {
+      ctx.fillText(line, width - pad, y + 88 + index * 34);
     });
-
-    ctx.fillStyle = pal.accent;
-    ctx.font = `600 16px ${sans}`;
-    ctx.fillText(data.displayUrl, pad, y + 128);
-
-    ctx.fillStyle = pal.faint;
-    ctx.font = `500 14px ${sans}`;
-    ctx.fillText(tr("share-footer-local"), pad, y + 158);
-
-    ctx.textAlign = "center";
     ctx.fillStyle = pal.muted;
-    ctx.font = `600 13px ${sans}`;
+    ctx.font = `500 16px ${sans}`;
     ctx.fillText(
-      tr("share-qr-caption"),
-      qrX + qrBoxSize / 2,
-      qrY + qrBoxSize + 10,
+      tr("share-footer-local"),
+      width - pad,
+      y + 102 + lines.length * 34,
     );
-    ctx.textAlign = "left";
+    ctx.restore();
   }
 
   function renderShareCard(canvas, data, options = {}) {
@@ -1526,7 +1052,7 @@
         );
       });
 
-    // 6. Promotional Footer with Scannable QR Code
+    // 6. Link-free research keepsake footer
     drawPosterFooter(ctx, {
       width: CARD_WIDTH,
       y: y + badgeCardH + 26,
@@ -1534,7 +1060,6 @@
       pal,
       sans,
       data,
-      qrBoxSize: 196,
       tr,
     });
 
@@ -1781,7 +1306,6 @@
       pal,
       sans,
       data,
-      qrBoxSize: 176,
       tr,
     });
 
@@ -2269,8 +1793,6 @@
       feedback.setAttribute("role", "status");
       feedback.setAttribute("aria-live", "polite");
 
-      const qrHint = make("p", "share-qr-hint", tr("share-qr-hint"));
-
       controls.append(fieldGroup("share-style-label", styleToggle));
       if (scopeToggle) {
         controls.append(fieldGroup("share-scope-label", scopeToggle));
@@ -2278,7 +1800,7 @@
       controls.append(fieldGroup("share-name-label", nameInput));
       if (badgeSection) controls.append(badgeSection);
       if (privacyRow) controls.append(privacyRow);
-      controls.append(actions, feedback, qrHint);
+      controls.append(actions, feedback);
 
       layout.append(previewPane, controls);
       panel.append(header, layout);
@@ -2524,13 +2046,10 @@
   }
 
   return {
-    REPO_URL,
-    REPO_DISPLAY,
     CARD_WIDTH,
     CARD_HEIGHT,
     BADGE_CARD_WIDTH,
     BADGE_CARD_HEIGHT,
-    encodeQR,
     buildHeatmap,
     selectShareMilestones,
     buildShareCardData,

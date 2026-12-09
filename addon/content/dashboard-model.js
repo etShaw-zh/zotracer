@@ -729,7 +729,7 @@
     const first = clean(creator.firstName ?? creator.givenName);
     const last = clean(creator.lastName ?? creator.familyName);
     const han = /^[\p{Script=Han}]+$/u;
-    let raw = "";
+    let raw;
     if (first && last) {
       raw =
         han.test(first) && han.test(last) ? last + first : `${first} ${last}`;

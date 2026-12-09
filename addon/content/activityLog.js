@@ -1656,7 +1656,7 @@ const ZoTracerActivityLog = {
       return Zotero.Items.getByLibraryAndKey?.(libraryId, key) || null;
     };
     const libraryId = row.libraryId ?? row.libraryID;
-    let annotationItem = null;
+    let annotationItem;
     let attachmentItem = null;
     try {
       annotationItem =
@@ -1744,7 +1744,7 @@ const ZoTracerActivityLog = {
     }
   },
   initPageSizeControl() {
-    let saved = null;
+    let saved;
     try {
       saved = Zotero.Prefs.get(
         "extensions.zotero.zotracer.dashboard.activityPageSize",
@@ -1816,6 +1816,14 @@ const ZoTracerActivityLog = {
     }
     return this.node("p", "operation-excerpt", text);
   },
+  activityArticleTitle(row) {
+    if (row.articleTitle) return row.articleTitle;
+    const typeKey =
+      { note: "discovery-note", annotation: "discovery-annotation" }[
+        row.itemType
+      ] || "action-fallback";
+    return msg("article-standalone", { type: msg(typeKey) });
+  },
   renderActivityGroup(group) {
     const row = group.rows[0],
       category = this.model.category(row);
@@ -1860,8 +1868,7 @@ const ZoTracerActivityLog = {
     const title = this.node(
       "button",
       "article-link",
-      row.articleTitle ||
-        msg("article-standalone", { type: row.itemType || "activity" }),
+      this.activityArticleTitle(row),
     );
     title.type = "button";
     title.disabled = !row.articleId && !singleAnnotation;

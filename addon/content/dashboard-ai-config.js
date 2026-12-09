@@ -31,7 +31,7 @@
         "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
       model: "qwen-plus",
       models: ["qwen-plus", "qwen-turbo", "qwen-max"],
-      docs: "https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope",
+      docs: "https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key",
     },
     {
       id: "gemini",

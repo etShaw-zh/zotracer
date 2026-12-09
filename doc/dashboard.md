@@ -2,6 +2,8 @@
 
 Open the dashboard through **Reading History**, directly beneath **Recently Read** in the personal library’s collection tree. Clicking or pressing Enter/Space opens the existing dashboard window; repeated activation focuses it. The action preserves the current document-source selection and does not accept item drops. It follows the native library’s collapse and Recently Read visibility/filter state. The previous toolbar entry is removed.
 
+After installation or an update, a small guidance panel appears beside Reading History once for that plugin version. It offers **Open dashboard**, **Got it**, and **Don't show again**. The last option is stored locally and suppresses guidance after future updates too. The panel waits until the entry is visible in the focused Zotero window; it does not expand the library tree or change the selection. Closing it without opting out allows guidance again after the next version update.
+
 The dashboard (localized in English and Simplified Chinese) summarizes recorded interactions. It does not infer reading duration, completion or research quality. Activity-based badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters, while publication badges read Zotero's built-in My Publications collection without modifying Zotero data.
 
 ## Calendar navigation
