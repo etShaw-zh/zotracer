@@ -135,6 +135,7 @@ const ZoTracerActivityLog = {
       layers: "m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5",
       spark: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z",
       settings: "M4 7h9M15 5v4M17 7h3M4 17h3M9 15v4M11 17h9",
+      reports: "M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h6m-6 4h6m-6-8h2",
       more: "M5 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0Zm6 0a1 1 0 1 1 2 0 1 1 0 0 1-2 0Zm6 0a1 1 0 1 1 2 0 1 1 0 0 1-2 0Z",
     };
     const svg = globalThis.document.createElementNS(
@@ -532,6 +533,7 @@ const ZoTracerActivityLog = {
       if (this.publicationsEqual(this.publications, next)) return;
       this.publications = next;
       if (this.ready && this.view === "milestones") this.renderMilestones();
+      if (this.ready && this.view === "reports") this.renderReports?.();
     } catch (error) {
       this.debug?.(
         "refresh publications failed",
@@ -547,7 +549,7 @@ const ZoTracerActivityLog = {
   },
   // Views that show neither the period toolbar nor the activity filters.
   isStaticView(view = this.view) {
-    return view === "milestones" || view === "settings";
+    return view === "milestones" || view === "settings" || view === "reports";
   },
   getPeriod(view = this.view) {
     return this.isRankingView(view) ? this.rankingPeriod : this.period;
@@ -778,7 +780,8 @@ const ZoTracerActivityLog = {
     const headerStatus = this.byId("header-status");
     if (headerStatus)
       headerStatus.hidden =
-        ["milestones", "rankings", "settings"].includes(view) || showSummary;
+        ["milestones", "rankings", "settings", "reports"].includes(view) ||
+        showSummary;
     if (this.byId("ranking-summary"))
       this.byId("ranking-summary").hidden = view !== "rankings";
     const milestoneSummary = this.byId("milestone-summary");
@@ -792,12 +795,15 @@ const ZoTracerActivityLog = {
       "activity",
       "rankings",
       "milestones",
+      "reports",
       "rediscover",
       "insights",
       "wander",
       "settings",
-    ])
-      this.byId("view-" + name).hidden = name !== view;
+    ]) {
+      const panel = this.byId("view-" + name);
+      if (panel) panel.hidden = name !== view;
+    }
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
       el.classList.toggle("selected", el.dataset.view === view);
       if (el.dataset.view === view) el.setAttribute("aria-current", "page");
@@ -813,6 +819,8 @@ const ZoTracerActivityLog = {
       this.isStaticView(view) || this.isDiscoveryView(view);
     const settingsToolbar = this.byId("settings-toolbar");
     if (settingsToolbar) settingsToolbar.hidden = view !== "settings";
+    const reportsToolbar = this.byId("reports-toolbar");
+    if (reportsToolbar) reportsToolbar.hidden = view !== "reports";
     const settingsVersion = this.byId("settings-header-version");
     if (settingsVersion) settingsVersion.hidden = view !== "settings";
     const discoveryToolbar = this.byId("discovery-toolbar");
@@ -829,6 +837,10 @@ const ZoTracerActivityLog = {
       if (view === "rankings") this.renderRankings();
       if (view === "milestones") {
         this.renderMilestones();
+        void this.refreshPublications();
+      }
+      if (view === "reports") {
+        this.renderReports?.();
         void this.refreshPublications();
       }
     }
@@ -1090,6 +1102,7 @@ const ZoTracerActivityLog = {
     this.renderActivity();
     this.renderRankings();
     this.renderMilestones();
+    if (this.view === "reports") this.renderReports?.();
 
     this.text("nav-activity-count", this.compact(rows.length));
   },

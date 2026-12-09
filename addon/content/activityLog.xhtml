@@ -91,6 +91,18 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
               >Milestones</html:span
             ></html:button
           >
+          <html:button
+            class="nav-button"
+            data-view="reports"
+            aria-label="Reports"
+            data-l10n-aria-label="nav-reports"
+            title="Reports"
+            data-l10n-title="nav-reports"
+            ><html:span data-icon="reports"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-reports"
+              >Reports</html:span
+            ></html:button
+          >
           <html:div
             class="nav-caption discovery-caption"
             data-l10n-id="nav-caption-discovery"
@@ -504,6 +516,11 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
         class="settings-tabs"
         hidden="hidden"
       ></html:div>
+      <html:div
+        id="reports-toolbar"
+        class="reports-toolbar"
+        hidden="hidden"
+      ></html:div>
       <html:div class="workspace-scroll" id="workspace-scroll">
         <html:div class="focus-banner" id="focus-filter" hidden="hidden"
           ><html:span id="focus-label"></html:span
@@ -567,8 +584,7 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
                     >First activity</html:span
                   >
                   <html:strong id="first-activity">—</html:strong></html:span
-                ><html:span id="all-active-days">—</html:span
-                ></html:div
+                ><html:span id="all-active-days">—</html:span></html:div
               ></html:section
             >
             <html:section class="card daily-card"
@@ -986,6 +1002,14 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
           >
         </html:section>
         <html:section
+          id="view-reports"
+          class="view-panel"
+          hidden="hidden"
+          aria-label="Reports"
+          data-l10n-aria-label="view-reports-title"
+          ><html:div id="reports-view" class="reports-view"></html:div
+        ></html:section>
+        <html:section
           id="view-rediscover"
           hidden="hidden"
           aria-label="rediscover"
@@ -1041,6 +1065,10 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
   />
   <script
     type="application/javascript"
+    src="chrome://zotracer/content/dashboard-report-model.js"
+  />
+  <script
+    type="application/javascript"
     src="chrome://zotracer/content/activityLog.js"
   />
   <script
@@ -1082,5 +1110,9 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
   <html:script
     type="application/javascript"
     src="chrome://zotracer/content/dashboard-share.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-reports.js"
   />
 </window>

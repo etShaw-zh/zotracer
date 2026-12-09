@@ -955,6 +955,9 @@
     } else if (period === "month") {
       start.setDate(1);
       end.setMonth(end.getMonth() + 1, 0);
+    } else if (period === "year") {
+      start.setMonth(0, 1);
+      end.setMonth(11, 31);
     } else if (period === "all") {
       start.setTime(0);
       end.setTime(+now);
@@ -978,6 +981,14 @@
         date.getMonth() + 1,
         0,
       ).getDate();
+      date.setDate(Math.min(day, last));
+    } else if (period === "year") {
+      const month = date.getMonth();
+      const day = date.getDate();
+      date.setDate(1);
+      date.setFullYear(date.getFullYear() + direction);
+      date.setMonth(month, 1);
+      const last = new Date(date.getFullYear(), month + 1, 0).getDate();
       date.setDate(Math.min(day, last));
     } else
       date.setDate(date.getDate() + direction * (period === "week" ? 7 : 1));
