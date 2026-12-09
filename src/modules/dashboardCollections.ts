@@ -7,7 +7,10 @@ export async function readDashboardCollections(relations: any[]) {
     name: string;
     libraryName: string;
   }[] = [];
-  const nativeLibraries = new Map<number, Zotero.Library>();
+  const nativeLibraries = new Map<
+    number,
+    ReturnType<typeof Zotero.Libraries.getAll>[number]
+  >();
   try {
     for (const library of Zotero.Libraries.getAll?.() || [])
       nativeLibraries.set(library.libraryID, library);
