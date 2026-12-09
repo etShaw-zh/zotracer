@@ -1,10 +1,10 @@
 pref-title = ZoTracer
 pref-description = 你的研究轨迹，一目了然。
-pref-flomo-title = 发送笔记到 Flomo
+pref-flomo-title = 发送到 Flomo
 pref-flomo-help = 获取 Flomo Webhook 地址
 pref-help = { $name } Build { $version } { $time }
 pref-repository = 项目仓库：https://github.com/etShaw-zh/zotracer
 pref-author-url = 作者主页：https://xiaojianjun.cn
 pref-flomo-webhook = Flomo Webhook 地址
-    .title = 在此输入您的 Flomo webhook 地址
+    .title = 输入你的 Flomo Webhook 地址
     .placeholder = https://flomoapp.com/iwh/...

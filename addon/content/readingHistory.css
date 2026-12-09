@@ -16,3 +16,64 @@
   outline-offset: -2px;
   border-radius: 3px;
 }
+
+/* A native arrow panel anchors the guidance without changing tree selection. */
+#zotracer-reading-history-hint {
+  --panel-padding: 0px;
+  --arrowpanel-padding: 0px;
+}
+#zotracer-reading-history-hint .zotracer-hint-content {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 18px;
+  color: var(--text-color, inherit);
+  font: menu;
+}
+.zotracer-hint-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.zotracer-hint-description {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.zotracer-hint-never {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.zotracer-hint-never-input {
+  margin: 0;
+}
+.zotracer-hint-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.zotracer-hint-actions button {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--material-border-color, #abb6af);
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+.zotracer-hint-open {
+  background: #078866;
+  border-color: #078866 !important;
+  color: #fff;
+}
+.zotracer-hint-dismiss {
+  background: transparent;
+  color: inherit;
+}
+.zotracer-hint-actions button:focus-visible,
+.zotracer-hint-never-input:focus-visible {
+  outline: 2px solid var(--focus-border-color, #078866);
+  outline-offset: 2px;
+}

@@ -5,10 +5,12 @@ const CATALOG = {
   "reading-history-label": "阅读历史",
   "reading-history-tooltip": "打开 ZoTracer 阅读历史",
 };
-function setup(getString = (id) => `zotracer-${id}`) {
+function setup(getString = (id) => `zotracer-${id}`, language) {
   const bindings = [],
+    hints = [],
     events = [];
   const api = {
+    Prefs: { get: () => language },
     Libraries: { userLibraryID: 1 },
     CollectionTreeRow: class {},
     ZoTracer: { DatabaseManager: {} },
@@ -16,8 +18,17 @@ function setup(getString = (id) => `zotracer-${id}`) {
   const { UIManager } = loadTS("src/modules/ui.ts", {
     Zotero: api,
     __imports: {
-      "../../package.json": { config: { addonRef: "zotracer" } },
+      "../../package.json": {
+        config: { addonRef: "zotracer" },
+        version: "2.0.7",
+      },
       "../utils/locale": { getString },
+      "./readingHistoryHint": {
+        installReadingHistoryHint: (options) => {
+          hints.push(options);
+          return () => events.push("hint-disposed");
+        },
+      },
       "./readingHistoryEntry": {
         installReadingHistoryEntry: (options) => {
           bindings.push(options);
@@ -57,7 +68,15 @@ function setup(getString = (id) => `zotracer-${id}`) {
       handlers,
     };
   }
-  return { manager, main, bindings, events, dashboard, windows: () => windows };
+  return {
+    manager,
+    main,
+    bindings,
+    hints,
+    events,
+    dashboard,
+    windows: () => windows,
+  };
 }
 test("per-window registration is idempotent and unload removes only that window", async () => {
   const e = setup(),
@@ -70,9 +89,14 @@ test("per-window registration is idempotent and unload removes only that window"
   ]);
   assert.equal(e.bindings.length, 2);
   await e.manager.unregisterUI(one);
-  assert.deepEqual(e.events, ["disposed"]);
+  assert.deepEqual(e.events, ["hint-disposed", "disposed"]);
   await e.manager.unregisterUI();
-  assert.deepEqual(e.events, ["disposed", "disposed"]);
+  assert.deepEqual(e.events, [
+    "hint-disposed",
+    "disposed",
+    "hint-disposed",
+    "disposed",
+  ]);
 });
 test("unload cancels a registration waiting for native collection-tree readiness", async () => {
   const e = setup(),
@@ -118,4 +142,44 @@ test("repeated entry activation focuses a single dashboard and a closed dashboar
   await e.manager.openActivityLogWindow(win);
   assert.equal(e.windows(), 2);
   await e.manager.unregisterUI();
+});
+
+test("entry guidance shares a window claim, follows the plugin version, and opens the dashboard", async () => {
+  const e = setup();
+  const one = e.main(),
+    two = e.main();
+  await e.manager.registerReadingHistory(one);
+  await e.manager.registerReadingHistory(two);
+  assert.equal(e.hints.length, 2);
+  assert.equal(e.hints[0].version, "2.0.7");
+  assert.equal(e.hints[0].shared, e.hints[1].shared);
+  assert.equal(e.hints[0].strings.never, "Don't show again");
+  e.hints[0].open();
+  assert.equal(e.windows(), 1);
+  await e.manager.unregisterUI();
+});
+
+test("entry guidance language overrides mirror the native Fluent catalogs", async () => {
+  for (const locale of ["en-US", "zh-CN"]) {
+    const e = setup(undefined, locale);
+    const win = e.main();
+    await e.manager.registerReadingHistory(win);
+    const source = require("node:fs").readFileSync(
+      `addon/locale/${locale}/addon.ftl`,
+      "utf8",
+    );
+    for (const [field, suffix] of Object.entries({
+      title: "title",
+      description: "description",
+      open: "open",
+      dismiss: "dismiss",
+      never: "never",
+    })) {
+      const line = source
+        .split("\n")
+        .find((line) => line.startsWith(`reading-history-hint-${suffix} = `));
+      assert.equal(e.hints[0].strings[field], line.split(" = ")[1]);
+    }
+    await e.manager.unregisterUI();
+  }
 });

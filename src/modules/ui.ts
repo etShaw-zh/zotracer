@@ -1,17 +1,30 @@
-import { config } from "../../package.json";
+import { config, version } from "../../package.json";
 import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
+import { installReadingHistoryHint } from "./readingHistoryHint";
 
 const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
-// Mirrors addon.ftl for the two collection-tree messages. The dashboard can
+// Mirrors addon.ftl for the collection-tree entry and its guidance. The dashboard can
 // override the interface language, and this entry has to follow it; Fluent
 // here always resolves through the Zotero locale.
 const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
   "en-US": {
+    "reading-history-hint-title": "Your research dashboard starts here",
+    "reading-history-hint-description":
+      "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
+    "reading-history-hint-open": "Open dashboard",
+    "reading-history-hint-dismiss": "Got it",
+    "reading-history-hint-never": "Don't show again",
     "reading-history-label": "Reading History",
     "reading-history-tooltip": "Open ZoTracer reading history",
   },
   "zh-CN": {
+    "reading-history-hint-title": "从这里打开研究面板",
+    "reading-history-hint-description":
+      "点击「阅读历史」，即可在 ZoTracer 研究面板中查看阅读、批注与笔记记录。",
+    "reading-history-hint-open": "打开研究面板",
+    "reading-history-hint-dismiss": "知道了",
+    "reading-history-hint-never": "不再显示",
     "reading-history-label": "阅读历史",
     "reading-history-tooltip": "打开 ZoTracer 阅读历史",
   },
@@ -54,6 +67,7 @@ export class UIManager {
   private static instance: UIManager;
   private windows = new Map<Window, WindowBinding>();
   private dashboard: Window | null = null;
+  private hintWindow: { owner: Window | null } = { owner: null };
 
   private constructor() {}
   public static getInstance(): UIManager {
@@ -110,6 +124,50 @@ export class UIManager {
             },
             styleURL: `chrome://${config.addonRef}/content/readingHistory.css`,
           });
+          const disposeEntry = binding.dispose;
+          try {
+            const disposeHint = installReadingHistoryHint({
+              win,
+              container,
+              version,
+              shared: this.hintWindow,
+              getPref: (key) => Zotero.Prefs.get(key, true),
+              setPref: (key, value) => Zotero.Prefs.set(key, value, true),
+              strings: {
+                title: localizedString(
+                  "reading-history-hint-title",
+                  "Your research dashboard starts here",
+                ),
+                description: localizedString(
+                  "reading-history-hint-description",
+                  "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
+                ),
+                open: localizedString(
+                  "reading-history-hint-open",
+                  "Open dashboard",
+                ),
+                dismiss: localizedString(
+                  "reading-history-hint-dismiss",
+                  "Got it",
+                ),
+                never: localizedString(
+                  "reading-history-hint-never",
+                  "Don't show again",
+                ),
+              },
+              open: () => {
+                void this.openActivityLogWindow(win);
+              },
+              onError: (error) =>
+                ztoolkit.log("[ZoTracer] Entry guidance failed", error),
+            });
+            binding.dispose = () => {
+              disposeHint();
+              disposeEntry?.();
+            };
+          } catch (error) {
+            ztoolkit.log("[ZoTracer] Unable to install entry guidance", error);
+          }
           return;
         }
         await new Promise<void>((resolve) => {

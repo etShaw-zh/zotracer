@@ -1952,3 +1952,41 @@ test("renderActivityGroup routes annotation excerpts and locate buttons to exact
   locateButtons[1].listeners.click();
   assert.deepEqual(JSON.parse(JSON.stringify(opened)), [annRow1, annRow2]);
 });
+
+test("standalone activity titles translate item types in both interface languages", () => {
+  for (const [locale, expected] of [
+    ["zh-CN", "独立笔记"],
+    ["en-US", "Standalone Note"],
+  ]) {
+    const context = {
+      window: { addEventListener() {} },
+      Zotero: { locale, Prefs: { get: () => locale } },
+    };
+    vm.createContext(context);
+    vm.runInContext(
+      fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
+      context,
+    );
+    vm.runInContext(
+      fs.readFileSync("addon/content/activityLog.js", "utf8") +
+        "\nglobalThis.view=ZoTracerActivityLog;",
+      context,
+    );
+    assert.equal(
+      context.view.activityArticleTitle({ itemType: "note" }),
+      expected,
+    );
+    assert.equal(
+      context.view.activityArticleTitle({
+        articleTitle: "Original title",
+        itemType: "note",
+      }),
+      "Original title",
+    );
+    assert.ok(
+      !context.view
+        .activityArticleTitle({ itemType: "customType" })
+        .includes("customType"),
+    );
+  }
+});

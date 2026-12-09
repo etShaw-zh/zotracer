@@ -26,3 +26,10 @@ activitylog-column-source = Source
 # Collection Tree Entry
 reading-history-label = Reading History
 reading-history-tooltip = Open ZoTracer reading history
+
+# Install/update entry guidance
+reading-history-hint-title = Your research dashboard starts here
+reading-history-hint-description = Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.
+reading-history-hint-open = Open dashboard
+reading-history-hint-dismiss = Got it
+reading-history-hint-never = Don't show again

@@ -1,6 +1,6 @@
 {
   "name": "zotracer",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "Your research journey, at a glance: a local research history and dashboard for Zotero.",
   "config": {
     "addonName": "ZoTracer",
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.28.0",
-    "@types/node": "^22.14.1",
+    "@types/node": "^26.6.11",
     "eslint": "^9.28.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.3",
