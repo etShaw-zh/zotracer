@@ -518,6 +518,17 @@ share-badges-auto = Auto top 6
 share-badges-count = { $count }/6 selected
 share-badges-reset = Reset
 share-badges-hint = Pick up to 6; remaining slots fill with your highest tiers.
+report-share-card = Share PNG card
+share-report-modal-title = Share report card
+share-report-modal-subtitle = Export a snapshot of your periodic research report.
+share-report-include-focus = Show top collections and tags
+share-report-highlights = Period highlights
+share-report-hero-label = Period activity summary
+share-report-quote-streak = Kept a { $weeks }-week active streak across { $days } reading days.
+share-report-text-summary = My { $title } ({ $period }) in ZoTracer: { $activities } activities across { $articles } articles over { $days } active days.
+share-report-text-milestones = Milestone tiers reached in this period: { $count }.
+share-report-text-publications = Annual publications recorded: { $count }.
+share-report-avg-per-day = Avg. per active day
 
 
 activity-group-details = Show { $count } operations

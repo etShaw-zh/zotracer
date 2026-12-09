@@ -298,6 +298,149 @@
     ].join("\n");
   }
 
+  function pickReportHighlightQuote(report, tr, formatNumber) {
+    const metrics = report?.metrics || {};
+    if (!metrics.total) return tr("share-quote-empty");
+    const streak = report?.rhythm?.longestWeekStreak || 0;
+    if (report?.kind === "year" && streak >= 4) {
+      return tr("share-report-quote-streak", {
+        weeks: formatNumber(streak),
+        days: formatNumber(metrics.activeDays || 0),
+      });
+    }
+    if ((metrics.revisitedArticles || 0) >= 5) {
+      return tr("share-quote-revisited", {
+        count: formatNumber(metrics.revisitedArticles),
+      });
+    }
+    if ((metrics.annotations || 0) >= 15) {
+      return tr("share-quote-annotations", {
+        annotations: formatNumber(metrics.annotations),
+        articles: formatNumber(metrics.positiveArticles || 0),
+      });
+    }
+    if ((metrics.activeDays || 0) >= 10) {
+      return tr("share-quote-rhythm", {
+        days: formatNumber(metrics.activeDays),
+      });
+    }
+    return tr("share-quote-steady", {
+      count: formatNumber(metrics.total),
+    });
+  }
+
+  function buildReportShareData({
+    report,
+    periodLabel = "",
+    scopeLabel = "",
+    displayName = "",
+    includeFocusDetails = false,
+    theme = "editorial",
+    locale = "en-US",
+    tr = (id) => id,
+  }) {
+    const rawKind = report?.kind;
+    const kind = rawKind === "year" || rawKind === "week" ? rawKind : "month";
+    const m = report?.metrics || {};
+    const total = Number(m.total || 0);
+    const reading = Number(m.reading || 0);
+    const annotations = Number(m.annotations || 0);
+    const notes = Number(m.notes || 0);
+    const library = Number(m.library || 0);
+    const metrics = {
+      total,
+      activeDays: Number(m.activeDays || 0),
+      positiveArticles: Number(m.positiveArticles ?? m.articles ?? 0),
+      annotations,
+      notes,
+      reading,
+      library,
+      addedArticles: Number(m.addedArticles || 0),
+      revisitedArticles: Number(m.revisitedArticles || 0),
+      charteroSeconds: Number(m.charteroSeconds ?? m.readingSeconds ?? 0),
+    };
+    const categories = [
+      { id: "reading", count: reading, color: "#12b981" },
+      { id: "annotations", count: annotations, color: "#4385ee" },
+      { id: "notes", count: notes, color: "#8874dc" },
+      { id: "library", count: library, color: "#d9a349" },
+    ].map((cat) => ({
+      ...cat,
+      percent: total ? (cat.count / total) * 100 : 0,
+    }));
+
+    const focus = report?.focus || {};
+    const rawCollections = focus.collections || focus.topCollections || [];
+    const rawTags = focus.tags || focus.topTags || [];
+    const optInFocus = Boolean(includeFocusDetails);
+    const fmtNum = (n) => new Intl.NumberFormat(locale).format(n);
+
+    return {
+      kind,
+      theme: theme === "forest" ? "forest" : "editorial",
+      locale,
+      displayName: String(displayName || "")
+        .trim()
+        .slice(0, 32),
+      periodLabel: String(
+        periodLabel || tr("report-current-" + kind) || "",
+      ).trim(),
+      scope: report?.scope || "personal",
+      scopeLabel: String(scopeLabel || "").trim(),
+      reportTitle: tr("report-md-title-" + kind),
+      compareLabel: report?.range?.isCurrent
+        ? tr("report-compare-to-date")
+        : tr("report-compare-previous"),
+      metrics,
+      categories,
+      deltas: report?.deltas || {},
+      carryover: report?.carryover || {
+        continuedArticles: 0,
+        newArticles: 0,
+      },
+      rhythm: report?.rhythm || {},
+      milestones: (report?.periodMilestones || []).slice(0, 3),
+      publicationsCount: (report?.periodPublications || []).length,
+      includeFocusDetails: optInFocus,
+      topCollections: optInFocus ? rawCollections.slice(0, 4) : [],
+      topTags: optInFocus ? rawTags.slice(0, 6) : [],
+      quote: pickReportHighlightQuote(
+        { kind, metrics, rhythm: report?.rhythm },
+        tr,
+        fmtNum,
+      ),
+    };
+  }
+
+  function buildReportShareText(data, tr) {
+    const fmt = (n) => new Intl.NumberFormat(data.locale).format(n);
+    if (!data?.metrics?.total) return tr("share-text-empty");
+    const lines = [
+      tr("share-report-text-summary", {
+        title: data.reportTitle,
+        period: data.periodLabel,
+        activities: fmt(data.metrics.total),
+        articles: fmt(data.metrics.positiveArticles),
+        days: fmt(data.metrics.activeDays),
+      }),
+    ];
+    if (data.milestones?.length) {
+      lines.push(
+        tr("share-report-text-milestones", {
+          count: fmt(data.milestones.length),
+        }),
+      );
+    }
+    if (data.kind === "year" && data.publicationsCount > 0) {
+      lines.push(
+        tr("share-report-text-publications", {
+          count: fmt(data.publicationsCount),
+        }),
+      );
+    }
+    return lines.join("\n");
+  }
+
   // ---- Canvas 2D Poster Renderer ----
 
   const PALETTES = {
@@ -1066,6 +1209,982 @@
     return canvas;
   }
 
+  function formatReportDeltaText(deltaObj, fmt) {
+    if (!deltaObj || typeof deltaObj.delta !== "number") return "";
+    if (deltaObj.delta === 0) return "0";
+    const sign = deltaObj.delta > 0 ? "+" : "-";
+    const absDelta = fmt(Math.abs(deltaObj.delta));
+    if (deltaObj.pct !== null && deltaObj.pct !== undefined) {
+      const pctSign = deltaObj.pct > 0 ? "+" : "";
+      return `${sign}${absDelta} (${pctSign}${deltaObj.pct}%)`;
+    }
+    return `${sign}${absDelta}`;
+  }
+
+  function formatReportDurationText(seconds, tr) {
+    const mins = Math.round(Number(seconds || 0) / 60);
+    if (mins < 60) return tr("report-duration-minutes", { count: mins });
+    const hours = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return rem
+      ? tr("report-duration-hours-minutes", { hours, minutes: rem })
+      : tr("report-duration-hours", { hours });
+  }
+
+  function parseReportDayDate(isoDate) {
+    const parts = String(isoDate || "")
+      .slice(0, 10)
+      .split("-")
+      .map(Number);
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+      return new Date(NaN);
+    }
+    return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+  }
+
+  function drawStackedBarColumn(ctx, x, y, w, h, bucket, paletteColors) {
+    if (h <= 0 || !bucket?.total) return;
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, Math.min(4, w / 2));
+    ctx.clip();
+    if (bucket.future) ctx.globalAlpha = 0.28;
+    const order = [
+      ["reading", paletteColors.reading],
+      ["annotations", paletteColors.annotations],
+      ["notes", paletteColors.notes],
+      ["library", paletteColors.library],
+    ];
+    let curBottom = y + h;
+    for (const [key, color] of order) {
+      const val = Number(bucket[key] || 0);
+      if (!val) continue;
+      const segH = (val / bucket.total) * h;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, curBottom - segH, w, segH + 0.5);
+      curBottom -= segH;
+    }
+    ctx.restore();
+  }
+
+  function renderReportShareCard(canvas, data, options = {}) {
+    const { badgeImages = new Map(), tr = (id) => id } = options;
+    canvas.width = CARD_WIDTH;
+    canvas.height = CARD_HEIGHT;
+    const ctx = canvas.getContext("2d");
+    const pal = PALETTES[data.theme] || PALETTES.editorial;
+    const sans = fontStack(data.locale, false);
+    const serif = fontStack(data.locale, true);
+    const fmt = (n) => new Intl.NumberFormat(data.locale).format(n);
+    const isZh = String(data.locale || "")
+      .toLowerCase()
+      .startsWith("zh");
+    const pad = 64;
+    const contentW = CARD_WIDTH - pad * 2;
+    const catColors = {
+      reading: "#12b981",
+      annotations: "#4385ee",
+      notes: "#8874dc",
+      library: "#d9a349",
+    };
+
+    // 1. Background canvas & subtle atmosphere
+    drawPosterBackdrop(ctx, CARD_WIDTH, CARD_HEIGHT, data.theme, pal);
+
+    // 2. Masthead header
+    let y = 58;
+    drawBrandMark(ctx, pad, y, 52);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 30px ${sans}`;
+    ctx.textBaseline = "top";
+    ctx.fillText("ZoTracer", pad + 68, y + 2);
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `600 ${isZh ? 14 : 12}px ${sans}`;
+    const mastSub = data.reportTitle || tr("report-md-title-" + data.kind);
+    ctx.fillText(isZh ? mastSub : mastSub.toUpperCase(), pad + 69, y + 36);
+
+    ctx.textAlign = "right";
+    ctx.font = `600 15px ${sans}`;
+    const pillText = truncateText(ctx, data.periodLabel || "", 360);
+    const pillW = Math.max(88, ctx.measureText(pillText).width + 30);
+    const pillH = 34;
+    const pillX = CARD_WIDTH - pad - pillW;
+    roundRectPath(ctx, pillX, y + 4, pillW, pillH, 17);
+    ctx.fillStyle = pal.accentSoft;
+    ctx.fill();
+    ctx.strokeStyle = pal.accentBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = pal.accent;
+    ctx.textBaseline = "middle";
+    ctx.fillText(pillText, CARD_WIDTH - pad - 15, y + 4 + pillH / 2 + 0.5);
+
+    const rightSub =
+      data.displayName ||
+      (data.scope === "collaborative" ? data.scopeLabel : "");
+    if (rightSub) {
+      ctx.textBaseline = "top";
+      ctx.fillStyle = pal.inkSoft;
+      ctx.font = `600 16px ${sans}`;
+      ctx.fillText(truncateText(ctx, rightSub, 360), CARD_WIDTH - pad, y + 44);
+    }
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+    y += 74;
+    ctx.strokeStyle = pal.divider;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pad, y);
+    ctx.lineTo(CARD_WIDTH - pad, y);
+    ctx.stroke();
+
+    // 3. Hero Monument + Comparison Delta + Quote + 4-KPI Strip
+    y += 30;
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 ${isZh ? 15 : 13}px ${sans}`;
+    const heroEyebrow = tr("share-report-hero-label");
+    ctx.fillText(isZh ? heroEyebrow : heroEyebrow.toUpperCase(), pad, y);
+
+    if (data.scopeLabel) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 13px ${sans}`;
+      ctx.fillText(
+        truncateText(ctx, data.scopeLabel, 320),
+        CARD_WIDTH - pad,
+        y,
+      );
+      ctx.textAlign = "left";
+    }
+
+    y += 26;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 90px ${sans}`;
+    const heroValStr = fmt(data.metrics.total);
+    ctx.fillText(heroValStr, pad, y - 6);
+
+    const numWidth = ctx.measureText(heroValStr).width;
+    const unitX = Math.min(pad + numWidth + 24, CARD_WIDTH - pad - 360);
+    ctx.fillStyle = pal.inkSoft;
+    ctx.font = `500 22px ${sans}`;
+    ctx.fillText(
+      truncateText(
+        ctx,
+        tr("share-card-hero-sub", {
+          articles: fmt(data.metrics.positiveArticles),
+          days: fmt(data.metrics.activeDays),
+        }),
+        CARD_WIDTH - pad - unitX,
+      ),
+      unitX,
+      y + 18,
+    );
+
+    const totalDeltaText = formatReportDeltaText(data.deltas?.total, fmt);
+    if (totalDeltaText) {
+      const d = data.deltas.total.delta;
+      const deltaFull = truncateText(
+        ctx,
+        `${totalDeltaText} · ${data.compareLabel}`,
+        CARD_WIDTH - pad - unitX - 24,
+      );
+      ctx.font = `600 13px ${sans}`;
+      const dpW = ctx.measureText(deltaFull).width + 22;
+      roundRectPath(ctx, unitX, y + 52, dpW, 26, 13);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      ctx.strokeStyle = pal.cardBorder;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle =
+        d > 0
+          ? pal.accent
+          : d < 0
+            ? data.theme === "forest"
+              ? "#ee8379"
+              : "#c2574f"
+            : pal.muted;
+      ctx.textBaseline = "middle";
+      ctx.fillText(deltaFull, unitX + 11, y + 65.5);
+      ctx.textBaseline = "top";
+    }
+
+    y += 102;
+    ctx.save();
+    ctx.font = `${isZh ? "500" : "italic 400"} 20px ${serif}`;
+    const quoteLines = wrapLines(ctx, data.quote, contentW - 24, 2);
+    const barHeight = Math.max(24, quoteLines.length * 28 - 4);
+    ctx.fillStyle = pal.accent;
+    roundRectPath(ctx, pad, y + 1, 4, barHeight, 2);
+    ctx.fill();
+    ctx.fillStyle = pal.inkSoft;
+    quoteLines.forEach((line, idx) => {
+      ctx.fillText(line, pad + 18, y + idx * 28);
+    });
+    ctx.restore();
+
+    y += quoteLines.length > 1 ? 72 : 44;
+    const statGap = 16;
+    const statW = (contentW - statGap * 3) / 4;
+    const statH = 100;
+    const statItems = [
+      {
+        label: tr("report-kpi-active-days"),
+        value: fmt(data.metrics.activeDays),
+        deltaObj: data.deltas?.activeDays,
+        color: "#078866",
+      },
+      {
+        label: tr("report-kpi-articles"),
+        value: fmt(data.metrics.positiveArticles),
+        deltaObj: data.deltas?.positiveArticles,
+        color: "#12b981",
+      },
+      {
+        label: tr("report-kpi-annotations"),
+        value: fmt(data.metrics.annotations),
+        deltaObj: data.deltas?.annotations,
+        color: "#4385ee",
+      },
+      {
+        label: tr("report-kpi-notes"),
+        value: fmt(data.metrics.notes),
+        deltaObj: data.deltas?.notes,
+        color: "#8874dc",
+      },
+    ];
+    statItems.forEach((item, idx) => {
+      const sx = pad + idx * (statW + statGap);
+      roundRectPath(ctx, sx, y, statW, statH, 16);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      ctx.strokeStyle = pal.cardBorder;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(sx + 20, y + 22, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = item.color;
+      ctx.fill();
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 13px ${sans}`;
+      ctx.fillText(truncateText(ctx, item.label, statW - 44), sx + 32, y + 15);
+
+      ctx.fillStyle = pal.ink;
+      ctx.font = `700 30px ${sans}`;
+      ctx.fillText(item.value, sx + 20, y + 39);
+
+      const dText = formatReportDeltaText(item.deltaObj, fmt);
+      if (dText) {
+        const dVal = item.deltaObj?.delta || 0;
+        ctx.fillStyle =
+          dVal > 0
+            ? pal.accent
+            : dVal < 0
+              ? data.theme === "forest"
+                ? "#ee8379"
+                : "#c2574f"
+              : pal.faint;
+        ctx.font = `600 12px ${sans}`;
+        ctx.fillText(truncateText(ctx, dText, statW - 36), sx + 20, y + 76);
+      }
+    });
+
+    // 4. Signature Rhythm Visualization Card
+    y += statH + 22;
+    const innerPad = 28;
+    const gridW = contentW - innerPad * 2;
+    const heatCardH = 446;
+    roundRectPath(ctx, pad, y, contentW, heatCardH, 20);
+    ctx.fillStyle = pal.card;
+    ctx.fill();
+    ctx.strokeStyle = pal.cardBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 18px ${sans}`;
+    ctx.fillText(tr("report-section-rhythm"), pad + innerPad, y + 20);
+
+    // Right peak / streak metadata
+    const metaBadges = [];
+    if (data.kind === "year") {
+      if (data.rhythm?.peakMonth?.date) {
+        const mDate = parseReportDayDate(data.rhythm.peakMonth.date);
+        const mLabel = Number.isFinite(+mDate)
+          ? mDate.toLocaleDateString(data.locale, { month: "short" })
+          : data.rhythm.peakMonth.date;
+        metaBadges.push(
+          tr("report-peak-month", {
+            month: mLabel,
+            count: fmt(data.rhythm.peakMonth.total),
+          }),
+        );
+      }
+      if ((data.rhythm?.longestWeekStreak || 0) > 0) {
+        metaBadges.push(
+          tr("report-longest-streak", {
+            weeks: fmt(data.rhythm.longestWeekStreak),
+          }),
+        );
+      }
+    } else if (data.kind === "month") {
+      if (data.rhythm?.peakDay?.date) {
+        const dDate = parseReportDayDate(data.rhythm.peakDay.date);
+        const dLabel = Number.isFinite(+dDate)
+          ? dDate.toLocaleDateString(data.locale, {
+              month: "short",
+              day: "numeric",
+            })
+          : data.rhythm.peakDay.date;
+        metaBadges.push(
+          tr("report-peak-day", {
+            date: dLabel,
+            count: fmt(data.rhythm.peakDay.total),
+          }),
+        );
+      }
+      if (data.rhythm?.peakWeekday) {
+        const wd = new Date(
+          2026,
+          0,
+          5 + data.rhythm.peakWeekday.weekday,
+        ).toLocaleDateString(data.locale, { weekday: "short" });
+        metaBadges.push(tr("report-peak-weekday", { day: wd }));
+      }
+    } else if (data.rhythm?.peakBucket?.date) {
+      const pDate = parseReportDayDate(data.rhythm.peakBucket.date);
+      const pLabel = Number.isFinite(+pDate)
+        ? pDate.toLocaleDateString(data.locale, { weekday: "short" })
+        : data.rhythm.peakBucket.date;
+      metaBadges.push(
+        tr("report-peak-day", {
+          date: pLabel,
+          count: fmt(data.rhythm.peakBucket.total),
+        }),
+      );
+    }
+
+    if (metaBadges.length) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 13px ${sans}`;
+      ctx.fillText(
+        truncateText(ctx, metaBadges.join("  ·  "), contentW - 220),
+        pad + contentW - innerPad,
+        y + 23,
+      );
+      ctx.textAlign = "left";
+    }
+
+    if (data.kind === "year") {
+      // Top half: 52-week full-year calendar heatmap
+      const hm = data.rhythm?.heatmap || {};
+      const cols = Math.max(52, hm.columns || 53);
+      const cellGap = 3.5;
+      const cellSize = Math.min(14, (gridW - cellGap * (cols - 1)) / cols);
+      const actualGridW = cols * cellSize + (cols - 1) * cellGap;
+      const gridX = pad + innerPad + (gridW - actualGridW) / 2;
+      const monthY = y + 54;
+      const gridY = y + 72;
+
+      ctx.fillStyle = pal.faint;
+      ctx.font = `500 11px ${sans}`;
+      let lastLabelX = -999;
+      for (const m of hm.months || []) {
+        const mx = gridX + m.col * (cellSize + cellGap);
+        if (mx - lastLabelX < 40) continue;
+        const monthDate = m.date || new Date(2026, m.month || 0, 1);
+        const label = monthDate.toLocaleDateString(data.locale, {
+          month: "short",
+        });
+        ctx.fillText(label, mx, monthY);
+        lastLabelX = mx;
+      }
+
+      for (const cell of hm.cells || []) {
+        if (cell.inYear === false || cell.level === -2) continue;
+        const cx = gridX + cell.col * (cellSize + cellGap);
+        const cy = gridY + cell.row * (cellSize + cellGap);
+        ctx.save();
+        if (cell.future || cell.level === -1) ctx.globalAlpha = 0.25;
+        roundRectPath(ctx, cx, cy, cellSize, cellSize, 2.5);
+        ctx.fillStyle = pal.heat[Math.max(0, cell.level || 0)] || pal.heat[0];
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Divider before 12-month stacked bars
+      const divY = y + 198;
+      ctx.strokeStyle = pal.divider;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad + innerPad, divY);
+      ctx.lineTo(pad + contentW - innerPad, divY);
+      ctx.stroke();
+
+      // Bottom half: 12-month trend bars
+      const buckets = data.rhythm?.buckets || [];
+      const barCount = Math.max(1, buckets.length);
+      const barAreaTop = y + 218;
+      const maxBarH = 112;
+      const slotW = gridW / barCount;
+      const barW = Math.min(34, slotW * 0.56);
+      const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
+
+      ctx.textAlign = "center";
+      buckets.forEach((b, idx) => {
+        const cx = pad + innerPad + slotW * (idx + 0.5);
+        const bx = cx - barW / 2;
+        if (b.total > 0) {
+          const h = Math.max(6, (b.total / maxTotal) * maxBarH);
+          drawStackedBarColumn(
+            ctx,
+            bx,
+            barAreaTop + maxBarH - h,
+            barW,
+            h,
+            b,
+            catColors,
+          );
+          ctx.fillStyle = pal.muted;
+          ctx.font = `600 11px ${sans}`;
+          ctx.fillText(
+            fmt(b.total),
+            cx,
+            Math.max(y + 204, barAreaTop + maxBarH - h - 16),
+          );
+        } else {
+          ctx.fillStyle = pal.heat[0];
+          roundRectPath(ctx, bx, barAreaTop + maxBarH - 3, barW, 3, 1.5);
+          ctx.fill();
+        }
+        const mDate = parseReportDayDate(b.date);
+        const mLbl = Number.isFinite(+mDate)
+          ? mDate.toLocaleDateString(data.locale, { month: "short" })
+          : String(idx + 1);
+        ctx.fillStyle = pal.faint;
+        ctx.font = `500 12px ${sans}`;
+        ctx.fillText(mLbl, cx, barAreaTop + maxBarH + 10);
+      });
+      ctx.textAlign = "left";
+    } else if (data.kind === "month") {
+      // Top half: 28-31 daily stacked bars
+      const buckets = data.rhythm?.buckets || [];
+      const count = Math.max(1, buckets.length);
+      const barAreaTop = y + 66;
+      const maxBarH = 158;
+      const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
+      const slotW = gridW / count;
+      const barW = Math.min(18, Math.max(8, slotW * 0.65));
+
+      ctx.textAlign = "center";
+      buckets.forEach((b, idx) => {
+        const cx = pad + innerPad + slotW * (idx + 0.5);
+        const bx = cx - barW / 2;
+        if (b.total > 0) {
+          const h = Math.max(5, (b.total / maxTotal) * maxBarH);
+          drawStackedBarColumn(
+            ctx,
+            bx,
+            barAreaTop + maxBarH - h,
+            barW,
+            h,
+            b,
+            catColors,
+          );
+        } else {
+          ctx.save();
+          if (b.future) ctx.globalAlpha = 0.25;
+          ctx.fillStyle = pal.heat[0];
+          roundRectPath(ctx, bx, barAreaTop + maxBarH - 3, barW, 3, 1.5);
+          ctx.fill();
+          ctx.restore();
+        }
+        const dayNum = idx + 1;
+        if (dayNum === 1 || dayNum % 5 === 0 || dayNum === buckets.length) {
+          ctx.fillStyle = pal.faint;
+          ctx.font = `500 11px ${sans}`;
+          ctx.fillText(String(dayNum), cx, barAreaTop + maxBarH + 10);
+        }
+      });
+      ctx.textAlign = "left";
+
+      // Divider before 7-column weekday distribution
+      const divY = y + 258;
+      ctx.strokeStyle = pal.divider;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad + innerPad, divY);
+      ctx.lineTo(pad + contentW - innerPad, divY);
+      ctx.stroke();
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 13px ${sans}`;
+      ctx.fillText(
+        tr("report-weekday-distribution"),
+        pad + innerPad,
+        divY + 14,
+      );
+
+      const weekdays = data.rhythm?.weekdayBuckets || [];
+      const wdMax = Math.max(1, ...weekdays.map((w) => w.total || 0));
+      const wdGap = 14;
+      const wdColW = (gridW - wdGap * 6) / 7;
+      const wdY = divY + 40;
+      weekdays.forEach((w, idx) => {
+        const wx = pad + innerPad + idx * (wdColW + wdGap);
+        const wdName = new Date(2026, 0, 5 + w.weekday).toLocaleDateString(
+          data.locale,
+          { weekday: "short" },
+        );
+        ctx.fillStyle = pal.muted;
+        ctx.font = `500 12px ${sans}`;
+        ctx.fillText(truncateText(ctx, wdName, wdColW), wx, wdY);
+
+        roundRectPath(ctx, wx, wdY + 22, wdColW, 7, 3.5);
+        ctx.fillStyle = pal.heat[0];
+        ctx.fill();
+        if (w.total > 0) {
+          const fillW = Math.max(8, (w.total / wdMax) * wdColW);
+          roundRectPath(ctx, wx, wdY + 22, fillW, 7, 3.5);
+          ctx.fillStyle = pal.accent;
+          ctx.fill();
+        }
+        ctx.fillStyle = pal.ink;
+        ctx.font = `700 15px ${sans}`;
+        ctx.fillText(fmt(w.total || 0), wx, wdY + 36);
+      });
+    } else {
+      // Weekly 7-day stacked bars
+      const buckets = data.rhythm?.buckets || [];
+      const count = Math.max(1, buckets.length);
+      const barAreaTop = y + 84;
+      const maxBarH = 228;
+      const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
+      const slotW = gridW / count;
+      const barW = Math.min(48, slotW * 0.48);
+
+      ctx.textAlign = "center";
+      buckets.forEach((b, idx) => {
+        const cx = pad + innerPad + slotW * (idx + 0.5);
+        const bx = cx - barW / 2;
+        if (b.total > 0) {
+          const h = Math.max(8, (b.total / maxTotal) * maxBarH);
+          drawStackedBarColumn(
+            ctx,
+            bx,
+            barAreaTop + maxBarH - h,
+            barW,
+            h,
+            b,
+            catColors,
+          );
+          ctx.fillStyle = pal.inkSoft;
+          ctx.font = `600 13px ${sans}`;
+          ctx.fillText(fmt(b.total), cx, barAreaTop + maxBarH - h - 20);
+        } else {
+          ctx.save();
+          if (b.future) ctx.globalAlpha = 0.25;
+          ctx.fillStyle = pal.heat[0];
+          roundRectPath(ctx, bx, barAreaTop + maxBarH - 4, barW, 4, 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        const dDate = parseReportDayDate(b.date);
+        const wdLabel = Number.isFinite(+dDate)
+          ? dDate.toLocaleDateString(data.locale, { weekday: "short" })
+          : String(idx + 1);
+        ctx.fillStyle = pal.muted;
+        ctx.font = `600 13px ${sans}`;
+        ctx.fillText(wdLabel, cx, barAreaTop + maxBarH + 14);
+      });
+      ctx.textAlign = "left";
+    }
+
+    // Category proportion bar + legend inside Rhythm Card
+    const barY = y + heatCardH - 64;
+    const barH = 10;
+    roundRectPath(ctx, pad + innerPad, barY, gridW, barH, 5);
+    ctx.fillStyle = pal.heat[0];
+    ctx.fill();
+    if (data.metrics.total > 0) {
+      ctx.save();
+      roundRectPath(ctx, pad + innerPad, barY, gridW, barH, 5);
+      ctx.clip();
+      let bx = pad + innerPad;
+      for (const cat of data.categories) {
+        if (!cat.count) continue;
+        const segW = Math.max(4, (cat.count / data.metrics.total) * gridW);
+        ctx.fillStyle = cat.color;
+        ctx.fillRect(bx, barY, segW + 1, barH);
+        bx += segW;
+      }
+      ctx.restore();
+    }
+
+    const legendY = barY + 20;
+    const legendStep = gridW / 4;
+    data.categories.forEach((cat, idx) => {
+      const lx = pad + innerPad + idx * legendStep;
+      ctx.beginPath();
+      ctx.arc(lx + 5, legendY + 8, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = cat.color;
+      ctx.fill();
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 13px ${sans}`;
+      const pct = Math.round(cat.percent);
+      const label = truncateText(
+        ctx,
+        `${tr("category-" + cat.id)} ${pct}%`,
+        legendStep - 22,
+      );
+      ctx.fillText(label, lx + 15, legendY + 1);
+    });
+
+    // 5. Research Highlights / Milestones / Opt-in Focus Card
+    y += heatCardH + 22;
+    const card5H = 338;
+    roundRectPath(ctx, pad, y, contentW, card5H, 20);
+    ctx.fillStyle = pal.card;
+    ctx.fill();
+    ctx.strokeStyle = pal.cardBorder;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    const hasFocusMode =
+      data.includeFocusDetails &&
+      (data.topCollections.length > 0 || data.topTags.length > 0);
+    const hasMilestoneMode = !hasFocusMode && data.milestones.length > 0;
+    const card5Title = hasFocusMode
+      ? tr("report-section-focus")
+      : hasMilestoneMode
+        ? tr("report-section-milestones")
+        : tr("share-report-highlights");
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 18px ${sans}`;
+    ctx.fillText(card5Title, pad + innerPad, y + 22);
+
+    const summaryPills = [
+      `${tr("report-kpi-added")}: ${fmt(data.metrics.addedArticles)}`,
+      `${tr("report-kpi-revisited")}: ${fmt(data.metrics.revisitedArticles)}`,
+      tr("report-carryover-summary", {
+        continued: fmt(data.carryover?.continuedArticles || 0),
+        added: fmt(data.carryover?.newArticles || 0),
+      }),
+    ];
+    if (data.metrics.charteroSeconds > 0) {
+      summaryPills.push(
+        `${tr("report-kpi-chartero")}: ${formatReportDurationText(data.metrics.charteroSeconds, tr)}`,
+      );
+    }
+    if (data.kind === "year" && data.publicationsCount > 0) {
+      summaryPills.push(
+        `${tr("report-section-publications")}: ${fmt(data.publicationsCount)}`,
+      );
+    }
+
+    if (hasFocusMode) {
+      // Mode A: Opt-in Collections & Tags + bottom summary strip
+      const colW = (gridW - 28) / 2;
+      const bodyY = y + 62;
+      const rightX = pad + innerPad + colW + 28;
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 13px ${sans}`;
+      ctx.fillText(tr("report-focus-collections"), pad + innerPad, bodyY);
+      ctx.fillText(tr("report-focus-tags"), rightX, bodyY);
+
+      if (data.topCollections.length) {
+        const colMax = Math.max(
+          1,
+          ...data.topCollections.map((c) => c.total || 0),
+        );
+        data.topCollections.slice(0, 4).forEach((c, idx) => {
+          const ry = bodyY + 26 + idx * 42;
+          ctx.fillStyle = pal.ink;
+          ctx.font = `600 14px ${sans}`;
+          ctx.fillText(
+            truncateText(ctx, c.name || "", colW - 64),
+            pad + innerPad,
+            ry,
+          );
+          ctx.textAlign = "right";
+          ctx.fillStyle = pal.muted;
+          ctx.font = `600 13px ${sans}`;
+          ctx.fillText(fmt(c.total || 0), pad + innerPad + colW, ry);
+          ctx.textAlign = "left";
+
+          roundRectPath(ctx, pad + innerPad, ry + 22, colW, 6, 3);
+          ctx.fillStyle = pal.heat[0];
+          ctx.fill();
+          if (c.total > 0) {
+            roundRectPath(
+              ctx,
+              pad + innerPad,
+              ry + 22,
+              Math.max(8, (c.total / colMax) * colW),
+              6,
+              3,
+            );
+            ctx.fillStyle = pal.accent;
+            ctx.fill();
+          }
+        });
+      } else {
+        ctx.fillStyle = pal.faint;
+        ctx.font = `500 14px ${sans}`;
+        ctx.fillText(tr("report-no-collections"), pad + innerPad, bodyY + 34);
+      }
+
+      if (data.topTags.length) {
+        let tx = rightX;
+        let ty = bodyY + 26;
+        const maxX = rightX + colW;
+        for (const t of data.topTags.slice(0, 6)) {
+          const tagLabel = `${t.name || ""} (${fmt(t.count || 0)})`;
+          ctx.font = `600 13px ${sans}`;
+          const pillTxt = truncateText(ctx, tagLabel, colW - 22);
+          const pw = ctx.measureText(pillTxt).width + 20;
+          if (tx + pw > maxX && tx > rightX) {
+            tx = rightX;
+            ty += 38;
+          }
+          if (ty > y + card5H - 86) break;
+          roundRectPath(ctx, tx, ty, pw, 30, 15);
+          ctx.fillStyle = pal.accentSoft;
+          ctx.fill();
+          ctx.strokeStyle = pal.accentBorder;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = pal.accent;
+          ctx.textBaseline = "middle";
+          ctx.fillText(pillTxt, tx + 10, ty + 15.5);
+          ctx.textBaseline = "top";
+          tx += pw + 8;
+        }
+      } else {
+        ctx.fillStyle = pal.faint;
+        ctx.font = `500 14px ${sans}`;
+        ctx.fillText(tr("report-no-tags"), rightX, bodyY + 34);
+      }
+
+      const stripY = y + card5H - 52;
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 13px ${sans}`;
+      ctx.fillText(
+        truncateText(ctx, summaryPills.join("  ·  "), gridW),
+        pad + innerPad,
+        stripY,
+      );
+    } else if (hasMilestoneMode) {
+      // Mode B: In-period milestones medallions (up to 3) + bottom summary strip
+      const count = data.milestones.length;
+      const slotW = gridW / Math.max(1, count);
+      const medalR = 44;
+      const rowTop = y + 74;
+
+      data.milestones.slice(0, 3).forEach((m, idx) => {
+        const sx = pad + innerPad + idx * slotW;
+        const cx = sx + medalR + 8;
+        const cy = rowTop + medalR + 10;
+        drawMedallionCanvas(
+          ctx,
+          cx,
+          cy,
+          medalR,
+          m,
+          badgeImages.get(m.id) || null,
+        );
+        const textX = sx + medalR * 2 + 24;
+        const textMaxW = slotW - (medalR * 2 + 32);
+
+        ctx.fillStyle = pal.ink;
+        ctx.font = `700 16px ${sans}`;
+        ctx.fillText(
+          truncateText(ctx, tr("milestone-" + m.id + "-title"), textMaxW),
+          textX,
+          rowTop + 10,
+        );
+
+        const tierLabel = tr(
+          "milestone-tier-" + String(m.tierName || "bronze").toLowerCase(),
+        );
+        ctx.font = `700 11px ${sans}`;
+        const badgeText = isZh ? tierLabel : tierLabel.toUpperCase();
+        const tW = ctx.measureText(badgeText).width + 16;
+        roundRectPath(ctx, textX, rowTop + 38, tW, 22, 11);
+        ctx.fillStyle = pal.tierBg[m.tier] || pal.tierBg[1];
+        ctx.fill();
+        ctx.fillStyle = pal.tierInk[m.tier] || pal.tierInk[1];
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeText, textX + 8, rowTop + 49.5);
+        ctx.textBaseline = "top";
+
+        const valMetric = m.metric ?? m.threshold ?? 0;
+        ctx.fillStyle = pal.muted;
+        ctx.font = `500 13px ${sans}`;
+        ctx.fillText(
+          truncateText(
+            ctx,
+            `${fmt(valMetric)} ${tr("milestone-" + m.id + "-unit")}`,
+            textMaxW,
+          ),
+          textX,
+          rowTop + 70,
+        );
+      });
+
+      const stripY = y + card5H - 56;
+      ctx.strokeStyle = pal.divider;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad + innerPad, stripY - 14);
+      ctx.lineTo(pad + contentW - innerPad, stripY - 14);
+      ctx.stroke();
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 13px ${sans}`;
+      ctx.fillText(
+        truncateText(ctx, summaryPills.join("  ·  "), gridW),
+        pad + innerPad,
+        stripY + 4,
+      );
+    } else {
+      // Mode C: 2x2 research highlight tiles
+      const tiles = [
+        {
+          label: tr("report-kpi-added"),
+          value: fmt(data.metrics.addedArticles),
+          sub: formatReportDeltaText(data.deltas?.addedArticles, fmt) || "—",
+          color: "#d9a349",
+        },
+        {
+          label: tr("report-kpi-revisited"),
+          value: fmt(data.metrics.revisitedArticles),
+          sub: tr("report-carryover-summary", {
+            continued: fmt(data.carryover?.continuedArticles || 0),
+            added: fmt(data.carryover?.newArticles || 0),
+          }),
+          color: "#4385ee",
+        },
+        {
+          label: tr("share-report-avg-per-day"),
+          value: data.metrics.activeDays
+            ? (data.metrics.total / data.metrics.activeDays).toFixed(1)
+            : "0",
+          sub: tr("share-card-hero-sub", {
+            articles: fmt(data.metrics.positiveArticles),
+            days: fmt(data.metrics.activeDays),
+          }),
+          color: "#12b981",
+        },
+      ];
+
+      if (data.kind === "year" && data.publicationsCount > 0) {
+        tiles.push({
+          label: tr("report-section-publications"),
+          value: fmt(data.publicationsCount),
+          sub: data.periodLabel,
+          color: "#8874dc",
+        });
+      } else if (data.metrics.charteroSeconds > 0) {
+        tiles.push({
+          label: tr("report-kpi-chartero"),
+          value: formatReportDurationText(data.metrics.charteroSeconds, tr),
+          sub: data.periodLabel,
+          color: "#8874dc",
+        });
+      } else if (
+        data.kind === "year" &&
+        (data.rhythm?.longestWeekStreak || 0) > 0
+      ) {
+        tiles.push({
+          label: tr("report-longest-streak", {
+            weeks: fmt(data.rhythm.longestWeekStreak),
+          }),
+          value: fmt(data.rhythm.longestWeekStreak),
+          sub: data.periodLabel,
+          color: "#8874dc",
+        });
+      } else {
+        tiles.push({
+          label: tr("report-kpi-annotations"),
+          value: fmt(data.metrics.annotations),
+          sub: `${tr("report-kpi-notes")}: ${fmt(data.metrics.notes)}`,
+          color: "#8874dc",
+        });
+      }
+
+      const tileGap = 14;
+      const tileW = (gridW - tileGap) / 2;
+      const tileH = 112;
+      const topY = y + 66;
+      tiles.slice(0, 4).forEach((tile, idx) => {
+        const colIdx = idx % 2;
+        const rowIdx = Math.floor(idx / 2);
+        const tx = pad + innerPad + colIdx * (tileW + tileGap);
+        const ty = topY + rowIdx * (tileH + tileGap);
+
+        roundRectPath(ctx, tx, ty, tileW, tileH, 14);
+        ctx.fillStyle =
+          data.theme === "forest" ? "rgba(255, 255, 255, 0.03)" : pal.bg;
+        ctx.fill();
+        ctx.strokeStyle = pal.cardBorder;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(tx + 18, ty + 22, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = tile.color;
+        ctx.fill();
+
+        ctx.fillStyle = pal.muted;
+        ctx.font = `600 13px ${sans}`;
+        ctx.fillText(
+          truncateText(ctx, tile.label, tileW - 44),
+          tx + 30,
+          ty + 15,
+        );
+
+        ctx.fillStyle = pal.ink;
+        ctx.font = `700 30px ${sans}`;
+        ctx.fillText(
+          truncateText(ctx, tile.value, tileW - 36),
+          tx + 18,
+          ty + 40,
+        );
+
+        ctx.fillStyle = pal.faint;
+        ctx.font = `500 12px ${sans}`;
+        ctx.fillText(
+          truncateText(ctx, tile.sub || "", tileW - 36),
+          tx + 18,
+          ty + 80,
+        );
+      });
+    }
+
+    // 6. Link-free research keepsake footer
+    drawPosterFooter(ctx, {
+      width: CARD_WIDTH,
+      y: y + card5H + 24,
+      pad,
+      pal,
+      sans,
+      data,
+      tr,
+    });
+
+    return canvas;
+  }
+
   function renderBadgeShareCard(canvas, data, options = {}) {
     const { badgeImages = new Map(), tr = (id) => id } = options;
     canvas.width = BADGE_CARD_WIDTH;
@@ -1543,6 +2662,7 @@
       cardWidth = CARD_WIDTH,
       cardHeight = CARD_HEIGHT,
       showDashboardControls = false,
+      showReportControls = false,
       getFilename,
       renderPoster,
       getCopyText,
@@ -1571,6 +2691,7 @@
         rangeMode: "all",
         displayName: String(readPref(zotero, "shareName", "") || ""),
         includeTopCollection: false,
+        includeFocusDetails: false,
         selectedBadgeIds: showDashboardControls ? readSavedBadges() : [],
       };
 
@@ -1742,6 +2863,20 @@
         privacyRow.append(
           collectionCheck,
           make("span", "", tr("share-include-collection")),
+        );
+      } else if (showReportControls) {
+        privacyRow = make("label", "share-checkbox");
+        const focusCheck = make("input", "");
+        focusCheck.type = "checkbox";
+        focusCheck.id = "share-report-include-focus";
+        focusCheck.checked = state.includeFocusDetails;
+        focusCheck.addEventListener("change", () => {
+          state.includeFocusDetails = focusCheck.checked;
+          redraw();
+        });
+        privacyRow.append(
+          focusCheck,
+          make("span", "", tr("share-report-include-focus")),
         );
       }
 
@@ -2026,8 +3161,52 @@
       });
     }
 
+    async function openReportShareDialog(
+      report,
+      { periodLabel = "", scopeLabel = "" } = {},
+    ) {
+      if (!report) return;
+      return openShareModal({
+        titleId: "share-report-modal-title",
+        subtitleId: "share-report-modal-subtitle",
+        previewFrameClass: "share-preview-frame",
+        cardWidth: CARD_WIDTH,
+        cardHeight: CARD_HEIGHT,
+        showReportControls: true,
+        getFilename: () => {
+          if (report.kind === "year") {
+            return `zotracer-annual-report-${report.range.start.getFullYear()}.png`;
+          }
+          if (report.kind === "month") {
+            return `zotracer-monthly-report-${report.coverage.rangeStartKey.slice(0, 7)}.png`;
+          }
+          return `zotracer-weekly-report-${report.coverage.rangeStartKey}.png`;
+        },
+        renderPoster: (canvas, state) => {
+          const data = buildReportShareData({
+            report,
+            periodLabel,
+            scopeLabel,
+            displayName: state.displayName,
+            includeFocusDetails: state.includeFocusDetails,
+            theme: state.theme,
+            locale: L10n ? L10n.locale() : "en-US",
+            tr,
+          });
+          renderReportShareCard(canvas, data, {
+            badgeImages: badgeCache,
+            tr,
+          });
+          return data;
+        },
+        getCopyText: (data) => buildReportShareText(data, tr),
+        getMilestonesForImages: () => report.periodMilestones || [],
+      });
+    }
+
     ui.openShareDialog = openShareDialog;
     ui.openBadgeShareDialog = openBadgeShareDialog;
+    ui.openReportShareDialog = openReportShareDialog;
     ui.closeShareDialog = closeShareDialog;
 
     const bindShare = () => {
@@ -2056,8 +3235,11 @@
     buildShareText,
     buildBadgeShareData,
     buildBadgeShareText,
+    buildReportShareData,
+    buildReportShareText,
     renderShareCard,
     renderBadgeShareCard,
+    renderReportShareCard,
     attach,
   };
 });

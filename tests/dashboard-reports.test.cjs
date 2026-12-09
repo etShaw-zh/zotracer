@@ -579,6 +579,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       checked: false,
       style: {},
       dataset: {},
+      listeners: {},
       children: [],
       get firstChild() {
         return this.children[0] || null;
@@ -598,7 +599,9 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       getAttribute(k) {
         return attrs[k];
       },
-      addEventListener() {},
+      addEventListener(ev, fn) {
+        this.listeners[ev] = fn;
+      },
       append(...items) {
         this.children.push(...items);
       },
@@ -637,6 +640,10 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     notice() {},
   };
 
+  let sharedReportCall = null;
+  ui.openReportShareDialog = (report, opts) => {
+    sharedReportCall = { report, opts };
+  };
   reportsUI.attach(ui, {}, { document: fakeDoc });
   ui.reportAnchor = new Date(2026, 11, 9);
   ui.reportScope = "collaborative";
@@ -645,8 +652,8 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   assert.equal(toolbar.children.length, 3);
   const actions = toolbar.children[2];
   assert.equal(actions.className, "toolbar-actions reports-toolbar-right");
-  // Order inside toolbar-actions: [#report-group-select, .report-scope-control, #report-open-html]
-  assert.equal(actions.children.length, 3);
+  // Order inside toolbar-actions: [#report-group-select, .report-scope-control, #report-share-card, #report-open-html]
+  assert.equal(actions.children.length, 4);
   assert.equal(actions.children[0].id, "report-group-select");
   const scopeControl = actions.children[1];
   assert.equal(
@@ -657,7 +664,17 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     scopeControl.children.map((b) => b.dataset.reportScope),
     ["all", "personal", "collaborative"],
   );
-  const openBtn = actions.children[2];
+  const shareBtn = actions.children[2];
+  assert.equal(shareBtn.id, "report-share-card");
+  assert.equal(shareBtn.className, "icon-button");
+  assert.ok(shareBtn.title);
+  assert.ok(shareBtn.getAttribute("aria-label"));
+  shareBtn.listeners.click();
+  assert.equal(sharedReportCall?.report?.kind, "month");
+  assert.ok(sharedReportCall?.opts?.periodLabel);
+  assert.ok(sharedReportCall?.opts?.scopeLabel);
+
+  const openBtn = actions.children[3];
   assert.equal(openBtn.id, "report-open-html");
   assert.equal(openBtn.className, "icon-button");
   assert.ok(openBtn.title);

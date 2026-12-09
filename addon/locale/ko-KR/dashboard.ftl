@@ -518,6 +518,17 @@ share-badges-auto = 상위 6개 자동 선택
 share-badges-count = { $count }/6개 선택됨
 share-badges-reset = 초기화
 share-badges-hint = 최대 6개까지 선택하세요. 남은 자리는 가장 높은 등급으로 채워집니다.
+report-share-card = PNG 카드 공유
+share-report-modal-title = 보고서 카드 공유
+share-report-modal-subtitle = 기간별 연구 보고서 요약 이미지를 저장하거나 복사합니다.
+share-report-include-focus = 주요 컬렉션 및 태그 표시
+share-report-highlights = 기간 하이라이트
+share-report-hero-label = 기간 활동 요약
+share-report-quote-streak = { $days }일의 활동일 동안 { $weeks }주 연속 연구 리듬을 유지했습니다.
+share-report-text-summary = ZoTracer의 { $title } ({ $period }): { $days }일의 활동일 동안 { $articles }편의 문헌에서 { $activities }건의 활동을 기록했습니다.
+share-report-text-milestones = 이 기간에 달성한 마일스톤 등급: { $count }개.
+share-report-text-publications = 연간 학술 성과 기록: { $count }건.
+share-report-avg-per-day = 활동일당 평균
 
 
 activity-group-details = 작업 { $count }건 보기

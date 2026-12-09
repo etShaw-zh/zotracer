@@ -518,6 +518,17 @@ share-badges-auto = 自动按等级
 share-badges-count = 已选 { $count }/6
 share-badges-reset = 重置
 share-badges-hint = 最多选择 6 枚，其余位置按徽章等级自动补齐。
+report-share-card = 生成分享图片
+share-report-modal-title = 分享报告卡片
+share-report-modal-subtitle = 在本机生成阶段报告图片卡片，可保存或复制。
+share-report-include-focus = 展示重点集合与标签
+share-report-highlights = 本期亮点
+share-report-hero-label = 本期活动概览
+share-report-quote-streak = 保持了连续 { $weeks } 周的活跃节奏，累计 { $days } 个活跃日。
+share-report-text-summary = 我在 ZoTracer 的{ $title }（{ $period }）：{ $days } 个活跃日内围绕 { $articles } 篇文献共记录 { $activities } 次活动。
+share-report-text-milestones = 本期新达成里程碑等级：{ $count } 项。
+share-report-text-publications = 本年收录学术产出：{ $count } 项。
+share-report-avg-per-day = 活跃日均活动
 
 
 activity-group-details = 查看 { $count } 条操作

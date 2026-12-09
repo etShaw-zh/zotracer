@@ -518,6 +518,17 @@ share-badges-auto = 6 premiers automatiques
 share-badges-count = { $count }/6 sélectionnés
 share-badges-reset = Réinitialiser
 share-badges-hint = Choisissez-en 6 au maximum ; les places restantes se remplissent avec vos paliers les plus élevés.
+report-share-card = Partager la carte PNG
+share-report-modal-title = Partager la carte du bilan
+share-report-modal-subtitle = Exporter un aperçu illustré de votre bilan périodique.
+share-report-include-focus = Afficher les principales collections et étiquettes
+share-report-highlights = Temps forts de la période
+share-report-hero-label = Synthèse d’activité de la période
+share-report-quote-streak = Série active de { $weeks } semaines maintenue sur { $days } jours de lecture.
+share-report-text-summary = Mon { $title } ({ $period }) dans ZoTracer : { $activities } activités sur { $articles } articles pendant { $days } jours actifs.
+share-report-text-milestones = Paliers de jalons atteints sur la période : { $count }.
+share-report-text-publications = Publications annuelles enregistrées : { $count }.
+share-report-avg-per-day = Moy. par jour actif
 
 
 activity-group-details = Afficher { $count } opérations

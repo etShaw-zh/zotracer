@@ -518,6 +518,17 @@ share-badges-auto = 上位 6 件を自動選択
 share-badges-count = { $count }/6 件選択
 share-badges-reset = リセット
 share-badges-hint = 6 件まで選択できます。残りは最高ティアで自動的に埋まります。
+report-share-card = PNG カードを共有
+share-report-modal-title = レポートカードを共有
+share-report-modal-subtitle = 期間レポートのスナップショット画像を作成して保存・コピーできます。
+share-report-include-focus = 上位のコレクションとタグを表示
+share-report-highlights = 期間のハイライト
+share-report-hero-label = 期間アクティビティ概要
+share-report-quote-streak = { $days } 日の活動日を通じて { $weeks } 週連続のペースを維持しました。
+share-report-text-summary = ZoTracer の{ $title }（{ $period }）：{ $days } 日の活動日で { $articles } 本の文献に対し { $activities } 件のアクティビティを記録しました。
+share-report-text-milestones = この期間に達成したマイルストーンランク：{ $count } 件。
+share-report-text-publications = 年間の業績記録：{ $count } 件。
+share-report-avg-per-day = 活動日1日平均
 
 
 activity-group-details = { $count } 件の操作を表示

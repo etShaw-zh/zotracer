@@ -361,3 +361,178 @@ for (const locale of require("node:fs")
         assert.equal(poster.qr, undefined);
       }
     });
+
+test("buildReportShareData enforces privacy default for focus details and buildReportShareText stays link-free", () => {
+  const reportModel = require("../addon/content/dashboard-report-model.js");
+  const rows = [
+    ...makeSampleRows(),
+    {
+      id: 900,
+      timestamp: "2025-02-10 10:00:00",
+      libraryId: 1,
+      articleId: 100,
+      articleTitle: "Paper 0",
+      activityType: "open_file",
+      itemType: "attachment",
+      topicTags: ["Dialogic"],
+    },
+  ];
+  const relations = [
+    {
+      libraryId: 1,
+      articleId: 100,
+      collectionIDs: [10],
+      authors: [{ name: "Ada Lovelace", role: "author" }],
+    },
+  ];
+  const collections = [
+    { id: 10, name: "Research Methods", parentId: null, libraryId: 1 },
+  ];
+  const annual = reportModel.buildPeriodicReport({
+    model,
+    kind: "year",
+    scope: "personal",
+    anchor: new Date("2025-05-20T12:00:00"),
+    now: new Date("2025-12-20T12:00:00"),
+    allRows: rows,
+    relations,
+    collections,
+    publications: [{ id: 1, title: "Annual Paper", timestamp: "2025-06-01" }],
+  });
+  const tr = (id, args) => l10n.t(id, args);
+
+  const hiddenFocus = share.buildReportShareData({
+    report: annual,
+    periodLabel: "2025",
+    scopeLabel: "Personal Study",
+    includeFocusDetails: false,
+    theme: "editorial",
+    locale: "en-US",
+    tr,
+  });
+  assert.deepEqual(hiddenFocus.topCollections, []);
+  assert.deepEqual(hiddenFocus.topTags, []);
+  assert.equal(hiddenFocus.publicationsCount, 1);
+
+  const revealedFocus = share.buildReportShareData({
+    report: annual,
+    periodLabel: "2025",
+    scopeLabel: "Personal Study",
+    includeFocusDetails: true,
+    theme: "forest",
+    locale: "en-US",
+    tr,
+  });
+  assert.equal(revealedFocus.theme, "forest");
+  assert.equal(revealedFocus.topCollections.length, 1);
+  assert.equal(revealedFocus.topCollections[0].name, "Research Methods");
+
+  const caption = share.buildReportShareText(revealedFocus, tr);
+  assert.match(caption, /2025/);
+  assert.match(caption, /ZoTracer/);
+  assert.doesNotMatch(caption, /https?:|github\.com|扫码|Scan to/);
+});
+
+test("renderReportShareCard renders year, month, and week reports across all locales and themes", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const reportModel = require("../addon/content/dashboard-report-model.js");
+  const rows = makeSampleRows();
+  const relations = [{ libraryId: 1, articleId: 100, collectionIDs: [10] }];
+  const collections = [
+    { id: 10, name: "Methods", parentId: null, libraryId: 1 },
+  ];
+
+  const reportsByKind = {
+    year: reportModel.buildPeriodicReport({
+      model,
+      kind: "year",
+      scope: "personal",
+      anchor: new Date("2025-05-20T12:00:00"),
+      now: new Date("2025-12-20T12:00:00"),
+      allRows: rows,
+      relations,
+      collections,
+      publications: [{ id: 1, title: "Annual Paper", timestamp: "2025-06-01" }],
+    }),
+    month: reportModel.buildPeriodicReport({
+      model,
+      kind: "month",
+      scope: "personal",
+      anchor: new Date("2025-05-20T12:00:00"),
+      now: new Date("2025-05-20T12:00:00"),
+      allRows: rows,
+      relations,
+      collections,
+    }),
+    week: reportModel.buildPeriodicReport({
+      model,
+      kind: "week",
+      scope: "personal",
+      anchor: new Date("2025-05-12T12:00:00"),
+      now: new Date("2025-05-20T12:00:00"),
+      allRows: rows,
+      relations,
+      collections,
+    }),
+  };
+
+  const locales = fs
+    .readdirSync("addon/locale")
+    .filter((name) => fs.existsSync(`addon/locale/${name}/dashboard.ftl`))
+    .sort();
+
+  for (const locale of locales) {
+    const context = { Zotero: { locale, Prefs: { get: () => locale } } };
+    vm.runInNewContext(
+      fs.readFileSync(
+        require.resolve("../addon/content/dashboard-l10n.js"),
+        "utf8",
+      ),
+      context,
+    );
+    const local = context.ZoTracerL10n;
+    const tr = (id, args) => local.t(id, args);
+
+    for (const kind of ["year", "month", "week"]) {
+      for (const theme of ["editorial", "forest"]) {
+        const includeFocusDetails = kind === "month";
+        const data = share.buildReportShareData({
+          report: reportsByKind[kind],
+          periodLabel: kind === "year" ? "2025" : "2025-05",
+          scopeLabel: tr("scope-personal"),
+          displayName: "Dr. Lin",
+          includeFocusDetails,
+          theme,
+          locale,
+          tr,
+        });
+        const texts = [];
+        const canvas = {
+          width: 0,
+          height: 0,
+          getContext: () =>
+            new Proxy(
+              {
+                measureText: (text) => ({ width: String(text).length * 9 }),
+                fillText: (text) => texts.push(String(text)),
+                createLinearGradient: () => ({ addColorStop() {} }),
+                createRadialGradient: () => ({ addColorStop() {} }),
+              },
+              { get: (target, key) => target[key] ?? (() => {}) },
+            ),
+        };
+        share.renderReportShareCard(canvas, data, { tr });
+        assert.equal(canvas.width, share.CARD_WIDTH);
+        assert.equal(canvas.height, share.CARD_HEIGHT);
+        const joined = texts.join("\n");
+        assert.ok(texts.includes("ZoTracer"));
+        assert.ok(texts.includes("Dr. Lin"));
+        assert.ok(texts.includes(tr("share-footer-reflection")));
+        assert.ok(texts.includes(tr("share-footer-local")));
+        assert.doesNotMatch(joined, /(share|report)-[a-z-]+/);
+        assert.doesNotMatch(joined, /https?:|github\.com|扫码|Scan to/);
+      }
+    }
+  }
+});

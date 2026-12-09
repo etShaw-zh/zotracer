@@ -296,6 +296,21 @@
       }
       right.append(scopeControl);
 
+      const shareBtn = el(doc, "button", "icon-button");
+      shareBtn.id = "report-share-card";
+      shareBtn.type = "button";
+      shareBtn.title = tr("report-share-card");
+      shareBtn.setAttribute("aria-label", tr("report-share-card"));
+      shareBtn.disabled = !report.metrics.total;
+      shareBtn.append(ui.icon("shareCard"));
+      shareBtn.addEventListener("click", () => {
+        if (!ui.lastReport) return;
+        void ui.openReportShareDialog?.(ui.lastReport, {
+          periodLabel: formatPeriodLabel(ui.lastReport, appLocale()),
+          scopeLabel: currentScopeLabel(),
+        });
+      });
+
       const openHtmlBtn = el(doc, "button", "icon-button");
       openHtmlBtn.id = "report-open-html";
       openHtmlBtn.type = "button";
@@ -305,7 +320,7 @@
       openHtmlBtn.append(ui.icon("share"));
       openHtmlBtn.addEventListener("click", handleOpenHTML);
 
-      right.append(openHtmlBtn);
+      right.append(shareBtn, openHtmlBtn);
       toolbar.append(kindControl, datesWrap, right);
     }
 
