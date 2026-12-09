@@ -320,3 +320,49 @@ test("collaborative candidate cap is global across groups and keeps newest order
   assert.equal(data.rows[0].id, 2102);
   assert.equal(data.rows.at(-1).id, 103);
 });
+
+test("preview windows skip a leading citation tag so notes stay readable", async () => {
+  const db = new Connection();
+  await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
+  const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
+  const repo = new ActivityRepository(db, hash);
+  const body =
+    '<div data-schema-version="9" data-citation-items="' +
+    "%5B%7B%22uris%22%3A%5B%22http%3A%2F%2Fzotero.org%22%5D%7D%5D".repeat(200) +
+    '"><div class="markdown"><h1>Chapter</h1><p>Dialogue</p></div>';
+  await repo.record({
+    event: "add",
+    sourceType: "item",
+    sourceID: "cite",
+    subject: { key: "CITE", libraryID: 1, itemType: "note", body },
+    timestamp: 1700000000000,
+  });
+  await repo.record({
+    event: "add",
+    sourceType: "item",
+    sourceID: "plain",
+    subject: {
+      key: "PLAIN",
+      libraryID: 1,
+      itemType: "note",
+      body: "plain thought",
+    },
+    timestamp: 1700000001000,
+  });
+  const summary = await repo.getActivities(undefined, 0, false, {
+    summary: true,
+    visibleOnly: true,
+  });
+  const cited = summary.find((r) => r.noteKey === "CITE");
+  assert.ok(!cited.noteText.includes("data-citation-items"));
+  assert.ok(cited.noteText.startsWith('<div class="markdown">'));
+  assert.equal(
+    summary.find((r) => r.noteKey === "PLAIN").noteText,
+    "plain thought",
+  );
+  const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
+  const data = await new DiscoveryRepository(db, repo).read(1);
+  const row = data.rows.find((r) => r.noteKey === "CITE");
+  assert.ok(row.noteText.includes("<h1>Chapter</h1>"));
+  assert.ok(!row.noteText.includes("data-citation-items"));
+});

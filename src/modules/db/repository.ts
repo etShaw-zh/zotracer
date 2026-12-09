@@ -11,6 +11,19 @@ import {
 } from "./model";
 export { identity, isIgnored, stableJSON } from "./model";
 
+/**
+ * Bounded preview of a content body for list views.
+ *
+ * Zotero notes can open with a citation `<div data-citation-items="…">` whose
+ * attribute alone runs to hundreds of kilobytes. A fixed window cut before the
+ * first ">" contains no closing tag, so every text helper keeps the raw markup
+ * and its percent-encoded payload. Starting the window after the leading tag
+ * keeps the preview readable; callers still strip tags and decode entities.
+ */
+export function previewBody(column: string, limit: number) {
+  return `substr(${column},CASE WHEN substr(${column},1,2) GLOB '<[a-zA-Z!/]' AND instr(${column},'>')>0 THEN instr(${column},'>')+1 ELSE 1 END,${limit})`;
+}
+
 export class ActivityRepository extends EntityStore {
   constructor(
     db: Connection,
@@ -245,7 +258,7 @@ export class ActivityRepository extends EntityStore {
     let sql = `SELECT a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,s.library_id subject_library_id,
       ${options.summary ? "(SELECT json_group_array(json_object('tag',t.name,'type',it.tag_type)) FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=s.id)" : "NULL"} subject_tags,
       p.zotero_key article_key,p.local_item_id article_local_id,p.title article_title,p.library_id,p.collection_ids,
-      f.zotero_key attachment_key,f.local_item_id attachment_local_id,${options.summary ? "substr(c.body,1,280)" : "c.body"} content_body,${options.summary ? "substr(cc.body,1,280)" : "cc.body"} comment_body
+      f.zotero_key attachment_key,f.local_item_id attachment_local_id,${options.summary ? previewBody("c.body", 280) : "c.body"} content_body,${options.summary ? previewBody("cc.body", 280) : "cc.body"} comment_body
       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
       LEFT JOIN items f ON f.id=a.attachment_id LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
       ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""} ORDER BY a.timestamp DESC,a.id DESC`;

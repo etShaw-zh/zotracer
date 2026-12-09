@@ -175,3 +175,10 @@ test("untitled evidence keeps the title empty instead of inserting English place
   ]);
   assert.equal(evidence[0].title, "");
 });
+
+test("normalizeText drops a body truncated inside a leading citation tag", () => {
+  const citation =
+    '<div data-schema-version="9" data-citation-items="%5B%7B%22uris%22%3A%5B%22http%3A%2F%2Fzotero.org';
+  assert.equal(m.normalizeText(citation), "");
+  assert.equal(m.normalizeText(citation + '"><p>Idea</p>'), "Idea");
+});

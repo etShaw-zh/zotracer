@@ -19,7 +19,7 @@
     return String(value || "")
       .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
       .replace(/<!--[^]*?-->/g, " ")
-      .replace(/<[^>]*>/g, " ")
+      .replace(/<[a-z!/][^>]*>?/gi, " ")
       .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (all, key) => {
         if (key[0] !== "#") return entities[key.toLowerCase()] ?? all;
         const n =

@@ -1,5 +1,5 @@
 import type { Connection } from "./types";
-import type { ActivityRepository } from "./repository";
+import { previewBody, type ActivityRepository } from "./repository";
 
 export const DISCOVERY_LIMIT = 2000;
 /** Read only: selection uses current item/ancestor state, content stays on demand. */
@@ -19,7 +19,7 @@ export class DiscoveryRepository {
     while (ids.length && offset < DISCOVERY_LIMIT) {
       const candidates = await this.db.queryAsync(
         `SELECT a.id,s.item_type discovery_kind,s.title subject_title,s.library_id discovery_library_id,
-        substr(c.body,1,16000) body,substr(cc.body,1,16000) comment,
+        ${previewBody("c.body", 16000)} body,${previewBody("cc.body", 16000)} comment,
         (SELECT json_group_array(t.name) FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=s.id) discovery_tags
         FROM activities a JOIN items s ON s.id=a.subject_item_id
         LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
@@ -87,7 +87,8 @@ export class DiscoveryRepository {
     return (
       text
         .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
-        .replace(/<[^>]*>/g, "")
+        .replace(/<!--[^]*?-->/g, "")
+        .replace(/<[a-z!/][^>]*>?/gi, "")
         .replace(/&(?:nbsp|#160|#x0*a0);/gi, " ")
         .trim().length > 0
     );

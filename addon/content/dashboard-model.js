@@ -1129,11 +1129,40 @@
     }
     return [...groups.values()];
   }
-  function excerpt(html, limit = 150) {
+  const ENTITIES = {
+    nbsp: " ",
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    ndash: "–",
+    mdash: "—",
+    hellip: "…",
+  };
+  // A stored note can be cut inside a tag, e.g. a leading Zotero citation
+  // <div data-citation-items="…"> truncated before its ">". Requiring a
+  // tag-like start drops such leftovers without eating a stray "<" in text.
+  function stripTags(html) {
     return String(html || "")
-      .replace(/<[^>]*>/g, " ")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<!--[^]*?-->/g, " ")
+      .replace(/<[a-z!/][^>]*>?/gi, " ");
+  }
+  function decodeEntities(text) {
+    return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (all, key) => {
+      if (key[0] !== "#") return ENTITIES[key.toLowerCase()] ?? all;
+      const n =
+        key[1].toLowerCase() === "x"
+          ? parseInt(key.slice(2), 16)
+          : parseInt(key.slice(1), 10);
+      return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff)
+        ? String.fromCodePoint(n)
+        : " ";
+    });
+  }
+  function excerpt(html, limit = 150) {
+    return decodeEntities(stripTags(html))
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, limit);

@@ -203,3 +203,18 @@ test("Chinese author names merge single-field, family-only and split-name record
   assert.equal(ranks[0].count, 3);
   assert.equal(ranks[0].articles, 2);
 });
+
+test("excerpt drops truncated tags and decodes entities", () => {
+  const citation =
+    '<div data-schema-version="9" data-citation-items="%5B%7B%22uris%22%3A%5B%22http%3A%2F%2Fzotero.org%22%5D%7D%5D"';
+  assert.equal(model.excerpt(citation), "");
+  assert.equal(
+    model.excerpt(
+      citation + "><h1>Chapter</h1><p>About &quot;dialogue&quot;</p>",
+    ),
+    'Chapter About "dialogue"',
+  );
+  assert.equal(model.excerpt("<p>a &lt; b &amp; c &#65;</p>"), "a < b & c A");
+  assert.equal(model.excerpt("p < 0.05 and x > y"), "p < 0.05 and x > y");
+  assert.equal(model.excerpt("<script>bad()</script><p>ok</p>"), "ok");
+});
