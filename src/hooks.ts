@@ -1,3 +1,4 @@
+import { DiagnosticLog } from "./modules/diagnostics";
 import { config, version } from "../package.json";
 import { PluginUpdater } from "./modules/pluginUpdater";
 import { getString, initLocale } from "./utils/locale";
@@ -11,9 +12,11 @@ import { ActivityLog, ActivityType } from "./modules/activitiesLog";
 
 let notifierID: string | undefined;
 let storageStopped = false;
+const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
+  diagnostics.record("storage.stopping");
   if (notifierID) {
     Zotero.Notifier.unregisterObserver(notifierID);
     notifierID = undefined;
@@ -34,6 +37,8 @@ async function onStartup() {
     Zotero.ZoTracer = {};
   }
 
+  (Zotero as any).ZoTracer.Diagnostics = diagnostics;
+  diagnostics.record("storage.starting");
   initLocale();
   registerPrefs();
 
@@ -42,7 +47,13 @@ async function onStartup() {
   // bootstrap.js skips onShutdown on APP_SHUTDOWN, so app quit needs
   // its own listener. Register before opening SQLite to cover quits during init.
   Zotero.addShutdownListener(() => stopStorage());
-  await dbManager.init();
+  try {
+    await dbManager.init();
+    diagnostics.record("storage.ready");
+  } catch (error) {
+    diagnostics.record("storage.failed", { code: (error as any)?.result });
+    throw error;
+  }
   if (Zotero.closing || storageStopped) {
     return;
   }
@@ -59,18 +70,27 @@ async function onStartup() {
     setPref: (key, value) => Zotero.Prefs.set(key, value, true),
   });
   (Zotero as any).ZoTracer.Updater = updater;
+  let updateStatus = "";
+  updater.subscribe((state) => {
+    if (state.status !== updateStatus)
+      diagnostics.record("update." + state.status);
+    updateStatus = state.status;
+  });
 
   registerActivityNotifier();
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
   void dbManager.startHistoryBackfill().catch((error) => {
+    diagnostics.record("history.failed", { code: (error as any)?.result });
     ztoolkit.log("[ZoTracer] Added history recovery failed", error);
   });
   void dbManager.startCharteroImport().catch((error) => {
+    diagnostics.record("chartero.failed", { code: (error as any)?.result });
     ztoolkit.log("[ZoTracer] Chartero history import failed", error);
   });
   void ActivityLog.synchronize().catch((error) => {
+    diagnostics.record("metadata.failed", { code: (error as any)?.result });
     ztoolkit.log(
       "[ZoTracer] Background metadata synchronization failed",
       error,

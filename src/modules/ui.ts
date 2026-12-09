@@ -256,6 +256,7 @@ export class UIManager {
     }
     if (win.closed || !(Zotero as any).ZoTracer?.DatabaseManager) return;
     try {
+      (Zotero as any).ZoTracer?.Diagnostics?.record("dashboard.open");
       this.dashboard = win.open(
         `chrome://${config.addonRef}/content/activityLog.xhtml`,
         "ZoTracer-activity-log",

@@ -798,6 +798,23 @@
     "settings-update-retry": "Retry update",
     "settings-update-manual": "Download manually",
     "settings-update-complete": "Updated to ZoTracer { $version }.",
+    "feedback-title": "Feedback",
+    "feedback-privacy":
+      "Describe your issue or suggestion, edit the draft, then submit it on GitHub.",
+    "feedback-kind-bug": "Bug",
+    "feedback-kind-feature": "Feature request",
+    "feedback-kind-migration": "Migration problem",
+    "feedback-category": "Category",
+    "feedback-summary": "Short title",
+    "feedback-preview": "Editable draft and diagnostics",
+    "feedback-loading": "Preparing diagnostics…",
+    "feedback-discussions": "Community discussions",
+    "feedback-open-issue": "Open GitHub draft",
+    "feedback-review":
+      "Nothing is submitted automatically. Review and submit the draft on GitHub.",
+    "feedback-title-required": "Enter a short title.",
+    "feedback-too-long":
+      "The draft is too long for a GitHub link. Shorten it and try again.",
   };
   const ZH = {
     "window-title": "ZoTracer · 研究面板",
@@ -1548,6 +1565,20 @@
     "settings-update-retry": "重试更新",
     "settings-update-manual": "手动下载",
     "settings-update-complete": "已更新到 ZoTracer { $version }。",
+    "feedback-title": "反馈",
+    "feedback-privacy": "描述遇到的问题或建议，编辑草稿后前往 GitHub 提交。",
+    "feedback-kind-bug": "Bug / 错误报告",
+    "feedback-kind-feature": "功能请求",
+    "feedback-kind-migration": "迁移问题",
+    "feedback-category": "反馈类型",
+    "feedback-summary": "简短标题",
+    "feedback-preview": "草稿与诊断信息（可编辑）",
+    "feedback-loading": "正在整理诊断信息…",
+    "feedback-discussions": "社区讨论",
+    "feedback-open-issue": "打开 GitHub 草稿",
+    "feedback-review": "不会自动提交。请在 GitHub 检查草稿并确认提交。",
+    "feedback-title-required": "请填写简短标题。",
+    "feedback-too-long": "草稿过长，无法通过链接传递。请缩短后重试。",
   };
   const DE = {
     "window-title": "ZoTracer · Forschungs-Dashboard",
@@ -2355,6 +2386,23 @@
     "settings-update-retry": "Erneut versuchen",
     "settings-update-manual": "Manuell herunterladen",
     "settings-update-complete": "Auf ZoTracer { $version } aktualisiert.",
+    "feedback-title": "Feedback",
+    "feedback-privacy":
+      "Beschreiben Sie Ihr Problem oder Ihren Vorschlag, bearbeiten Sie den Entwurf und senden Sie ihn auf GitHub.",
+    "feedback-kind-bug": "Fehler",
+    "feedback-kind-feature": "Funktionswunsch",
+    "feedback-kind-migration": "Migrationsproblem",
+    "feedback-category": "Kategorie",
+    "feedback-summary": "Kurzer Titel",
+    "feedback-preview": "Entwurf und Diagnose (bearbeitbar)",
+    "feedback-loading": "Diagnose wird vorbereitet…",
+    "feedback-discussions": "Community-Diskussionen",
+    "feedback-open-issue": "GitHub-Entwurf öffnen",
+    "feedback-review":
+      "Es wird nichts automatisch gesendet. Prüfen und senden Sie den Entwurf auf GitHub.",
+    "feedback-title-required": "Geben Sie einen kurzen Titel ein.",
+    "feedback-too-long":
+      "Der Entwurf ist für einen GitHub-Link zu lang. Kürzen Sie ihn und versuchen Sie es erneut.",
   };
   const ES = {
     "window-title": "ZoTracer · Panel de investigación",
@@ -3160,6 +3208,23 @@
     "settings-update-retry": "Reintentar actualización",
     "settings-update-manual": "Descargar manualmente",
     "settings-update-complete": "Actualizado a ZoTracer { $version }.",
+    "feedback-title": "Comentarios",
+    "feedback-privacy":
+      "Describe tu problema o sugerencia, edita el borrador y envíalo en GitHub.",
+    "feedback-kind-bug": "Error",
+    "feedback-kind-feature": "Solicitud de función",
+    "feedback-kind-migration": "Problema de migración",
+    "feedback-category": "Categoría",
+    "feedback-summary": "Título breve",
+    "feedback-preview": "Borrador y diagnóstico (editable)",
+    "feedback-loading": "Preparando diagnóstico…",
+    "feedback-discussions": "Debates de la comunidad",
+    "feedback-open-issue": "Abrir borrador en GitHub",
+    "feedback-review":
+      "No se envía nada automáticamente. Revisa y envía el borrador en GitHub.",
+    "feedback-title-required": "Introduce un título breve.",
+    "feedback-too-long":
+      "El borrador es demasiado largo para un enlace de GitHub. Acórtalo e inténtalo de nuevo.",
   };
   const FR = {
     "window-title": "ZoTracer · Tableau de bord de recherche",
@@ -3965,6 +4030,23 @@
     "settings-update-manual": "Télécharger manuellement",
     "settings-update-complete":
       "Mise à jour vers ZoTracer { $version } terminée.",
+    "feedback-title": "Commentaires",
+    "feedback-privacy":
+      "Décrivez votre problème ou votre suggestion, modifiez le brouillon, puis envoyez-le sur GitHub.",
+    "feedback-kind-bug": "Bug",
+    "feedback-kind-feature": "Demande de fonctionnalité",
+    "feedback-kind-migration": "Problème de migration",
+    "feedback-category": "Catégorie",
+    "feedback-summary": "Titre court",
+    "feedback-preview": "Brouillon et diagnostic (modifiables)",
+    "feedback-loading": "Préparation du diagnostic…",
+    "feedback-discussions": "Discussions communautaires",
+    "feedback-open-issue": "Ouvrir le brouillon GitHub",
+    "feedback-review":
+      "Rien n’est envoyé automatiquement. Vérifiez et envoyez le brouillon sur GitHub.",
+    "feedback-title-required": "Saisissez un titre court.",
+    "feedback-too-long":
+      "Le brouillon est trop long pour un lien GitHub. Raccourcissez-le et réessayez.",
   };
   const JA = {
     "window-title": "ZoTracer · 研究ダッシュボード",
@@ -4749,6 +4831,23 @@
     "settings-update-retry": "更新を再試行",
     "settings-update-manual": "手動ダウンロード",
     "settings-update-complete": "ZoTracer { $version } に更新しました。",
+    "feedback-title": "フィードバック",
+    "feedback-privacy":
+      "問題や提案を記入し、下書きを編集して GitHub で送信してください。",
+    "feedback-kind-bug": "不具合",
+    "feedback-kind-feature": "機能リクエスト",
+    "feedback-kind-migration": "移行の問題",
+    "feedback-category": "種類",
+    "feedback-summary": "短いタイトル",
+    "feedback-preview": "下書きと診断情報（編集可）",
+    "feedback-loading": "診断情報を準備中…",
+    "feedback-discussions": "コミュニティの議論",
+    "feedback-open-issue": "GitHub の下書きを開く",
+    "feedback-review":
+      "自動送信はしません。GitHub で下書きを確認して送信してください。",
+    "feedback-title-required": "短いタイトルを入力してください。",
+    "feedback-too-long":
+      "GitHub リンクに含めるには下書きが長すぎます。短くして再試行してください。",
   };
   const KO = {
     "window-title": "ZoTracer · 리서치 대시보드",
@@ -5522,6 +5621,23 @@
     "settings-update-retry": "업데이트 재시도",
     "settings-update-manual": "수동 다운로드",
     "settings-update-complete": "ZoTracer { $version } 업데이트 완료.",
+    "feedback-title": "피드백",
+    "feedback-privacy":
+      "문제나 제안을 작성하고 초안을 편집한 후 GitHub에서 제출하세요.",
+    "feedback-kind-bug": "오류",
+    "feedback-kind-feature": "기능 요청",
+    "feedback-kind-migration": "마이그레이션 문제",
+    "feedback-category": "유형",
+    "feedback-summary": "간단한 제목",
+    "feedback-preview": "초안 및 진단 정보 (편집 가능)",
+    "feedback-loading": "진단 정보 준비 중…",
+    "feedback-discussions": "커뮤니티 토론",
+    "feedback-open-issue": "GitHub 초안 열기",
+    "feedback-review":
+      "자동으로 제출되지 않습니다. GitHub에서 초안을 확인하고 제출하세요.",
+    "feedback-title-required": "간단한 제목을 입력하세요.",
+    "feedback-too-long":
+      "GitHub 링크에 담기에는 초안이 너무 깁니다. 줄인 후 다시 시도하세요.",
   };
   const PT = {
     "window-title": "ZoTracer · Painel de pesquisa",
@@ -6329,6 +6445,23 @@
     "settings-update-retry": "Tentar a atualização novamente",
     "settings-update-manual": "Baixar manualmente",
     "settings-update-complete": "Atualizado para o ZoTracer { $version }.",
+    "feedback-title": "Feedback",
+    "feedback-privacy":
+      "Descreva seu problema ou sugestão, edite o rascunho e envie-o no GitHub.",
+    "feedback-kind-bug": "Erro",
+    "feedback-kind-feature": "Solicitação de recurso",
+    "feedback-kind-migration": "Problema de migração",
+    "feedback-category": "Categoria",
+    "feedback-summary": "Título curto",
+    "feedback-preview": "Rascunho e diagnóstico (editáveis)",
+    "feedback-loading": "Preparando diagnóstico…",
+    "feedback-discussions": "Discussões da comunidade",
+    "feedback-open-issue": "Abrir rascunho no GitHub",
+    "feedback-review":
+      "Nada é enviado automaticamente. Revise e envie o rascunho no GitHub.",
+    "feedback-title-required": "Digite um título curto.",
+    "feedback-too-long":
+      "O rascunho é longo demais para um link do GitHub. Encurte-o e tente novamente.",
   };
   const TABLES = {
     "en-US": FALLBACK,

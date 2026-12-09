@@ -976,6 +976,8 @@
     }
 
     ui.debug = (message, ...args) => {
+      if (message === "load activity data")
+        zotero.ZoTracer?.Diagnostics?.record("dashboard.load");
       if (readPref(zotero, "debugLogging", false) !== true) return;
       try {
         zotero.debug?.("[ZoTracer] " + message, ...args);

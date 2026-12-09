@@ -113,6 +113,8 @@ const ZoTracerActivityLog = {
       sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
       moon: "M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z",
       monitor: "M3 4h18v13H3V4Zm5 17h8m-4-4v4",
+      feedback:
+        "M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z",
       github:
         "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.23.48-2.69-.94-2.69-.94-.36-.92-.89-1.16-.89-1.16-.73-.5.06-.49.06-.49.8.06 1.22.82 1.22.82.71 1.21 1.87.86 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.74.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z",
       search: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 6 6",
@@ -240,6 +242,9 @@ const ZoTracerActivityLog = {
       this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
       await this.loadData();
     } catch (error) {
+      Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
+        code: error?.result,
+      });
       this.notice(msg("status-load-failed", { error: error.message }), "error");
     }
   },
@@ -492,6 +497,9 @@ const ZoTracerActivityLog = {
         }),
       );
     } catch (error) {
+      Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
+        code: error?.result,
+      });
       this.notice(
         msg("status-refresh-failed", { error: error.message }),
         "error",

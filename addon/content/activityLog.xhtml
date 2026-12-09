@@ -144,6 +144,18 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
             ></html:button
           >
           <html:button
+            id="feedback-open"
+            class="nav-button"
+            aria-label="Feedback"
+            data-l10n-aria-label="feedback-title"
+            title="Feedback"
+            data-l10n-title="feedback-title"
+            ><html:span data-icon="feedback"></html:span
+            ><html:span class="nav-label" data-l10n-id="feedback-title"
+              >Feedback</html:span
+            ></html:button
+          >
+          <html:button
             id="open-zotero"
             class="nav-item account-link"
             aria-label="Open Zotero"
@@ -1062,6 +1074,10 @@ href="chrome://zotracer/content/dashboard.css" type="text/css"?>
   <html:script
     type="application/javascript"
     src="chrome://zotracer/content/dashboard-settings.js"
+  />
+  <html:script
+    type="application/javascript"
+    src="chrome://zotracer/content/dashboard-feedback.js"
   />
   <html:script
     type="application/javascript"

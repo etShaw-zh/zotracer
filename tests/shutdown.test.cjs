@@ -74,6 +74,7 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
     {
       "../package.json": require("../package.json"),
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
+      "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
       "./modules/activitiesLog": {
         ActivityLog: {
@@ -408,5 +409,22 @@ test("updated plugin restores Dashboard once after storage and window entry are 
   assert.equal(
     env.events.filter((value) => value === "dashboard-opened").length,
     1,
+  );
+});
+
+test("startup exposes a safe diagnostic buffer without enabling verbose logging", async () => {
+  const env = setup();
+  await env.hooks.onStartup();
+  const log = env.Zotero.ZoTracer.Diagnostics.snapshot();
+  assert.deepEqual(
+    Array.from(log, (entry) => entry.event),
+    ["storage.starting", "storage.ready"],
+  );
+  assert.ok(
+    log.every((entry) =>
+      Object.keys(entry).every((key) =>
+        ["at", "event", "code", "schemaVersion"].includes(key),
+      ),
+    ),
   );
 });
