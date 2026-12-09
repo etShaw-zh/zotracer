@@ -1,3 +1,5 @@
+import { config, version } from "../package.json";
+import { PluginUpdater } from "./modules/pluginUpdater";
 import { getString, initLocale } from "./utils/locale";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -46,6 +48,17 @@ async function onStartup() {
   }
   Zotero.ZoTracer.DatabaseManager = DatabaseManager;
   Zotero.ZoTracer.HttpClient = HttpClient;
+  const updater = new PluginUpdater({
+    get manager() {
+      return ChromeUtils.importESModule(
+        "resource://gre/modules/AddonManager.sys.mjs",
+      ).AddonManager;
+    },
+    addonID: config.addonID,
+    getPref: (key) => Zotero.Prefs.get(key, true),
+    setPref: (key, value) => Zotero.Prefs.set(key, value, true),
+  });
+  (Zotero as any).ZoTracer.Updater = updater;
 
   registerActivityNotifier();
   await Promise.all(
@@ -76,6 +89,12 @@ async function onMainWindowLoad(win: Window): Promise<void> {
 
     // Initialize window-specific resources
     await initializeWindowResources(win);
+    const updater = (Zotero as any).ZoTracer?.Updater as
+      | PluginUpdater
+      | undefined;
+    if (!win.closed && updater?.takeDashboardRestore(version)) {
+      await UIManager.getInstance().openActivityLogWindow(win);
+    }
   } catch (error) {
     ztoolkit.log("[ZoTracer] Error in onMainWindowLoad:", error);
   }

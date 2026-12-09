@@ -3,6 +3,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const l10n = require("../addon/content/dashboard-l10n.js");
 
+// Every directory under addon/locale that ships a dashboard catalog.
+const LOCALES = fs
+  .readdirSync("addon/locale")
+  .filter((locale) => fs.existsSync(`addon/locale/${locale}/dashboard.ftl`))
+  .sort();
+
 function messages(locale) {
   const source = fs.readFileSync(
     `addon/locale/${locale}/dashboard.ftl`,
@@ -20,24 +26,41 @@ const placeholders = (value) =>
     .map((match) => match[1])
     .sort();
 
-test("embedded fallback mirrors the en-US dashboard locale", () => {
+test("the embedded fallback mirrors the en-US dashboard locale", () => {
   const en = messages("en-US");
   assert.deepEqual(Object.keys(l10n.fallback).sort(), [...en.keys()].sort());
   for (const [id, value] of en)
     assert.equal(l10n.fallback[id], value, `fallback mismatch for ${id}`);
 });
 
-test("zh-CN defines every en-US dashboard message with the same placeholders", () => {
-  const en = messages("en-US"),
-    zh = messages("zh-CN");
-  assert.deepEqual([...zh.keys()].sort(), [...en.keys()].sort());
-  for (const [id, value] of en)
+test("every shipped locale has an embedded table that mirrors its catalog", () => {
+  assert.ok(LOCALES.includes("en-US"));
+  assert.deepEqual(Object.keys(l10n.tables).sort(), LOCALES);
+  for (const locale of LOCALES) {
+    const source = messages(locale);
+    const table = l10n.tables[locale];
     assert.deepEqual(
-      placeholders(zh.get(id)),
-      placeholders(value),
-      `placeholder mismatch for ${id}`,
+      Object.keys(table).sort(),
+      [...source.keys()].sort(),
+      `${locale} embedded key set`,
     );
+    for (const [id, value] of source)
+      assert.equal(table[id], value, `${locale} mismatch for ${id}`);
+  }
 });
+
+for (const locale of LOCALES.filter((name) => name !== "en-US"))
+  test(`${locale} defines every en-US dashboard message with the same placeholders`, () => {
+    const en = messages("en-US"),
+      other = messages(locale);
+    assert.deepEqual([...other.keys()].sort(), [...en.keys()].sort());
+    for (const [id, value] of en)
+      assert.deepEqual(
+        placeholders(other.get(id)),
+        placeholders(value),
+        `placeholder mismatch for ${id}`,
+      );
+  });
 
 test("every dashboard markup localization key exists", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
@@ -52,26 +75,38 @@ test("every dashboard markup localization key exists", () => {
   assert.deepEqual(args, [], "markup keys must not require arguments");
 });
 
-test("the embedded zh-CN table mirrors the zh-CN dashboard locale", () => {
-  const zh = messages("zh-CN");
-  assert.deepEqual(Object.keys(l10n.zh).sort(), [...zh.keys()].sort());
-  for (const [id, value] of zh)
-    assert.equal(l10n.zh[id], value, `zh-CN mismatch for ${id}`);
-});
+for (const locale of LOCALES)
+  test(`an interface language override replaces Fluent and the app locale (${locale})`, () => {
+    const previous = globalThis.Zotero;
+    try {
+      globalThis.Zotero = {
+        locale: "en-US",
+        Prefs: {
+          get: (key) => (key === l10n.languagePref ? locale : undefined),
+        },
+      };
+      assert.equal(l10n.overrideLanguage(), locale);
+      assert.equal(l10n.locale(), locale);
+      assert.equal(
+        l10n.t("nav-settings"),
+        messages(locale).get("nav-settings"),
+      );
+      globalThis.Zotero = { locale: "en-US", Prefs: { get: () => "auto" } };
+      assert.equal(l10n.overrideLanguage(), null);
+      assert.equal(l10n.t("nav-settings"), "Settings");
+    } finally {
+      if (previous === undefined) delete globalThis.Zotero;
+      else globalThis.Zotero = previous;
+    }
+  });
 
-test("an interface language override replaces Fluent and the app locale", () => {
+test("an unknown language override falls back to following Zotero", () => {
   const previous = globalThis.Zotero;
   try {
     globalThis.Zotero = {
       locale: "en-US",
-      Prefs: {
-        get: (key) => (key === l10n.languagePref ? "zh-CN" : undefined),
-      },
+      Prefs: { get: () => "xx-XX" },
     };
-    assert.equal(l10n.overrideLanguage(), "zh-CN");
-    assert.equal(l10n.locale(), "zh-CN");
-    assert.equal(l10n.t("nav-settings"), "偏好设置");
-    globalThis.Zotero = { locale: "en-US", Prefs: { get: () => "auto" } };
     assert.equal(l10n.overrideLanguage(), null);
     assert.equal(l10n.t("nav-settings"), "Settings");
   } finally {
@@ -80,61 +115,66 @@ test("an interface language override replaces Fluent and the app locale", () => 
   }
 });
 
-test("applyMarkup repaints leaf text and attributes under an override", () => {
-  const previous = globalThis.Zotero;
-  const leaf = {
-    children: [],
-    dataset: { l10nId: "zotracer-nav-settings" },
-    textContent: "Settings",
-  };
-  const container = {
-    children: [{}],
-    dataset: { l10nId: "zotracer-view-settings-title" },
-    textContent: "keep",
-  };
-  const labelled = {
-    children: [],
-    dataset: {},
-    attributes: {},
-    getAttribute: () => "zotracer-nav-settings",
-    setAttribute(key, value) {
-      this.attributes[key] = value;
-    },
-  };
-  const rootAttrs = {};
-  const docElement = {
-    dataset: {},
-    setAttribute(key, value) {
-      rootAttrs[key] = value;
-    },
-  };
-  const doc = {
-    documentElement: docElement,
-    l10n: null,
-    querySelectorAll: (selector) =>
-      selector === "[data-l10n-id]"
-        ? [leaf, container]
-        : selector === "[data-l10n-aria-label]"
-          ? [labelled]
-          : [],
-  };
-  try {
-    globalThis.Zotero = {
-      Prefs: {
-        get: (key) => (key === l10n.languagePref ? "zh-CN" : undefined),
+for (const locale of LOCALES)
+  test(`applyMarkup repaints leaf text and attributes under an override (${locale})`, () => {
+    const previous = globalThis.Zotero;
+    const leaf = {
+      children: [],
+      dataset: { l10nId: "zotracer-nav-settings" },
+      textContent: "Settings",
+    };
+    const container = {
+      children: [{}],
+      dataset: { l10nId: "zotracer-view-settings-title" },
+      textContent: "keep",
+    };
+    const labelled = {
+      children: [],
+      dataset: {},
+      attributes: {},
+      getAttribute: () => "zotracer-nav-settings",
+      setAttribute(key, value) {
+        this.attributes[key] = value;
       },
     };
-    l10n.applyMarkup(doc);
-    assert.equal(leaf.textContent, "偏好设置");
-    assert.equal(container.textContent, "keep");
-    assert.equal(labelled.attributes["aria-label"], "偏好设置");
-    assert.equal(rootAttrs.lang, "zh-CN");
-    assert.equal(docElement.dataset.locale, "zh");
-  } finally {
-    if (previous === undefined) delete globalThis.Zotero;
-    else globalThis.Zotero = previous;
-  }
-});
+    const rootAttrs = {};
+    const docElement = {
+      dataset: {},
+      setAttribute(key, value) {
+        rootAttrs[key] = value;
+      },
+    };
+    const doc = {
+      documentElement: docElement,
+      l10n: null,
+      querySelectorAll: (selector) =>
+        selector === "[data-l10n-id]"
+          ? [leaf, container]
+          : selector === "[data-l10n-aria-label]"
+            ? [labelled]
+            : [],
+    };
+    const expected = messages(locale).get("nav-settings");
+    try {
+      globalThis.Zotero = {
+        Prefs: {
+          get: (key) => (key === l10n.languagePref ? locale : undefined),
+        },
+      };
+      l10n.applyMarkup(doc);
+      assert.equal(leaf.textContent, expected);
+      assert.equal(container.textContent, "keep");
+      assert.equal(labelled.attributes["aria-label"], expected);
+      assert.equal(rootAttrs.lang, locale);
+      assert.equal(
+        docElement.dataset.locale,
+        locale.toLowerCase().startsWith("zh") ? "zh" : "en",
+      );
+    } finally {
+      if (previous === undefined) delete globalThis.Zotero;
+      else globalThis.Zotero = previous;
+    }
+  });
 
 test("t() interpolates arguments and falls back to the message id", () => {
   assert.equal(l10n.t("subs-page", { page: 2, pages: 5 }), "Page 2 of 5");

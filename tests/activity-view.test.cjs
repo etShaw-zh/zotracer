@@ -1953,11 +1953,22 @@ test("renderActivityGroup routes annotation excerpts and locate buttons to exact
   assert.deepEqual(JSON.parse(JSON.stringify(opened)), [annRow1, annRow2]);
 });
 
-test("standalone activity titles translate item types in both interface languages", () => {
-  for (const [locale, expected] of [
-    ["zh-CN", "独立笔记"],
-    ["en-US", "Standalone Note"],
-  ]) {
+test("standalone activity titles translate item types in every interface language", () => {
+  const locales = fs
+    .readdirSync("addon/locale")
+    .filter((locale) => fs.existsSync(`addon/locale/${locale}/dashboard.ftl`))
+    .sort();
+  for (const locale of locales) {
+    const catalog = new Map();
+    for (const line of fs
+      .readFileSync(`addon/locale/${locale}/dashboard.ftl`, "utf8")
+      .split("\n")) {
+      const match = /^([a-z0-9-]+) = (.*)$/.exec(line);
+      if (match) catalog.set(match[1], match[2]);
+    }
+    const expected = catalog
+      .get("article-standalone")
+      .replace(/\{\s*\$type\s*\}/, catalog.get("discovery-note"));
     const context = {
       window: { addEventListener() {} },
       Zotero: { locale, Prefs: { get: () => locale } },

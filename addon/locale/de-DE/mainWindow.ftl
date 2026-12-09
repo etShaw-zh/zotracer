@@ -1,0 +1,11 @@
+item-section-example1-head-text =
+    .label = Plugin-Vorlage: Eintrag-Info
+item-section-example1-sidenav-tooltip =
+    .tooltiptext = Dies ist der Bereich der Plugin-Vorlage (Eintrag-Info)
+item-section-example2-head-text =
+    .label = Plugin-Vorlage: Reader [{$status}]
+item-section-example2-sidenav-tooltip =
+    .tooltiptext = Dies ist der Bereich der Plugin-Vorlage (Reader)
+item-section-example2-button-tooltip =
+    .tooltiptext = Diesen Bereich deaktivieren
+item-info-row-example-label = Beispielzeile

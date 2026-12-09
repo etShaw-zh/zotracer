@@ -299,7 +299,12 @@ test("selectShareMilestones honors selected IDs up to 6 and fills remaining slot
   );
 });
 
-for (const locale of ["en-US", "zh-CN"])
+for (const locale of require("node:fs")
+  .readdirSync("addon/locale")
+  .filter((name) =>
+    require("node:fs").existsSync(`addon/locale/${name}/dashboard.ftl`),
+  )
+  .sort())
   for (const theme of ["editorial", "forest"])
     test(`share posters use a link-free branded footer (${locale}, ${theme})`, () => {
       const context = { Zotero: { locale, Prefs: { get: () => locale } } };

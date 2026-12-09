@@ -28,6 +28,67 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "阅读历史",
     "reading-history-tooltip": "打开 ZoTracer 阅读历史",
   },
+  "de-DE": {
+    "reading-history-hint-title": "Ihr Forschungs-Dashboard beginnt hier",
+    "reading-history-hint-description":
+      "Öffnen Sie die Lesehistorie, um Ihr Lesen, Ihre Markierungen und Notizen im ZoTracer-Dashboard zu sehen.",
+    "reading-history-hint-open": "Dashboard öffnen",
+    "reading-history-hint-dismiss": "Verstanden",
+    "reading-history-hint-never": "Nicht mehr anzeigen",
+    "reading-history-label": "Lesehistorie",
+    "reading-history-tooltip": "ZoTracer-Lesehistorie öffnen",
+  },
+  "es-ES": {
+    "reading-history-hint-title": "Tu panel de investigación empieza aquí",
+    "reading-history-hint-description":
+      "Abre el historial de lectura para ver tus lecturas, anotaciones y notas en el panel de ZoTracer.",
+    "reading-history-hint-open": "Abrir el panel",
+    "reading-history-hint-dismiss": "Entendido",
+    "reading-history-hint-never": "No mostrar de nuevo",
+    "reading-history-label": "Historial de lectura",
+    "reading-history-tooltip": "Abrir el historial de lectura de ZoTracer",
+  },
+  "fr-FR": {
+    "reading-history-hint-title":
+      "Votre tableau de bord de recherche commence ici",
+    "reading-history-hint-description":
+      "Ouvrez l’historique de lecture pour voir vos lectures, annotations et notes dans le tableau de bord ZoTracer.",
+    "reading-history-hint-open": "Ouvrir le tableau de bord",
+    "reading-history-hint-dismiss": "J’ai compris",
+    "reading-history-hint-never": "Ne plus afficher",
+    "reading-history-label": "Historique de lecture",
+    "reading-history-tooltip": "Ouvrir l’historique de lecture ZoTracer",
+  },
+  "ja-JP": {
+    "reading-history-hint-title": "研究ダッシュボードはここから",
+    "reading-history-hint-description":
+      "読書履歴を開くと、ZoTracer のダッシュボードで読書・注釈・ノートを確認できます。",
+    "reading-history-hint-open": "ダッシュボードを開く",
+    "reading-history-hint-dismiss": "了解",
+    "reading-history-hint-never": "今後表示しない",
+    "reading-history-label": "読書履歴",
+    "reading-history-tooltip": "ZoTracer の読書履歴を開く",
+  },
+  "ko-KR": {
+    "reading-history-hint-title": "여기서부터 연구 대시보드가 시작됩니다",
+    "reading-history-hint-description":
+      "읽기 기록을 열어 ZoTracer 대시보드에서 읽기, 주석, 노트를 확인하세요.",
+    "reading-history-hint-open": "대시보드 열기",
+    "reading-history-hint-dismiss": "확인",
+    "reading-history-hint-never": "다시 표시하지 않음",
+    "reading-history-label": "읽기 기록",
+    "reading-history-tooltip": "ZoTracer 읽기 기록 열기",
+  },
+  "pt-BR": {
+    "reading-history-hint-title": "Seu painel de pesquisa começa aqui",
+    "reading-history-hint-description":
+      "Abra o Histórico de Leitura para ver suas leituras, anotações e notas no painel do ZoTracer.",
+    "reading-history-hint-open": "Abrir o painel",
+    "reading-history-hint-dismiss": "Entendi",
+    "reading-history-hint-never": "Não mostrar novamente",
+    "reading-history-label": "Histórico de leitura",
+    "reading-history-tooltip": "Abrir o histórico de leitura do ZoTracer",
+  },
 };
 
 /**
@@ -38,10 +99,10 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
 function localizedString(id: string, fallback: string): string {
   try {
     const language = Zotero.Prefs.get(LANGUAGE_PREF, true);
-    if (language === "en-US" || language === "zh-CN") {
-      const override = LANGUAGE_OVERRIDES[language][id];
-      if (override) return override;
-    }
+    const overrides =
+      typeof language === "string" ? LANGUAGE_OVERRIDES[language] : undefined;
+    const override = overrides?.[id];
+    if (override) return override;
   } catch {
     /* preferences may be unavailable */
   }

@@ -1,0 +1,10 @@
+pref-title = ZoTracer
+pref-description = あなたの研究の歩みを、ひと目で。
+pref-flomo-title = ノートを Flomo に送信
+pref-flomo-help = Flomo のウェブフック URL を取得
+pref-help = { $name } Build { $version } { $time }
+pref-repository = リポジトリ: https://github.com/etShaw-zh/zotracer
+pref-author-url = 作者ホームページ: https://xiaojianjun.cn
+pref-flomo-webhook = Flomo ウェブフック URL
+    .title = Flomo のウェブフック URL をここに入力
+    .placeholder = https://flomoapp.com/iwh/...

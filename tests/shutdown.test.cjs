@@ -23,7 +23,7 @@ function loadModule(path, globals, imports = {}) {
   return context.exports;
 }
 
-function setup(activityOverrides = {}) {
+function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   const events = [];
   const listeners = [];
   const connections = [];
@@ -45,7 +45,11 @@ function setup(activityOverrides = {}) {
       }
     },
     addShutdownListener: (listener) => listeners.push(listener),
-    getMainWindows: () => [],
+    getMainWindows: () => mainWindows,
+    Prefs: {
+      get: (key) => prefs.get(key),
+      set: (key, value) => prefs.set(key, value),
+    },
     Notifier: { registerObserver() {} },
     PreferencePanes: { register() {} },
   };
@@ -68,6 +72,8 @@ function setup(activityOverrides = {}) {
       addon: { data: { alive: true, config: { addonInstance: "ZoTracer" } } },
     },
     {
+      "../package.json": require("../package.json"),
+      "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/database": { DatabaseManager },
       "./modules/activitiesLog": {
         ActivityLog: {
@@ -77,8 +83,20 @@ function setup(activityOverrides = {}) {
         },
       },
       "./utils/locale": { initLocale() {}, getString() {} },
+      "./utils/ztoolkit": { createZToolkit: () => ztoolkit },
       "./modules/ui": {
-        UIManager: { getInstance: () => ({ unregisterUI() {} }) },
+        UIManager: {
+          getInstance: () => ({
+            unregisterUI() {},
+            async registerReadingHistory() {
+              events.push("entry-ready");
+            },
+            async openActivityLogWindow() {
+              assert.ok(Zotero.ZoTracer.DatabaseManager);
+              events.push("dashboard-opened");
+            },
+          }),
+        },
       },
     },
   );
@@ -364,5 +382,31 @@ test("shutdown cancels historical recovery without waiting for a pending native 
       await connections[0].queryAsync("SELECT count(*) n FROM history_backfill")
     )[0].n,
     0,
+  );
+});
+
+test("updated plugin restores Dashboard once after storage and window entry are ready", async () => {
+  const prefs = new Map([
+    [
+      "extensions.zotero.zotracer.update.restoreDashboard",
+      JSON.stringify({
+        version: require("../package.json").version,
+        at: Date.now(),
+      }),
+    ],
+  ]);
+  const env = setup({}, prefs, [{ closed: false }]);
+  await env.hooks.onStartup();
+  assert.equal(
+    env.events.filter((value) => value === "dashboard-opened").length,
+    1,
+  );
+  assert.ok(
+    env.events.indexOf("entry-ready") < env.events.indexOf("dashboard-opened"),
+  );
+  await env.hooks.onMainWindowLoad({ closed: false });
+  assert.equal(
+    env.events.filter((value) => value === "dashboard-opened").length,
+    1,
   );
 });

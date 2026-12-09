@@ -48,7 +48,7 @@ To add a new milestone badge, update these four places:
 
 1. **Artwork**: Place a `256×256` RGBA transparent PNG medallion at `addon/content/badges/<id>.png` (`tests/dashboard-growth.test.cjs` validates dimensions and alpha channel).
 2. **Data model**: Register the badge ID and thresholds in `milestoneDefinitions`, compute its metric and tier-reached dates in `milestones`, and keep `milestoneEvidence` consistent in [addon/content/dashboard-model.js](../addon/content/dashboard-model.js). If the badge reads from My Publications, include its ID in `milestone-publications-note` handling inside [addon/content/dashboard-interactions.js](../addon/content/dashboard-interactions.js).
-3. **Localization (all 4 tables)**: Add matching keys in [addon/locale/en-US/dashboard.ftl](../addon/locale/en-US/dashboard.ftl), [addon/locale/zh-CN/dashboard.ftl](../addon/locale/zh-CN/dashboard.ftl), and both the `en-US` and `zh-CN` tables in [addon/content/dashboard-l10n.js](../addon/content/dashboard-l10n.js).
+3. **Localization (every locale)**: Add matching keys to `dashboard.ftl` in every directory under `addon/locale/` (`en-US`, `zh-CN`, `ja-JP`, `de-DE`, `es-ES`, `ko-KR`, `fr-FR`, `pt-BR`), then run `npm run l10n` to regenerate the embedded tables in [addon/content/dashboard-l10n.js](../addon/content/dashboard-l10n.js). `tests/dashboard-l10n.test.cjs` fails when a locale misses a key or changes a placeholder. The collection-tree entry strings in [src/modules/ui.ts](../src/modules/ui.ts) (`LANGUAGE_OVERRIDES`) must mirror `addon.ftl` for every locale, which `tests/ui-entry.test.cjs` enforces.
 4. **Markup fallback and tests**: Update the initial `/<total>` fallback in `#milestones-total` in [addon/content/activityLog.xhtml](../addon/content/activityLog.xhtml) and update badge counts, enumerations, and artwork assertions in [tests/dashboard-growth.test.cjs](../tests/dashboard-growth.test.cjs) and [tests/activity-view.test.cjs](../tests/activity-view.test.cjs), then run `npm test`.
 
 `.milestone-grid` wraps automatically across 1/2/3 columns and `#milestones-total` updates dynamically from the computed array. The full research share card keeps a fixed 6-badge showcase slot (`selectShareMilestones`, `maxCount = 6`), and new badges appear automatically in the share dialog's badge picker.
@@ -92,6 +92,10 @@ The theme control uses SVG sun/moon/system icons. The GitHub pill opens the ZoTr
 ZoTracer can recover document additions from the added dates already stored in Zotero, including for existing users after upgrading. Recovery runs in the background, resumes after interruption and skips items with an existing addition record. It covers personal and group document items; RSS, trashed items, attachments, notes and annotations are excluded.
 
 Recovered events are labelled **Recovered from Zotero’s added date** in Activity. They provide an initial library timeline without inventing past reading or annotation activity. Item metadata reflects its current state. See **Settings → Application → Library history** for status or to recheck missing history safely. Rechecking does not clear existing activities.
+
+### Plugin updates
+
+Update checks only notify; **Update now** starts a user-requested update through Zotero's native add-on manager. The dashboard shows download progress, then an installing state. Once the new plugin has initialized its database and window entry, it reopens the dashboard and confirms the installed version. Closing the dashboard during download does not cancel the update. Failed downloads or installations offer retry and a manual release-page fallback. The native update manifest determines compatible versions and verifies the package. A version-specific local restoration request expires after ten minutes, refreshed when installation begins, and is consumed once by the matching new version.
 
 ### Chartero history
 

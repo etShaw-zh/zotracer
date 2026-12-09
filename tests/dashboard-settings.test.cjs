@@ -132,7 +132,10 @@ function frontend(options = {}) {
     launchURL: (url) => launched.push(url),
     debug: (...args) => debugged.push(args),
     FilePicker: options.native ? undefined : FilePicker,
-    ZoTracer: { DatabaseManager: { getInstance: () => manager } },
+    ZoTracer: {
+      DatabaseManager: { getInstance: () => manager },
+      Updater: options.updater,
+    },
   };
   const ui = {
     view: "settings",
@@ -543,4 +546,65 @@ test("settings preserve the active panel scroll position during asynchronous ref
   f.ui.renderSettings();
   await flush();
   assert.equal(f.find("settings-panel-app").scrollTop, 250);
+});
+
+test("update button uses native installer, renders progress and offers retry after failure", async () => {
+  let observer,
+    installs = 0;
+  const updater = {
+    getState: () => ({ status: "idle" }),
+    subscribe(fn) {
+      observer = fn;
+      return () => {};
+    },
+    install() {
+      installs++;
+      observer({ status: "downloading", version: "1.0.7", percent: 42 });
+    },
+  };
+  const f = frontend({
+    updater,
+    release: {
+      response: { tag_name: "v1.0.7", html_url: "https://example.org/release" },
+    },
+  });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-check-update").listeners.click();
+  await flush();
+  f.find("settings-update-download").listeners.click();
+  assert.equal(installs, 1);
+  assert.deepEqual(f.launched, []);
+  assert.equal(f.find("settings-update-progress").value, 42);
+  assert.equal(f.find("settings-check-update").disabled, true);
+  observer({ status: "installing", version: "1.0.7", percent: null });
+  assert.ok(f.texts().some((text) => /Installing/.test(text)));
+  observer({ status: "failed", error: "offline" });
+  assert.ok(f.find("settings-update-download"));
+  assert.ok(f.find("settings-update-manual"));
+  f.find("settings-update-download").listeners.click();
+  assert.equal(installs, 2);
+});
+
+test("a restored dashboard can discover and install another update", async () => {
+  let installs = 0;
+  const updater = {
+    getState: () => ({ status: "complete", version: "1.0.6" }),
+    subscribe() {
+      return () => {};
+    },
+    install() {
+      installs++;
+    },
+  };
+  const f = frontend({
+    updater,
+    release: { response: { tag_name: "v1.0.7" } },
+  });
+  f.ui.renderSettings();
+  f.find("settings-check-update").listeners.click();
+  await flush();
+  assert.ok(f.find("settings-update-download"));
+  f.find("settings-update-download").listeners.click();
+  assert.equal(installs, 1);
 });

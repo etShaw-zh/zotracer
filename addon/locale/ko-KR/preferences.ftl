@@ -1,0 +1,10 @@
+pref-title = ZoTracer
+pref-description = 연구 여정, 한눈에.
+pref-flomo-title = Flomo로 노트 보내기
+pref-flomo-help = Flomo 웹훅 URL 받기
+pref-help = { $name } Build { $version } { $time }
+pref-repository = 저장소: https://github.com/etShaw-zh/zotracer
+pref-author-url = 작성자 홈페이지: https://xiaojianjun.cn
+pref-flomo-webhook = Flomo 웹훅 URL
+    .title = Flomo 웹훅 URL을 입력하세요
+    .placeholder = https://flomoapp.com/iwh/...

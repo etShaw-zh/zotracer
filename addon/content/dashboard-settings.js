@@ -16,6 +16,12 @@
     ["auto", "settings-language-auto"],
     ["en-US", "settings-language-en"],
     ["zh-CN", "settings-language-zh"],
+    ["ja-JP", "settings-language-ja"],
+    ["de-DE", "settings-language-de"],
+    ["es-ES", "settings-language-es"],
+    ["ko-KR", "settings-language-ko"],
+    ["fr-FR", "settings-language-fr"],
+    ["pt-BR", "settings-language-pt"],
   ];
   const TABS = ["personal", "app", "ai", "developer"];
   const STAT_ROWS = [
@@ -102,6 +108,10 @@
       data: { status: "idle", mode: "", message: "", error: "" },
       stats: { status: "idle", value: null, error: "" },
     };
+    const updater = zotero.ZoTracer?.Updater;
+    let installState = updater?.getState() || { status: "idle" };
+    const updateBusy = () =>
+      ["checking", "downloading", "installing"].includes(installState.status);
     const folds = {};
     const scrollPositions = new Map();
     const controlLabels = new WeakMap();
@@ -355,34 +365,82 @@
       );
       check.id = "settings-check-update";
       iconButton(check, "settings-update-check", "refresh");
-      check.disabled = state.update.status === "checking";
+      check.disabled = state.update.status === "checking" || updateBusy();
       actions.append(check);
       versionRow.append(actions);
       const updateStatus = statusLine(versionRow);
       updateStatus.textContent = "ZoTracer v" + currentVersion();
-      if (state.update.status === "checking")
-        updateStatus.textContent = tr("settings-update-checking");
-      else if (state.update.status === "failed")
-        updateStatus.textContent = tr("settings-update-failed", {
-          error: state.update.error,
+      updateStatus.setAttribute("aria-live", "polite");
+      if (updateBusy()) {
+        const key =
+          installState.status === "checking"
+            ? "settings-update-checking"
+            : installState.status === "installing"
+              ? "settings-update-installing"
+              : "settings-update-downloading";
+        updateStatus.textContent = tr(key, {
+          progress:
+            installState.percent === null ? "" : installState.percent + "%",
         });
-      else if (state.update.status === "available") {
-        updateStatus.append(
-          tr("settings-update-available", {
-            version: state.update.version,
-          }),
-        );
+        if (installState.status === "downloading") {
+          const progress = node("progress");
+          progress.id = "settings-update-progress";
+          progress.max = 100;
+          if (installState.percent !== null)
+            progress.value = installState.percent;
+          progress.setAttribute("aria-label", tr("settings-update-download"));
+          updateStatus.append(" ", progress);
+        }
+      } else if (installState.status === "complete") {
+        updateStatus.textContent = tr("settings-update-complete", {
+          version: installState.version,
+        });
+      } else if (state.update.status === "checking") {
+        updateStatus.textContent = tr("settings-update-checking");
+      } else if (
+        installState.status === "failed" ||
+        state.update.status === "available"
+      ) {
+        updateStatus.textContent =
+          installState.status === "failed"
+            ? tr("settings-update-install-failed", {
+                error: installState.error,
+              })
+            : tr("settings-update-available", {
+                version: state.update.version,
+              });
         const download = button(
-          tr("settings-update-download"),
-          () => zotero.launchURL(state.update.url),
+          tr(
+            installState.status === "failed"
+              ? "settings-update-retry"
+              : "settings-update-download",
+          ),
+          () =>
+            updater
+              ? void updater.install()
+              : zotero.launchURL(state.update.url),
           "settings-button",
         );
         download.id = "settings-update-download";
         updateStatus.append(" ", download);
-      } else if (state.update.status === "current")
+        if (updater && state.update.url) {
+          const manual = button(
+            tr("settings-update-manual"),
+            () => zotero.launchURL(state.update.url),
+            "settings-button",
+          );
+          manual.id = "settings-update-manual";
+          updateStatus.append(" ", manual);
+        }
+      } else if (state.update.status === "failed") {
+        updateStatus.textContent = tr("settings-update-failed", {
+          error: state.update.error,
+        });
+      } else if (state.update.status === "current") {
         updateStatus.textContent = tr("settings-update-current", {
           version: state.update.version,
         });
+      }
       if (state.update.checkedAt)
         check.title = tr("settings-update-last", {
           time: new Date(state.update.checkedAt).toLocaleString(
@@ -672,6 +730,8 @@
     }
 
     async function checkUpdate({ silent = false } = {}) {
+      if (updateBusy() || state.update.status === "checking") return;
+      installState = { status: "idle" };
       state.update = { ...state.update, status: "checking", error: "" };
       if (!silent) redraw();
       try {
@@ -940,9 +1000,22 @@
         redraw();
       }
     };
+    const unsubscribeUpdate = updater?.subscribe((value) => {
+      installState = value;
+      if (!win.closed && ui.view === "settings" && value.status !== "idle")
+        redraw();
+    });
+    win.addEventListener?.("unload", () => unsubscribeUpdate?.(), {
+      once: true,
+    });
     const bind = ui.bind;
     ui.bind = function () {
       bind.call(this);
+      if (installState.status === "complete")
+        ui.notice?.(
+          tr("settings-update-complete", { version: installState.version }),
+          "success",
+        );
       // Ensure a newly opened dashboard gains recovered rows once startup work ends.
       void (async () => {
         const manager = await getManager();

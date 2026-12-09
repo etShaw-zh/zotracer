@@ -1,0 +1,11 @@
+item-section-example1-head-text =
+    .label = プラグイン テンプレート: アイテム情報
+item-section-example1-sidenav-tooltip =
+    .tooltiptext = プラグイン テンプレートのセクション (アイテム情報)
+item-section-example2-head-text =
+    .label = プラグイン テンプレート: リーダー [{$status}]
+item-section-example2-sidenav-tooltip =
+    .tooltiptext = プラグイン テンプレートのセクション (リーダー)
+item-section-example2-button-tooltip =
+    .tooltiptext = このセクションを解除
+item-info-row-example-label = 行の例

@@ -1,0 +1,11 @@
+item-section-example1-head-text =
+    .label = Plantilla de complemento: información del elemento
+item-section-example1-sidenav-tooltip =
+    .tooltiptext = Esta es la sección de la plantilla de complemento (información del elemento)
+item-section-example2-head-text =
+    .label = Plantilla de complemento: lector [{$status}]
+item-section-example2-sidenav-tooltip =
+    .tooltiptext = Esta es la sección de la plantilla de complemento (lector)
+item-section-example2-button-tooltip =
+    .tooltiptext = Desregistrar esta sección
+item-info-row-example-label = Fila de ejemplo

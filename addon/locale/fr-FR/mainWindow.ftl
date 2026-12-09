@@ -1,0 +1,11 @@
+item-section-example1-head-text =
+    .label = Modèle de plugin : infos du document
+item-section-example1-sidenav-tooltip =
+    .tooltiptext = Voici la section Modèle de plugin (infos du document)
+item-section-example2-head-text =
+    .label = Modèle de plugin : lecteur [{$status}]
+item-section-example2-sidenav-tooltip =
+    .tooltiptext = Voici la section Modèle de plugin (lecteur)
+item-section-example2-button-tooltip =
+    .tooltiptext = Désinscrire cette section
+item-info-row-example-label = Ligne d’exemple

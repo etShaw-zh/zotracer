@@ -160,7 +160,12 @@ test("entry guidance shares a window claim, follows the plugin version, and open
 });
 
 test("entry guidance language overrides mirror the native Fluent catalogs", async () => {
-  for (const locale of ["en-US", "zh-CN"]) {
+  const fs = require("node:fs");
+  const locales = fs
+    .readdirSync("addon/locale")
+    .filter((locale) => fs.existsSync(`addon/locale/${locale}/addon.ftl`))
+    .sort();
+  for (const locale of locales) {
     const e = setup(undefined, locale);
     const win = e.main();
     await e.manager.registerReadingHistory(win);

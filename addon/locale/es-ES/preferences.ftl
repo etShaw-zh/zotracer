@@ -1,0 +1,10 @@
+pref-title = ZoTracer
+pref-description = Tu recorrido de investigación, de un vistazo.
+pref-flomo-title = Enviar notas a Flomo
+pref-flomo-help = Obtén la URL de tu webhook de Flomo
+pref-help = { $name } Build { $version } { $time }
+pref-repository = Repositorio: https://github.com/etShaw-zh/zotracer
+pref-author-url = Página del autor: https://xiaojianjun.cn
+pref-flomo-webhook = URL del webhook de Flomo
+    .title = Introduce aquí la URL de tu webhook de Flomo
+    .placeholder = https://flomoapp.com/iwh/...

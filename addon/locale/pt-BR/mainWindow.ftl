@@ -1,0 +1,11 @@
+item-section-example1-head-text =
+    .label = Modelo de complemento: informações do item
+item-section-example1-sidenav-tooltip =
+    .tooltiptext = Esta é a seção do modelo de complemento (informações do item)
+item-section-example2-head-text =
+    .label = Modelo de complemento: leitor [{$status}]
+item-section-example2-sidenav-tooltip =
+    .tooltiptext = Esta é a seção do modelo de complemento (leitor)
+item-section-example2-button-tooltip =
+    .tooltiptext = Remover esta seção
+item-info-row-example-label = Linha de exemplo
