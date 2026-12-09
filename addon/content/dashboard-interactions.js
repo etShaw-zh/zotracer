@@ -285,7 +285,8 @@
         b.setAttribute("aria-pressed", String(b.dataset.unit === unit));
       });
       const fullPeriod =
-        unit === "day" && (ui.period === "week" || ui.period === "month");
+        (unit === "day" && (ui.period === "week" || ui.period === "month")) ||
+        (unit === "month" && ui.period === "year");
       const contextDays = unit === "day" && ui.period === "week" ? 21 : 0;
       const entries = drawTrend(chart, unit, { fullPeriod, contextDays }) || [];
       axis.replaceChildren(
@@ -981,7 +982,8 @@
       this.filtered,
     );
     const fullPeriod =
-      unit === "day" && (this.period === "week" || this.period === "month");
+      (unit === "day" && (this.period === "week" || this.period === "month")) ||
+      (unit === "month" && this.period === "year");
     const contextDays = unit === "day" && this.period === "week" ? 21 : 0;
     const entries =
       drawTrend(this.byId("activity-trend"), unit, {

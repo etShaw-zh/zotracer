@@ -57,6 +57,7 @@ const ZoTracerActivityLog = {
   ready: false,
   bound: false,
   focusedArticles: null,
+  focusArticleLabel: "",
   breakdown: "collections",
   collectionParent: null,
   collectionFocus: null,
@@ -307,8 +308,8 @@ const ZoTracerActivityLog = {
       this.shiftSelectedPeriod(1),
     );
     this.byId("period-current").addEventListener("click", () => {
-      this.periodAnchor = new Date();
-      this.setPeriod(this.period);
+      this.setPeriodAnchor(new Date());
+      this.setPeriod(this.getPeriod());
     });
     globalThis.document
       .querySelectorAll("[data-icon]")
@@ -365,12 +366,9 @@ const ZoTracerActivityLog = {
     globalThis.window.addEventListener("resize", () => {
       if (this.ready && this.activityTagsOpen) this.renderTagFilters();
     });
-    this.byId("clear-focus").addEventListener("click", () => {
-      this.focusedArticles = null;
-      this.collectionFocus = null;
-      this.page = 0;
-      this.render();
-    });
+    this.byId("clear-focus").addEventListener("click", () =>
+      this.clearFocusFilters(),
+    );
     globalThis.document
       .querySelectorAll("[data-scope]")
       .forEach((button) =>
@@ -609,7 +607,7 @@ const ZoTracerActivityLog = {
     const periodNav = this.byId?.("period-navigation");
     if (periodNav)
       periodNav.hidden =
-        !["today", "week", "month"].includes(period) ||
+        !["today", "week", "month", "year"].includes(period) ||
         this.isStaticView(view) ||
         this.isDiscoveryView(view);
   },
@@ -639,11 +637,111 @@ const ZoTracerActivityLog = {
     this.scope = scope;
     this.groupId = scope === "collaborative" ? groupId : null;
     this.focusedArticles = null;
+    this.focusArticleLabel = "";
     this.collectionFocus = null;
     this.collectionParent = null;
     this.page = 0;
     this.renderScopeControls();
     this.render();
+  },
+  clearFocusFilters() {
+    this.focusedArticles = null;
+    this.focusArticleLabel = "";
+    this.collectionFocus = null;
+    this.tags.clear();
+    this.tagsExpanded = false;
+    const tagSearch = this.byId?.("tag-search");
+    if (tagSearch) tagSearch.value = "";
+    this.colors.clear();
+    const filterType = this.byId?.("filter-type");
+    if (filterType) filterType.value = "all";
+    this.page = 0;
+    this.render();
+  },
+  renderFocusBanner(view = this.view) {
+    const banner = this.byId?.("focus-filter");
+    if (!banner) return;
+    const type = this.byId?.("filter-type")?.value || "all";
+    const hasType = type !== "all";
+    const hasColors = Boolean(this.colors?.size);
+    const hasTags = Boolean(this.tags?.size);
+    const hasFocus = Boolean(this.focusedArticles || this.collectionFocus);
+    const hasActivityFilter = hasType || hasColors || hasTags;
+    const active = hasFocus || hasActivityFilter;
+    banner.hidden =
+      !active ||
+      this.isStaticView(view) ||
+      this.isDiscoveryView(view) ||
+      this.isRankingView(view);
+    const clearBtn = this.byId?.("clear-focus");
+    if (clearBtn) {
+      clearBtn.textContent = msg(
+        hasActivityFilter ? "focus-clear-filters" : "focus-clear",
+      );
+    }
+    if (!active) return;
+    const parts = [];
+    if (this.collectionFocus) {
+      parts.push({
+        text: msg("focus-collection", {
+          label: this.collectionFocus.label || "",
+        }),
+      });
+    } else if (this.focusedArticles && this.focusArticleLabel) {
+      parts.push({
+        text: msg("focus-exploring", { label: this.focusArticleLabel }),
+      });
+    }
+    if (hasType) {
+      parts.push({
+        text: msg("focus-type", { type: msg("filter-type-" + type) }),
+      });
+    }
+    if (hasColors) {
+      parts.push({
+        colors: [...this.colors],
+        text: msg("focus-colors", { count: this.colors.size }),
+      });
+    }
+    if (hasTags) {
+      const sorted = [...this.tags].sort();
+      const shown = sorted.slice(0, 3);
+      const remaining = sorted.length - shown.length;
+      const tagsText = remaining
+        ? `${shown.join(", ")} +${remaining}`
+        : shown.join(", ");
+      parts.push({ text: msg("focus-tags", { tags: tagsText }) });
+    }
+    if (!parts.length) return;
+    const labelEl = this.byId?.("focus-label");
+    if (!labelEl) return;
+    if (
+      typeof labelEl.replaceChildren === "function" &&
+      globalThis.document?.createElementNS
+    ) {
+      const nodes = [];
+      parts.forEach((part, index) => {
+        if (index > 0) nodes.push(this.node("span", "focus-filter-sep", "·"));
+        if (part.colors) {
+          const group = this.node("span", "focus-color-group");
+          group.append(this.node("span", "", msg("focus-colors-prefix")));
+          for (const color of part.colors) {
+            const dot = this.node("span", "focus-color-dot");
+            if (/^#[0-9a-f]{3,8}$/i.test(color))
+              dot.style.backgroundColor = color;
+            dot.title = color;
+            dot.setAttribute("aria-label", color);
+            group.append(dot);
+          }
+          nodes.push(group);
+        } else {
+          nodes.push(this.node("span", "", part.text));
+        }
+      });
+      labelEl.replaceChildren(...nodes);
+    } else {
+      labelEl.textContent = parts.map((p) => p.text).join(" · ");
+    }
   },
   resetFilters({ resetPeriod = false, collapseTags = false } = {}) {
     this.tags.clear();
@@ -659,6 +757,7 @@ const ZoTracerActivityLog = {
     const groupSearch = this.byId("group-search");
     if (groupSearch) groupSearch.value = "";
     this.focusedArticles = null;
+    this.focusArticleLabel = "";
     this.collectionFocus = null;
     this.collectionParent = null;
     this.page = 0;
@@ -827,11 +926,7 @@ const ZoTracerActivityLog = {
     if (discoveryToolbar) discoveryToolbar.hidden = !this.isDiscoveryView(view);
     this.updateFilterPanel();
     this.setActivityMoreOpen(false);
-    this.byId("focus-filter").hidden =
-      this.isStaticView(view) ||
-      this.isDiscoveryView(view) ||
-      this.isRankingView(view) ||
-      !(this.focusedArticles || this.collectionFocus);
+    this.renderFocusBanner(view);
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
       if (view === "rankings") this.renderRankings();
@@ -880,7 +975,7 @@ const ZoTracerActivityLog = {
   },
   shiftSelectedPeriod(direction) {
     const activePeriod = this.getPeriod();
-    if (!["today", "week", "month"].includes(activePeriod)) return;
+    if (!["today", "week", "month", "year"].includes(activePeriod)) return;
     this.setPeriodAnchor(
       this.model.shiftPeriod(
         activePeriod,
@@ -893,7 +988,7 @@ const ZoTracerActivityLog = {
   updatePeriodNavigation() {
     const activePeriod = this.getPeriod();
     const visible =
-      ["today", "week", "month"].includes(activePeriod) &&
+      ["today", "week", "month", "year"].includes(activePeriod) &&
       !this.isStaticView() &&
       !this.isDiscoveryView();
     this.byId("period-navigation").hidden = !visible;
@@ -904,7 +999,10 @@ const ZoTracerActivityLog = {
     if (!range) return;
     const same = +range.start === +current.start;
     const unit = msg(
-      "unit-" + { today: "day", week: "week", month: "month" }[activePeriod],
+      "unit-" +
+        { today: "day", week: "week", month: "month", year: "year" }[
+          activePeriod
+        ],
     );
     this.byId("period-next").disabled = +range.start >= +current.start;
     this.byId("period-previous").setAttribute(
@@ -1092,11 +1190,7 @@ const ZoTracerActivityLog = {
     }
     const count = this.activeFilterCount();
     this.byId("clear-filters").disabled = !count;
-    this.byId("focus-filter").hidden =
-      !(this.focusedArticles || this.collectionFocus) ||
-      this.isStaticView() ||
-      this.isDiscoveryView() ||
-      this.isRankingView();
+    this.renderFocusBanner();
     this.renderFilters();
     this.renderOverview();
     this.renderActivity();
@@ -1580,6 +1674,7 @@ const ZoTracerActivityLog = {
       this.collectionHint?.(button, group);
       button.addEventListener("click", () => {
         this.focusedArticles = null;
+        this.focusArticleLabel = "";
         this.collectionFocus = { id: group.id, parent, label: path };
         this.text("focus-label", msg("focus-collection", { label: path }));
         this.page = 0;
@@ -1636,6 +1731,7 @@ const ZoTracerActivityLog = {
     }
     this.collectionFocus = null;
     this.focusedArticles = new Set(keys);
+    this.focusArticleLabel = label || "";
     this.text("focus-label", msg("focus-exploring", { label }));
     this.page = 0;
     this.switchView("activity");

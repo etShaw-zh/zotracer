@@ -1030,6 +1030,7 @@
   function recommendedTrendUnit(period, range, rows = [], now = new Date()) {
     if (period === "today") return "hour";
     if (period === "week" || period === "month") return "day";
+    if (period === "year") return "month";
     const days = daily(rows);
     const startRaw = dateOf(range?.start);
     if (+startRaw === 0 && !days.length) return "day";

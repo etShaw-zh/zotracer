@@ -2001,3 +2001,315 @@ test("standalone activity titles translate item types in every interface languag
     );
   }
 });
+
+test("year period switcher and trend navigation support Overview, Activity, and Rankings", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const monthIdx = xhtml.indexOf('data-period="month"');
+  const yearIdx = xhtml.indexOf('data-period="year"');
+  const allIdx = xhtml.indexOf('data-period="all"');
+  assert.ok(monthIdx > -1 && yearIdx > monthIdx && allIdx > yearIdx);
+  assert.equal(model.recommendedTrendUnit("year", null, []), "month");
+
+  const nodes = new Map();
+  const makeNode = (tag = "div", className = "", text = "") => ({
+    tag,
+    className,
+    textContent: text ?? "",
+    value: "all",
+    hidden: false,
+    disabled: false,
+    title: "",
+    attributes: {},
+    style: {},
+    children: [],
+    classList: {
+      toggle(name, on) {
+        const set = new Set(
+          String(this._owner.className || "")
+            .split(/\s+/)
+            .filter(Boolean),
+        );
+        if (on) set.add(name);
+        else set.delete(name);
+        this._owner.className = [...set].join(" ");
+      },
+    },
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+    },
+    removeAttribute(k) {
+      delete this.attributes[k];
+    },
+    replaceChildren(...items) {
+      this.children = [...items];
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+    },
+    addEventListener() {},
+  });
+  const wrapNode = (n) => {
+    n.classList._owner = n;
+    return n;
+  };
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, wrapNode(makeNode("div")));
+    return nodes.get(id);
+  };
+  const periodButtons = ["today", "week", "month", "year", "all", "custom"].map(
+    (period) =>
+      wrapNode({
+        ...makeNode("button"),
+        dataset: { period },
+      }),
+  );
+  const context = {
+    window: { addEventListener() {} },
+    Zotero: { locale: "en-US", Prefs: { get: () => "en-US" } },
+    document: {
+      querySelector: (sel) =>
+        sel === ".eyebrow" || sel === ".toolbar"
+          ? { hidden: false, textContent: "" }
+          : { textContent: "", scrollTop: 0 },
+      querySelectorAll: (sel) => (sel === "[data-period]" ? periodButtons : []),
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
+    context,
+  );
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = (t, c, x) => wrapNode(makeNode(t, c, x));
+  view.icon = () => makeNode("svg");
+  view.text = (id, t) => (byId(id).textContent = t);
+  view.number = String;
+  view.compact = String;
+  view.date = (d) => model.dayKey(d);
+  view.notice = () => {};
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.renderFilters = () => {};
+  view.renderOverview = () => {};
+  view.renderActivity = () => {};
+  view.renderRankings = () => {};
+  view.renderMilestones = () => {};
+  view.activities = [];
+  view.libraries = [{ id: 1, type: "user", name: "My Library" }];
+  view.ready = true;
+
+  // Overview / Activity year selection and shifting
+  view.switchView("overview");
+  view.setPeriod("year");
+  assert.equal(view.period, "year");
+  assert.equal(byId("period-navigation").hidden, false);
+  assert.equal(byId("custom-range").hidden, true);
+  assert.equal(
+    periodButtons.find((b) => b.dataset.period === "year").attributes[
+      "aria-pressed"
+    ],
+    "true",
+  );
+  assert.equal(byId("period-current").disabled, true);
+  const currentYear = new Date().getFullYear();
+  view.shiftSelectedPeriod(-1);
+  assert.equal(view.range.start.getFullYear(), currentYear - 1);
+  assert.equal(byId("period-next").disabled, false);
+  assert.equal(byId("period-current").disabled, false);
+
+  // Rankings keeps independent year period navigation
+  view.switchView("rankings");
+  view.setPeriod("year");
+  assert.equal(view.rankingPeriod, "year");
+  assert.equal(byId("period-navigation").hidden, false);
+  view.shiftSelectedPeriod(-1);
+  assert.equal(view.rankingRange.start.getFullYear(), currentYear - 1);
+  assert.equal(view.period, "year");
+});
+
+test("activity type, color, and tag filters display unified focus banner across Activity and Overview and clear cleanly", () => {
+  const nodes = new Map();
+  const makeNode = (tag = "div", className = "", text = "") => {
+    const node = {
+      tag,
+      className,
+      textContent: text ?? "",
+      value: "all",
+      hidden: false,
+      disabled: false,
+      title: "",
+      attributes: {},
+      style: {},
+      children: [],
+      classList: {
+        toggle(name, on) {
+          const set = new Set(
+            String(node.className || "")
+              .split(/\s+/)
+              .filter(Boolean),
+          );
+          if (on) set.add(name);
+          else set.delete(name);
+          node.className = [...set].join(" ");
+        },
+      },
+      setAttribute(k, v) {
+        node.attributes[k] = String(v);
+      },
+      removeAttribute(k) {
+        delete node.attributes[k];
+      },
+      replaceChildren(...items) {
+        node.children = [...items];
+      },
+      append(...items) {
+        node.children.push(...items);
+      },
+      appendChild(item) {
+        node.children.push(item);
+      },
+      all() {
+        return [
+          node,
+          ...node.children.flatMap((c) => (c?.all ? c.all() : [c])),
+        ];
+      },
+      addEventListener() {},
+    };
+    return node;
+  };
+  const byId = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeNode("div"));
+    return nodes.get(id);
+  };
+  const context = {
+    window: { addEventListener() {} },
+    Zotero: { locale: "en-US", Prefs: { get: () => "en-US" } },
+    document: {
+      createElementNS: (_ns, tag) => makeNode(tag),
+      querySelector: () => ({ hidden: false, textContent: "", scrollTop: 0 }),
+      querySelectorAll: () => [],
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+    },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
+    context,
+  );
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  view.byId = byId;
+  view.node = makeNode;
+  view.icon = () => makeNode("svg");
+  view.text = (id, t) => (byId(id).textContent = t);
+  view.number = String;
+  view.compact = String;
+  view.date = () => "Dec 5";
+  view.notice = () => {};
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.renderFilters = () => {};
+  view.renderOverview = () => {};
+  view.renderActivity = () => {};
+  view.renderRankings = () => {};
+  view.renderMilestones = () => {};
+  view.activities = [
+    {
+      id: 1,
+      libraryId: 1,
+      articleId: 10,
+      articleTitle: "Annotated Paper",
+      timestamp: "2026-12-05T10:00:00Z",
+      activityType: "highlight_annotation",
+      annotationColor: "#ffd400",
+      topicTags: ["NLP", "Learning", "Dialogic", "Creativity"],
+    },
+  ];
+  view.libraries = [{ id: 1, type: "user", name: "My Library" }];
+  view.ready = true;
+  view.view = "activity";
+
+  // Initially hidden when no focus or activity filter is set
+  view.render();
+  assert.equal(byId("focus-filter").hidden, true);
+
+  // Applying type, color, and tag filters in Activity surfaces unified banner
+  byId("filter-type").value = "annotations";
+  view.colors.add("#ffd400");
+  view.tags.add("NLP");
+  view.tags.add("Learning");
+  view.tags.add("Dialogic");
+  view.tags.add("Creativity");
+  byId("tag-search").value = "nl";
+  view.render();
+
+  assert.equal(byId("focus-filter").hidden, false);
+  assert.equal(byId("clear-focus").textContent, "Clear filters");
+  const bannerNodes = byId("focus-label").all();
+  assert.ok(
+    bannerNodes.some((n) =>
+      String(n.textContent || "").includes("Activity type: Annotations"),
+    ),
+  );
+  assert.ok(
+    bannerNodes.some(
+      (n) =>
+        n.className === "focus-color-dot" &&
+        n.style?.backgroundColor === "#ffd400",
+    ),
+  );
+  assert.ok(
+    bannerNodes.some((n) =>
+      String(n.textContent || "").includes("Creativity, Dialogic, Learning +1"),
+    ),
+  );
+
+  // Banner stays visible when switching to Overview, hides in Rankings, and returns in Overview
+  view.switchView("overview");
+  assert.equal(byId("focus-filter").hidden, false);
+  view.switchView("rankings");
+  assert.equal(byId("focus-filter").hidden, true);
+  view.switchView("overview");
+  assert.equal(byId("focus-filter").hidden, false);
+
+  // Clearing filters removes type/color/tags/focus while preserving scope
+  view.scope = "personal";
+  view.clearFocusFilters();
+  assert.equal(byId("filter-type").value, "all");
+  assert.equal(view.colors.size, 0);
+  assert.equal(view.tags.size, 0);
+  assert.equal(byId("tag-search").value, "");
+  assert.equal(byId("focus-filter").hidden, true);
+  assert.equal(view.scope, "personal");
+
+  // Article focus alone uses focus-clear wording
+  view.focusArticles(["1:10"], "Annotated Paper");
+  assert.equal(byId("focus-filter").hidden, false);
+  assert.equal(byId("clear-focus").textContent, "Clear focus");
+  assert.ok(
+    byId("focus-label")
+      .all()
+      .some((n) =>
+        String(n.textContent || "").includes("Exploring Annotated Paper"),
+      ),
+  );
+});

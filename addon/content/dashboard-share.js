@@ -1517,7 +1517,7 @@
     function currentPeriodLabel() {
       if (ui.period === "all") return tr("period-caption-all");
       const selected = ui.byId("selected-period")?.textContent?.trim();
-      if (selected && ["today", "week", "month"].includes(ui.period)) {
+      if (selected && ["today", "week", "month", "year"].includes(ui.period)) {
         return selected;
       }
       if (ui.period === "custom") {

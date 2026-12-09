@@ -1352,6 +1352,34 @@ select {
   color: var(--tone-68846b, #68846b);
   font-size: 11px;
 }
+#focus-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.focus-filter-sep {
+  opacity: 0.55;
+}
+.focus-color-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.focus-color-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--tone-ffffff, #fff);
+  box-shadow: 0 0 0 1px var(--tone-dce3dd, #dce3dd);
+  flex-shrink: 0;
+}
+.focus-banner .text-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .empty-inline {
   width: 100%;
 }
