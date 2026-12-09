@@ -1656,7 +1656,7 @@ const ZoTracerActivityLog = {
       return Zotero.Items.getByLibraryAndKey?.(libraryId, key) || null;
     };
     const libraryId = row.libraryId ?? row.libraryID;
-    let annotationItem = null;
+    let annotationItem;
     let attachmentItem = null;
     try {
       annotationItem =
@@ -1744,7 +1744,7 @@ const ZoTracerActivityLog = {
     }
   },
   initPageSizeControl() {
-    let saved = null;
+    let saved;
     try {
       saved = Zotero.Prefs.get(
         "extensions.zotero.zotracer.dashboard.activityPageSize",

@@ -442,7 +442,7 @@ async function validateSource(db: Connection) {
     throw new Error(
       `ZoTracer import failed: the source is not a ZoTracer database (missing tables: ${missing.join(", ")})`,
     );
-  let version = 0;
+  let version: number;
   try {
     const row = (
       await db.queryAsync(

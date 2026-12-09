@@ -626,7 +626,7 @@
           canGenerate: false,
         };
       }
-      let payload = null;
+      let payload;
       try {
         payload = insights.buildPayload(manual ? chosen : candidates, {
           maxRecords: effectiveLimit,
