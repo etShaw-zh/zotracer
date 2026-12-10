@@ -1,6 +1,10 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const model = require("../addon/content/dashboard-model.js");
+let sidebar;
+before(async () => {
+  sidebar = (await import("../src/dashboard/sidebar.mjs")).default;
+});
 test("library statistics isolate cross-library identities and count authors and journals independently", () => {
   const relations = [
     {
@@ -52,8 +56,7 @@ test("missing library metadata remains a separate named group and duplicate arti
   assert.equal(result.find((l) => l.id === null).articles, 1);
   assert.ok(result.every((l) => l.name));
 });
-const stars = () =>
-  require("../addon/content/dashboard-sidebar.js").getStarCount;
+const stars = () => sidebar.getStarCount;
 test("fresh star cache avoids a request and valid zero is preserved", async () => {
   const now = 100000000;
   let calls = 0;

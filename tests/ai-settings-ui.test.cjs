@@ -39,7 +39,7 @@ test("key entry enables models, saves via vault, preserves switching and tracks 
     insights: globalThis.ZoTracerInsights,
     client: globalThis.ZoTracerAIClient,
   };
-  globalThis.ZoTracerInsights = require("../addon/content/dashboard-insights.js");
+  await import("../src/dashboard/insights.mjs");
   await import("../src/dashboard/ai-client.mjs");
   try {
     const host = new El("section"),

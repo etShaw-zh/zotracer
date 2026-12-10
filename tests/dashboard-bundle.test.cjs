@@ -43,8 +43,11 @@ test("the bundle keeps load order and runs in a window context", async () => {
     assert.equal(DASHBOARD_SCRIPTS.at(-1), "dashboard-onboarding.js");
     assert.deepEqual(DASHBOARD_MODULES, [
       "src/dashboard/report-model.mjs",
+      "src/dashboard/sidebar.mjs",
       "src/dashboard/discovery-model.mjs",
+      "src/dashboard/insights.mjs",
       "src/dashboard/ai-client.mjs",
+      "src/dashboard/feedback.mjs",
     ]);
 
     const element = new Proxy(function () {}, {
@@ -122,6 +125,8 @@ test("the bundle keeps load order and runs in a window context", async () => {
       "function",
     );
     assert.equal(typeof context.ZoTracerDiscoveryModel, "object");
+    assert.equal(typeof context.ZoTracerActivityLog, "object");
+    assert.equal(typeof context.ZoTracerActivityLog.openFeedback, "function");
     assert.equal(
       typeof context.ZoTracerDiscoveryModel.buildEvidence,
       "function",

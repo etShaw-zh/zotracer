@@ -186,7 +186,7 @@ test("failed start accounting prevents dispatch and failed finish accounting is 
 });
 
 test("HTTP usage is recorded even when the later insight parser rejects the content", async () => {
-  const insights = require("../addon/content/dashboard-insights.js");
+  const insights = (await import("../src/dashboard/insights.mjs")).default;
   const events = [];
   const payload = insights.buildPayload([{ id: "one", text: "evidence" }]);
   const request = createTrackedRequest(

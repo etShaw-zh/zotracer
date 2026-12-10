@@ -2625,6 +2625,9 @@ const ZoTracerActivityLog = {
     }
   },
 };
+// Exposed for the converted modules and the generated attach shims; the
+// controller itself is migrated to an ES module in a later step.
+globalThis.ZoTracerActivityLog = ZoTracerActivityLog;
 globalThis.window.addEventListener("load", () => {
   void ZoTracerActivityLog.init();
 });

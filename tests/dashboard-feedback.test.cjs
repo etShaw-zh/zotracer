@@ -1,6 +1,9 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const api = require("../addon/content/dashboard-feedback.js");
+let api;
+before(async () => {
+  api = (await import("../src/dashboard/feedback.mjs")).default;
+});
 test("feedback collects applied schema and safe technical log fragment, never database paths", async () => {
   const report = await api.collectDiagnostics({
     zotero: {

@@ -1,10 +1,10 @@
-// Builds the dashboard window scripts into one deterministic bundle.
+// Builds the dashboard window into one bundle in the original load order.
 //
-// Converted modules live under src/dashboard and are real ES modules. The
-// remaining classic scripts rely on load order and shared globals; they are
-// concatenated in that order inside one IIFE, and the entry imports the ESM
-// modules before them. This keeps the window working while files move over
-// one at a time.
+// Converted modules under src/dashboard are real ES modules. The remaining
+// classic scripts are concatenated per contiguous run inside an IIFE; the
+// entry imports each run and module in window order. Modules that attach to
+// the controller on load get a generated shim so the call still happens at
+// the same point in the sequence.
 import {
   mkdtempSync,
   readFileSync,
@@ -16,30 +16,36 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "esbuild";
 
-/** Classic scripts, in window load order. */
-export const DASHBOARD_SCRIPTS = [
-  "dashboard-l10n.js",
-  "dashboard-model.js",
-  "activityLog.js",
-  "dashboard-interactions.js",
-  "dashboard-sidebar.js",
-  "dashboard-insights.js",
-  "dashboard-ai-config.js",
-  "dashboard-discovery.js",
-  "dashboard-telemetry.js",
-  "dashboard-settings.js",
-  "dashboard-feedback.js",
-  "dashboard-share.js",
-  "dashboard-reports.js",
-  "dashboard-onboarding.js",
+/** Window order. `attach` modules are mounted by a generated entry shim. */
+export const DASHBOARD_ENTRIES = [
+  { script: "dashboard-l10n.js" },
+  { script: "dashboard-model.js" },
+  { module: "src/dashboard/report-model.mjs" },
+  { script: "activityLog.js" },
+  { script: "dashboard-interactions.js" },
+  { module: "src/dashboard/sidebar.mjs", attach: true },
+  { module: "src/dashboard/discovery-model.mjs" },
+  { module: "src/dashboard/insights.mjs" },
+  { module: "src/dashboard/ai-client.mjs" },
+  { script: "dashboard-ai-config.js" },
+  { script: "dashboard-discovery.js" },
+  { script: "dashboard-telemetry.js" },
+  { script: "dashboard-settings.js" },
+  { module: "src/dashboard/feedback.mjs", attach: true },
+  { script: "dashboard-share.js" },
+  { script: "dashboard-reports.js" },
+  { script: "dashboard-onboarding.js" },
 ];
 
-/** Converted ES modules, evaluated before the classic scripts. */
-export const DASHBOARD_MODULES = [
-  "src/dashboard/report-model.mjs",
-  "src/dashboard/discovery-model.mjs",
-  "src/dashboard/ai-client.mjs",
-];
+/** Classic sources still in the package; the build strips them from the XPI. */
+export const DASHBOARD_SCRIPTS = DASHBOARD_ENTRIES.filter(
+  (entry) => entry.script,
+).map((entry) => entry.script);
+
+/** Converted ES modules imported by the entry. */
+export const DASHBOARD_MODULES = DASHBOARD_ENTRIES.filter(
+  (entry) => entry.module,
+).map((entry) => entry.module);
 
 export function dashboardSource(root = process.cwd()) {
   return DASHBOARD_SCRIPTS.map((name) =>
@@ -52,21 +58,47 @@ export async function buildDashboardBundle({
   outfile,
 } = {}) {
   if (!outfile) throw new Error("Dashboard bundle outfile is required");
-  const source = dashboardSource(root);
   const work = mkdtempSync(join(tmpdir(), "zt-dashboard-"));
   try {
-    // The inner `module` shadow makes each UMD wrapper take its browser branch
-    // even though esbuild recognises the CommonJS syntax in the file.
-    writeFileSync(
-      join(work, "legacy.js"),
-      `(() => {\nconst module = undefined;\n${source}\n})();\n`,
-    );
-    const entry = DASHBOARD_MODULES.map(
-      (name) => `import ${JSON.stringify(join(root, name))};`,
-    ).join("\n");
+    const imports = [];
+    let segment = [];
+    let sequence = 0;
+    const flush = () => {
+      if (!segment.length) return;
+      const name = `legacy-${++sequence}.js`;
+      // The inner `module` shadow makes each UMD wrapper take its browser
+      // branch even though esbuild recognises the CommonJS syntax.
+      writeFileSync(
+        join(work, name),
+        `(() => {\nconst module = undefined;\n${segment.join("\n")}\n})();\n`,
+      );
+      imports.push(`import "./${name}";`);
+      segment = [];
+    };
+    for (const entry of DASHBOARD_ENTRIES) {
+      if (entry.script) {
+        segment.push(
+          readFileSync(join(root, "addon/content", entry.script), "utf8"),
+        );
+        continue;
+      }
+      flush();
+      const module = join(root, entry.module);
+      if (entry.attach) {
+        const shim = `attach-${++sequence}.js`;
+        writeFileSync(
+          join(work, shim),
+          `import api from ${JSON.stringify(module)};\napi.attach(globalThis.ZoTracerActivityLog, globalThis.Zotero, globalThis.window);\n`,
+        );
+        imports.push(`import "./${shim}";`);
+      } else {
+        imports.push(`import ${JSON.stringify(module)};`);
+      }
+    }
+    flush();
     await build({
       stdin: {
-        contents: `${entry}\nimport "./legacy.js";\n`,
+        contents: imports.join("\n") + "\n",
         resolveDir: work,
         sourcefile: "dashboard-entry.js",
         loader: "js",
@@ -82,5 +114,9 @@ export async function buildDashboardBundle({
     rmSync(work, { recursive: true, force: true });
   }
   mkdirSync(dirname(outfile), { recursive: true });
-  return { source, code: readFileSync(outfile, "utf8"), outfile };
+  return {
+    source: dashboardSource(root),
+    code: readFileSync(outfile, "utf8"),
+    outfile,
+  };
 }

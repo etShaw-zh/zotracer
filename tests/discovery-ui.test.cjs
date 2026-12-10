@@ -8,7 +8,10 @@ before(async () => {
   discoveryModel = (await import("../src/dashboard/discovery-model.mjs"))
     .default;
 });
-const transport = require("../addon/content/dashboard-insights.js");
+let transport;
+before(async () => {
+  transport = (await import("../src/dashboard/insights.mjs")).default;
+});
 class Element {
   constructor(tag, text = "") {
     this.tag = tag;
