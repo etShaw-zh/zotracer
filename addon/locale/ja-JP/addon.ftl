@@ -27,6 +27,32 @@ activitylog-column-source = 情報源
 reading-history-label = 読書履歴
 reading-history-tooltip = ZoTracer の読書履歴を開く
 
+# Title-bar activity widget
+status-widget-label = ZoTracer の研究アクティビティ
+status-widget-metric-today = 今日
+status-widget-metric-week = 7日間
+status-widget-metric-streak = 連続
+status-widget-metric-total = 累計
+status-widget-metric-days = 活動日数
+status-widget-menu-primary = メイン指標
+status-widget-menu-secondary = サブ指標
+status-widget-menu-none = 表示しない
+status-widget-menu-open = ダッシュボードを開く
+status-widget-panel-month = 30日間
+status-widget-panel-recent = 最近の読書
+status-widget-panel-empty = まだ記録がありません
+status-widget-panel-open = ダッシュボードを開く
+status-widget-panel-heat = アクティビティ
+status-widget-panel-trend = 推移
+status-widget-panel-less = 少
+status-widget-panel-more = 多
+status-widget-panel-collections = コレクション
+status-widget-panel-untitled = 無題
+status-widget-category-reading = 読書
+status-widget-category-annotations = 注釈
+status-widget-category-notes = ノート
+status-widget-category-library = ライブラリ
+
 # Install/update entry guidance
 reading-history-hint-title = 研究ダッシュボードはここから
 reading-history-hint-description = 読書履歴を開くと、ZoTracer のダッシュボードで読書・注釈・ノートを確認できます。

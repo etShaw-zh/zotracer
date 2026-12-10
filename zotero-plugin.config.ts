@@ -13,6 +13,13 @@ export default defineConfig({
   xpiDownloadLink:
     "https://github.com/{{owner}}/{{repo}}/releases/download/v{{version}}/{{xpiName}}.xpi",
 
+  // Opening the browser toolbox on every `npm start` keeps the parent-process
+  // debugger attached and is the main reason a dev instance runs hot. Hot
+  // reload works without it; opt back in with ZOTRACER_DEVTOOLS=1.
+  server: {
+    devtools: process.env.ZOTRACER_DEVTOOLS === "1",
+  },
+
   build: {
     assets: ["addon/**/*.*"],
     define: {

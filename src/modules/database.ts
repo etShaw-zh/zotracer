@@ -18,6 +18,8 @@ import { readDashboardCollections } from "./dashboardCollections";
 import { readDashboardPublications } from "./dashboardPublications";
 import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
+import { readActivitySummary, type ActivitySummary } from "./activitySummary";
+import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import {
   exportDatabase,
   importDatabase,
@@ -159,6 +161,16 @@ export class DatabaseManager {
 
   public getActivities(limit?: number, offset = 0) {
     return this.run(() => this.repository.getActivities(limit, offset));
+  }
+
+  /** Today, rolling seven days and streak for the title-bar status widget. */
+  public getActivitySummary(now: Date = new Date()): Promise<ActivitySummary> {
+    return this.run(() => readActivitySummary(this.db, now));
+  }
+
+  /** Latest activity and top tags for the title-bar popover. */
+  public getActivityDigest(now: Date = new Date()): Promise<ActivityDigest> {
+    return this.run(() => readActivityDigest(this.db, now));
   }
 
   public getActivitiesSimple() {

@@ -83,7 +83,7 @@ Screenshots use sample data.
 1. Download the latest **`.xpi`** from [Releases](https://github.com/etShaw-zh/zotracer/releases).
 2. In Zotero, open **Tools → Plugins**, click the gear icon, and choose **Install Plugin From File…**.
 3. Read, annotate, and take notes as usual. ZoTracer records your activity in the background.
-4. Open **Reading History**, directly below **Recently Read** in your personal library's collection tree.
+4. Click the activity pill in the title bar's top-right corner for a quick popover: today, 7 days and 30 days, a half-year heatmap, a 14-day trend chart, your three most recent articles with their activity mix, and the busiest collections — with an **Open dashboard** button at the bottom. The pill itself shows two metrics of your choosing, for example today's record count and the lifetime total, and updates as you read. Show it, hide it, and pick both metrics in the dashboard's **Settings → Status bar** section. **Reading History**, directly below **Recently Read** in your personal library's collection tree, opens the same dashboard.
 
 ZoTracer is also listed in [Zotero Add-ons](https://github.com/syt2/zotero-addons). To enable Flomo, add your webhook URL in Zotero **Settings → ZoTracer**.
 

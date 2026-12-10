@@ -86,9 +86,11 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
       "./utils/locale": { initLocale() {}, getString() {} },
       "./utils/ztoolkit": { createZToolkit: () => ztoolkit },
       "./modules/ui": {
+        ensureStatusWidgetDefaults() {},
         UIManager: {
           getInstance: () => ({
             unregisterUI() {},
+            async registerStatusWidget() {},
             async registerReadingHistory() {
               events.push("entry-ready");
             },

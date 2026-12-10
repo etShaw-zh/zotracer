@@ -2,8 +2,23 @@ import { config, version } from "../../package.json";
 import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
 import { installReadingHistoryHint } from "./readingHistoryHint";
+import {
+  installStatusWidget,
+  STATUS_WIDGET_ENABLED_PREF,
+  STATUS_WIDGET_PRIMARY_PREF,
+  STATUS_WIDGET_SECONDARY_PREF,
+  type StatusWidgetHandle,
+} from "./statusWidget";
+import { isMetric, type MetricId } from "./activitySummary";
+import { ActivityLog } from "./activitiesLog";
+import { rollupByRoot } from "./activityDigest";
 
 const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
+const ENABLED_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_ENABLED_PREF}`;
+const PRIMARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_PRIMARY_PREF}`;
+const SECONDARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_SECONDARY_PREF}`;
+const DEFAULT_PRIMARY: MetricId = "today";
+const DEFAULT_SECONDARY: MetricId = "total";
 // Mirrors addon.ftl for the collection-tree entry and its guidance. The dashboard can
 // override the interface language, and this entry has to follow it; Fluent
 // here always resolves through the Zotero locale.
@@ -17,6 +32,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Don't show again",
     "reading-history-label": "Reading History",
     "reading-history-tooltip": "Open ZoTracer reading history",
+    "status-widget-label": "ZoTracer research activity",
+    "status-widget-metric-today": "Today",
+    "status-widget-metric-week": "7 days",
+    "status-widget-metric-streak": "Streak",
+    "status-widget-metric-total": "Total",
+    "status-widget-metric-days": "Active days",
+    "status-widget-menu-primary": "Primary metric",
+    "status-widget-menu-secondary": "Secondary metric",
+    "status-widget-menu-none": "None",
+    "status-widget-menu-open": "Open dashboard",
+    "status-widget-panel-month": "30 days",
+    "status-widget-panel-recent": "Recent reading",
+    "status-widget-panel-empty": "No activity recorded yet",
+    "status-widget-panel-open": "Open dashboard",
+    "status-widget-panel-heat": "Activity",
+    "status-widget-panel-trend": "Trend",
+    "status-widget-panel-less": "Less",
+    "status-widget-panel-more": "More",
+    "status-widget-panel-collections": "Collections",
+    "status-widget-panel-untitled": "Untitled",
+    "status-widget-category-reading": "Reading",
+    "status-widget-category-annotations": "Annotations",
+    "status-widget-category-notes": "Notes",
+    "status-widget-category-library": "Library",
   },
   "zh-CN": {
     "reading-history-hint-title": "从这里打开研究面板",
@@ -27,6 +66,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "不再显示",
     "reading-history-label": "阅读历史",
     "reading-history-tooltip": "打开 ZoTracer 阅读历史",
+    "status-widget-label": "ZoTracer 研究动态",
+    "status-widget-metric-today": "今日",
+    "status-widget-metric-week": "近7天",
+    "status-widget-metric-streak": "连续",
+    "status-widget-metric-total": "累计",
+    "status-widget-metric-days": "活跃天数",
+    "status-widget-menu-primary": "主指标",
+    "status-widget-menu-secondary": "副指标",
+    "status-widget-menu-none": "不显示",
+    "status-widget-menu-open": "打开研究面板",
+    "status-widget-panel-month": "30天",
+    "status-widget-panel-recent": "最近阅读",
+    "status-widget-panel-empty": "还没有记录",
+    "status-widget-panel-open": "打开研究面板",
+    "status-widget-panel-heat": "活跃度",
+    "status-widget-panel-trend": "趋势",
+    "status-widget-panel-less": "少",
+    "status-widget-panel-more": "多",
+    "status-widget-panel-collections": "收藏来源",
+    "status-widget-panel-untitled": "无标题",
+    "status-widget-category-reading": "阅读",
+    "status-widget-category-annotations": "批注",
+    "status-widget-category-notes": "笔记",
+    "status-widget-category-library": "文库",
   },
   "de-DE": {
     "reading-history-hint-title": "Ihr Forschungs-Dashboard beginnt hier",
@@ -37,6 +100,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Nicht mehr anzeigen",
     "reading-history-label": "Lesehistorie",
     "reading-history-tooltip": "ZoTracer-Lesehistorie öffnen",
+    "status-widget-label": "ZoTracer-Forschungsaktivität",
+    "status-widget-metric-today": "Heute",
+    "status-widget-metric-week": "7 Tage",
+    "status-widget-metric-streak": "Serie",
+    "status-widget-metric-total": "Gesamt",
+    "status-widget-metric-days": "Aktive Tage",
+    "status-widget-menu-primary": "Hauptkennzahl",
+    "status-widget-menu-secondary": "Nebenkennzahl",
+    "status-widget-menu-none": "Keine",
+    "status-widget-menu-open": "Dashboard öffnen",
+    "status-widget-panel-month": "30 Tage",
+    "status-widget-panel-recent": "Zuletzt gelesen",
+    "status-widget-panel-empty": "Noch keine Aktivität",
+    "status-widget-panel-open": "Dashboard öffnen",
+    "status-widget-panel-heat": "Aktivität",
+    "status-widget-panel-trend": "Verlauf",
+    "status-widget-panel-less": "Weniger",
+    "status-widget-panel-more": "Mehr",
+    "status-widget-panel-collections": "Sammlungen",
+    "status-widget-panel-untitled": "Ohne Titel",
+    "status-widget-category-reading": "Lesen",
+    "status-widget-category-annotations": "Anmerkungen",
+    "status-widget-category-notes": "Notizen",
+    "status-widget-category-library": "Bibliothek",
   },
   "es-ES": {
     "reading-history-hint-title": "Tu panel de investigación empieza aquí",
@@ -47,6 +134,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "No mostrar de nuevo",
     "reading-history-label": "Historial de lectura",
     "reading-history-tooltip": "Abrir el historial de lectura de ZoTracer",
+    "status-widget-label": "Actividad de investigación de ZoTracer",
+    "status-widget-metric-today": "Hoy",
+    "status-widget-metric-week": "7 días",
+    "status-widget-metric-streak": "Racha",
+    "status-widget-metric-total": "Total",
+    "status-widget-metric-days": "Días activos",
+    "status-widget-menu-primary": "Métrica principal",
+    "status-widget-menu-secondary": "Métrica secundaria",
+    "status-widget-menu-none": "Ninguna",
+    "status-widget-menu-open": "Abrir el panel",
+    "status-widget-panel-month": "30 días",
+    "status-widget-panel-recent": "Lectura reciente",
+    "status-widget-panel-empty": "Aún no hay actividad",
+    "status-widget-panel-open": "Abrir el panel",
+    "status-widget-panel-heat": "Actividad",
+    "status-widget-panel-trend": "Tendencia",
+    "status-widget-panel-less": "Menos",
+    "status-widget-panel-more": "Más",
+    "status-widget-panel-collections": "Colecciones",
+    "status-widget-panel-untitled": "Sin título",
+    "status-widget-category-reading": "Lectura",
+    "status-widget-category-annotations": "Anotaciones",
+    "status-widget-category-notes": "Notas",
+    "status-widget-category-library": "Biblioteca",
   },
   "fr-FR": {
     "reading-history-hint-title":
@@ -58,6 +169,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Ne plus afficher",
     "reading-history-label": "Historique de lecture",
     "reading-history-tooltip": "Ouvrir l’historique de lecture ZoTracer",
+    "status-widget-label": "Activité de recherche ZoTracer",
+    "status-widget-metric-today": "Aujourd’hui",
+    "status-widget-metric-week": "7 jours",
+    "status-widget-metric-streak": "Série",
+    "status-widget-metric-total": "Total",
+    "status-widget-metric-days": "Jours actifs",
+    "status-widget-menu-primary": "Indicateur principal",
+    "status-widget-menu-secondary": "Indicateur secondaire",
+    "status-widget-menu-none": "Aucun",
+    "status-widget-menu-open": "Ouvrir le tableau de bord",
+    "status-widget-panel-month": "30 jours",
+    "status-widget-panel-recent": "Lectures récentes",
+    "status-widget-panel-empty": "Aucune activité enregistrée",
+    "status-widget-panel-open": "Ouvrir le tableau de bord",
+    "status-widget-panel-heat": "Activité",
+    "status-widget-panel-trend": "Tendance",
+    "status-widget-panel-less": "Moins",
+    "status-widget-panel-more": "Plus",
+    "status-widget-panel-collections": "Collections",
+    "status-widget-panel-untitled": "Sans titre",
+    "status-widget-category-reading": "Lecture",
+    "status-widget-category-annotations": "Annotations",
+    "status-widget-category-notes": "Notes",
+    "status-widget-category-library": "Bibliothèque",
   },
   "ja-JP": {
     "reading-history-hint-title": "研究ダッシュボードはここから",
@@ -68,6 +203,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "今後表示しない",
     "reading-history-label": "読書履歴",
     "reading-history-tooltip": "ZoTracer の読書履歴を開く",
+    "status-widget-label": "ZoTracer の研究アクティビティ",
+    "status-widget-metric-today": "今日",
+    "status-widget-metric-week": "7日間",
+    "status-widget-metric-streak": "連続",
+    "status-widget-metric-total": "累計",
+    "status-widget-metric-days": "活動日数",
+    "status-widget-menu-primary": "メイン指標",
+    "status-widget-menu-secondary": "サブ指標",
+    "status-widget-menu-none": "表示しない",
+    "status-widget-menu-open": "ダッシュボードを開く",
+    "status-widget-panel-month": "30日間",
+    "status-widget-panel-recent": "最近の読書",
+    "status-widget-panel-empty": "まだ記録がありません",
+    "status-widget-panel-open": "ダッシュボードを開く",
+    "status-widget-panel-heat": "アクティビティ",
+    "status-widget-panel-trend": "推移",
+    "status-widget-panel-less": "少",
+    "status-widget-panel-more": "多",
+    "status-widget-panel-collections": "コレクション",
+    "status-widget-panel-untitled": "無題",
+    "status-widget-category-reading": "読書",
+    "status-widget-category-annotations": "注釈",
+    "status-widget-category-notes": "ノート",
+    "status-widget-category-library": "ライブラリ",
   },
   "ko-KR": {
     "reading-history-hint-title": "여기서부터 연구 대시보드가 시작됩니다",
@@ -78,6 +237,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "다시 표시하지 않음",
     "reading-history-label": "읽기 기록",
     "reading-history-tooltip": "ZoTracer 읽기 기록 열기",
+    "status-widget-label": "ZoTracer 연구 활동",
+    "status-widget-metric-today": "오늘",
+    "status-widget-metric-week": "7일",
+    "status-widget-metric-streak": "연속",
+    "status-widget-metric-total": "누적",
+    "status-widget-metric-days": "활동 일수",
+    "status-widget-menu-primary": "기본 지표",
+    "status-widget-menu-secondary": "보조 지표",
+    "status-widget-menu-none": "표시 안 함",
+    "status-widget-menu-open": "대시보드 열기",
+    "status-widget-panel-month": "30일",
+    "status-widget-panel-recent": "최근 읽기",
+    "status-widget-panel-empty": "아직 기록이 없습니다",
+    "status-widget-panel-open": "대시보드 열기",
+    "status-widget-panel-heat": "활동",
+    "status-widget-panel-trend": "추세",
+    "status-widget-panel-less": "적음",
+    "status-widget-panel-more": "많음",
+    "status-widget-panel-collections": "컬렉션",
+    "status-widget-panel-untitled": "제목 없음",
+    "status-widget-category-reading": "읽기",
+    "status-widget-category-annotations": "주석",
+    "status-widget-category-notes": "노트",
+    "status-widget-category-library": "서재",
   },
   "pt-BR": {
     "reading-history-hint-title": "Seu painel de pesquisa começa aqui",
@@ -88,6 +271,30 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Não mostrar novamente",
     "reading-history-label": "Histórico de leitura",
     "reading-history-tooltip": "Abrir o histórico de leitura do ZoTracer",
+    "status-widget-label": "Atividade de pesquisa do ZoTracer",
+    "status-widget-metric-today": "Hoje",
+    "status-widget-metric-week": "7 dias",
+    "status-widget-metric-streak": "Sequência",
+    "status-widget-metric-total": "Total",
+    "status-widget-metric-days": "Dias ativos",
+    "status-widget-menu-primary": "Métrica principal",
+    "status-widget-menu-secondary": "Métrica secundária",
+    "status-widget-menu-none": "Nenhuma",
+    "status-widget-menu-open": "Abrir o painel",
+    "status-widget-panel-month": "30 dias",
+    "status-widget-panel-recent": "Leitura recente",
+    "status-widget-panel-empty": "Nenhuma atividade registrada",
+    "status-widget-panel-open": "Abrir o painel",
+    "status-widget-panel-heat": "Atividade",
+    "status-widget-panel-trend": "Tendência",
+    "status-widget-panel-less": "Menos",
+    "status-widget-panel-more": "Mais",
+    "status-widget-panel-collections": "Coleções",
+    "status-widget-panel-untitled": "Sem título",
+    "status-widget-category-reading": "Leitura",
+    "status-widget-category-annotations": "Anotações",
+    "status-widget-category-notes": "Notas",
+    "status-widget-category-library": "Biblioteca",
   },
 };
 
@@ -114,6 +321,12 @@ function localizedString(id: string, fallback: string): string {
   }
 }
 
+type StatusWidgetState = {
+  disposed: boolean;
+  handle?: StatusWidgetHandle;
+  observers: symbol[];
+};
+
 type WindowBinding = {
   cancelled: boolean;
   ready: Promise<void>;
@@ -127,6 +340,7 @@ type WindowBinding = {
 export class UIManager {
   private static instance: UIManager;
   private windows = new Map<Window, WindowBinding>();
+  private widgets = new Map<Window, StatusWidgetState>();
   private dashboard: Window | null = null;
   private hintWindow: { owner: Window | null } = { owner: null };
 
@@ -249,6 +463,215 @@ export class UIManager {
     return binding.ready;
   }
 
+  /**
+   * Put the activity pill in the title-bar toolbar, immediately left of the
+   * sync button. Independent of the collection tree so it also works before
+   * the tree is ready, and disposed with the window.
+   */
+  public async registerStatusWidget(win: Window): Promise<void> {
+    if (this.widgets.has(win)) return;
+    const manager = (Zotero as any).ZoTracer?.DatabaseManager;
+    if (!manager?.getInstance) return;
+    const state: StatusWidgetState = { disposed: false, observers: [] };
+    this.widgets.set(win, state);
+    const react = () => {
+      if (!state.disposed) this.applyStatusWidget(win);
+    };
+    for (const key of [ENABLED_PREF, PRIMARY_PREF, SECONDARY_PREF]) {
+      try {
+        state.observers.push(
+          (Zotero.Prefs as any).registerObserver(key, react, true),
+        );
+      } catch (error) {
+        ztoolkit.log("[ZoTracer] Unable to observe the status pref", error);
+      }
+    }
+    this.applyStatusWidget(win);
+  }
+
+  /** Mount, re-render, or remove the pill for the current preferences. */
+  private applyStatusWidget(win: Window): void {
+    const state = this.widgets.get(win);
+    if (!state || state.disposed || win.closed) return;
+    if (!statusWidgetEnabled()) {
+      state.handle?.dispose();
+      state.handle = undefined;
+      return;
+    }
+    if (state.handle) {
+      state.handle.render();
+      return;
+    }
+    const manager = (Zotero as any).ZoTracer?.DatabaseManager;
+    if (!manager?.getInstance) return;
+    const container = win.document.getElementById("zotero-tabs-toolbar");
+    if (!container) {
+      ztoolkit.log("[ZoTracer] Status widget container is unavailable");
+      return;
+    }
+    const widgetLocale = () => {
+      const language = readPref(LANGUAGE_PREF);
+      if (typeof language === "string" && LANGUAGE_OVERRIDES[language])
+        return language;
+      try {
+        return Zotero.locale;
+      } catch {
+        return undefined;
+      }
+    };
+    const readPref = (key: string) => {
+      try {
+        return Zotero.Prefs.get(key, true);
+      } catch {
+        return undefined;
+      }
+    };
+    const writePref = (key: string, value: string) => {
+      try {
+        Zotero.Prefs.set(key, value, true);
+      } catch (error) {
+        ztoolkit.log("[ZoTracer] Unable to store the status metric", error);
+      }
+    };
+    try {
+      const database = manager.getInstance();
+      state.handle = installStatusWidget({
+        doc: win.document,
+        container,
+        anchor: win.document.getElementById("zotero-tb-sync"),
+        getSummary: () => database.getActivitySummary(),
+        getDigest: async () => {
+          const digest = await database.getActivityDigest();
+          // The database layer stays Zotero-free; roots and names are
+          // resolved here. Ranking by the top-level collection keeps a
+          // deeply filed paper from splitting its activity across leaves.
+          const roots = new Map<string, string>();
+          const names = new Map<string, string>();
+          const rootOf = (id: string) => {
+            if (roots.has(id)) return roots.get(id) as string;
+            let root = id;
+            try {
+              let current = Zotero.Collections.get(Number(id));
+              let guard = 0;
+              while (current && current.parentID && guard++ < 32) {
+                const parent = Zotero.Collections.get(current.parentID);
+                if (!parent) break;
+                current = parent;
+              }
+              if (current) {
+                root = String(current.id);
+                names.set(root, current.name || "");
+              }
+            } catch {
+              root = id;
+            }
+            roots.set(id, root);
+            return root;
+          };
+          const collections = rollupByRoot(digest.collections, rootOf, 4)
+            .map((collection) => ({
+              ...collection,
+              name: names.get(collection.id) || "",
+            }))
+            .filter((collection) => collection.count > 0);
+          return { ...digest, collections };
+        },
+        open: () => {
+          void this.openActivityLogWindow(win);
+        },
+        locale: widgetLocale(),
+        getSlots: () => {
+          const primary = readPref(PRIMARY_PREF);
+          const secondary = readPref(SECONDARY_PREF);
+          return {
+            primary: isMetric(primary) ? primary : DEFAULT_PRIMARY,
+            secondary:
+              secondary === "none"
+                ? null
+                : isMetric(secondary)
+                  ? secondary
+                  : DEFAULT_SECONDARY,
+          };
+        },
+        setSlot: (slot, metric) => {
+          writePref(
+            slot === "primary" ? PRIMARY_PREF : SECONDARY_PREF,
+            metric ?? "none",
+          );
+        },
+        subscribe: (listener) => ActivityLog.onChange(listener),
+        styleURL: `chrome://${config.addonRef}/content/statusWidget.css`,
+        strings: {
+          label: localizedString(
+            "status-widget-label",
+            "ZoTracer research activity",
+          ),
+          metrics: {
+            today: localizedString("status-widget-metric-today", "Today"),
+            week: localizedString("status-widget-metric-week", "7 days"),
+            streak: localizedString("status-widget-metric-streak", "Streak"),
+            total: localizedString("status-widget-metric-total", "Total"),
+            days: localizedString("status-widget-metric-days", "Active days"),
+          },
+          menuPrimary: localizedString(
+            "status-widget-menu-primary",
+            "Primary metric",
+          ),
+          menuSecondary: localizedString(
+            "status-widget-menu-secondary",
+            "Secondary metric",
+          ),
+          menuNone: localizedString("status-widget-menu-none", "None"),
+          menuOpen: localizedString(
+            "status-widget-menu-open",
+            "Open dashboard",
+          ),
+          panel: {
+            today: localizedString("status-widget-metric-today", "Today"),
+            week: localizedString("status-widget-metric-week", "7 days"),
+            month: localizedString("status-widget-panel-month", "30 days"),
+            heat: localizedString("status-widget-panel-heat", "Activity"),
+            trend: localizedString("status-widget-panel-trend", "Trend"),
+            less: localizedString("status-widget-panel-less", "Less"),
+            more: localizedString("status-widget-panel-more", "More"),
+            recent: localizedString("status-widget-panel-recent", "Recent"),
+            collections: localizedString(
+              "status-widget-panel-collections",
+              "Collections",
+            ),
+            empty: localizedString(
+              "status-widget-panel-empty",
+              "No activity recorded yet",
+            ),
+            untitled: localizedString(
+              "status-widget-panel-untitled",
+              "Untitled",
+            ),
+            open: localizedString("status-widget-panel-open", "Open dashboard"),
+            categories: {
+              reading: localizedString(
+                "status-widget-category-reading",
+                "Reading",
+              ),
+              annotations: localizedString(
+                "status-widget-category-annotations",
+                "Annotations",
+              ),
+              notes: localizedString("status-widget-category-notes", "Notes"),
+              library: localizedString(
+                "status-widget-category-library",
+                "Library",
+              ),
+            },
+          },
+        },
+      });
+    } catch (error) {
+      state.handle = undefined;
+      ztoolkit.log("[ZoTracer] Unable to install the status widget", error);
+    }
+  }
+
   public async openActivityLogWindow(win: Window) {
     if (this.dashboard && !this.dashboard.closed) {
       this.dashboard.focus();
@@ -271,10 +694,28 @@ export class UIManager {
   }
 
   public async unregisterUI(win?: Window) {
-    const bindings = win
-      ? [[win, this.windows.get(win)] as const]
-      : [...this.windows.entries()];
-    for (const [target, binding] of bindings) {
+    const targets = win
+      ? [win]
+      : [...new Set([...this.windows.keys(), ...this.widgets.keys()])];
+    for (const target of targets) {
+      const widget = this.widgets.get(target);
+      if (widget) {
+        widget.disposed = true;
+        try {
+          widget.handle?.dispose();
+        } catch (error) {
+          ztoolkit.log("[ZoTracer] Error removing the status widget", error);
+        }
+        for (const symbol of widget.observers) {
+          try {
+            (Zotero.Prefs as any).unregisterObserver(symbol);
+          } catch {
+            /* the observer list may already be gone */
+          }
+        }
+        this.widgets.delete(target);
+      }
+      const binding = this.windows.get(target);
       if (!binding) continue;
       binding.cancelled = true;
       binding.cancel();
@@ -292,6 +733,32 @@ export class UIManager {
     if (!win) {
       if (this.dashboard && !this.dashboard.closed) this.dashboard.close();
       this.dashboard = null;
+    }
+  }
+}
+
+/** The pill is on unless the user explicitly turned it off. */
+function statusWidgetEnabled(): boolean {
+  try {
+    return Zotero.Prefs.get(ENABLED_PREF, true) !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Give the preference pane real values on first run. */
+export function ensureStatusWidgetDefaults() {
+  const defaults: Array<[string, string | boolean]> = [
+    [ENABLED_PREF, true],
+    [PRIMARY_PREF, DEFAULT_PRIMARY],
+    [SECONDARY_PREF, DEFAULT_SECONDARY],
+  ];
+  for (const [key, value] of defaults) {
+    try {
+      if (Zotero.Prefs.get(key, true) === undefined)
+        Zotero.Prefs.set(key, value, true);
+    } catch {
+      /* preferences may be unavailable during shutdown */
     }
   }
 }
