@@ -16,6 +16,14 @@ English | [简体中文](doc/README-zhCN.md)
 
 ZoTracer records reading, annotations, notes, and library edits in Zotero. A calendar heatmap, trend charts, and category breakdowns help you review your research activity and find earlier records.
 
+## Check your activity at a glance
+
+A compact summary sits in the title bar, left of the sync button. It shows the two metrics you choose — today's count, the rolling week, your streak, the lifetime total or active days — and updates as you read. Click it for a popover with today, 7 days and 30 days, a half-year heatmap, a 14-day trend, your three most recent articles with their activity mix, and the busiest collections.
+
+<img src="doc/imgs/readme/status-widget.png" alt="Title-bar activity summary with its popover: totals, activity heatmap, trend chart, recent articles and top collections" width="520" />
+
+Show it, hide it, and pick both metrics in the dashboard's **Settings → Status bar** section.
+
 ## Find activity records
 
 Choose **Day, Week, Month, All time, or a Custom range**, and use date navigation to move between adjacent periods. Select **All, Personal, or Group** in the toolbar to choose which libraries to include.
@@ -76,7 +84,7 @@ Create a **PNG share card** from the sidebar to show activity statistics, a heat
 
 <img src="doc/imgs/readme/share.png" alt="Locally generated research share card with a simple branded footer" width="1000" />
 
-Screenshots use sample data.
+Screenshots use sample data; the title-bar illustration is rendered from the extension's own stylesheet.
 
 ## Get started
 
