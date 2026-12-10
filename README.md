@@ -9,7 +9,6 @@ English | [简体中文](doc/README-zhCN.md)
 [![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
 [![Issues](https://img.shields.io/github/issues/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/issues)
 [![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotracer.svg)](https://zoteroplugins.org/p/zotracer)
 
 <img src="doc/imgs/social-preview.jpg" alt="ZoTracer overview with research activity trends and calendar heatmap" width="1000" />
 
