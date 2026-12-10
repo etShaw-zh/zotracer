@@ -2337,6 +2337,95 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   assert.equal(requests[1], undefined, "milestones need the whole timeline");
 });
 
+test("entering milestones from a windowed dashboard loads the full timeline", async () => {
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: () => ({ textContent: "", hidden: false, scrollTop: 0 }),
+      querySelectorAll: () => [],
+    },
+    console,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
+    context,
+  );
+  const view = context.view;
+  const nodes = new Map();
+  view.byId = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, {
+        value: "",
+        disabled: false,
+        hidden: false,
+        textContent: "",
+        className: "",
+        dataset: {},
+        children: [],
+        replaceChildren(...items) {
+          this.children = items;
+        },
+        append(...items) {
+          this.children.push(...items);
+        },
+      });
+    return nodes.get(id);
+  };
+  const requests = [];
+  view.manager = {
+    init: async () => {},
+    getDashboardActivitiesPage: async ({ from }) => {
+      requests.push(from);
+      return [];
+    },
+    getDashboardRelations: async () => [],
+    getDashboardCollections: async () => ({
+      relations: [],
+      collections: [],
+      libraries: [],
+    }),
+    getDashboardPublications: async () => [],
+  };
+  let renders = 0;
+  view.render = () => {
+    renders++;
+  };
+  view.renderMilestones = () => {};
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.renderFocusBanner = () => {};
+  view.setActivityMoreOpen = () => {};
+  view.syncPeriodToolbar = () => {};
+  view.updatePeriodNavigation = () => {};
+  view.text = () => {};
+  view.notice = () => {};
+  view.debug = () => {};
+
+  // A completed windowed load: entering milestones must fetch all history once.
+  view.ready = true;
+  view.loadedFrom = Date.now() - 1000;
+  view.view = "activity";
+  view.switchView("milestones");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(requests, [undefined]);
+  assert.equal(view.loadedFrom, null);
+  assert.equal(renders, 1);
+
+  // Already on the full timeline: no redundant query.
+  view.switchView("milestones");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(requests.length, 1);
+
+  // Clicked while the first load is still running: an empty loadedFrom must
+  // not be mistaken for "already full".
+  view.ready = false;
+  view.loadedFrom = null;
+  view.switchView("milestones");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(requests, [undefined, undefined]);
+});
+
 test("every dashboard style fragment is wired through the import entry", () => {
   const entry = fs.readFileSync("src/styles/dashboard.css", "utf8");
   const imported = [...entry.matchAll(/@import\s+"\.\/([^"]+)";/g)].map(

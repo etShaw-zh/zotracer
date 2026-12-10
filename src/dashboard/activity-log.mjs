@@ -574,7 +574,10 @@ const ZoTracerActivityLog = {
   },
   /** Load every activity for features that need the full timeline. */
   async ensureAllActivities() {
-    if (this.loadedFrom === null || this.loadAllRequested) return;
+    if (this.loadAllRequested) return;
+    // An unloaded dashboard starts with loadedFrom === null too; only treat
+    // that as "already full" once the first load has completed.
+    if (this.ready && this.loadedFrom === null) return;
     this.loadAllRequested = true;
     try {
       await this.loadData();
@@ -990,6 +993,9 @@ const ZoTracerActivityLog = {
     this.updateFilterPanel();
     this.setActivityMoreOpen(false);
     this.renderFocusBanner(view);
+    // Milestones need the full timeline. Entering the view from a windowed
+    // dashboard must fetch it; renderMilestones() paints once loadData() ends.
+    if (view === "milestones" && this.manager) void this.ensureAllActivities();
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
       if (view === "rankings") this.renderRankings();
