@@ -172,7 +172,7 @@ export function widgetTooltip(
 
 /** Column-major grid: 26 week columns, Monday at the top. */
 export function heatGrid(
-  days: Array<{ day: string; count: number }>,
+  days: { day: string; count: number }[],
   now: Date,
   weeks = HEAT_WEEKS,
 ) {
@@ -185,7 +185,7 @@ export function heatGrid(
     (highest, count) => Math.max(highest, count),
     0,
   );
-  const cells: Array<{ day: string; count: number; level: number }> = [];
+  const cells: { day: string; count: number; level: number }[] = [];
   for (let index = 0; index < total; index++) {
     const day = dayKey(shiftDay(start, index));
     const future = day > today;
@@ -216,13 +216,12 @@ export function chartPath(points: number[], width: number, height: number) {
   return { line, area };
 }
 
+/** Build one element; the tag never crosses a call boundary as data. */
 function create(
-  doc: Document,
-  namespace: string,
-  name: string,
+  factory: () => Element,
   attributes: Record<string, string> = {},
 ): Element {
-  const element = doc.createElementNS(namespace, name);
+  const element = factory();
   for (const [key, value] of Object.entries(attributes))
     element.setAttribute(key, value);
   return element;
@@ -242,11 +241,13 @@ function createMetricMenu(
   strings: StatusWidgetStrings,
   items: MetricMenuItem[],
 ) {
-  const menu = create(doc, XUL_NS, "menu", { label });
-  const popup = create(doc, XUL_NS, "menupopup", { "data-slot-menu": slot });
+  const menu = create(() => doc.createElementNS(XUL_NS, "menu"), { label });
+  const popup = create(() => doc.createElementNS(XUL_NS, "menupopup"), {
+    "data-slot-menu": slot,
+  });
   menu.append(popup);
   const add = (metric: string, text: string) => {
-    const element = create(doc, XUL_NS, "menuitem", {
+    const element = create(() => doc.createElementNS(XUL_NS, "menuitem"), {
       type: "radio",
       "data-slot": slot,
       "data-metric": metric,
@@ -257,7 +258,7 @@ function createMetricMenu(
   };
   for (const metric of METRIC_IDS) add(metric, metricCaption(strings, metric));
   if (allowNone) {
-    popup.append(create(doc, XUL_NS, "menuseparator"));
+    popup.append(create(() => doc.createElementNS(XUL_NS, "menuseparator")));
     add("none", strings.menuNone);
   }
   return menu;
@@ -285,7 +286,7 @@ export function installStatusWidget(
   container.querySelector?.(`#${STATUS_WIDGET_ID}`)?.remove();
   doc.getElementById?.(STATUS_WIDGET_PANEL_ID)?.remove();
 
-  const root = create(doc, XUL_NS, "hbox", {
+  const root = create(() => doc.createElementNS(XUL_NS, "hbox"), {
     id: STATUS_WIDGET_ID,
     class: "zotracer-status",
     align: "center",
@@ -293,7 +294,7 @@ export function installStatusWidget(
   if (anchor?.parentNode === container) container.insertBefore(root, anchor);
   else container.append(root);
 
-  const button = create(doc, HTML_NS, "button", {
+  const button = create(() => doc.createElementNS(HTML_NS, "button"), {
     type: "button",
     class: "zotracer-status-button",
     "aria-haspopup": "dialog",
@@ -301,37 +302,40 @@ export function installStatusWidget(
   });
 
   const slot = (id: SlotId) => {
-    const box = create(doc, HTML_NS, "span", {
+    const box = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-status-slot",
       "data-slot": id,
     });
-    const value = create(doc, HTML_NS, "span", {
+    const value = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-status-value",
     });
-    const label = create(doc, HTML_NS, "span", {
+    const label = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-status-label",
     });
     box.append(value, label);
     return { box, value, label };
   };
-  const mark = create(doc, HTML_NS, "span", {
+  const mark = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-status-mark",
     "aria-hidden": "true",
   });
   const primary = slot("primary");
   const secondary = slot("secondary");
-  const divider = create(doc, HTML_NS, "span", {
+  const divider = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-status-divider",
     "aria-hidden": "true",
   });
   button.append(mark, primary.box, divider, secondary.box);
 
   const style = styleURL
-    ? create(doc, HTML_NS, "link", { rel: "stylesheet", href: styleURL })
+    ? create(() => doc.createElementNS(HTML_NS, "link"), {
+        rel: "stylesheet",
+        href: styleURL,
+      })
     : null;
   if (style) (doc.documentElement ?? root).append(style);
 
-  const menu = create(doc, XUL_NS, "menupopup", {
+  const menu = create(() => doc.createElementNS(XUL_NS, "menupopup"), {
     id: `${STATUS_WIDGET_ID}-menu`,
   }) as XulPopup;
   const metricItems: MetricMenuItem[] = [];
@@ -352,8 +356,8 @@ export function installStatusWidget(
       strings,
       metricItems,
     ),
-    create(doc, XUL_NS, "menuseparator"),
-    create(doc, XUL_NS, "menuitem", {
+    create(() => doc.createElementNS(XUL_NS, "menuseparator")),
+    create(() => doc.createElementNS(XUL_NS, "menuitem"), {
       "data-action": "open",
       label: strings.menuOpen,
     }),
@@ -361,22 +365,28 @@ export function installStatusWidget(
   root.append(button, menu);
 
   // ---------------------------------------------------------------- panel
-  const panel = create(doc, XUL_NS, "panel", {
+  const panel = create(() => doc.createElementNS(XUL_NS, "panel"), {
     id: STATUS_WIDGET_PANEL_ID,
     type: "arrow",
     animate: "false",
     role: "dialog",
     "aria-label": strings.label,
   }) as XulPopup;
-  const body = create(doc, HTML_NS, "div", { class: "zotracer-panel" });
+  const body = create(() => doc.createElementNS(HTML_NS, "div"), {
+    class: "zotracer-panel",
+  });
 
-  const stats = create(doc, HTML_NS, "div", { class: "zotracer-panel-stats" });
+  const stats = create(() => doc.createElementNS(HTML_NS, "div"), {
+    class: "zotracer-panel-stats",
+  });
   const stat = (caption: string) => {
-    const box = create(doc, HTML_NS, "div", { class: "zotracer-panel-stat" });
-    const value = create(doc, HTML_NS, "span", {
+    const box = create(() => doc.createElementNS(HTML_NS, "div"), {
+      class: "zotracer-panel-stat",
+    });
+    const value = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-panel-value",
     });
-    const label = create(doc, HTML_NS, "span", {
+    const label = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-panel-caption",
     });
     label.textContent = caption;
@@ -388,45 +398,49 @@ export function installStatusWidget(
   const statWeek = stat(strings.panel.week);
   const statMonth = stat(strings.panel.month);
 
-  const heatSection = create(doc, HTML_NS, "div", {
+  const heatSection = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-block zotracer-panel-heat-block",
   });
-  const heatHead = create(doc, HTML_NS, "div", {
+  const heatHead = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-head",
   });
-  const heatTitle = create(doc, HTML_NS, "span", {
+  const heatTitle = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-kicker",
   });
   heatTitle.textContent = strings.panel.heat;
   heatHead.append(heatTitle);
-  const heatMonths = create(doc, HTML_NS, "div", {
+  const heatMonths = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-heat-months",
     "aria-hidden": "true",
   });
   const heatMonthCells: Element[] = [];
   for (let index = 0; index < HEAT_WEEKS; index++)
-    heatMonthCells.push(create(doc, HTML_NS, "span", { class: "" }));
+    heatMonthCells.push(
+      create(() => doc.createElementNS(HTML_NS, "span"), { class: "" }),
+    );
   heatMonths.append(...heatMonthCells);
-  const heatmap = create(doc, HTML_NS, "div", {
+  const heatmap = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-heatmap",
     "aria-hidden": "true",
   });
   const heatCells: Element[] = [];
   for (let index = 0; index < HEAT_DAYS; index++)
     heatCells.push(
-      create(doc, HTML_NS, "span", { class: "zotracer-panel-heat-cell" }),
+      create(() => doc.createElementNS(HTML_NS, "span"), {
+        class: "zotracer-panel-heat-cell",
+      }),
     );
   heatmap.append(...heatCells);
-  const heatLegend = create(doc, HTML_NS, "div", {
+  const heatLegend = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-heat-legend",
   });
-  const lessLabel = create(doc, HTML_NS, "span", {});
+  const lessLabel = create(() => doc.createElementNS(HTML_NS, "span"), {});
   lessLabel.textContent = strings.panel.less;
-  const moreLabel = create(doc, HTML_NS, "span", {});
+  const moreLabel = create(() => doc.createElementNS(HTML_NS, "span"), {});
   moreLabel.textContent = strings.panel.more;
   const legendSwatches: Element[] = [];
   for (let level = 0; level <= 4; level++) {
-    const swatch = create(doc, HTML_NS, "i", {
+    const swatch = create(() => doc.createElementNS(HTML_NS, "i"), {
       class: "zotracer-panel-heat-swatch",
       "data-level": String(level),
     });
@@ -435,37 +449,39 @@ export function installStatusWidget(
   heatLegend.append(lessLabel, ...legendSwatches, moreLabel);
   heatSection.append(heatHead, heatMonths, heatmap, heatLegend);
 
-  const trendSection = create(doc, HTML_NS, "div", {
+  const trendSection = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-block",
   });
-  const trendHead = create(doc, HTML_NS, "div", {
+  const trendHead = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-head",
   });
-  const trendTitle = create(doc, HTML_NS, "span", {
+  const trendTitle = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-kicker",
   });
   trendTitle.textContent = strings.panel.trend;
   trendHead.append(trendTitle);
-  const chartWrap = create(doc, HTML_NS, "div", {
+  const chartWrap = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-chart-wrap",
   });
-  const axisMax = create(doc, HTML_NS, "span", {
+  const axisMax = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-axis-max",
   });
-  const axisZero = create(doc, HTML_NS, "span", {
+  const axisZero = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-axis-zero",
   });
   axisZero.textContent = "0";
-  const chart = create(doc, SVG_NS, "svg", {
+  const chart = create(() => doc.createElementNS(SVG_NS, "svg"), {
     class: "zotracer-panel-chart",
     viewBox: `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`,
     preserveAspectRatio: "none",
     "aria-hidden": "true",
   });
-  const grid = create(doc, SVG_NS, "g", { class: "zotracer-panel-chart-grid" });
+  const grid = create(() => doc.createElementNS(SVG_NS, "g"), {
+    class: "zotracer-panel-chart-grid",
+  });
   for (const y of [4, 28, 52]) {
     grid.append(
-      create(doc, SVG_NS, "line", {
+      create(() => doc.createElementNS(SVG_NS, "line"), {
         x1: "0",
         x2: String(CHART_WIDTH),
         y1: String(y),
@@ -473,61 +489,61 @@ export function installStatusWidget(
       }),
     );
   }
-  const chartArea = create(doc, SVG_NS, "path", {
+  const chartArea = create(() => doc.createElementNS(SVG_NS, "path"), {
     class: "zotracer-panel-chart-area",
     d: "",
   });
-  const chartLine = create(doc, SVG_NS, "path", {
+  const chartLine = create(() => doc.createElementNS(SVG_NS, "path"), {
     class: "zotracer-panel-chart-line",
     d: "",
   });
   chart.append(grid, chartArea, chartLine);
   chartWrap.append(axisMax, axisZero, chart);
-  const axisX = create(doc, HTML_NS, "div", {
+  const axisX = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-axis-x",
   });
-  const axisStart = create(doc, HTML_NS, "span", {});
-  const axisMiddle = create(doc, HTML_NS, "span", {});
-  const axisEnd = create(doc, HTML_NS, "span", {});
+  const axisStart = create(() => doc.createElementNS(HTML_NS, "span"), {});
+  const axisMiddle = create(() => doc.createElementNS(HTML_NS, "span"), {});
+  const axisEnd = create(() => doc.createElementNS(HTML_NS, "span"), {});
   axisX.append(axisStart, axisMiddle, axisEnd);
   trendSection.append(trendHead, chartWrap, axisX);
 
-  const recentSection = create(doc, HTML_NS, "div", {
+  const recentSection = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-block",
   });
-  const recentHead = create(doc, HTML_NS, "div", {
+  const recentHead = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-head",
   });
-  const recentTitle = create(doc, HTML_NS, "span", {
+  const recentTitle = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-kicker",
   });
   recentTitle.textContent = strings.panel.recent;
   recentHead.append(recentTitle);
-  const recentList = create(doc, HTML_NS, "div", {
+  const recentList = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-list",
   });
-  const recentText = create(doc, HTML_NS, "span", {
+  const recentText = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-empty",
   });
-  const recentSlots: Array<{
+  const recentSlots: {
     box: Element;
     title: Element;
     chips: Element[];
-  }> = [];
+  }[] = [];
   for (let index = 0; index < RECENT_SLOTS; index++) {
-    const box = create(doc, HTML_NS, "div", {
+    const box = create(() => doc.createElementNS(HTML_NS, "div"), {
       class: "zotracer-panel-article",
       "data-hidden": "true",
     });
-    const title = create(doc, HTML_NS, "span", {
+    const title = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-panel-article-title",
     });
-    const chips = create(doc, HTML_NS, "div", {
+    const chips = create(() => doc.createElementNS(HTML_NS, "div"), {
       class: "zotracer-panel-chips",
     });
     const chipSlots: Element[] = [];
     for (let chip = 0; chip < CHIP_SLOTS; chip++) {
-      const element = create(doc, HTML_NS, "span", {
+      const element = create(() => doc.createElementNS(HTML_NS, "span"), {
         class: "zotracer-panel-chip",
         "data-hidden": "true",
       });
@@ -540,38 +556,38 @@ export function installStatusWidget(
   }
   recentSection.append(recentHead, recentText, recentList);
 
-  const collectionSection = create(doc, HTML_NS, "div", {
+  const collectionSection = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-block",
   });
-  const collectionHead = create(doc, HTML_NS, "div", {
+  const collectionHead = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-head",
   });
-  const collectionTitle = create(doc, HTML_NS, "span", {
+  const collectionTitle = create(() => doc.createElementNS(HTML_NS, "span"), {
     class: "zotracer-panel-kicker",
   });
   collectionTitle.textContent = strings.panel.collections;
   collectionHead.append(collectionTitle);
-  const collectionList = create(doc, HTML_NS, "div", {
+  const collectionList = create(() => doc.createElementNS(HTML_NS, "div"), {
     class: "zotracer-panel-list",
   });
-  const collectionSlots: Array<{
+  const collectionSlots: {
     box: Element;
     name: Element;
     count: Element;
     share: Element;
-  }> = [];
+  }[] = [];
   for (let index = 0; index < COLLECTION_SLOTS; index++) {
-    const box = create(doc, HTML_NS, "div", {
+    const box = create(() => doc.createElementNS(HTML_NS, "div"), {
       class: "zotracer-panel-collection",
       "data-hidden": "true",
     });
-    const name = create(doc, HTML_NS, "span", {
+    const name = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-panel-collection-name",
     });
-    const count = create(doc, HTML_NS, "span", {
+    const count = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-panel-collection-count",
     });
-    const share = create(doc, HTML_NS, "span", {
+    const share = create(() => doc.createElementNS(HTML_NS, "span"), {
       class: "zotracer-panel-collection-share",
     });
     box.append(name, count, share);
@@ -580,7 +596,7 @@ export function installStatusWidget(
   }
   collectionSection.append(collectionHead, collectionList);
 
-  const openButton = create(doc, HTML_NS, "button", {
+  const openButton = create(() => doc.createElementNS(HTML_NS, "button"), {
     type: "button",
     class: "zotracer-panel-open",
   });
@@ -719,7 +735,7 @@ export function installStatusWidget(
 
   function renderRecent() {
     if (!digest) return;
-    const rows = digest.recent || [];
+    const rows = digest.recent;
     recentText.setAttribute("data-hidden", rows.length ? "true" : "false");
     if (!rows.length) recentText.textContent = strings.panel.empty;
     recentSlots.forEach((slotRow, index) => {
@@ -740,8 +756,8 @@ export function installStatusWidget(
 
   function renderCollections() {
     if (!digest) return;
-    const rows = digest.collections || [];
-    const total = digest.collectionTotal || 0;
+    const rows = digest.collections;
+    const total = digest.collectionTotal;
     collectionSection.setAttribute(
       "data-hidden",
       rows.length ? "false" : "true",
