@@ -25,6 +25,35 @@ function setup() {
     },
   };
 }
+test("domestic presets stay OpenAI-compatible and expose a default model", () => {
+  const expected = {
+    kimi: {
+      endpoint: "https://api.moonshot.cn/v1/chat/completions",
+      model: "kimi-k3.1-pro",
+    },
+    minimax: {
+      endpoint: "https://api.minimax.cn/v1/chat/completions",
+      model: "MiniMax-M3.1-Flash",
+    },
+    glm: {
+      endpoint: "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      model: "glm-5.4",
+    },
+    hunyuan: {
+      endpoint: "https://tokenhub.tencentmaas.com/v1/chat/completions",
+      model: "hy4",
+    },
+  };
+  for (const [id, want] of Object.entries(expected)) {
+    const provider = api.providers.find((p) => p.id === id);
+    assert.ok(provider, id);
+    assert.equal(provider.endpoint, want.endpoint);
+    assert.equal(provider.model, want.model);
+    assert.ok(provider.models.includes(provider.model), id);
+    assert.match(provider.docs, /^https:\/\//);
+  }
+});
+
 test("saved and staged provider keys survive switching without entering preference JSON", async () => {
   const f = setup();
   f.store.update({ apiKey: "openai-secret" });
