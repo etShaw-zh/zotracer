@@ -20,6 +20,7 @@ import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
 import { readActivitySummary, type ActivitySummary } from "./activitySummary";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
+import { readDashboardSummary } from "./db/dashboard";
 import {
   exportDatabase,
   importDatabase,
@@ -184,6 +185,42 @@ export class DatabaseManager {
         visibleOnly: true,
       }),
     );
+  }
+
+  /** One page of visible dashboard activities with the range pushed to SQL. */
+  public getDashboardActivitiesPage(
+    options: {
+      from?: number;
+      to?: number;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ) {
+    return this.run(() =>
+      this.repository.getActivities(options.limit, options.offset ?? 0, false, {
+        summary: true,
+        visibleOnly: true,
+        from: options.from,
+        to: options.to,
+      }),
+    );
+  }
+
+  public countDashboardActivities(
+    options: { from?: number; to?: number } = {},
+  ) {
+    return this.run(() =>
+      this.repository.countActivities(false, {
+        visibleOnly: true,
+        from: options.from,
+        to: options.to,
+      }),
+    );
+  }
+
+  /** First-screen totals and daily buckets without transferring the rows. */
+  public getDashboardSummary(options: { from?: number; to?: number } = {}) {
+    return this.run(() => readDashboardSummary(this.db, options));
   }
 
   public getDiscoveryEvidence(
