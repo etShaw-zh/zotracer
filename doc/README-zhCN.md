@@ -9,7 +9,6 @@
 [![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
 [![Issues](https://img.shields.io/github/issues/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/issues)
 [![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotracer.svg)](https://zoteroplugins.org/p/zotracer)
 
 <img src="imgs/social-preview.jpg" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
 
