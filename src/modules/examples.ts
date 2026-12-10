@@ -77,7 +77,7 @@ export class BasicExampleFactory {
       pluginID: addon.data.config.addonID,
       src: rootURI + "content/preferences.xhtml",
       label: getString("prefs-title"),
-      image: `chrome://${addon.data.config.addonRef}/content/icons/favicon.ico`,
+      image: `chrome://${addon.data.config.addonRef}/content/icons/zotracer-mark.svg`,
     });
   }
 }
