@@ -659,12 +659,24 @@
         "settings-onboarding-description",
       );
       const status = node("p", "settings-status");
+      status.id = "settings-onboarding-status";
       status.setAttribute("role", "status");
       status.hidden = true;
       const reopen = button(
         tr("settings-onboarding-reopen"),
         () => {
           writePref(zotero, "onboardingCompleted", false);
+          const gate = ui.onboardingGate;
+          if (gate && typeof gate.open === "function") {
+            // The guide covers the dashboard; no status line is needed.
+            status.hidden = true;
+            status.textContent = "";
+            void Promise.resolve(gate.open()).catch(() => {
+              status.hidden = false;
+              status.textContent = tr("settings-onboarding-reopened");
+            });
+            return;
+          }
           status.hidden = false;
           status.textContent = tr("settings-onboarding-reopened");
         },

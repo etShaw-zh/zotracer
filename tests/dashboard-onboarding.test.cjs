@@ -470,6 +470,26 @@ test("a finished setup does not interrupt the dashboard again", async () => {
   assert.deepEqual(env.inits, ["init"]);
 });
 
+test("the gate can be reopened from Settings without reloading the window", async () => {
+  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
+  await env.ui.init();
+  await flush();
+  const first = env.backdrop();
+  first.find("onboarding-next").listeners.click();
+  first.find("onboarding-finish").listeners.click();
+  await flush();
+  assert.equal(env.ui.onboardingActive, false);
+  assert.equal(typeof env.ui.onboardingGate.open, "function");
+
+  await env.ui.onboardingGate.open();
+  await flush();
+  assert.equal(env.ui.onboardingActive, true);
+  const reopened = env.documentElement.children.filter((node) => !node.removed);
+  assert.equal(reopened.length, 1, "a fresh dialog covers the dashboard");
+  assert.notEqual(reopened[0], first);
+  assert.equal(env.app.getAttribute("inert"), "");
+});
+
 test("unfinished data brings the gate back even after a finished setup", async () => {
   const env = frontend({
     prefs: [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],

@@ -98,6 +98,7 @@
 
     async function open() {
       if (overlay || disposed) return;
+      ui.onboardingActive = true;
       step = 0;
       dataDone = false;
       anyFailed = false;
@@ -670,7 +671,10 @@
         clearTimer();
       });
 
-    return { open, close };
+    const handle = { open, close };
+    // Settings reopens the guide in place, without closing the dashboard.
+    ui.onboardingGate = handle;
+    return handle;
   }
 
   return { attach };

@@ -159,6 +159,7 @@ function frontend(options = {}) {
     notice: (message, kind) => loaded.push(["notice", message, kind]),
     loadData: async () => loaded.push(["load"]),
   };
+  if (options.onboardingGate) ui.onboardingGate = options.onboardingGate;
   const win = {
     browsingContext: { id: "dashboard-context" },
     document: { activeElement: { id: "" } },
@@ -686,5 +687,32 @@ test("the setup guide can be reopened from the developer panel", async () => {
   assert.ok(
     status.some((node) => node.textContent.length > 0),
     "reopening confirms what happens next",
+  );
+});
+
+test("reopening the setup guide opens it in place when the gate is present", async () => {
+  let opened = 0;
+  const f = frontend({
+    prefs: [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],
+    onboardingGate: {
+      open: async () => {
+        opened++;
+      },
+    },
+  });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-onboarding-reopen").listeners.click();
+  await flush();
+
+  assert.equal(opened, 1, "the gate is asked to open immediately");
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.dashboard.onboardingCompleted"),
+    false,
+  );
+  assert.equal(
+    f.find("settings-onboarding-status").hidden,
+    true,
+    "no status line is needed when the guide is already open",
   );
 });
