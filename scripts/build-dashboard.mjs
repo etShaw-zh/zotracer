@@ -27,14 +27,14 @@ export const DASHBOARD_ENTRIES = [
   { module: "src/dashboard/discovery-model.mjs" },
   { module: "src/dashboard/insights.mjs" },
   { module: "src/dashboard/ai-client.mjs" },
-  { script: "dashboard-ai-config.js" },
-  { script: "dashboard-discovery.js" },
-  { script: "dashboard-telemetry.js" },
-  { script: "dashboard-settings.js" },
+  { module: "src/dashboard/ai-config.mjs", attach: true },
+  { module: "src/dashboard/discovery.mjs", attach: true },
+  { module: "src/dashboard/telemetry.mjs", attach: true },
+  { module: "src/dashboard/settings.mjs", attach: true },
   { module: "src/dashboard/feedback.mjs", attach: true },
-  { script: "dashboard-share.js" },
-  { script: "dashboard-reports.js" },
-  { script: "dashboard-onboarding.js" },
+  { module: "src/dashboard/share.mjs", attach: true },
+  { module: "src/dashboard/reports.mjs", attach: true },
+  { module: "src/dashboard/onboarding.mjs", attach: true },
 ];
 
 /** Classic sources still in the package; the build strips them from the XPI. */

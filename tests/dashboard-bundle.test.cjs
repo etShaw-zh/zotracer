@@ -36,18 +36,22 @@ test("the bundle keeps load order and runs in a window context", async () => {
       DASHBOARD_SCRIPTS.indexOf("dashboard-l10n.js") <
         DASHBOARD_SCRIPTS.indexOf("activityLog.js"),
     );
-    assert.ok(
-      DASHBOARD_SCRIPTS.indexOf("activityLog.js") <
-        DASHBOARD_SCRIPTS.indexOf("dashboard-onboarding.js"),
-    );
-    assert.equal(DASHBOARD_SCRIPTS.at(-1), "dashboard-onboarding.js");
+    assert.equal(DASHBOARD_SCRIPTS.at(-1), "dashboard-interactions.js");
+    assert.equal(DASHBOARD_MODULES.at(-1), "src/dashboard/onboarding.mjs");
     assert.deepEqual(DASHBOARD_MODULES, [
       "src/dashboard/report-model.mjs",
       "src/dashboard/sidebar.mjs",
       "src/dashboard/discovery-model.mjs",
       "src/dashboard/insights.mjs",
       "src/dashboard/ai-client.mjs",
+      "src/dashboard/ai-config.mjs",
+      "src/dashboard/discovery.mjs",
+      "src/dashboard/telemetry.mjs",
+      "src/dashboard/settings.mjs",
       "src/dashboard/feedback.mjs",
+      "src/dashboard/share.mjs",
+      "src/dashboard/reports.mjs",
+      "src/dashboard/onboarding.mjs",
     ]);
 
     const element = new Proxy(function () {}, {

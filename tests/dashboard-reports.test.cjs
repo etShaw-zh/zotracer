@@ -3,10 +3,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const model = require("../addon/content/dashboard-model.js");
 let reportModel;
+let reportsUI;
 before(async () => {
   reportModel = (await import("../src/dashboard/report-model.mjs")).default;
+  reportsUI = (await import("../src/dashboard/reports.mjs")).default;
 });
-const reportsUI = require("../addon/content/dashboard-reports.js");
 const l10n = require("../addon/content/dashboard-l10n.js");
 
 const day = (d) => model.dayKey(d);

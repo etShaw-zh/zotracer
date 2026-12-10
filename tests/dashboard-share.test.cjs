@@ -1,11 +1,12 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const model = require("../addon/content/dashboard-model.js");
-const share = require("../addon/content/dashboard-share.js");
 const l10n = require("../addon/content/dashboard-l10n.js");
 let reportModel;
+let share;
 before(async () => {
   reportModel = (await import("../src/dashboard/report-model.mjs")).default;
+  share = (await import("../src/dashboard/share.mjs")).default;
 });
 
 function makeSampleRows() {
@@ -140,9 +141,7 @@ test("buildShareText produces a localized caption without links", () => {
 });
 
 for (const readyState of ["loading", "complete"])
-  test(`browser share bootstrap binds the lexical controller when document is ${readyState}`, () => {
-    const fs = require("node:fs"),
-      vm = require("node:vm");
+  test(`browser share bootstrap binds the controller when document is ${readyState}`, () => {
     const listeners = {};
     const button = {
       dataset: {},
@@ -150,47 +149,23 @@ for (const readyState of ["loading", "complete"])
         listeners[name] = listener;
       },
     };
-    const document = { readyState };
     const events = {};
-    const context = {
-      window: {
-        document,
-        addEventListener: (name, listener) => {
-          events[name] = listener;
-        },
+    const win = {
+      document: { readyState },
+      addEventListener: (name, listener) => {
+        events[name] = listener;
       },
-      Zotero: {},
-      TextEncoder,
-      console,
     };
-    vm.createContext(context);
-    context.button = button;
-    vm.runInContext(
-      "const ZoTracerActivityLog = { byId: () => button };",
-      context,
-    );
-    assert.equal(context.ZoTracerActivityLog, undefined);
-    vm.runInContext(
-      fs.readFileSync("addon/content/dashboard-share.js", "utf8"),
-      context,
-    );
+    const ui = { byId: () => button };
+    share.attach(ui, {}, win);
     if (readyState === "loading") {
       assert.equal(button.dataset.shareBound, undefined);
       events.DOMContentLoaded();
     }
     assert.equal(button.dataset.shareBound, "1");
     assert.equal(typeof listeners.click, "function");
-    assert.equal(
-      vm.runInContext("typeof ZoTracerActivityLog.openShareDialog", context),
-      "function",
-    );
-    assert.equal(
-      vm.runInContext(
-        "typeof ZoTracerActivityLog.openBadgeShareDialog",
-        context,
-      ),
-      "function",
-    );
+    assert.equal(typeof ui.openShareDialog, "function");
+    assert.equal(typeof ui.openBadgeShareDialog, "function");
   });
 
 test("buildBadgeShareData, buildBadgeShareText, and renderBadgeShareCard render single-badge posters", () => {

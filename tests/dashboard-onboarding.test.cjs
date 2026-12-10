@@ -1,7 +1,10 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+let api;
+before(async () => {
+  api = (await import("../src/dashboard/onboarding.mjs")).default;
+});
 const assert = require("node:assert/strict");
 require("../addon/content/dashboard-l10n.js");
-const api = require("../addon/content/dashboard-onboarding.js");
 
 const flush = async () => {
   for (let index = 0; index < 6; index++)

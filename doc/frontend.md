@@ -15,20 +15,22 @@ The build strips the individual dashboard scripts from the packaged plugin, so o
 
 ## Script sources
 
-`scripts/build-dashboard.mjs` keeps two ordered lists:
+`scripts/build-dashboard.mjs` keeps `DASHBOARD_ENTRIES`, the window load order:
 
-- `DASHBOARD_SCRIPTS`: classic scripts under `addon/content/`, concatenated in window load order inside one IIFE. They share top-level scope, so a later script can still resolve an earlier `const`.
-- `DASHBOARD_MODULES`: converted ES modules under `src/dashboard/`, imported before the classic scripts. Each module must also publish its API on `globalThis` while classic consumers remain.
+- `{ script }`: classic files under `addon/content/`. Neighbouring entries are concatenated into one IIFE per contiguous run, so they keep the shared top-level scope.
+- `{ module }`: converted ES modules under `src/dashboard/`, imported at that position in the sequence.
+- `{ module, attach: true }`: a generated shim imports the module and calls `api.attach(globalThis.ZoTracerActivityLog, globalThis.Zotero, globalThis.window)` at the same point, so mounting order does not change.
 
-The generated legacy section starts with `const module = undefined;` so each UMD wrapper takes its browser branch even though esbuild recognises the CommonJS syntax. The bundle test (`tests/dashboard-bundle.test.cjs`) checks that the manifest matches the files on disk, that the window only loads the bundle, that load order is preserved, and that the bundle executes in a stub window with the expected globals.
+`DASHBOARD_SCRIPTS` and `DASHBOARD_MODULES` are derived from that list; the build strips the classic files and ships only the bundle. The generated legacy runs start with `const module = undefined;` so each UMD wrapper takes its browser branch even though esbuild recognises the CommonJS syntax. The bundle test checks the manifest matches the files on disk, that the window only loads the bundle, the sequence, and that the bundle executes in a stub window.
 
 ### Converting a module
 
-1. Move the file to `src/dashboard/<name>.mjs` and replace the UMD wrapper with named exports.
-2. Keep `globalThis.ZoTracer<Name> = api;` until every classic consumer has moved.
-3. Remove the file from `DASHBOARD_SCRIPTS`, add it to `DASHBOARD_MODULES`, and delete the old file.
-4. Update the tests that imported it (the suite uses dynamic `import()` from CommonJS tests).
-5. Modules that attach to the controller at load time cannot move yet: they need the legacy activity controller to exist first. Pure modules and modules that only publish a global move first.
+1. Move the file to `src/dashboard/<name>.mjs` and replace the UMD wrapper with named exports plus a default API object.
+2. Remove the self-attach call; add `{ module: "src/dashboard/<name>.mjs", attach: true }` at the file's original position in `DASHBOARD_ENTRIES` when it mounts on load.
+3. Keep `globalThis` reads only for dependencies that are still classic; converted modules publish their API on `globalThis` while classic consumers remain.
+4. Update the tests that imported the file (the suite uses dynamic `import()` from CommonJS tests) and delete the old file.
+
+Current split: `l10n`, `model`, `activityLog` and `interactions` are still classic; everything else is an ES module.
 
 ## Styles
 

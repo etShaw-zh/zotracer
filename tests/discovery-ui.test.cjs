@@ -1,12 +1,14 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 require("../addon/content/dashboard-l10n.js");
-const api = require("../addon/content/dashboard-discovery.js");
-const configAPI = require("../addon/content/dashboard-ai-config.js");
 let discoveryModel;
+let api;
+let configAPI;
 before(async () => {
   discoveryModel = (await import("../src/dashboard/discovery-model.mjs"))
     .default;
+  api = (await import("../src/dashboard/discovery.mjs")).default;
+  configAPI = (await import("../src/dashboard/ai-config.mjs")).default;
 });
 let transport;
 before(async () => {

@@ -1,0 +1,909 @@
+/* global require, Zotero, PathUtils */
+const root = globalThis;
+const L10n = root.ZoTracerL10n || null;
+const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
+const appLocale = () => (L10n ? L10n.locale() : "en-US");
+
+function resolveReportModel() {
+  if (root.ZoTracerReportModel) return root.ZoTracerReportModel;
+  throw new Error("ZoTracerReportModel is unavailable");
+}
+
+function formatDuration(seconds) {
+  const mins = Math.round(Number(seconds || 0) / 60);
+  if (mins < 60) return tr("report-duration-minutes", { count: mins });
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem
+    ? tr("report-duration-hours-minutes", { hours, minutes: rem })
+    : tr("report-duration-hours", { hours });
+}
+
+function formatPeriodLabel(report, locale = appLocale()) {
+  const { kind, range } = report;
+  const { start, end, isCurrent } = range;
+  let base;
+  if (kind === "year") {
+    base = String(start.getFullYear());
+  } else if (kind === "month") {
+    base = start.toLocaleDateString(locale, {
+      year: "numeric",
+      month: "long",
+    });
+  } else {
+    const a = start.toLocaleDateString(locale, {
+      month: "short",
+      day: "numeric",
+    });
+    const b = end.toLocaleDateString(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+    base = `${a} – ${b}`;
+  }
+  return isCurrent ? `${base} · ${tr("report-to-date")}` : base;
+}
+
+async function openReportHTML(report, html, zotero) {
+  const filename = `zotracer-${report.kind}-report-${report.coverage.rangeStartKey}.html`;
+  let filePath = "";
+  const tempDir = zotero?.getTempDirectory?.();
+  if (tempDir?.clone) {
+    const target = tempDir.clone();
+    target.append(filename);
+    filePath = target.path;
+  } else if (
+    typeof PathUtils !== "undefined" &&
+    PathUtils?.tempDir &&
+    PathUtils?.join
+  ) {
+    filePath = PathUtils.join(PathUtils.tempDir, filename);
+  }
+  if (!filePath || typeof zotero?.File?.putContentsAsync !== "function") {
+    throw new Error("Temporary file export is unavailable");
+  }
+  await zotero.File.putContentsAsync(filePath, html);
+  if (typeof zotero.launchFile === "function") {
+    zotero.launchFile(filePath);
+  } else if (
+    typeof zotero.launchURL === "function" &&
+    typeof PathUtils !== "undefined" &&
+    typeof PathUtils?.toFileURI === "function"
+  ) {
+    zotero.launchURL(PathUtils.toFileURI(filePath));
+  } else {
+    throw new Error("Unable to launch browser for HTML report");
+  }
+  return filePath;
+}
+
+function formatDeltaBadge(deltaObj, ui) {
+  if (!deltaObj) return { text: "—", cls: "neutral" };
+  const sign = deltaObj.delta > 0 ? "+" : "";
+  const diff = `${sign}${ui.number(deltaObj.delta)}`;
+  const text =
+    deltaObj.pct !== null ? `${diff} (${sign}${deltaObj.pct}%)` : diff;
+  const cls =
+    deltaObj.delta > 0 ? "up" : deltaObj.delta < 0 ? "down" : "neutral";
+  return { text, cls };
+}
+
+function el(doc, tag, className, text) {
+  const node = doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = String(text);
+  return node;
+}
+
+function attach(ui, zotero, win) {
+  const doc = win?.document || globalThis.document;
+  const reportModel = resolveReportModel();
+
+  if (!ui.reportKind) ui.reportKind = "month";
+  if (!ui.reportAnchor) ui.reportAnchor = null;
+  if (!ui.reportScope) ui.reportScope = "personal";
+  if (ui.reportGroupId === undefined) ui.reportGroupId = null;
+  if (ui.reportIncludeExcerpts === undefined) ui.reportIncludeExcerpts = true;
+  ui.lastReport = null;
+
+  function currentScopeLabel() {
+    if (ui.reportScope === "personal") return tr("scope-personal");
+    if (ui.reportScope === "all") return tr("scope-all");
+    const group = (ui.libraries || []).find(
+      (l) => String(l.id) === String(ui.reportGroupId),
+    );
+    return group
+      ? `${tr("scope-collaborative")} (${group.name})`
+      : tr("scope-collaborative");
+  }
+
+  function currentReportHTML() {
+    if (!ui.lastReport) return "";
+    const locale = appLocale();
+    const theme =
+      doc?.documentElement?.dataset?.theme === "dark" ? "dark" : "light";
+    return reportModel.formatReportHTML(ui.lastReport, {
+      model: ui.model,
+      locale,
+      tr,
+      periodLabel: formatPeriodLabel(ui.lastReport, locale),
+      scopeLabel: currentScopeLabel(),
+      includeExcerpts: ui.reportIncludeExcerpts,
+      includeZoteroLinks: true,
+      theme,
+    });
+  }
+
+  async function handleOpenHTML() {
+    if (!ui.lastReport) return;
+    ui.recordTelemetryFeature?.("report_html");
+    const button = ui.byId("report-open-html");
+    if (button) button.disabled = true;
+    try {
+      const html = currentReportHTML();
+      await openReportHTML(ui.lastReport, html, zotero);
+      ui.notice(tr("report-opened-html"), "success");
+    } catch (error) {
+      ui.notice(
+        tr("report-export-failed", {
+          error: error?.message || String(error),
+        }),
+        "error",
+      );
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function shiftReportPeriod(direction) {
+    const now = new Date();
+    const base = ui.reportAnchor || now;
+    ui.reportAnchor = ui.model.shiftPeriod(ui.reportKind, base, direction, now);
+    ui.renderReports();
+  }
+
+  function resetReportToCurrent() {
+    ui.reportAnchor = new Date();
+    ui.renderReports();
+  }
+
+  function renderToolbar(report) {
+    const toolbar = ui.byId("reports-toolbar");
+    if (!toolbar) return;
+    toolbar.hidden = ui.view !== "reports";
+    toolbar.replaceChildren();
+
+    const kindControl = el(doc, "div", "period-control report-kind-control");
+    kindControl.setAttribute("role", "group");
+    kindControl.setAttribute("aria-label", tr("report-kind-label"));
+    for (const kind of reportModel.PERIOD_KINDS) {
+      const btn = el(doc, "button", "", tr("report-kind-" + kind));
+      btn.type = "button";
+      btn.dataset.reportKind = kind;
+      const selected = ui.reportKind === kind;
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+      btn.addEventListener("click", () => {
+        ui.reportKind = kind;
+        ui.renderReports();
+      });
+      kindControl.append(btn);
+    }
+
+    const datesWrap = el(doc, "div", "toolbar-dates");
+    const nav = el(doc, "div", "period-navigation report-navigation");
+    const prevBtn = el(doc, "button", "period-arrow", "‹");
+    prevBtn.id = "report-prev";
+    prevBtn.type = "button";
+    prevBtn.setAttribute("aria-label", tr("report-prev"));
+    prevBtn.title = tr("report-prev");
+    prevBtn.addEventListener("click", () => shiftReportPeriod(-1));
+
+    const periodLabel = el(
+      doc,
+      "span",
+      "report-period-label",
+      formatPeriodLabel(report),
+    );
+    periodLabel.id = "report-period-label";
+
+    const nextBtn = el(doc, "button", "period-arrow", "›");
+    nextBtn.id = "report-next";
+    nextBtn.type = "button";
+    nextBtn.setAttribute("aria-label", tr("report-next"));
+    nextBtn.title = tr("report-next");
+    const now = new Date();
+    const currentRange = ui.model.periodRange(ui.reportKind, now);
+    nextBtn.disabled = +report.range.start >= +currentRange.start;
+    nextBtn.addEventListener("click", () => shiftReportPeriod(1));
+
+    const currentBtn = el(doc, "button", "text-button", "↺");
+    currentBtn.id = "report-current";
+    currentBtn.type = "button";
+    const currentTitle = tr("report-current-" + ui.reportKind);
+    currentBtn.setAttribute("aria-label", currentTitle);
+    currentBtn.title = currentTitle;
+    currentBtn.disabled = +report.range.start === +currentRange.start;
+    currentBtn.addEventListener("click", resetReportToCurrent);
+
+    nav.append(prevBtn, periodLabel, nextBtn, currentBtn);
+    datesWrap.append(nav);
+
+    const right = el(doc, "div", "toolbar-actions reports-toolbar-right");
+    const groups = (ui.libraries || []).filter((l) => l.type === "group");
+    if (ui.reportScope === "collaborative" && groups.length) {
+      const select = el(doc, "select", "report-group-select");
+      select.id = "report-group-select";
+      select.setAttribute("aria-label", tr("group-select-label"));
+      const allOpt = el(doc, "option", "", tr("group-all"));
+      allOpt.value = "";
+      select.append(allOpt);
+      for (const lib of groups) {
+        const opt = el(doc, "option", "", lib.name);
+        opt.value = String(lib.id);
+        select.append(opt);
+      }
+      select.value = ui.reportGroupId == null ? "" : String(ui.reportGroupId);
+      select.addEventListener("change", () => {
+        ui.reportGroupId = select.value ? Number(select.value) : null;
+        ui.renderReports();
+      });
+      right.append(select);
+    }
+
+    const scopeControl = el(
+      doc,
+      "div",
+      "scope-control toolbar-switch report-scope-control",
+    );
+    scopeControl.setAttribute("role", "group");
+    scopeControl.setAttribute("aria-label", tr("filter-scope-group-label"));
+    for (const [scopeKey, iconName, labelKey] of [
+      ["all", "layers", "scope-all"],
+      ["personal", "book", "scope-personal-short"],
+      ["collaborative", "people", "scope-collaborative-short"],
+    ]) {
+      const btn = el(doc, "button");
+      btn.type = "button";
+      btn.dataset.reportScope = scopeKey;
+      const selected = ui.reportScope === scopeKey;
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+      btn.append(ui.icon(iconName), el(doc, "span", "", tr(labelKey)));
+      btn.addEventListener("click", () => {
+        ui.reportScope = scopeKey;
+        if (scopeKey !== "collaborative") ui.reportGroupId = null;
+        ui.renderReports();
+      });
+      scopeControl.append(btn);
+    }
+    right.append(scopeControl);
+
+    const shareBtn = el(doc, "button", "icon-button");
+    shareBtn.id = "report-share-card";
+    shareBtn.type = "button";
+    shareBtn.title = tr("report-share-card");
+    shareBtn.setAttribute("aria-label", tr("report-share-card"));
+    shareBtn.disabled = !report.metrics.total;
+    shareBtn.append(ui.icon("shareCard"));
+    shareBtn.addEventListener("click", () => {
+      if (!ui.lastReport) return;
+      ui.recordTelemetryFeature?.("report_share");
+      void ui.openReportShareDialog?.(ui.lastReport, {
+        periodLabel: formatPeriodLabel(ui.lastReport, appLocale()),
+        scopeLabel: currentScopeLabel(),
+      });
+    });
+
+    const openHtmlBtn = el(doc, "button", "icon-button");
+    openHtmlBtn.id = "report-open-html";
+    openHtmlBtn.type = "button";
+    openHtmlBtn.title = tr("report-open-html");
+    openHtmlBtn.setAttribute("aria-label", tr("report-open-html"));
+    openHtmlBtn.disabled = !report.metrics.total;
+    openHtmlBtn.append(ui.icon("share"));
+    openHtmlBtn.addEventListener("click", handleOpenHTML);
+
+    right.append(shareBtn, openHtmlBtn);
+    toolbar.append(kindControl, datesWrap, right);
+  }
+
+  function renderStackedBars(buckets, kind) {
+    const wrap = el(doc, "div", "report-bars");
+    const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
+    const locale = appLocale();
+    buckets.forEach((b, idx) => {
+      const col = el(doc, "div", "report-bar-col");
+      if (b.future) col.classList.add("is-future");
+      const barTrack = el(doc, "div", "report-bar-track");
+      const heightPct =
+        b.total > 0 ? Math.max(6, (b.total / maxTotal) * 100) : 0;
+      const bar = el(doc, "div", "report-bar-stack");
+      bar.style.height = `${heightPct}%`;
+      if (b.total > 0) {
+        for (const cat of ["reading", "annotations", "notes", "library"]) {
+          if (!b[cat]) continue;
+          const seg = el(doc, "span", `report-bar-seg cat-${cat}`);
+          seg.style.height = `${(b[cat] / b.total) * 100}%`;
+          bar.append(seg);
+        }
+        barTrack.title = `${b.date}: ${ui.number(b.total)}`;
+      }
+      barTrack.append(bar);
+      let label;
+      if (kind === "week") {
+        label = ui.model
+          .dateOf(b.date)
+          .toLocaleDateString(locale, { weekday: "short" });
+      } else if (kind === "year") {
+        label = ui.model
+          .dateOf(b.date)
+          .toLocaleDateString(locale, { month: "short" });
+      } else {
+        const dayNum = ui.model.dateOf(b.date).getDate();
+        label =
+          dayNum === 1 || dayNum % 5 === 0 || idx === buckets.length - 1
+            ? String(dayNum)
+            : "";
+      }
+      col.append(barTrack, el(doc, "span", "report-bar-label", label));
+      wrap.append(col);
+    });
+    return wrap;
+  }
+
+  function renderWeekdayStrip(weekdayBuckets) {
+    const strip = el(doc, "div", "report-weekday-strip");
+    const maxTotal = Math.max(1, ...weekdayBuckets.map((w) => w.total || 0));
+    const locale = appLocale();
+    // Monday = 2026-11-30
+    const baseMonday = new Date(2026, 10, 30);
+    for (const bucket of weekdayBuckets) {
+      const d = new Date(baseMonday);
+      d.setDate(baseMonday.getDate() + bucket.weekday);
+      const dayLabel = d.toLocaleDateString(locale, { weekday: "short" });
+      const item = el(doc, "div", "report-weekday-cell");
+      const barBg = el(doc, "div", "report-weekday-bar");
+      const fill = el(doc, "span", "report-weekday-fill");
+      fill.style.width = `${bucket.total ? Math.max(8, (bucket.total / maxTotal) * 100) : 0}%`;
+      barBg.append(fill);
+      item.append(
+        el(doc, "span", "report-weekday-name", dayLabel),
+        barBg,
+        el(doc, "span", "report-weekday-count", ui.number(bucket.total)),
+      );
+      strip.append(item);
+    }
+    return strip;
+  }
+
+  function renderYearHeatmap(heatmap) {
+    const container = el(doc, "div", "report-year-heatmap");
+    const locale = appLocale();
+    const monthRow = el(doc, "div", "report-heatmap-months");
+    monthRow.style.gridTemplateColumns = `repeat(${heatmap.columns}, minmax(0, 1fr))`;
+    for (const m of heatmap.months) {
+      const span = el(
+        doc,
+        "span",
+        "report-heatmap-month",
+        m.date.toLocaleDateString(locale, { month: "short" }),
+      );
+      span.style.gridColumnStart = String(m.col + 1);
+      monthRow.append(span);
+    }
+    const grid = el(doc, "div", "report-heatmap-grid");
+    grid.style.gridTemplateColumns = `repeat(${heatmap.columns}, minmax(0, 1fr))`;
+    for (const cell of heatmap.cells) {
+      const box = el(
+        doc,
+        "span",
+        `report-heatmap-cell level-${cell.level < 0 ? "empty" : cell.level}`,
+      );
+      if (!cell.inYear) box.classList.add("is-outside");
+      else if (cell.future) box.classList.add("is-future");
+      box.style.gridColumnStart = String(cell.col + 1);
+      box.style.gridRowStart = String(cell.row + 1);
+      if (cell.inYear && !cell.future) {
+        box.title = `${cell.date}: ${ui.number(cell.count)}`;
+      }
+      grid.append(box);
+    }
+    container.append(monthRow, grid);
+    return container;
+  }
+
+  function renderRhythmCard(report) {
+    const card = el(doc, "section", "card report-card");
+    const head = el(doc, "div", "card-heading");
+    head.append(el(doc, "h2", "", tr("report-section-rhythm")));
+    const meta = [];
+    const locale = appLocale();
+    if (report.kind === "week" && report.rhythm.peakBucket) {
+      const d = ui.model
+        .dateOf(report.rhythm.peakBucket.date)
+        .toLocaleDateString(locale, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        });
+      meta.push(
+        tr("report-peak-day", {
+          date: d,
+          count: ui.number(report.rhythm.peakBucket.total),
+        }),
+      );
+    } else if (report.kind === "month") {
+      if (report.rhythm.peakDay) {
+        meta.push(
+          tr("report-peak-day", {
+            date: report.rhythm.peakDay.date,
+            count: ui.number(report.rhythm.peakDay.total),
+          }),
+        );
+      }
+      if (report.rhythm.peakWeekday) {
+        const baseMonday = new Date(2026, 10, 30);
+        baseMonday.setDate(
+          baseMonday.getDate() + report.rhythm.peakWeekday.weekday,
+        );
+        meta.push(
+          tr("report-peak-weekday", {
+            day: baseMonday.toLocaleDateString(locale, { weekday: "long" }),
+          }),
+        );
+      }
+    } else if (report.kind === "year") {
+      if (report.rhythm.peakMonth) {
+        const m = ui.model
+          .dateOf(report.rhythm.peakMonth.date)
+          .toLocaleDateString(locale, { month: "long" });
+        meta.push(
+          tr("report-peak-month", {
+            month: m,
+            count: ui.number(report.rhythm.peakMonth.total),
+          }),
+        );
+      }
+      if (report.rhythm.longestWeekStreak > 0) {
+        meta.push(
+          tr("report-longest-streak", {
+            weeks: ui.number(report.rhythm.longestWeekStreak),
+          }),
+        );
+      }
+    }
+    if (meta.length) {
+      head.append(el(doc, "span", "subtle", meta.join(" · ")));
+    }
+    card.append(head);
+
+    if (report.kind === "year" && report.rhythm.heatmap) {
+      card.append(renderYearHeatmap(report.rhythm.heatmap));
+    }
+    card.append(renderStackedBars(report.rhythm.buckets || [], report.kind));
+    if (report.kind === "month" && report.rhythm.weekdayBuckets) {
+      card.append(
+        el(doc, "h3", "report-subheading", tr("report-weekday-distribution")),
+        renderWeekdayStrip(report.rhythm.weekdayBuckets),
+      );
+    }
+    return card;
+  }
+
+  function renderFocusedArticlesCard(report) {
+    const card = el(doc, "section", "card report-card");
+    const head = el(doc, "div", "card-heading");
+    head.append(el(doc, "h2", "", tr("report-section-articles")));
+    const headRight = el(doc, "div", "report-card-head-right");
+    if (report.mostRevisitedArticle) {
+      headRight.append(
+        el(
+          doc,
+          "span",
+          "subtle",
+          tr("report-most-revisited", {
+            title: report.mostRevisitedArticle.title,
+            days: ui.number(report.mostRevisitedArticle.activeDays),
+          }),
+        ),
+      );
+    }
+    const excerptLabel = el(doc, "label", "report-excerpt-toggle");
+    const excerptInput = el(doc, "input");
+    excerptInput.id = "report-include-excerpts";
+    excerptInput.type = "checkbox";
+    excerptInput.checked = Boolean(ui.reportIncludeExcerpts);
+    excerptInput.addEventListener("change", () => {
+      ui.reportIncludeExcerpts = excerptInput.checked;
+      ui.renderReports();
+    });
+    excerptLabel.append(
+      excerptInput,
+      el(doc, "span", "", tr("report-include-excerpts")),
+    );
+    headRight.append(excerptLabel);
+    head.append(headRight);
+    card.append(head);
+
+    if (!report.focusedArticles.length) {
+      card.append(el(doc, "p", "empty-note", tr("report-no-articles")));
+      return card;
+    }
+
+    const list = el(doc, "div", "report-article-list");
+    for (const article of report.focusedArticles) {
+      const row = el(doc, "article", "report-article-item");
+      const titleBtn = el(
+        doc,
+        "button",
+        "article-link report-article-title",
+        article.title,
+      );
+      titleBtn.type = "button";
+      titleBtn.disabled = !article.articleId;
+      titleBtn.addEventListener("click", () =>
+        ui.openArticle({
+          articleId: article.articleId,
+          articleKey: article.articleKey,
+          libraryId: article.libraryId,
+        }),
+      );
+      const subMeta = [];
+      if (article.authors.length) {
+        subMeta.push(article.authors.slice(0, 2).join(", "));
+      }
+      if (article.journal) subMeta.push(article.journal);
+      subMeta.push(
+        tr("report-article-meta", {
+          annotations: ui.number(article.annotations),
+          notes: ui.number(article.notes),
+          days: ui.number(article.activeDays),
+        }),
+      );
+      row.append(
+        titleBtn,
+        el(doc, "p", "report-article-meta", subMeta.join(" · ")),
+      );
+
+      if (ui.reportIncludeExcerpts && article.excerpts.length) {
+        const excerptsBox = el(doc, "div", "report-excerpts");
+        for (const ex of article.excerpts) {
+          const item = el(doc, "div", "report-excerpt");
+          if (ex.color) {
+            const dot = el(doc, "span", "report-color-dot");
+            dot.style.background = ex.color;
+            item.append(dot);
+          }
+          const labelText =
+            ex.comment && ex.text
+              ? `${ex.comment} — “${ex.text}”`
+              : ex.comment || ex.text;
+          if (
+            ex.kind === "annotation" &&
+            (ex.annotationKey || ex.annotationId)
+          ) {
+            const exBtn = el(
+              doc,
+              "button",
+              "operation-excerpt operation-excerpt-link",
+              labelText,
+            );
+            exBtn.type = "button";
+            exBtn.addEventListener("click", () =>
+              ui.openArticle({
+                articleId: article.articleId,
+                articleKey: article.articleKey,
+                libraryId: article.libraryId,
+                attachmentId: ex.attachmentId,
+                attachmentKey: ex.attachmentKey,
+                annotationId: ex.annotationId,
+                annotationKey: ex.annotationKey,
+              }),
+            );
+            item.append(exBtn);
+          } else {
+            item.append(el(doc, "p", "operation-excerpt", labelText));
+          }
+          excerptsBox.append(item);
+        }
+        row.append(excerptsBox);
+      }
+      list.append(row);
+    }
+    card.append(list);
+    return card;
+  }
+
+  function renderFocusGrid(report) {
+    const grid = el(doc, "div", "report-focus-grid");
+
+    const colCard = el(doc, "section", "card report-card");
+    colCard.append(el(doc, "div", "card-heading"));
+    colCard.firstChild.append(
+      el(doc, "h2", "", tr("report-focus-collections")),
+    );
+    if (report.focus.collections.length) {
+      const list = el(doc, "ul", "report-rank-list");
+      for (const col of report.focus.collections) {
+        const li = el(doc, "li", "report-rank-row");
+        const left = el(doc, "span", "report-rank-name", col.name);
+        const right = el(doc, "span", "report-rank-stats");
+        right.append(el(doc, "strong", "", ui.number(col.total)));
+        if (col.delta !== 0) {
+          const sign = col.delta > 0 ? "+" : "";
+          right.append(
+            el(
+              doc,
+              "span",
+              `report-delta-inline ${col.delta > 0 ? "up" : "down"}`,
+              `${sign}${ui.number(col.delta)}`,
+            ),
+          );
+        }
+        li.append(left, right);
+        list.append(li);
+      }
+      colCard.append(list);
+    } else {
+      colCard.append(el(doc, "p", "empty-note", tr("report-no-collections")));
+    }
+
+    const tagCard = el(doc, "section", "card report-card");
+    tagCard.append(el(doc, "div", "card-heading"));
+    tagCard.firstChild.append(el(doc, "h2", "", tr("report-focus-tags")));
+    if (report.focus.tags.length) {
+      const cloud = el(doc, "div", "report-tag-cloud");
+      for (const t of report.focus.tags) {
+        cloud.append(
+          el(
+            doc,
+            "span",
+            "report-tag-pill",
+            `#${t.name} · ${ui.number(t.count)}`,
+          ),
+        );
+      }
+      tagCard.append(cloud);
+    } else {
+      tagCard.append(el(doc, "p", "empty-note", tr("report-no-tags")));
+    }
+
+    grid.append(colCard, tagCard);
+
+    if (report.kind === "month" || report.kind === "year") {
+      const authorCard = el(doc, "section", "card report-card");
+      authorCard.append(el(doc, "div", "card-heading"));
+      authorCard.firstChild.append(
+        el(doc, "h2", "", tr("report-focus-authors")),
+      );
+      if (report.focus.authors.length) {
+        const list = el(doc, "ul", "report-rank-list");
+        for (const author of report.focus.authors) {
+          const li = el(doc, "li", "report-rank-row");
+          li.append(
+            el(doc, "span", "report-rank-name", author.title),
+            el(doc, "strong", "", ui.number(author.count)),
+          );
+          list.append(li);
+        }
+        authorCard.append(list);
+      } else {
+        authorCard.append(el(doc, "p", "empty-note", tr("report-no-entities")));
+      }
+
+      const journalCard = el(doc, "section", "card report-card");
+      journalCard.append(el(doc, "div", "card-heading"));
+      journalCard.firstChild.append(
+        el(doc, "h2", "", tr("report-focus-journals")),
+      );
+      if (report.focus.journals.length) {
+        const list = el(doc, "ul", "report-rank-list");
+        for (const journal of report.focus.journals) {
+          const li = el(doc, "li", "report-rank-row");
+          li.append(
+            el(doc, "span", "report-rank-name", journal.title),
+            el(doc, "strong", "", ui.number(journal.count)),
+          );
+          list.append(li);
+        }
+        journalCard.append(list);
+      } else {
+        journalCard.append(
+          el(doc, "p", "empty-note", tr("report-no-entities")),
+        );
+      }
+      grid.append(authorCard, journalCard);
+    }
+
+    return grid;
+  }
+
+  function renderMilestonesAndPublications(report) {
+    const nodes = [];
+    if (report.periodMilestones.length) {
+      const card = el(doc, "section", "card report-card");
+      const head = el(doc, "div", "card-heading");
+      head.append(el(doc, "h2", "", tr("report-section-milestones")));
+      card.append(head);
+      const list = el(doc, "div", "report-milestones-list");
+      for (const m of report.periodMilestones) {
+        const item = el(doc, "div", `report-milestone-item tier-${m.tier}`);
+        const img = el(doc, "img", "report-milestone-art");
+        img.src = `chrome://zotracer/content/${m.art}`;
+        img.alt = m.title;
+        img.width = 36;
+        img.height = 36;
+        const info = el(doc, "div", "report-milestone-info");
+        info.append(
+          el(doc, "strong", "", m.title),
+          el(doc, "span", "subtle", `${m.tierName} · ${m.reachedDate}`),
+        );
+        item.append(img, info);
+        list.append(item);
+      }
+      card.append(list);
+      nodes.push(card);
+    }
+
+    if (report.kind === "year" && report.periodPublications.length) {
+      const pubCard = el(doc, "section", "card report-card");
+      const head = el(doc, "div", "card-heading");
+      head.append(el(doc, "h2", "", tr("report-section-publications")));
+      pubCard.append(head);
+      const list = el(doc, "ul", "report-rank-list");
+      for (const pub of report.periodPublications) {
+        const li = el(doc, "li", "report-rank-row");
+        li.append(
+          el(doc, "span", "report-rank-name", pub.title),
+          el(doc, "span", "subtle", pub.date),
+        );
+        list.append(li);
+      }
+      pubCard.append(list);
+      nodes.push(pubCard);
+    }
+    return nodes;
+  }
+
+  ui.renderReports = async function () {
+    // Reports compare against the whole history and derive period milestones.
+    await ui.ensureAllActivities?.();
+    const host = ui.byId("reports-view");
+    if (!host) return;
+    const report = reportModel.buildPeriodicReport({
+      model: ui.model,
+      kind: ui.reportKind,
+      anchor: ui.reportAnchor || new Date(),
+      scope: ui.reportScope,
+      groupId: ui.reportGroupId,
+      allRows: ui.workspaceRows(),
+      relations: ui.relations || [],
+      collections: ui.collections || [],
+      libraries: ui.libraries || [],
+      publications: ui.publications || [],
+      now: new Date(),
+    });
+    ui.lastReport = report;
+    renderToolbar(report);
+    host.replaceChildren();
+
+    if (report.coverage.partialCoverage) {
+      const banner = el(
+        doc,
+        "div",
+        "report-banner",
+        tr("report-coverage-notice", { date: report.coverage.firstDate }),
+      );
+      host.append(banner);
+    }
+
+    if (!report.metrics.total) {
+      const empty = el(doc, "section", "card report-empty");
+      empty.append(
+        el(doc, "h2", "", tr("report-empty-title")),
+        el(doc, "p", "empty-note", tr("report-empty-body")),
+      );
+      if (report.coverage.hasEarlierData) {
+        const prevBtn = el(
+          doc,
+          "button",
+          "action-button",
+          tr("report-jump-previous"),
+        );
+        prevBtn.type = "button";
+        prevBtn.addEventListener("click", () => shiftReportPeriod(-1));
+        empty.append(prevBtn);
+      }
+      host.append(empty);
+      return;
+    }
+
+    const compareLabel = report.previousRange.equalElapsed
+      ? tr("report-compare-to-date")
+      : tr("report-compare-previous");
+
+    const kpiGrid = el(doc, "div", "report-kpi-grid");
+    for (const [labelKey, value, deltaObj] of [
+      [
+        "report-kpi-active-days",
+        report.metrics.activeDays,
+        report.deltas.activeDays,
+      ],
+      [
+        "report-kpi-articles",
+        report.metrics.positiveArticles,
+        report.deltas.positiveArticles,
+      ],
+      [
+        "report-kpi-annotations",
+        report.metrics.annotations,
+        report.deltas.annotations,
+      ],
+      ["report-kpi-notes", report.metrics.notes, report.deltas.notes],
+    ]) {
+      const card = el(doc, "div", "card report-kpi-card");
+      const delta = formatDeltaBadge(deltaObj, ui);
+      card.append(
+        el(doc, "span", "report-kpi-label", tr(labelKey)),
+        el(doc, "strong", "report-kpi-value", ui.number(value)),
+        el(
+          doc,
+          "span",
+          `report-delta ${delta.cls}`,
+          `${delta.text} · ${compareLabel}`,
+        ),
+      );
+      kpiGrid.append(card);
+    }
+    host.append(kpiGrid);
+
+    const metaStrip = el(doc, "div", "report-meta-strip");
+    metaStrip.append(
+      el(
+        doc,
+        "span",
+        "report-meta-pill",
+        `${tr("report-kpi-added")}: ${ui.number(report.metrics.addedArticles)}`,
+      ),
+      el(
+        doc,
+        "span",
+        "report-meta-pill",
+        `${tr("report-kpi-revisited")}: ${ui.number(report.metrics.revisitedArticles)}`,
+      ),
+      el(
+        doc,
+        "span",
+        "report-meta-pill",
+        tr("report-carryover-summary", {
+          continued: ui.number(report.carryover.continuedArticles),
+          added: ui.number(report.carryover.newArticles),
+        }),
+      ),
+    );
+    if (report.metrics.charteroSeconds > 0) {
+      metaStrip.append(
+        el(
+          doc,
+          "span",
+          "report-meta-pill",
+          `${tr("report-kpi-chartero")}: ${formatDuration(report.metrics.charteroSeconds)}`,
+        ),
+      );
+    }
+    host.append(metaStrip);
+
+    host.append(
+      renderRhythmCard(report),
+      renderFocusedArticlesCard(report),
+      renderFocusGrid(report),
+      ...renderMilestonesAndPublications(report),
+    );
+  };
+}
+
+const api = { attach, openReportHTML, formatPeriodLabel };
+export { attach, openReportHTML, formatPeriodLabel };
+export default api;
