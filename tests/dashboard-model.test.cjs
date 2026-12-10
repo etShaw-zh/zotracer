@@ -1,6 +1,9 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
-const model = require("../addon/content/dashboard-model.js");
+const { test, before } = require("node:test");
+let model;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+});
 const rows = [
   {
     id: 1,

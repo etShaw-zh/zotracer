@@ -1,10 +1,11 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const model = require("../addon/content/dashboard-model.js");
+let model;
 const l10n = require("../addon/content/dashboard-l10n.js");
 let reportModel;
 let share;
 before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
   reportModel = (await import("../src/dashboard/report-model.mjs")).default;
   share = (await import("../src/dashboard/share.mjs")).default;
 });

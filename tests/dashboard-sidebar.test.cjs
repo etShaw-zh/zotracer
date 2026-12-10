@@ -1,8 +1,9 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const model = require("../addon/content/dashboard-model.js");
+let model;
 let sidebar;
 before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
   sidebar = (await import("../src/dashboard/sidebar.mjs")).default;
 });
 test("library statistics isolate cross-library identities and count authors and journals independently", () => {

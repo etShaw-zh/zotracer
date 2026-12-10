@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+let model;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+});
 const { loadTS, Connection, hash } = require("./helpers/sqlite.cjs");
-const model = require("../addon/content/dashboard-model.js");
 
 function modules() {
   return {

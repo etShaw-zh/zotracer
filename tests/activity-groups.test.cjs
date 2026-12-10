@@ -1,11 +1,12 @@
 const assert = require("node:assert/strict");
+let model;
 const { test, before } = require("node:test");
 const { controllerScript } = require("./helpers/dashboard-controller.cjs");
 let CONTROLLER;
 before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
   CONTROLLER = await controllerScript();
 });
-const model = require("../addon/content/dashboard-model.js");
 const row = (id, articleId, minute = id, extra = {}) => ({
   id,
   libraryId: 1,

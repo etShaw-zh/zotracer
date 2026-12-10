@@ -1,15 +1,16 @@
 const assert = require("node:assert/strict");
+let model;
 const { test, before } = require("node:test");
 let telemetry;
 let settings;
 before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
   telemetry = (await import("../src/dashboard/telemetry.mjs")).default;
   settings = (await import("../src/dashboard/settings.mjs")).default;
 });
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const model = require("../addon/content/dashboard-model.js");
 require("../addon/content/dashboard-l10n.js");
 
 async function loadSchemaModule() {

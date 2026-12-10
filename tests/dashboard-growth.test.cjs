@@ -1,8 +1,11 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
+let model;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+});
 const fs = require("node:fs");
 const path = require("node:path");
-const model = require("../addon/content/dashboard-model.js");
 const day = (d) => model.dayKey(d);
 const event = (
   date,

@@ -1,4 +1,5 @@
-/* global ZoTracerDashboard, Zotero */
+import defaultModel from "./model.mjs";
+/* global Zotero */
 const l10n =
   typeof globalThis.ZoTracerL10n !== "undefined"
     ? globalThis.ZoTracerL10n
@@ -82,7 +83,7 @@ const ZoTracerActivityLog = {
   rankingDateFrom: "",
   rankingDateTo: "",
   get model() {
-    return globalThis.ZoTracerDashboard;
+    return globalThis.ZoTracerDashboard || defaultModel;
   },
   byId(id) {
     return globalThis.document?.getElementById?.(id) || null;

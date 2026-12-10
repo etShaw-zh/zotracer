@@ -32,12 +32,10 @@ test("the bundle keeps load order and runs in a window context", async () => {
   const { source, code } = await buildDashboardBundle({ outfile });
   try {
     assert.ok(code.includes("ZoTracerActivityLog"));
-    assert.deepEqual(DASHBOARD_SCRIPTS, [
-      "dashboard-l10n.js",
-      "dashboard-model.js",
-    ]);
+    assert.deepEqual(DASHBOARD_SCRIPTS, ["dashboard-l10n.js"]);
     assert.equal(DASHBOARD_MODULES.at(-1), "src/dashboard/onboarding.mjs");
     assert.deepEqual(DASHBOARD_MODULES, [
+      "src/dashboard/model.mjs",
       "src/dashboard/report-model.mjs",
       "src/dashboard/activity-log.mjs",
       "src/dashboard/interactions.mjs",

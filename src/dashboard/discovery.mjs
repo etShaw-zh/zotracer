@@ -1,3 +1,4 @@
+import defaultModel from "./model.mjs";
 /* global Zotero, URL */
 const root = globalThis;
 const tr = (id, args) => root.ZoTracerL10n?.t(id, args) || id;
@@ -51,7 +52,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     resetReaderScroll: false,
     resetWanderScroll: false,
   };
-  const periods = ui.model || root.ZoTracerDashboard;
+  const periods = ui.model || defaultModel;
   const defaultCustomRange = () => {
     const today = now();
     const pad = (n) => String(n).padStart(2, "0");

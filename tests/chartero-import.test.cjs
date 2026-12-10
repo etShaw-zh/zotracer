@@ -1,4 +1,8 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+let model;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+});
 const assert = require("node:assert/strict");
 const { loadTS, Connection } = require("./helpers/sqlite.cjs");
 const article = (key = "PAPER001") => ({
@@ -100,7 +104,6 @@ test("Chartero evidence upserts one article/day across attachments and unions ov
   assert.equal(read[0].activityType, "import_reading");
   assert.equal(read[0].origin, "chartero");
   assert.equal(read[0].readingSeconds, 90);
-  const model = require("../addon/content/dashboard-model.js");
   assert.equal(model.category(read[0]), "reading");
   assert.equal(model.positiveActivity(read[0]), true);
 });
@@ -118,10 +121,7 @@ test("shared reading is labelled and never counts as personal milestone evidence
   const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
   const row = (await new ActivityRepository(db).getActivities())[0];
   assert.equal(row.attribution, "shared-unattributed");
-  assert.equal(
-    require("../addon/content/dashboard-model.js").positiveActivity(row),
-    false,
-  );
+  assert.equal(model.positiveActivity(row), false);
 });
 test("failed Chartero batch rolls back evidence and cursor together", async () => {
   const { db, repo } = await setup();

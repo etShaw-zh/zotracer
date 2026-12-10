@@ -1,10 +1,12 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 require("../addon/content/dashboard-l10n.js");
+let dashboardModel;
 let discoveryModel;
 let api;
 let configAPI;
 before(async () => {
+  dashboardModel = (await import("../src/dashboard/model.mjs")).default;
   discoveryModel = (await import("../src/dashboard/discovery-model.mjs"))
     .default;
   api = (await import("../src/dashboard/discovery.mjs")).default;
@@ -107,7 +109,7 @@ function setup(fetch, options = {}) {
       Object.assign(new Element(tag, text), { className: cls }),
     number: String,
     icon: (name) => new Element("svg", name),
-    model: require("../addon/content/dashboard-model.js"),
+    model: dashboardModel,
     manager: {
       listInsightRuns: async ({ limit = 100, offset = 0 } = {}) =>
         history.slice(offset, offset + limit).map((r) => ({

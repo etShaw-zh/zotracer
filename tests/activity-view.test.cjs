@@ -1,14 +1,15 @@
 const assert = require("node:assert/strict");
+let model;
 const { test, before } = require("node:test");
 const { controllerScript } = require("./helpers/dashboard-controller.cjs");
 let CONTROLLER;
 before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
   CONTROLLER = await controllerScript();
 });
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const model = require("../addon/content/dashboard-model.js");
 test("timeline and export grouping distinguish articles across libraries", () => {
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
@@ -70,7 +71,7 @@ test("an invalid custom range clears export selection instead of exporting stale
   const context = {
     window: { addEventListener() {} },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -108,7 +109,7 @@ test("switching a historical week or custom range to Day preserves its anchor", 
     window: { addEventListener() {} },
     document: { querySelectorAll: () => [] },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -130,7 +131,7 @@ test("historical month to Day uses the remembered day or the first of that month
     window: { addEventListener() {} },
     document: { querySelectorAll: () => [] },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -160,7 +161,7 @@ test("choosing Custom hides calendar navigation even before the date range is va
     window: { addEventListener() {} },
     document: { querySelectorAll: () => [] },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -189,7 +190,7 @@ test("library-scoped activity remains scoped as the selected period changes", ()
   const context = {
     window: { addEventListener() {} },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -238,7 +239,7 @@ test("ranking shares use all workspace rows independently of personal scope", ()
         return [];
       },
     },
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -269,7 +270,7 @@ test("ranking shares use all workspace rows independently of personal scope", ()
 test("changing scope clears drilldowns but preserves existing content and date filters", () => {
   const context = {
     window: { addEventListener() {} },
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -297,7 +298,7 @@ test("changing scope clears drilldowns but preserves existing content and date f
 test("ranking drilldowns reset scope so cross-library evidence stays visible", () => {
   const context = {
     window: { addEventListener() {} },
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -2301,7 +2302,7 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   const context = {
     window: { addEventListener() {} },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(

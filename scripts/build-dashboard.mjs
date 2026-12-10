@@ -19,7 +19,7 @@ import { build } from "esbuild";
 /** Window order. `attach` modules are mounted by a generated entry shim. */
 export const DASHBOARD_ENTRIES = [
   { script: "dashboard-l10n.js" },
-  { script: "dashboard-model.js" },
+  { module: "src/dashboard/model.mjs" },
   { module: "src/dashboard/report-model.mjs" },
   { module: "src/dashboard/activity-log.mjs" },
   { module: "src/dashboard/interactions.mjs", install: true },
