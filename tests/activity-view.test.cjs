@@ -1,14 +1,20 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+let model;
+const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+  CONTROLLER = await controllerScript();
+});
 const fs = require("node:fs");
+const path = require("node:path");
 const vm = require("node:vm");
-const model = require("../addon/content/dashboard-model.js");
 test("timeline and export grouping distinguish articles across libraries", () => {
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   assert.notEqual(
@@ -25,8 +31,7 @@ test("each effective operation counts once even when it contains body and commen
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   assert.equal(
@@ -66,12 +71,11 @@ test("an invalid custom range clears export selection instead of exporting stale
   const context = {
     window: { addEventListener() {} },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -105,12 +109,11 @@ test("switching a historical week or custom range to Day preserves its anchor", 
     window: { addEventListener() {} },
     document: { querySelectorAll: () => [] },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -128,12 +131,11 @@ test("historical month to Day uses the remembered day or the first of that month
     window: { addEventListener() {} },
     document: { querySelectorAll: () => [] },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -159,12 +161,11 @@ test("choosing Custom hides calendar navigation even before the date range is va
     window: { addEventListener() {} },
     document: { querySelectorAll: () => [] },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -189,12 +190,11 @@ test("library-scoped activity remains scoped as the selected period changes", ()
   const context = {
     window: { addEventListener() {} },
     console,
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -239,12 +239,11 @@ test("ranking shares use all workspace rows independently of personal scope", ()
         return [];
       },
     },
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view,
@@ -271,12 +270,11 @@ test("ranking shares use all workspace rows independently of personal scope", ()
 test("changing scope clears drilldowns but preserves existing content and date filters", () => {
   const context = {
     window: { addEventListener() {} },
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -300,12 +298,11 @@ test("changing scope clears drilldowns but preserves existing content and date f
 test("ranking drilldowns reset scope so cross-library evidence stays visible", () => {
   const context = {
     window: { addEventListener() {} },
-    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -327,8 +324,7 @@ test("Filters count includes compact workspace scope only where it applies", () 
   const context = { window: { addEventListener() {} } };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -378,8 +374,7 @@ test("Activity details defaults to 5 per page and supports 10, 20, and custom si
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -473,8 +468,7 @@ test("Activity view displays the header summary instead of the updated status", 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -563,15 +557,11 @@ test("split-scroll workspace wraps view panels and Activity places pagination ab
       querySelectorAll: () => [],
     },
     console,
-    ZoTracerDashboard: {
-      groupActivities: () => [],
-      rankArticles: () => [],
-    },
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -651,8 +641,7 @@ test("Activity removes card header summary, moves sort to pagination, and puts e
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -743,15 +732,11 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
       querySelectorAll: (sel) => (sel === "[data-period]" ? periodButtons : []),
     },
     console,
-    ZoTracerDashboard: {
-      dayKey: (d) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-    },
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -875,8 +860,7 @@ test("overview category cards are static divs without filter click handlers", ()
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -948,8 +932,7 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1159,8 +1142,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1205,7 +1187,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   // Switching to rankings uses Workspace eyebrow and hides activity focus banner.
   view.focusedArticles = new Set(["1:10"]);
   view.switchView("rankings");
-  assert.equal(eyebrow.textContent, "eyebrow-workspace");
+  assert.equal(eyebrow.textContent, "YOUR RESEARCH WORKSPACE");
   assert.equal(byId("focus-filter").hidden, true);
   assert.equal(toolbar.hidden, false);
 
@@ -1216,7 +1198,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
 
   // Workspace activity/tag filters do not narrow Top Focus rankingRows.
   view.switchView("activity");
-  assert.equal(eyebrow.textContent, "eyebrow-workspace");
+  assert.equal(eyebrow.textContent, "YOUR RESEARCH WORKSPACE");
   byId("filter-type").value = "notes";
   view.tags.add("NLP");
   view.render();
@@ -1266,8 +1248,7 @@ test("switching to milestones silently refreshes publications without redundant 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1414,8 +1395,7 @@ test("renderRankings populates 3-band summary with deduplicated Top 3 share and 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1543,7 +1523,11 @@ test("initial load keeps toolbar controls stable and floats status notice out of
   );
   assert.match(xhtml, /<html:span id="all-active-days">—<\/html:span\s*>/);
 
-  const css = fs.readFileSync("addon/content/dashboard.css", "utf8");
+  // Styles are split by view and concatenated through the import entry.
+  const cssEntry = fs.readFileSync("src/styles/dashboard.css", "utf8");
+  const css = [...cssEntry.matchAll(/@import\s+"\.\/([^"]+)";/g)]
+    .map((match) => fs.readFileSync(path.join("src/styles", match[1]), "utf8"))
+    .join("");
   assert.match(css, /\.workspace-scroll\s*\{[^}]*position:\s*relative;/);
   assert.match(css, /#dashboard-status\.notice\s*\{[^}]*position:\s*absolute;/);
   assert.match(css, /\.toolbar-dates\s*\{[^}]*overflow-y:\s*hidden;/);
@@ -1610,8 +1594,7 @@ test("initial load keeps toolbar controls stable and floats status notice out of
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1706,8 +1689,7 @@ test("openArticle opens annotation in Zotero reader and falls back to article se
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1854,8 +1836,7 @@ test("renderActivityGroup routes annotation excerpts and locate buttons to exact
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1975,12 +1956,7 @@ test("standalone activity titles translate item types in every interface languag
     };
     vm.createContext(context);
     vm.runInContext(
-      fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
-      context,
-    );
-    vm.runInContext(
-      fs.readFileSync("addon/content/activityLog.js", "utf8") +
-        "\nglobalThis.view=ZoTracerActivityLog;",
+      CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
       context,
     );
     assert.equal(
@@ -2082,12 +2058,7 @@ test("year period switcher and trend navigation support Overview, Activity, and 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
-    context,
-  );
-  vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -2208,12 +2179,7 @@ test("activity type, color, and tag filters display unified focus banner across 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
-    context,
-  );
-  vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -2312,4 +2278,167 @@ test("activity type, color, and tag filters display unified focus banner across 
         String(n.textContent || "").includes("Exploring Annotated Paper"),
       ),
   );
+});
+
+test("loadData only asks SQL for the window the current view needs", async () => {
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    ZoTracerDashboard: model,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
+    context,
+  );
+  const view = context.view;
+  const nodes = new Map();
+  view.byId = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, {
+        value: "",
+        disabled: false,
+        hidden: false,
+        textContent: "",
+        className: "",
+      });
+    return nodes.get(id);
+  };
+  view.render = () => {};
+  view.renderScopeControls = () => {};
+  view.text = () => {};
+  view.notice = () => {};
+  view.debug = () => {};
+  const requests = [];
+  view.manager = {
+    init: async () => {},
+    getDashboardActivitiesPage: async ({ from }) => {
+      requests.push(from);
+      return [];
+    },
+    getDashboardRelations: async () => [],
+    getDashboardCollections: async () => ({
+      relations: [],
+      collections: [],
+      libraries: [],
+    }),
+    getDashboardPublications: async () => [],
+  };
+
+  view.period = "month";
+  view.view = "overview";
+  await view.loadData();
+  assert.equal(requests.length, 1);
+  assert.equal(typeof requests[0], "number");
+  assert.ok(requests[0] > 0, "a recent view narrows the SQL range");
+
+  view.view = "milestones";
+  await view.loadData();
+  assert.equal(requests[1], undefined, "milestones need the whole timeline");
+});
+
+test("entering milestones from a windowed dashboard loads the full timeline", async () => {
+  const context = {
+    window: { addEventListener() {} },
+    document: {
+      querySelector: () => ({ textContent: "", hidden: false, scrollTop: 0 }),
+      querySelectorAll: () => [],
+    },
+    console,
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
+    context,
+  );
+  const view = context.view;
+  const nodes = new Map();
+  view.byId = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, {
+        value: "",
+        disabled: false,
+        hidden: false,
+        textContent: "",
+        className: "",
+        dataset: {},
+        children: [],
+        replaceChildren(...items) {
+          this.children = items;
+        },
+        append(...items) {
+          this.children.push(...items);
+        },
+      });
+    return nodes.get(id);
+  };
+  const requests = [];
+  view.manager = {
+    init: async () => {},
+    getDashboardActivitiesPage: async ({ from }) => {
+      requests.push(from);
+      return [];
+    },
+    getDashboardRelations: async () => [],
+    getDashboardCollections: async () => ({
+      relations: [],
+      collections: [],
+      libraries: [],
+    }),
+    getDashboardPublications: async () => [],
+  };
+  let renders = 0;
+  view.render = () => {
+    renders++;
+  };
+  view.renderMilestones = () => {};
+  view.renderScopeControls = () => {};
+  view.updateFilterPanel = () => {};
+  view.renderFocusBanner = () => {};
+  view.setActivityMoreOpen = () => {};
+  view.syncPeriodToolbar = () => {};
+  view.updatePeriodNavigation = () => {};
+  view.text = () => {};
+  view.notice = () => {};
+  view.debug = () => {};
+
+  // A completed windowed load: entering milestones must fetch all history once.
+  view.ready = true;
+  view.loadedFrom = Date.now() - 1000;
+  view.view = "activity";
+  view.switchView("milestones");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(requests, [undefined]);
+  assert.equal(view.loadedFrom, null);
+  assert.equal(renders, 1);
+
+  // Already on the full timeline: no redundant query.
+  view.switchView("milestones");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(requests.length, 1);
+
+  // Clicked while the first load is still running: an empty loadedFrom must
+  // not be mistaken for "already full".
+  view.ready = false;
+  view.loadedFrom = null;
+  view.switchView("milestones");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(requests, [undefined, undefined]);
+});
+
+test("every dashboard style fragment is wired through the import entry", () => {
+  const entry = fs.readFileSync("src/styles/dashboard.css", "utf8");
+  const imported = [...entry.matchAll(/@import\s+"\.\/([^"]+)";/g)].map(
+    (match) => match[1],
+  );
+  const files = fs
+    .readdirSync("src/styles")
+    .filter((name) => name.endsWith(".css") && name !== "dashboard.css")
+    .sort();
+  assert.deepEqual(imported.slice().sort(), files);
+  const css = imported
+    .map((name) => fs.readFileSync(path.join("src/styles", name), "utf8"))
+    .join("");
+  assert.match(css, /\.workspace-scroll\s*\{/);
+  assert.match(css, /\.onboarding-backdrop\s*\{/);
 });

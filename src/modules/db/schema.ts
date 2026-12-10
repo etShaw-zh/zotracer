@@ -1,5 +1,18 @@
 import type { Connection } from "./types";
+/**
+ * Base schema version, and a compatibility contract with released plugin
+ * versions. Additive changes ship as feature migrations and must not bump
+ * this number: older versions check it for equality and reject anything they
+ * do not recognise. A breaking change needs a new major release and a
+ * deliberate decision to drop older readers.
+ */
 export const SCHEMA_VERSION = 6;
+/** Records additive migrations that did not change the base schema. */
+export async function createFeatureSchema(db: Connection) {
+  await db.queryAsync(
+    "CREATE TABLE IF NOT EXISTS feature_migrations (id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)",
+  );
+}
 export async function createInsightSchema(db: Connection) {
   await db.queryAsync(
     "CREATE TABLE IF NOT EXISTS insight_runs (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, snapshot_json TEXT NOT NULL)",

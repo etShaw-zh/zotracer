@@ -1,7 +1,14 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  CONTROLLER = await controllerScript();
+});
+let api;
+before(async () => {
+  api = (await import("../src/dashboard/settings.mjs")).default;
+});
 const assert = require("node:assert/strict");
-require("../addon/content/dashboard-l10n.js");
-const api = require("../addon/content/dashboard-settings.js");
 
 const flush = async () => {
   for (let index = 0; index < 4; index++)
@@ -545,12 +552,10 @@ test("Chartero reading labels preserve shared attribution and reading detail", (
     vm = require("node:vm");
   const context = {
     window: { addEventListener() {} },
-    ZoTracerL10n: global.ZoTracerL10n,
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.ui=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.ui=ZoTracerActivityModule.default;",
     context,
   );
   assert.equal(

@@ -1,5 +1,7 @@
+import { join } from "node:path";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
+import { buildDashboardBundle } from "./scripts/build-dashboard.mjs";
 
 export default defineConfig({
   source: ["src", "addon"],
@@ -22,6 +24,15 @@ export default defineConfig({
 
   build: {
     assets: ["addon/**/*.*"],
+    // The dashboard scripts ship as one bundle built from src/dashboard.
+    hooks: {
+      "build:bundle": async (ctx) => {
+        await buildDashboardBundle({
+          root: process.cwd(),
+          outfile: join(ctx.dist, "addon/content/dashboard.bundle.js"),
+        });
+      },
+    },
     define: {
       ...pkg.config,
       author: pkg.author,
@@ -39,6 +50,14 @@ export default defineConfig({
         bundle: true,
         target: "firefox115",
         outfile: `build/addon/content/scripts/${pkg.config.addonRef}.js`,
+      },
+      // Dashboard styles are split by view under src/styles and
+      // bundled back into the single stylesheet the window loads.
+      {
+        entryPoints: ["src/styles/dashboard.css"],
+        bundle: true,
+        target: "firefox115",
+        outfile: "build/addon/content/dashboard.css",
       },
     ],
   },

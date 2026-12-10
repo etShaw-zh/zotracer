@@ -1,6 +1,9 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
-const model = require("../addon/content/dashboard-model.js");
+const { test, before } = require("node:test");
+let model;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+});
 const rows = [
   {
     id: 1,
@@ -217,4 +220,41 @@ test("excerpt drops truncated tags and decodes entities", () => {
   assert.equal(model.excerpt("<p>a &lt; b &amp; c &#65;</p>"), "a < b & c A");
   assert.equal(model.excerpt("p < 0.05 and x > y"), "p < 0.05 and x > y");
   assert.equal(model.excerpt("<script>bad()</script><p>ok</p>"), "ok");
+});
+
+test("the loaded window covers the heatmap, period and ranking ranges", () => {
+  const now = new Date(2026, 5, 15, 12, 0, 0);
+  const heat = new Date(now);
+  heat.setHours(0, 0, 0, 0);
+  heat.setDate(heat.getDate() - 190);
+
+  assert.equal(model.activityWindow(now), +heat, "defaults to the heatmap");
+  assert.equal(model.activityWindow(now, { allTime: true }), 0);
+
+  const recentPeriod = +new Date(2026, 5, 1);
+  assert.equal(
+    model.activityWindow(now, { periodStart: recentPeriod }),
+    +heat,
+    "a recent period stays inside the heatmap window",
+  );
+
+  const older = +new Date(2025, 0, 1);
+  assert.equal(
+    model.activityWindow(now, { periodStart: older }),
+    older,
+    "an older period widens the window",
+  );
+  assert.equal(
+    model.activityWindow(now, {
+      periodStart: recentPeriod,
+      rankingStart: older,
+    }),
+    older,
+    "the ranking range widens it too",
+  );
+  assert.equal(
+    model.activityWindow(now, { periodStart: Number.NaN }),
+    +heat,
+    "an unknown period falls back to the heatmap window",
+  );
 });

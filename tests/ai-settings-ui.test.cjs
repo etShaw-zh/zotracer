@@ -1,7 +1,9 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+let api;
+before(async () => {
+  api = (await import("../src/dashboard/ai-config.mjs")).default;
+});
 const assert = require("node:assert/strict");
-require("../addon/content/dashboard-l10n.js");
-const api = require("../addon/content/dashboard-ai-config.js");
 class El {
   constructor(tag, text = "") {
     this.tag = tag;
@@ -35,13 +37,7 @@ const flush = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
 };
 test("key entry enables models, saves via vault, preserves switching and tracks explicit model listing", async () => {
-  const before = {
-    insights: globalThis.ZoTracerInsights,
-    client: globalThis.ZoTracerAIClient,
-  };
-  globalThis.ZoTracerInsights = require("../addon/content/dashboard-insights.js");
-  globalThis.ZoTracerAIClient = require("../addon/content/dashboard-ai-client.js");
-  try {
+  {
     const host = new El("section"),
       prefs = new Map(),
       vault = new Map(),
@@ -102,10 +98,5 @@ test("key entry enables models, saves via vault, preserves switching and tracks 
     await find("ai-provider").listeners.change();
     assert.equal(find("ai-api-key").value, "secret");
     assert.equal(find("ai-model-select").value, "account-model");
-  } finally {
-    if (before.insights === undefined) delete globalThis.ZoTracerInsights;
-    else globalThis.ZoTracerInsights = before.insights;
-    if (before.client === undefined) delete globalThis.ZoTracerAIClient;
-    else globalThis.ZoTracerAIClient = before.client;
   }
 });

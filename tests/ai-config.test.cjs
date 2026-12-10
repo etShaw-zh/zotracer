@@ -1,7 +1,11 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const api = require("../addon/content/dashboard-ai-config.js");
-const insights = require("../addon/content/dashboard-insights.js");
+let insights;
+let api;
+before(async () => {
+  insights = (await import("../src/dashboard/insights.mjs")).default;
+  api = (await import("../src/dashboard/ai-config.mjs")).default;
+});
 function setup() {
   let saved = "";
   const vault = new Map();

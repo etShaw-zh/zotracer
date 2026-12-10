@@ -1,0 +1,205 @@
+/* Calendar period navigation. */
+.period-navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: -3px 0 23px;
+  color: var(--ink);
+}
+.period-arrow {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 23px;
+  line-height: 1;
+}
+.period-arrow:hover:not(:disabled) {
+  background: var(--soft);
+}
+#selected-period {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  min-width: 195px;
+  text-align: center;
+}
+#period-partial {
+  font-size: 11px;
+}
+#period-current {
+  margin-left: 4px;
+}
+/* Four metallic material tiers + locked pewter state. */
+[data-tier="0"] {
+  --badge-rim-start: #a8ada9;
+  --badge-rim-mid: #dde1de;
+  --badge-rim-end: #7c817d;
+  --badge-rim: #a8ada9;
+  --badge-edge: #7c817d;
+  --badge-face-start: #cdd2ce;
+  --badge-face-end: #a3a8a4;
+  --badge-face: #cdd2ce;
+  --badge-shade: #a3a8a4;
+  --badge-ink: #5a605c;
+  --tier-label: #8b908c;
+}
+[data-tier="1"] {
+  --badge-rim-start: #a06a44;
+  --badge-rim-mid: #e8c3a0;
+  --badge-rim-end: #5c3a22;
+  --badge-rim: #d29a6c;
+  --badge-edge: #5c3a22;
+  --badge-face-start: #d29a6c;
+  --badge-face-end: #96602f;
+  --badge-face: #d29a6c;
+  --badge-shade: #96602f;
+  --badge-ink: #3f2817;
+  --tier-label: #a06a44;
+}
+[data-tier="2"] {
+  --badge-rim-start: #aab3bb;
+  --badge-rim-mid: #f2f5f7;
+  --badge-rim-end: #67707b;
+  --badge-rim: #d5dce1;
+  --badge-edge: #67707b;
+  --badge-face-start: #dde2e7;
+  --badge-face-end: #9ba5ae;
+  --badge-face: #dde2e7;
+  --badge-shade: #9ba5ae;
+  --badge-ink: #39424b;
+  --tier-label: #8b959f;
+}
+[data-tier="3"] {
+  --badge-rim-start: #c9971c;
+  --badge-rim-mid: #ffe9a8;
+  --badge-rim-end: #8a6508;
+  --badge-rim: #f2ca52;
+  --badge-edge: #8a6508;
+  --badge-face-start: #f2ca52;
+  --badge-face-end: #cf9c26;
+  --badge-face: #f2ca52;
+  --badge-shade: #cf9c26;
+  --badge-ink: #5c430e;
+  --tier-label: #b8860b;
+}
+[data-tier="4"] {
+  --badge-rim-start: #62b1e0;
+  --badge-rim-mid: #eafcff;
+  --badge-rim-end: #7c6fd9;
+  --badge-rim: #9ddded;
+  --badge-edge: #7c6fd9;
+  --badge-face-start: #c8ecf6;
+  --badge-face-end: #84b4ea;
+  --badge-face: #c8ecf6;
+  --badge-shade: #84b4ea;
+  --badge-ink: #27496d;
+  --tier-label: #5a9bd8;
+}
+.milestone .medallion,
+.coin-front .medallion {
+  background: linear-gradient(135deg, var(--badge-rim), var(--badge-edge));
+  box-shadow: 0 2px 4px #0002;
+}
+.milestone .medallion-core,
+.milestone.locked .medallion-core,
+.coin-front .medallion-core {
+  background: radial-gradient(
+    circle at 30% 25%,
+    var(--badge-face),
+    var(--badge-shade)
+  );
+  border-color: var(--badge-edge);
+  color: var(--badge-ink);
+  box-shadow:
+    inset 0 0 0 4px #ffffff50,
+    inset 0 0 0 7px #ffffff30;
+}
+.milestone.locked .medallion {
+  background: linear-gradient(135deg, var(--badge-rim), var(--badge-edge));
+}
+.badge-coin.locked {
+  filter: none;
+  opacity: 1;
+}
+.badge-coin .coin-back {
+  background: linear-gradient(135deg, var(--badge-face), var(--badge-shade));
+  color: var(--badge-ink);
+  border-color: var(--badge-edge);
+}
+.milestone .milestone-state {
+  color: var(--tier-label);
+  font-size: 10px;
+  letter-spacing: 1.1px;
+  margin: 12px 0 8px;
+}
+.milestone .milestone-metric {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.milestone .milestone-next,
+.milestone-next {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.milestone .progress-track {
+  max-width: 130px;
+  margin: 15px auto 0;
+  height: 4px;
+}
+.milestone .progress-track > span {
+  background: var(--tier-label);
+}
+.milestone-total small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.milestone-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 28px;
+}
+.milestone-tier-counts {
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0 0 30px;
+}
+.milestone-levels {
+  list-style: none;
+  padding: 0;
+  margin: 25px 0;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.milestone-levels li {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+.milestone-levels li.reached strong {
+  color: var(--tier-label);
+}
+.milestone-levels small {
+  font-size: 10px;
+}
+@media (max-width: 1100px) {
+  .milestone-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .period-navigation {
+    gap: 8px;
+  }
+  #selected-period {
+    font-size: 12px;
+    min-width: 185px;
+  }
+}

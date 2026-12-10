@@ -1,0 +1,1404 @@
+import defaultModel from "./model.mjs";
+
+// Pure dashboard logic, bundled as an ES module.
+const PERIOD_KINDS = ["week", "month", "year"];
+
+function resolveModel(explicit) {
+  return explicit || defaultModel;
+}
+
+function normalizeKind(kind) {
+  return PERIOD_KINDS.includes(kind) ? kind : "month";
+}
+
+function utcDayNumber(date) {
+  return Math.floor(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000,
+  );
+}
+
+function inclusiveDays(start, end) {
+  if (+end < +start) return 0;
+  return utcDayNumber(end) - utcDayNumber(start) + 1;
+}
+
+function addDaysEnd(start, offsetDays) {
+  const end = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate() + offsetDays,
+    23,
+    59,
+    59,
+    999,
+  );
+  return end;
+}
+
+function reportRange(kind, anchor, now = new Date(), modelInput) {
+  const model = resolveModel(modelInput);
+  const resolvedKind = normalizeKind(kind);
+  const refAnchor = anchor ? model.dateOf(anchor) : new Date(now);
+  const validAnchor = Number.isFinite(+refAnchor) ? refAnchor : new Date(now);
+  const { start, end } = model.periodRange(
+    resolvedKind,
+    now,
+    "",
+    "",
+    validAnchor,
+  );
+  const todayEnd = new Date(now);
+  todayEnd.setHours(23, 59, 59, 999);
+  const isCurrent = +start <= +todayEnd && +end >= +todayEnd;
+  const effectiveEnd = isCurrent
+    ? new Date(Math.min(+end, +todayEnd))
+    : new Date(end);
+  const totalDays = inclusiveDays(start, end);
+  const elapsedDays = inclusiveDays(start, effectiveEnd);
+  return {
+    kind: resolvedKind,
+    start,
+    end,
+    effectiveEnd,
+    isCurrent,
+    totalDays,
+    elapsedDays,
+  };
+}
+
+function previousComparisonRange(kind, range) {
+  const resolvedKind = normalizeKind(kind);
+  const start = range.start;
+  let prevStart;
+  let prevFullEnd;
+  if (resolvedKind === "week") {
+    prevStart = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate() - 7,
+      0,
+      0,
+      0,
+      0,
+    );
+    prevFullEnd = addDaysEnd(prevStart, 6);
+  } else if (resolvedKind === "year") {
+    const prevYear = start.getFullYear() - 1;
+    prevStart = new Date(prevYear, 0, 1, 0, 0, 0, 0);
+    prevFullEnd = new Date(prevYear, 11, 31, 23, 59, 59, 999);
+  } else {
+    prevStart = new Date(
+      start.getFullYear(),
+      start.getMonth() - 1,
+      1,
+      0,
+      0,
+      0,
+      0,
+    );
+    prevFullEnd = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      0,
+      23,
+      59,
+      59,
+      999,
+    );
+  }
+  const equalElapsed = Boolean(range.isCurrent);
+  const end = equalElapsed
+    ? new Date(
+        Math.min(
+          +prevFullEnd,
+          +addDaysEnd(prevStart, Math.max(0, range.elapsedDays - 1)),
+        ),
+      )
+    : new Date(prevFullEnd);
+  return {
+    start: prevStart,
+    end,
+    fullStart: prevStart,
+    fullEnd: prevFullEnd,
+    equalElapsed,
+  };
+}
+
+function isEngagedActivity(row, scope) {
+  if (!row) return false;
+  if (scope === "personal" && row.attribution === "shared-unattributed")
+    return false;
+  if (row.activityType === "import_reading")
+    return scope !== "personal" || row.attribution === "personal";
+  return (
+    /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
+    /^(add|modify|highlight|image|underline|note|text|ink)_annotation$/.test(
+      row.activityType,
+    ) ||
+    /^(add|modify)_note$/.test(row.activityType)
+  );
+}
+
+function computeMetrics(model, rows, kind, scope) {
+  const summary = model.summarize(rows);
+  const engagedDaysByArticle = new Map();
+  const addedArticles = new Set();
+  let charteroSeconds = 0;
+
+  for (const row of rows) {
+    const key = model.articleKey(row);
+    if (key && row.activityType === "add_item") {
+      addedArticles.add(key);
+    }
+    if (
+      row.activityType === "import_reading" &&
+      (scope !== "personal" || row.attribution === "personal")
+    ) {
+      const sec = Number(row.readingSeconds) || 0;
+      if (sec > 0) charteroSeconds += sec;
+    }
+    if (!isEngagedActivity(row, scope) || !key) continue;
+    if (!engagedDaysByArticle.has(key)) {
+      engagedDaysByArticle.set(key, new Set());
+    }
+    const day = model.dayKey(row.timestamp);
+    if (day) engagedDaysByArticle.get(key).add(day);
+  }
+
+  const revisitThreshold = kind === "year" ? 3 : 2;
+  let revisitedArticles = 0;
+  for (const daySet of engagedDaysByArticle.values()) {
+    if (daySet.size >= revisitThreshold) revisitedArticles++;
+  }
+
+  return {
+    total: summary.total,
+    activeDays: summary.activeDays,
+    reading: summary.reading,
+    annotations: summary.annotations,
+    notes: summary.notes,
+    library: summary.categories.find((c) => c.id === "library")?.count || 0,
+    articles: summary.articles,
+    positiveArticles: engagedDaysByArticle.size,
+    addedArticles: addedArticles.size,
+    revisitedArticles,
+    charteroSeconds,
+    categories: summary.categories,
+    engagedArticleKeys: engagedDaysByArticle,
+  };
+}
+
+function makeDelta(current, previous) {
+  const delta = current - previous;
+  const pct = previous > 0 ? Math.round((delta / previous) * 100) : null;
+  return { current, previous, delta, pct };
+}
+
+function buildYearHeatmap(model, rows, year, now = new Date()) {
+  const byDay = new Map(model.daily(rows).map((d) => [d.date, d.total]));
+  const yearStart = new Date(year, 0, 1, 0, 0, 0, 0);
+  const yearEnd = new Date(year, 11, 31, 0, 0, 0, 0);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+
+  const gridStart = new Date(yearStart);
+  gridStart.setDate(gridStart.getDate() - gridStart.getDay());
+
+  let maxCount = 0;
+  for (const [key, count] of byDay.entries()) {
+    if (key.startsWith(`${year}-`) && count > maxCount) maxCount = count;
+  }
+  const scaleMax = Math.max(1, maxCount);
+
+  const cells = [];
+  const months = [];
+  let lastMonth = -1;
+  let col = 0;
+  const cursor = new Date(gridStart);
+
+  while (cursor <= yearEnd || cursor.getDay() !== 0) {
+    const inYear = cursor.getFullYear() === year;
+    if (cursor.getDay() === 0 && inYear) {
+      const m = cursor.getMonth();
+      if (m !== lastMonth) {
+        months.push({ col, month: m, date: new Date(cursor) });
+        lastMonth = m;
+      }
+    }
+    const key = model.dayKey(cursor);
+    const future = cursor > today;
+    const count = inYear && !future ? byDay.get(key) || 0 : 0;
+    const level = !inYear
+      ? -2
+      : future
+        ? -1
+        : count === 0
+          ? 0
+          : Math.min(4, Math.ceil((count / scaleMax) * 4));
+    cells.push({
+      col,
+      row: cursor.getDay(),
+      date: key,
+      count,
+      level,
+      future,
+      inYear,
+    });
+    cursor.setDate(cursor.getDate() + 1);
+    if (cursor.getDay() === 0) col++;
+    if (col > 55) break;
+  }
+
+  return {
+    year,
+    columns: col,
+    months,
+    cells,
+    maxCount,
+  };
+}
+
+function computeLongestWeekStreak(model, rows, year) {
+  const activeWeeks = new Set();
+  for (const row of rows) {
+    const d = model.dateOf(row.timestamp);
+    if (!Number.isFinite(+d) || d.getFullYear() !== year) continue;
+    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    activeWeeks.add(model.dayKey(mon));
+  }
+  if (!activeWeeks.size) return 0;
+  const sorted = [...activeWeeks].sort();
+  let best = 1;
+  let run = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = model.dateOf(sorted[i - 1]);
+    const curr = model.dateOf(sorted[i]);
+    const diffDays = utcDayNumber(curr) - utcDayNumber(prev);
+    if (diffDays === 7) {
+      run++;
+      if (run > best) best = run;
+    } else {
+      run = 1;
+    }
+  }
+  return best;
+}
+
+function buildRhythm(model, kind, currentRows, range, now) {
+  if (kind === "week") {
+    const buckets = model.trendBuckets(
+      currentRows,
+      { start: range.start, end: range.end },
+      "day",
+      { fullPeriod: true, now },
+    );
+    const peakBucket =
+      buckets
+        .filter((b) => !b.future && b.total > 0)
+        .sort((a, b) => b.total - a.total || a.date.localeCompare(b.date))[0] ||
+      null;
+    return { unit: "day", buckets, peakBucket };
+  }
+  if (kind === "month") {
+    const buckets = model.trendBuckets(
+      currentRows,
+      { start: range.start, end: range.end },
+      "day",
+      { fullPeriod: true, now },
+    );
+    const weekdayBuckets = Array.from({ length: 7 }, (_, idx) => ({
+      weekday: idx, // 0=Mon..6=Sun
+      total: 0,
+      reading: 0,
+      annotations: 0,
+      notes: 0,
+      library: 0,
+    }));
+    for (const b of buckets) {
+      if (b.future || !b.total) continue;
+      const d = model.dateOf(b.date);
+      const idx = (d.getDay() + 6) % 7;
+      const target = weekdayBuckets[idx];
+      target.total += b.total;
+      target.reading += b.reading;
+      target.annotations += b.annotations;
+      target.notes += b.notes;
+      target.library += b.library;
+    }
+    const peakDay =
+      buckets
+        .filter((b) => !b.future && b.total > 0)
+        .sort((a, b) => b.total - a.total || a.date.localeCompare(b.date))[0] ||
+      null;
+    const peakWeekday =
+      [...weekdayBuckets]
+        .filter((w) => w.total > 0)
+        .sort((a, b) => b.total - a.total || a.weekday - b.weekday)[0] || null;
+    return {
+      unit: "day",
+      buckets,
+      weekdayBuckets,
+      peakDay,
+      peakWeekday,
+    };
+  }
+  const year = range.start.getFullYear();
+  const buckets = model.trendBuckets(
+    currentRows,
+    { start: range.start, end: range.end },
+    "month",
+    { fullPeriod: true, now },
+  );
+  const heatmap = buildYearHeatmap(model, currentRows, year, now);
+  const peakMonth =
+    buckets
+      .filter((b) => !b.future && b.total > 0)
+      .sort((a, b) => b.total - a.total || a.date.localeCompare(b.date))[0] ||
+    null;
+  const longestWeekStreak = computeLongestWeekStreak(model, currentRows, year);
+  return {
+    unit: "month",
+    buckets,
+    heatmap,
+    peakMonth,
+    longestWeekStreak,
+  };
+}
+
+function buildZoteroUri(articleKey, libraryId, libraryMap) {
+  if (!articleKey) return null;
+  const lib = libraryMap.get(libraryId);
+  if (lib?.type === "user" || (!lib && libraryId === 1)) {
+    return `zotero://select/library/items/${articleKey}`;
+  }
+  if (lib?.type === "group" && lib.groupID != null) {
+    return `zotero://select/groups/${lib.groupID}/items/${articleKey}`;
+  }
+  return null;
+}
+
+function extractArticleExcerpts(model, rows, limit = 3) {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      +model.dateOf(b.timestamp) - +model.dateOf(a.timestamp) ||
+      (b.id || 0) - (a.id || 0),
+  );
+  const seen = new Set();
+  const excerpts = [];
+  for (const row of sorted) {
+    const cat = model.category(row);
+    if (cat !== "annotations" && cat !== "notes") continue;
+    const comment = model.excerpt(row.annotationComment || "", 220);
+    const quote = model.excerpt(row.annotationText || "", 220);
+    const note = model.excerpt(row.noteText || "", 220);
+    const primaryText = cat === "annotations" ? comment || quote : note;
+    if (!primaryText) continue;
+    const dedupeKey = `${cat}:${comment}|${quote}|${note}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    excerpts.push({
+      kind: cat === "annotations" ? "annotation" : "note",
+      text: cat === "annotations" ? quote : note,
+      comment: cat === "annotations" ? comment : "",
+      date: model.dayKey(row.timestamp),
+      timestamp: row.timestamp,
+      annotationId: row.annotationId ?? null,
+      annotationKey: row.annotationKey ?? null,
+      attachmentId: row.attachmentId ?? null,
+      attachmentKey: row.attachmentKey ?? null,
+      noteId: row.noteId ?? null,
+      noteKey: row.noteKey ?? null,
+      color: row.annotationColor || null,
+    });
+    if (excerpts.length >= limit) break;
+  }
+  return excerpts;
+}
+
+function buildFocusedArticles(
+  model,
+  currentRows,
+  relations,
+  libraries,
+  kind,
+  scope,
+) {
+  const relationMap = new Map(relations.map((r) => [model.articleKey(r), r]));
+  const libraryMap = new Map(libraries.map((l) => [l.id, l]));
+  const groups = new Map();
+
+  for (const row of currentRows) {
+    if (!isEngagedActivity(row, scope)) continue;
+    const key = model.articleKey(row);
+    if (!key) continue;
+    let group = groups.get(key);
+    if (!group) {
+      const rel = relationMap.get(key);
+      group = {
+        id: key,
+        articleId: row.articleId ?? rel?.articleId ?? null,
+        articleKey: row.articleKey ?? rel?.articleKey ?? null,
+        libraryId: row.libraryId ?? rel?.libraryId ?? null,
+        title:
+          row.articleTitle || rel?.title || row.title || "Untitled article",
+        untitled: !(row.articleTitle || rel?.title),
+        authors: (rel?.authors || [])
+          .filter((a) => !a.role || a.role === "author")
+          .map((a) => a.name)
+          .filter(Boolean),
+        journal: rel?.journal?.name || "",
+        total: 0,
+        reading: 0,
+        annotations: 0,
+        notes: 0,
+        days: new Set(),
+        rows: [],
+        lastSeen: row.timestamp,
+      };
+      groups.set(key, group);
+    }
+    group.total++;
+    const cat = model.category(row);
+    if (cat === "reading") group.reading++;
+    if (cat === "annotations") group.annotations++;
+    if (cat === "notes") group.notes++;
+    const day = model.dayKey(row.timestamp);
+    if (day) group.days.add(day);
+    group.rows.push(row);
+    if (+model.dateOf(row.timestamp) > +model.dateOf(group.lastSeen)) {
+      group.lastSeen = row.timestamp;
+    }
+  }
+
+  const mapped = [...groups.values()].map((group) => {
+    const activeDays = group.days.size;
+    const score =
+      group.annotations * 3 + group.notes * 3 + activeDays * 2 + group.total;
+    return {
+      id: group.id,
+      articleId: group.articleId,
+      articleKey: group.articleKey,
+      libraryId: group.libraryId,
+      title: group.title,
+      untitled: group.untitled,
+      authors: group.authors,
+      journal: group.journal,
+      zoteroUri: buildZoteroUri(group.articleKey, group.libraryId, libraryMap),
+      total: group.total,
+      reading: group.reading,
+      annotations: group.annotations,
+      notes: group.notes,
+      activeDays,
+      score,
+      lastSeen: group.lastSeen,
+      excerpts: extractArticleExcerpts(model, group.rows, 3),
+    };
+  });
+
+  const sorted = [...mapped].sort(
+    (a, b) =>
+      b.score - a.score || b.total - a.total || a.title.localeCompare(b.title),
+  );
+  const limit = kind === "week" ? 6 : 5;
+  const top = sorted.slice(0, limit);
+
+  let mostRevisitedArticle = null;
+  if (kind === "year") {
+    mostRevisitedArticle =
+      [...mapped]
+        .filter((item) => item.activeDays >= 2)
+        .sort(
+          (a, b) =>
+            b.activeDays - a.activeDays ||
+            b.score - a.score ||
+            a.title.localeCompare(b.title),
+        )[0] || null;
+  }
+
+  return { focusedArticles: top, mostRevisitedArticle };
+}
+
+function buildFocusBreakdown(
+  model,
+  currentRows,
+  prevRows,
+  relations,
+  collections,
+) {
+  const currentCollections = collections.length
+    ? model
+        .collectionBreakdown(currentRows, relations, collections)
+        .filter((entry) => entry.collectionId && entry.total > 0)
+    : [];
+  const prevCollectionMap = new Map(
+    (collections.length
+      ? model
+          .collectionBreakdown(prevRows, relations, collections)
+          .filter((entry) => entry.collectionId)
+      : []
+    ).map((entry) => [entry.id, entry.total]),
+  );
+  const topCollections = currentCollections.slice(0, 5).map((entry) => {
+    const previousTotal = prevCollectionMap.get(entry.id) || 0;
+    return {
+      id: entry.id,
+      collectionId: entry.collectionId,
+      name: entry.name,
+      path: entry.path,
+      total: entry.total,
+      articles: entry.articles,
+      previousTotal,
+      delta: entry.total - previousTotal,
+    };
+  });
+
+  const tagCounts = model.tagActivityCounts(currentRows);
+  const topTags = [...tagCounts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 6);
+
+  const authors = model
+    .rankEntities(currentRows, relations, "authors")
+    .slice(0, 5);
+  const journals = model
+    .rankEntities(currentRows, relations, "journals")
+    .slice(0, 5);
+
+  return {
+    collections: topCollections,
+    tags: topTags,
+    authors,
+    journals,
+  };
+}
+
+function filterPeriodMilestones(model, allRows, publications, range) {
+  const computed = model.milestones(allRows, { publications });
+  const reached = [];
+  for (const badge of computed) {
+    for (let i = 0; i < (badge.levels || []).length; i++) {
+      const level = badge.levels[i];
+      if (!level?.reachedAt) continue;
+      const reachedDate = model.dateOf(level.reachedAt);
+      if (
+        Number.isFinite(+reachedDate) &&
+        +reachedDate >= +range.start &&
+        +reachedDate <= +range.effectiveEnd
+      ) {
+        reached.push({
+          id: badge.id,
+          title: badge.title,
+          art: badge.art,
+          tier: i + 1,
+          tierName: level.name,
+          threshold: level.threshold,
+          reachedAt: level.reachedAt,
+          reachedDate: model.dayKey(reachedDate),
+        });
+      }
+    }
+  }
+  return reached.sort(
+    (a, b) =>
+      +model.dateOf(b.reachedAt) - +model.dateOf(a.reachedAt) ||
+      b.tier - a.tier ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+function filterAnnualPublications(model, publications, year) {
+  if (!Array.isArray(publications)) return [];
+  const seen = new Set();
+  const list = [];
+  for (const pub of publications) {
+    if (!pub || typeof pub !== "object") continue;
+    const key =
+      pub.id != null ? `id:${pub.id}` : pub.key ? `key:${pub.key}` : "";
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    const rawDate = pub.timestamp || pub.date || pub.dateAdded || "";
+    const parsed = rawDate ? model.dateOf(rawDate) : null;
+    if (!parsed || !Number.isFinite(+parsed) || parsed.getFullYear() !== year)
+      continue;
+    list.push({
+      id: pub.id ?? null,
+      key: pub.key ?? null,
+      title: pub.title || "Untitled",
+      itemType: pub.itemType || "",
+      date: model.dayKey(parsed),
+      timestamp: String(rawDate),
+    });
+  }
+  return list.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function buildPeriodicReport(options = {}) {
+  const model = resolveModel(options.model);
+  const kind = normalizeKind(options.kind);
+  const scope = options.scope || "personal";
+  const groupId = options.groupId ?? null;
+  const now = options.now ? model.dateOf(options.now) : new Date();
+  const allRows = Array.isArray(options.allRows) ? options.allRows : [];
+  const relations = Array.isArray(options.relations) ? options.relations : [];
+  const collections = Array.isArray(options.collections)
+    ? options.collections
+    : [];
+  const libraries = Array.isArray(options.libraries) ? options.libraries : [];
+  const publications = Array.isArray(options.publications)
+    ? options.publications
+    : [];
+
+  const pool = Array.isArray(options.scopedRows)
+    ? options.scopedRows
+    : libraries.length
+      ? model.scopeActivities(allRows, libraries, scope, groupId)
+      : scope === "personal"
+        ? allRows.filter(
+            (r) =>
+              r.attribution !== "shared-unattributed" &&
+              (r.libraryId == null || r.libraryId === 1),
+          )
+        : allRows;
+
+  const range = reportRange(kind, options.anchor || now, now, model);
+  const previousRange = previousComparisonRange(kind, range);
+
+  const currentRows = model.filterActivities(pool, {
+    start: range.start,
+    end: range.effectiveEnd,
+  });
+  const prevRows = model.filterActivities(pool, {
+    start: previousRange.start,
+    end: previousRange.end,
+  });
+  const prevFullRows = previousRange.equalElapsed
+    ? model.filterActivities(pool, {
+        start: previousRange.fullStart,
+        end: previousRange.fullEnd,
+      })
+    : prevRows;
+
+  const allDays = model.daily(pool);
+  const firstDate = allDays.length ? allDays.at(-1).date : "";
+  const lastDate = allDays.length ? allDays[0].date : "";
+  const rangeStartKey = model.dayKey(range.start);
+  const coverage = {
+    firstDate,
+    lastDate,
+    rangeStartKey,
+    rangeEndKey: model.dayKey(range.effectiveEnd),
+    partialCoverage: Boolean(firstDate && firstDate > rangeStartKey),
+    hasEarlierData: Boolean(firstDate && firstDate < rangeStartKey),
+  };
+
+  const currentMetrics = computeMetrics(model, currentRows, kind, scope);
+  const previousMetrics = computeMetrics(model, prevRows, kind, scope);
+  const prevFullMetrics =
+    prevFullRows === prevRows
+      ? previousMetrics
+      : computeMetrics(model, prevFullRows, kind, scope);
+
+  const deltas = {
+    activeDays: makeDelta(
+      currentMetrics.activeDays,
+      previousMetrics.activeDays,
+    ),
+    positiveArticles: makeDelta(
+      currentMetrics.positiveArticles,
+      previousMetrics.positiveArticles,
+    ),
+    annotations: makeDelta(
+      currentMetrics.annotations,
+      previousMetrics.annotations,
+    ),
+    notes: makeDelta(currentMetrics.notes, previousMetrics.notes),
+    total: makeDelta(currentMetrics.total, previousMetrics.total),
+    addedArticles: makeDelta(
+      currentMetrics.addedArticles,
+      previousMetrics.addedArticles,
+    ),
+  };
+
+  let continuedArticles = 0;
+  let newArticles = 0;
+  for (const key of currentMetrics.engagedArticleKeys.keys()) {
+    if (prevFullMetrics.engagedArticleKeys.has(key)) continuedArticles++;
+    else newArticles++;
+  }
+
+  const rhythm = buildRhythm(model, kind, currentRows, range, now);
+  const { focusedArticles, mostRevisitedArticle } = buildFocusedArticles(
+    model,
+    currentRows,
+    relations,
+    libraries,
+    kind,
+    scope,
+  );
+  const focus = buildFocusBreakdown(
+    model,
+    currentRows,
+    prevRows,
+    relations,
+    collections,
+  );
+  const periodMilestones =
+    scope === "collaborative"
+      ? []
+      : filterPeriodMilestones(model, allRows, publications, range);
+  const periodPublications =
+    kind === "year" && scope !== "collaborative"
+      ? filterAnnualPublications(model, publications, range.start.getFullYear())
+      : [];
+
+  const { engagedArticleKeys: _curKeys, ...metricsOut } = currentMetrics;
+  const { engagedArticleKeys: _prevKeys, ...prevMetricsOut } = previousMetrics;
+  void _curKeys;
+  void _prevKeys;
+
+  return {
+    kind,
+    scope,
+    groupId,
+    range,
+    previousRange,
+    coverage,
+    metrics: metricsOut,
+    previousMetrics: prevMetricsOut,
+    deltas,
+    carryover: {
+      continuedArticles,
+      newArticles,
+    },
+    rhythm,
+    focusedArticles,
+    mostRevisitedArticle,
+    focus,
+    periodMilestones,
+    periodPublications,
+  };
+}
+
+function formatDurationMinutes(seconds, tr) {
+  const mins = Math.round(Number(seconds || 0) / 60);
+  if (mins < 60) {
+    return tr("report-duration-minutes", { count: mins });
+  }
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem
+    ? tr("report-duration-hours-minutes", { hours, minutes: rem })
+    : tr("report-duration-hours", { hours });
+}
+
+function formatDeltaText(deltaObj) {
+  if (!deltaObj) return "—";
+  const sign = deltaObj.delta > 0 ? "+" : "";
+  if (deltaObj.pct !== null) {
+    return `${sign}${deltaObj.delta} (${sign}${deltaObj.pct}%)`;
+  }
+  return `${sign}${deltaObj.delta}`;
+}
+
+function escapeMarkdownLinkText(value) {
+  return String(value || "").replace(/[[\]]/g, "\\$&");
+}
+
+function formatReportMarkdown(report, options = {}) {
+  if (!report) return "";
+  const locale = options.locale || "en-US";
+  const tr = options.tr || ((id) => id);
+  const includeExcerpts = options.includeExcerpts !== false;
+  const includeZoteroLinks = options.includeZoteroLinks !== false;
+  const fmt = (n) => new Intl.NumberFormat(locale).format(n);
+
+  const titleKey = `report-md-title-${report.kind}`;
+  const periodLabel =
+    options.periodLabel ||
+    `${report.coverage.rangeStartKey} – ${report.coverage.rangeEndKey}`;
+  const lines = [`# ${tr(titleKey)} — ${periodLabel}`, ""];
+
+  const rangeText = `${report.coverage.rangeStartKey} – ${report.coverage.rangeEndKey}`;
+  lines.push(`- **${tr("report-md-range")}**: ${rangeText}`);
+  if (options.scopeLabel) {
+    lines.push(`- **${tr("report-md-scope")}**: ${options.scopeLabel}`);
+  }
+  if (report.coverage.partialCoverage) {
+    lines.push(
+      `- **${tr("report-md-coverage")}**: ${tr("report-coverage-notice", { date: report.coverage.firstDate })}`,
+    );
+  }
+  lines.push("");
+
+  const prevHeader = report.previousRange.equalElapsed
+    ? tr("report-compare-to-date")
+    : tr("report-compare-previous");
+
+  lines.push(`## ${tr("report-section-summary")}`, "");
+  lines.push(
+    `| ${tr("report-md-metric")} | ${tr("report-md-value")} | ${prevHeader} |`,
+  );
+  lines.push("| --- | ---: | ---: |");
+  const summaryRows = [
+    [
+      tr("report-kpi-active-days"),
+      fmt(report.metrics.activeDays),
+      formatDeltaText(report.deltas.activeDays),
+    ],
+    [
+      tr("report-kpi-articles"),
+      fmt(report.metrics.positiveArticles),
+      formatDeltaText(report.deltas.positiveArticles),
+    ],
+    [
+      tr("report-kpi-annotations"),
+      fmt(report.metrics.annotations),
+      formatDeltaText(report.deltas.annotations),
+    ],
+    [
+      tr("report-kpi-notes"),
+      fmt(report.metrics.notes),
+      formatDeltaText(report.deltas.notes),
+    ],
+    [
+      tr("report-kpi-added"),
+      fmt(report.metrics.addedArticles),
+      formatDeltaText(report.deltas.addedArticles),
+    ],
+  ];
+  if (report.metrics.charteroSeconds > 0) {
+    summaryRows.push([
+      tr("report-kpi-chartero"),
+      formatDurationMinutes(report.metrics.charteroSeconds, tr),
+      "—",
+    ]);
+  }
+  for (const [label, value, delta] of summaryRows) {
+    lines.push(`| ${label} | ${value} | ${delta} |`);
+  }
+  lines.push("");
+
+  if (report.focusedArticles.length) {
+    lines.push(`## ${tr("report-section-articles")}`, "");
+    for (const article of report.focusedArticles) {
+      const titlePart =
+        includeZoteroLinks && article.zoteroUri
+          ? `[${escapeMarkdownLinkText(article.title)}](${article.zoteroUri})`
+          : article.title;
+      lines.push(
+        `- **${titlePart}** — ${tr("report-article-meta", {
+          annotations: fmt(article.annotations),
+          notes: fmt(article.notes),
+          days: fmt(article.activeDays),
+        })}`,
+      );
+      if (includeExcerpts && article.excerpts.length) {
+        for (const ex of article.excerpts) {
+          const text =
+            ex.comment && ex.text
+              ? `${ex.comment} — "${ex.text}"`
+              : ex.comment || ex.text;
+          if (text) lines.push(`  > ${text.replace(/\r?\n/g, " ")}`);
+        }
+      }
+    }
+    lines.push("");
+  }
+
+  if (report.focus.collections.length || report.focus.tags.length) {
+    lines.push(`## ${tr("report-section-focus")}`, "");
+    if (report.focus.collections.length) {
+      const colText = report.focus.collections
+        .map((c) => `${c.name} (${fmt(c.total)})`)
+        .join(", ");
+      lines.push(`- **${tr("report-focus-collections")}**: ${colText}`);
+    }
+    if (report.focus.tags.length) {
+      const tagText = report.focus.tags
+        .map((t) => `#${t.name} (${fmt(t.count)})`)
+        .join(", ");
+      lines.push(`- **${tr("report-focus-tags")}**: ${tagText}`);
+    }
+    if (
+      (report.kind === "month" || report.kind === "year") &&
+      report.focus.authors.length
+    ) {
+      const authorText = report.focus.authors
+        .map((a) => `${a.title} (${fmt(a.count)})`)
+        .join(", ");
+      lines.push(`- **${tr("report-focus-authors")}**: ${authorText}`);
+    }
+    if (
+      (report.kind === "month" || report.kind === "year") &&
+      report.focus.journals.length
+    ) {
+      const journalText = report.focus.journals
+        .map((j) => `${j.title} (${fmt(j.count)})`)
+        .join(", ");
+      lines.push(`- **${tr("report-focus-journals")}**: ${journalText}`);
+    }
+    lines.push("");
+  }
+
+  if (report.periodMilestones.length) {
+    lines.push(`## ${tr("report-section-milestones")}`, "");
+    for (const m of report.periodMilestones) {
+      lines.push(`- **${m.title}** · ${m.tierName} (${m.reachedDate})`);
+    }
+    lines.push("");
+  }
+
+  if (report.periodPublications.length) {
+    lines.push(`## ${tr("report-section-publications")}`, "");
+    for (const pub of report.periodPublications) {
+      lines.push(`- **${pub.title}** (${pub.date})`);
+    }
+    lines.push("");
+  }
+
+  return lines.join("\n").trim() + "\n";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeHref(uri) {
+  return typeof uri === "string" && /^zotero:\/\/select\//.test(uri)
+    ? escapeHtml(uri)
+    : "";
+}
+
+function formatReportHTML(report, options = {}) {
+  if (!report) return "";
+  const model = resolveModel(options.model);
+  const locale = options.locale || "en-US";
+  const tr = options.tr || ((id) => id);
+  const includeExcerpts = options.includeExcerpts !== false;
+  const includeZoteroLinks = options.includeZoteroLinks !== false;
+  const theme = options.theme === "dark" ? "dark" : "light";
+  const fmt = (n) => new Intl.NumberFormat(locale).format(n);
+
+  const title = tr(`report-md-title-${report.kind}`);
+  const periodLabel =
+    options.periodLabel ||
+    `${report.coverage.rangeStartKey} – ${report.coverage.rangeEndKey}`;
+  const rangeText = `${report.coverage.rangeStartKey} – ${report.coverage.rangeEndKey}`;
+  const compareLabel = report.previousRange.equalElapsed
+    ? tr("report-compare-to-date")
+    : tr("report-compare-previous");
+
+  const deltaHtml = (d) => {
+    const cls = d.delta > 0 ? "up" : d.delta < 0 ? "down" : "neutral";
+    return `<span class="delta ${cls}">${escapeHtml(formatDeltaText(d))} · ${escapeHtml(compareLabel)}</span>`;
+  };
+
+  const kpiCards = [
+    [
+      tr("report-kpi-active-days"),
+      fmt(report.metrics.activeDays),
+      report.deltas.activeDays,
+    ],
+    [
+      tr("report-kpi-articles"),
+      fmt(report.metrics.positiveArticles),
+      report.deltas.positiveArticles,
+    ],
+    [
+      tr("report-kpi-annotations"),
+      fmt(report.metrics.annotations),
+      report.deltas.annotations,
+    ],
+    [tr("report-kpi-notes"), fmt(report.metrics.notes), report.deltas.notes],
+  ]
+    .map(
+      ([label, val, delta]) =>
+        `<div class="card kpi-card"><span class="kpi-label">${escapeHtml(label)}</span><strong class="kpi-value">${escapeHtml(val)}</strong>${deltaHtml(delta)}</div>`,
+    )
+    .join("");
+
+  const metaPills = [
+    `${tr("report-kpi-added")}: ${fmt(report.metrics.addedArticles)}`,
+    `${tr("report-kpi-revisited")}: ${fmt(report.metrics.revisitedArticles)}`,
+    tr("report-carryover-summary", {
+      continued: fmt(report.carryover.continuedArticles),
+      added: fmt(report.carryover.newArticles),
+    }),
+  ];
+  if (report.metrics.charteroSeconds > 0) {
+    metaPills.push(
+      `${tr("report-kpi-chartero")}: ${formatDurationMinutes(report.metrics.charteroSeconds, tr)}`,
+    );
+  }
+
+  const rhythmMeta = [];
+  if (report.kind === "week" && report.rhythm.peakBucket) {
+    const d = model
+      .dateOf(report.rhythm.peakBucket.date)
+      .toLocaleDateString(locale, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
+    rhythmMeta.push(
+      tr("report-peak-day", {
+        date: d,
+        count: fmt(report.rhythm.peakBucket.total),
+      }),
+    );
+  } else if (report.kind === "month") {
+    if (report.rhythm.peakDay) {
+      rhythmMeta.push(
+        tr("report-peak-day", {
+          date: report.rhythm.peakDay.date,
+          count: fmt(report.rhythm.peakDay.total),
+        }),
+      );
+    }
+    if (report.rhythm.peakWeekday) {
+      const baseMonday = new Date(2026, 10, 30);
+      baseMonday.setDate(
+        baseMonday.getDate() + report.rhythm.peakWeekday.weekday,
+      );
+      rhythmMeta.push(
+        tr("report-peak-weekday", {
+          day: baseMonday.toLocaleDateString(locale, { weekday: "long" }),
+        }),
+      );
+    }
+  } else if (report.kind === "year") {
+    if (report.rhythm.peakMonth) {
+      const m = model
+        .dateOf(report.rhythm.peakMonth.date)
+        .toLocaleDateString(locale, { month: "long" });
+      rhythmMeta.push(
+        tr("report-peak-month", {
+          month: m,
+          count: fmt(report.rhythm.peakMonth.total),
+        }),
+      );
+    }
+    if (report.rhythm.longestWeekStreak > 0) {
+      rhythmMeta.push(
+        tr("report-longest-streak", {
+          weeks: fmt(report.rhythm.longestWeekStreak),
+        }),
+      );
+    }
+  }
+
+  const buckets = report.rhythm.buckets || [];
+  const maxBucket = Math.max(1, ...buckets.map((b) => b.total || 0));
+  const barsHtml = buckets
+    .map((b, idx) => {
+      const heightPct =
+        b.total > 0 ? Math.max(6, (b.total / maxBucket) * 100) : 0;
+      const segs =
+        b.total > 0
+          ? ["reading", "annotations", "notes", "library"]
+              .filter((cat) => b[cat] > 0)
+              .map(
+                (cat) =>
+                  `<span class="bar-seg cat-${cat}" style="height:${(b[cat] / b.total) * 100}%"></span>`,
+              )
+              .join("")
+          : "";
+      let label;
+      if (report.kind === "week") {
+        label = model
+          .dateOf(b.date)
+          .toLocaleDateString(locale, { weekday: "short" });
+      } else if (report.kind === "year") {
+        label = model
+          .dateOf(b.date)
+          .toLocaleDateString(locale, { month: "short" });
+      } else {
+        const dayNum = model.dateOf(b.date).getDate();
+        label =
+          dayNum === 1 || dayNum % 5 === 0 || idx === buckets.length - 1
+            ? String(dayNum)
+            : "";
+      }
+      const tip =
+        b.total > 0
+          ? ` title="${escapeHtml(`${b.date}: ${fmt(b.total)}`)}"`
+          : "";
+      return `<div class="bar-col${b.future ? " is-future" : ""}"><div class="bar-track"${tip}><div class="bar-stack" style="height:${heightPct}%">${segs}</div></div><span class="bar-label">${escapeHtml(label)}</span></div>`;
+    })
+    .join("");
+
+  let weekdayHtml = "";
+  if (report.kind === "month" && report.rhythm.weekdayBuckets) {
+    const wMax = Math.max(
+      1,
+      ...report.rhythm.weekdayBuckets.map((w) => w.total || 0),
+    );
+    const baseMonday = new Date(2026, 10, 30);
+    const cells = report.rhythm.weekdayBuckets
+      .map((w) => {
+        const d = new Date(baseMonday);
+        d.setDate(baseMonday.getDate() + w.weekday);
+        const name = d.toLocaleDateString(locale, { weekday: "short" });
+        const pct = w.total ? Math.max(8, (w.total / wMax) * 100) : 0;
+        return `<div class="weekday-cell"><span class="muted">${escapeHtml(name)}</span><div class="weekday-bar"><span style="width:${pct}%"></span></div><strong>${escapeHtml(fmt(w.total))}</strong></div>`;
+      })
+      .join("");
+    weekdayHtml = `<h3 class="subheading">${escapeHtml(tr("report-weekday-distribution"))}</h3><div class="weekday-strip">${cells}</div>`;
+  }
+
+  let heatmapHtml = "";
+  if (report.kind === "year" && report.rhythm.heatmap) {
+    const hm = report.rhythm.heatmap;
+    const monthHeaders = hm.months
+      .map((m) => {
+        const label = m.date.toLocaleDateString(locale, { month: "short" });
+        return `<span class="hm-month" style="grid-column-start:${m.col + 1}">${escapeHtml(label)}</span>`;
+      })
+      .join("");
+    const hmCells = hm.cells
+      .map((c) => {
+        const lvl = c.level < 0 ? "empty" : String(c.level);
+        const cls = `hm-cell level-${lvl}${!c.inYear ? " is-outside" : c.future ? " is-future" : ""}`;
+        const tip =
+          c.inYear && !c.future
+            ? ` title="${escapeHtml(`${c.date}: ${fmt(c.count)}`)}"`
+            : "";
+        return `<span class="${cls}" style="grid-column-start:${c.col + 1};grid-row-start:${c.row + 1}"${tip}></span>`;
+      })
+      .join("");
+    heatmapHtml = `<div class="heatmap"><div class="hm-months" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${monthHeaders}</div><div class="hm-grid" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${hmCells}</div></div>`;
+  }
+
+  const articlesHtml = report.focusedArticles.length
+    ? report.focusedArticles
+        .map((article) => {
+          const uri = includeZoteroLinks ? safeHref(article.zoteroUri) : "";
+          const titleNode = uri
+            ? `<a class="article-link" href="${uri}">${escapeHtml(article.title)}</a>`
+            : `<span class="article-title">${escapeHtml(article.title)}</span>`;
+          const metaParts = [];
+          if (article.authors.length)
+            metaParts.push(article.authors.slice(0, 2).join(", "));
+          if (article.journal) metaParts.push(article.journal);
+          metaParts.push(
+            tr("report-article-meta", {
+              annotations: fmt(article.annotations),
+              notes: fmt(article.notes),
+              days: fmt(article.activeDays),
+            }),
+          );
+          const excerptsHtml =
+            includeExcerpts && article.excerpts.length
+              ? `<div class="excerpts">${article.excerpts
+                  .map((ex) => {
+                    const dot = ex.color
+                      ? `<span class="color-dot" style="background:${escapeHtml(ex.color)}"></span>`
+                      : "";
+                    const body =
+                      ex.comment && ex.text
+                        ? `${ex.comment} — “${ex.text}”`
+                        : ex.comment || ex.text;
+                    return `<div class="excerpt">${dot}<blockquote>${escapeHtml(body)}</blockquote></div>`;
+                  })
+                  .join("")}</div>`
+              : "";
+          return `<article class="article-item">${titleNode}<p class="article-meta">${escapeHtml(metaParts.join(" · "))}</p>${excerptsHtml}</article>`;
+        })
+        .join("")
+    : `<p class="empty">${escapeHtml(tr("report-no-articles"))}</p>`;
+
+  const collectionsHtml = report.focus.collections.length
+    ? `<ul class="rank-list">${report.focus.collections
+        .map((c) => {
+          const d =
+            c.delta !== 0
+              ? `<span class="delta-inline ${c.delta > 0 ? "up" : "down"}">${c.delta > 0 ? "+" : ""}${escapeHtml(fmt(c.delta))}</span>`
+              : "";
+          return `<li><span>${escapeHtml(c.name)}</span><span class="rank-val"><strong>${escapeHtml(fmt(c.total))}</strong>${d}</span></li>`;
+        })
+        .join("")}</ul>`
+    : `<p class="empty">${escapeHtml(tr("report-no-collections"))}</p>`;
+
+  const tagsHtml = report.focus.tags.length
+    ? `<div class="tag-cloud">${report.focus.tags
+        .map(
+          (t) =>
+            `<span class="tag-pill">#${escapeHtml(t.name)} · ${escapeHtml(fmt(t.count))}</span>`,
+        )
+        .join("")}</div>`
+    : `<p class="empty">${escapeHtml(tr("report-no-tags"))}</p>`;
+
+  const extraFocusCards =
+    report.kind === "month" || report.kind === "year"
+      ? `<div class="card"><h2>${escapeHtml(tr("report-focus-authors"))}</h2>${
+          report.focus.authors.length
+            ? `<ul class="rank-list">${report.focus.authors
+                .map(
+                  (a) =>
+                    `<li><span>${escapeHtml(a.title)}</span><strong>${escapeHtml(fmt(a.count))}</strong></li>`,
+                )
+                .join("")}</ul>`
+            : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
+        }</div><div class="card"><h2>${escapeHtml(tr("report-focus-journals"))}</h2>${
+          report.focus.journals.length
+            ? `<ul class="rank-list">${report.focus.journals
+                .map(
+                  (j) =>
+                    `<li><span>${escapeHtml(j.title)}</span><strong>${escapeHtml(fmt(j.count))}</strong></li>`,
+                )
+                .join("")}</ul>`
+            : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
+        }</div>`
+      : "";
+
+  const milestonesHtml = report.periodMilestones.length
+    ? `<section class="card"><h2>${escapeHtml(tr("report-section-milestones"))}</h2><ul class="rank-list">${report.periodMilestones
+        .map(
+          (m) =>
+            `<li><span><strong>${escapeHtml(m.title)}</strong> · ${escapeHtml(m.tierName)}</span><span class="muted">${escapeHtml(m.reachedDate)}</span></li>`,
+        )
+        .join("")}</ul></section>`
+    : "";
+
+  const publicationsHtml =
+    report.kind === "year" && report.periodPublications.length
+      ? `<section class="card"><h2>${escapeHtml(tr("report-section-publications"))}</h2><ul class="rank-list">${report.periodPublications
+          .map(
+            (p) =>
+              `<li><span>${escapeHtml(p.title)}</span><span class="muted">${escapeHtml(p.date)}</span></li>`,
+          )
+          .join("")}</ul></section>`
+      : "";
+
+  const partialBanner = report.coverage.partialCoverage
+    ? `<div class="banner">${escapeHtml(tr("report-coverage-notice", { date: report.coverage.firstDate }))}</div>`
+    : "";
+
+  const mostRevisitedHtml = report.mostRevisitedArticle
+    ? `<span class="muted">${escapeHtml(tr("report-most-revisited", { title: report.mostRevisitedArticle.title, days: fmt(report.mostRevisitedArticle.activeDays) }))}</span>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="${escapeHtml(locale)}" data-theme="${theme}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(title)} — ${escapeHtml(periodLabel)}</title>
+<style>
+:root{--bg:#f6f8f6;--surface:#fff;--ink:#1d2321;--muted:#6d7671;--line:#e3e7e3;--soft:#f2f5f2;--green:#078866;--reading:#12b981;--annotations:#4385ee;--notes:#8874dc;--library:#d9a349}
+:root[data-theme="dark"]{--bg:#141c18;--surface:#1b2420;--ink:#e5eee8;--muted:#a5b5ab;--line:#35453b;--soft:#24342b;--green:#51c99b}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 20px 48px;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.page{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.action-bar{display:flex;justify-content:flex-end}
+.print-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+.print-btn:hover{background:var(--soft)}
+.header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:28px;line-height:1.2}
+.period{font-size:15px;color:var(--muted);margin-top:4px}
+.header-meta{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.banner{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-size:13px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;break-inside:avoid}
+.kpi-card{padding:14px 16px;display:flex;flex-direction:column;gap:5px}
+.kpi-label{font-size:12px;color:var(--muted)}
+.kpi-value{font-size:26px;line-height:1.15;font-weight:700}
+.delta,.delta-inline{font-size:12px;color:var(--muted)}
+.up{color:var(--green)}
+.down{color:#c2574f}
+.meta-strip{display:flex;flex-wrap:wrap;gap:8px}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:15px;font-weight:650}
+.card-head h2{margin:0}
+.subheading{margin:14px 0 8px;font-size:12.5px;color:var(--muted)}
+.muted,.empty{color:var(--muted);font-size:12.5px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:124px;padding-top:8px}
+.bar-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
+.bar-col.is-future{opacity:.35}
+.bar-track{width:100%;flex:1 1 auto;display:flex;align-items:flex-end;justify-content:center}
+.bar-stack{width:min(100%,22px);border-radius:4px 4px 2px 2px;overflow:hidden;display:flex;flex-direction:column-reverse}
+.bar-seg{display:block;width:100%}
+.cat-reading{background:var(--reading)}.cat-annotations{background:var(--annotations)}.cat-notes{background:var(--notes)}.cat-library{background:var(--library)}
+.bar-label{font-size:11px;color:var(--muted);height:14px;line-height:14px}
+.weekday-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.weekday-cell{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.weekday-bar{height:6px;border-radius:999px;background:var(--soft);overflow:hidden}
+.weekday-bar>span{display:block;height:100%;background:var(--green);border-radius:999px}
+.heatmap{display:flex;flex-direction:column;gap:4px;overflow-x:auto;margin-bottom:12px}
+.hm-months,.hm-grid{display:grid;gap:3px}
+.hm-month{font-size:11px;color:var(--muted);white-space:nowrap}
+.hm-grid{grid-template-rows:repeat(7,11px)}
+.hm-cell{width:11px;height:11px;border-radius:2px;background:var(--soft)}
+.hm-cell.is-outside{visibility:hidden}.hm-cell.is-future{opacity:.35}
+.hm-cell.level-1{background:rgba(7,136,102,.25)}.hm-cell.level-2{background:rgba(7,136,102,.48)}.hm-cell.level-3{background:rgba(7,136,102,.72)}.hm-cell.level-4{background:var(--green)}
+.article-item{padding:12px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+.article-item:last-child{padding-bottom:0;border-bottom:0}
+.article-link,.article-title{font-size:15px;font-weight:650;color:var(--ink);text-decoration:none}
+.article-link:hover{color:var(--green);text-decoration:underline}
+.article-meta{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.excerpts{margin-top:8px;padding-left:10px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.excerpt{display:flex;align-items:flex-start;gap:8px}
+.color-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:6px}
+blockquote{margin:0;font-size:13px;color:var(--ink)}
+.focus-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rank-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rank-list li{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rank-val{display:inline-flex;align-items:center;gap:6px}
+.tag-cloud{display:flex;flex-wrap:wrap;gap:8px}
+.tag-pill{padding:4px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:12px}
+.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:8px}
+@media (max-width:720px){.kpi-grid,.focus-grid{grid-template-columns:1fr}}
+@media print{.action-bar{display:none}:root,:root[data-theme="dark"]{--bg:#fff;--surface:#fff;--ink:#111;--muted:#555;--line:#ddd;--soft:#f4f4f4}body{padding:0;background:#fff}.card{border-color:#ddd}}
+</style>
+</head>
+<body>
+<main class="page">
+<div class="action-bar"><button class="print-btn" type="button" onclick="window.print()">${escapeHtml(tr("report-html-print"))}</button></div>
+<header class="header">
+  <div><h1>${escapeHtml(title)}</h1><div class="period">${escapeHtml(periodLabel)}</div></div>
+  <div class="header-meta"><span class="pill">${escapeHtml(rangeText)}</span>${options.scopeLabel ? `<span class="pill">${escapeHtml(options.scopeLabel)}</span>` : ""}</div>
+</header>
+${partialBanner}
+<section class="kpi-grid">${kpiCards}</section>
+<div class="meta-strip">${metaPills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join("")}</div>
+<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div>${weekdayHtml}</section>
+<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-articles"))}</h2>${mostRevisitedHtml}</div>${articlesHtml}</section>
+<section class="focus-grid"><div class="card"><h2>${escapeHtml(tr("report-focus-collections"))}</h2>${collectionsHtml}</div><div class="card"><h2>${escapeHtml(tr("report-focus-tags"))}</h2>${tagsHtml}</div>${extraFocusCards}</section>
+${milestonesHtml}
+${publicationsHtml}
+<footer class="footer">ZoTracer · ${escapeHtml(rangeText)}</footer>
+</main>
+</body>
+</html>
+`;
+}
+
+const api = {
+  PERIOD_KINDS,
+  reportRange,
+  previousComparisonRange,
+  isEngagedActivity,
+  buildYearHeatmap,
+  buildPeriodicReport,
+  formatReportMarkdown,
+  formatReportHTML,
+};
+export {
+  PERIOD_KINDS,
+  reportRange,
+  previousComparisonRange,
+  isEngagedActivity,
+  buildYearHeatmap,
+  buildPeriodicReport,
+  formatReportMarkdown,
+  formatReportHTML,
+};
+export default api;

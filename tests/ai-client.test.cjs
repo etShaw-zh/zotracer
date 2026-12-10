@@ -1,11 +1,11 @@
-const test = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  modelsURL,
-  listModels,
-  usageOf,
-  createTrackedRequest,
-} = require("../addon/content/dashboard-ai-client.js");
+let modelsURL, listModels, usageOf, createTrackedRequest;
+before(async () => {
+  ({ modelsURL, listModels, usageOf, createTrackedRequest } = await import(
+    "../src/dashboard/ai-client.mjs"
+  ));
+});
 test("model URLs preserve compatible provider prefixes and validate destinations", () => {
   for (const prefix of [
     "https://api.deepseek.com",
@@ -186,7 +186,7 @@ test("failed start accounting prevents dispatch and failed finish accounting is 
 });
 
 test("HTTP usage is recorded even when the later insight parser rejects the content", async () => {
-  const insights = require("../addon/content/dashboard-insights.js");
+  const insights = (await import("../src/dashboard/insights.mjs")).default;
   const events = [];
   const payload = insights.buildPayload([{ id: "one", text: "evidence" }]);
   const request = createTrackedRequest(

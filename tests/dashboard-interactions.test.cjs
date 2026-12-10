@@ -1,6 +1,9 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const model = require("../addon/content/dashboard-model.js");
+let model;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+});
 test("table sorting is stable, handles numbers and does not mutate input", () => {
   const rows = [
     { title: "Beta", count: 2 },

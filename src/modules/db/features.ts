@@ -1,0 +1,28 @@
+import type { Connection } from "./types";
+
+export interface FeatureMigration {
+  /** Stable, human-readable identifier; also the primary key of the ledger. */
+  id: string;
+  description: string;
+  /** Must be idempotent: a failed transaction can retry on the next start. */
+  apply: (db: Connection) => Promise<void>;
+}
+
+/**
+ * Additive-only schema changes. These never bump `schema_migrations`, so a
+ * database kept at the base version stays readable by released plugin
+ * versions that only understand that base version. Allowed operations are
+ * new tables, new indexes, and nullable/defaulted columns; dropping or
+ * rewriting existing objects belongs in a base-version migration instead.
+ */
+export const FEATURE_MIGRATIONS: FeatureMigration[] = [
+  {
+    id: "2026-12-visible-time-index",
+    description: "Index visible activities by time for dashboard range reads",
+    apply: async (db) => {
+      await db.queryAsync(
+        "CREATE INDEX IF NOT EXISTS activities_visible_time ON activities(visible,timestamp,id)",
+      );
+    },
+  },
+];

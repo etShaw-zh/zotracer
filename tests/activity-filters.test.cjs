@@ -1,8 +1,14 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+  CONTROLLER = await controllerScript();
+});
 const assert = require("node:assert/strict");
+let model;
 const fs = require("node:fs"),
   vm = require("node:vm");
-const model = require("../addon/content/dashboard-model.js");
 function setup() {
   const nodes = new Map();
   const node = (tag, cls, text) => ({
@@ -40,8 +46,7 @@ function setup() {
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;

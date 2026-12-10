@@ -1,7 +1,10 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+let l10n;
+before(async () => {
+  l10n = (await import("../src/dashboard/l10n.mjs")).default;
+});
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const l10n = require("../addon/content/dashboard-l10n.js");
 
 // Every directory under addon/locale that ships a dashboard catalog.
 const LOCALES = fs

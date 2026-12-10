@@ -37,6 +37,24 @@ Keep the backup until the migrated timeline and exports have been checked. To re
 
 Zotero's database connection and in-flight notifier work are drained on app quit and plugin disable. Accepted writes are serialized; the connection is permanently retired after cleanup so late work cannot reopen it.
 
+## Compatibility and additive migrations
+
+`schema_migrations` records the base schema version (currently 6), not the newest object set. It is a contract with released plugin versions: an older release compares `MAX(version)` with its own `SCHEMA_VERSION` and rejects anything else.
+
+Additive changes therefore ship as entries in `FEATURE_MIGRATIONS` (`src/modules/db/features.ts`) and are recorded in `feature_migrations`. They may add tables, indexes, and nullable or defaulted columns, and each entry must be idempotent. The base version does not move, so a database written by a newer plugin still opens in 2.0.8: that release ignores the extra table, index and ledger.
+
+Every migration path takes one backup before changing data:
+
+| Situation                                         | Backup suffix               |
+| ------------------------------------------------- | --------------------------- |
+| legacy `user_activities` import                   | `before-normalized-v1`      |
+| base schema upgrade (v1–5 → 6)                    | `before-schema-v6`          |
+| pending additive features on an existing database | `before-feature-migrations` |
+
+The backup must succeed; otherwise initialization stops before any table is changed. A fresh database has nothing to lose and is not backed up, and a database that already recorded the pending features is not backed up again. Additive features run in one transaction together with their ledger rows, so a failed feature leaves no partial object and retries on the next start.
+
+Dropping or rewriting existing objects is a breaking change: it raises the base version and closes the readable window for older releases. Reserve it for a new major version, with its own backup suffix and a migration note.
+
 ## Space reclamation
 
 Dropping the old table frees SQLite pages for reuse, but does not necessarily shrink the file. Automatic VACUUM during startup or shutdown is deliberately avoided. After checking migration, explicit maintenance can be run from Zotero's JavaScript console:
@@ -69,7 +87,9 @@ For a synthetic 1,000-row history containing repeated snapshots, batching reduce
 
 The English dashboard provides Overview, Activity, personal Rankings and all-time Milestones. The Opening and paging category represents observed reader interactions, not measured reading duration. Article, author and journal rankings are based on recorded activity in tracked articles; coauthors can share the same evidence.
 
-`getDashboardActivities()` returns visible operations with text/comment previews limited to 280 SQLite characters, plus current subject tags. `getDashboardRelations()` supplies current article, author, journal and article-tag relationships. Period/type/tag/color filtering and pagination happen over these compact rows in the dashboard. The 26-week heatmap and rolling 7/30-day metrics apply the non-period filters; milestones explicitly use all-time activity.
+`getDashboardActivities()` returns every visible operation with text/comment previews limited to 280 SQLite characters, plus current subject tags. `getDashboardActivitiesPage({ from, to, limit, offset })` is the ranged variant: the dashboard asks for `min(period start, ranking start, 190 days ago)` so a multi-year library is not transferred on every open, and refetches only when navigation moves before the loaded window. `countActivities` returns the exact total for the same conditions. Milestones are all-time, so entering that view loads the full timeline once. `getDashboardRelations()` supplies current article, author, journal and article-tag relationships. Type/tag/color/text filters and page slicing still run in the browser over the loaded window. `getDashboardSummary({ from, to })` returns totals, category counts, distinct articles/active days and daily buckets from one aggregate query, for a first screen that does not need the rows.
+
+The 26-week heatmap and rolling 7/30-day metrics apply the non-period filters; milestones explicitly use all-time activity. Older operations outside the loaded window are not considered for those filters until a period or view requires them.
 
 `getDashboardDetails(ids)` fetches full operation contents only for the selected export IDs, in bounded query batches. CSV export uses Zotero's file picker. Flomo sending is triggered only by its explicit button. No sample data is included in the plugin; visual verification uses a separate temporary fixture.
 

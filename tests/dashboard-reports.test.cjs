@@ -1,10 +1,16 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
+let model;
 const fs = require("node:fs");
-const model = require("../addon/content/dashboard-model.js");
-const reportModel = require("../addon/content/dashboard-report-model.js");
-const reportsUI = require("../addon/content/dashboard-reports.js");
-const l10n = require("../addon/content/dashboard-l10n.js");
+let l10n;
+let reportModel;
+let reportsUI;
+before(async () => {
+  model = (await import("../src/dashboard/model.mjs")).default;
+  l10n = (await import("../src/dashboard/l10n.mjs")).default;
+  reportModel = (await import("../src/dashboard/report-model.mjs")).default;
+  reportsUI = (await import("../src/dashboard/reports.mjs")).default;
+});
 
 const day = (d) => model.dayKey(d);
 
@@ -427,8 +433,7 @@ test("Reports navigation sits in WORKSPACE before DISCOVERY and reports view con
   assert.ok(reportsPos < discoveryPos);
   assert.ok(xhtml.includes('id="reports-toolbar"'));
   assert.ok(xhtml.includes('id="view-reports"'));
-  assert.ok(xhtml.includes("dashboard-report-model.js"));
-  assert.ok(xhtml.includes("dashboard-reports.js"));
+  assert.ok(xhtml.includes("dashboard.bundle.js"));
 
   const range = reportModel.reportRange(
     "year",
@@ -563,7 +568,7 @@ test("openReportHTML writes a temp HTML file and launches it in the default brow
   assert.deepEqual(launched, [outPath]);
 });
 
-test("Reports toolbar orders scope All/Personal/Group, places group select to the left of scope, and uses an icon button for Open HTML", () => {
+test("Reports toolbar orders scope All/Personal/Group, places group select to the left of scope, and uses an icon button for Open HTML", async () => {
   const makeNode = (tag) => {
     const attrs = {};
     const classes = new Set();
@@ -647,7 +652,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   reportsUI.attach(ui, {}, { document: fakeDoc });
   ui.reportAnchor = new Date(2026, 11, 9);
   ui.reportScope = "collaborative";
-  ui.renderReports();
+  await ui.renderReports();
 
   assert.equal(toolbar.children.length, 3);
   const actions = toolbar.children[2];

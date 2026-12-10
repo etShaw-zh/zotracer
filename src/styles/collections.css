@@ -1,0 +1,120 @@
+/* Collection breakdown shares the daily card's space. */
+.daily-card [role="tablist"] {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.daily-card [role="tab"] {
+  cursor: pointer;
+  border-radius: 7px;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+.daily-card [role="tab"].selected {
+  background: var(--soft);
+  color: var(--ink);
+}
+.collection-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  font-size: 11px;
+}
+.collection-breadcrumbs button {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 390px;
+  overflow: auto;
+  padding: 2px;
+}
+.collection-row {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+  gap: 8px;
+}
+.collection-row:hover {
+  background: var(--soft);
+}
+.collection-activity {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  text-align: left;
+  padding: 11px 8px;
+  gap: 10px;
+}
+.collection-row-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  width: 100%;
+  align-items: center;
+  color: var(--ink);
+  font-size: 12px;
+}
+.collection-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection-row-heading strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.collection-bar-track {
+  display: block;
+  width: 100%;
+  height: 9px;
+  background: var(--soft);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.collection-bar {
+  display: flex;
+  height: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.collection-bar > span {
+  height: 100%;
+  min-width: 0;
+}
+.collection-drill {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+  flex: 0 0 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-right: 7px;
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+.collection-drill:hover {
+  color: var(--green);
+  border-color: var(--green);
+}
+.collection-explanation {
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 18px 0 0;
+}
+#collection-show-all {
+  margin-top: 14px;
+}
+#collection-breakdown-panel {
+  padding: 0 20px 18px;
+}

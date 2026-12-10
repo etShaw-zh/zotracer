@@ -1,8 +1,6 @@
-/* global ZoTracerDashboard, Zotero */
-const l10n =
-  typeof globalThis.ZoTracerL10n !== "undefined"
-    ? globalThis.ZoTracerL10n
-    : null;
+import defaultModel from "./model.mjs";
+/* global Zotero */
+import l10n from "./l10n.mjs";
 const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
 const appLocale = () => (l10n ? l10n.locale() : "en-US");
 const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
@@ -56,6 +54,12 @@ const ZoTracerActivityLog = {
   pageSizePresets: [5, 10, 20],
   ready: false,
   bound: false,
+  /** Epoch-ms lower bound loaded from SQL; null means the whole timeline. */
+  loadedFrom: null,
+  loadRequestId: 0,
+  /** All-time totals kept in sync while views load only a window. */
+  allTimeSummary: null,
+  loadAllRequested: false,
   focusedArticles: null,
   focusArticleLabel: "",
   breakdown: "collections",
@@ -76,7 +80,7 @@ const ZoTracerActivityLog = {
   rankingDateFrom: "",
   rankingDateTo: "",
   get model() {
-    return globalThis.ZoTracerDashboard;
+    return defaultModel;
   },
   byId(id) {
     return globalThis.document?.getElementById?.(id) || null;
@@ -452,22 +456,70 @@ const ZoTracerActivityLog = {
     notice.className = "notice" + (kind ? " " + kind : "");
     notice.textContent = message;
   },
+  /**
+   * Earliest timestamp the current view needs in memory. Keeping this in one
+   * place lets render() notice when a period or view moved beyond the rows it
+   * already holds, and refetch before painting a wrong timeline.
+   */
+  activityWindowStart() {
+    const now = new Date();
+    const read = (id) => this.byId?.(id)?.value;
+    const startOf = (period, from, to, anchor) => {
+      try {
+        return +this.model.periodRange(period, now, from, to, anchor || now)
+          .start;
+      } catch {
+        // An invalid custom range must never hide older data.
+        return 0;
+      }
+    };
+    return this.model.activityWindow(now, {
+      allTime: this.view === "milestones" || this.loadAllRequested === true,
+      periodStart: startOf(
+        this.period,
+        this.customDateFrom || read("date-from"),
+        this.customDateTo || read("date-to"),
+        this.periodAnchor,
+      ),
+      rankingStart:
+        this.view === "rankings"
+          ? startOf(
+              this.rankingPeriod,
+              this.rankingDateFrom || read("date-from"),
+              this.rankingDateTo || read("date-to"),
+              this.rankingPeriodAnchor,
+            )
+          : undefined,
+    });
+  },
   async loadData() {
     this.debug?.("load activity data");
     if (!this.manager) return this.init();
     const refresh = this.byId("refresh-btn");
     refresh.disabled = true;
     this.notice(msg("status-loading"), "loading");
+    const requestId = ++this.loadRequestId;
+    const needed = this.activityWindowStart();
+    const from = needed > 0 ? needed : undefined;
+    const paged = typeof this.manager.getDashboardActivitiesPage === "function";
     try {
       await this.manager.init();
       const pubRequestId = ++this.publicationsRequestId;
-      const [rows, relations, publications] = await Promise.all([
-        this.manager.getDashboardActivities(),
+      const [rows, relations, publications, allTime] = await Promise.all([
+        paged
+          ? this.manager.getDashboardActivitiesPage({ from })
+          : this.manager.getDashboardActivities(),
         this.manager.getDashboardRelations(),
         this.manager.getDashboardPublications
           ? this.manager.getDashboardPublications().catch(() => [])
           : Promise.resolve([]),
+        this.manager.getDashboardSummary
+          ? this.manager.getDashboardSummary().catch(() => null)
+          : Promise.resolve(null),
       ]);
+      if (requestId !== this.loadRequestId) return;
+      this.loadedFrom = paged ? (from ?? null) : null;
+      this.allTimeSummary = allTime || null;
       if (pubRequestId === this.publicationsRequestId)
         this.publications = Array.isArray(publications) ? publications : [];
       const collectionData =
@@ -519,6 +571,19 @@ const ZoTracerActivityLog = {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
       return false;
     return JSON.stringify(a) === JSON.stringify(b);
+  },
+  /** Load every activity for features that need the full timeline. */
+  async ensureAllActivities() {
+    if (this.loadAllRequested) return;
+    // An unloaded dashboard starts with loadedFrom === null too; only treat
+    // that as "already full" once the first load has completed.
+    if (this.ready && this.loadedFrom === null) return;
+    this.loadAllRequested = true;
+    try {
+      await this.loadData();
+    } finally {
+      this.loadAllRequested = false;
+    }
   },
   async refreshPublications() {
     if (!this.manager?.getDashboardPublications) return;
@@ -928,6 +993,9 @@ const ZoTracerActivityLog = {
     this.updateFilterPanel();
     this.setActivityMoreOpen(false);
     this.renderFocusBanner(view);
+    // Milestones need the full timeline. Entering the view from a windowed
+    // dashboard must fetch it; renderMilestones() paints once loadData() ends.
+    if (view === "milestones" && this.manager) void this.ensureAllActivities();
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
       if (view === "rankings") this.renderRankings();
@@ -1063,6 +1131,17 @@ const ZoTracerActivityLog = {
   },
   render() {
     if (!this.ready) return;
+    // A period or view change may reach before the loaded window. Refetch the
+    // wider range first instead of painting an empty or partial timeline.
+    const needed = this.activityWindowStart();
+    const stale =
+      needed === 0
+        ? this.loadedFrom !== null
+        : this.loadedFrom !== null && needed < this.loadedFrom;
+    if (stale) {
+      void this.loadData();
+      return;
+    }
     if (this.isRankingView()) {
       this.saveCustomDateInputs("rankings");
       let rankingRange;
@@ -1196,7 +1275,7 @@ const ZoTracerActivityLog = {
     this.renderOverview();
     this.renderActivity();
     this.renderRankings();
-    this.renderMilestones();
+    if (this.view === "milestones") this.renderMilestones();
     if (this.view === "reports") this.renderReports?.();
 
     this.text("nav-activity-count", this.compact(rows.length));
@@ -2351,6 +2430,8 @@ const ZoTracerActivityLog = {
     return medal;
   },
   renderMilestones() {
+    // Milestones are all-time; skip until the full timeline is loaded.
+    if (this.loadedFrom !== null) return;
     const milestones = this.getMilestones(),
       ordered = this.model.sortMilestones
         ? this.model.sortMilestones(milestones)
@@ -2548,6 +2629,11 @@ const ZoTracerActivityLog = {
     }
   },
 };
-globalThis.window.addEventListener("load", () => {
-  void ZoTracerActivityLog.init();
-});
+
+export default ZoTracerActivityLog;
+
+export function start() {
+  globalThis.window.addEventListener("load", () => {
+    void ZoTracerActivityLog.init();
+  });
+}

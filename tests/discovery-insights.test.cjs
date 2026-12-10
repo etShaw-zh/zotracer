@@ -1,10 +1,10 @@
 const test = require("node:test");
+const { before } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const modulePath = "../addon/content/dashboard-insights.js";
-const api = fs.existsSync(require("node:path").resolve(__dirname, modulePath))
-  ? require(modulePath)
-  : {};
+let api;
+before(async () => {
+  api = (await import("../src/dashboard/insights.mjs")).default;
+});
 const evidence = [
   {
     id: "e1",

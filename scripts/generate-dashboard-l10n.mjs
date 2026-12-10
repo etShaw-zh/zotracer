@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const localeDir = join(root, "addon/locale");
-const target = join(root, "addon/content/dashboard-l10n.js");
+const target = join(root, "src/dashboard/l10n.mjs");
 
 // en-US is the fallback table and keeps its historical constant name.
 const constantName = (locale) =>
@@ -63,29 +63,25 @@ const tables = locales.map((locale) => {
       `${locale}: ${missing.length} missing (${missing.slice(0, 5).join(", ")}) and ${extra.length} unexpected keys (${extra.slice(0, 5).join(", ")})`,
     );
   const rows = entries.map(
-    ([id, value]) => `    ${JSON.stringify(id)}: ${JSON.stringify(value)},`,
+    ([id, value]) => `  ${JSON.stringify(id)}: ${JSON.stringify(value)},`,
   );
-  return `  const ${names.get(locale)} = {\n${rows.join("\n")}\n  };`;
+  return `const ${names.get(locale)} = {\n${rows.join("\n")}\n};`;
 });
 
 const source = readFileSync(target, "utf8").split("\n");
-const fallbackIndex = source.findIndex(
-  (line) => line === "  const FALLBACK = {",
-);
+const fallbackIndex = source.findIndex((line) => line === "const FALLBACK = {");
 // Everything after the tables is stable, so the tail is anchored on the first
 // line that follows the TABLES declaration; the declaration itself is rewritten
 // below and may be formatted over several lines.
 const tailIndex = source.findIndex((line) =>
-  line.startsWith("  const stripNamespace"),
+  line.startsWith("const stripNamespace"),
 );
 if (fallbackIndex < 0 || tailIndex < 0)
-  throw new Error(
-    "addon/content/dashboard-l10n.js no longer has the expected shape",
-  );
+  throw new Error("src/dashboard/l10n.mjs no longer has the expected shape");
 
 const head = source.slice(0, fallbackIndex).join("\n");
 const tail = source.slice(tailIndex).join("\n");
-const tablesLine = `  const TABLES = { ${locales
+const tablesLine = `const TABLES = { ${locales
   .map((locale) => `${JSON.stringify(locale)}: ${names.get(locale)}`)
   .join(", ")} };`;
 
