@@ -24,6 +24,8 @@ export interface CollectionActivity {
   /** Zotero collection id; the caller resolves the display name. */
   id: string;
   count: number;
+  /** Resolved by the caller once the id is folded into its root. */
+  name?: string;
 }
 
 export interface ActivityDigest {
@@ -62,6 +64,11 @@ export function categoryOf(row: {
 
 function text(value: unknown) {
   return typeof value === "string" && value.trim() ? value : null;
+}
+
+/** Nullable string for the category helper. */
+function asText(value: unknown) {
+  return typeof value === "string" ? value : null;
 }
 
 /** `items.collection_ids` is a JSON array snapshot; tolerate anything else. */
@@ -153,10 +160,10 @@ export async function readActivityDigest(
   ]);
 
   const ids = (recentRows || [])
-    .map((row: any) => Number(row.id))
+    .map((row) => Number(row.id))
     .filter((id: number) => Number.isInteger(id) && id > 0);
 
-  let typeRows: any[] = [];
+  let typeRows: Array<Record<string, unknown>> = [];
   if (ids.length) {
     typeRows = await db.queryAsync(
       `SELECT a.article_id AS id,a.source_type AS source_type,s.item_type AS subject_type,COUNT(*) AS count
@@ -171,8 +178,8 @@ export async function readActivityDigest(
   for (const row of typeRows || []) {
     const id = Number(row.id);
     const category = categoryOf({
-      subjectType: row.subject_type,
-      sourceType: row.source_type,
+      subjectType: asText(row.subject_type),
+      sourceType: asText(row.source_type),
     });
     const buckets = byArticle.get(id) ?? new Map<ActivityCategory, number>();
     buckets.set(
@@ -182,7 +189,7 @@ export async function readActivityDigest(
     byArticle.set(id, buckets);
   }
 
-  const recent: ArticleActivity[] = (recentRows || []).map((row: any) => {
+  const recent: ArticleActivity[] = (recentRows || []).map((row) => {
     const articleId = Number(row.id);
     const buckets = byArticle.get(articleId);
     const types = buckets
@@ -199,8 +206,8 @@ export async function readActivityDigest(
   });
 
   const ranked = rankCollections(
-    (collectionRows || []).map((row: any) => ({
-      ids: row.ids,
+    (collectionRows || []).map((row) => ({
+      ids: asText(row.ids),
       count: Number(row.count) || 0,
     })),
     collectionLimit,

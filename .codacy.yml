@@ -1,0 +1,13 @@
+---
+# Codacy runs its own ESLint defaults, which do not read this repository's flat
+# config (eslint.config.mjs). Tests, generated localization tables and build
+# output are excluded so the quality gate tracks product code instead.
+exclude_paths:
+  - "tests/**"
+  - "typings/**"
+  - "build/**"
+  - "doc/**"
+  - "docs/**"
+  - "addon/content/dashboard-l10n.js"
+  - "addon/content/lib/**"
+  - "scripts/**"

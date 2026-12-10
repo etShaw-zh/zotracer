@@ -22,6 +22,7 @@ import {
   exactNumber,
   formatMetric,
   heatLevel,
+  metricNumber,
   shiftDay,
 } from "./activitySummary";
 import type { ActivityCategory, ActivityDigest } from "./activityDigest";
@@ -35,6 +36,14 @@ export const STATUS_WIDGET_SECONDARY_PREF = "statusWidget.secondary";
 const XUL_NS = "http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul";
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** The XUL popup members we use, kept out of the DOM typings. */
+interface XulPopup extends Element {
+  state?: string;
+  openPopup?: (anchor: Element, position: string, x: number, y: number) => void;
+  hidePopup?: () => void;
+  openPopupAtScreen?: (x: number, y: number, parent: boolean) => void;
+}
 
 const HEAT_WEEKS = 26;
 const HEAT_DAYS = HEAT_WEEKS * 7;
@@ -105,6 +114,21 @@ export interface StatusWidgetHandle {
   dispose: () => void;
 }
 
+function categoryLabel(panel: StatusPanelStrings, category: ActivityCategory) {
+  const labels = panel.categories;
+  if (!labels) return category;
+  switch (category) {
+    case "reading":
+      return labels.reading || category;
+    case "annotations":
+      return labels.annotations || category;
+    case "notes":
+      return labels.notes || category;
+    case "library":
+      return labels.library || category;
+  }
+}
+
 export function widgetValue(
   summary: ActivitySummary,
   metric: MetricId,
@@ -114,7 +138,20 @@ export function widgetValue(
 }
 
 export function metricCaption(strings: StatusWidgetStrings, metric: MetricId) {
-  return strings.metrics?.[metric] || metric;
+  const label = strings.metrics;
+  if (!label) return metric;
+  switch (metric) {
+    case "today":
+      return label.today || metric;
+    case "week":
+      return label.week || metric;
+    case "streak":
+      return label.streak || metric;
+    case "total":
+      return label.total || metric;
+    case "days":
+      return label.days || metric;
+  }
 }
 
 export function widgetTooltip(
@@ -128,7 +165,7 @@ export function widgetTooltip(
     .map(
       (metric) =>
         // The pill is compact; the tooltip is where the exact figure lives.
-        `${metricCaption(strings, metric)} ${exactNumber(summary[metric], locale)}`,
+        `${metricCaption(strings, metric)} ${exactNumber(metricNumber(summary, metric), locale)}`,
     )
     .join(" · ");
 }
@@ -184,15 +221,15 @@ function create(
   namespace: string,
   name: string,
   attributes: Record<string, string> = {},
-) {
-  const element = doc.createElementNS(namespace, name) as any;
+): Element {
+  const element = doc.createElementNS(namespace, name);
   for (const [key, value] of Object.entries(attributes))
     element.setAttribute(key, value);
   return element;
 }
 
 interface MetricMenuItem {
-  element: any;
+  element: Element;
   slot: SlotId;
   metric: string;
 }
@@ -296,7 +333,7 @@ export function installStatusWidget(
 
   const menu = create(doc, XUL_NS, "menupopup", {
     id: `${STATUS_WIDGET_ID}-menu`,
-  });
+  }) as XulPopup;
   const metricItems: MetricMenuItem[] = [];
   menu.append(
     createMetricMenu(
@@ -330,7 +367,7 @@ export function installStatusWidget(
     animate: "false",
     role: "dialog",
     "aria-label": strings.label,
-  });
+  }) as XulPopup;
   const body = create(doc, HTML_NS, "div", { class: "zotracer-panel" });
 
   const stats = create(doc, HTML_NS, "div", { class: "zotracer-panel-stats" });
@@ -366,7 +403,7 @@ export function installStatusWidget(
     class: "zotracer-panel-heat-months",
     "aria-hidden": "true",
   });
-  const heatMonthCells: any[] = [];
+  const heatMonthCells: Element[] = [];
   for (let index = 0; index < HEAT_WEEKS; index++)
     heatMonthCells.push(create(doc, HTML_NS, "span", { class: "" }));
   heatMonths.append(...heatMonthCells);
@@ -374,7 +411,7 @@ export function installStatusWidget(
     class: "zotracer-panel-heatmap",
     "aria-hidden": "true",
   });
-  const heatCells: any[] = [];
+  const heatCells: Element[] = [];
   for (let index = 0; index < HEAT_DAYS; index++)
     heatCells.push(
       create(doc, HTML_NS, "span", { class: "zotracer-panel-heat-cell" }),
@@ -387,7 +424,7 @@ export function installStatusWidget(
   lessLabel.textContent = strings.panel.less;
   const moreLabel = create(doc, HTML_NS, "span", {});
   moreLabel.textContent = strings.panel.more;
-  const legendSwatches: any[] = [];
+  const legendSwatches: Element[] = [];
   for (let level = 0; level <= 4; level++) {
     const swatch = create(doc, HTML_NS, "i", {
       class: "zotracer-panel-heat-swatch",
@@ -473,9 +510,9 @@ export function installStatusWidget(
     class: "zotracer-panel-empty",
   });
   const recentSlots: Array<{
-    box: any;
-    title: any;
-    chips: any[];
+    box: Element;
+    title: Element;
+    chips: Element[];
   }> = [];
   for (let index = 0; index < RECENT_SLOTS; index++) {
     const box = create(doc, HTML_NS, "div", {
@@ -488,7 +525,7 @@ export function installStatusWidget(
     const chips = create(doc, HTML_NS, "div", {
       class: "zotracer-panel-chips",
     });
-    const chipSlots: any[] = [];
+    const chipSlots: Element[] = [];
     for (let chip = 0; chip < CHIP_SLOTS; chip++) {
       const element = create(doc, HTML_NS, "span", {
         class: "zotracer-panel-chip",
@@ -518,10 +555,10 @@ export function installStatusWidget(
     class: "zotracer-panel-list",
   });
   const collectionSlots: Array<{
-    box: any;
-    name: any;
-    count: any;
-    share: any;
+    box: Element;
+    name: Element;
+    count: Element;
+    share: Element;
   }> = [];
   for (let index = 0; index < COLLECTION_SLOTS; index++) {
     const box = create(doc, HTML_NS, "div", {
@@ -583,7 +620,7 @@ export function installStatusWidget(
   }
 
   function renderSlot(
-    target: { box: any; value: any; label: any },
+    target: { box: Element; value: Element; label: Element },
     metric: MetricId | null,
   ) {
     target.box.setAttribute("data-hidden", metric ? "false" : "true");
@@ -640,7 +677,7 @@ export function installStatusWidget(
     if (!digest) return;
     const cells = heatGrid(digest.days, new Date());
     cells.forEach((cell, index) => {
-      const element = heatCells[index];
+      const element = heatCells.at(index);
       if (!element) return;
       element.setAttribute("data-level", String(cell.level));
       element.setAttribute("title", `${cell.day} · ${cell.count}`);
@@ -650,7 +687,7 @@ export function installStatusWidget(
     for (let week = 0; week < HEAT_WEEKS; week++) {
       const day = cells[week * 7]?.day || "";
       const month = day.slice(0, 7);
-      const label = heatMonthCells[week];
+      const label = heatMonthCells.at(week);
       if (!label) continue;
       if (month && month !== previous) {
         label.textContent = formatMonthLabel(day);
@@ -686,16 +723,17 @@ export function installStatusWidget(
     recentText.setAttribute("data-hidden", rows.length ? "true" : "false");
     if (!rows.length) recentText.textContent = strings.panel.empty;
     recentSlots.forEach((slotRow, index) => {
-      const row = rows[index];
+      const row = rows.at(index);
       slotRow.box.setAttribute("data-hidden", row ? "false" : "true");
       if (!row) return;
       slotRow.title.textContent = row.title || strings.panel.untitled;
       slotRow.title.setAttribute("title", row.title || "");
       slotRow.chips.forEach((chip, chipIndex) => {
-        const type = row.types[chipIndex];
+        const type = row.types.at(chipIndex);
         chip.setAttribute("data-hidden", type ? "false" : "true");
         if (!type) return;
-        chip.textContent = `${strings.panel.categories?.[type.category] || type.category} ${type.count}`;
+        const category = categoryLabel(strings.panel, type.category);
+        chip.textContent = `${category} ${type.count}`;
       });
     });
   }
@@ -709,10 +747,10 @@ export function installStatusWidget(
       rows.length ? "false" : "true",
     );
     collectionSlots.forEach((slotRow, index) => {
-      const row = rows[index];
+      const row = rows.at(index);
       slotRow.box.setAttribute("data-hidden", row ? "false" : "true");
       if (!row) return;
-      const name = (row as any).name || row.id;
+      const name = row.name || row.id;
       slotRow.name.textContent = name;
       slotRow.name.setAttribute("title", name);
       slotRow.count.textContent = compactNumber(row.count, locale);
@@ -808,34 +846,36 @@ export function installStatusWidget(
     }, 400);
   }
 
-  const onButtonClick = (event?: any) => {
+  const onButtonClick = (event?: Event) => {
     event?.preventDefault?.();
     togglePanel();
   };
-  const onButtonKeyDown = (event: any) => {
-    if (event?.key === "Enter" || event?.key === " ") {
+  const onButtonKeyDown = (event: Event) => {
+    const key = (event as KeyboardEvent).key;
+    if (key === "Enter" || key === " ") {
       event.preventDefault?.();
       togglePanel();
     }
   };
-  const onContextMenu = (event: any) => {
-    event?.preventDefault?.();
+  const onContextMenu = (event: Event) => {
+    event.preventDefault();
+    const pointer = event as MouseEvent;
     try {
-      menu.openPopupAtScreen?.(event.screenX, event.screenY, true);
+      menu.openPopupAtScreen?.(pointer.screenX, pointer.screenY, true);
     } catch (error) {
       ztoolkit.log("[ZoTracer] Unable to open the status menu", error);
     }
   };
-  const onMenuCommand = (event: any) => {
-    const target = event?.target;
+  const onMenuCommand = (event: Event) => {
+    const target = event.target as Element | null;
     if (!target) return;
-    if (target.getAttribute?.("data-action") === "open") {
+    if (target.getAttribute("data-action") === "open") {
       open();
       return;
     }
-    const slotId = target.getAttribute?.("data-slot");
+    const slotId = target.getAttribute("data-slot");
     if (slotId !== "primary" && slotId !== "secondary") return;
-    const metric = target.getAttribute?.("data-metric");
+    const metric = target.getAttribute("data-metric");
     if (slotId === "primary" && metric && metric !== "none")
       setSlot("primary", metric as MetricId);
     if (slotId === "secondary")
@@ -862,12 +902,12 @@ export function installStatusWidget(
   panel.addEventListener("popuphidden", onPanelHidden);
   const unsubscribe = subscribe?.(schedule);
 
-  const view = doc.defaultView as any;
+  const view = doc.defaultView;
   const onFocus = () => void load();
-  view?.addEventListener?.("focus", onFocus);
+  view?.addEventListener("focus", onFocus);
   if (refreshIntervalMs > 0 && typeof setInterval === "function")
     interval = setInterval(() => {
-      if (view?.document?.hasFocus === false) return;
+      if (view && !view.document.hasFocus()) return;
       void load();
     }, refreshIntervalMs);
 
@@ -882,7 +922,7 @@ export function installStatusWidget(
       active = false;
       if (debounceTimer !== undefined) clearTimeout(debounceTimer);
       if (interval !== undefined) clearInterval(interval);
-      view?.removeEventListener?.("focus", onFocus);
+      view?.removeEventListener("focus", onFocus);
       unsubscribe?.();
       button.removeEventListener("click", onButtonClick);
       button.removeEventListener("keydown", onButtonKeyDown);

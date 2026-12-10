@@ -9,7 +9,12 @@ import {
   STATUS_WIDGET_SECONDARY_PREF,
   type StatusWidgetHandle,
 } from "./statusWidget";
-import { isMetric, type MetricId } from "./activitySummary";
+import {
+  isMetric,
+  type ActivitySummary,
+  type MetricId,
+} from "./activitySummary";
+import type { ActivityDigest } from "./activityDigest";
 import { ActivityLog } from "./activitiesLog";
 import { rollupByRoot } from "./activityDigest";
 
@@ -298,6 +303,13 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
   },
 };
 
+const OVERRIDES = new Map(
+  Object.entries(LANGUAGE_OVERRIDES).map(([language, messages]) => [
+    language,
+    new Map(Object.entries(messages)),
+  ]),
+);
+
 /**
  * Resolve a Fluent message, falling back to English when the catalog is not
  * loaded yet or the message is missing. getString returns the prefixed id in
@@ -307,8 +319,8 @@ function localizedString(id: string, fallback: string): string {
   try {
     const language = Zotero.Prefs.get(LANGUAGE_PREF, true);
     const overrides =
-      typeof language === "string" ? LANGUAGE_OVERRIDES[language] : undefined;
-    const override = overrides?.[id];
+      typeof language === "string" ? OVERRIDES.get(language) : undefined;
+    const override = overrides?.get(id);
     if (override) return override;
   } catch {
     /* preferences may be unavailable */
@@ -319,6 +331,32 @@ function localizedString(id: string, fallback: string): string {
   } catch {
     return fallback;
   }
+}
+
+type StatusDatabase = {
+  getActivitySummary: () => Promise<ActivitySummary>;
+  getActivityDigest: () => Promise<ActivityDigest>;
+};
+
+type ZotracerNamespace = {
+  DatabaseManager?: { getInstance: () => StatusDatabase };
+};
+
+type PrefsWithObservers = typeof Zotero.Prefs & {
+  registerObserver: (
+    name: string,
+    handler: (value: unknown) => void,
+    global: boolean,
+  ) => symbol;
+  unregisterObserver: (symbol: symbol) => void;
+};
+
+function zotracerNamespace() {
+  return (Zotero as unknown as { ZoTracer?: ZotracerNamespace }).ZoTracer;
+}
+
+function prefsWithObservers() {
+  return Zotero.Prefs as unknown as PrefsWithObservers;
 }
 
 type StatusWidgetState = {
@@ -470,7 +508,7 @@ export class UIManager {
    */
   public async registerStatusWidget(win: Window): Promise<void> {
     if (this.widgets.has(win)) return;
-    const manager = (Zotero as any).ZoTracer?.DatabaseManager;
+    const manager = zotracerNamespace()?.DatabaseManager;
     if (!manager?.getInstance) return;
     const state: StatusWidgetState = { disposed: false, observers: [] };
     this.widgets.set(win, state);
@@ -480,7 +518,7 @@ export class UIManager {
     for (const key of [ENABLED_PREF, PRIMARY_PREF, SECONDARY_PREF]) {
       try {
         state.observers.push(
-          (Zotero.Prefs as any).registerObserver(key, react, true),
+          prefsWithObservers().registerObserver(key, react, true),
         );
       } catch (error) {
         ztoolkit.log("[ZoTracer] Unable to observe the status pref", error);
@@ -502,7 +540,7 @@ export class UIManager {
       state.handle.render();
       return;
     }
-    const manager = (Zotero as any).ZoTracer?.DatabaseManager;
+    const manager = zotracerNamespace()?.DatabaseManager;
     if (!manager?.getInstance) return;
     const container = win.document.getElementById("zotero-tabs-toolbar");
     if (!container) {
@@ -511,7 +549,7 @@ export class UIManager {
     }
     const widgetLocale = () => {
       const language = readPref(LANGUAGE_PREF);
-      if (typeof language === "string" && LANGUAGE_OVERRIDES[language])
+      if (typeof language === "string" && OVERRIDES.has(language))
         return language;
       try {
         return Zotero.locale;
@@ -708,7 +746,7 @@ export class UIManager {
         }
         for (const symbol of widget.observers) {
           try {
-            (Zotero.Prefs as any).unregisterObserver(symbol);
+            prefsWithObservers().unregisterObserver(symbol);
           } catch {
             /* the observer list may already be gone */
           }

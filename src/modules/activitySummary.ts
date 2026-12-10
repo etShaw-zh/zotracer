@@ -44,7 +44,10 @@ export interface ActivitySummary {
 }
 
 export interface Queryable {
-  queryAsync(sql: string, params?: unknown[]): Promise<any[]>;
+  queryAsync(
+    sql: string,
+    params?: unknown[],
+  ): Promise<Array<Record<string, unknown>>>;
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -128,9 +131,9 @@ export async function readDayCounts(
     "SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS count FROM activities WHERE visible = 1 GROUP BY day ORDER BY day DESC LIMIT ?",
     [limit],
   );
-  return (rows || []).map((row: any) => ({
-    day: String(row.day ?? ""),
-    count: Number(row.count) || 0,
+  return (rows || []).map((row) => ({
+    day: String(row?.day ?? ""),
+    count: Number(row?.count) || 0,
   }));
 }
 
@@ -171,13 +174,29 @@ export function exactNumber(value: number, locale?: string) {
   }
 }
 
+/** The raw count behind one metric, without computed member access. */
+export function metricNumber(summary: ActivitySummary, metric: MetricId) {
+  switch (metric) {
+    case "today":
+      return summary.today;
+    case "week":
+      return summary.week;
+    case "streak":
+      return summary.streak;
+    case "total":
+      return summary.total;
+    case "days":
+      return summary.days;
+  }
+}
+
 /** The number a title-bar slot shows for the selected metric. */
 export function formatMetric(
   summary: ActivitySummary,
   metric: MetricId,
   locale?: string,
 ) {
-  return compactNumber(summary[metric], locale);
+  return compactNumber(metricNumber(summary, metric), locale);
 }
 
 export function isMetric(value: unknown): value is MetricId {
@@ -186,14 +205,6 @@ export function isMetric(value: unknown): value is MetricId {
 
 /** Trend bucket sizes offered by the popover. */
 export type TrendMode = "day" | "week" | "month" | "year" | "total";
-
-export const TREND_MODES: readonly TrendMode[] = [
-  "day",
-  "week",
-  "month",
-  "year",
-  "total",
-];
 
 export interface TrendPoint {
   key: string;
@@ -254,7 +265,14 @@ export function buildTrend(
   }
   if (mode === "total") return [{ key: "total", count: total }];
 
-  const window = TREND_WINDOW[mode];
+  const window =
+    mode === "day"
+      ? TREND_WINDOW.day
+      : mode === "week"
+        ? TREND_WINDOW.week
+        : mode === "month"
+          ? TREND_WINDOW.month
+          : TREND_WINDOW.year;
   const points: TrendPoint[] = [];
   for (let offset = window - 1; offset >= 0; offset--) {
     let key: string;
