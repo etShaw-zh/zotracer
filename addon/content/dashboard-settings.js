@@ -579,6 +579,29 @@
         "settings-debug-logging",
       );
       buildTelemetry(panel);
+      buildOnboarding(panel);
+    }
+
+    function buildOnboarding(panel) {
+      const guide = card(
+        panel,
+        "settings-onboarding-title",
+        "settings-onboarding-description",
+      );
+      const status = node("p", "settings-status");
+      status.setAttribute("role", "status");
+      status.hidden = true;
+      const reopen = button(
+        tr("settings-onboarding-reopen"),
+        () => {
+          writePref(zotero, "onboardingCompleted", false);
+          status.hidden = false;
+          status.textContent = tr("settings-onboarding-reopened");
+        },
+        "settings-button",
+      );
+      reopen.id = "settings-onboarding-reopen";
+      guide.append(reopen, status);
     }
 
     async function sendTelemetrySnapshot() {
@@ -1218,28 +1241,31 @@
           "success",
         );
       // Ensure a newly opened dashboard gains recovered rows once startup work ends.
-      void (async () => {
-        const manager = await getManager();
-        const before = await manager.getHistoryBackfillStatus();
-        const charteroBefore = await manager.getCharteroImportStatus();
-        const [result, charteroResult] = await Promise.all([
-          manager.startHistoryBackfill(),
-          manager.startCharteroImport(),
-        ]);
-        if (
-          !win.closed &&
-          ((result && before?.status !== "complete") ||
-            (charteroResult && charteroBefore?.status !== "complete"))
-        ) {
-          await ui.loadData?.();
-          if (ui.view === "settings") {
-            await loadHistory();
-            await loadChartero();
+      // When the onboarding gate is active, it owns recovery and the initial loadData().
+      if (!ui.onboardingActive) {
+        void (async () => {
+          const manager = await getManager();
+          const before = await manager.getHistoryBackfillStatus();
+          const charteroBefore = await manager.getCharteroImportStatus();
+          const [result, charteroResult] = await Promise.all([
+            manager.startHistoryBackfill(),
+            manager.startCharteroImport(),
+          ]);
+          if (
+            !win.closed &&
+            ((result && before?.status !== "complete") ||
+              (charteroResult && charteroBefore?.status !== "complete"))
+          ) {
+            await ui.loadData?.();
+            if (ui.view === "settings") {
+              await loadHistory();
+              await loadChartero();
+            }
           }
-        }
-      })().catch((error) =>
-        ui.debug?.("history recovery", error?.message || String(error)),
-      );
+        })().catch((error) =>
+          ui.debug?.("history recovery", error?.message || String(error)),
+        );
+      }
       if (readPref(zotero, "autoUpdate", false) === true)
         void checkUpdate({ silent: true });
       if (ui.telemetry?.isEnabled?.()) {

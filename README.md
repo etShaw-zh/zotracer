@@ -1,4 +1,4 @@
-English | [简体中文](doc/README-zhCN.md)
+English | [简体中文](README-zhCN.md)
 
 # ZoTracer
 
@@ -105,7 +105,7 @@ All reading logs, notes, annotations, and database backups stay locally on your 
 
 - **GitHub release & star checks:** optional update checks and the sidebar star badge query GitHub's public API.
 - **Insights (AI):** sends only the fragments you preview and approve to the provider endpoint you configure.
-- **Anonymous usage statistics (opt-in, off by default):** when explicitly enabled under **Settings → Advanced**, sends a weekly bucketed environment and database-scale snapshot to the configured collector (or the built-in Cloudflare Worker by default, without user IDs, IPs, paths, or library/paper content), visible in full before sending.
+- **Anonymous usage statistics (opt-in, off by default):** the dashboard setup screen asks once and keeps it off unless you turn it on; you can also change it any time under **Settings → Advanced**. When enabled, it sends a weekly bucketed environment and database-scale snapshot to the configured collector (or the built-in Cloudflare Worker by default, without user IDs, IPs, paths, or library/paper content), visible in full before sending.
 
 ## Documentation and development
 

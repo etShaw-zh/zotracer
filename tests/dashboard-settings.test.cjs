@@ -608,3 +608,31 @@ test("a restored dashboard can discover and install another update", async () =>
   f.find("settings-update-download").listeners.click();
   assert.equal(installs, 1);
 });
+
+test("the setup guide can be reopened from the developer panel", async () => {
+  const f = frontend({
+    prefs: [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],
+  });
+  f.ui.renderSettings();
+  await flush();
+  const advanced = f.find("settings-panel-developer").all();
+  assert.ok(
+    advanced.some((node) => node.id === "settings-onboarding-reopen"),
+    "the advanced panel offers the setup guide again",
+  );
+
+  f.find("settings-onboarding-reopen").listeners.click();
+  await flush();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.dashboard.onboardingCompleted"),
+    false,
+  );
+  const status = f
+    .find("settings-panel-developer")
+    .all()
+    .filter((node) => node.className === "settings-status" && !node.hidden);
+  assert.ok(
+    status.some((node) => node.textContent.length > 0),
+    "reopening confirms what happens next",
+  );
+});

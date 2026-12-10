@@ -1,9 +1,9 @@
-[English](../README.md) | 简体中文
+[English](README.md) | 简体中文
 
 # ZoTracer
 
 [![Using Zotero Plugin Template](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=logo=github)](https://github.com/windingwind/zotero-plugin-template)
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](../LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![zotero target version](https://img.shields.io/badge/Zotero-7+-green?style=&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
 [![Latest release](https://img.shields.io/github/v/release/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/releases)
 [![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
@@ -11,7 +11,7 @@
 [![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotracer.svg)](https://zoteroplugins.org/p/zotracer)
 
-<img src="imgs/social-preview.jpg" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
+<img src="doc/imgs/social-preview.jpg" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
 
 ## 查看研究活动
 
@@ -23,7 +23,7 @@ ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动
 
 同一文献的连续操作会分组展示，方便浏览。活动明细可按活动类型或批注颜色筛选；展开**标签**可搜索标签，并查看按活动次数排序的标签列表。也可直接在 Zotero 中打开关联文献，继续阅读。
 
-<img src="imgs/readme/activity-zhCN.png" alt="按文献分组的活动记录，以及活动类型、批注颜色和标签筛选" width="1000" />
+<img src="doc/imgs/readme/activity-zhCN.png" alt="按文献分组的活动记录，以及活动类型、批注颜色和标签筛选" width="1000" />
 
 将筛选后的活动记录**导出为 CSV**，或手动**发送到 [Flomo](https://flomoapp.com/)**，便于整理和回顾。
 
@@ -31,12 +31,12 @@ ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动
 
 按**收藏夹**查看活动分布，逐层展开子收藏夹，并查看其中的活动记录。在**高频关注**中切换**文献、作者、期刊**排行，了解自己经常阅读和互动的文献及其来源。
 
-<img src="imgs/readme/rankings-zhCN.png" alt="高频关注页面中的作者排行，可切换文献、作者与期刊" width="1000" />
+<img src="doc/imgs/readme/rankings-zhCN.png" alt="高频关注页面中的作者排行，可切换文献、作者与期刊" width="1000" />
 
 <details>
 <summary>展开子收藏夹</summary>
 
-<img src="imgs/readme/collections-zhCN.png" alt="展开子收藏夹后的活动分布" width="1000" />
+<img src="doc/imgs/readme/collections-zhCN.png" alt="展开子收藏夹后的活动分布" width="1000" />
 
 </details>
 
@@ -44,7 +44,7 @@ ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动
 
 **研究回顾**展示以往记录的笔记与批注。**随机漫步**每次随机呈现一个片段，同时显示关联文献与标签。你可以继续查看下一个片段、展开相关活动记录，或直接打开 Zotero 中的文献或批注。
 
-<img src="imgs/readme/wander-zhCN.png" alt="随机漫步中的批注片段、关联文献和相关活动入口" width="1000" />
+<img src="doc/imgs/readme/wander-zhCN.png" alt="随机漫步中的批注片段、关联文献和相关活动入口" width="1000" />
 
 材料来源可选个人文库中的笔记与批注、群组文库中的共享材料，或已记录的订阅文献标题。RSS 订阅在 Zotero 中管理，订阅材料仅包含标题信息。
 
@@ -55,7 +55,7 @@ ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动
 <details>
 <summary>预览洞察材料</summary>
 
-<img src="imgs/readme/insights-zhCN.png" alt="新建洞察面板中的日期、来源和材料选择" width="1000" />
+<img src="doc/imgs/readme/insights-zhCN.png" alt="新建洞察面板中的日期、来源和材料选择" width="1000" />
 
 确认后仅发送预览中的记录，不发送附件或 PDF 全文。发送的内容按所选服务商的数据政策处理，调用可能产生费用。
 
@@ -67,15 +67,15 @@ ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动
 
 每枚徽章设有**铜、银、金、钻石**四个等级。点击徽章可查看 3D 圆章、各等级的达成条件与日期，并生成单枚徽章分享卡。
 
-<img src="imgs/readme/milestones-zhCN.png" alt="研究里程碑及其等级进度与 3D 圆章" width="1000" />
+<img src="doc/imgs/readme/milestones-zhCN.png" alt="研究里程碑及其等级进度与 3D 圆章" width="1000" />
 
-[查看徽章规则与阈值](dashboard.md#tiered-badges)。
+[查看徽章规则与阈值](doc/dashboard.md#tiered-badges)。
 
 ## 分享研究记录
 
 从侧栏生成 **PNG 分享卡片**，展示活动统计、热力图和里程碑。可自选最多 6 枚徽章，其余位置按徽章等级自动补齐。卡片不含二维码和网址，可保存或复制后分享。
 
-<img src="imgs/readme/share-zhCN.png" alt="本地生成的研究分享卡片，底部为简洁品牌落款" width="1000" />
+<img src="doc/imgs/readme/share-zhCN.png" alt="本地生成的研究分享卡片，底部为简洁品牌落款" width="1000" />
 
 截图中的数据均为演示数据。
 
@@ -95,7 +95,7 @@ ZoTracer 也收录于 [Zotero 插件市场](https://github.com/syt2/zotero-addon
 - **历史恢复：** 根据 Zotero 中的文献添加日期补入入库记录，或导入可用的 Chartero 阅读历史。前者记录文献何时加入文库；后者保留来源及可用的阅读时长、页数信息。
 - **数据与设置：** 查看本地数据库统计、导出备份，或导入并合并记录。偏好设置分为常规、数据、AI 和高级四类，还可检查更新、查看 AI 请求次数与 Token 用量，以及开启调试日志。
 
-[阅读研究面板说明](dashboard.md)，了解日期导航、筛选、收藏夹统计规则、里程碑与发现功能。
+[阅读研究面板说明](doc/dashboard.md)，了解日期导航、筛选、收藏夹统计规则、里程碑与发现功能。
 
 </details>
 
@@ -105,11 +105,11 @@ ZoTracer 也收录于 [Zotero 插件市场](https://github.com/syt2/zotero-addon
 
 - **GitHub 更新与星标显示**：手动或开启自动检查更新、以及侧栏 Star 计数会请求 GitHub 公开接口。
 - **研究洞察（AI）**：仅将你手动勾选并在预览中确认的内容发送至你自己配置的服务端点。
-- **匿名使用统计（默认关闭）**：仅当你在**偏好设置 → 高级**中主动开启后，每周向接收端点（默认使用官方托管的 Cloudflare Worker，也可自定义）发送一次经分桶处理的环境与数据库规模快照（不含任何个人标识、文件路径、API 密钥或文献/标签内容，发送前可完整预览载荷）。
+- **匿名使用统计（默认关闭）**：进入面板时的初始化引导会询问一次，未主动开启则保持关闭；也可随时在**偏好设置 → 高级**中开启或关闭。开启后每周向接收端点（默认使用官方托管的 Cloudflare Worker，也可自定义）发送一次经分桶处理的环境与数据库规模快照（不含任何个人标识、文件路径、API 密钥或文献/标签内容，发送前可完整预览载荷）。
 
 ## 文档与开发
 
-[研究面板说明](dashboard.md) · [数据库设计](database.md) · [贡献指南](../CONTRIBUTING.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues)
+[研究面板说明](doc/dashboard.md) · [数据库设计](doc/database.md) · [贡献指南](CONTRIBUTING.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues)
 
 测试与构建需要 **Node.js 24+**；数据库测试使用 `node:sqlite`。
 
@@ -123,4 +123,4 @@ npm run build
 
 基于 [Zotero](https://www.zotero.org/) 与 [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) 构建。感谢 [zotero-addons](https://github.com/syt2/zotero-addons) 与 [zotero-plugins](https://github.com/zotero-chinese/zotero-plugins) 社区。
 
-本项目以 [AGPL-3.0-or-later](../LICENSE) 开源，不提供任何担保。如需其他授权方式，请联系 <et_shaw@126.com>。
+本项目以 [AGPL-3.0-or-later](LICENSE) 开源，不提供任何担保。如需其他授权方式，请联系 <et_shaw@126.com>。
