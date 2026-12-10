@@ -32,7 +32,7 @@ export interface ActivitySummary {
   /** Recorded activities across today and the 29 preceding days. */
   month: number;
   /** The last seven days, oldest first, including days without activity. */
-  days7: { day: string; count: number }[];
+  days7: Array<{ day: string; count: number }>;
   /** Consecutive days with at least one activity, ending today or yesterday. */
   streak: number;
   /** Every recorded activity in the retained history. */
@@ -94,7 +94,7 @@ function summarizeDays(days: DayCount[], now: Date): ActivitySummary {
     month += counts.get(dayKey(shiftDay(now, -offset))) ?? 0;
   }
 
-  const days7: { day: string; count: number }[] = [];
+  const days7: Array<{ day: string; count: number }> = [];
   for (let offset = 6; offset >= 0; offset--) {
     const key = dayKey(shiftDay(now, -offset));
     days7.push({ day: key, count: counts.get(key) ?? 0 });
@@ -131,7 +131,7 @@ export async function readDayCounts(
     "SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS count FROM activities WHERE visible = 1 GROUP BY day ORDER BY day DESC LIMIT ?",
     [limit],
   );
-  return rows.map((row) => ({
+  return (rows || []).map((row) => ({
     day: String(row?.day ?? ""),
     count: Number(row?.count) || 0,
   }));

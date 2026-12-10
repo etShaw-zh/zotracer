@@ -17,7 +17,7 @@ export interface ArticleActivity {
   /** Article title when the library still has one. */
   title: string | null;
   total: number;
-  types: { category: ActivityCategory; count: number }[];
+  types: Array<{ category: ActivityCategory; count: number }>;
 }
 
 export interface CollectionActivity {
@@ -108,7 +108,7 @@ export function rollupByRoot(
 
 /** Fold per-article counts into a collection ranking. */
 export function rankCollections(
-  rows: { ids: string | null; count: number }[],
+  rows: Array<{ ids: string | null; count: number }>,
   limit: number,
 ): { collections: CollectionActivity[]; total: number } {
   const counts = new Map<string, number>();
