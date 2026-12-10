@@ -40,6 +40,14 @@ export default defineConfig({
         target: "firefox115",
         outfile: `build/addon/content/scripts/${pkg.config.addonRef}.js`,
       },
+      // Dashboard styles are split by view under src/styles and
+      // bundled back into the single stylesheet the window loads.
+      {
+        entryPoints: ["src/styles/dashboard.css"],
+        bundle: true,
+        target: "firefox115",
+        outfile: "build/addon/content/dashboard.css",
+      },
     ],
   },
 

@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
+const path = require("node:path");
 const vm = require("node:vm");
 const model = require("../addon/content/dashboard-model.js");
 test("timeline and export grouping distinguish articles across libraries", () => {
@@ -1543,7 +1544,11 @@ test("initial load keeps toolbar controls stable and floats status notice out of
   );
   assert.match(xhtml, /<html:span id="all-active-days">—<\/html:span\s*>/);
 
-  const css = fs.readFileSync("addon/content/dashboard.css", "utf8");
+  // Styles are split by view and concatenated through the import entry.
+  const cssEntry = fs.readFileSync("src/styles/dashboard.css", "utf8");
+  const css = [...cssEntry.matchAll(/@import\s+"\.\/([^"]+)";/g)]
+    .map((match) => fs.readFileSync(path.join("src/styles", match[1]), "utf8"))
+    .join("");
   assert.match(css, /\.workspace-scroll\s*\{[^}]*position:\s*relative;/);
   assert.match(css, /#dashboard-status\.notice\s*\{[^}]*position:\s*absolute;/);
   assert.match(css, /\.toolbar-dates\s*\{[^}]*overflow-y:\s*hidden;/);
@@ -2370,4 +2375,21 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   view.view = "milestones";
   await view.loadData();
   assert.equal(requests[1], undefined, "milestones need the whole timeline");
+});
+
+test("every dashboard style fragment is wired through the import entry", () => {
+  const entry = fs.readFileSync("src/styles/dashboard.css", "utf8");
+  const imported = [...entry.matchAll(/@import\s+"\.\/([^"]+)";/g)].map(
+    (match) => match[1],
+  );
+  const files = fs
+    .readdirSync("src/styles")
+    .filter((name) => name.endsWith(".css") && name !== "dashboard.css")
+    .sort();
+  assert.deepEqual(imported.slice().sort(), files);
+  const css = imported
+    .map((name) => fs.readFileSync(path.join("src/styles", name), "utf8"))
+    .join("");
+  assert.match(css, /\.workspace-scroll\s*\{/);
+  assert.match(css, /\.onboarding-backdrop\s*\{/);
 });

@@ -88,6 +88,12 @@ performance still requires validation against a real Zotero history.
 - Keep internal agent planning documents such as `docs/superpowers/plans/` local; do not commit them. The `docs/superpowers/` directory is ignored.
 - Creating a local commit does not imply permission to push or publish it.
 
+## Dashboard frontend
+
+The dashboard stylesheet is split by view under `src/styles/`. `src/styles/dashboard.css` is the only entry: it imports the fragments in cascade order, and the esbuild build bundles them into `content/dashboard.css` inside the XPI. Edit the fragments and add any new fragment to the import list; a test checks that every fragment is imported and that the entry stays in sync. The bundled stylesheet is generated, not committed.
+
+The dashboard scripts are still classic scripts loaded in order by `addon/content/activityLog.xhtml`; keep their load order when adding or renaming one. Module bundling is tracked separately so the window keeps working while files move.
+
 ## Adding a milestone badge
 
 To add a new milestone badge consistently across artwork, calculation logic, localization, and tests, follow the checklist in [doc/dashboard.md](doc/dashboard.md#adding-a-badge).

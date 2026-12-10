@@ -1,0 +1,302 @@
+/* Keep navigation/footer fixed while many library groups scroll independently. */
+.app-shell {
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+.sidebar {
+  padding: 22px 12px 14px;
+  overflow: hidden;
+}
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-bottom: 26px;
+  min-width: 0;
+}
+.sidebar-header .brand {
+  padding: 0 0 0 8px;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-header .brand-mark {
+  width: 33px;
+  height: 33px;
+  font-size: 22px;
+  flex: none;
+  border-radius: 10px;
+}
+.sidebar-header .brand strong {
+  font-size: 18px;
+}
+.sidebar-header .brand-copy {
+  min-width: 0;
+}
+.sidebar-header .brand-copy > span {
+  font-size: 6px;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+.sidebar-toggle {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 30px;
+  padding: 0;
+  flex: none;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.sidebar-toggle:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sidebar-toggle svg {
+  width: 15px;
+  height: 15px;
+  transform: rotate(180deg);
+}
+.sidebar-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.sidebar-content > .nav-caption {
+  flex: none;
+  margin-bottom: 10px;
+}
+.nav-list {
+  flex: none;
+}
+.sidebar .nav-button {
+  padding: 11px 12px;
+  gap: 11px;
+}
+/* Account sits directly under the discovery group, not pinned to the bottom. */
+.account-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  margin-top: 18px;
+  padding-top: 0;
+  border-top: 0;
+}
+.account-block .account-caption {
+  margin: 0 0 12px;
+  padding: 0 12px;
+}
+.account-block .account-link {
+  margin: 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  gap: 10px;
+}
+.sidebar-bottom {
+  flex: none;
+  margin-top: auto;
+  padding-top: 17px;
+}
+.sidebar-utilities {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 0;
+}
+#theme-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: inherit;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px #00000004;
+}
+#theme-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#theme-symbol svg {
+  width: 17px;
+  height: 17px;
+}
+#github-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 550;
+  box-shadow: 0 1px 2px #00000004;
+}
+#github-link svg {
+  width: 15px;
+  height: 15px;
+}
+.github-count {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  border-left: 1px solid var(--line);
+  padding-left: 8px;
+  white-space: nowrap;
+}
+#theme-toggle:hover,
+#github-link:hover {
+  background: var(--soft);
+  border-color: var(--muted);
+}
+#dashboard-app[data-sidebar="collapsed"] {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar {
+  padding: 18px 8px 14px;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-header {
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+#dashboard-app[data-sidebar="collapsed"] .brand {
+  padding: 0;
+  flex: none;
+}
+#dashboard-app[data-sidebar="collapsed"] .brand-copy,
+#dashboard-app[data-sidebar="collapsed"] .nav-caption,
+#dashboard-app[data-sidebar="collapsed"] .nav-label,
+#dashboard-app[data-sidebar="collapsed"] .nav-count,
+#dashboard-app[data-sidebar="collapsed"] .github-label,
+#dashboard-app[data-sidebar="collapsed"] .github-count {
+  display: none;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle {
+  height: 24px;
+  width: 28px;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle svg {
+  transform: none;
+}
+#dashboard-app[data-sidebar="collapsed"] .nav-button {
+  justify-content: center;
+  height: 42px;
+  padding: 0;
+  gap: 0;
+}
+#dashboard-app[data-sidebar="collapsed"] .nav-list {
+  gap: 8px;
+}
+#dashboard-app[data-sidebar="collapsed"] .account-block {
+  margin-top: 15px;
+  padding-top: 0;
+}
+#dashboard-app[data-sidebar="collapsed"] .account-link {
+  justify-content: center;
+  height: 40px;
+  padding: 0;
+}
+#dashboard-app[data-sidebar="collapsed"] .account-link > span:last-child {
+  display: none;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-bottom {
+  margin-top: auto;
+  padding-top: 15px;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-utilities {
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 0;
+}
+#dashboard-app[data-sidebar="collapsed"] #github-link {
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+@media (max-width: 1050px) {
+  .app-shell {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .sidebar-header .brand-copy > span {
+    display: none;
+  }
+  .sidebar-header .brand {
+    gap: 7px;
+    padding-left: 3px;
+  }
+  .sidebar-header .brand strong {
+    font-size: 15px;
+  }
+  .sidebar-header .brand-mark {
+    width: 29px;
+    height: 29px;
+    font-size: 20px;
+  }
+  .sidebar-header {
+    gap: 2px;
+  }
+  .sidebar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  #github-link {
+    padding: 0 9px;
+    gap: 6px;
+  }
+  .github-count {
+    padding-left: 6px;
+  }
+  .sidebar-utilities {
+    gap: 6px;
+  }
+}
+
+:root[data-theme="dark"] .sidebar .nav-button.selected {
+  background: #284137;
+  color: #e5eee8;
+}
+@media (max-height: 720px) {
+  .sidebar {
+    padding-top: 16px;
+    padding-bottom: 12px;
+  }
+  .sidebar-header {
+    margin-bottom: 16px;
+  }
+  .sidebar .nav-button {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .sidebar .nav-list {
+    gap: 4px;
+  }
+  .account-block {
+    margin-top: 12px;
+    padding-top: 0;
+  }
+  .account-block .account-link {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .sidebar-bottom {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .sidebar-utilities {
+    margin-top: 0;
+  }
+}

@@ -1,0 +1,522 @@
+/* Left rail is navigation only; source management belongs in the main view. */
+.nav-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-bottom: 10px;
+}
+.discovery-caption {
+  margin-top: 22px;
+  padding-inline: 12px;
+}
+#dashboard-app[data-sidebar="collapsed"] .discovery-caption {
+  display: none;
+}
+#dashboard-app[data-sidebar="collapsed"] [data-view="rediscover"] {
+  margin-top: 10px;
+}
+.filter-panel .workspace-scope {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.scope-control {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.scope-control button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.scope-control button svg {
+  width: 17px;
+  height: 17px;
+}
+.scope-control button:hover {
+  color: var(--green);
+}
+.scope-control button.selected {
+  color: var(--green);
+  background: var(--tone-ffffff, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+.group-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.group-filter input,
+.group-filter select {
+  max-width: 250px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+.group-filter .subtle {
+  font-size: 10px;
+}
+
+.filter-panel .group-filter select {
+  margin-top: 0;
+  width: auto;
+}
+
+/* Two-level filter layout: compact controls, then full-width tags. */
+.filter-panel {
+  display: block;
+  padding: 18px;
+}
+.filter-primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px 26px;
+}
+.filter-panel .workspace-scope {
+  display: grid;
+  grid-template-columns: max-content;
+  justify-items: start;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+.filter-primary .field-label,
+.filter-type-field {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+}
+.filter-type-field {
+  min-width: 155px;
+}
+.filter-primary select {
+  height: 38px;
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tone-ffffff, #fff);
+  color: var(--ink);
+}
+.filter-primary .group-filter select {
+  margin-top: 0;
+}
+.filter-color-field .color-filters {
+  height: 38px;
+  align-items: center;
+  margin-top: 8px;
+}
+.filter-reset {
+  margin-left: auto;
+  align-self: center;
+  white-space: nowrap;
+}
+.filter-tags-section {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+  min-width: 0;
+}
+.filter-tags-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#tag-search {
+  width: 240px;
+  max-width: 70%;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tone-ffffff, #fff);
+  color: var(--ink);
+  font-size: 11px;
+}
+#tag-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 6px;
+  margin: 0;
+}
+#tag-filters.expanded {
+  max-height: 200px;
+  overflow: auto;
+  padding: 2px 4px 4px 2px;
+}
+#tag-filters .filter-chip {
+  width: 100%;
+  text-align: left;
+}
+.filter-tags-section .filter-chip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 9px;
+  min-width: 0;
+}
+.selected-tags {
+  margin: 0 0 12px;
+}
+.filter-tags-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 10px;
+}
+@media (max-width: 900px) {
+  .filter-primary {
+    gap: 14px 20px;
+  }
+}
+
+/* Group selection expands below the primary row without resizing its controls. */
+.filter-panel > .group-filter {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+.filter-panel > .group-filter input,
+.filter-panel > .group-filter select {
+  width: 220px;
+  max-width: 100%;
+  min-width: 0;
+  height: 36px;
+  margin-top: 0;
+}
+
+/* Compact branding with the tagline beneath both the mark and name. */
+.sidebar-header .brand {
+  display: grid;
+  grid-template-columns: 26px max-content;
+  column-gap: 7px;
+  row-gap: 7px;
+  align-items: center;
+}
+.sidebar-header .brand-mark {
+  width: 26px;
+  height: 26px;
+  font-size: 18px;
+  border-radius: 8px;
+}
+.sidebar-header .brand strong {
+  font-size: 18px;
+  white-space: nowrap;
+}
+.sidebar-header .brand-tagline {
+  grid-column: 1 / -1;
+  font-size: 6.5px;
+  letter-spacing: 0.35px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sidebar-header {
+  align-items: flex-start;
+}
+#dashboard-app[data-sidebar="collapsed"] .brand {
+  grid-template-columns: 26px;
+}
+#dashboard-app[data-sidebar="collapsed"] .brand-name,
+#dashboard-app[data-sidebar="collapsed"] .brand-tagline {
+  display: none;
+}
+
+/* Reserve the same vertical space for calendar navigation and custom dates. */
+.period-navigation,
+.custom-dates {
+  height: 44px;
+  min-height: 44px;
+  margin: -3px 0 20px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.custom-dates {
+  justify-content: flex-start;
+}
+.custom-dates label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.custom-dates input {
+  height: 32px;
+  min-width: 0;
+}
+
+.milestone-suggestion {
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0;
+}
+.milestone-suggestion a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.milestone-suggestion a:hover {
+  color: var(--green);
+}
+#dashboard-version {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 5px;
+}
+
+/* Keep statistics compact so article titles get the remaining table width. */
+.ranking-table {
+  table-layout: fixed;
+  min-width: 740px;
+}
+.ranking-table th,
+.ranking-table td {
+  padding: 16px 6px;
+}
+.ranking-table th {
+  font-size: 9px;
+  letter-spacing: 0.1px;
+  white-space: normal;
+}
+.ranking-table td {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ranking-table th:first-child,
+.ranking-table td:first-child {
+  width: 36px;
+}
+.ranking-table th:nth-child(2),
+.ranking-table td:nth-child(2) {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+}
+.ranking-table th:nth-child(n + 3):nth-child(-n + 6),
+.ranking-table td:nth-child(n + 3):nth-child(-n + 6) {
+  width: 62px;
+}
+.ranking-table th:nth-child(7),
+.ranking-table td:nth-child(7) {
+  width: 88px;
+}
+.ranking-table th:nth-child(8),
+.ranking-table td:nth-child(8) {
+  width: 56px;
+}
+.rank-name {
+  gap: 8px;
+  min-width: 0;
+}
+.rank-name > div {
+  min-width: 0;
+}
+.rank-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+}
+.rank-title {
+  overflow-wrap: anywhere;
+}
+.rank-share {
+  width: 36px;
+}
+
+.ranking-table th:first-child,
+.ranking-table td:first-child {
+  width: 44px;
+}
+.ranking-table th:nth-child(n + 3):nth-child(-n + 6),
+.ranking-table td:nth-child(n + 3):nth-child(-n + 6) {
+  width: 60px;
+}
+.ranking-table th:nth-child(5),
+.ranking-table td:nth-child(5) {
+  width: 76px;
+}
+.ranking-table .sort-heading {
+  gap: 2px;
+  justify-content: flex-end;
+}
+.ranking-table .sort-heading::after {
+  font-size: 9px;
+}
+.ranking-table th:first-child .sort-heading {
+  justify-content: center;
+}
+.ranking-table th:nth-child(2) .sort-heading {
+  justify-content: flex-start;
+}
+
+/* Inline time controls replace the standalone search and date row. */
+.toolbar {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 12px;
+  min-height: 38px;
+}
+.toolbar > .period-control {
+  padding: 3px;
+  gap: 2px;
+}
+.toolbar > .period-control button {
+  padding: 6px 9px;
+  font-size: 10px;
+}
+.toolbar-dates {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.toolbar .period-navigation,
+.toolbar .custom-dates {
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  gap: 6px;
+  width: max-content;
+}
+.toolbar .period-arrow {
+  width: 25px;
+  height: 26px;
+  font-size: 19px;
+  border-radius: 6px;
+  flex: none;
+}
+.toolbar #selected-period {
+  min-width: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.toolbar #period-partial {
+  display: none;
+}
+.toolbar #period-current {
+  margin: 0;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  font-size: 17px;
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.toolbar .custom-dates label {
+  gap: 5px;
+  font-size: 10px;
+}
+.toolbar .custom-dates input {
+  width: 112px;
+  height: 28px;
+  padding: 3px 5px;
+  font-size: 10px;
+}
+.toolbar-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 1050px) {
+  .toolbar {
+    gap: 8px;
+  }
+  .toolbar > .period-control button {
+    padding: 6px 7px;
+  }
+  .toolbar-actions {
+    gap: 5px;
+  }
+  .toolbar-actions .button {
+    padding-inline: 8px;
+  }
+}
+
+.milestone-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin: 28px auto 20px;
+  padding: 18px 16px 0;
+  max-width: 580px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.milestone-footer p {
+  margin: 0;
+  line-height: 1.7;
+}
+.milestone-footer .milestone-suggestion {
+  font-size: 10px;
+}
+
+.sidebar-header .brand-mark {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+/* In the icon rail, the brand mark is also the expand hit area. */
+#dashboard-app[data-sidebar="collapsed"] .sidebar-header {
+  position: relative;
+  align-items: center;
+  height: 36px;
+  min-height: 36px;
+  gap: 0;
+}
+#dashboard-app[data-sidebar="collapsed"] .brand {
+  padding: 5px;
+  width: 36px;
+  height: 36px;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  z-index: 1;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle svg {
+  opacity: 0;
+  transition: opacity 120ms ease;
+  width: 18px;
+  height: 18px;
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:hover,
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:focus-visible {
+  background: var(--soft);
+  color: var(--green);
+}
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:hover svg,
+#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:focus-visible svg {
+  opacity: 1;
+}

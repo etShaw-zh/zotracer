@@ -45,10 +45,10 @@ Additive changes therefore ship as entries in `FEATURE_MIGRATIONS` (`src/modules
 
 Every migration path takes one backup before changing data:
 
-| Situation | Backup suffix |
-| --- | --- |
-| legacy `user_activities` import | `before-normalized-v1` |
-| base schema upgrade (v1–5 → 6) | `before-schema-v6` |
+| Situation                                         | Backup suffix               |
+| ------------------------------------------------- | --------------------------- |
+| legacy `user_activities` import                   | `before-normalized-v1`      |
+| base schema upgrade (v1–5 → 6)                    | `before-schema-v6`          |
 | pending additive features on an existing database | `before-feature-migrations` |
 
 The backup must succeed; otherwise initialization stops before any table is changed. A fresh database has nothing to lose and is not backed up, and a database that already recorded the pending features is not backed up again. Additive features run in one transaction together with their ledger rows, so a failed feature leaves no partial object and retries on the next start.
