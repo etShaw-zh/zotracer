@@ -66,6 +66,7 @@ test("fresh schema contains current entities and no sessions or versions", async
     "activities",
     "contents",
     "schema_migrations",
+    "feature_migrations",
   ])
     assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => /versions|sessions|user_activities/.test(n)));
@@ -256,6 +257,94 @@ test("migration backs up, preserves every legacy event and timestamp, is idempot
   await initializeDatabase(db);
   assert.equal(db.backups, 1);
   assert.equal(await count(db, "activities"), 3);
+});
+
+test("additive features upgrade a version-six database with one backup", async () => {
+  const { db } = await setup();
+  // Simulate a database written before feature migrations existed.
+  await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
+  const { initializeDatabase } = modules();
+
+  await initializeDatabase(db);
+  assert.equal(db.backups, 1, "an existing database is backed up");
+  assert.equal(await count(db, "feature_migrations"), 1);
+  const indexes = (
+    await db.queryAsync("SELECT name FROM sqlite_master WHERE type='index'")
+  ).map((row) => row.name);
+  assert.ok(indexes.includes("activities_visible_time"));
+  assert.equal(
+    (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
+    6,
+    "additive features do not bump the base version",
+  );
+
+  await initializeDatabase(db);
+  assert.equal(db.backups, 1, "a recorded feature is not migrated again");
+});
+
+test("a failed feature backup leaves the database unchanged", async () => {
+  const { db } = await setup();
+  await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
+  db.backupOK = false;
+
+  await assert.rejects(modules().initializeDatabase(db), /backup/i);
+  const tables = (
+    await db.queryAsync("SELECT name FROM sqlite_master WHERE type='table'")
+  ).map((row) => row.name);
+  assert.ok(!tables.includes("feature_migrations"));
+  const indexes = (
+    await db.queryAsync("SELECT name FROM sqlite_master WHERE type='index'")
+  ).map((row) => row.name);
+  assert.ok(!indexes.includes("activities_visible_time"));
+  assert.equal(
+    (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
+    6,
+  );
+});
+
+test("a version-five database is backed up before upgrading", async () => {
+  const { db } = await setup();
+  await db.queryAsync("DELETE FROM schema_migrations");
+  await db.queryAsync(
+    "INSERT INTO schema_migrations (version,applied_at) VALUES (5,?)",
+    [Date.now()],
+  );
+  await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
+  const { initializeDatabase } = modules();
+
+  await initializeDatabase(db);
+  assert.equal(db.backups, 1, "the base upgrade is backed up once");
+  assert.equal(
+    (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
+    6,
+  );
+  assert.equal(await count(db, "feature_migrations"), 1);
+});
+
+test("a failed additive migration records nothing", async () => {
+  const { db } = await setup();
+  await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = async (sql, params) => {
+    if (/CREATE INDEX IF NOT EXISTS activities_visible_time/.test(sql))
+      throw new Error("index failure");
+    return query(sql, params);
+  };
+
+  await assert.rejects(modules().initializeDatabase(db), /index failure/);
+  assert.equal(
+    (await query("SELECT MAX(version) v FROM schema_migrations"))[0].v,
+    6,
+  );
+  assert.equal(
+    (await query("SELECT count(*) n FROM feature_migrations"))[0].n,
+    0,
+    "the ledger only records committed features",
+  );
 });
 
 test("failed backup leaves legacy database untouched", async () => {

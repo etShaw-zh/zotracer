@@ -4,8 +4,10 @@ import {
   createInsightSchema,
   createHistorySchema,
   createImportSchema,
+  createFeatureSchema,
   SCHEMA_VERSION,
 } from "./schema";
+import { FEATURE_MIGRATIONS, type FeatureMigration } from "./features";
 import { ActivityRepository, isIgnored, stableJSON } from "./repository";
 import type { Connection, ItemData } from "./types";
 function parse(value: any, fallback: any) {
@@ -52,6 +54,53 @@ export interface MigrationProgress {
   processed?: number;
   total?: number;
 }
+
+/** One backup before any migration: legacy import, base upgrade or feature. */
+async function backupBeforeMigration(db: Connection, suffix: string) {
+  const options = { suffix, force: true };
+  const success = db.backUpDatabase
+    ? await db.backUpDatabase(options)
+    : await db.backupDatabase?.(options.suffix, true);
+  if (success !== true)
+    throw new Error(
+      "ZoTracer migration backup failed; database was not changed",
+    );
+}
+
+async function pendingFeatureMigrations(
+  db: Connection,
+): Promise<FeatureMigration[]> {
+  const exists = (
+    await db.queryAsync(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='feature_migrations'",
+    )
+  ).length;
+  const applied = exists
+    ? new Set(
+        (await db.queryAsync("SELECT id FROM feature_migrations")).map(
+          (row: any) => row.id,
+        ),
+      )
+    : new Set<string>();
+  return FEATURE_MIGRATIONS.filter((feature) => !applied.has(feature.id));
+}
+
+async function applyFeatureMigrations(
+  db: Connection,
+  pending: FeatureMigration[],
+) {
+  await createFeatureSchema(db);
+  await db.executeTransaction(async () => {
+    for (const feature of pending) {
+      await feature.apply(db);
+      await db.queryAsync(
+        "INSERT INTO feature_migrations (id,applied_at) VALUES (?,?)",
+        [feature.id, Date.now()],
+      );
+    }
+  });
+}
+
 export async function initializeDatabase(
   db: Connection,
   onProgress: (progress: MigrationProgress) => void = () => {},
@@ -62,6 +111,18 @@ export async function initializeDatabase(
     processed?: number,
     total?: number,
   ) => onProgress({ stage, elapsedMS: Date.now() - started, processed, total });
+  // Feature migrations are additive and keep the base version untouched, so
+  // they run after every base path; only an existing database needs a backup.
+  const migrateFeatures = async (backup: boolean) => {
+    const pending = await pendingFeatureMigrations(db);
+    if (!pending.length) return;
+    if (backup) {
+      report("backup-started");
+      await backupBeforeMigration(db, "before-feature-migrations");
+      report("backup-finished");
+    }
+    await applyFeatureMigrations(db, pending);
+  };
   report("checking");
   await db.queryAsync("PRAGMA foreign_keys=ON");
   const tables = await db.queryAsync(
@@ -73,10 +134,14 @@ export async function initializeDatabase(
       "SELECT MAX(version) version FROM schema_migrations",
     );
     if (rows[0]?.version === SCHEMA_VERSION) {
+      await migrateFeatures(true);
       report("ready");
       return;
     }
     if ([1, 2, 3, 4, 5].includes(rows[0]?.version)) {
+      report("backup-started");
+      await backupBeforeMigration(db, "before-schema-v6");
+      report("backup-finished");
       await db.executeTransaction(async () => {
         if (rows[0]?.version < 5)
           for (const table of [
@@ -96,6 +161,7 @@ export async function initializeDatabase(
           [SCHEMA_VERSION, Date.now()],
         );
       });
+      await migrateFeatures(false);
       report("ready");
       return;
     }
@@ -104,14 +170,7 @@ export async function initializeDatabase(
   const legacy = names.has("user_activities");
   if (legacy) {
     report("backup-started");
-    const options = { suffix: "before-normalized-v1", force: true };
-    const success = db.backUpDatabase
-      ? await db.backUpDatabase(options)
-      : await db.backupDatabase?.(options.suffix, true);
-    if (success !== true)
-      throw new Error(
-        "ZoTracer migration backup failed; legacy database was not changed",
-      );
+    await backupBeforeMigration(db, "before-normalized-v1");
     report("backup-finished");
   }
   await db.executeTransaction(async () => {
@@ -273,5 +332,6 @@ export async function initializeDatabase(
       [SCHEMA_VERSION, Date.now()],
     );
   });
+  await migrateFeatures(false);
   report("ready");
 }
