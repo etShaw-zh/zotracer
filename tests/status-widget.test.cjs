@@ -126,6 +126,7 @@ const DIGEST = {
 
 const STRINGS = {
   label: "Research activity",
+  preparing: "Preparing your library history…",
   metrics: {
     today: "Today",
     week: "7 days",
@@ -164,12 +165,14 @@ function setup({
   fail = false,
   strings = STRINGS,
   locale,
+  recovery = { running: false },
 } = {}) {
   const events = [];
   const state = {
     slots: { ...slots },
     summary: { ...SUMMARY },
     digest: DIGEST,
+    recovery: { ...recovery },
     fail,
     opened: 0,
     notify: null,
@@ -198,6 +201,7 @@ function setup({
       if (state.fail) throw new Error("database offline");
       return state.digest;
     },
+    getRecovery: async () => state.recovery,
     open: () => {
       state.opened++;
     },
@@ -309,6 +313,53 @@ test("each slot stacks the number above the metric name", async () => {
   assert.equal(ui.slotLabel("primary").textContent, "Today");
   assert.equal(ui.slotValue("secondary").textContent, "384");
   assert.equal(ui.slotLabel("secondary").textContent, "Total");
+  assert.equal(ui.button.getAttribute("title"), "Today 7 · Total 384");
+});
+
+test("a running recovery shows an ellipsis instead of zeroes", async () => {
+  const ui = setup({ recovery: { running: true } });
+  ui.state.summary = {
+    ...SUMMARY,
+    today: 0,
+    week: 0,
+    month: 0,
+    total: 0,
+    days: 0,
+    streak: 0,
+  };
+  await ui.handle.refresh();
+  assert.equal(ui.slotValue("primary").textContent, "…");
+  assert.equal(ui.slotValue("secondary").textContent, "…");
+  assert.equal(ui.button.getAttribute("data-preparing"), "true");
+  assert.equal(ui.button.getAttribute("title"), STRINGS.preparing);
+});
+
+test("recovery does not hide activity that is already recorded", async () => {
+  const ui = setup({ recovery: { running: true } });
+  await ui.handle.refresh();
+  assert.equal(ui.slotValue("primary").textContent, "7");
+  assert.equal(ui.button.getAttribute("data-preparing"), "false");
+});
+
+test("the pill switches to the numbers as soon as recovery finishes", async () => {
+  const ui = setup({ recovery: { running: true } });
+  ui.state.summary = {
+    ...SUMMARY,
+    today: 0,
+    week: 0,
+    month: 0,
+    total: 0,
+    days: 0,
+    streak: 0,
+  };
+  await ui.handle.refresh();
+  assert.equal(ui.slotValue("primary").textContent, "…");
+
+  ui.state.recovery = { running: false };
+  ui.state.summary = { ...SUMMARY };
+  await ui.handle.refresh();
+  assert.equal(ui.slotValue("primary").textContent, "7");
+  assert.equal(ui.button.getAttribute("data-preparing"), "false");
   assert.equal(ui.button.getAttribute("title"), "Today 7 · Total 384");
 });
 

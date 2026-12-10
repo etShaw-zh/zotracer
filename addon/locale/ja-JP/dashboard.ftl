@@ -892,6 +892,7 @@ onboarding-incomplete-notice = データの復元が完了していないため�
 onboarding-step-settings = 基本設定
 onboarding-settings-updates = 更新を自動的に確認する
 onboarding-settings-theme = 外観
+onboarding-settings-status-bar = タイトルバーにアクティビティの概要を表示
 onboarding-settings-language = インターフェース言語
 onboarding-settings-language-note = 新しい言語はパネルを再読み込みした後に反映されます。
 onboarding-settings-language-reload = 今すぐ再読み込み

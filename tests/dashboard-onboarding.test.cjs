@@ -415,6 +415,10 @@ test("settings choices are written before the dashboard opens", async () => {
   const dark = themeButtons.find((node) => node.dataset.themeChoice === "dark");
   dark.listeners.click();
   assert.equal(dark.className, "selected");
+  const statusBar = backdrop.find("onboarding-status-bar");
+  assert.equal(statusBar.checked, true, "the title-bar summary is on");
+  statusBar.checked = false;
+  statusBar.listeners.change();
   const language = backdrop.find("onboarding-language");
   language.value = "zh-CN";
   language.listeners.change();
@@ -430,7 +434,23 @@ test("settings choices are written before the dashboard opens", async () => {
     env.prefs.get("extensions.zotero.zotracer.dashboard.language"),
     "zh-CN",
   );
+  assert.equal(
+    env.prefs.get("extensions.zotero.zotracer.statusWidget.enabled"),
+    false,
+  );
   assert.deepEqual(env.themeCalls, ["dark"]);
+});
+
+test("the status-bar switch starts from the stored preference", async () => {
+  const env = frontend({
+    history: [COMPLETE],
+    chartero: [IDLE_CHARTERO],
+    prefs: [["extensions.zotero.zotracer.statusWidget.enabled", false]],
+  });
+  await env.ui.init();
+  await flush();
+  const statusBar = env.backdrop().find("onboarding-status-bar");
+  assert.equal(statusBar.checked, false);
 });
 
 test("a finished setup does not interrupt the dashboard again", async () => {

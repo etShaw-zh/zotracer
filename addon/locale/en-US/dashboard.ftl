@@ -892,6 +892,7 @@ onboarding-incomplete-notice = Data recovery did not finish, so this dashboard m
 onboarding-step-settings = Basic settings
 onboarding-settings-updates = Check for updates automatically
 onboarding-settings-theme = Appearance
+onboarding-settings-status-bar = Show the activity summary in the title bar
 onboarding-settings-language = Interface language
 onboarding-settings-language-note = The new language applies after the panel reloads.
 onboarding-settings-language-reload = Reload now

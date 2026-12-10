@@ -29,6 +29,7 @@ reading-history-tooltip = Abrir el historial de lectura de ZoTracer
 
 # Title-bar activity widget
 status-widget-label = Actividad de investigación de ZoTracer
+status-widget-preparing = Preparando el historial de la biblioteca…
 status-widget-metric-today = Hoy
 status-widget-metric-week = 7 días
 status-widget-metric-streak = Racha

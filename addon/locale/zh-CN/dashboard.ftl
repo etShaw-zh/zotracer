@@ -892,6 +892,7 @@ onboarding-incomplete-notice = 数据恢复没有完成，面板内容可能不�
 onboarding-step-settings = 基础设置
 onboarding-settings-updates = 自动检查更新
 onboarding-settings-theme = 外观
+onboarding-settings-status-bar = 在标题栏显示活动小结
 onboarding-settings-language = 界面语言
 onboarding-settings-language-note = 切换后需要重新加载面板才会生效。
 onboarding-settings-language-reload = 立即重新加载

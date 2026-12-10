@@ -892,6 +892,7 @@ onboarding-incomplete-notice = 데이터 복구가 완료되지 않아 패널 �
 onboarding-step-settings = 기본 설정
 onboarding-settings-updates = 업데이트 자동 확인
 onboarding-settings-theme = 화면 모양
+onboarding-settings-status-bar = 제목 표시줄에 활동 요약 표시
 onboarding-settings-language = 인터페이스 언어
 onboarding-settings-language-note = 새 언어는 패널을 다시 불러온 뒤 적용됩니다.
 onboarding-settings-language-reload = 지금 다시 불러오기

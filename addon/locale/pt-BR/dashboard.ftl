@@ -892,6 +892,7 @@ onboarding-incomplete-notice = A recuperação de dados não foi concluída, por
 onboarding-step-settings = Configurações básicas
 onboarding-settings-updates = Verificar atualizações automaticamente
 onboarding-settings-theme = Aparência
+onboarding-settings-status-bar = Mostrar o resumo de atividade na barra de título
 onboarding-settings-language = Idioma da interface
 onboarding-settings-language-note = O novo idioma será aplicado após recarregar o painel.
 onboarding-settings-language-reload = Recarregar agora

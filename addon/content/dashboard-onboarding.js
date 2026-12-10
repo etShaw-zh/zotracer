@@ -10,6 +10,7 @@
   const L10n = root.ZoTracerL10n || null;
   const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
   const prefix = "extensions.zotero.zotracer.dashboard.";
+  const STATUS_PREFIX = "extensions.zotero.zotracer.statusWidget.";
   const COMPLETED_KEY = "onboardingCompleted";
   const POLL_MS = 600;
   const LANGUAGES = [
@@ -40,6 +41,24 @@
   function writePref(zotero, key, value) {
     try {
       zotero.Prefs.set(prefix + key, value, true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  // The title-bar summary lives outside the dashboard, so its preference sits
+  // on the addon branch rather than the dashboard one.
+  function readStatusPref(zotero, key, fallback) {
+    try {
+      const value = zotero.Prefs.get(STATUS_PREFIX + key, true);
+      return value === undefined || value === null ? fallback : value;
+    } catch {
+      return fallback;
+    }
+  }
+  function writeStatusPref(zotero, key, value) {
+    try {
+      zotero.Prefs.set(STATUS_PREFIX + key, value, true);
       return true;
     } catch {
       return false;
@@ -206,6 +225,14 @@
       }
       themeRow.append(themeGroup);
       settingsPanel.append(themeRow);
+
+      switchRow(
+        settingsPanel,
+        "onboarding-settings-status-bar",
+        readStatusPref(zotero, "enabled", true) !== false,
+        (checked) => writeStatusPref(zotero, "enabled", checked),
+        "onboarding-status-bar",
+      );
 
       const languageRow = make("div", "onboarding-row");
       languageRow.append(

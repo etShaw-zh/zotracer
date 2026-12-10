@@ -47,6 +47,10 @@ interface XulPopup extends Element {
 
 const HEAT_WEEKS = 26;
 const HEAT_DAYS = HEAT_WEEKS * 7;
+/** Refresh quickly while recovery is still filling the database. */
+const RECOVERY_POLL_MS = 4_000;
+/** The first background tick catches a recovery that started after mounting. */
+const FIRST_TICK_MS = 5_000;
 const CHART_WIDTH = 252;
 const CHART_HEIGHT = 56;
 const RECENT_SLOTS = 3;
@@ -79,6 +83,8 @@ export interface StatusPanelStrings {
 
 export interface StatusWidgetStrings {
   label: string;
+  /** Shown in place of the numbers while history recovery is still running. */
+  preparing: string;
   metrics: Record<MetricId, string>;
   menuPrimary: string;
   menuSecondary: string;
@@ -95,6 +101,8 @@ export interface StatusWidgetOptions {
   anchor?: Element | null;
   getSummary: () => Promise<ActivitySummary>;
   getDigest: () => Promise<ActivityDigest>;
+  /** Reports whether a recovery job is still writing activities. */
+  getRecovery?: () => Promise<{ running: boolean }>;
   open: () => void;
   getSlots: () => StatusSlots;
   setSlot: (slot: SlotId, metric: MetricId | null) => void;
@@ -272,6 +280,7 @@ export function installStatusWidget(
     anchor,
     getSummary,
     getDigest,
+    getRecovery,
     open,
     getSlots,
     setSlot,
@@ -601,11 +610,18 @@ export function installStatusWidget(
   let summary: ActivitySummary | null = null;
   let digest: ActivityDigest | null = null;
   let failed = false;
+  let recovering = false;
   let inflight: Promise<void> | null = null;
   let opening: Promise<void> | null = null;
   let queued = false;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-  let interval: ReturnType<typeof setInterval> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let firstTick = true;
+
+  /** Zeroes would read as "no activity" while recovery is still scanning. */
+  function preparing() {
+    return !failed && recovering && (summary?.total ?? 0) === 0;
+  }
 
   function setChecked() {
     const slots = getSlots();
@@ -629,9 +645,11 @@ export function installStatusWidget(
       target.label.textContent = "";
       return;
     }
-    target.value.textContent = summary
-      ? widgetValue(summary, metric, locale)
-      : "–";
+    target.value.textContent = preparing()
+      ? "…"
+      : summary
+        ? widgetValue(summary, metric, locale)
+        : "–";
     target.label.textContent = metricCaption(strings, metric);
   }
 
@@ -642,7 +660,15 @@ export function installStatusWidget(
     renderSlot(secondary, slots.secondary);
     divider.setAttribute("data-hidden", slots.secondary ? "false" : "true");
     button.setAttribute("data-error", failed ? "true" : "false");
-    if (summary) {
+    const waiting = preparing();
+    button.setAttribute("data-preparing", waiting ? "true" : "false");
+    if (waiting) {
+      button.setAttribute("title", strings.preparing);
+      button.setAttribute(
+        "aria-label",
+        `${strings.label}: ${strings.preparing}`,
+      );
+    } else if (summary) {
       const tooltip = widgetTooltip(summary, slots, strings, locale);
       button.setAttribute("title", tooltip);
       button.setAttribute("aria-label", `${strings.label}: ${tooltip}`);
@@ -779,9 +805,13 @@ export function installStatusWidget(
     }
     inflight = (async () => {
       try {
-        const next = await getSummary();
+        const [next, recovery] = await Promise.all([
+          getSummary(),
+          getRecovery ? getRecovery().catch(() => null) : null,
+        ]);
         if (!active) return;
         summary = next;
+        recovering = recovery?.running === true;
         failed = false;
       } catch (error) {
         if (!active) return;
@@ -905,14 +935,32 @@ export function installStatusWidget(
   const view = doc.defaultView;
   const onFocus = () => void load();
   view?.addEventListener("focus", onFocus);
-  if (refreshIntervalMs > 0 && typeof setInterval === "function")
-    interval = setInterval(() => {
-      if (view && !view.document.hasFocus()) return;
-      void load();
-    }, refreshIntervalMs);
+
+  function armRefresh() {
+    if (!active || refreshIntervalMs <= 0) return;
+    if (timer !== undefined) clearTimeout(timer);
+    const delay = Math.min(
+      refreshIntervalMs,
+      firstTick
+        ? FIRST_TICK_MS
+        : recovering
+          ? RECOVERY_POLL_MS
+          : refreshIntervalMs,
+    );
+    firstTick = false;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (!active) return;
+      if (view && !view.document.hasFocus()) {
+        armRefresh();
+        return;
+      }
+      void load().finally(armRefresh);
+    }, delay);
+  }
 
   renderPill();
-  void load();
+  void load().finally(armRefresh);
 
   return {
     refresh: () => load(),
@@ -921,7 +969,7 @@ export function installStatusWidget(
       if (!active) return;
       active = false;
       if (debounceTimer !== undefined) clearTimeout(debounceTimer);
-      if (interval !== undefined) clearInterval(interval);
+      if (timer !== undefined) clearTimeout(timer);
       view?.removeEventListener("focus", onFocus);
       unsubscribe?.();
       button.removeEventListener("click", onButtonClick);
