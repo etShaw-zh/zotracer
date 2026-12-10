@@ -1,5 +1,11 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
+import {
+  buildDashboardBundle,
+  DASHBOARD_SCRIPTS,
+} from "./scripts/build-dashboard.mjs";
 
 export default defineConfig({
   source: ["src", "addon"],
@@ -22,6 +28,23 @@ export default defineConfig({
 
   build: {
     assets: ["addon/**/*.*"],
+    // The dashboard scripts ship as one bundle; the individual sources stay
+    // in the repository for editing and tests but are removed from the build.
+    hooks: {
+      "build:copyAssets": async (ctx) => {
+        await Promise.all(
+          DASHBOARD_SCRIPTS.map((name) =>
+            rm(join(ctx.dist, "addon/content", name), { force: true }),
+          ),
+        );
+      },
+      "build:bundle": async (ctx) => {
+        await buildDashboardBundle({
+          root: process.cwd(),
+          outfile: join(ctx.dist, "addon/content/dashboard.bundle.js"),
+        });
+      },
+    },
     define: {
       ...pkg.config,
       author: pkg.author,

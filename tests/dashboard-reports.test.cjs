@@ -427,8 +427,7 @@ test("Reports navigation sits in WORKSPACE before DISCOVERY and reports view con
   assert.ok(reportsPos < discoveryPos);
   assert.ok(xhtml.includes('id="reports-toolbar"'));
   assert.ok(xhtml.includes('id="view-reports"'));
-  assert.ok(xhtml.includes("dashboard-report-model.js"));
-  assert.ok(xhtml.includes("dashboard-reports.js"));
+  assert.ok(xhtml.includes("dashboard.bundle.js"));
 
   const range = reportModel.reportRange(
     "year",

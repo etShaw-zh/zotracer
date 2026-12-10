@@ -92,7 +92,7 @@ performance still requires validation against a real Zotero history.
 
 The dashboard stylesheet is split by view under `src/styles/`. `src/styles/dashboard.css` is the only entry: it imports the fragments in cascade order, and the esbuild build bundles them into `content/dashboard.css` inside the XPI. Edit the fragments and add any new fragment to the import list; a test checks that every fragment is imported and that the entry stays in sync. The bundled stylesheet is generated, not committed.
 
-The dashboard scripts are still classic scripts loaded in order by `addon/content/activityLog.xhtml`; keep their load order when adding or renaming one. Module bundling is tracked separately so the window keeps working while files move.
+The dashboard scripts are bundled: `addon/content/activityLog.xhtml` loads only `content/dashboard.bundle.js`, which the build hook in `zotero-plugin.config.ts` produces from the ordered list in `scripts/build-dashboard.mjs`. Edit the sources under `addon/content/` and keep that list in order; the build strips the individual scripts from the package. The bundle still concatenates classic scripts with shared globals, so the window keeps working while files are converted to modules incrementally.
 
 ## Adding a milestone badge
 
