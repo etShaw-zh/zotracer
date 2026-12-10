@@ -2668,6 +2668,8 @@
       getCopyText,
       getMilestonesForImages,
     }) {
+      // The all-time scope and milestone badges need the full timeline.
+      await ui.ensureAllActivities?.();
       closeShareDialog();
       restoreFocus = doc.activeElement;
 

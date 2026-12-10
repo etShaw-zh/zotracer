@@ -786,7 +786,9 @@
       return nodes;
     }
 
-    ui.renderReports = function () {
+    ui.renderReports = async function () {
+      // Reports compare against the whole history and derive period milestones.
+      await ui.ensureAllActivities?.();
       const host = ui.byId("reports-view");
       if (!host) return;
       const report = reportModel.buildPeriodicReport({

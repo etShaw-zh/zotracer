@@ -346,3 +346,42 @@ test("settings UI defaults telemetry off, displays JSON preview, and wires manua
   assert.equal(zotero.httpCalls.length, 2);
   assert.equal(zotero.httpCalls[1].url, "http://127.0.0.1:8787/v1/telemetry");
 });
+
+test("telemetry keeps all-time totals when the dashboard holds only a window", () => {
+  const now = new Date("2026-12-09T12:00:00Z");
+  const ui = {
+    model,
+    byId: () => null,
+    libraries: [{ id: 1, type: "user", name: "Library" }],
+    workspaceRows: () => [
+      {
+        id: 1,
+        libraryId: 1,
+        articleId: 50,
+        timestamp: "2026-12-08T10:00:00Z",
+        activityType: "select_tab",
+      },
+    ],
+    allTimeSummary: {
+      total: 300,
+      articles: 42,
+      activeDays: 120,
+      first: "2024-01-02 10:00:00",
+      last: "2026-12-08 10:00:00",
+    },
+  };
+  const payload = telemetry.buildTelemetryPayload({
+    ui,
+    zotero: makeZoteroMock(),
+    stats: null,
+    now,
+  });
+
+  assert.equal(payload.activityBucket, telemetry.activityBucket(300));
+  assert.equal(payload.articleBucket, telemetry.articleBucket(42));
+  assert.equal(payload.activeDaysBucket, telemetry.activeDaysBucket(120));
+  assert.equal(
+    payload.spanMonthsBucket,
+    telemetry.spanMonthsBucket(+model.dateOf("2024-01-02 10:00:00"), now),
+  );
+});

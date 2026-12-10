@@ -2313,3 +2313,61 @@ test("activity type, color, and tag filters display unified focus banner across 
       ),
   );
 });
+
+test("loadData only asks SQL for the window the current view needs", async () => {
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    ZoTracerDashboard: require("../addon/content/dashboard-model.js"),
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync("addon/content/activityLog.js", "utf8") +
+      "\nglobalThis.view=ZoTracerActivityLog;",
+    context,
+  );
+  const view = context.view;
+  const nodes = new Map();
+  view.byId = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, {
+        value: "",
+        disabled: false,
+        hidden: false,
+        textContent: "",
+        className: "",
+      });
+    return nodes.get(id);
+  };
+  view.render = () => {};
+  view.renderScopeControls = () => {};
+  view.text = () => {};
+  view.notice = () => {};
+  view.debug = () => {};
+  const requests = [];
+  view.manager = {
+    init: async () => {},
+    getDashboardActivitiesPage: async ({ from }) => {
+      requests.push(from);
+      return [];
+    },
+    getDashboardRelations: async () => [],
+    getDashboardCollections: async () => ({
+      relations: [],
+      collections: [],
+      libraries: [],
+    }),
+    getDashboardPublications: async () => [],
+  };
+
+  view.period = "month";
+  view.view = "overview";
+  await view.loadData();
+  assert.equal(requests.length, 1);
+  assert.equal(typeof requests[0], "number");
+  assert.ok(requests[0] > 0, "a recent view narrows the SQL range");
+
+  view.view = "milestones";
+  await view.loadData();
+  assert.equal(requests[1], undefined, "milestones need the whole timeline");
+});

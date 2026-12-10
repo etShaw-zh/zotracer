@@ -165,6 +165,8 @@ test("the first-screen summary matches the dashboard model", async () => {
   assert.equal(summary.total, expected.total);
   assert.equal(summary.articles, expected.articles);
   assert.equal(summary.activeDays, expected.activeDays);
+  assert.equal(summary.first, "2026-01-01 08:00:00");
+  assert.equal(summary.last, "2026-01-02 10:00:00");
   assert.equal(summary.annotations, expected.annotations);
   assert.equal(summary.notes, expected.notes);
   assert.equal(summary.reading, expected.reading);

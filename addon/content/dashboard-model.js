@@ -970,6 +970,25 @@
     }
     return { start, end };
   }
+  /**
+   * Earliest timestamp the dashboard needs in memory for the current view.
+   * The heatmap always covers 190 days, a selected period may reach further
+   * back, and the Rankings view adds its own range. `0` means the whole
+   * timeline is required (all-time periods and Milestones).
+   */
+  function activityWindow(
+    now = new Date(),
+    { periodStart, rankingStart, allTime = false, heatDays = 190 } = {},
+  ) {
+    if (allTime) return 0;
+    const heat = new Date(now);
+    heat.setHours(0, 0, 0, 0);
+    heat.setDate(heat.getDate() - heatDays);
+    let start = +heat;
+    if (Number.isFinite(periodStart)) start = Math.min(start, periodStart);
+    if (Number.isFinite(rankingStart)) start = Math.min(start, rankingStart);
+    return Math.max(0, start);
+  }
   function shiftPeriod(period, anchor, direction, now = new Date()) {
     const date = new Date(anchor);
     if (period === "month") {
@@ -1208,6 +1227,7 @@
     rankEntities,
     milestones,
     periodRange,
+    activityWindow,
     excerpt,
   };
 });

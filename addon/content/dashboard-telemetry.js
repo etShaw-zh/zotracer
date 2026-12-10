@@ -334,23 +334,31 @@
           ? ui.activities
           : [];
     const libraries = Array.isArray(ui?.libraries) ? ui.libraries : [];
-    const summary =
-      typeof ui?.model?.summarize === "function"
+    // Views may load only a recent window; keep telemetry on all-time totals.
+    const allTime = ui?.allTimeSummary || null;
+    const summary = allTime
+      ? { activeDays: allTime.activeDays, articles: allTime.articles }
+      : typeof ui?.model?.summarize === "function"
         ? ui.model.summarize(rows)
         : { activeDays: 0, articles: 0 };
 
     let earliestTs = null;
-    for (const r of rows) {
-      if (!r?.timestamp) continue;
-      const d =
-        typeof ui?.model?.dateOf === "function"
-          ? ui.model.dateOf(r.timestamp)
-          : new Date(r.timestamp);
-      const t = d.getTime();
-      if (Number.isFinite(t) && (earliestTs === null || t < earliestTs)) {
-        earliestTs = t;
-      }
+    if (allTime?.first && typeof ui?.model?.dateOf === "function") {
+      const t = +ui.model.dateOf(allTime.first);
+      if (Number.isFinite(t)) earliestTs = t;
     }
+    if (earliestTs === null)
+      for (const r of rows) {
+        if (!r?.timestamp) continue;
+        const d =
+          typeof ui?.model?.dateOf === "function"
+            ? ui.model.dateOf(r.timestamp)
+            : new Date(r.timestamp);
+        const t = d.getTime();
+        if (Number.isFinite(t) && (earliestTs === null || t < earliestTs)) {
+          earliestTs = t;
+        }
+      }
 
     const rawVersion = String(
       ui?.byId?.("dashboard-version")?.textContent ||
@@ -400,7 +408,9 @@
       theme,
       dbSchemaVersion: clampVersionInt(stats?.schemaVersion),
       historyRuleVersion: clampVersionInt(historyStatus?.ruleVersion),
-      activityBucket: activityBucket(stats?.activities ?? rows.length),
+      activityBucket: activityBucket(
+        stats?.activities ?? allTime?.total ?? rows.length,
+      ),
       articleBucket: articleBucket(stats?.articles ?? summary.articles),
       contentBucket: contentBucket(stats?.contents ?? 0),
       dbSizeBucket: dbSizeBucket(stats?.bytes ?? 0),

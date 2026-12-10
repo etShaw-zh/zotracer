@@ -21,6 +21,9 @@ export interface DashboardBucket {
 
 export interface DashboardSummary {
   total: number;
+  /** Stored local timestamp text of the earliest and latest visible row. */
+  first: string | null;
+  last: string | null;
   articles: number;
   activeDays: number;
   reading: number;
@@ -83,6 +86,8 @@ export async function readDashboardSummary(
     (
       await db.queryAsync(
         `SELECT count(*) total,
+          min(a.timestamp) first,
+          max(a.timestamp) last,
           count(DISTINCT a.article_id) articles,
           count(DISTINCT date(a.timestamp)) activeDays,
           sum(CASE WHEN ${CATEGORY_SQL}='annotations' THEN 1 ELSE 0 END) annotations,
@@ -107,6 +112,8 @@ export async function readDashboardSummary(
   );
   return {
     total: count(totals.total),
+    first: totals.first ? String(totals.first) : null,
+    last: totals.last ? String(totals.last) : null,
     articles: count(totals.articles),
     activeDays: count(totals.activeDays),
     reading: count(totals.reading),
