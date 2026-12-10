@@ -119,20 +119,6 @@ test("the bundle keeps load order and runs in a window context", async () => {
     context.globalThis = context;
     vm.createContext(context);
     new vm.Script(code).runInContext(context);
-    assert.equal(typeof context.ZoTracerL10n, "object");
-    assert.equal(typeof context.ZoTracerDashboard, "object");
-    assert.equal(typeof context.ZoTracerAIClient, "object");
-    assert.equal(typeof context.ZoTracerAIClient.modelsURL, "function");
-    assert.equal(typeof context.ZoTracerReportModel, "object");
-    assert.equal(
-      typeof context.ZoTracerReportModel.buildPeriodicReport,
-      "function",
-    );
-    assert.equal(typeof context.ZoTracerDiscoveryModel, "object");
-    assert.equal(
-      typeof context.ZoTracerDiscoveryModel.buildEvidence,
-      "function",
-    );
     assert.ok(windowEvents.includes("load"), "controller start() ran");
   } finally {
     fs.rmSync(outfile, { force: true });

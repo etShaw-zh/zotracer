@@ -131,6 +131,5 @@ function createTrackedRequest(request, record, identity = {}) {
 }
 
 const api = { modelsURL, listModels, usageOf, createTrackedRequest };
-globalThis.ZoTracerAIClient = api;
 export { modelsURL, listModels, usageOf, createTrackedRequest };
 export default api;

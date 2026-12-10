@@ -80,7 +80,7 @@ const ZoTracerActivityLog = {
   rankingDateFrom: "",
   rankingDateTo: "",
   get model() {
-    return globalThis.ZoTracerDashboard || defaultModel;
+    return defaultModel;
   },
   byId(id) {
     return globalThis.document?.getElementById?.(id) || null;

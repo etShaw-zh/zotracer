@@ -1,11 +1,10 @@
-// Pure dashboard logic, bundled as an ES module and also published as a
-// global for the classic scripts that still resolve it that way.
+import defaultModel from "./model.mjs";
+
+// Pure dashboard logic, bundled as an ES module.
 const PERIOD_KINDS = ["week", "month", "year"];
 
 function resolveModel(explicit) {
-  if (explicit) return explicit;
-  if (globalThis.ZoTracerDashboard) return globalThis.ZoTracerDashboard;
-  throw new Error("ZoTracerDashboard model is unavailable");
+  return explicit || defaultModel;
 }
 
 function normalizeKind(kind) {
@@ -1392,7 +1391,6 @@ const api = {
   formatReportMarkdown,
   formatReportHTML,
 };
-globalThis.ZoTracerReportModel = api;
 export {
   PERIOD_KINDS,
   reportRange,

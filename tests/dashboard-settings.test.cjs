@@ -552,7 +552,6 @@ test("Chartero reading labels preserve shared attribution and reading detail", (
     vm = require("node:vm");
   const context = {
     window: { addEventListener() {} },
-    ZoTracerL10n: global.ZoTracerL10n,
   };
   vm.createContext(context);
   vm.runInContext(

@@ -275,6 +275,5 @@ async function generate({
 }
 
 const api = { buildPayload, validateEndpoint, parseResponse, generate };
-globalThis.ZoTracerInsights = api;
 export { buildPayload, validateEndpoint, parseResponse, generate };
 export default api;

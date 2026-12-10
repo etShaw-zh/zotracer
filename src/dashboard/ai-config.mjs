@@ -1,6 +1,7 @@
+import aiClient from "./ai-client.mjs";
+import insights from "./insights.mjs";
 /* global Zotero */
 import l10n from "./l10n.mjs";
-const root = globalThis;
 const providers = Object.freeze([
   {
     id: "openai",
@@ -205,13 +206,13 @@ function createStore({
 function attach(ui, zotero, win) {
   const tr = (id, args) => l10n?.t(id, args) || id;
   const pref = "extensions.zotero.zotracer.dashboard.aiConfiguration";
-  const client = root.ZoTracerAIClient;
+  const client = aiClient;
   const getManager = () =>
     ui.manager || zotero.ZoTracer.DatabaseManager.getInstance();
   const store = createStore({
     read: () => zotero.Prefs.get(pref, true),
     write: (v) => zotero.Prefs.set(pref, v, true),
-    validateEndpoint: root.ZoTracerInsights.validateEndpoint,
+    validateEndpoint: insights.validateEndpoint,
     readKey: (p, e) => getManager().getAIKey(p, e),
     writeKey: (p, e, k) => getManager().saveAIKey(p, e, k),
   });
@@ -260,7 +261,7 @@ function attach(ui, zotero, win) {
   const format = (v) => (ui.number ? ui.number(v) : String(v));
   const canFetch = (v) => {
     try {
-      const endpoint = root.ZoTracerInsights.validateEndpoint(v.endpoint);
+      const endpoint = insights.validateEndpoint(v.endpoint);
       return !!v.apiKey.trim() || endpoint.startsWith("http://");
     } catch {
       return false;
@@ -295,7 +296,7 @@ function attach(ui, zotero, win) {
       (event) => getManager().recordAIUsage(event),
       {
         provider: value.provider,
-        endpoint: root.ZoTracerInsights.validateEndpoint(value.endpoint),
+        endpoint: insights.validateEndpoint(value.endpoint),
         model: kind === "models" ? "(models)" : value.model,
         kind,
       },

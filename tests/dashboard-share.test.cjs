@@ -293,7 +293,7 @@ for (const locale of require("node:fs")
     test(`share posters use a link-free branded footer (${locale}, ${theme})`, () => {
       const context = { Zotero: { locale, Prefs: { get: () => locale } } };
       require("node:vm").runInNewContext(L10N_SCRIPT, context);
-      const local = context.ZoTracerL10n;
+      const local = context.ZoTracerL10nModule.default;
       const tr = (id, args) => local.t(id, args);
       const data = share.buildShareCardData({
         model,
@@ -461,7 +461,7 @@ test("renderReportShareCard renders year, month, and week reports across all loc
   for (const locale of locales) {
     const context = { Zotero: { locale, Prefs: { get: () => locale } } };
     vm.runInNewContext(L10N_SCRIPT, context);
-    const local = context.ZoTracerL10n;
+    const local = context.ZoTracerL10nModule.default;
     const tr = (id, args) => local.t(id, args);
 
     for (const kind of ["year", "month", "week"]) {

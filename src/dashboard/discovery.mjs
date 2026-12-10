@@ -1,3 +1,5 @@
+import discoveryModel from "./discovery-model.mjs";
+import defaultInsights from "./insights.mjs";
 import defaultModel from "./model.mjs";
 /* global Zotero, URL */
 import l10n from "./l10n.mjs";
@@ -7,8 +9,8 @@ const views = ["rediscover", "insights", "wander"];
 const INSIGHT_LIMIT_PRESETS = [20, 50, 100];
 const INSIGHT_MAX_RECORDS = 100;
 function attach(ui, zotero, win, dependencies = {}) {
-  const model = dependencies.model || root.ZoTracerDiscoveryModel;
-  const insights = dependencies.insights || root.ZoTracerInsights;
+  const model = dependencies.model || discoveryModel;
+  const insights = dependencies.insights || defaultInsights;
   const now = dependencies.now || (() => new Date());
   const state = {
     history: [],

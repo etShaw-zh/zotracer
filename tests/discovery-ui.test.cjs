@@ -1,10 +1,12 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
+let l10n;
 let dashboardModel;
 let discoveryModel;
 let api;
 let configAPI;
 before(async () => {
+  l10n = (await import("../src/dashboard/l10n.mjs")).default;
   dashboardModel = (await import("../src/dashboard/model.mjs")).default;
   discoveryModel = (await import("../src/dashboard/discovery-model.mjs"))
     .default;
@@ -334,9 +336,7 @@ test("configured insights distinguish an empty recent period from missing AI set
   assert.equal(f.generated, 0);
   assert.ok(
     all(f).some(
-      (n) =>
-        n.textContent ===
-        globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
+      (n) => n.textContent === l10n.t("discovery-no-period-evidence"),
     ),
   );
   assert.equal(find(f, "discovery-generate")?.disabled ?? true, true);
@@ -426,9 +426,7 @@ test("Insights panel offers AI settings and date changes only update the draft",
   assert.equal(find(f, "discovery-toolbar-action").disabled, false);
   assert.ok(
     all(f).some(
-      (n) =>
-        n.textContent ===
-        globalThis.ZoTracerL10n.t("discovery-no-period-evidence"),
+      (n) => n.textContent === l10n.t("discovery-no-period-evidence"),
     ),
   );
   assert.equal(f.generated, 0);
@@ -501,18 +499,12 @@ test("Discovery uses the fixed workspace toolbar and a separate scrolling conten
     .all()
     .find((n) => n.className === "discovery-content-actions");
   assert.ok(
-    footer.children.some(
-      (n) => n.textContent === globalThis.ZoTracerL10n.t("discovery-next"),
-    ),
+    footer.children.some((n) => n.textContent === l10n.t("discovery-next")),
   );
   assert.ok(
     !wander
       .all()
-      .some(
-        (n) =>
-          n.textContent ===
-          globalThis.ZoTracerL10n.t("discovery-wander-source"),
-      ),
+      .some((n) => n.textContent === l10n.t("discovery-wander-source")),
   );
 });
 
@@ -679,8 +671,7 @@ test("insights history switches runs, loads more, and supports two-step deletion
   // Load more history items (31st entry).
   const loadMore = all(f).find(
     (n) =>
-      n.tag === "button" &&
-      n.textContent === globalThis.ZoTracerL10n.t("insights-history-more"),
+      n.tag === "button" && n.textContent === l10n.t("insights-history-more"),
   );
   assert.ok(loadMore);
   await loadMore.listeners.click();
@@ -723,10 +714,7 @@ test("save failures stay isolated from composer draft and retry clears pending s
   assert.equal(find(f, "insights-composer"), undefined);
   assert.ok(find(f, "insights-retry-save"));
   assert.ok(
-    all(f).some(
-      (n) =>
-        n.textContent === globalThis.ZoTracerL10n.t("insights-save-failed"),
-    ),
+    all(f).some((n) => n.textContent === l10n.t("insights-save-failed")),
   );
 
   // Opening composer for a new draft must not show the save error inside composer.
@@ -736,10 +724,7 @@ test("save failures stay isolated from composer draft and retry clears pending s
   assert.equal(
     composer
       .all()
-      .some(
-        (n) =>
-          n.textContent === globalThis.ZoTracerL10n.t("insights-save-failed"),
-      ),
+      .some((n) => n.textContent === l10n.t("insights-save-failed")),
     false,
   );
   find(f, "insights-composer-close").listeners.click();
@@ -876,10 +861,7 @@ test("insights composer supports limit presets (20/50/100) and per-record checkb
   find(f, "insights-clear-selection").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, true);
   assert.ok(
-    all(f).some(
-      (n) =>
-        n.textContent === globalThis.ZoTracerL10n.t("insights-none-selected"),
-    ),
+    all(f).some((n) => n.textContent === l10n.t("insights-none-selected")),
   );
   find(f, "insights-select-all").listeners.click();
   assert.equal(find(f, "discovery-generate").disabled, false);
@@ -997,7 +979,7 @@ test("wander card adapts quote sizing, separates header/source metadata, and han
       .all()
       .find((n) => (n.className || "").includes("discovery-chip-annotation"))
       .textContent,
-    globalThis.ZoTracerL10n.t("discovery-annotation"),
+    l10n.t("discovery-annotation"),
   );
   assert.ok(
     wander
@@ -1008,7 +990,7 @@ test("wander card adapts quote sizing, separates header/source metadata, and han
   );
   assert.equal(
     getStep().textContent,
-    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "1" }),
+    l10n.t("discovery-encounter", { count: "1" }),
   );
   assert.equal(
     wander.all().filter((n) => n.className === "discovery-tag-pill").length,
@@ -1024,7 +1006,7 @@ test("wander card adapts quote sizing, separates header/source metadata, and han
   );
   assert.equal(
     getStep().textContent,
-    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "2" }),
+    l10n.t("discovery-encounter", { count: "2" }),
   );
 
   // Card 3: long note
@@ -1097,7 +1079,7 @@ test("wander context toggle disables when isolated, excludes self, and updates a
   assert.equal(toggle.disabled, false);
   assert.equal(
     toggle.textContent,
-    globalThis.ZoTracerL10n.t("discovery-wander-context-count", { count: "1" }),
+    l10n.t("discovery-wander-context-count", { count: "1" }),
   );
   assert.equal(toggle.attributes["aria-pressed"], "false");
 
@@ -1176,7 +1158,7 @@ test("wander ArrowRight shortcut steps cleanly, resets scroll, and ignores edita
   });
   assert.equal(
     wander.all().find((n) => n.className === "discovery-step").textContent,
-    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "1" }),
+    l10n.t("discovery-encounter", { count: "1" }),
   );
   assert.equal(wander.querySelector(".discovery-scroll").scrollTop, 180);
 
@@ -1187,7 +1169,7 @@ test("wander ArrowRight shortcut steps cleanly, resets scroll, and ignores edita
   await f.ui.renderDiscovery();
   assert.equal(
     wander.all().find((n) => n.className === "discovery-step").textContent,
-    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "1" }),
+    l10n.t("discovery-encounter", { count: "1" }),
   );
 
   // Valid ArrowRight advances wander and resets scrollTop to 0
@@ -1202,7 +1184,7 @@ test("wander ArrowRight shortcut steps cleanly, resets scroll, and ignores edita
   assert.equal(prevented, true);
   assert.equal(
     wander.all().find((n) => n.className === "discovery-step").textContent,
-    globalThis.ZoTracerL10n.t("discovery-encounter", { count: "2" }),
+    l10n.t("discovery-encounter", { count: "2" }),
   );
   assert.equal(wander.querySelector(".discovery-scroll").scrollTop, 0);
 });

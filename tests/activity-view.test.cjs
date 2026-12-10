@@ -557,10 +557,7 @@ test("split-scroll workspace wraps view panels and Activity places pagination ab
       querySelectorAll: () => [],
     },
     console,
-    ZoTracerDashboard: {
-      groupActivities: () => [],
-      rankArticles: () => [],
-    },
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(
@@ -735,10 +732,7 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
       querySelectorAll: (sel) => (sel === "[data-period]" ? periodButtons : []),
     },
     console,
-    ZoTracerDashboard: {
-      dayKey: (d) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-    },
+    ZoTracerDashboard: model,
   };
   vm.createContext(context);
   vm.runInContext(

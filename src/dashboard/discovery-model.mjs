@@ -249,7 +249,6 @@ const api = {
   wanderPool,
   nextWander,
 };
-globalThis.ZoTracerDiscoveryModel = api;
 export {
   normalizeText,
   buildEvidence,

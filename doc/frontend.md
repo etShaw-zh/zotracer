@@ -17,7 +17,7 @@ The build strips the individual dashboard scripts from the packaged plugin, so o
 
 `scripts/build-dashboard.mjs` keeps `DASHBOARD_ENTRIES`, the window load order. Every entry is an ES module under `src/dashboard/`; the generated entry imports them in sequence:
 
-- `{ module }` is imported for its side effects (globals such as `ZoTracerL10n` are still published for the tests and the remaining globals; production consumers import them directly).
+- `{ module }` is imported for its exports/side effects; modules import shared helpers such as the model and localization directly.
 - `{ module, attach: true }` gets a shim that imports the module and the controller and calls `api.attach(controller, globalThis.Zotero, globalThis.window)` at that point.
 - `{ module, install: true }` gets a shim that calls `install(controller)`.
 - `{ start: true }` calls the controller's `start()` last, registering the window load hook.

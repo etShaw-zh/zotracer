@@ -1,5 +1,4 @@
 /* global Zotero */
-const root = globalThis;
 import L10n from "./l10n.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";

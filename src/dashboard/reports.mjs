@@ -1,12 +1,11 @@
-/* global require, Zotero, PathUtils */
-const root = globalThis;
+/* global Zotero, PathUtils */
 import L10n from "./l10n.mjs";
+import ReportModel from "./report-model.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const appLocale = () => (L10n ? L10n.locale() : "en-US");
 
 function resolveReportModel() {
-  if (root.ZoTracerReportModel) return root.ZoTracerReportModel;
-  throw new Error("ZoTracerReportModel is unavailable");
+  return ReportModel;
 }
 
 function formatDuration(seconds) {

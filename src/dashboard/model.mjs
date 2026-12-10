@@ -1193,7 +1193,6 @@ const api = {
   activityWindow,
   excerpt,
 };
-globalThis.ZoTracerDashboard ||= api;
 export {
   groupActivities,
   scopeActivities,

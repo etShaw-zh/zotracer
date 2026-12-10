@@ -7026,5 +7026,4 @@ const api = {
     zh: ZH,
     tables: TABLES,
   };
-globalThis.ZoTracerL10n ||= api;
 export default api;
