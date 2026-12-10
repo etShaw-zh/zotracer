@@ -7,7 +7,7 @@ import { createZToolkit } from "./utils/ztoolkit";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
 import { HttpClient } from "./utils/http";
-import { UIManager } from "./modules/ui";
+import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
 
 let notifierID: string | undefined;
@@ -40,6 +40,7 @@ async function onStartup() {
   (Zotero as any).ZoTracer.Diagnostics = diagnostics;
   diagnostics.record("storage.starting");
   initLocale();
+  ensureStatusWidgetDefaults();
   registerPrefs();
 
   // Initialize and attach DatabaseManager
@@ -104,8 +105,11 @@ async function onMainWindowLoad(win: Window): Promise<void> {
     // Create ztoolkit for every window
     addon.data.ztoolkit = createZToolkit();
 
-    // Register the per-window collection-tree action.
-    await UIManager.getInstance().registerReadingHistory(win);
+    // Register the title-bar activity pill and the collection-tree action.
+    await Promise.all([
+      UIManager.getInstance().registerStatusWidget(win),
+      UIManager.getInstance().registerReadingHistory(win),
+    ]);
 
     // Initialize window-specific resources
     await initializeWindowResources(win);

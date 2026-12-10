@@ -1,0 +1,289 @@
+/**
+ * Compact activity totals for the title-bar status widget.
+ *
+ * The dashboard derives everything from the full activity rows. The widget
+ * only needs a handful of numbers, so it aggregates per calendar day in SQL
+ * and keeps the day arithmetic in one place. `timestamp` is written by
+ * `timestampText()` as a local `YYYY-MM-DD HH:MM:SS` string, so the first ten
+ * characters are the local calendar day the dashboard displays.
+ */
+
+/** Metrics the title-bar pill can show in either slot. */
+export type MetricId = "today" | "week" | "streak" | "total" | "days";
+
+export const METRIC_IDS: readonly MetricId[] = [
+  "today",
+  "week",
+  "streak",
+  "total",
+  "days",
+];
+
+export interface DayCount {
+  day: string;
+  count: number;
+}
+
+export interface ActivitySummary {
+  /** Recorded activities for today. */
+  today: number;
+  /** Recorded activities across today and the six preceding days. */
+  week: number;
+  /** Recorded activities across today and the 29 preceding days. */
+  month: number;
+  /** The last seven days, oldest first, including days without activity. */
+  days7: Array<{ day: string; count: number }>;
+  /** Consecutive days with at least one activity, ending today or yesterday. */
+  streak: number;
+  /** Every recorded activity in the retained history. */
+  total: number;
+  /** Distinct calendar days with at least one recorded activity. */
+  days: number;
+  /** Most recent day with an activity, or null when nothing is recorded. */
+  lastDay: string | null;
+}
+
+export interface Queryable {
+  queryAsync(
+    sql: string,
+    params?: unknown[],
+  ): Promise<Array<Record<string, unknown>>>;
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_STREAK_DAYS = 4000;
+
+export function dayKey(value: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+}
+
+/** Calendar-day arithmetic that stays correct across daylight-saving shifts. */
+export function shiftDay(value: Date, days: number): Date {
+  return new Date(
+    value.getFullYear(),
+    value.getMonth(),
+    value.getDate() + days,
+  );
+}
+
+function summarizeDays(days: DayCount[], now: Date): ActivitySummary {
+  const todayKey = dayKey(now);
+  const counts = new Map<string, number>();
+  let total = 0;
+  let lastDay: string | null = null;
+  for (const entry of days) {
+    if (!entry || typeof entry.day !== "string") continue;
+    if (!DAY_PATTERN.test(entry.day)) continue;
+    // A future-dated row (a clock that was wrong) is not activity that happened.
+    if (entry.day > todayKey) continue;
+    const count = Number(entry.count);
+    if (!Number.isFinite(count) || count <= 0) continue;
+    counts.set(entry.day, (counts.get(entry.day) ?? 0) + count);
+    total += count;
+    if (!lastDay || entry.day > lastDay) lastDay = entry.day;
+  }
+
+  let week = 0;
+  for (let offset = 0; offset < 7; offset++) {
+    week += counts.get(dayKey(shiftDay(now, -offset))) ?? 0;
+  }
+
+  let month = 0;
+  for (let offset = 0; offset < 30; offset++) {
+    month += counts.get(dayKey(shiftDay(now, -offset))) ?? 0;
+  }
+
+  const days7: Array<{ day: string; count: number }> = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const key = dayKey(shiftDay(now, -offset));
+    days7.push({ day: key, count: counts.get(key) ?? 0 });
+  }
+
+  let cursor = now;
+  if (!counts.has(todayKey)) cursor = shiftDay(now, -1);
+  let streak = 0;
+  while (streak < MAX_STREAK_DAYS && counts.has(dayKey(cursor))) {
+    streak++;
+    cursor = shiftDay(cursor, -1);
+  }
+
+  return {
+    today: counts.get(todayKey) ?? 0,
+    week,
+    month,
+    days7,
+    streak,
+    total,
+    days: counts.size,
+    lastDay,
+  };
+}
+
+export { summarizeDays };
+
+/** Day-level totals for the whole recorded history, newest first. */
+export async function readDayCounts(
+  db: Queryable,
+  limit = MAX_STREAK_DAYS,
+): Promise<DayCount[]> {
+  const rows = await db.queryAsync(
+    "SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS count FROM activities WHERE visible = 1 GROUP BY day ORDER BY day DESC LIMIT ?",
+    [limit],
+  );
+  return (rows || []).map((row) => ({
+    day: String(row?.day ?? ""),
+    count: Number(row?.count) || 0,
+  }));
+}
+
+export async function readActivitySummary(
+  db: Queryable,
+  now: Date = new Date(),
+): Promise<ActivitySummary> {
+  return summarizeDays(await readDayCounts(db), now);
+}
+
+/** Heat level 0-4 for a day bucket, scaled against the busiest day shown. */
+export function heatLevel(count: number, max: number) {
+  if (!(count > 0)) return 0;
+  if (!(max > 0)) return 1;
+  return Math.min(4, Math.max(1, Math.ceil((count / max) * 4)));
+}
+
+/** Compact counts, matching the dashboard's `compact()` helper. */
+export function compactNumber(value: number, locale?: string) {
+  const count = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  try {
+    return new Intl.NumberFormat(locale || undefined, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(count);
+  } catch {
+    return String(count);
+  }
+}
+
+/** Grouped full precision, for tooltips where the exact value matters. */
+export function exactNumber(value: number, locale?: string) {
+  const count = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  try {
+    return new Intl.NumberFormat(locale || undefined).format(count);
+  } catch {
+    return String(count);
+  }
+}
+
+/** The raw count behind one metric, without computed member access. */
+export function metricNumber(summary: ActivitySummary, metric: MetricId) {
+  switch (metric) {
+    case "today":
+      return summary.today;
+    case "week":
+      return summary.week;
+    case "streak":
+      return summary.streak;
+    case "total":
+      return summary.total;
+    case "days":
+      return summary.days;
+  }
+}
+
+/** The number a title-bar slot shows for the selected metric. */
+export function formatMetric(
+  summary: ActivitySummary,
+  metric: MetricId,
+  locale?: string,
+) {
+  return compactNumber(metricNumber(summary, metric), locale);
+}
+
+export function isMetric(value: unknown): value is MetricId {
+  return typeof value === "string" && METRIC_IDS.includes(value as MetricId);
+}
+
+/** Trend bucket sizes offered by the popover. */
+export type TrendMode = "day" | "week" | "month" | "year" | "total";
+
+export interface TrendPoint {
+  key: string;
+  count: number;
+}
+
+function isoWeekStart(value: Date): Date {
+  const day = (value.getDay() + 6) % 7; // Monday = 0
+  return shiftDay(value, -day);
+}
+
+function bucketKey(day: string, mode: TrendMode): string {
+  const [year, month, date] = day.split("-").map(Number);
+  const value = new Date(year, month - 1, date);
+  switch (mode) {
+    case "day":
+      return day;
+    case "week": {
+      const start = isoWeekStart(value);
+      return dayKey(start);
+    }
+    case "month":
+      return `${year}-${String(month).padStart(2, "0")}`;
+    case "year":
+      return String(year);
+    default:
+      return "total";
+  }
+}
+
+/** Windows shown per mode; the reference chart keeps roughly a screenful. */
+const TREND_WINDOW: Record<Exclude<TrendMode, "total">, number> = {
+  day: 14,
+  week: 12,
+  month: 12,
+  year: 5,
+};
+
+/**
+ * Bucket the day rows for the trend chart. Empty buckets are kept so the
+ * line has a stable shape instead of collapsing a quiet stretch.
+ */
+export function buildTrend(
+  days: DayCount[],
+  mode: TrendMode,
+  now: Date,
+): TrendPoint[] {
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const entry of days) {
+    if (!entry || !DAY_PATTERN.test(entry.day || "")) continue;
+    if (entry.day > dayKey(now)) continue;
+    const count = Number(entry.count);
+    if (!Number.isFinite(count) || count <= 0) continue;
+    total += count;
+    const key = bucketKey(entry.day, mode);
+    counts.set(key, (counts.get(key) ?? 0) + count);
+  }
+  if (mode === "total") return [{ key: "total", count: total }];
+
+  const window =
+    mode === "day"
+      ? TREND_WINDOW.day
+      : mode === "week"
+        ? TREND_WINDOW.week
+        : mode === "month"
+          ? TREND_WINDOW.month
+          : TREND_WINDOW.year;
+  const points: TrendPoint[] = [];
+  for (let offset = window - 1; offset >= 0; offset--) {
+    let key: string;
+    if (mode === "day") key = dayKey(shiftDay(now, -offset));
+    else if (mode === "week")
+      key = dayKey(shiftDay(isoWeekStart(now), -offset * 7));
+    else if (mode === "month") {
+      const month = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+    } else key = String(now.getFullYear() - offset);
+    points.push({ key, count: counts.get(key) ?? 0 });
+  }
+  return points;
+}

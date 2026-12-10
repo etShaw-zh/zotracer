@@ -27,6 +27,32 @@ activitylog-column-source = Fuente
 reading-history-label = Historial de lectura
 reading-history-tooltip = Abrir el historial de lectura de ZoTracer
 
+# Title-bar activity widget
+status-widget-label = Actividad de investigación de ZoTracer
+status-widget-metric-today = Hoy
+status-widget-metric-week = 7 días
+status-widget-metric-streak = Racha
+status-widget-metric-total = Total
+status-widget-metric-days = Días activos
+status-widget-menu-primary = Métrica principal
+status-widget-menu-secondary = Métrica secundaria
+status-widget-menu-none = Ninguna
+status-widget-menu-open = Abrir el panel
+status-widget-panel-month = 30 días
+status-widget-panel-recent = Lectura reciente
+status-widget-panel-empty = Aún no hay actividad
+status-widget-panel-open = Abrir el panel
+status-widget-panel-heat = Actividad
+status-widget-panel-trend = Tendencia
+status-widget-panel-less = Menos
+status-widget-panel-more = Más
+status-widget-panel-collections = Colecciones
+status-widget-panel-untitled = Sin título
+status-widget-category-reading = Lectura
+status-widget-category-annotations = Anotaciones
+status-widget-category-notes = Notas
+status-widget-category-library = Biblioteca
+
 # Install/update entry guidance
 reading-history-hint-title = Tu panel de investigación empieza aquí
 reading-history-hint-description = Abre el historial de lectura para ver tus lecturas, anotaciones y notas en el panel de ZoTracer.

@@ -27,6 +27,32 @@ activitylog-column-source = Source
 reading-history-label = Historique de lecture
 reading-history-tooltip = Ouvrir l’historique de lecture ZoTracer
 
+# Title-bar activity widget
+status-widget-label = Activité de recherche ZoTracer
+status-widget-metric-today = Aujourd’hui
+status-widget-metric-week = 7 jours
+status-widget-metric-streak = Série
+status-widget-metric-total = Total
+status-widget-metric-days = Jours actifs
+status-widget-menu-primary = Indicateur principal
+status-widget-menu-secondary = Indicateur secondaire
+status-widget-menu-none = Aucun
+status-widget-menu-open = Ouvrir le tableau de bord
+status-widget-panel-month = 30 jours
+status-widget-panel-recent = Lectures récentes
+status-widget-panel-empty = Aucune activité enregistrée
+status-widget-panel-open = Ouvrir le tableau de bord
+status-widget-panel-heat = Activité
+status-widget-panel-trend = Tendance
+status-widget-panel-less = Moins
+status-widget-panel-more = Plus
+status-widget-panel-collections = Collections
+status-widget-panel-untitled = Sans titre
+status-widget-category-reading = Lecture
+status-widget-category-annotations = Annotations
+status-widget-category-notes = Notes
+status-widget-category-library = Bibliothèque
+
 # Install/update entry guidance
 reading-history-hint-title = Votre tableau de bord de recherche commence ici
 reading-history-hint-description = Ouvrez l’historique de lecture pour voir vos lectures, annotations et notes dans le tableau de bord ZoTracer.

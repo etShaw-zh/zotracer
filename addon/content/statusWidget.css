@@ -1,0 +1,472 @@
+/* Title-bar activity pill, left of the sync button. Two stacked slots:
+   a number above its metric name, primary on the left. */
+#zotracer-status-widget {
+  flex: none;
+  margin: 0 2px;
+}
+
+.zotracer-status-button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: inherit;
+  font: menu;
+  cursor: pointer;
+}
+
+.zotracer-status-button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.zotracer-status-button:focus-visible {
+  outline: 2px solid var(--focus-border-color, #078866);
+  outline-offset: 1px;
+}
+
+/* The plugin mark with its plate recoloured to toolbar grey. Fixed colours on
+   purpose: the plate has to stay grey and the book white in both themes. */
+.zotracer-status-mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: url("chrome://zotracer/content/icons/zotracer-mark-toolbar.svg")
+    center / contain no-repeat;
+  opacity: 0.9;
+}
+
+.zotracer-status-button:hover .zotracer-status-mark,
+.zotracer-status-button:focus-visible .zotracer-status-mark {
+  opacity: 1;
+}
+
+.zotracer-status-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.zotracer-status-value {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.zotracer-status-label {
+  margin-top: 1px;
+  font-size: 8px;
+  letter-spacing: 0.02em;
+  opacity: 0.62;
+}
+
+.zotracer-status-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 3px 0;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.zotracer-status-button[data-error="true"] .zotracer-status-value {
+  opacity: 0.5;
+}
+
+/* Both the divider and the secondary slot can be switched off. */
+#zotracer-status-widget [data-hidden="true"] {
+  display: none !important;
+}
+
+/* Popover opened by a left click on the pill. Styled with the dashboard's own
+   tokens (mini-stat cells, green heat ramp, category colours, card rhythm) so
+   the two surfaces read as one product. */
+#zotracer-status-panel {
+  --panel-padding: 0px;
+  --arrowpanel-padding: 0px;
+  --panel-background: #fff;
+  --arrowpanel-background: #fff;
+
+  --zr-ink: #1d2321;
+  --zr-body: #627166;
+  --zr-muted: #838b87;
+  --zr-faint: #9aa39b;
+  --zr-hair: #edf0ed;
+  --zr-soft: #f6f8f6;
+  --zr-chip: #f3f6f3;
+  --zr-green: #078866;
+  --zr-green-hover: #087655;
+  --zr-heat-empty: #edf1ed;
+  --zr-heat-1: #c1ecd8;
+  --zr-heat-2: #83d9b6;
+  --zr-heat-3: #43c69a;
+  --zr-heat-4: #10ad7e;
+  --zr-reading: #12b981;
+  --zr-annotations: #4385ee;
+  --zr-notes: #8874dc;
+  --zr-library: #d9a349;
+}
+
+@media (prefers-color-scheme: dark) {
+  #zotracer-status-panel {
+    --panel-background: #1b2420;
+    --arrowpanel-background: #1b2420;
+    --zr-ink: #e5eee8;
+    --zr-body: #c9d6cd;
+    --zr-muted: #a5b5ab;
+    --zr-faint: #8fa196;
+    --zr-hair: #2c3b33;
+    --zr-soft: #24342b;
+    --zr-chip: #24342b;
+    --zr-heat-empty: #24342b;
+    --zr-heat-1: #1f4c3a;
+    --zr-heat-2: #2c7355;
+    --zr-heat-3: #3f9d74;
+    --zr-heat-4: #51c99b;
+  }
+}
+
+.zotracer-panel {
+  box-sizing: border-box;
+  width: 320px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(78vh, 720px);
+  overflow-y: auto;
+  color: var(--zr-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
+}
+
+.zotracer-panel-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.zotracer-panel-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 2px;
+  border-radius: 10px;
+  background: var(--zr-soft);
+}
+
+.zotracer-panel-value {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zotracer-panel-caption,
+.zotracer-panel-kicker {
+  font-size: 10px;
+  color: var(--zr-faint);
+}
+
+.zotracer-panel-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zotracer-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 26 week columns, Monday on top; the last column may run into the future. */
+.zotracer-panel-heatmap {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  height: 52px;
+}
+
+.zotracer-panel-heat-block {
+  gap: 4px;
+}
+
+.zotracer-panel-heat-months {
+  display: grid;
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  gap: 3px;
+  height: 11px;
+}
+
+.zotracer-panel-heat-months span {
+  overflow: visible;
+  white-space: nowrap;
+  color: var(--zr-faint);
+  font-size: 8px;
+  line-height: 1;
+}
+
+.zotracer-panel-heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  color: var(--zr-faint);
+  font-size: 8px;
+}
+
+.zotracer-panel-heat-legend > span {
+  margin: 0 2px;
+}
+
+.zotracer-panel-heat-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--zr-heat-empty);
+}
+
+.zotracer-panel-heat-swatch[data-level="1"] {
+  background: var(--zr-heat-1);
+}
+
+.zotracer-panel-heat-swatch[data-level="2"] {
+  background: var(--zr-heat-2);
+}
+
+.zotracer-panel-heat-swatch[data-level="3"] {
+  background: var(--zr-heat-3);
+}
+
+.zotracer-panel-heat-swatch[data-level="4"] {
+  background: var(--zr-heat-4);
+}
+
+.zotracer-panel-heat-cell {
+  border-radius: 2px;
+  background: var(--zr-heat-empty);
+}
+
+.zotracer-panel-heat-cell[data-level="1"] {
+  background: var(--zr-heat-1);
+}
+
+.zotracer-panel-heat-cell[data-level="2"] {
+  background: var(--zr-heat-2);
+}
+
+.zotracer-panel-heat-cell[data-level="3"] {
+  background: var(--zr-heat-3);
+}
+
+.zotracer-panel-heat-cell[data-level="4"] {
+  background: var(--zr-heat-4);
+}
+
+.zotracer-panel-heat-cell[data-level="-1"] {
+  background: transparent;
+}
+
+.zotracer-panel-segmented {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.zotracer-panel-segment {
+  border: 0;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--zr-faint);
+  font-family: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.zotracer-panel-segment[aria-pressed="true"] {
+  background: var(--zr-soft);
+  color: var(--zr-ink);
+}
+
+.zotracer-panel-segment:focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: 1px;
+}
+
+.zotracer-panel-chart-wrap {
+  position: relative;
+  padding-left: 24px;
+}
+
+.zotracer-panel-axis-max,
+.zotracer-panel-axis-zero {
+  position: absolute;
+  left: 0;
+  color: var(--zr-faint);
+  font-size: 8px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.zotracer-panel-axis-max {
+  top: 1px;
+}
+
+.zotracer-panel-axis-zero {
+  bottom: 0;
+}
+
+.zotracer-panel-chart-grid line {
+  stroke: var(--zr-ink);
+  stroke-opacity: 0.12;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.zotracer-panel-axis-x {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 24px;
+  margin-top: 2px;
+  color: var(--zr-faint);
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zotracer-panel-chart {
+  display: block;
+  width: 100%;
+  height: 56px;
+}
+
+.zotracer-panel-chart-area {
+  fill: var(--zr-heat-2);
+  fill-opacity: 0.35;
+  stroke: none;
+}
+
+.zotracer-panel-chart-line {
+  fill: none;
+  stroke: var(--zr-heat-4);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.zotracer-panel-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.zotracer-panel-article {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 9px;
+  border-top: 1px solid var(--zr-hair);
+}
+
+.zotracer-panel-article:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.zotracer-panel-article-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--zr-body);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.zotracer-panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.zotracer-panel-chip {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--zr-chip);
+  color: var(--zr-muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zotracer-panel-collection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--zr-hair);
+  font-size: 11px;
+}
+
+.zotracer-panel-collection:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.zotracer-panel-collection-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--zr-body);
+}
+
+.zotracer-panel-collection-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.zotracer-panel-collection-share {
+  min-width: 34px;
+  text-align: right;
+  color: var(--zr-faint);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zotracer-panel-empty {
+  color: var(--zr-faint);
+  font-size: 11px;
+}
+
+.zotracer-panel-open {
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--zr-green);
+  color: #fff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.zotracer-panel-open:hover {
+  background: var(--zr-green-hover);
+}
+
+.zotracer-panel-open:focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: 3px;
+}
+
+#zotracer-status-panel [data-hidden="true"] {
+  display: none !important;
+}

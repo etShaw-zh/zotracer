@@ -1,10 +1,34 @@
 # Research dashboard
 
-Open the dashboard through **Reading History**, directly beneath **Recently Read** in the personal library’s collection tree. Clicking or pressing Enter/Space opens the existing dashboard window; repeated activation focuses it. The action preserves the current document-source selection and does not accept item drops. It follows the native library’s collapse and Recently Read visibility/filter state. The previous toolbar entry is removed.
+Open the dashboard through the activity pill in the title bar’s top-right corner or through **Reading History**, directly beneath **Recently Read** in the personal library’s collection tree. Clicking or pressing Enter/Space on either entry opens the existing dashboard window; repeated activation focuses it. The tree action preserves the current document-source selection and does not accept item drops. It follows the native library’s collapse and Recently Read visibility/filter state. The previous toolbar entry is removed.
 
-After installation or an update, a small guidance panel appears beside Reading History once for that plugin version. It offers **Open dashboard**, **Got it**, and **Don't show again**. The last option is stored locally and suppresses guidance after future updates too. The panel waits until the entry is visible in the focused Zotero window; it does not expand the library tree or change the selection. Closing it without opting out allows guidance again after the next version update.
+## Title-bar activity pill
 
-The dashboard (localized in English and Simplified Chinese) summarizes recorded interactions. It does not infer reading duration, completion or research quality. Activity-based badge calculations use non-RSS workspace activity stored on this device, independently of the dashboard filters, while publication badges read Zotero's built-in My Publications collection without modifying Zotero data.
+A compact pill sits in the title bar, immediately left of the sync button, so the numbers are visible without opening anything. It opens with the ZoTracer mark at 16px, using the original artwork with the brand green plate recoloured to toolbar grey (`#8a8f98`); the white book is unchanged. Fixed colours are intentional here, unlike Zotero's own context-fill icons: the plate has to stay grey and the glyph white in both themes. It holds two slots, each stacking a value above its metric name: the primary metric on the left and an optional secondary metric on the right, separated by a thin divider. Values are tabular so they do not jitter as they change, and they use the same compact notation as the dashboard cards (`2.8万`, `27.6K`), so a five-digit total never stretches the pill; the exact figure is kept for the hover tooltip.
+
+Five metrics are available in either slot:
+
+| Metric      | Shows                                                                  |
+| ----------- | ---------------------------------------------------------------------- |
+| Today       | Activities recorded today                                              |
+| 7 days      | Activities across today and the six preceding days                     |
+| Streak      | Consecutive days with at least one activity, ending today or yesterday |
+| Total       | Every recorded activity in the retained history                        |
+| Active days | Distinct calendar days with at least one recorded activity             |
+
+The defaults are **Today** for the primary slot and **Total** for the secondary slot. Right-clicking the pill opens a menu with a submenu per slot; the secondary submenu also offers **None**, which hides the right slot and its divider. The primary slot cannot be hidden. The same three controls live in the dashboard's **Settings → Status bar** section: a switch that shows or hides the pill, and a menu per slot, styled like the rest of the settings view. Changes apply immediately to every open Zotero window, without a restart. Choices are stored in `extensions.zotero.zotracer.statusWidget.enabled`, `.primary` and `.secondary`. Hovering shows both visible metrics as a tooltip.
+
+### The left-click popover
+
+Clicking the pill, or pressing Enter/Space on it, opens a popover instead of the dashboard. It is laid out like a compact dashboard page:
+
+1. **Headline numbers** — today, the last seven days and the last thirty days.
+2. **Activity heatmap** — 26 week columns with Monday on top, using the dashboard's green ramp. Month labels run above the grid where the month changes, and a less-to-more legend sits underneath. Days still in the future are left blank; hovering a cell shows its date and count.
+3. **Trend** — a daily area chart for the last 14 days, with a 0-to-peak value axis, three dashed rules and start/middle/end date labels. Days with no activity are kept as zero so the line does not collapse over a quiet stretch. There is no legend because the chart plots one series.
+4. **Recent reading** — the three most recently touched articles, each with a truncated title and a row of activity chips (`Annotations 17`, `Reading 3`). The chips use the dashboard's four categories: reading, annotations, notes and library.
+5. **Collections** — the four busiest **top-level** collections over the last year, with the activity count and its share of activity on filed articles. Nested collections are folded into their root, so a paper deep in `Research / Methods / 2024` counts toward `Research` instead of splitting the activity across leaves. Names come from the live Zotero collection tree; a paper filed in two top-level collections counts in both.
+
+The popover is filled when it opens, not on the 30-second pill refresh, because the digest costs four extra queries. While it stays open, a newly recorded activity still updates the headline numbers. **Open dashboard** at the bottom closes the popover, focuses the Zotero window and opens the dashboard. Clicking the pill again, pressing Escape, or clicking elsewhere closes it without opening anything. The panel caps its height at 78% of the window and scrolls when the sections do not fit.
 
 ## Calendar navigation
 

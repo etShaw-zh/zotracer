@@ -23,6 +23,25 @@ export class ActivityLog {
   private static synchronization?: Promise<void>;
   private static activityEpoch = 0;
   private static tabs = new Map<string, number>();
+  private static changeListeners = new Set<() => void>();
+
+  /** Notified after a batch of incoming activity has been written. */
+  static onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  private static emitChange() {
+    for (const listener of this.changeListeners) {
+      try {
+        listener();
+      } catch (error) {
+        ztoolkit.log("[ZoTracer] Activity change listener failed", error);
+      }
+    }
+  }
 
   static logActivity(data: ActivityLogParams): Promise<void> {
     if (!this.accepting || isIgnored(data.event, data.type))
@@ -51,7 +70,16 @@ export class ActivityLog {
       () => {},
       () => {},
     );
-    return task;
+    return task.then(
+      (value) => {
+        this.emitChange();
+        return value;
+      },
+      (error) => {
+        this.emitChange();
+        throw error;
+      },
+    );
   }
   static async stop() {
     this.accepting = false;

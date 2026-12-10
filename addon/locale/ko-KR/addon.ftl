@@ -27,6 +27,32 @@ activitylog-column-source = 출처
 reading-history-label = 읽기 기록
 reading-history-tooltip = ZoTracer 읽기 기록 열기
 
+# Title-bar activity widget
+status-widget-label = ZoTracer 연구 활동
+status-widget-metric-today = 오늘
+status-widget-metric-week = 7일
+status-widget-metric-streak = 연속
+status-widget-metric-total = 누적
+status-widget-metric-days = 활동 일수
+status-widget-menu-primary = 기본 지표
+status-widget-menu-secondary = 보조 지표
+status-widget-menu-none = 표시 안 함
+status-widget-menu-open = 대시보드 열기
+status-widget-panel-month = 30일
+status-widget-panel-recent = 최근 읽기
+status-widget-panel-empty = 아직 기록이 없습니다
+status-widget-panel-open = 대시보드 열기
+status-widget-panel-heat = 활동
+status-widget-panel-trend = 추세
+status-widget-panel-less = 적음
+status-widget-panel-more = 많음
+status-widget-panel-collections = 컬렉션
+status-widget-panel-untitled = 제목 없음
+status-widget-category-reading = 읽기
+status-widget-category-annotations = 주석
+status-widget-category-notes = 노트
+status-widget-category-library = 서재
+
 # Install/update entry guidance
 reading-history-hint-title = 여기서부터 연구 대시보드가 시작됩니다
 reading-history-hint-description = 읽기 기록을 열어 ZoTracer 대시보드에서 읽기, 주석, 노트를 확인하세요.
