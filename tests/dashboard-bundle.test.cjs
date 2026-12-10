@@ -10,7 +10,8 @@ const loadBuilder = () => import("../scripts/build-dashboard.mjs");
 test("the dashboard window loads one bundle instead of the sources", async () => {
   const { DASHBOARD_MODULES } = await loadBuilder();
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
-  assert.match(xhtml, /content\/dashboard\.bundle\.js/);
+  assert.match(xhtml, /content\/dashboard\.bundle\.js\?v=__buildVersion__/);
+  assert.match(xhtml, /content\/dashboard\.css\?v=__buildVersion__/);
   const files = fs
     .readdirSync("addon/content")
     .filter(
@@ -29,6 +30,17 @@ test("the bundle keeps load order and runs in a window context", async () => {
   const outfile = path.join(os.tmpdir(), `zt-dashboard-${process.pid}.js`);
   const { code } = await buildDashboardBundle({ outfile });
   try {
+    const ui = fs.readFileSync("src/modules/ui.ts", "utf8");
+    assert.match(
+      ui,
+      /readingHistory\.css\?v=\$\{encodeURIComponent\(version\)\}/,
+    );
+    assert.match(
+      ui,
+      /statusWidget\.css\?v=\$\{encodeURIComponent\(version\)\}/,
+    );
+    assert.match(ui, /v=\$\{encodeURIComponent\(version\)\}/);
+    assert.match(ui, /activityLog\.xhtml\$\{query/);
     assert.ok(code.includes("ZoTracerActivityLog"));
     assert.equal(DASHBOARD_MODULES.at(-1), "src/dashboard/onboarding.mjs");
     assert.deepEqual(DASHBOARD_MODULES, [

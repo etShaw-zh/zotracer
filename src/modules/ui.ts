@@ -989,7 +989,7 @@ export class UIManager {
             open: () => {
               void this.openActivityLogWindow(win);
             },
-            styleURL: `chrome://${config.addonRef}/content/readingHistory.css`,
+            styleURL: `chrome://${config.addonRef}/content/readingHistory.css?v=${encodeURIComponent(version)}`,
           });
           const disposeEntry = binding.dispose;
           try {
@@ -1301,7 +1301,7 @@ export class UIManager {
           );
         },
         subscribe: (listener) => ActivityLog.onChange(listener),
-        styleURL: `chrome://${config.addonRef}/content/statusWidget.css`,
+        styleURL: `chrome://${config.addonRef}/content/statusWidget.css?v=${encodeURIComponent(version)}`,
         strings: {
           label: localizedString(
             "status-widget-label",
@@ -1446,7 +1446,7 @@ export class UIManager {
     if (win.closed || !(Zotero as any).ZoTracer?.DatabaseManager) return;
     try {
       (Zotero as any).ZoTracer?.Diagnostics?.record("dashboard.open");
-      const params: string[] = [];
+      const params: string[] = [`v=${encodeURIComponent(version)}`];
       if (options.view) params.push(`view=${encodeURIComponent(options.view)}`);
       if (options.settingsTab)
         params.push(`settingsTab=${encodeURIComponent(options.settingsTab)}`);
