@@ -20,11 +20,9 @@ import { build } from "esbuild";
 export const DASHBOARD_SCRIPTS = [
   "dashboard-l10n.js",
   "dashboard-model.js",
-  "dashboard-report-model.js",
   "activityLog.js",
   "dashboard-interactions.js",
   "dashboard-sidebar.js",
-  "dashboard-discovery-model.js",
   "dashboard-insights.js",
   "dashboard-ai-config.js",
   "dashboard-discovery.js",
@@ -37,7 +35,11 @@ export const DASHBOARD_SCRIPTS = [
 ];
 
 /** Converted ES modules, evaluated before the classic scripts. */
-export const DASHBOARD_MODULES = ["src/dashboard/ai-client.mjs"];
+export const DASHBOARD_MODULES = [
+  "src/dashboard/report-model.mjs",
+  "src/dashboard/discovery-model.mjs",
+  "src/dashboard/ai-client.mjs",
+];
 
 export function dashboardSource(root = process.cwd()) {
   return DASHBOARD_SCRIPTS.map((name) =>

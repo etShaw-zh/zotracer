@@ -1,8 +1,13 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 require("../addon/content/dashboard-l10n.js");
 const api = require("../addon/content/dashboard-discovery.js");
 const configAPI = require("../addon/content/dashboard-ai-config.js");
+let discoveryModel;
+before(async () => {
+  discoveryModel = (await import("../src/dashboard/discovery-model.mjs"))
+    .default;
+});
 const transport = require("../addon/content/dashboard-insights.js");
 class Element {
   constructor(tag, text = "") {
@@ -127,9 +132,7 @@ function setup(fetch, options = {}) {
   };
   const model = {
     buildEvidence: (rows) => rows,
-    buildSubscriptionEvidence:
-      require("../addon/content/dashboard-discovery-model.js")
-        .buildSubscriptionEvidence,
+    buildSubscriptionEvidence: discoveryModel.buildSubscriptionEvidence,
     dailyPicks: (rows) =>
       rows.length
         ? [
@@ -567,7 +570,6 @@ test("saved insights survive draft changes and a newly opened dashboard", async 
 });
 
 test("buildEvidence and openSource preserve annotation identity for reader navigation", async () => {
-  const discoveryModel = require("../addon/content/dashboard-discovery-model.js");
   const built = discoveryModel.buildEvidence([
     {
       id: 91,

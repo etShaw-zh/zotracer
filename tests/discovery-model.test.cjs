@@ -1,6 +1,9 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const m = require("../addon/content/dashboard-discovery-model.js");
+let m;
+before(async () => {
+  m = (await import("../src/dashboard/discovery-model.mjs")).default;
+});
 const row = (id, text, extra = {}) => ({
   id,
   noteKey: "N" + id,

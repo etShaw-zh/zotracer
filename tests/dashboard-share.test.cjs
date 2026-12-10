@@ -1,8 +1,12 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const model = require("../addon/content/dashboard-model.js");
 const share = require("../addon/content/dashboard-share.js");
 const l10n = require("../addon/content/dashboard-l10n.js");
+let reportModel;
+before(async () => {
+  reportModel = (await import("../src/dashboard/report-model.mjs")).default;
+});
 
 function makeSampleRows() {
   const rows = [];
@@ -363,7 +367,6 @@ for (const locale of require("node:fs")
     });
 
 test("buildReportShareData enforces privacy default for focus details and buildReportShareText stays link-free", () => {
-  const reportModel = require("../addon/content/dashboard-report-model.js");
   const rows = [
     ...makeSampleRows(),
     {
@@ -436,7 +439,6 @@ test("buildReportShareData enforces privacy default for focus details and buildR
 test("renderReportShareCard renders year, month, and week reports across all locales and themes", () => {
   const fs = require("node:fs");
   const vm = require("node:vm");
-  const reportModel = require("../addon/content/dashboard-report-model.js");
   const rows = makeSampleRows();
   const relations = [{ libraryId: 1, articleId: 100, collectionIDs: [10] }];
   const collections = [

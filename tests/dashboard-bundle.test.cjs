@@ -41,7 +41,11 @@ test("the bundle keeps load order and runs in a window context", async () => {
         DASHBOARD_SCRIPTS.indexOf("dashboard-onboarding.js"),
     );
     assert.equal(DASHBOARD_SCRIPTS.at(-1), "dashboard-onboarding.js");
-    assert.deepEqual(DASHBOARD_MODULES, ["src/dashboard/ai-client.mjs"]);
+    assert.deepEqual(DASHBOARD_MODULES, [
+      "src/dashboard/report-model.mjs",
+      "src/dashboard/discovery-model.mjs",
+      "src/dashboard/ai-client.mjs",
+    ]);
 
     const element = new Proxy(function () {}, {
       get(target, prop) {
@@ -112,6 +116,16 @@ test("the bundle keeps load order and runs in a window context", async () => {
     assert.equal(typeof context.ZoTracerDashboard, "object");
     assert.equal(typeof context.ZoTracerAIClient, "object");
     assert.equal(typeof context.ZoTracerAIClient.modelsURL, "function");
+    assert.equal(typeof context.ZoTracerReportModel, "object");
+    assert.equal(
+      typeof context.ZoTracerReportModel.buildPeriodicReport,
+      "function",
+    );
+    assert.equal(typeof context.ZoTracerDiscoveryModel, "object");
+    assert.equal(
+      typeof context.ZoTracerDiscoveryModel.buildEvidence,
+      "function",
+    );
   } finally {
     fs.rmSync(outfile, { force: true });
   }
