@@ -852,3 +852,99 @@ test("rescan removes previously recovered importer metadata notes while keeping 
     true,
   );
 });
+
+test("one commit resolves each tag and author identity once", async () => {
+  const { db, repo } = await setup();
+  await repo.save(state());
+  let tagSelects = 0;
+  let authorSelects = 0;
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = async (sql, params) => {
+    if (sql.startsWith("SELECT id FROM tags")) tagSelects++;
+    if (sql.startsWith("SELECT id FROM authors")) authorSelects++;
+    return query(sql, params);
+  };
+  const shared = {
+    tags: [{ tag: "shared" }, { tag: "other" }],
+    article: {
+      creators: [
+        {
+          firstName: "Ann",
+          lastName: "Lee",
+          creatorType: "author",
+          creatorID: 7,
+        },
+      ],
+    },
+  };
+  await repo.commit([
+    {
+      cursor: 1,
+      item: { ...paper(1), ...shared },
+      dateAdded: "2020-01-02 03:04:05",
+    },
+    {
+      cursor: 2,
+      item: { ...paper(2), ...shared },
+      dateAdded: "2020-01-02 03:04:05",
+    },
+  ]);
+  assert.equal(tagSelects, 2, "each distinct tag is resolved once");
+  assert.equal(authorSelects, 1, "the shared author identity is resolved once");
+  assert.equal(
+    (await db.queryAsync("SELECT count(*) n FROM item_tags"))[0].n,
+    4,
+    "every tag link is still written",
+  );
+});
+test("paged history reads stay on the items rowid order instead of sorting the remaining range", async () => {
+  const native = new Connection();
+  native.sqlite.exec(
+    "CREATE TABLE items(itemID INTEGER PRIMARY KEY,libraryID INTEGER,itemTypeID INTEGER,dateAdded TEXT); CREATE INDEX idx_items_library ON items(libraryID); CREATE TABLE itemTypes(itemTypeID INTEGER PRIMARY KEY,typeName TEXT); CREATE TABLE deletedItems(itemID INTEGER PRIMARY KEY); INSERT INTO itemTypes VALUES(1,'journalArticle'),(2,'note'),(3,'attachment'),(4,'annotation')",
+  );
+  const insert = native.sqlite.prepare("INSERT INTO items VALUES(?,?,?,?)");
+  for (let id = 1; id <= 400; id++)
+    insert.run(id, id % 10 === 0 ? 2 : 1, 1 + (id % 4), "2020-01-01 00:00:00");
+  const issued = [];
+  const query = native.queryAsync.bind(native);
+  native.queryAsync = async (sql, params) => {
+    issued.push(sql);
+    return query(sql, params);
+  };
+  const { ZoteroHistorySource } = loadTS("src/modules/historyBackfill.ts", {
+    Zotero: {
+      Libraries: {
+        getAll: () => [
+          { libraryID: 1, libraryType: "user" },
+          { libraryID: 2, libraryType: "group" },
+        ],
+      },
+      Items: { getAsync: async () => null },
+      DataDirectory: { dir: "/mock" },
+      DB: native,
+    },
+  });
+  const source = new ZoteroHistorySource();
+  const ids = (await source.read(0, 400, 25)).map((row) => row.id);
+  assert.equal(ids.length, 25);
+  assert.deepEqual(
+    ids,
+    [...ids].sort((a, b) => a - b),
+    "candidates must stay in ascending itemID order",
+  );
+  const paged = issued.find((sql) => sql.includes("ORDER BY i.itemID"));
+  assert.ok(paged, "the paged read query must be issued");
+  const plan = native.sqlite
+    .prepare("EXPLAIN QUERY PLAN " + paged)
+    .all(1, 2, 0, 400, 25)
+    .map((row) => row.detail)
+    .join(" | ");
+  assert.ok(
+    plan.includes("USING INTEGER PRIMARY KEY"),
+    `paged read must scan items by rowid: ${plan}`,
+  );
+  assert.ok(
+    !plan.includes("TEMP B-TREE"),
+    `paged read must not sort the remaining range: ${plan}`,
+  );
+});

@@ -186,6 +186,71 @@ test("descendants resolve parent ancestry read-only and do not classify ordinary
   assert.equal(await e.isPluginDataItem(e.items.get(5)), false);
   assert.equal(await e.isPluginDataItem(item(7, "note", {}, 999)), false);
 });
+test("a scan reuses ancestry verdicts instead of reloading shared ancestors", async () => {
+  const items = new Map();
+  let loads = 0;
+  const Zotero = {
+    URI: { getLibraryURI: (id) => `https://zotero.org/groups/${id}` },
+    Prefs: { get: () => undefined },
+    Items: {
+      getAsync: async (id) => {
+        const found = items.get(id);
+        if (found) loads++;
+        return found;
+      },
+    },
+    Libraries: { getAll: () => [{ libraryID: 1, libraryType: "user" }] },
+  };
+  const { createPluginDataClassifier, isPluginDataItem } = loadTS(
+    "src/modules/pluginData.ts",
+    { Zotero },
+  );
+  const classify = createPluginDataClassifier();
+  items.set(1, item(1, "journalArticle", { title: "Paper" }));
+  items.set(2, item(2, "attachment", { title: "p.pdf" }, 1));
+  items.set(3, item(3, "annotation", {}, 2));
+  items.set(4, item(4, "annotation", {}, 2));
+
+  assert.equal(await classify(items.get(3)), false);
+  assert.equal(loads, 2, "the first annotation walks attachment and article");
+  assert.equal(await classify(items.get(4)), false);
+  assert.equal(loads, 2, "a sibling annotation reuses the cached verdict");
+  assert.equal(await isPluginDataItem(items.get(4)), false);
+
+  items.set(
+    5,
+    item(5, "computerProgram", {
+      shortTitle: "chartero",
+      archiveLocation: "https://zotero.org/groups/1",
+    }),
+  );
+  items.set(6, item(6, "note", {}, 5));
+  assert.equal(await classify(items.get(6)), true);
+
+  // A legacy reading note is still detected through a cached parent verdict without reloading the parent.
+  items.set(8, item(8, "computerProgram", { title: "Addon Item" }));
+  items.set(9, item(9, "note", {}, 8));
+  assert.equal(await classify(items.get(9)), false);
+  const loadsBeforeCachedNote = loads;
+  assert.equal(
+    await classify({
+      ...items.get(9),
+      getNote: () =>
+        '<p>24DAHNB4 {"readingTime":{"page":16,"data":{"0":60}}}</p>',
+    }),
+    true,
+  );
+  assert.equal(
+    loads,
+    loadsBeforeCachedNote,
+    "a note under a cached parent reuses the cached metadata without reloading",
+  );
+  // Ordinary notes also avoid reloading their cached parent article.
+  items.set(10, item(10, "note", {}, 1));
+  const loadsBeforeOrdinaryNote = loads;
+  assert.equal(await classify(items.get(10)), false);
+  assert.equal(loads, loadsBeforeOrdinaryNote);
+});
 test("native history excludes containers and reports identity without note content", async () => {
   const e = env();
   const container = {

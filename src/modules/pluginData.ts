@@ -58,16 +58,16 @@ export function isPluginDataContainer(item: any): boolean {
   }
 }
 
-function isLegacyAddonReadingNote(noteItem: any, parent: any): boolean {
-  if (
-    !noteItem ||
-    noteItem.itemType !== "note" ||
-    !parent ||
-    parent.itemType !== "computerProgram" ||
-    parent.libraryID !== 1 ||
-    safeField(parent, "title") !== "Addon Item"
-  )
-    return false;
+function isAddonItemParent(parent: any): boolean {
+  return (
+    !!parent &&
+    parent.itemType === "computerProgram" &&
+    parent.libraryID === 1 &&
+    safeField(parent, "title") === "Addon Item"
+  );
+}
+
+function hasLegacyReadingNoteBody(noteItem: any): boolean {
   try {
     const raw = String(noteItem.getNote?.() || "")
       .replace(/<[^>]*>/g, " ")
@@ -77,6 +77,12 @@ function isLegacyAddonReadingNote(noteItem: any, parent: any): boolean {
   } catch {
     return false;
   }
+}
+
+function isLegacyAddonReadingNote(noteItem: any, parent: any): boolean {
+  if (!noteItem || noteItem.itemType !== "note" || !isAddonItemParent(parent))
+    return false;
+  return hasLegacyReadingNoteBody(noteItem);
 }
 
 /** Descendant storage is identified by ancestry, never by note text. */
@@ -99,4 +105,93 @@ export async function isPluginDataItem(item: any): Promise<boolean> {
     current = parent;
   }
   return false;
+}
+
+/**
+ * Ancestry verdicts stay stable while one read-only scan runs, so a scan can
+ * reuse them instead of reloading the same attachment and article for every
+ * annotation. Live notification paths keep using the uncached check above.
+ */
+export function createPluginDataClassifier(limit = 500) {
+  const verdicts = new Map<
+    number,
+    { libraryID: any; verdict: boolean; isAddonItem: boolean }
+  >();
+
+  const readCached = (parentID: number, libraryID: any) => {
+    const cached = verdicts.get(parentID);
+    if (!cached || cached.libraryID !== libraryID) return undefined;
+    verdicts.delete(parentID);
+    verdicts.set(parentID, cached);
+    return cached;
+  };
+
+  const remember = (
+    parentID: number,
+    entry: { libraryID: any; verdict: boolean; isAddonItem: boolean },
+  ) => {
+    if (verdicts.has(parentID)) verdicts.delete(parentID);
+    else if (verdicts.size >= limit) {
+      const oldest = verdicts.keys().next().value;
+      if (oldest !== undefined) verdicts.delete(oldest);
+    }
+    verdicts.set(parentID, entry);
+  };
+
+  const chain = async (
+    item: any,
+    libraryID: any,
+    visited: Set<number>,
+  ): Promise<boolean> => {
+    if (isPluginDataContainer(item)) return true;
+    const parentID = item.parentID || item.parentItemID;
+    if (!parentID || visited.has(parentID)) return false;
+    visited.add(parentID);
+    const cached = readCached(parentID, libraryID);
+    if (cached) return cached.verdict;
+    const parent = await Zotero.Items.getAsync(parentID);
+    if (!parent || parent.libraryID !== libraryID) return false;
+    await parent.loadAllData?.();
+    const verdict = await chain(parent, libraryID, visited);
+    remember(parentID, {
+      libraryID: parent.libraryID,
+      verdict,
+      isAddonItem: isAddonItemParent(parent),
+    });
+    return verdict;
+  };
+
+  return async function isPluginDataItemCached(item: any): Promise<boolean> {
+    if (!item) return false;
+    if (isPluginDataContainer(item)) return true;
+    const parentID = item.parentID || item.parentItemID;
+    if (!parentID) return false;
+    const cached = readCached(parentID, item.libraryID);
+    if (cached) {
+      if (
+        item.itemType === "note" &&
+        cached.isAddonItem &&
+        hasLegacyReadingNoteBody(item)
+      )
+        return true;
+      return cached.verdict;
+    }
+    const parent = await Zotero.Items.getAsync(parentID);
+    if (!parent || parent.libraryID !== item.libraryID) return false;
+    await parent.loadAllData?.();
+    const isAddonItem = isAddonItemParent(parent);
+    const verdict = await chain(parent, item.libraryID, new Set([parentID]));
+    remember(parentID, {
+      libraryID: parent.libraryID,
+      verdict,
+      isAddonItem,
+    });
+    if (
+      item.itemType === "note" &&
+      isAddonItem &&
+      hasLegacyReadingNoteBody(item)
+    )
+      return true;
+    return verdict;
+  };
 }

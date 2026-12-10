@@ -6,6 +6,17 @@ export class EntityStore {
     protected db: Connection,
     protected hash: Hash = (text) => Zotero.Utilities.Internal.md5(text),
   ) {}
+  /** Scopes tag and author id memoization to a single transaction. */
+  private ids?: Map<string, number>;
+  protected async withIdCache<T>(fn: () => Promise<T>): Promise<T> {
+    const previous = this.ids;
+    this.ids = new Map();
+    try {
+      return await fn();
+    } finally {
+      this.ids = previous;
+    }
+  }
   async one(sql: string, params: any[] = []) {
     return (await this.db.queryAsync(sql, params))[0];
   }
@@ -25,10 +36,10 @@ export class EntityStore {
   }
   async syncItem(item: ItemData, parentID?: number | null): Promise<number> {
     await this.bindLegacyIdentity(item);
-    const existing = await this.one(
-      "SELECT * FROM items WHERE identity_key=?",
-      [identity(item)],
-    );
+    const itemKey = identity(item);
+    const existingID = (
+      await this.one("SELECT id FROM items WHERE identity_key=?", [itemKey])
+    )?.id;
     if (parentID === undefined && item.parentKey !== undefined) {
       parentID = item.parentKey
         ? ((
@@ -46,7 +57,7 @@ export class EntityStore {
       title=CASE WHEN ? THEN excluded.title ELSE items.title END,
       collection_ids=CASE WHEN ? THEN excluded.collection_ids ELSE items.collection_ids END`,
       [
-        identity(item),
+        itemKey,
         item.libraryID ?? null,
         item.key,
         item.localID ?? null,
@@ -61,28 +72,19 @@ export class EntityStore {
         item.collectionIDs !== undefined ? 1 : 0,
       ],
     );
-    const id = (
-      existing ||
-      (await this.one("SELECT id FROM items WHERE identity_key=?", [
-        identity(item),
-      ]))
-    ).id;
+    const id =
+      existingID ??
+      (await this.one("SELECT id FROM items WHERE identity_key=?", [itemKey]))
+        .id;
     if (item.tags !== undefined) {
       await this.db.queryAsync("DELETE FROM item_tags WHERE item_id=?", [id]);
       for (const tag of tagsJSON(item.tags)) {
         const scope =
           item.libraryID === undefined ? "legacy" : String(item.libraryID);
-        await this.db.queryAsync(
-          "INSERT OR IGNORE INTO tags (library_identity,library_id,name) VALUES (?,?,?)",
-          [scope, item.libraryID ?? null, tag.tag],
-        );
-        const t = await this.one(
-          "SELECT id FROM tags WHERE library_identity=? AND name=?",
-          [scope, tag.tag],
-        );
+        const tagID = await this.tagID(scope, item.libraryID ?? null, tag.tag);
         await this.db.queryAsync(
           "INSERT INTO item_tags (item_id,tag_id,tag_type) VALUES (?,?,?)",
-          [id, t.id, tag.type],
+          [id, tagID, tag.type],
         );
       }
     }
@@ -186,6 +188,37 @@ export class EntityStore {
     }
     return result;
   }
+  private async tagID(
+    scope: string,
+    libraryID: number | null,
+    name: string,
+  ): Promise<number> {
+    const memoKey = `tag:${scope}:${name}`;
+    const cached = this.ids?.get(memoKey);
+    if (cached !== undefined) return cached;
+    await this.db.queryAsync(
+      "INSERT OR IGNORE INTO tags (library_identity,library_id,name) VALUES (?,?,?)",
+      [scope, libraryID, name],
+    );
+    const id = (
+      await this.one(
+        "SELECT id FROM tags WHERE library_identity=? AND name=?",
+        [scope, name],
+      )
+    ).id;
+    this.ids?.set(memoKey, id);
+    return id;
+  }
+  private async authorID(key: string): Promise<number> {
+    const memoKey = `author:${key}`;
+    const cached = this.ids?.get(memoKey);
+    if (cached !== undefined) return cached;
+    const id = (
+      await this.one("SELECT id FROM authors WHERE identity_key=?", [key])
+    ).id;
+    this.ids?.set(memoKey, id);
+    return id;
+  }
   private async syncArticle(id: number, item: ItemData) {
     const data = item.article!;
     await this.db.queryAsync(
@@ -247,13 +280,10 @@ export class EntityStore {
             c.orcid ?? null,
           ],
         );
-        const author = await this.one(
-          "SELECT id FROM authors WHERE identity_key=?",
-          [key],
-        );
+        const authorID = await this.authorID(key);
         await this.db.queryAsync(
           "INSERT INTO article_authors (article_id,author_id,position,creator_type,source_name_json) VALUES (?,?,?,?,?)",
-          [id, author.id, position, c.creatorType || "author", raw],
+          [id, authorID, position, c.creatorType || "author", raw],
         );
       }
     }
