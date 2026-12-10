@@ -1,7 +1,8 @@
 import defaultModel from "./model.mjs";
 /* global Zotero, URL */
+import l10n from "./l10n.mjs";
 const root = globalThis;
-const tr = (id, args) => root.ZoTracerL10n?.t(id, args) || id;
+const tr = (id, args) => l10n?.t(id, args) || id;
 const views = ["rediscover", "insights", "wander"];
 const INSIGHT_LIMIT_PRESETS = [20, 50, 100];
 const INSIGHT_MAX_RECORDS = 100;
@@ -168,7 +169,7 @@ function attach(ui, zotero, win, dependencies = {}) {
   const date = (timestamp) => {
     const d = new Date(String(timestamp).replace(" ", "T"));
     return Number.isFinite(+d)
-      ? d.toLocaleDateString(root.ZoTracerL10n?.locale?.() || "en-US")
+      ? d.toLocaleDateString(l10n?.locale?.() || "en-US")
       : "";
   };
   const sourceLabel = () => tr("discovery-source-" + state.source);
@@ -615,7 +616,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     try {
       payload = insights.buildPayload(manual ? chosen : candidates, {
         maxRecords: effectiveLimit,
-        language: root.ZoTracerL10n?.locale?.() || "en-US",
+        language: l10n?.locale?.() || "en-US",
       });
     } catch {
       return {
@@ -723,7 +724,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         model: preview.setup.model,
         apiKey: preview.setup.apiKey,
         payload,
-        language: root.ZoTracerL10n?.locale?.() || "en-US",
+        language: l10n?.locale?.() || "en-US",
       });
       const completed = {
         ...snapshot,
@@ -1450,7 +1451,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         "",
         config.period === "today"
           ? date(range.start.toISOString())
-          : new Intl.DateTimeFormat(root.ZoTracerL10n?.locale?.() || "en-US", {
+          : new Intl.DateTimeFormat(l10n?.locale?.() || "en-US", {
               year: "numeric",
               month: "short",
               day: "numeric",

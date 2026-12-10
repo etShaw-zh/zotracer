@@ -1,11 +1,15 @@
 const { test, before } = require("node:test");
+const { l10nScript } = require("./helpers/dashboard-controller.cjs");
 const assert = require("node:assert/strict");
 let model;
-const l10n = require("../addon/content/dashboard-l10n.js");
+let l10n;
+let L10N_SCRIPT;
 let reportModel;
 let share;
 before(async () => {
   model = (await import("../src/dashboard/model.mjs")).default;
+  l10n = (await import("../src/dashboard/l10n.mjs")).default;
+  L10N_SCRIPT = await l10nScript();
   reportModel = (await import("../src/dashboard/report-model.mjs")).default;
   share = (await import("../src/dashboard/share.mjs")).default;
 });
@@ -288,13 +292,7 @@ for (const locale of require("node:fs")
   for (const theme of ["editorial", "forest"])
     test(`share posters use a link-free branded footer (${locale}, ${theme})`, () => {
       const context = { Zotero: { locale, Prefs: { get: () => locale } } };
-      require("node:vm").runInNewContext(
-        require("node:fs").readFileSync(
-          require.resolve("../addon/content/dashboard-l10n.js"),
-          "utf8",
-        ),
-        context,
-      );
+      require("node:vm").runInNewContext(L10N_SCRIPT, context);
       const local = context.ZoTracerL10n;
       const tr = (id, args) => local.t(id, args);
       const data = share.buildShareCardData({
@@ -462,13 +460,7 @@ test("renderReportShareCard renders year, month, and week reports across all loc
 
   for (const locale of locales) {
     const context = { Zotero: { locale, Prefs: { get: () => locale } } };
-    vm.runInNewContext(
-      fs.readFileSync(
-        require.resolve("../addon/content/dashboard-l10n.js"),
-        "utf8",
-      ),
-      context,
-    );
+    vm.runInNewContext(L10N_SCRIPT, context);
     const local = context.ZoTracerL10n;
     const tr = (id, args) => local.t(id, args);
 

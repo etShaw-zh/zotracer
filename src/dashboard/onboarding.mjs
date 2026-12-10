@@ -1,6 +1,6 @@
 /* global Zotero */
 const root = globalThis;
-const L10n = root.ZoTracerL10n || null;
+import L10n from "./l10n.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
 const STATUS_PREFIX = "extensions.zotero.zotracer.statusWidget.";

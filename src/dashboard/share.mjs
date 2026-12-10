@@ -1,5 +1,6 @@
 /* global Zotero, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
 const root = globalThis;
+import L10n from "./l10n.mjs";
 const PREF_PREFIX = "extensions.zotero.zotracer.dashboard.";
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1540;
@@ -2570,7 +2571,7 @@ async function copyTextToClipboard(text, zotero, win) {
 
 function attach(ui, zotero, win) {
   const doc = win.document;
-  const L10n = root.ZoTracerL10n || null;
+
   const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
   const make = (tag, cls, text) => ui.node(tag, cls, text);
   const badgeCache = new Map();

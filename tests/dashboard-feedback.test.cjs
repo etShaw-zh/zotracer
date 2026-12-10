@@ -172,7 +172,7 @@ test("feedback dialog previews locally, preserves edits across categories and op
   category.value = "feature";
   category.listeners.change();
   assert.equal(preview.value, "My reviewed text");
-  const submit = f.all().find((n) => n.textContent === "feedback-open-issue");
+  const submit = f.all().find((n) => n.textContent === "Open GitHub draft");
   submit.listeners.click();
   assert.equal(f.launched.length, 0);
   f.find("feedback-summary").value = "My request";

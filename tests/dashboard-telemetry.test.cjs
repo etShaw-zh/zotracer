@@ -11,8 +11,6 @@ before(async () => {
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-require("../addon/content/dashboard-l10n.js");
-
 async function loadSchemaModule() {
   const url = pathToFileURL(
     path.resolve(__dirname, "..", "services", "telemetry", "src", "schema.ts"),

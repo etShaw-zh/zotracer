@@ -1,10 +1,10 @@
+import l10n from "./l10n.mjs";
 /* global Zotero */
 // UI-only interactions; activity evidence and filtering remain in the dashboard model.
 export function install(ui) {
   const doc = globalThis.document,
     win = globalThis.window;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
-  const l10n = globalThis.ZoTracerL10n || null;
   const tr = (id, args) => (l10n ? l10n.t(id, args) : id);
   const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
   const activities = (count) =>

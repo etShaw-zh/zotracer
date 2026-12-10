@@ -9,7 +9,6 @@ before(async () => {
   api = (await import("../src/dashboard/settings.mjs")).default;
 });
 const assert = require("node:assert/strict");
-require("../addon/content/dashboard-l10n.js");
 
 const flush = async () => {
   for (let index = 0; index < 4; index++)

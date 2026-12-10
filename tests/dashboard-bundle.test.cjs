@@ -8,7 +8,7 @@ const vm = require("node:vm");
 const loadBuilder = () => import("../scripts/build-dashboard.mjs");
 
 test("the dashboard window loads one bundle instead of the sources", async () => {
-  const { DASHBOARD_SCRIPTS, DASHBOARD_MODULES } = await loadBuilder();
+  const { DASHBOARD_MODULES } = await loadBuilder();
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   assert.match(xhtml, /content\/dashboard\.bundle\.js/);
   const files = fs
@@ -16,25 +16,23 @@ test("the dashboard window loads one bundle instead of the sources", async () =>
     .filter(
       (name) => /^dashboard-.*\.js$/.test(name) || name === "activityLog.js",
     );
-  assert.deepEqual(files.sort(), [...DASHBOARD_SCRIPTS].sort());
-  for (const name of DASHBOARD_SCRIPTS)
-    assert.doesNotMatch(
-      xhtml,
-      new RegExp(name.replace(/\./g, "\\.")),
-      `${name} must not be loaded separately`,
-    );
+  assert.deepEqual(files, [], "no dashboard script ships separately");
+  assert.doesNotMatch(
+    xhtml,
+    /content\/dashboard-[a-z-]+\.js/,
+    "no dashboard source script is loaded separately",
+  );
 });
 
 test("the bundle keeps load order and runs in a window context", async () => {
-  const { DASHBOARD_SCRIPTS, DASHBOARD_MODULES, buildDashboardBundle } =
-    await loadBuilder();
+  const { DASHBOARD_MODULES, buildDashboardBundle } = await loadBuilder();
   const outfile = path.join(os.tmpdir(), `zt-dashboard-${process.pid}.js`);
-  const { source, code } = await buildDashboardBundle({ outfile });
+  const { code } = await buildDashboardBundle({ outfile });
   try {
     assert.ok(code.includes("ZoTracerActivityLog"));
-    assert.deepEqual(DASHBOARD_SCRIPTS, ["dashboard-l10n.js"]);
     assert.equal(DASHBOARD_MODULES.at(-1), "src/dashboard/onboarding.mjs");
     assert.deepEqual(DASHBOARD_MODULES, [
+      "src/dashboard/l10n.mjs",
       "src/dashboard/model.mjs",
       "src/dashboard/report-model.mjs",
       "src/dashboard/activity-log.mjs",

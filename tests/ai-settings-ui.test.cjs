@@ -4,7 +4,6 @@ before(async () => {
   api = (await import("../src/dashboard/ai-config.mjs")).default;
 });
 const assert = require("node:assert/strict");
-require("../addon/content/dashboard-l10n.js");
 class El {
   constructor(tag, text = "") {
     this.tag = tag;

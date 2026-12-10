@@ -1193,7 +1193,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   // Switching to rankings uses Workspace eyebrow and hides activity focus banner.
   view.focusedArticles = new Set(["1:10"]);
   view.switchView("rankings");
-  assert.equal(eyebrow.textContent, "eyebrow-workspace");
+  assert.equal(eyebrow.textContent, "YOUR RESEARCH WORKSPACE");
   assert.equal(byId("focus-filter").hidden, true);
   assert.equal(toolbar.hidden, false);
 
@@ -1204,7 +1204,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
 
   // Workspace activity/tag filters do not narrow Top Focus rankingRows.
   view.switchView("activity");
-  assert.equal(eyebrow.textContent, "eyebrow-workspace");
+  assert.equal(eyebrow.textContent, "YOUR RESEARCH WORKSPACE");
   byId("filter-type").value = "notes";
   view.tags.add("NLP");
   view.render();
@@ -1962,10 +1962,6 @@ test("standalone activity titles translate item types in every interface languag
     };
     vm.createContext(context);
     vm.runInContext(
-      fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
-      context,
-    );
-    vm.runInContext(
       CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
       context,
     );
@@ -2067,10 +2063,6 @@ test("year period switcher and trend navigation support Overview, Activity, and 
     ZoTracerDashboard: model,
   };
   vm.createContext(context);
-  vm.runInContext(
-    fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
-    context,
-  );
   vm.runInContext(
     CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
@@ -2192,10 +2184,6 @@ test("activity type, color, and tag filters display unified focus banner across 
     ZoTracerDashboard: model,
   };
   vm.createContext(context);
-  vm.runInContext(
-    fs.readFileSync("addon/content/dashboard-l10n.js", "utf8"),
-    context,
-  );
   vm.runInContext(
     CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,

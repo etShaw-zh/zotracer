@@ -1,6 +1,5 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-require("../addon/content/dashboard-l10n.js");
 let dashboardModel;
 let discoveryModel;
 let api;

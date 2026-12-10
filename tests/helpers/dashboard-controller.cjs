@@ -19,4 +19,21 @@ async function controllerScript() {
   return cached;
 }
 
-module.exports = { controllerScript };
+let l10nCached;
+async function l10nScript() {
+  if (!l10nCached) {
+    const result = await esbuild.build({
+      entryPoints: ["src/dashboard/l10n.mjs"],
+      bundle: true,
+      format: "iife",
+      globalName: "ZoTracerL10nModule",
+      target: "esnext",
+      write: false,
+      logLevel: "silent",
+    });
+    l10nCached = result.outputFiles[0].text;
+  }
+  return l10nCached;
+}
+
+module.exports = { controllerScript, l10nScript };

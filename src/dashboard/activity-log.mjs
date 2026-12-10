@@ -1,9 +1,6 @@
 import defaultModel from "./model.mjs";
 /* global Zotero */
-const l10n =
-  typeof globalThis.ZoTracerL10n !== "undefined"
-    ? globalThis.ZoTracerL10n
-    : null;
+import l10n from "./l10n.mjs";
 const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
 const appLocale = () => (l10n ? l10n.locale() : "en-US");
 const countId = (id, count) => id + (count === 1 ? "-one" : "-other");

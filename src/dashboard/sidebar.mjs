@@ -1,4 +1,4 @@
-const L10n = globalThis.ZoTracerL10n || null;
+import L10n from "./l10n.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
 const starTTL = 6 * 60 * 60 * 1000;

@@ -1,4 +1,5 @@
 /* global Zotero */
+import l10n from "./l10n.mjs";
 const root = globalThis;
 const providers = Object.freeze([
   {
@@ -202,7 +203,7 @@ function createStore({
   };
 }
 function attach(ui, zotero, win) {
-  const tr = (id, args) => root.ZoTracerL10n?.t(id, args) || id;
+  const tr = (id, args) => l10n?.t(id, args) || id;
   const pref = "extensions.zotero.zotracer.dashboard.aiConfiguration";
   const client = root.ZoTracerAIClient;
   const getManager = () =>

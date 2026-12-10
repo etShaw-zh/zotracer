@@ -1,5 +1,6 @@
 /* global Zotero, URL */
 const root = globalThis;
+import L10n from "./l10n.mjs";
 const TELEMETRY_PREFIX = "extensions.zotero.zotracer.telemetry.";
 const DASHBOARD_PREFIX = "extensions.zotero.zotracer.dashboard.";
 const DEFAULT_ENDPOINT =
@@ -371,7 +372,6 @@ function buildTelemetryPayload({
   const autoUpdateEnabled =
     readRawPref(zotero, DASHBOARD_PREFIX + "autoUpdate", false) === true;
 
-  const L10n = root.ZoTracerL10n || null;
   const resolvedLocale =
     locale || L10n?.locale?.() || zotero?.locale || "en-US";
   const features = Array.isArray(featuresUsed)

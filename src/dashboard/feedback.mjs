@@ -1,3 +1,4 @@
+import l10n from "./l10n.mjs";
 const root = globalThis;
 const REPO = "https://github.com/etShaw-zh/zotracer";
 const CATEGORIES = {
@@ -89,7 +90,7 @@ function draftBody(category, diagnostics) {
 }
 function attach(ui, zotero, win) {
   const doc = win.document;
-  const tr = (id) => root.ZoTracerL10n?.t(id) || id;
+  const tr = (id) => l10n?.t(id) || id;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
   let modal = null;
   let restoreFocus;
