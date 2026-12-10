@@ -10,10 +10,8 @@
   function resolveModel(explicit) {
     if (explicit) return explicit;
     if (root.ZoTracerDashboard) return root.ZoTracerDashboard;
-    if (typeof require === "function") {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      return require("./dashboard-model.js");
-    }
+    if (typeof module !== "undefined" && typeof module.require === "function")
+      return module.require("./dashboard-model.js");
     throw new Error("ZoTracerDashboard model is unavailable");
   }
 

@@ -1,11 +1,11 @@
-const test = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  modelsURL,
-  listModels,
-  usageOf,
-  createTrackedRequest,
-} = require("../addon/content/dashboard-ai-client.js");
+let modelsURL, listModels, usageOf, createTrackedRequest;
+before(async () => {
+  ({ modelsURL, listModels, usageOf, createTrackedRequest } = await import(
+    "../src/dashboard/ai-client.mjs"
+  ));
+});
 test("model URLs preserve compatible provider prefixes and validate destinations", () => {
   for (const prefix of [
     "https://api.deepseek.com",

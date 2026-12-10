@@ -14,10 +14,8 @@
 
   function resolveReportModel() {
     if (root.ZoTracerReportModel) return root.ZoTracerReportModel;
-    if (typeof require === "function") {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      return require("./dashboard-report-model.js");
-    }
+    if (typeof module !== "undefined" && typeof module.require === "function")
+      return module.require("./dashboard-report-model.js");
     throw new Error("ZoTracerReportModel is unavailable");
   }
 

@@ -8,7 +8,7 @@ const vm = require("node:vm");
 const loadBuilder = () => import("../scripts/build-dashboard.mjs");
 
 test("the dashboard window loads one bundle instead of the sources", async () => {
-  const { DASHBOARD_SCRIPTS } = await loadBuilder();
+  const { DASHBOARD_SCRIPTS, DASHBOARD_MODULES } = await loadBuilder();
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   assert.match(xhtml, /content\/dashboard\.bundle\.js/);
   const files = fs
@@ -26,7 +26,8 @@ test("the dashboard window loads one bundle instead of the sources", async () =>
 });
 
 test("the bundle keeps load order and runs in a window context", async () => {
-  const { DASHBOARD_SCRIPTS, buildDashboardBundle } = await loadBuilder();
+  const { DASHBOARD_SCRIPTS, DASHBOARD_MODULES, buildDashboardBundle } =
+    await loadBuilder();
   const outfile = path.join(os.tmpdir(), `zt-dashboard-${process.pid}.js`);
   const { source, code } = await buildDashboardBundle({ outfile });
   try {
@@ -40,6 +41,7 @@ test("the bundle keeps load order and runs in a window context", async () => {
         DASHBOARD_SCRIPTS.indexOf("dashboard-onboarding.js"),
     );
     assert.equal(DASHBOARD_SCRIPTS.at(-1), "dashboard-onboarding.js");
+    assert.deepEqual(DASHBOARD_MODULES, ["src/dashboard/ai-client.mjs"]);
 
     const element = new Proxy(function () {}, {
       get(target, prop) {
@@ -108,6 +110,8 @@ test("the bundle keeps load order and runs in a window context", async () => {
     new vm.Script(code).runInContext(context);
     assert.equal(typeof context.ZoTracerL10n, "object");
     assert.equal(typeof context.ZoTracerDashboard, "object");
+    assert.equal(typeof context.ZoTracerAIClient, "object");
+    assert.equal(typeof context.ZoTracerAIClient.modelsURL, "function");
   } finally {
     fs.rmSync(outfile, { force: true });
   }
