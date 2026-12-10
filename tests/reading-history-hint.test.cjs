@@ -14,6 +14,7 @@ function setup({
 } = {}) {
   const listeners = new Map(),
     tasks = new Map(),
+    delays = [],
     created = [];
   let next = 0,
     opened = 0,
@@ -45,8 +46,11 @@ function setup({
     fire(k) {
       this.listeners.get(k)?.({ stopPropagation() {} });
     }
-    openPopup(anchor) {
+    openPopup(anchor, position, x, y) {
       this.anchor = anchor;
+      this.position = position;
+      this.x = x;
+      this.y = y;
       this.shown = true;
       if (!deferredPopup) this.fire("popupshown");
     }
@@ -55,13 +59,14 @@ function setup({
       this.fire("popuphidden");
     }
   }
-  const anchor = {
+  const makeAnchor = () => ({
     isConnected: true,
     getBoundingClientRect: () =>
       visible
         ? { left: 10, right: 180, top: 60, bottom: 85, width: 170, height: 25 }
         : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 },
-  };
+  });
+  let anchor = makeAnchor();
   const container = {
     querySelector: () => (visible ? anchor : null),
     getBoundingClientRect: () => ({ left: 0, right: 250, top: 0, bottom: 600 }),
@@ -87,7 +92,8 @@ function setup({
     closed: false,
     innerWidth: 1000,
     innerHeight: 700,
-    setTimeout: (fn) => {
+    setTimeout: (fn, delay = 0) => {
+      delays.push(delay);
       tasks.set(++next, fn);
       return next;
     },
@@ -134,7 +140,14 @@ function setup({
     prefs,
     shared,
     win,
-    anchor,
+    container,
+    get anchor() {
+      return anchor;
+    },
+    delays,
+    get pending() {
+      return tasks.size;
+    },
     listeners,
     created,
     find,
@@ -146,6 +159,12 @@ function setup({
     },
     get disconnected() {
       return disposed;
+    },
+    replaceAnchor() {
+      anchor.isConnected = false;
+      anchor = makeAnchor();
+      observer?.fn();
+      return anchor;
     },
     visible(v) {
       visible = v;
@@ -162,7 +181,11 @@ test("installation shows an anchored hint once per version, including upgrades",
   const prefs = new Map();
   const first = setup({ prefs });
   first.flush();
-  assert.equal(first.panel.anchor, first.anchor);
+  assert.equal(first.panel.anchor, first.container);
+  assert.equal(first.panel.position, "overlap");
+  assert.equal(first.panel.x, 188);
+  assert.equal(first.panel.y, 60);
+  assert.equal(first.panel.attrs.noautohide, "true");
   assert.equal(prefs.get(HINT_SEEN_PREF), "2.0.7");
   first.find("zotracer-hint-dismiss").fire("click");
   first.dispose();
@@ -278,5 +301,66 @@ test("an anchor hidden before popupshown does not consume the version", () => {
   assert.equal(e.panel.shown, true);
   e.panel.fire("popupshown");
   assert.equal(e.prefs.get(HINT_SEEN_PREF), "2.0.7");
+  e.dispose();
+});
+
+test("rapid startup mutations debounce opening until the tree settles", () => {
+  const e = setup();
+  assert.equal(e.pending, 1);
+  assert.ok(e.delays[0] > 0);
+  e.replaceAnchor();
+  e.replaceAnchor();
+  assert.equal(e.pending, 1);
+  assert.equal(e.panel, undefined);
+  e.flush();
+  assert.equal(e.panel.anchor, e.container);
+  assert.equal(e.prefs.get(HINT_SEEN_PREF), "2.0.7");
+  e.dispose();
+});
+
+test("replacing the target node during opening keeps the hint open on the container anchor", () => {
+  const e = setup({ deferredPopup: true });
+  e.flush();
+  assert.equal(e.panel.anchor, e.container);
+  e.replaceAnchor();
+  e.flush();
+  assert.equal(e.panel.shown, true);
+  e.panel.fire("popupshown");
+  assert.equal(e.prefs.get(HINT_SEEN_PREF), "2.0.7");
+  e.dispose();
+});
+
+test("replacing the target node while already shown keeps the hint open", () => {
+  const e = setup();
+  e.flush();
+  assert.equal(e.panel.shown, true);
+  e.replaceAnchor();
+  e.flush();
+  assert.equal(e.panel.shown, true);
+  assert.equal(e.prefs.get(HINT_SEEN_PREF), "2.0.7");
+  e.dispose();
+});
+
+test("pressing Escape closes the persistent hint panel", () => {
+  const e = setup();
+  e.flush();
+  assert.equal(e.panel.shown, true);
+  e.listeners.get("keydown")?.({ key: "Escape" });
+  assert.equal(e.panel.shown, false);
+  e.dispose();
+});
+
+test("interrupted popups retry up to the cap and stop looping", () => {
+  const e = setup({ deferredPopup: true });
+  e.flush();
+  for (let i = 0; i < 5; i++) {
+    e.panel.hidePopup();
+    assert.equal(e.pending, 1);
+    e.flush();
+    assert.equal(e.panel.shown, true);
+  }
+  e.panel.hidePopup();
+  assert.equal(e.pending, 0);
+  assert.equal(e.prefs.get(HINT_SEEN_PREF), undefined);
   e.dispose();
 });

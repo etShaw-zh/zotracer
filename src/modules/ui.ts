@@ -38,6 +38,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "Reading History",
     "reading-history-tooltip": "Open ZoTracer reading history",
     "status-widget-label": "ZoTracer research activity",
+    "status-widget-preparing": "Preparing your library history…",
     "status-widget-metric-today": "Today",
     "status-widget-metric-week": "7 days",
     "status-widget-metric-streak": "Streak",
@@ -72,6 +73,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "阅读历史",
     "reading-history-tooltip": "打开 ZoTracer 阅读历史",
     "status-widget-label": "ZoTracer 研究动态",
+    "status-widget-preparing": "正在准备文库历史…",
     "status-widget-metric-today": "今日",
     "status-widget-metric-week": "近7天",
     "status-widget-metric-streak": "连续",
@@ -106,6 +108,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "Lesehistorie",
     "reading-history-tooltip": "ZoTracer-Lesehistorie öffnen",
     "status-widget-label": "ZoTracer-Forschungsaktivität",
+    "status-widget-preparing": "Bibliotheksverlauf wird vorbereitet…",
     "status-widget-metric-today": "Heute",
     "status-widget-metric-week": "7 Tage",
     "status-widget-metric-streak": "Serie",
@@ -140,6 +143,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "Historial de lectura",
     "reading-history-tooltip": "Abrir el historial de lectura de ZoTracer",
     "status-widget-label": "Actividad de investigación de ZoTracer",
+    "status-widget-preparing": "Preparando el historial de la biblioteca…",
     "status-widget-metric-today": "Hoy",
     "status-widget-metric-week": "7 días",
     "status-widget-metric-streak": "Racha",
@@ -175,6 +179,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "Historique de lecture",
     "reading-history-tooltip": "Ouvrir l’historique de lecture ZoTracer",
     "status-widget-label": "Activité de recherche ZoTracer",
+    "status-widget-preparing":
+      "Préparation de l’historique de la bibliothèque…",
     "status-widget-metric-today": "Aujourd’hui",
     "status-widget-metric-week": "7 jours",
     "status-widget-metric-streak": "Série",
@@ -209,6 +215,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "読書履歴",
     "reading-history-tooltip": "ZoTracer の読書履歴を開く",
     "status-widget-label": "ZoTracer の研究アクティビティ",
+    "status-widget-preparing": "ライブラリの履歴を準備しています…",
     "status-widget-metric-today": "今日",
     "status-widget-metric-week": "7日間",
     "status-widget-metric-streak": "連続",
@@ -243,6 +250,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "읽기 기록",
     "reading-history-tooltip": "ZoTracer 읽기 기록 열기",
     "status-widget-label": "ZoTracer 연구 활동",
+    "status-widget-preparing": "라이브러리 기록을 준비하는 중…",
     "status-widget-metric-today": "오늘",
     "status-widget-metric-week": "7일",
     "status-widget-metric-streak": "연속",
@@ -277,6 +285,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-label": "Histórico de leitura",
     "reading-history-tooltip": "Abrir o histórico de leitura do ZoTracer",
     "status-widget-label": "Atividade de pesquisa do ZoTracer",
+    "status-widget-preparing": "Preparando o histórico da biblioteca…",
     "status-widget-metric-today": "Hoje",
     "status-widget-metric-week": "7 dias",
     "status-widget-metric-streak": "Sequência",
@@ -333,9 +342,12 @@ function localizedString(id: string, fallback: string): string {
   }
 }
 
+type RecoveryStatus = { status?: string };
 type StatusDatabase = {
   getActivitySummary: () => Promise<ActivitySummary>;
   getActivityDigest: () => Promise<ActivityDigest>;
+  getHistoryBackfillStatus?: () => Promise<RecoveryStatus | null>;
+  getCharteroImportStatus?: () => Promise<RecoveryStatus | null>;
 };
 
 type ZotracerNamespace = {
@@ -515,6 +527,11 @@ export class UIManager {
     const react = () => {
       if (!state.disposed) this.applyStatusWidget(win);
     };
+    // Strings are captured when the widget mounts, so a language change has
+    // to rebuild it rather than repaint it.
+    const relabel = () => {
+      if (!state.disposed) this.applyStatusWidget(win, true);
+    };
     for (const key of [ENABLED_PREF, PRIMARY_PREF, SECONDARY_PREF]) {
       try {
         state.observers.push(
@@ -524,11 +541,18 @@ export class UIManager {
         ztoolkit.log("[ZoTracer] Unable to observe the status pref", error);
       }
     }
+    try {
+      state.observers.push(
+        prefsWithObservers().registerObserver(LANGUAGE_PREF, relabel, true),
+      );
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Unable to observe the language pref", error);
+    }
     this.applyStatusWidget(win);
   }
 
   /** Mount, re-render, or remove the pill for the current preferences. */
-  private applyStatusWidget(win: Window): void {
+  private applyStatusWidget(win: Window, rebuild = false): void {
     const state = this.widgets.get(win);
     if (!state || state.disposed || win.closed) return;
     if (!statusWidgetEnabled()) {
@@ -537,8 +561,12 @@ export class UIManager {
       return;
     }
     if (state.handle) {
-      state.handle.render();
-      return;
+      if (!rebuild) {
+        state.handle.render();
+        return;
+      }
+      state.handle.dispose();
+      state.handle = undefined;
     }
     const manager = zotracerNamespace()?.DatabaseManager;
     if (!manager?.getInstance) return;
@@ -578,6 +606,24 @@ export class UIManager {
         container,
         anchor: win.document.getElementById("zotero-tb-sync"),
         getSummary: () => database.getActivitySummary(),
+        getRecovery: async () => {
+          try {
+            const [history, chartero] = await Promise.all([
+              database.getHistoryBackfillStatus
+                ? database.getHistoryBackfillStatus()
+                : null,
+              database.getCharteroImportStatus
+                ? database.getCharteroImportStatus()
+                : null,
+            ]);
+            return {
+              running:
+                history?.status === "running" || chartero?.status === "running",
+            };
+          } catch {
+            return { running: false };
+          }
+        },
         getDigest: async () => {
           const digest = await database.getActivityDigest();
           // The database layer stays Zotero-free; roots and names are
@@ -643,6 +689,10 @@ export class UIManager {
           label: localizedString(
             "status-widget-label",
             "ZoTracer research activity",
+          ),
+          preparing: localizedString(
+            "status-widget-preparing",
+            "Preparing your library history…",
           ),
           metrics: {
             today: localizedString("status-widget-metric-today", "Today"),

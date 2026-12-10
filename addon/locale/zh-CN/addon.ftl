@@ -29,6 +29,7 @@ reading-history-tooltip = 打开 ZoTracer 阅读历史
 
 # Title-bar activity widget
 status-widget-label = ZoTracer 研究动态
+status-widget-preparing = 正在准备文库历史…
 status-widget-metric-today = 今日
 status-widget-metric-week = 近7天
 status-widget-metric-streak = 连续

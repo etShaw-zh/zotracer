@@ -29,6 +29,7 @@ reading-history-tooltip = ZoTracer の読書履歴を開く
 
 # Title-bar activity widget
 status-widget-label = ZoTracer の研究アクティビティ
+status-widget-preparing = ライブラリの履歴を準備しています…
 status-widget-metric-today = 今日
 status-widget-metric-week = 7日間
 status-widget-metric-streak = 連続

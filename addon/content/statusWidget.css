@@ -77,6 +77,11 @@
   opacity: 0.5;
 }
 
+/* A running recovery shows an ellipsis instead of zeroes. */
+.zotracer-status-button[data-preparing="true"] .zotracer-status-value {
+  opacity: 0.55;
+}
+
 /* Both the divider and the secondary slot can be switched off. */
 #zotracer-status-widget [data-hidden="true"] {
   display: none !important;

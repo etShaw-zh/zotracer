@@ -4,6 +4,7 @@ const { loadTS } = require("./helpers/sqlite.cjs");
 
 const CATALOG = {
   "status-widget-label": "ZoTracer research activity",
+  "status-widget-preparing": "Preparing your library history…",
   "status-widget-metric-today": "Today",
   "status-widget-metric-week": "7 days",
   "status-widget-metric-streak": "Streak",
@@ -28,6 +29,7 @@ const CATALOG = {
 };
 
 function setup({ language, prefs = new Map(), catalog = true } = {}) {
+  let currentLanguage = language;
   const captured = [],
     writes = [],
     events = [],
@@ -39,7 +41,7 @@ function setup({ language, prefs = new Map(), catalog = true } = {}) {
     Prefs: {
       get: (key) => {
         if (key === "extensions.zotero.zotracer.dashboard.language")
-          return language;
+          return currentLanguage;
         return prefs.get(key);
       },
       set: (key, value) => {
@@ -139,6 +141,9 @@ function setup({ language, prefs = new Map(), catalog = true } = {}) {
     renders: () => renders,
     disposed: () => disposed,
     notify: (key, value) => observers.get(key)?.(value),
+    setLanguage: (value) => {
+      currentLanguage = value;
+    },
   };
 }
 
@@ -169,6 +174,7 @@ test("every metric slot gets a real caption, never undefined", async () => {
   }
   for (const key of [
     "label",
+    "preparing",
     "menuPrimary",
     "menuSecondary",
     "menuNone",
@@ -228,6 +234,7 @@ test("the dashboard language override reaches every caption", async () => {
   assert.equal(strings.metrics.streak, "连续");
   assert.equal(strings.metrics.total, "累计");
   assert.equal(strings.metrics.days, "活跃天数");
+  assert.equal(strings.preparing, "正在准备文库历史…");
   assert.equal(strings.menuPrimary, "主指标");
   assert.equal(strings.menuNone, "不显示");
   assert.equal(strings.panel.month, "30天");
@@ -238,6 +245,19 @@ test("the dashboard language override reaches every caption", async () => {
   assert.equal(strings.panel.untitled, "无标题");
   assert.equal(strings.panel.categories.annotations, "批注");
   assert.equal(strings.panel.categories.library, "文库");
+});
+
+test("changing the dashboard language rebuilds the pill with the new captions", async () => {
+  const ui = setup({ language: "en-US" });
+  await ui.manager.registerStatusWidget(ui.window());
+  assert.equal(ui.captured[0].strings.metrics.today, "Today");
+
+  ui.setLanguage("zh-CN");
+  ui.notify("extensions.zotero.zotracer.dashboard.language", "zh-CN");
+  assert.equal(ui.disposed(), 1, "the old captions must be removed");
+  assert.equal(ui.captured.length, 2);
+  assert.equal(ui.captured[1].strings.metrics.today, "今日");
+  assert.equal(ui.captured[1].strings.preparing, "正在准备文库历史…");
 });
 
 test("slots fall back to today and total when nothing is stored", async () => {

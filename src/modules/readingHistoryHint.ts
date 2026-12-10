@@ -29,15 +29,19 @@ type HintPanel = Element & {
   hidePopup: () => void;
 };
 
+const SETTLE_DELAY_MS = 200;
+const RECHECK_DELAY_MS = 50;
+const MAX_RETRY_ATTEMPTS = 5;
+
 export function installReadingHistoryHint(options: HintOptions): () => void {
   const { win, container, shared, strings } = options;
   const doc = win.document;
   let disposed = false;
   let shown = false;
   let opening = false;
+  let retries = 0;
   let timer: number | undefined;
   let panel: HintPanel | undefined;
-  let anchor: HTMLElement | null = null;
   const handlers: (() => void)[] = [];
   const listen = (target: EventTarget, type: string, fn: EventListener) => {
     target.addEventListener(type, fn, true);
@@ -49,6 +53,9 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
       options.getPref(HINT_DISABLED_PREF) !== true &&
       options.getPref(HINT_SEEN_PREF) !== options.version
     );
+  }
+  function findTarget(): HTMLElement | null {
+    return container.querySelector<HTMLElement>(".zotracer-history-action");
   }
   function visible(node: HTMLElement | null): node is HTMLElement {
     if (!node || !node.isConnected) return false;
@@ -63,6 +70,16 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
       rect.left < Math.min(win.innerWidth, bounds.right)
     );
   }
+  function popupOffset(target: HTMLElement): { x: number; y: number } {
+    const targetRect = target.getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    const rtl = win.getComputedStyle?.(container)?.direction === "rtl";
+    const x = rtl
+      ? Math.round(targetRect.left - bounds.left - 328)
+      : Math.round(targetRect.right - bounds.left + 8);
+    const y = Math.round(targetRect.top - bounds.top);
+    return { x, y };
+  }
   function hide() {
     panel?.hidePopup();
   }
@@ -72,8 +89,8 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
     };
     panel = xulDoc.createXULElement("panel") as HintPanel;
     panel.setAttribute("id", "zotracer-reading-history-hint");
-    panel.setAttribute("type", "arrow");
     panel.setAttribute("noautofocus", "true");
+    panel.setAttribute("noautohide", "true");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-labelledby", "zotracer-hint-title");
     panel.setAttribute("aria-describedby", "zotracer-hint-description");
@@ -117,7 +134,7 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
     });
     listen(panel, "popupshown", () => {
       opening = false;
-      if (!visible(anchor) || !doc.hasFocus()) {
+      if (!visible(findTarget()) || !doc.hasFocus()) {
         hide();
         return;
       }
@@ -130,10 +147,14 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
     });
     listen(panel, "popuphidden", () => {
       opening = false;
-      if (shown) dispose();
-      else {
-        anchor = null;
-        if (shared.owner === win) shared.owner = null;
+      if (shown) {
+        dispose();
+        return;
+      }
+      if (shared.owner === win) shared.owner = null;
+      if (!disposed && retries < MAX_RETRY_ATTEMPTS) {
+        retries++;
+        schedule();
       }
     });
     actions.append(dismiss, open);
@@ -145,7 +166,7 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
     timer = undefined;
     if (disposed || win.closed) return;
     if (shown || opening) {
-      if (!visible(anchor)) hide();
+      if (!visible(findTarget())) hide();
       return;
     }
     try {
@@ -154,15 +175,13 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
         return;
       }
       if ((shared.owner && shared.owner !== win) || !doc.hasFocus()) return;
-      const target = container.querySelector<HTMLElement>(
-        ".zotracer-history-action",
-      );
+      const target = findTarget();
       if (!visible(target)) return;
       shared.owner = win;
-      anchor = target;
       if (!panel) createPanel();
+      const { x, y } = popupOffset(target);
       opening = true;
-      panel!.openPopup(anchor, "end_before", 8, 0);
+      panel!.openPopup(container, "overlap", x, y);
     } catch (error) {
       opening = false;
       if (shared.owner === win) shared.owner = null;
@@ -170,7 +189,12 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
     }
   }
   function schedule() {
-    if (!disposed && timer === undefined) timer = win.setTimeout(check, 0);
+    if (disposed) return;
+    if (timer !== undefined) win.clearTimeout(timer);
+    timer = win.setTimeout(
+      check,
+      shown || opening ? RECHECK_DELAY_MS : SETTLE_DELAY_MS,
+    );
   }
   const observer = new (win as HintWindow).MutationObserver(schedule);
   observer.observe(container, {
@@ -181,6 +205,9 @@ export function installReadingHistoryHint(options: HintOptions): () => void {
   listen(container, "scroll", schedule);
   listen(win, "resize", schedule);
   listen(win, "focus", schedule);
+  listen(win, "keydown", (event) => {
+    if ((shown || opening) && (event as KeyboardEvent).key === "Escape") hide();
+  });
   const dispose = () => {
     if (disposed) return;
     disposed = true;

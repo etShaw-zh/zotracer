@@ -6,7 +6,7 @@ import {
   type HistoryEntry,
 } from "./db/history-backfill";
 import { snapshotItem } from "./itemSnapshot";
-import { isPluginDataItem } from "./pluginData";
+import { createPluginDataClassifier } from "./pluginData";
 import { isImportedMetadataNote } from "./importedNoteFilter";
 import type { ItemData } from "./db/types";
 interface Candidate {
@@ -90,6 +90,7 @@ export class ZoteroHistorySource implements HistorySource {
   private libraries: number[];
   private libraryTypes = new Map<number, string>();
   private ancestryCache = new Map<string, ResolvedAncestry>();
+  private isPluginData = createPluginDataClassifier();
   sourceKey: string;
   constructor(private onExcluded?: (item: ItemData) => Promise<void>) {
     const eligible = Zotero.Libraries.getAll()
@@ -105,8 +106,11 @@ export class ZoteroHistorySource implements HistorySource {
       ":" +
       this.libraries.join(",");
   }
-  private where() {
-    return `FROM items i JOIN itemTypes t ON t.itemTypeID=i.itemTypeID LEFT JOIN deletedItems d ON d.itemID=i.itemID
+  // `NOT INDEXED` keeps keyset pagination on the items rowid order. A libraryID
+  // index would break itemID ordering and force a temp B-tree sort over the whole
+  // remaining range on every page, which is quadratic across a full library scan.
+  private where(rowidOrder = false) {
+    return `FROM items i${rowidOrder ? " NOT INDEXED" : ""} JOIN itemTypes t ON t.itemTypeID=i.itemTypeID LEFT JOIN deletedItems d ON d.itemID=i.itemID
       WHERE i.libraryID IN (${this.libraries.map(() => "?").join(",")}) AND d.itemID IS NULL
       AND t.typeName NOT IN ('attachment','feedItem')`;
   }
@@ -134,7 +138,7 @@ export class ZoteroHistorySource implements HistorySource {
     limit: number,
   ): Promise<Candidate[]> {
     const rows = await Zotero.DB.queryAsync(
-      `SELECT i.itemID id,i.dateAdded ${this.where()} AND i.itemID>? AND i.itemID<=? ORDER BY i.itemID LIMIT ?`,
+      `SELECT i.itemID id,i.dateAdded ${this.where(true)} AND i.itemID>? AND i.itemID<=? ORDER BY i.itemID LIMIT ?`,
       [...this.libraries, cursor, upperBound, limit],
     );
     if (!Array.isArray(rows))
@@ -226,7 +230,7 @@ export class ZoteroHistorySource implements HistorySource {
     const item = await Zotero.Items.getAsync(row.id);
     if (!item) return null;
     await item.loadAllData?.();
-    if (await isPluginDataItem(item)) {
+    if (await this.isPluginData(item)) {
       await this.onExcluded?.(snapshotItem(item, false));
       return null;
     }
