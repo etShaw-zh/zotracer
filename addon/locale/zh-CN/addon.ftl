@@ -27,6 +27,32 @@ activitylog-column-source = 来源
 reading-history-label = 阅读历史
 reading-history-tooltip = 打开 ZoTracer 阅读历史
 
+# Title-bar activity widget
+status-widget-label = ZoTracer 研究动态
+status-widget-metric-today = 今日
+status-widget-metric-week = 近7天
+status-widget-metric-streak = 连续
+status-widget-metric-total = 累计
+status-widget-metric-days = 活跃天数
+status-widget-menu-primary = 主指标
+status-widget-menu-secondary = 副指标
+status-widget-menu-none = 不显示
+status-widget-menu-open = 打开研究面板
+status-widget-panel-month = 30天
+status-widget-panel-recent = 最近阅读
+status-widget-panel-empty = 还没有记录
+status-widget-panel-open = 打开研究面板
+status-widget-panel-heat = 活跃度
+status-widget-panel-trend = 趋势
+status-widget-panel-less = 少
+status-widget-panel-more = 多
+status-widget-panel-collections = 收藏来源
+status-widget-panel-untitled = 无标题
+status-widget-category-reading = 阅读
+status-widget-category-annotations = 批注
+status-widget-category-notes = 笔记
+status-widget-category-library = 文库
+
 # Install/update entry guidance
 reading-history-hint-title = 从这里打开研究面板
 reading-history-hint-description = 点击「阅读历史」，即可在 ZoTracer 研究面板中查看阅读、批注与笔记记录。

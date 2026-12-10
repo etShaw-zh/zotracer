@@ -1,0 +1,338 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { loadTS } = require("./helpers/sqlite.cjs");
+
+const CATALOG = {
+  "status-widget-label": "ZoTracer research activity",
+  "status-widget-metric-today": "Today",
+  "status-widget-metric-week": "7 days",
+  "status-widget-metric-streak": "Streak",
+  "status-widget-metric-total": "Total",
+  "status-widget-metric-days": "Active days",
+  "status-widget-menu-primary": "Primary metric",
+  "status-widget-menu-secondary": "Secondary metric",
+  "status-widget-menu-none": "None",
+  "status-widget-menu-open": "Open dashboard",
+  "status-widget-panel-month": "30 days",
+  "status-widget-panel-recent": "Recent",
+  "status-widget-panel-heat": "Activity",
+  "status-widget-panel-trend": "Trend",
+  "status-widget-panel-collections": "Collections",
+  "status-widget-panel-untitled": "Untitled",
+  "status-widget-panel-empty": "No activity recorded yet",
+  "status-widget-panel-open": "Open dashboard",
+  "status-widget-category-reading": "Reading",
+  "status-widget-category-annotations": "Annotations",
+  "status-widget-category-notes": "Notes",
+  "status-widget-category-library": "Library",
+};
+
+function setup({ language, prefs = new Map(), catalog = true } = {}) {
+  const captured = [],
+    writes = [],
+    events = [],
+    observers = new Map();
+  const getString = catalog
+    ? (id) => CATALOG[id] ?? `zotracer-${id}`
+    : (id) => `zotracer-${id}`;
+  const Zotero = {
+    Prefs: {
+      get: (key) => {
+        if (key === "extensions.zotero.zotracer.dashboard.language")
+          return language;
+        return prefs.get(key);
+      },
+      set: (key, value) => {
+        writes.push([key, value]);
+        prefs.set(key, value);
+      },
+      registerObserver: (key, handler) => {
+        observers.set(key, handler);
+        return Symbol(key);
+      },
+      unregisterObserver: (symbol) =>
+        observers.delete(String(symbol.description)),
+    },
+    Libraries: { userLibraryID: 1 },
+    ZoTracer: {
+      DatabaseManager: {
+        getInstance: () => ({
+          getActivitySummary: async () => ({
+            today: 1,
+            week: 1,
+            streak: 1,
+            total: 1,
+            days: 1,
+            lastDay: null,
+          }),
+        }),
+      },
+    },
+  };
+  const { UIManager, ensureStatusWidgetDefaults } = loadTS(
+    "src/modules/ui.ts",
+    {
+      Zotero,
+      __imports: {
+        "../../package.json": {
+          config: {
+            addonRef: "zotracer",
+            addonInstance: "ZoTracer",
+            prefsPrefix: "extensions.zotero.zotracer",
+          },
+          version: "2.1.0",
+        },
+        "../utils/locale": { getString, initLocale() {} },
+        "./readingHistoryEntry": {
+          installReadingHistoryEntry: () => () => events.push("entry-disposed"),
+        },
+        "./readingHistoryHint": {
+          installReadingHistoryHint: () => () => events.push("hint-disposed"),
+        },
+        "./statusWidget": {
+          STATUS_WIDGET_ENABLED_PREF: "statusWidget.enabled",
+          STATUS_WIDGET_PRIMARY_PREF: "statusWidget.primary",
+          STATUS_WIDGET_SECONDARY_PREF: "statusWidget.secondary",
+          installStatusWidget: (options) => {
+            captured.push(options);
+            return {
+              refresh: async () => {},
+              render: () => renders++,
+              dispose() {
+                disposed++;
+              },
+            };
+          },
+        },
+        "./activitiesLog": {
+          ActivityLog: { onChange: () => () => events.push("unsubscribed") },
+        },
+      },
+    },
+  );
+  const container = { id: "zotero-tabs-toolbar" };
+  let renders = 0,
+    disposed = 0;
+  void disposed;
+  const anchor = { id: "zotero-tb-sync" };
+  function window() {
+    return {
+      closed: false,
+      document: {
+        getElementById: (id) =>
+          id === "zotero-tabs-toolbar"
+            ? container
+            : id === "zotero-tb-sync"
+              ? anchor
+              : null,
+      },
+    };
+  }
+  return {
+    manager: UIManager.getInstance(),
+    captured,
+    writes,
+    events,
+    window,
+    observers,
+    ensureStatusWidgetDefaults,
+    renders: () => renders,
+    disposed: () => disposed,
+    notify: (key, value) => observers.get(key)?.(value),
+  };
+}
+
+test("every metric slot gets a real caption, never undefined", async () => {
+  const ui = setup();
+  await ui.manager.registerStatusWidget(ui.window());
+  assert.equal(ui.captured.length, 1);
+  const { strings } = ui.captured[0];
+  assert.deepEqual(Object.keys(strings.metrics).sort(), [
+    "days",
+    "streak",
+    "today",
+    "total",
+    "week",
+  ]);
+  for (const [metric, caption] of Object.entries(strings.metrics)) {
+    assert.equal(
+      typeof caption,
+      "string",
+      `${metric} caption must be a string`,
+    );
+    assert.notEqual(caption, "undefined", `${metric} caption is undefined`);
+    assert.ok(caption.length > 0, `${metric} caption must not be empty`);
+    assert.ok(
+      !caption.startsWith("zotracer-"),
+      `${metric} caption leaked a key`,
+    );
+  }
+  for (const key of [
+    "label",
+    "menuPrimary",
+    "menuSecondary",
+    "menuNone",
+    "menuOpen",
+  ]) {
+    assert.equal(typeof strings[key], "string", `${key} must be a string`);
+    assert.notEqual(strings[key], "undefined", `${key} is undefined`);
+    assert.ok(strings[key].length > 0, `${key} must not be empty`);
+  }
+});
+
+test("the popover strings are wired, including the four categories", async () => {
+  const ui = setup();
+  await ui.manager.registerStatusWidget(ui.window());
+  const { strings } = ui.captured[0];
+  assert.equal(typeof ui.captured[0].getDigest, "function");
+  for (const key of [
+    "today",
+    "week",
+    "month",
+    "heat",
+    "trend",
+    "recent",
+    "collections",
+    "empty",
+    "untitled",
+    "open",
+  ]) {
+    assert.equal(typeof strings.panel[key], "string", `panel.${key}`);
+    assert.ok(strings.panel[key].length > 0, `panel.${key} must not be empty`);
+  }
+  assert.deepEqual(Object.keys(strings.panel.categories).sort(), [
+    "annotations",
+    "library",
+    "notes",
+    "reading",
+  ]);
+  for (const value of Object.values(strings.panel.categories))
+    assert.ok(typeof value === "string" && value.length > 0);
+});
+
+test("English fallbacks are used when the Fluent catalog is unavailable", async () => {
+  const ui = setup({ catalog: false });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { strings } = ui.captured[0];
+  assert.equal(strings.metrics.today, "Today");
+  assert.equal(strings.metrics.days, "Active days");
+  assert.equal(strings.menuNone, "None");
+});
+
+test("the dashboard language override reaches every caption", async () => {
+  const ui = setup({ language: "zh-CN" });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { strings } = ui.captured[0];
+  assert.equal(strings.metrics.today, "今日");
+  assert.equal(strings.metrics.week, "近7天");
+  assert.equal(strings.metrics.streak, "连续");
+  assert.equal(strings.metrics.total, "累计");
+  assert.equal(strings.metrics.days, "活跃天数");
+  assert.equal(strings.menuPrimary, "主指标");
+  assert.equal(strings.menuNone, "不显示");
+  assert.equal(strings.panel.month, "30天");
+  assert.equal(strings.panel.recent, "最近阅读");
+  assert.equal(strings.panel.heat, "活跃度");
+  assert.equal(strings.panel.trend, "趋势");
+  assert.equal(strings.panel.collections, "收藏来源");
+  assert.equal(strings.panel.untitled, "无标题");
+  assert.equal(strings.panel.categories.annotations, "批注");
+  assert.equal(strings.panel.categories.library, "文库");
+});
+
+test("slots fall back to today and total when nothing is stored", async () => {
+  const ui = setup();
+  await ui.manager.registerStatusWidget(ui.window());
+  const slots = ui.captured[0].getSlots();
+  assert.equal(slots.primary, "today");
+  assert.equal(slots.secondary, "total");
+});
+
+test("stored slots are honoured, including a hidden secondary slot", async () => {
+  const prefs = new Map([
+    ["extensions.zotero.zotracer.statusWidget.primary", "streak"],
+    ["extensions.zotero.zotracer.statusWidget.secondary", "none"],
+  ]);
+  const ui = setup({ prefs });
+  await ui.manager.registerStatusWidget(ui.window());
+  const slots = ui.captured[0].getSlots();
+  assert.equal(slots.primary, "streak");
+  assert.equal(slots.secondary, null);
+});
+
+test("unknown stored values fall back instead of blanking the pill", async () => {
+  const prefs = new Map([
+    ["extensions.zotero.zotracer.statusWidget.primary", "bogus"],
+    ["extensions.zotero.zotracer.statusWidget.secondary", 42],
+  ]);
+  const ui = setup({ prefs });
+  await ui.manager.registerStatusWidget(ui.window());
+  const slots = ui.captured[0].getSlots();
+  assert.equal(slots.primary, "today");
+  assert.equal(slots.secondary, "total");
+});
+
+test("slot changes are written to the matching preference", async () => {
+  const ui = setup();
+  await ui.manager.registerStatusWidget(ui.window());
+  const { setSlot } = ui.captured[0];
+  setSlot("primary", "week");
+  setSlot("secondary", null);
+  setSlot("secondary", "days");
+  assert.deepEqual(ui.writes, [
+    ["extensions.zotero.zotracer.statusWidget.primary", "week"],
+    ["extensions.zotero.zotracer.statusWidget.secondary", "none"],
+    ["extensions.zotero.zotracer.statusWidget.secondary", "days"],
+  ]);
+});
+
+test("the widget is registered once per window and disposed with it", async () => {
+  const ui = setup();
+  const win = ui.window();
+  await ui.manager.registerStatusWidget(win);
+  await ui.manager.registerStatusWidget(win);
+  assert.equal(ui.captured.length, 1);
+  await ui.manager.unregisterUI(win);
+});
+
+test("turning the summary off removes the pill and turning it back on restores it", async () => {
+  const key = "extensions.zotero.zotracer.statusWidget.enabled";
+  const prefs = new Map([[key, false]]);
+  const ui = setup({ prefs });
+  await ui.manager.registerStatusWidget(ui.window());
+  assert.equal(ui.captured.length, 0, "a disabled summary must not mount");
+
+  prefs.set(key, true);
+  ui.notify(key, true);
+  assert.equal(ui.captured.length, 1);
+
+  prefs.set(key, false);
+  ui.notify(key, false);
+  assert.equal(ui.disposed(), 1, "disabling must remove the mounted pill");
+  assert.equal(ui.renders(), 0);
+});
+
+test("changing a metric re-renders the mounted pill without another query", async () => {
+  const ui = setup();
+  await ui.manager.registerStatusWidget(ui.window());
+  ui.notify("extensions.zotero.zotracer.statusWidget.primary", "streak");
+  assert.equal(ui.renders(), 1);
+  ui.notify("extensions.zotero.zotracer.statusWidget.secondary", "none");
+  assert.equal(ui.renders(), 2);
+});
+
+test("missing preferences are seeded so the pane starts checked", () => {
+  const ui = setup();
+  ui.ensureStatusWidgetDefaults();
+  assert.equal(
+    JSON.stringify(ui.writes),
+    JSON.stringify([
+      ["extensions.zotero.zotracer.statusWidget.enabled", true],
+      ["extensions.zotero.zotracer.statusWidget.primary", "today"],
+      ["extensions.zotero.zotracer.statusWidget.secondary", "total"],
+    ]),
+  );
+  // A second run must not overwrite a user's choice.
+  ui.ensureStatusWidgetDefaults();
+  assert.equal(ui.writes.length, 3);
+});

@@ -9,13 +9,20 @@
 [![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
 [![Issues](https://img.shields.io/github/issues/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/issues)
 [![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotracer.svg)](https://zoteroplugins.org/p/zotracer)
 
 <img src="doc/imgs/social-preview.jpg" alt="ZoTracer 活动概览，展示研究趋势与日历热力图" width="1000" />
 
 ## 查看研究活动
 
 ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动，通过日历热力图、趋势图和分类统计，帮助你回顾研究过程、查找以往记录。
+
+## 从标题栏查看活动小结
+
+标题栏同步按钮左侧有一个活动小结，分主、副两栏，每栏上方显示数值，下方显示指标名，副栏可以隐藏。指标可选今日、近 7 天、连续天数、累计和活跃天数，阅读时数值随之更新。左键点击小结会展开面板，显示今日 / 7 天 / 30 天的统计、半年热力图、近 14 天趋势、最近三篇文献及其活动构成，以及最活跃的收藏夹。
+
+<img src="imgs/readme/status-widget.png" alt="标题栏活动小结及其面板：今日、7 天与 30 天统计、半年热力图、近 14 天趋势、最近文献与最活跃的收藏夹" width="520" />
+
+可在研究面板的**设置 → 状态栏**中显示或隐藏小结，并设置主、副指标。
 
 ## 查找活动记录
 
@@ -77,14 +84,14 @@ ZoTracer 记录你在 Zotero 中的阅读、批注、笔记和文库整理活动
 
 <img src="doc/imgs/readme/share-zhCN.png" alt="本地生成的研究分享卡片，底部为简洁品牌落款" width="1000" />
 
-截图中的数据均为演示数据。
+截图中的数值均为演示数据。标题栏示意图由插件自身的样式表渲染，并非取自 Zotero 窗口截图。
 
 ## 快速开始
 
 1. 前往 [Releases](https://github.com/etShaw-zh/zotracer/releases) 下载最新的 **`.xpi`**。
 2. 在 Zotero 中打开**工具 → 插件**，点击齿轮图标，选择 **Install Plugin From File…**。
 3. 照常阅读、批注与记笔记，ZoTracer 会在后台记录活动。
-4. 在个人文库分类树中，点击**最近阅读**下方的**阅读历史**，打开研究面板。
+4. 标题栏的活动小结会实时显示所选指标；左键点击展开小结面板，点击底部的**打开研究面板**按钮可进入完整面板。在个人文库的分类树中点击**最近阅读**下方的**阅读历史**，也能打开该面板。
 
 ZoTracer 也收录于 [Zotero 插件市场](https://github.com/syt2/zotero-addons)。如需使用 Flomo，请在 Zotero **设置 → ZoTracer** 中填写 Webhook 地址。
 

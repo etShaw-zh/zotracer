@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- The Zotracer mark, recoloured for the title bar: the brand green plate
+       becomes Zotero's toolbar grey, everything else is unchanged. -->
+  <rect width="64" height="64" rx="14" fill="#8a8f98" />
+  <path
+    d="M12 21c7-3 14-1 20 5 6-6 13-8 20-5v22c-7-3-14-1-20 5-6-6-13-8-20-5V21Z"
+    stroke="#fff"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 47c-8-9-4-14 4-17 5-2 9-2 11-6"
+    stroke="#eceef0"
+    stroke-width="2.8"
+    stroke-linecap="round"
+  />
+  <g fill="#fff">
+    <circle cx="32" cy="47" r="2.5" />
+    <circle cx="35" cy="30.4" r="2.5" />
+    <circle cx="47" cy="24" r="2.5" />
+  </g>
+</svg>

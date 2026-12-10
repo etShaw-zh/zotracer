@@ -9,13 +9,20 @@ English | [简体中文](README-zhCN.md)
 [![CI](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml/badge.svg)](https://github.com/etShaw-zh/zotracer/actions/workflows/ci.yml)
 [![Issues](https://img.shields.io/github/issues/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/issues)
 [![Pulls](https://img.shields.io/github/issues-pr/etShaw-zh/zotracer)](https://github.com/etShaw-zh/zotracer/pulls)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotracer.svg)](https://zoteroplugins.org/p/zotracer)
 
 <img src="doc/imgs/social-preview.jpg" alt="ZoTracer overview with research activity trends and calendar heatmap" width="1000" />
 
 ## Review your research activity
 
 ZoTracer records reading, annotations, notes, and library edits in Zotero. A calendar heatmap, trend charts, and category breakdowns help you review your research activity and find earlier records.
+
+## Check activity from the title bar
+
+A compact activity summary sits in the title bar, to the left of the sync button. It has two slots, each showing a number above its metric name; choose from today's count, the last 7 days, your streak, the lifetime total, and active days. The numbers update as you read. Click the summary to open a panel with today, 7 days and 30 days, a half-year heatmap, a 14-day trend, your three most recent articles with their activity mix, and the busiest collections.
+
+<img src="doc/imgs/readme/status-widget.png" alt="Title-bar activity summary and its panel: today, 7 days and 30 days, half-year heatmap, 14-day trend, recent articles and busiest collections" width="520" />
+
+Show or hide the summary, and choose both metrics, in the dashboard's **Settings → Status bar** section.
 
 ## Find activity records
 
@@ -77,14 +84,14 @@ Create a **PNG share card** from the sidebar to show activity statistics, a heat
 
 <img src="doc/imgs/readme/share.png" alt="Locally generated research share card with a simple branded footer" width="1000" />
 
-Screenshots use sample data.
+Screenshots use sample data. The title-bar illustration is rendered from the extension's own stylesheet rather than captured from Zotero.
 
 ## Get started
 
 1. Download the latest **`.xpi`** from [Releases](https://github.com/etShaw-zh/zotracer/releases).
 2. In Zotero, open **Tools → Plugins**, click the gear icon, and choose **Install Plugin From File…**.
 3. Read, annotate, and take notes as usual. ZoTracer records your activity in the background.
-4. Open **Reading History**, directly below **Recently Read** in your personal library's collection tree.
+4. The summary in the title bar shows the metrics you choose and updates as you read. Click it for a quick overview, or use **Open dashboard** at the bottom of the panel; **Reading History**, directly below **Recently Read** in your personal library's collection tree, opens the same dashboard.
 
 ZoTracer is also listed in [Zotero Add-ons](https://github.com/syt2/zotero-addons). To enable Flomo, add your webhook URL in Zotero **Settings → ZoTracer**.
 

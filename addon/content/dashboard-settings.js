@@ -24,6 +24,16 @@
     ["pt-BR", "settings-language-pt"],
   ];
   const TABS = ["personal", "app", "ai", "developer"];
+  // The title-bar pill lives outside the dashboard, so its prefs sit on the
+  // addon branch rather than the dashboard one.
+  const STATUS_PREFIX = "extensions.zotero.zotracer.statusWidget.";
+  const STATUS_METRICS = [
+    ["today", "settings-status-metric-today"],
+    ["week", "settings-status-metric-week"],
+    ["streak", "settings-status-metric-streak"],
+    ["total", "settings-status-metric-total"],
+    ["days", "settings-status-metric-days"],
+  ];
   const STAT_ROWS = [
     ["settings-stats-activities", "activities"],
     ["settings-stats-items", "items"],
@@ -76,6 +86,22 @@
   function writePref(zotero, key, value) {
     try {
       zotero.Prefs.set(prefix + key, value, true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function readStatusPref(zotero, key, fallback) {
+    try {
+      const value = zotero.Prefs.get(STATUS_PREFIX + key, true);
+      return value === undefined || value === null ? fallback : value;
+    } catch {
+      return fallback;
+    }
+  }
+  function writeStatusPref(zotero, key, value) {
+    try {
+      zotero.Prefs.set(STATUS_PREFIX + key, value, true);
       return true;
     } catch {
       return false;
@@ -340,6 +366,50 @@
         language.append(
           node("p", "settings-note", tr("settings-language-pending")),
         );
+
+      buildStatusBar(panel);
+    }
+
+    function buildStatusBar(panel) {
+      sectionHeading(panel, "settings-section-status");
+      panel.append(
+        node("p", "settings-note", tr("settings-status-description")),
+      );
+      const enabled = card(panel, "settings-status-title", null);
+      switchRow(
+        enabled,
+        "settings-status-enabled",
+        readStatusPref(zotero, "enabled", true) !== false,
+        (checked) => {
+          writeStatusPref(zotero, "enabled", checked);
+          ui.debug?.("status bar visible", checked);
+        },
+        "settings-status-enabled",
+      );
+      const slot = (key, titleId, values, fallback) => {
+        const body = card(panel, titleId, null);
+        const select = node("select", "settings-select");
+        select.id = "settings-status-" + key;
+        select.setAttribute("aria-label", tr(titleId));
+        for (const [value, optionId] of values) {
+          const option = node("option", "", tr(optionId));
+          option.value = value;
+          select.append(option);
+        }
+        select.value = readStatusPref(zotero, key, fallback);
+        select.addEventListener("change", () => {
+          writeStatusPref(zotero, key, select.value);
+          ui.debug?.("status bar " + key, select.value);
+        });
+        body.append(select);
+      };
+      slot("primary", "settings-status-primary", STATUS_METRICS, "today");
+      slot(
+        "secondary",
+        "settings-status-secondary",
+        [...STATUS_METRICS, ["none", "settings-status-metric-none"]],
+        "total",
+      );
     }
 
     function buildUpdate(panel) {

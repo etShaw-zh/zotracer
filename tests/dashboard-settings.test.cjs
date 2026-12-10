@@ -258,6 +258,58 @@ test("choosing a language stores the override and asks for a reload", async () =
   assert.deepEqual(f.loaded, [["reload"]]);
 });
 
+test("the status bar section stores the pill preferences", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+
+  const toggle = f.find("settings-status-enabled");
+  assert.equal(toggle.checked, true, "the pill is on by default");
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.statusWidget.enabled"),
+    false,
+  );
+
+  const primary = f.find("settings-status-primary");
+  assert.equal(primary.value, "today");
+  primary.value = "streak";
+  primary.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.statusWidget.primary"),
+    "streak",
+  );
+
+  const secondary = f.find("settings-status-secondary");
+  assert.equal(secondary.value, "total");
+  assert.ok(
+    secondary.children.some((option) => option.value === "none"),
+    "the secondary slot can be hidden",
+  );
+  secondary.value = "none";
+  secondary.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.statusWidget.secondary"),
+    "none",
+  );
+});
+
+test("the status bar section honours preferences that are already stored", async () => {
+  const f = frontend({
+    prefs: [
+      ["extensions.zotero.zotracer.statusWidget.enabled", false],
+      ["extensions.zotero.zotracer.statusWidget.primary", "days"],
+      ["extensions.zotero.zotracer.statusWidget.secondary", "none"],
+    ],
+  });
+  f.ui.renderSettings();
+  await flush();
+  assert.equal(f.find("settings-status-enabled").checked, false);
+  assert.equal(f.find("settings-status-primary").value, "days");
+  assert.equal(f.find("settings-status-secondary").value, "none");
+});
+
 test("toggles persist the automatic update and debug preferences", async () => {
   const f = frontend();
   f.ui.renderSettings();
