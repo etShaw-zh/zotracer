@@ -1,5 +1,10 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  CONTROLLER = await controllerScript();
+});
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -8,8 +13,7 @@ test("timeline and export grouping distinguish articles across libraries", () =>
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   assert.notEqual(
@@ -26,8 +30,7 @@ test("each effective operation counts once even when it contains body and commen
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   assert.equal(
@@ -71,8 +74,7 @@ test("an invalid custom range clears export selection instead of exporting stale
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -110,8 +112,7 @@ test("switching a historical week or custom range to Day preserves its anchor", 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -133,8 +134,7 @@ test("historical month to Day uses the remembered day or the first of that month
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -164,8 +164,7 @@ test("choosing Custom hides calendar navigation even before the date range is va
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -194,8 +193,7 @@ test("library-scoped activity remains scoped as the selected period changes", ()
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -244,8 +242,7 @@ test("ranking shares use all workspace rows independently of personal scope", ()
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view,
@@ -276,8 +273,7 @@ test("changing scope clears drilldowns but preserves existing content and date f
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -305,8 +301,7 @@ test("ranking drilldowns reset scope so cross-library evidence stays visible", (
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -328,8 +323,7 @@ test("Filters count includes compact workspace scope only where it applies", () 
   const context = { window: { addEventListener() {} } };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -379,8 +373,7 @@ test("Activity details defaults to 5 per page and supports 10, 20, and custom si
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -474,8 +467,7 @@ test("Activity view displays the header summary instead of the updated status", 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -571,8 +563,7 @@ test("split-scroll workspace wraps view panels and Activity places pagination ab
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -652,8 +643,7 @@ test("Activity removes card header summary, moves sort to pagination, and puts e
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -751,8 +741,7 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -876,8 +865,7 @@ test("overview category cards are static divs without filter click handlers", ()
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -949,8 +937,7 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1160,8 +1147,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1267,8 +1253,7 @@ test("switching to milestones silently refreshes publications without redundant 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1415,8 +1400,7 @@ test("renderRankings populates 3-band summary with deduplicated Top 3 share and 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1615,8 +1599,7 @@ test("initial load keeps toolbar controls stable and floats status notice out of
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1711,8 +1694,7 @@ test("openArticle opens annotation in Zotero reader and falls back to article se
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1859,8 +1841,7 @@ test("renderActivityGroup routes annotation excerpts and locate buttons to exact
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -1984,8 +1965,7 @@ test("standalone activity titles translate item types in every interface languag
       context,
     );
     vm.runInContext(
-      fs.readFileSync("addon/content/activityLog.js", "utf8") +
-        "\nglobalThis.view=ZoTracerActivityLog;",
+      CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
       context,
     );
     assert.equal(
@@ -2091,8 +2071,7 @@ test("year period switcher and trend navigation support Overview, Activity, and 
     context,
   );
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -2217,8 +2196,7 @@ test("activity type, color, and tag filters display unified focus banner across 
     context,
   );
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
@@ -2327,8 +2305,7 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;

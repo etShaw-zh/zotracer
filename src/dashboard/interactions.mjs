@@ -1,8 +1,7 @@
-/* global ZoTracerActivityLog, Zotero */
+/* global Zotero */
 // UI-only interactions; activity evidence and filtering remain in the dashboard model.
-(() => {
-  const ui = ZoTracerActivityLog,
-    doc = globalThis.document,
+export function install(ui) {
+  const doc = globalThis.document,
     win = globalThis.window;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
   const l10n = globalThis.ZoTracerL10n || null;
@@ -1060,4 +1059,4 @@
     closeMenu();
     switchView.call(this, view);
   };
-})();
+}

@@ -19,7 +19,8 @@ The build strips the individual dashboard scripts from the packaged plugin, so o
 
 - `{ script }`: classic files under `addon/content/`. Neighbouring entries are concatenated into one IIFE per contiguous run, so they keep the shared top-level scope.
 - `{ module }`: converted ES modules under `src/dashboard/`, imported at that position in the sequence.
-- `{ module, attach: true }`: a generated shim imports the module and calls `api.attach(globalThis.ZoTracerActivityLog, globalThis.Zotero, globalThis.window)` at the same point, so mounting order does not change.
+- `{ module, attach: true }`: a generated shim imports the module and the controller and calls `api.attach(controller, globalThis.Zotero, globalThis.window)` at the same point, so mounting order does not change.
+- `{ module, install: true }`: a generated shim calls the module's `install(controller)` export; `{ start: true }` registers the controller's window load hook last.
 
 `DASHBOARD_SCRIPTS` and `DASHBOARD_MODULES` are derived from that list; the build strips the classic files and ships only the bundle. The generated legacy runs start with `const module = undefined;` so each UMD wrapper takes its browser branch even though esbuild recognises the CommonJS syntax. The bundle test checks the manifest matches the files on disk, that the window only loads the bundle, the sequence, and that the bundle executes in a stub window.
 
@@ -30,7 +31,7 @@ The build strips the individual dashboard scripts from the packaged plugin, so o
 3. Keep `globalThis` reads only for dependencies that are still classic; converted modules publish their API on `globalThis` while classic consumers remain.
 4. Update the tests that imported the file (the suite uses dynamic `import()` from CommonJS tests) and delete the old file.
 
-Current split: `l10n`, `model`, `activityLog` and `interactions` are still classic; everything else is an ES module.
+Current split: `l10n` and `model` are still classic; everything else, including the controller and interactions, is an ES module.
 
 ## Styles
 

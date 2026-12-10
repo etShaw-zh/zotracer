@@ -1,5 +1,10 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  CONTROLLER = await controllerScript();
+});
 const model = require("../addon/content/dashboard-model.js");
 const row = (id, articleId, minute = id, extra = {}) => ({
   id,
@@ -103,8 +108,7 @@ test("activity view paginates groups and expands complete original operations", 
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;

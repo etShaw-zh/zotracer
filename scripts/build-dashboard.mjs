@@ -21,8 +21,8 @@ export const DASHBOARD_ENTRIES = [
   { script: "dashboard-l10n.js" },
   { script: "dashboard-model.js" },
   { module: "src/dashboard/report-model.mjs" },
-  { script: "activityLog.js" },
-  { script: "dashboard-interactions.js" },
+  { module: "src/dashboard/activity-log.mjs" },
+  { module: "src/dashboard/interactions.mjs", install: true },
   { module: "src/dashboard/sidebar.mjs", attach: true },
   { module: "src/dashboard/discovery-model.mjs" },
   { module: "src/dashboard/insights.mjs" },
@@ -35,6 +35,7 @@ export const DASHBOARD_ENTRIES = [
   { module: "src/dashboard/share.mjs", attach: true },
   { module: "src/dashboard/reports.mjs", attach: true },
   { module: "src/dashboard/onboarding.mjs", attach: true },
+  { start: true },
 ];
 
 /** Classic sources still in the package; the build strips them from the XPI. */
@@ -46,6 +47,8 @@ export const DASHBOARD_SCRIPTS = DASHBOARD_ENTRIES.filter(
 export const DASHBOARD_MODULES = DASHBOARD_ENTRIES.filter(
   (entry) => entry.module,
 ).map((entry) => entry.module);
+
+const CONTROLLER = "src/dashboard/activity-log.mjs";
 
 export function dashboardSource(root = process.cwd()) {
   return DASHBOARD_SCRIPTS.map((name) =>
@@ -76,6 +79,16 @@ export async function buildDashboardBundle({
       segment = [];
     };
     for (const entry of DASHBOARD_ENTRIES) {
+      if (entry.start) {
+        flush();
+        const shim = `start-${++sequence}.js`;
+        writeFileSync(
+          join(work, shim),
+          `import { start } from ${JSON.stringify(join(root, CONTROLLER))};\nstart();\n`,
+        );
+        imports.push(`import "./${shim}";`);
+        continue;
+      }
       if (entry.script) {
         segment.push(
           readFileSync(join(root, "addon/content", entry.script), "utf8"),
@@ -84,11 +97,19 @@ export async function buildDashboardBundle({
       }
       flush();
       const module = join(root, entry.module);
+      const controller = join(root, CONTROLLER);
       if (entry.attach) {
         const shim = `attach-${++sequence}.js`;
         writeFileSync(
           join(work, shim),
-          `import api from ${JSON.stringify(module)};\napi.attach(globalThis.ZoTracerActivityLog, globalThis.Zotero, globalThis.window);\n`,
+          `import api from ${JSON.stringify(module)};\nimport controller from ${JSON.stringify(controller)};\napi.attach(controller, globalThis.Zotero, globalThis.window);\n`,
+        );
+        imports.push(`import "./${shim}";`);
+      } else if (entry.install) {
+        const shim = `install-${++sequence}.js`;
+        writeFileSync(
+          join(work, shim),
+          `import { install } from ${JSON.stringify(module)};\nimport controller from ${JSON.stringify(controller)};\ninstall(controller);\n`,
         );
         imports.push(`import "./${shim}";`);
       } else {

@@ -31,15 +31,16 @@ test("the bundle keeps load order and runs in a window context", async () => {
   const outfile = path.join(os.tmpdir(), `zt-dashboard-${process.pid}.js`);
   const { source, code } = await buildDashboardBundle({ outfile });
   try {
-    assert.ok(source.includes("ZoTracerActivityLog"));
-    assert.ok(
-      DASHBOARD_SCRIPTS.indexOf("dashboard-l10n.js") <
-        DASHBOARD_SCRIPTS.indexOf("activityLog.js"),
-    );
-    assert.equal(DASHBOARD_SCRIPTS.at(-1), "dashboard-interactions.js");
+    assert.ok(code.includes("ZoTracerActivityLog"));
+    assert.deepEqual(DASHBOARD_SCRIPTS, [
+      "dashboard-l10n.js",
+      "dashboard-model.js",
+    ]);
     assert.equal(DASHBOARD_MODULES.at(-1), "src/dashboard/onboarding.mjs");
     assert.deepEqual(DASHBOARD_MODULES, [
       "src/dashboard/report-model.mjs",
+      "src/dashboard/activity-log.mjs",
+      "src/dashboard/interactions.mjs",
       "src/dashboard/sidebar.mjs",
       "src/dashboard/discovery-model.mjs",
       "src/dashboard/insights.mjs",
@@ -82,9 +83,12 @@ test("the bundle keeps load order and runs in a window context", async () => {
       title: "",
       activeElement: element,
     };
+    const windowEvents = [];
     const window = {
       document,
-      addEventListener() {},
+      addEventListener(name) {
+        windowEvents.push(name);
+      },
       setTimeout,
       clearTimeout,
       location: { reload() {} },
@@ -129,12 +133,11 @@ test("the bundle keeps load order and runs in a window context", async () => {
       "function",
     );
     assert.equal(typeof context.ZoTracerDiscoveryModel, "object");
-    assert.equal(typeof context.ZoTracerActivityLog, "object");
-    assert.equal(typeof context.ZoTracerActivityLog.openFeedback, "function");
     assert.equal(
       typeof context.ZoTracerDiscoveryModel.buildEvidence,
       "function",
     );
+    assert.ok(windowEvents.includes("load"), "controller start() ran");
   } finally {
     fs.rmSync(outfile, { force: true });
   }

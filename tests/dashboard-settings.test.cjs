@@ -1,4 +1,9 @@
 const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  CONTROLLER = await controllerScript();
+});
 let api;
 before(async () => {
   api = (await import("../src/dashboard/settings.mjs")).default;
@@ -552,8 +557,7 @@ test("Chartero reading labels preserve shared attribution and reading detail", (
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.ui=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.ui=ZoTracerActivityModule.default;",
     context,
   );
   assert.equal(

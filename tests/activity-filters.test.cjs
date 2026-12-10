@@ -1,4 +1,9 @@
-const { test } = require("node:test");
+const { test, before } = require("node:test");
+const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+let CONTROLLER;
+before(async () => {
+  CONTROLLER = await controllerScript();
+});
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   vm = require("node:vm");
@@ -40,8 +45,7 @@ function setup() {
   };
   vm.createContext(context);
   vm.runInContext(
-    fs.readFileSync("addon/content/activityLog.js", "utf8") +
-      "\nglobalThis.view=ZoTracerActivityLog;",
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
     context,
   );
   const view = context.view;
