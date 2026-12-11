@@ -271,6 +271,27 @@ function attach(ui, zotero, win) {
     telemetryPanel.append(
       make("p", "onboarding-row-note", tr("onboarding-telemetry-description")),
     );
+    const telemetryReason = make(
+      "p",
+      "onboarding-row-note onboarding-telemetry-reason",
+    );
+    telemetryReason.append(tr("onboarding-telemetry-reason") + " ");
+    const telemetryIssue = make(
+      "a",
+      "onboarding-inline-link",
+      tr("onboarding-telemetry-issue"),
+    );
+    telemetryIssue.href = "#";
+    telemetryIssue.addEventListener("click", (event) => {
+      event.preventDefault();
+      try {
+        zotero.launchURL("https://github.com/etShaw-zh/zotracer/issues/49");
+      } catch {
+        /* Opening the issue is optional. */
+      }
+    });
+    telemetryReason.append(telemetryIssue);
+    telemetryPanel.append(telemetryReason);
     const telemetryEnabled =
       ui.telemetry && ui.telemetry.isEnabled
         ? ui.telemetry.isEnabled() === true

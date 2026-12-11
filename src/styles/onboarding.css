@@ -264,3 +264,9 @@
     transition: none;
   }
 }
+.onboarding-inline-link {
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
