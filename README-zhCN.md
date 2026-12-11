@@ -60,6 +60,10 @@ npm run build
 
 [面板说明](doc/dashboard.md) · [徽章规则](doc/dashboard.md#tiered-badges) · [贡献指南](CONTRIBUTING.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues)
 
+## 联系方式
+
+有问题或建议，欢迎发邮件到 [et_shaw@126.com](mailto:et_shaw@126.com)。
+
 ## 协议
 
 [AGPL-3.0-or-later](LICENSE)。基于 [Zotero](https://www.zotero.org/) 与 [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) 构建；感谢 [zotero-addons](https://github.com/syt2/zotero-addons) 与 [zotero-plugins](https://github.com/zotero-chinese/zotero-plugins) 社区。

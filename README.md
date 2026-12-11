@@ -60,6 +60,10 @@ npm run build
 
 [Dashboard guide](doc/dashboard.md) · [Badge rules](doc/dashboard.md#tiered-badges) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/etShaw-zh/zotracer/issues)
 
+## Contact
+
+Questions, problems, or feedback? Email [et_shaw@126.com](mailto:et_shaw@126.com).
+
 ## License
 
 [AGPL-3.0-or-later](LICENSE). Built with [Zotero](https://www.zotero.org/) and [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template); thanks to the [zotero-addons](https://github.com/syt2/zotero-addons) and [zotero-plugins](https://github.com/zotero-chinese/zotero-plugins) communities.
