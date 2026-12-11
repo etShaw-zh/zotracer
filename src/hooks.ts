@@ -82,6 +82,26 @@ async function onStartup() {
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
+  void dbManager.ensureUpdatesIntroNotification().catch((error) => {
+    diagnostics.record("updates.intro.failed", {
+      code: (error as any)?.result,
+    });
+  });
+  void dbManager.ensureRediscoverNotification().catch((error) => {
+    diagnostics.record("updates.rediscover.failed", {
+      code: (error as any)?.result,
+    });
+  });
+  void dbManager.syncBadgeProgress().catch((error) => {
+    diagnostics.record("updates.badges.failed", {
+      code: (error as any)?.result,
+    });
+  });
+  void dbManager.ensurePeriodicReportNotifications().catch((error) => {
+    diagnostics.record("updates.weekly.failed", {
+      code: (error as any)?.result,
+    });
+  });
   void dbManager.startHistoryBackfill().catch((error) => {
     diagnostics.record("history.failed", { code: (error as any)?.result });
     ztoolkit.log("[ZoTracer] Added history recovery failed", error);

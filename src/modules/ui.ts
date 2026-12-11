@@ -4,6 +4,7 @@ import { installReadingHistoryEntry } from "./readingHistoryEntry";
 import { installReadingHistoryHint } from "./readingHistoryHint";
 import {
   installStatusWidget,
+  type StatusUpdate,
   STATUS_WIDGET_ENABLED_PREF,
   STATUS_WIDGET_PRIMARY_PREF,
   STATUS_WIDGET_SECONDARY_PREF,
@@ -16,7 +17,9 @@ import {
 } from "./activitySummary";
 import type { ActivityDigest } from "./activityDigest";
 import { ActivityLog } from "./activitiesLog";
-import { rollupByRoot } from "./activityDigest";
+import type { NotificationRecord } from "./db/notifications";
+import { WEEKLY_REVIEW_PREF } from "./weeklyReport";
+import { UPDATES_REVISION_PREF } from "./database";
 
 const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
 const ENABLED_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_ENABLED_PREF}`;
@@ -342,12 +345,141 @@ function localizedString(id: string, fallback: string): string {
   }
 }
 
+function updateFromRecord(
+  row: NotificationRecord,
+  locale: string | undefined,
+): StatusUpdate {
+  const payload = row.payload as Record<string, unknown>;
+  const label = (key: string, fallback: string) =>
+    typeof payload[key] === "string" ? (payload[key] as string) : fallback;
+  let title = "";
+  let summary = "";
+  switch (row.kind) {
+    case "badge":
+      if (payload.batch === true) {
+        title = localizedString("updates-batch-title", "New milestones");
+        summary = localizedString(
+          "updates-batch-summary",
+          "{ $count } new tiers",
+        ).replace(/\{\s*\$?count\s*\}/g, String(payload.count || 0));
+      } else {
+        const badge = String(payload.badge || "");
+        const tier = Number(payload.tier) || 0;
+        const tierKey = ["bronze", "silver", "gold", "diamond"][tier - 1] || "";
+        title =
+          label("title", "") ||
+          localizedString(`badge-name-${badge}`, badge || "Badge");
+        summary =
+          label("tierName", "") ||
+          localizedString(`badge-tier-${tierKey}`, tierKey);
+      }
+      break;
+    case "report": {
+      const reportKind =
+        payload.kind === "month"
+          ? "month"
+          : payload.kind === "year"
+            ? "year"
+            : "week";
+      title = label(
+        "title",
+        localizedString(
+          `updates-report-${reportKind}`,
+          reportKind === "year"
+            ? "Annual review"
+            : reportKind === "month"
+              ? "Monthly report"
+              : "Weekly report",
+        ),
+      );
+      const period =
+        row.periodStart && row.periodEnd
+          ? `${row.periodStart} – ${row.periodEnd}`
+          : "";
+      summary =
+        label("summary", "") ||
+        localizedString(
+          "updates-report-summary",
+          "{ $period } · { $count } activities",
+        )
+          .replace(/\{\s*\$?period\s*\}/g, period)
+          .replace(/\{\s*\$?count\s*\}/g, String(payload.count || 0));
+      break;
+    }
+    case "rediscover":
+      title = label(
+        "title",
+        localizedString("updates-kind-rediscover", "From your reading history"),
+      );
+      summary = label("summary", "");
+      break;
+    default:
+      if (payload.intro === true) {
+        title = localizedString("updates-intro-title", "Research updates");
+        summary = localizedString(
+          "updates-intro-summary",
+          "Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.",
+        );
+      } else {
+        title = label(
+          "title",
+          localizedString("updates-kind-system", "Update"),
+        );
+        summary = label("summary", "");
+      }
+  }
+  let reportKind: StatusUpdate["reportKind"];
+  let articleKey: string | undefined;
+  let libraryID: number | undefined;
+  if (row.kind === "rediscover") {
+    articleKey = String(payload.articleKey || "") || undefined;
+    libraryID = Number(payload.libraryID) || undefined;
+  }
+  if (row.kind === "report") {
+    reportKind =
+      payload.kind === "month"
+        ? "month"
+        : payload.kind === "year"
+          ? "year"
+          : "week";
+  }
+  let time = "";
+  try {
+    time = new Date(row.createdAt).toLocaleDateString(locale, {
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    time = "";
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    title,
+    summary,
+    time,
+    unread: row.readAt === null,
+    reportKind,
+    periodStart: row.periodStart || undefined,
+    articleKey,
+    libraryID,
+  };
+}
+
 type RecoveryStatus = { status?: string };
 type StatusDatabase = {
   getActivitySummary: () => Promise<ActivitySummary>;
   getActivityDigest: () => Promise<ActivityDigest>;
   getHistoryBackfillStatus?: () => Promise<RecoveryStatus | null>;
   getCharteroImportStatus?: () => Promise<RecoveryStatus | null>;
+  listNotifications: (options?: {
+    limit?: number;
+    unreadOnly?: boolean;
+  }) => Promise<NotificationRecord[]>;
+  countUnreadNotifications: () => Promise<number>;
+  markNotificationRead: (id: string) => Promise<boolean>;
+  markAllNotificationsRead: () => Promise<void>;
+  ensureWeeklyReportNotification: () => Promise<boolean>;
 };
 
 type ZotracerNamespace = {
@@ -392,6 +524,7 @@ export class UIManager {
   private windows = new Map<Window, WindowBinding>();
   private widgets = new Map<Window, StatusWidgetState>();
   private dashboard: Window | null = null;
+  private updatesObserver?: symbol;
   private hintWindow: { owner: Window | null } = { owner: null };
 
   private constructor() {}
@@ -624,43 +757,35 @@ export class UIManager {
             return { running: false };
           }
         },
-        getDigest: async () => {
-          const digest = await database.getActivityDigest();
-          // The database layer stays Zotero-free; roots and names are
-          // resolved here. Ranking by the top-level collection keeps a
-          // deeply filed paper from splitting its activity across leaves.
-          const roots = new Map<string, string>();
-          const names = new Map<string, string>();
-          const rootOf = (id: string) => {
-            if (roots.has(id)) return roots.get(id) as string;
-            let root = id;
-            try {
-              let current = Zotero.Collections.get(Number(id));
-              let guard = 0;
-              while (current && current.parentID && guard++ < 32) {
-                const parent = Zotero.Collections.get(current.parentID);
-                if (!parent) break;
-                current = parent;
-              }
-              if (current) {
-                root = String(current.id);
-                names.set(root, current.name || "");
-              }
-            } catch {
-              root = id;
-            }
-            roots.set(id, root);
-            return root;
-          };
-          const collections = rollupByRoot(digest.collections, rootOf, 4)
-            .map((collection) => ({
-              ...collection,
-              name: names.get(collection.id) || "",
-            }))
-            .filter((collection) => collection.count > 0);
-          return { ...digest, collections };
-        },
+        getDigest: () => database.getActivityDigest(),
         open: () => {
+          void this.openActivityLogWindow(win);
+        },
+        getUpdates: async () => {
+          const [items, unread] = await Promise.all([
+            database.listNotifications({ limit: 10 }),
+            database.countUnreadNotifications(),
+          ]);
+          return {
+            items: items.map((item) => updateFromRecord(item, widgetLocale())),
+            unread,
+          };
+        },
+        markAllUpdatesRead: async () => {
+          await database.markAllNotificationsRead();
+        },
+        openSettings: () => {
+          void this.openActivityLogWindow(win, {
+            view: "settings",
+            settingsTab: "status",
+          });
+        },
+        openUpdate: async (update) => {
+          try {
+            await database.markNotificationRead(update.id);
+          } catch {
+            /* the next refresh retries */
+          }
           void this.openActivityLogWindow(win);
         },
         locale: widgetLocale(),
@@ -714,6 +839,22 @@ export class UIManager {
             "status-widget-menu-open",
             "Open dashboard",
           ),
+          updates: {
+            title: localizedString("updates-title", "Updates"),
+            empty: localizedString(
+              "updates-empty",
+              "Updates appear after your first full week.",
+            ),
+            markAll: localizedString("updates-mark-all", "Mark all read"),
+            unread: localizedString("updates-unread", "{count} unread updates"),
+            settings: localizedString("updates-settings", "Settings"),
+            kinds: {
+              badge: localizedString("updates-kind-badge", "Badge"),
+              report: localizedString("updates-kind-report", "Report"),
+              rediscover: localizedString("updates-kind-rediscover", "Review"),
+              system: localizedString("updates-kind-system", "System"),
+            },
+          },
           panel: {
             today: localizedString("status-widget-metric-today", "Today"),
             week: localizedString("status-widget-metric-week", "7 days"),
@@ -722,35 +863,7 @@ export class UIManager {
             trend: localizedString("status-widget-panel-trend", "Trend"),
             less: localizedString("status-widget-panel-less", "Less"),
             more: localizedString("status-widget-panel-more", "More"),
-            recent: localizedString("status-widget-panel-recent", "Recent"),
-            collections: localizedString(
-              "status-widget-panel-collections",
-              "Collections",
-            ),
-            empty: localizedString(
-              "status-widget-panel-empty",
-              "No activity recorded yet",
-            ),
-            untitled: localizedString(
-              "status-widget-panel-untitled",
-              "Untitled",
-            ),
             open: localizedString("status-widget-panel-open", "Open dashboard"),
-            categories: {
-              reading: localizedString(
-                "status-widget-category-reading",
-                "Reading",
-              ),
-              annotations: localizedString(
-                "status-widget-category-annotations",
-                "Annotations",
-              ),
-              notes: localizedString("status-widget-category-notes", "Notes"),
-              library: localizedString(
-                "status-widget-category-library",
-                "Library",
-              ),
-            },
           },
         },
       });
@@ -760,16 +873,39 @@ export class UIManager {
     }
   }
 
-  public async openActivityLogWindow(win: Window) {
+  public async openActivityLogWindow(
+    win: Window,
+    options: {
+      view?: string;
+      settingsTab?: string;
+      reportKind?: "week" | "month" | "year";
+      reportAnchor?: string;
+    } = {},
+  ) {
     if (this.dashboard && !this.dashboard.closed) {
+      if (options.view || options.reportKind) {
+        const target = this.dashboard as Window & {
+          ZoTracerDashboardView?: (request: {
+            view?: string;
+            settingsTab?: string;
+            reportKind?: string;
+            reportAnchor?: string;
+          }) => void;
+        };
+        if (typeof target.ZoTracerDashboardView === "function")
+          target.ZoTracerDashboardView(options);
+      }
       this.dashboard.focus();
       return;
     }
     if (win.closed || !(Zotero as any).ZoTracer?.DatabaseManager) return;
     try {
       (Zotero as any).ZoTracer?.Diagnostics?.record("dashboard.open");
+      const view = options.view
+        ? `?view=${encodeURIComponent(options.view)}`
+        : "";
       this.dashboard = win.open(
-        `chrome://${config.addonRef}/content/activityLog.xhtml`,
+        `chrome://${config.addonRef}/content/activityLog.xhtml${view}`,
         "ZoTracer-activity-log",
         "chrome,centerscreen,resizable",
       );
@@ -819,6 +955,14 @@ export class UIManager {
       await binding.ready;
     }
     if (!win) {
+      if (this.updatesObserver) {
+        try {
+          prefsWithObservers().unregisterObserver(this.updatesObserver);
+        } catch {
+          /* the observer may already be gone */
+        }
+        this.updatesObserver = undefined;
+      }
       if (this.dashboard && !this.dashboard.closed) this.dashboard.close();
       this.dashboard = null;
     }

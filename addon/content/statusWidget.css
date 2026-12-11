@@ -31,6 +31,7 @@
 /* The plugin mark with its plate recoloured to toolbar grey. Fixed colours on
    purpose: the plate has to stay grey and the book white in both themes. */
 .zotracer-status-mark {
+  position: relative;
   width: 16px;
   height: 16px;
   flex: none;
@@ -137,13 +138,14 @@
 
 .zotracer-panel {
   box-sizing: border-box;
-  width: 320px;
+  width: 340px;
+  height: 560px;
+  max-height: min(78vh, 560px);
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: min(78vh, 720px);
-  overflow-y: auto;
+  gap: 12px;
+  overflow: hidden;
   color: var(--zr-ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-size: 13px;
@@ -369,90 +371,18 @@
   vector-effect: non-scaling-stroke;
 }
 
-.zotracer-panel-list {
+.zotracer-panel-footer {
+  flex: none;
   display: flex;
-  flex-direction: column;
-}
-
-.zotracer-panel-article {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 9px;
-  border-top: 1px solid var(--zr-hair);
-}
-
-.zotracer-panel-article:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.zotracer-panel-article-title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--zr-body);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.zotracer-panel-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.zotracer-panel-chip {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--zr-chip);
-  color: var(--zr-muted);
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-}
-
-.zotracer-panel-collection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
   gap: 8px;
-  padding: 5px 0;
+  padding-top: 10px;
   border-top: 1px solid var(--zr-hair);
-  font-size: 11px;
 }
 
-.zotracer-panel-collection:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.zotracer-panel-collection-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--zr-body);
-}
-
-.zotracer-panel-collection-count {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.zotracer-panel-collection-share {
-  min-width: 34px;
-  text-align: right;
-  color: var(--zr-faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.zotracer-panel-empty {
-  color: var(--zr-faint);
-  font-size: 11px;
-}
-
-.zotracer-panel-open {
-  height: 32px;
+.zotracer-panel-open,
+.zotracer-panel-settings {
+  box-sizing: border-box;
+  height: 34px;
   border: 0;
   border-radius: 9px;
   background: var(--zr-green);
@@ -461,17 +391,185 @@
   font-size: 11px;
   font-weight: 550;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.zotracer-panel-open {
+  flex: 1;
+  min-width: 0;
+}
+
+.zotracer-panel-settings {
+  width: 34px;
+  flex: none;
+  background: var(--zr-soft);
+  color: var(--zr-body);
 }
 
 .zotracer-panel-open:hover {
   background: var(--zr-green-hover);
 }
 
-.zotracer-panel-open:focus-visible {
+.zotracer-panel-settings:hover {
+  background: var(--zr-chip);
+  color: var(--zr-ink);
+}
+
+.zotracer-panel-open:focus-visible,
+.zotracer-panel-settings:focus-visible {
   outline: 2px solid var(--zr-green);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+.zotracer-panel-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
 #zotracer-status-panel [data-hidden="true"] {
   display: none !important;
+}
+
+/* Unread research updates: a dot on the pill and a short inbox at the top of
+   the panel. The dot is decorative; the accessible label carries the count. */
+.zotracer-status-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--toolbar-bgcolor, #fff);
+  background: #e5484d;
+  box-sizing: content-box;
+  z-index: 1;
+}
+
+/* One unread is a quiet dot; multiple unread show a small count badge. */
+.zotracer-status-dot[data-count="true"] {
+  top: -4px;
+  right: -6px;
+  width: auto;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  .zotracer-status-dot {
+    border-color: #1c1b22;
+  }
+}
+
+.zotracer-panel-updates {
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zotracer-updates-mark-all {
+  all: unset;
+  flex: none;
+  color: var(--zr-green);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.zotracer-updates-mark-all:hover {
+  color: var(--zr-green-hover);
+  text-decoration: underline;
+}
+
+.zotracer-updates-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.zotracer-update {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.zotracer-update:hover {
+  background: var(--zr-soft);
+}
+
+.zotracer-update:focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: -2px;
+}
+
+.zotracer-update-kind {
+  flex: none;
+  margin-top: 1px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--zr-chip);
+  color: var(--zr-green);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.zotracer-update-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zotracer-update-title {
+  overflow: hidden;
+  color: var(--zr-ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zotracer-update[data-unread="true"] .zotracer-update-title {
+  font-weight: 650;
+}
+
+.zotracer-update-summary,
+.zotracer-update-time {
+  overflow: hidden;
+  color: var(--zr-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zotracer-updates-empty {
+  color: var(--zr-muted);
+  font-size: 12px;
+  line-height: 1.4;
 }

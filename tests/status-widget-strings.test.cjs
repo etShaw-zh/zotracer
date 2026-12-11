@@ -186,34 +186,17 @@ test("every metric slot gets a real caption, never undefined", async () => {
   }
 });
 
-test("the popover strings are wired, including the four categories", async () => {
+test("the popover strings are wired for the chart and updates layout", async () => {
   const ui = setup();
   await ui.manager.registerStatusWidget(ui.window());
   const { strings } = ui.captured[0];
   assert.equal(typeof ui.captured[0].getDigest, "function");
-  for (const key of [
-    "today",
-    "week",
-    "month",
-    "heat",
-    "trend",
-    "recent",
-    "collections",
-    "empty",
-    "untitled",
-    "open",
-  ]) {
+  for (const key of ["today", "week", "month", "heat", "trend", "open"]) {
     assert.equal(typeof strings.panel[key], "string", `panel.${key}`);
     assert.ok(strings.panel[key].length > 0, `panel.${key} must not be empty`);
   }
-  assert.deepEqual(Object.keys(strings.panel.categories).sort(), [
-    "annotations",
-    "library",
-    "notes",
-    "reading",
-  ]);
-  for (const value of Object.values(strings.panel.categories))
-    assert.ok(typeof value === "string" && value.length > 0);
+  assert.equal(typeof strings.updates.settings, "string");
+  assert.ok(strings.updates.settings.length > 0);
 });
 
 test("English fallbacks are used when the Fluent catalog is unavailable", async () => {
@@ -238,13 +221,8 @@ test("the dashboard language override reaches every caption", async () => {
   assert.equal(strings.menuPrimary, "主指标");
   assert.equal(strings.menuNone, "不显示");
   assert.equal(strings.panel.month, "30天");
-  assert.equal(strings.panel.recent, "最近阅读");
   assert.equal(strings.panel.heat, "活跃度");
   assert.equal(strings.panel.trend, "趋势");
-  assert.equal(strings.panel.collections, "收藏来源");
-  assert.equal(strings.panel.untitled, "无标题");
-  assert.equal(strings.panel.categories.annotations, "批注");
-  assert.equal(strings.panel.categories.library, "文库");
 });
 
 test("changing the dashboard language rebuilds the pill with the new captions", async () => {

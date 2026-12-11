@@ -25,7 +25,7 @@ import {
   metricNumber,
   shiftDay,
 } from "./activitySummary";
-import type { ActivityCategory, ActivityDigest } from "./activityDigest";
+import type { ActivityDigest } from "./activityDigest";
 
 export const STATUS_WIDGET_ID = "zotracer-status-widget";
 export const STATUS_WIDGET_PANEL_ID = "zotracer-status-panel";
@@ -53,11 +53,32 @@ const RECOVERY_POLL_MS = 4_000;
 const FIRST_TICK_MS = 5_000;
 const CHART_WIDTH = 252;
 const CHART_HEIGHT = 56;
-const RECENT_SLOTS = 3;
-const COLLECTION_SLOTS = 4;
-const CHIP_SLOTS = 4;
 
 export type SlotId = "primary" | "secondary";
+export type StatusUpdateKind = "badge" | "report" | "rediscover" | "system";
+
+export interface StatusUpdate {
+  id: string;
+  kind: StatusUpdateKind;
+  title: string;
+  summary: string;
+  time: string;
+  unread: boolean;
+  reportKind?: "week" | "month" | "year";
+  periodStart?: string;
+  articleKey?: string;
+  libraryID?: number;
+}
+
+export interface StatusUpdateStrings {
+  title: string;
+  empty: string;
+  markAll: string;
+  /** Template containing {count}, used for the accessible label. */
+  unread: string;
+  settings: string;
+  kinds: Record<StatusUpdateKind, string>;
+}
 
 export interface StatusSlots {
   primary: MetricId;
@@ -73,12 +94,7 @@ export interface StatusPanelStrings {
   trend: string;
   less: string;
   more: string;
-  recent: string;
-  collections: string;
-  empty: string;
-  untitled: string;
   open: string;
-  categories: Record<ActivityCategory, string>;
 }
 
 export interface StatusWidgetStrings {
@@ -91,6 +107,7 @@ export interface StatusWidgetStrings {
   menuNone: string;
   menuOpen: string;
   panel: StatusPanelStrings;
+  updates?: StatusUpdateStrings;
 }
 
 export interface StatusWidgetOptions {
@@ -104,6 +121,10 @@ export interface StatusWidgetOptions {
   /** Reports whether a recovery job is still writing activities. */
   getRecovery?: () => Promise<{ running: boolean }>;
   open: () => void;
+  getUpdates?: () => Promise<{ items: StatusUpdate[]; unread: number }>;
+  markAllUpdatesRead?: () => Promise<void>;
+  openUpdate?: (update: StatusUpdate) => void | Promise<void>;
+  openSettings?: () => void;
   getSlots: () => StatusSlots;
   setSlot: (slot: SlotId, metric: MetricId | null) => void;
   subscribe?: (listener: () => void) => () => void;
@@ -120,21 +141,6 @@ export interface StatusWidgetHandle {
   /** Repaint from the current preferences without another query. */
   render: () => void;
   dispose: () => void;
-}
-
-function categoryLabel(panel: StatusPanelStrings, category: ActivityCategory) {
-  const labels = panel.categories;
-  if (!labels) return category;
-  switch (category) {
-    case "reading":
-      return labels.reading || category;
-    case "annotations":
-      return labels.annotations || category;
-    case "notes":
-      return labels.notes || category;
-    case "library":
-      return labels.library || category;
-  }
 }
 
 export function widgetValue(
@@ -282,6 +288,10 @@ export function installStatusWidget(
     getDigest,
     getRecovery,
     open,
+    getUpdates,
+    markAllUpdatesRead,
+    openUpdate,
+    openSettings,
     getSlots,
     setSlot,
     subscribe,
@@ -333,6 +343,11 @@ export function installStatusWidget(
     class: "zotracer-status-divider",
     "aria-hidden": "true",
   });
+  const dot = create(doc, HTML_NS, "span", {
+    class: "zotracer-status-dot",
+    "aria-hidden": "true",
+  });
+  mark.append(dot);
   button.append(mark, primary.box, divider, secondary.box);
 
   const style = styleURL
@@ -378,6 +393,28 @@ export function installStatusWidget(
     "aria-label": strings.label,
   }) as XulPopup;
   const body = create(doc, HTML_NS, "div", { class: "zotracer-panel" });
+
+  const updatesSection = create(doc, HTML_NS, "div", {
+    class: "zotracer-panel-block zotracer-panel-updates",
+  });
+  const updatesHead = create(doc, HTML_NS, "div", {
+    class: "zotracer-panel-head",
+  });
+  const updatesTitle = create(doc, HTML_NS, "span", {
+    class: "zotracer-panel-kicker",
+  });
+  const updatesMarkAll = create(doc, HTML_NS, "button", {
+    type: "button",
+    class: "zotracer-updates-mark-all",
+  });
+  updatesHead.append(updatesTitle, updatesMarkAll);
+  const updatesList = create(doc, HTML_NS, "div", {
+    class: "zotracer-updates-list",
+  });
+  const updatesEmpty = create(doc, HTML_NS, "span", {
+    class: "zotracer-updates-empty",
+  });
+  updatesSection.append(updatesHead, updatesList, updatesEmpty);
 
   const stats = create(doc, HTML_NS, "div", { class: "zotracer-panel-stats" });
   const stat = (caption: string) => {
@@ -501,114 +538,76 @@ export function installStatusWidget(
   axisX.append(axisStart, axisMiddle, axisEnd);
   trendSection.append(trendHead, chartWrap, axisX);
 
-  const recentSection = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-block",
-  });
-  const recentHead = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-head",
-  });
-  const recentTitle = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-kicker",
-  });
-  recentTitle.textContent = strings.panel.recent;
-  recentHead.append(recentTitle);
-  const recentList = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-list",
-  });
-  const recentText = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-empty",
-  });
-  const recentSlots: Array<{
-    box: Element;
-    title: Element;
-    chips: Element[];
-  }> = [];
-  for (let index = 0; index < RECENT_SLOTS; index++) {
-    const box = create(doc, HTML_NS, "div", {
-      class: "zotracer-panel-article",
-      "data-hidden": "true",
+  function panelIcon(name: "dashboard" | "settings") {
+    const svg = create(doc, SVG_NS, "svg", {
+      class: "zotracer-panel-icon",
+      viewBox: "0 0 16 16",
+      "aria-hidden": "true",
     });
-    const title = create(doc, HTML_NS, "span", {
-      class: "zotracer-panel-article-title",
-    });
-    const chips = create(doc, HTML_NS, "div", {
-      class: "zotracer-panel-chips",
-    });
-    const chipSlots: Element[] = [];
-    for (let chip = 0; chip < CHIP_SLOTS; chip++) {
-      const element = create(doc, HTML_NS, "span", {
-        class: "zotracer-panel-chip",
-        "data-hidden": "true",
-      });
-      chipSlots.push(element);
-      chips.append(element);
+    if (name === "dashboard") {
+      svg.append(
+        create(doc, SVG_NS, "path", {
+          d: "M2 2.5h5v5H2zM9 2.5h5v5H9zM2 9h5v5H2zM9 9h5v5H9z",
+          fill: "currentColor",
+        }),
+      );
+      return svg;
     }
-    box.append(title, chips);
-    recentList.append(box);
-    recentSlots.push({ box, title, chips: chipSlots });
+    for (const [y, x] of [
+      [4, 6],
+      [8, 10],
+      [12, 4],
+    ]) {
+      svg.append(
+        create(doc, SVG_NS, "line", {
+          x1: "2",
+          x2: "14",
+          y1: String(y),
+          y2: String(y),
+          stroke: "currentColor",
+          "stroke-width": "1.4",
+          "stroke-linecap": "round",
+        }),
+        create(doc, SVG_NS, "circle", {
+          cx: String(x),
+          cy: String(y),
+          r: "1.8",
+          fill: "currentColor",
+        }),
+      );
+    }
+    return svg;
   }
-  recentSection.append(recentHead, recentText, recentList);
 
-  const collectionSection = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-block",
+  const footer = create(doc, HTML_NS, "div", {
+    class: "zotracer-panel-footer",
   });
-  const collectionHead = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-head",
-  });
-  const collectionTitle = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-kicker",
-  });
-  collectionTitle.textContent = strings.panel.collections;
-  collectionHead.append(collectionTitle);
-  const collectionList = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-list",
-  });
-  const collectionSlots: Array<{
-    box: Element;
-    name: Element;
-    count: Element;
-    share: Element;
-  }> = [];
-  for (let index = 0; index < COLLECTION_SLOTS; index++) {
-    const box = create(doc, HTML_NS, "div", {
-      class: "zotracer-panel-collection",
-      "data-hidden": "true",
-    });
-    const name = create(doc, HTML_NS, "span", {
-      class: "zotracer-panel-collection-name",
-    });
-    const count = create(doc, HTML_NS, "span", {
-      class: "zotracer-panel-collection-count",
-    });
-    const share = create(doc, HTML_NS, "span", {
-      class: "zotracer-panel-collection-share",
-    });
-    box.append(name, count, share);
-    collectionList.append(box);
-    collectionSlots.push({ box, name, count, share });
-  }
-  collectionSection.append(collectionHead, collectionList);
-
   const openButton = create(doc, HTML_NS, "button", {
     type: "button",
     class: "zotracer-panel-open",
   });
-  openButton.textContent = strings.panel.open;
+  const openText = create(doc, HTML_NS, "span", {});
+  openText.textContent = strings.panel.open;
+  openButton.append(panelIcon("dashboard"), openText);
+  const settingsButton = create(doc, HTML_NS, "button", {
+    type: "button",
+    class: "zotracer-panel-settings",
+  });
+  const settingsLabel = strings.updates?.settings || "Settings";
+  settingsButton.setAttribute("aria-label", settingsLabel);
+  settingsButton.setAttribute("title", settingsLabel);
+  settingsButton.append(panelIcon("settings"));
+  footer.append(openButton, settingsButton);
 
-  body.append(
-    stats,
-    heatSection,
-    trendSection,
-    recentSection,
-    collectionSection,
-    openButton,
-  );
+  body.append(stats, heatSection, trendSection, updatesSection, footer);
   panel.append(body);
   (doc.documentElement ?? root).append(panel);
 
   let active = true;
   let summary: ActivitySummary | null = null;
   let digest: ActivityDigest | null = null;
+  let updates: StatusUpdate[] = [];
+  let unreadUpdates = 0;
   let failed = false;
   let recovering = false;
   let inflight: Promise<void> | null = null;
@@ -653,6 +652,80 @@ export function installStatusWidget(
     target.label.textContent = metricCaption(strings, metric);
   }
 
+  function renderUpdates() {
+    if (!strings.updates || !getUpdates) return;
+    const copy = strings.updates;
+    updatesTitle.textContent = copy.title;
+    updatesMarkAll.textContent = copy.markAll;
+    settingsButton.textContent = copy.settings;
+    updatesMarkAll.setAttribute(
+      "data-hidden",
+      unreadUpdates > 0 ? "false" : "true",
+    );
+    updatesList.replaceChildren();
+    updatesEmpty.setAttribute("data-hidden", updates.length ? "true" : "false");
+    if (!updates.length) {
+      updatesEmpty.textContent = copy.empty;
+      return;
+    }
+    for (const update of updates.slice(0, 10)) {
+      const row = create(doc, HTML_NS, "button", {
+        type: "button",
+        class: "zotracer-update",
+        "data-unread": update.unread ? "true" : "false",
+      });
+      const kind = create(doc, HTML_NS, "span", {
+        class: "zotracer-update-kind",
+      });
+      kind.textContent = copy.kinds[update.kind] || update.kind;
+      const content = create(doc, HTML_NS, "span", {
+        class: "zotracer-update-content",
+      });
+      const title = create(doc, HTML_NS, "span", {
+        class: "zotracer-update-title",
+      });
+      title.textContent = update.title;
+      const summary = create(doc, HTML_NS, "span", {
+        class: "zotracer-update-summary",
+      });
+      summary.textContent = update.summary;
+      const meta = create(doc, HTML_NS, "span", {
+        class: "zotracer-update-time",
+      });
+      meta.textContent = update.time;
+      content.append(title, summary, meta);
+      const state = create(doc, HTML_NS, "span", {
+        class: "zotracer-update-dot",
+        "aria-hidden": "true",
+      });
+      state.setAttribute("data-hidden", update.unread ? "false" : "true");
+      row.append(kind, content, state);
+      row.addEventListener("click", () => {
+        closePanel();
+        void Promise.resolve(openUpdate?.(update))
+          .catch(() => {})
+          .finally(() => void loadUpdates());
+      });
+      updatesList.append(row);
+    }
+  }
+
+  async function loadUpdates() {
+    if (!getUpdates || !strings.updates) return;
+    try {
+      const next = await getUpdates();
+      if (!active) return;
+      updates = Array.isArray(next.items) ? next.items : [];
+      unreadUpdates = Number(next.unread) || 0;
+    } catch {
+      if (!active) return;
+      updates = [];
+      unreadUpdates = 0;
+    }
+    renderPill();
+    if (panel.state === "open") renderUpdates();
+  }
+
   function renderPill() {
     if (!active) return;
     const slots = getSlots();
@@ -674,6 +747,24 @@ export function installStatusWidget(
       button.setAttribute("aria-label", `${strings.label}: ${tooltip}`);
     }
     setChecked();
+    dot.setAttribute("data-hidden", unreadUpdates > 0 ? "false" : "true");
+    const showCount = unreadUpdates > 1;
+    dot.setAttribute("data-count", showCount ? "true" : "false");
+    dot.textContent = showCount
+      ? unreadUpdates > 9
+        ? "9+"
+        : String(unreadUpdates)
+      : "";
+    if (unreadUpdates > 0 && strings.updates) {
+      const unread = strings.updates.unread.replace(
+        /\{\s*\$?count\s*\}/g,
+        String(unreadUpdates),
+      );
+      const base = button.getAttribute("aria-label") || strings.label;
+      button.setAttribute("aria-label", `${base}, ${unread}`);
+      const title = button.getAttribute("title");
+      if (title) button.setAttribute("title", `${title}, ${unread}`);
+    }
   }
 
   function formatDayLabel(day: string) {
@@ -743,49 +834,6 @@ export function installStatusWidget(
     }
   }
 
-  function renderRecent() {
-    if (!digest) return;
-    const rows = digest.recent || [];
-    recentText.setAttribute("data-hidden", rows.length ? "true" : "false");
-    if (!rows.length) recentText.textContent = strings.panel.empty;
-    recentSlots.forEach((slotRow, index) => {
-      const row = rows.at(index);
-      slotRow.box.setAttribute("data-hidden", row ? "false" : "true");
-      if (!row) return;
-      slotRow.title.textContent = row.title || strings.panel.untitled;
-      slotRow.title.setAttribute("title", row.title || "");
-      slotRow.chips.forEach((chip, chipIndex) => {
-        const type = row.types.at(chipIndex);
-        chip.setAttribute("data-hidden", type ? "false" : "true");
-        if (!type) return;
-        const category = categoryLabel(strings.panel, type.category);
-        chip.textContent = `${category} ${type.count}`;
-      });
-    });
-  }
-
-  function renderCollections() {
-    if (!digest) return;
-    const rows = digest.collections || [];
-    const total = digest.collectionTotal || 0;
-    collectionSection.setAttribute(
-      "data-hidden",
-      rows.length ? "false" : "true",
-    );
-    collectionSlots.forEach((slotRow, index) => {
-      const row = rows.at(index);
-      slotRow.box.setAttribute("data-hidden", row ? "false" : "true");
-      if (!row) return;
-      const name = row.name || row.id;
-      slotRow.name.textContent = name;
-      slotRow.name.setAttribute("title", name);
-      slotRow.count.textContent = compactNumber(row.count, locale);
-      slotRow.share.textContent = total
-        ? `${Math.round((row.count / total) * 100)}%`
-        : "";
-    });
-  }
-
   function renderPanel() {
     if (!active || !summary) return;
     statToday.textContent = compactNumber(summary.today, locale);
@@ -793,8 +841,7 @@ export function installStatusWidget(
     statMonth.textContent = compactNumber(summary.month, locale);
     renderHeat();
     renderTrend();
-    renderRecent();
-    renderCollections();
+    renderUpdates();
   }
 
   function load(): Promise<void> {
@@ -805,13 +852,23 @@ export function installStatusWidget(
     }
     inflight = (async () => {
       try {
-        const [next, recovery] = await Promise.all([
+        const [next, recovery, nextUpdates] = await Promise.all([
           getSummary(),
           getRecovery ? getRecovery().catch(() => null) : null,
+          getUpdates
+            ? getUpdates().catch((error) => {
+                ztoolkit.log("[ZoTracer] Unable to load updates", error);
+                return { items: [], unread: 0 };
+              })
+            : Promise.resolve(null),
         ]);
         if (!active) return;
         summary = next;
         recovering = recovery?.running === true;
+        if (nextUpdates) {
+          updates = nextUpdates.items;
+          unreadUpdates = nextUpdates.unread;
+        }
         failed = false;
       } catch (error) {
         if (!active) return;
@@ -835,13 +892,23 @@ export function installStatusWidget(
     if (opening) return opening;
     opening = (async () => {
       try {
-        const [nextSummary, nextDigest] = await Promise.all([
+        const [nextSummary, nextDigest, nextUpdates] = await Promise.all([
           getSummary(),
           getDigest(),
+          getUpdates
+            ? getUpdates().catch((error) => {
+                ztoolkit.log("[ZoTracer] Unable to load updates", error);
+                return { items: [], unread: 0 };
+              })
+            : Promise.resolve(null),
         ]);
         if (!active) return;
         summary = nextSummary;
         digest = nextDigest;
+        if (nextUpdates) {
+          updates = nextUpdates.items;
+          unreadUpdates = nextUpdates.unread;
+        }
         failed = false;
       } catch (error) {
         if (!active) return;
@@ -923,11 +990,29 @@ export function installStatusWidget(
     button.setAttribute("aria-expanded", "false");
   };
 
+  const onMarkAllUpdates = async () => {
+    if (!markAllUpdatesRead) return;
+    updatesMarkAll.setAttribute("disabled", "true");
+    try {
+      await markAllUpdatesRead();
+    } catch {
+      /* the next refresh retries */
+    } finally {
+      updatesMarkAll.removeAttribute("disabled");
+    }
+    await loadUpdates();
+  };
+  const onSettingsClick = () => {
+    closePanel();
+    openSettings?.();
+  };
+  updatesMarkAll.addEventListener("click", onMarkAllUpdates);
   button.addEventListener("click", onButtonClick);
   button.addEventListener("keydown", onButtonKeyDown);
   button.addEventListener("contextmenu", onContextMenu);
   menu.addEventListener("command", onMenuCommand);
   openButton.addEventListener("click", onOpenClick);
+  settingsButton.addEventListener("click", onSettingsClick);
   panel.addEventListener("popupshown", onPanelShown);
   panel.addEventListener("popuphidden", onPanelHidden);
   const unsubscribe = subscribe?.(schedule);
@@ -972,11 +1057,13 @@ export function installStatusWidget(
       if (timer !== undefined) clearTimeout(timer);
       view?.removeEventListener("focus", onFocus);
       unsubscribe?.();
+      updatesMarkAll.removeEventListener("click", onMarkAllUpdates);
       button.removeEventListener("click", onButtonClick);
       button.removeEventListener("keydown", onButtonKeyDown);
       button.removeEventListener("contextmenu", onContextMenu);
       menu.removeEventListener("command", onMenuCommand);
       openButton.removeEventListener("click", onOpenClick);
+      settingsButton.removeEventListener("click", onSettingsClick);
       panel.removeEventListener("popupshown", onPanelShown);
       panel.removeEventListener("popuphidden", onPanelHidden);
       try {

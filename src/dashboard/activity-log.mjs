@@ -244,8 +244,34 @@ const ZoTracerActivityLog = {
       );
     return details.join(" · ");
   },
+  parseAnchor(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+    if (!match) return null;
+    const date = new Date(+match[1], +match[2] - 1, +match[3]);
+    return Number.isFinite(+date) ? date : null;
+  },
   async init() {
     if (!this.bound) this.bind();
+    globalThis.ZoTracerDashboardView = (request) => {
+      if (request?.reportKind) this.reportKind = request.reportKind;
+      if (request?.reportAnchor) {
+        const anchor = this.parseAnchor(request.reportAnchor);
+        if (anchor) this.reportAnchor = anchor;
+      }
+      if (request?.settingsTab) this.settingsTab = request.settingsTab;
+      if (request?.view) this.switchView(request.view);
+    };
+    try {
+      const params = new URLSearchParams(globalThis.location?.search || "");
+      this.initialView = params.get("view");
+      this.initialReportKind = params.get("reportKind");
+      this.initialReportAnchor = params.get("reportAnchor");
+      this.settingsTab = params.get("settingsTab");
+    } catch {
+      this.initialView = null;
+      this.initialReportKind = null;
+      this.initialReportAnchor = null;
+    }
     try {
       await Promise.all([
         Zotero.initializationPromise,
@@ -254,6 +280,29 @@ const ZoTracerActivityLog = {
       ]);
       this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
       await this.loadData();
+      const requested = this.initialView;
+      if (this.initialReportKind) this.reportKind = this.initialReportKind;
+      if (this.initialReportAnchor) {
+        const anchor = this.parseAnchor(this.initialReportAnchor);
+        if (anchor) this.reportAnchor = anchor;
+      }
+      if (
+        this.ready &&
+        requested &&
+        requested !== this.view &&
+        [
+          "overview",
+          "activity",
+          "rankings",
+          "milestones",
+          "reports",
+          "rediscover",
+          "insights",
+          "wander",
+          "settings",
+        ].includes(requested)
+      )
+        this.switchView(requested);
     } catch (error) {
       Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
         code: error?.result,
@@ -2393,6 +2442,19 @@ const ZoTracerActivityLog = {
     }
     return this.badges;
   },
+  syncBadgeUpdates(milestones) {
+    if (this.loadedFrom !== null || !this.manager?.syncBadgeNotifications)
+      return;
+    const badges = (milestones || [])
+      .filter((m) => m.tier > 0)
+      .map((m) => ({
+        id: m.id,
+        tier: m.tier,
+        title: msg("milestone-" + m.id + "-title"),
+        tierName: msg("milestone-tier-" + String(m.tierName).toLowerCase()),
+      }));
+    void this.manager.syncBadgeNotifications(badges).catch(() => {});
+  },
   badgeArtUrl(milestone) {
     if (!milestone?.art) return "";
     if (/^(chrome|https?|data):/.test(milestone.art)) return milestone.art;
@@ -2432,8 +2494,9 @@ const ZoTracerActivityLog = {
   renderMilestones() {
     // Milestones are all-time; skip until the full timeline is loaded.
     if (this.loadedFrom !== null) return;
-    const milestones = this.getMilestones(),
-      ordered = this.model.sortMilestones
+    const milestones = this.getMilestones();
+    void this.syncBadgeUpdates(milestones);
+    const ordered = this.model.sortMilestones
         ? this.model.sortMilestones(milestones)
         : milestones,
       unlocked = milestones.filter((m) => m.unlocked).length,

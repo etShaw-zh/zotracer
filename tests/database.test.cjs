@@ -67,6 +67,7 @@ test("fresh schema contains current entities and no sessions or versions", async
     "contents",
     "schema_migrations",
     "feature_migrations",
+    "notifications",
   ])
     assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => /versions|sessions|user_activities/.test(n)));
@@ -263,16 +264,19 @@ test("additive features upgrade a version-six database with one backup", async (
   const { db } = await setup();
   // Simulate a database written before feature migrations existed.
   await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP TABLE IF EXISTS notifications");
+  await db.queryAsync("DROP INDEX IF EXISTS notifications_unread");
   await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
   const { initializeDatabase } = modules();
 
   await initializeDatabase(db);
   assert.equal(db.backups, 1, "an existing database is backed up");
-  assert.equal(await count(db, "feature_migrations"), 1);
+  assert.equal(await count(db, "feature_migrations"), 2);
   const indexes = (
     await db.queryAsync("SELECT name FROM sqlite_master WHERE type='index'")
   ).map((row) => row.name);
   assert.ok(indexes.includes("activities_visible_time"));
+  assert.ok(indexes.includes("notifications_unread"));
   assert.equal(
     (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
     6,
@@ -286,6 +290,8 @@ test("additive features upgrade a version-six database with one backup", async (
 test("a failed feature backup leaves the database unchanged", async () => {
   const { db } = await setup();
   await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP TABLE IF EXISTS notifications");
+  await db.queryAsync("DROP INDEX IF EXISTS notifications_unread");
   await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
   db.backupOK = false;
 
@@ -294,10 +300,12 @@ test("a failed feature backup leaves the database unchanged", async () => {
     await db.queryAsync("SELECT name FROM sqlite_master WHERE type='table'")
   ).map((row) => row.name);
   assert.ok(!tables.includes("feature_migrations"));
+  assert.ok(!tables.includes("notifications"));
   const indexes = (
     await db.queryAsync("SELECT name FROM sqlite_master WHERE type='index'")
   ).map((row) => row.name);
   assert.ok(!indexes.includes("activities_visible_time"));
+  assert.ok(!indexes.includes("notifications_unread"));
   assert.equal(
     (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
     6,
@@ -312,6 +320,8 @@ test("a version-five database is backed up before upgrading", async () => {
     [Date.now()],
   );
   await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP TABLE IF EXISTS notifications");
+  await db.queryAsync("DROP INDEX IF EXISTS notifications_unread");
   await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
   const { initializeDatabase } = modules();
 
@@ -321,12 +331,14 @@ test("a version-five database is backed up before upgrading", async () => {
     (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
     6,
   );
-  assert.equal(await count(db, "feature_migrations"), 1);
+  assert.equal(await count(db, "feature_migrations"), 2);
 });
 
 test("a failed additive migration records nothing", async () => {
   const { db } = await setup();
   await db.queryAsync("DROP TABLE feature_migrations");
+  await db.queryAsync("DROP TABLE IF EXISTS notifications");
+  await db.queryAsync("DROP INDEX IF EXISTS notifications_unread");
   await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
   const query = db.queryAsync.bind(db);
   db.queryAsync = async (sql, params) => {

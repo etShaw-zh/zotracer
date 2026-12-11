@@ -17,10 +17,11 @@ const LANGUAGES = [
   ["fr-FR", "settings-language-fr"],
   ["pt-BR", "settings-language-pt"],
 ];
-const TABS = ["personal", "app", "ai", "developer"];
+const TABS = ["personal", "status", "app", "ai", "developer"];
 // The title-bar pill lives outside the dashboard, so its prefs sit on the
 // addon branch rather than the dashboard one.
 const STATUS_PREFIX = "extensions.zotero.zotracer.statusWidget.";
+const UPDATES_PREFIX = "extensions.zotero.zotracer.updates.";
 const STATUS_METRICS = [
   ["today", "settings-status-metric-today"],
   ["week", "settings-status-metric-week"],
@@ -96,6 +97,22 @@ function readStatusPref(zotero, key, fallback) {
 function writeStatusPref(zotero, key, value) {
   try {
     zotero.Prefs.set(STATUS_PREFIX + key, value, true);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function readUpdatesPref(zotero, key, fallback) {
+  try {
+    const value = zotero.Prefs.get(UPDATES_PREFIX + key, true);
+    return value === undefined || value === null ? fallback : value;
+  } catch {
+    return fallback;
+  }
+}
+function writeUpdatesPref(zotero, key, value) {
+  try {
+    zotero.Prefs.set(UPDATES_PREFIX + key, value, true);
     return true;
   } catch {
     return false;
@@ -214,6 +231,7 @@ function attach(ui, zotero, win) {
       "settings-debug-title": "settings",
       "settings-telemetry-title": "share",
       "settings-stats-title": "layers",
+      "settings-updates-title": "award",
     };
     if (ui.icon) label.append(ui.icon(icons[titleId] || "settings"));
     label.append(node("h3", "", tr(titleId)));
@@ -277,6 +295,8 @@ function attach(ui, zotero, win) {
     input.id = id;
     input.addEventListener("change", () => onChange(input.checked));
     label.append(node("span", "", tr(labelId)), input);
+    if (id.startsWith("settings-updates-"))
+      label.className += " settings-switch-labeled";
     parent.append(label);
     return input;
   }
@@ -355,8 +375,11 @@ function attach(ui, zotero, win) {
       language.append(
         node("p", "settings-note", tr("settings-language-pending")),
       );
+  }
 
+  function buildStatusPanel(panel) {
     buildStatusBar(panel);
+    buildUpdates(panel);
   }
 
   function buildStatusBar(panel) {
@@ -397,6 +420,108 @@ function attach(ui, zotero, win) {
       [...STATUS_METRICS, ["none", "settings-status-metric-none"]],
       "total",
     );
+  }
+
+  function buildUpdates(panel) {
+    sectionHeading(panel, "settings-section-updates");
+    const body = card(panel, "settings-updates-title", null);
+    body.append(node("p", "settings-note", tr("settings-updates-description")));
+    body.append(node("div", "settings-subhead", tr("settings-updates-alerts")));
+    switchRow(
+      body,
+      "settings-updates-badges",
+      readUpdatesPref(zotero, "badges", true) !== false,
+      (checked) => {
+        writeUpdatesPref(zotero, "badges", checked);
+        ui.debug?.("badge alerts", checked);
+      },
+      "settings-updates-badges",
+    );
+    switchRow(
+      body,
+      "settings-updates-rediscover",
+      readUpdatesPref(zotero, "rediscover", true) !== false,
+      async (checked) => {
+        writeUpdatesPref(zotero, "rediscover", checked);
+        if (!checked) return;
+        status.textContent = tr("settings-updates-saving");
+        try {
+          const manager = await getManager();
+          await manager.ensureRediscoverNotification?.();
+          status.textContent = tr("settings-updates-saved");
+        } catch {
+          status.textContent = tr("settings-updates-failed");
+        }
+      },
+      "settings-updates-rediscover",
+    );
+    const status = statusLine(body);
+    body.append(
+      node("div", "settings-subhead", tr("settings-updates-notifications")),
+    );
+    switchRow(
+      body,
+      "settings-updates-weekly",
+      readUpdatesPref(zotero, "weeklyReview", false) === true,
+      async (checked) => {
+        writeUpdatesPref(zotero, "weeklyReview", checked);
+        ui.debug?.("weekly review", checked);
+        if (!checked) return;
+        status.textContent = tr("settings-updates-saving");
+        try {
+          const manager = await getManager();
+          await manager.ensureWeeklyReportNotification?.();
+          status.textContent = tr("settings-updates-saved");
+        } catch {
+          status.textContent = tr("settings-updates-failed");
+        }
+      },
+      "settings-updates-weekly",
+    );
+    const reportToggle = (kind, labelId, key, fallback) => {
+      switchRow(
+        body,
+        labelId,
+        readUpdatesPref(zotero, key, fallback) === true,
+        async (checked) => {
+          writeUpdatesPref(zotero, key, checked);
+          if (!checked) return;
+          status.textContent = tr("settings-updates-saving");
+          try {
+            const manager = await getManager();
+            await manager.ensureReportNotification?.(kind);
+            status.textContent = tr("settings-updates-saved");
+          } catch {
+            status.textContent = tr("settings-updates-failed");
+          }
+        },
+        labelId,
+      );
+    };
+    reportToggle("month", "settings-updates-monthly", "monthlyReview", false);
+    reportToggle("year", "settings-updates-annual", "annualReview", true);
+
+    const actions = node("div", "settings-row");
+    const mark = button(
+      tr("settings-updates-mark-all"),
+      async () => {
+        mark.disabled = true;
+        status.textContent = tr("settings-updates-saving");
+        try {
+          const manager = await getManager();
+          await manager.markAllNotificationsRead?.();
+          status.textContent = tr("settings-updates-saved");
+        } catch {
+          status.textContent = tr("settings-updates-failed");
+        } finally {
+          mark.disabled = false;
+        }
+      },
+      "settings-button",
+    );
+    mark.id = "settings-updates-mark-all";
+    actions.append(mark);
+    body.append(actions);
   }
 
   function buildUpdate(panel) {
@@ -914,6 +1039,10 @@ function attach(ui, zotero, win) {
   }
 
   function draw() {
+    if (ui.settingsTab && TABS.includes(ui.settingsTab)) {
+      state.tab = ui.settingsTab;
+      delete ui.settingsTab;
+    }
     const host = ui.byId("settings-view");
     if (!host) return;
     for (const panel of host.querySelectorAll?.(".settings-panel") || []) {
@@ -942,6 +1071,7 @@ function attach(ui, zotero, win) {
           ui.icon(
             {
               personal: "settings",
+              status: "monitor",
               app: "layers",
               ai: "sparkles",
               developer: "settings",
@@ -987,7 +1117,8 @@ function attach(ui, zotero, win) {
     host.append(layout);
     buildPersonal(panels.children[0]);
     buildUpdate(panels.children[0]);
-    buildApp(panels.children[1]);
+    buildStatusPanel(panels.children[1]);
+    buildApp(panels.children[2]);
     const recoveryHelp = disclosure(
       "settings-recovery-scope",
       "settings-details",
@@ -996,11 +1127,11 @@ function attach(ui, zotero, win) {
     recoveryHelp.append(
       node("p", "settings-description", tr("settings-recovery-description")),
     );
-    panels.children[1].append(recoveryHelp);
-    buildStatistics(panels.children[1]);
-    ui.renderAISettings?.(panels.children[2]);
-    buildDeveloper(panels.children[3]);
-    buildStatistics(panels.children[3], true);
+    panels.children[2].append(recoveryHelp);
+    buildStatistics(panels.children[2]);
+    ui.renderAISettings?.(panels.children[3]);
+    buildDeveloper(panels.children[4]);
+    buildStatistics(panels.children[4], true);
     for (const panel of panels.children) {
       if (!panel.hidden)
         panel.scrollTop = scrollPositions.get(panel.dataset.settingsPanel) || 0;
