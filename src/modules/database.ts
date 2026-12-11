@@ -22,7 +22,10 @@ import {
   NotificationRepository,
   type NotificationInput,
 } from "./db/notifications";
-import { readActivitySummary, type ActivitySummary } from "./activitySummary";
+import {
+  readEffectiveActivitySummary,
+  type ActivitySummary,
+} from "./activitySummary";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import { readDashboardSummary } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
@@ -185,14 +188,31 @@ export class DatabaseManager {
     return this.run(() => this.repository.getActivities(limit, offset));
   }
 
+  private feedLibraryIDs(): number[] {
+    try {
+      return Zotero.Libraries.getAll()
+        .filter((library) => library.libraryType === "feed")
+        .map((library) => library.libraryID)
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
+    } catch {
+      return [];
+    }
+  }
+
   /** Today, rolling seven days and streak for the title-bar status widget. */
   public getActivitySummary(now: Date = new Date()): Promise<ActivitySummary> {
-    return this.run(() => readActivitySummary(this.db, now));
+    return this.run(() =>
+      readEffectiveActivitySummary(this.db, now, this.feedLibraryIDs()),
+    );
   }
 
   /** Latest activity and top tags for the title-bar popover. */
   public getActivityDigest(now: Date = new Date()): Promise<ActivityDigest> {
-    return this.run(() => readActivityDigest(this.db, now));
+    return this.run(() =>
+      readActivityDigest(this.db, now, {
+        excludeLibraryIDs: this.feedLibraryIDs(),
+      }),
+    );
   }
 
   public getActivitiesSimple() {

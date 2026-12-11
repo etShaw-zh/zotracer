@@ -5,6 +5,7 @@ const {
   summarizeDays,
   readDayCounts,
   readActivitySummary,
+  readEffectiveActivitySummary,
   formatMetric,
   compactNumber,
   exactNumber,
@@ -14,6 +15,7 @@ const {
   isMetric,
   METRIC_IDS,
 } = loadTS("src/modules/activitySummary.ts");
+const { effectiveReadingRows } = loadTS("src/modules/readingSessions.ts");
 
 const at = (iso) => new Date(`${iso}T12:00:00`);
 // The default locale follows the machine, so compare against the same call.
@@ -146,6 +148,22 @@ test("day counts query only visible activities and groups by local day", async (
   assert.equal(calls[0].params[0], 100);
 });
 
+test("feed libraries can be excluded from the status totals", async () => {
+  const calls = [];
+  const db = {
+    async queryAsync(sql, params) {
+      calls.push({ sql, params });
+      return [{ day: "2026-05-10", count: 2 }];
+    },
+  };
+  const summary = await readActivitySummary(db, at("2026-05-10"), [4, 5, 4]);
+  assert.equal(summary.today, 2);
+  assert.match(calls[0].sql, /LEFT JOIN items p/);
+  assert.match(calls[0].sql, /IS NULL/);
+  assert.match(calls[0].sql, /NOT IN \(\?,\?\)/);
+  assert.deepEqual(Array.from(calls[0].params), [4, 5, 4000]);
+});
+
 test("readActivitySummary combines the query and the day arithmetic", async () => {
   const summary = await readActivitySummary(
     {
@@ -232,4 +250,117 @@ test("only known metric ids are accepted", () => {
   for (const id of METRIC_IDS) assert.equal(isMetric(id), true);
   for (const id of ["week ", "none", "", null, undefined, 3, {}])
     assert.equal(isMetric(id), false);
+});
+
+test("reading sessions collapse open, select, page turns and close", () => {
+  const rows = [
+    {
+      id: 1,
+      sourceType: "tab",
+      sourceEvent: "select",
+      timestamp: "2026-05-10 10:00:00",
+      attachmentId: 7,
+    },
+    {
+      id: 2,
+      sourceType: "file",
+      sourceEvent: "open",
+      timestamp: "2026-05-10 10:00:01",
+      attachmentId: 7,
+    },
+    {
+      id: 3,
+      sourceType: "file",
+      sourceEvent: "pageChange",
+      timestamp: "2026-05-10 10:05:00",
+      attachmentId: 7,
+    },
+    {
+      id: 4,
+      sourceType: "tab",
+      sourceEvent: "close",
+      timestamp: "2026-05-10 10:10:00",
+      attachmentId: 7,
+    },
+    {
+      id: 5,
+      sourceType: "tab",
+      sourceEvent: "select",
+      timestamp: "2026-05-10 10:11:00",
+      attachmentId: 7,
+    },
+  ];
+  assert.deepEqual(
+    Array.from(effectiveReadingRows(rows), (row) => row.id),
+    [1, 5],
+  );
+});
+
+test("a tab switch without an attachment still counts as one session", () => {
+  const rows = [
+    {
+      id: 1,
+      sourceType: "tab",
+      sourceEvent: "select",
+      timestamp: "2026-05-10 10:00:00",
+      attachmentId: 7,
+    },
+    {
+      id: 2,
+      sourceType: "tab",
+      sourceEvent: "select",
+      timestamp: "2026-05-10 10:02:00",
+      attachmentId: 8,
+    },
+    {
+      id: 3,
+      sourceType: "tab",
+      sourceEvent: "select",
+      timestamp: "2026-05-10 10:04:00",
+      attachmentId: 7,
+    },
+  ];
+  assert.deepEqual(
+    Array.from(effectiveReadingRows(rows), (row) => row.id),
+    [1, 2],
+  );
+});
+
+test("effective status summary merges sessions with non-reading day counts", async () => {
+  const calls = [];
+  const db = {
+    async queryAsync(sql) {
+      calls.push(sql);
+      if (sql.includes("GROUP BY day") && sql.includes("NOT"))
+        return [{ day: "2026-05-10", count: 3 }];
+      if (sql.includes("sourceType"))
+        return [
+          {
+            id: 1,
+            timestamp: "2026-05-10 10:00:00",
+            sourceType: "tab",
+            sourceEvent: "select",
+            attachmentId: 7,
+          },
+          {
+            id: 2,
+            timestamp: "2026-05-10 10:00:01",
+            sourceType: "file",
+            sourceEvent: "open",
+            attachmentId: 7,
+          },
+          {
+            id: 3,
+            timestamp: "2026-05-10 10:05:00",
+            sourceType: "file",
+            sourceEvent: "pageChange",
+            attachmentId: 7,
+          },
+        ];
+      return [];
+    },
+  };
+  const summary = await readEffectiveActivitySummary(db, at("2026-05-10"));
+  assert.equal(summary.today, 4);
+  assert.equal(calls.length, 2);
 });

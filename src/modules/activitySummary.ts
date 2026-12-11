@@ -9,6 +9,11 @@
  */
 
 /** Metrics the title-bar pill can show in either slot. */
+import {
+  effectiveReadingRows,
+  type ReadingSessionRow,
+} from "./readingSessions";
+
 export type MetricId = "today" | "week" | "streak" | "total" | "days";
 
 export const METRIC_IDS: readonly MetricId[] = [
@@ -120,17 +125,100 @@ function summarizeDays(days: DayCount[], now: Date): ActivitySummary {
   };
 }
 
+const READING_SQL = `(a.source_type='chartero' OR
+  (a.source_type='tab' AND a.source_event IN ('select','close')) OR
+  (a.source_type='file' AND a.source_event IN ('open','close','pageChange')))`;
+
+function feedFilter(excludedLibraryIDs: number[]): {
+  sql: string;
+  params: number[];
+} {
+  const excluded = [
+    ...new Set(
+      excludedLibraryIDs.filter((id) => Number.isSafeInteger(id) && id > 0),
+    ),
+  ];
+  if (!excluded.length) return { sql: "", params: [] };
+  return {
+    sql: ` AND (
+      COALESCE(p.library_id, s.library_id) IS NULL
+      OR COALESCE(p.library_id, s.library_id) NOT IN (${excluded.map(() => "?").join(",")})
+    )`,
+    params: excluded,
+  };
+}
+
+export async function readEffectiveActivitySummary(
+  db: Queryable,
+  now: Date = new Date(),
+  excludedLibraryIDs: number[] = [],
+): Promise<ActivitySummary> {
+  const filter = feedFilter(excludedLibraryIDs);
+  const joins = `LEFT JOIN items s ON s.id=a.subject_item_id
+    LEFT JOIN items p ON p.id=a.article_id`;
+  const nonReading = await db.queryAsync(
+    `SELECT substr(a.timestamp, 1, 10) AS day, COUNT(*) AS count
+      FROM activities a ${joins}
+      WHERE a.visible = 1 AND NOT ${READING_SQL}${filter.sql}
+      GROUP BY day ORDER BY day DESC`,
+    [...filter.params],
+  );
+  const reading = (await db.queryAsync(
+    `SELECT a.id, a.timestamp,
+      a.source_type AS sourceType, a.source_event AS sourceEvent,
+      a.attachment_id AS attachmentId, a.article_id AS articleId,
+      COALESCE(p.library_id, s.library_id) AS libraryId
+    FROM activities a ${joins}
+    WHERE a.visible = 1 AND ${READING_SQL}${filter.sql}
+    ORDER BY a.timestamp ASC, a.id ASC`,
+    [...filter.params],
+  )) as unknown as ReadingSessionRow[];
+  const byDay = new Map<string, number>();
+  for (const row of nonReading) {
+    const day = String(row.day || "");
+    if (day) byDay.set(day, (byDay.get(day) || 0) + (Number(row.count) || 0));
+  }
+  for (const row of effectiveReadingRows(reading)) {
+    const day = String(row.timestamp || "").slice(0, 10);
+    if (day) byDay.set(day, (byDay.get(day) || 0) + 1);
+  }
+  return summarizeDays(
+    [...byDay].map(([day, count]) => ({ day, count })),
+    now,
+  );
+}
+
 export { summarizeDays };
 
 /** Day-level totals for the whole recorded history, newest first. */
 export async function readDayCounts(
   db: Queryable,
   limit = MAX_STREAK_DAYS,
+  excludedLibraryIDs: number[] = [],
 ): Promise<DayCount[]> {
-  const rows = await db.queryAsync(
-    "SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS count FROM activities WHERE visible = 1 GROUP BY day ORDER BY day DESC LIMIT ?",
-    [limit],
-  );
+  const excluded = [
+    ...new Set(
+      excludedLibraryIDs.filter((id) => Number.isSafeInteger(id) && id > 0),
+    ),
+  ];
+  const rows = excluded.length
+    ? await db.queryAsync(
+        `SELECT substr(a.timestamp, 1, 10) AS day, COUNT(*) AS count
+          FROM activities a
+          LEFT JOIN items s ON s.id=a.subject_item_id
+          LEFT JOIN items p ON p.id=a.article_id
+          WHERE a.visible = 1
+            AND (
+              COALESCE(p.library_id, s.library_id) IS NULL
+              OR COALESCE(p.library_id, s.library_id) NOT IN (${excluded.map(() => "?").join(",")})
+            )
+          GROUP BY day ORDER BY day DESC LIMIT ?`,
+        [...excluded, limit],
+      )
+    : await db.queryAsync(
+        "SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS count FROM activities WHERE visible = 1 GROUP BY day ORDER BY day DESC LIMIT ?",
+        [limit],
+      );
   return (rows || []).map((row) => ({
     day: String(row?.day ?? ""),
     count: Number(row?.count) || 0,
@@ -140,8 +228,12 @@ export async function readDayCounts(
 export async function readActivitySummary(
   db: Queryable,
   now: Date = new Date(),
+  excludedLibraryIDs: number[] = [],
 ): Promise<ActivitySummary> {
-  return summarizeDays(await readDayCounts(db), now);
+  return summarizeDays(
+    await readDayCounts(db, MAX_STREAK_DAYS, excludedLibraryIDs),
+    now,
+  );
 }
 
 /** Heat level 0-4 for a day bucket, scaled against the busiest day shown. */

@@ -16,6 +16,10 @@ Five metrics are available in either slot:
 | Total       | Every recorded activity in the retained history                        |
 | Active days | Distinct calendar days with at least one recorded activity             |
 
+Reading statistics collapse raw `select_tab`/`open_file`/`pageChange`/`close` events into one reading session per attachment within 30 minutes; page turns and closes do not add a second activity. The dashboard Activity list and the status popover use the same session view, while the raw events remain untouched in the database.
+
+All five values use the same visible, feed-excluded activity set as the dashboard's **All** scope: Today matches the Day period, 7 days and 30 days match the Overview rolling mini-stats, and Total/Active days match **All time**.
+
 The defaults are **Today** for the primary slot and **Total** for the secondary slot. Right-clicking the pill opens a menu with a submenu per slot; the secondary submenu also offers **None**, which hides the right slot and its divider. The primary slot cannot be hidden. The same three controls live in the dashboard's **Settings → Status bar** category, together with badge, weekly/monthly/annual and research-review preferences: a switch that shows or hides the pill, a menu per slot, and the update switches. Changes apply immediately to every open Zotero window, without a restart. Choices are stored in `extensions.zotero.zotracer.statusWidget.enabled`, `.primary` and `.secondary`. Hovering shows both visible metrics as a tooltip.
 
 ### The left-click popover

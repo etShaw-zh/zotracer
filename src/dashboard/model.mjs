@@ -190,17 +190,77 @@ function rankArticles(rows) {
       a.id.localeCompare(b.id),
   );
 }
+const READING_SESSION_GAP_MS = 30 * 60 * 1000;
+
+function isReadingRow(row) {
+  const type = row?.type || "";
+  const event = row?.event || "";
+  return (
+    type === "chartero" ||
+    (type === "tab" && (event === "select" || event === "close")) ||
+    (type === "file" && ["open", "close", "pageChange"].includes(event))
+  );
+}
+
+function readingSessionKey(row) {
+  if (row?.attachmentId != null) return `a:${row.attachmentId}`;
+  if (row?.articleId != null) return `r:${row.articleId}`;
+  return `s:${row?.id ?? ""}`;
+}
+
+/**
+ * Keep raw rows for the timeline, but expose one row per reading session to
+ * aggregate statistics. Page turns and closes do not add a second activity.
+ */
+function effectiveRows(rows) {
+  const sorted = [...(rows || [])].sort((a, b) => {
+    const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
+    if (Number.isFinite(delta) && delta !== 0) return delta;
+    return Number(a.id || 0) - Number(b.id || 0);
+  });
+  const lastByKey = new Map();
+  const result = [];
+  for (const row of sorted) {
+    if (!isReadingRow(row)) {
+      result.push(row);
+      continue;
+    }
+    if (row.type === "chartero") {
+      result.push(row);
+      continue;
+    }
+    const key = readingSessionKey(row);
+    if (row.event === "close") {
+      lastByKey.delete(key);
+      continue;
+    }
+    const at = +dateOf(row.timestamp);
+    const previous = lastByKey.get(key);
+    if (
+      previous === undefined ||
+      !Number.isFinite(at) ||
+      at - previous > READING_SESSION_GAP_MS
+    ) {
+      result.push(row);
+    }
+    if (Number.isFinite(at)) lastByKey.set(key, at);
+    else lastByKey.delete(key);
+  }
+  return result;
+}
+
 function summarize(rows) {
+  const effective = effectiveRows(rows);
   const counts = new Map(categoryDefinitions.map((c) => [c.id, 0]));
   const days = new Set();
-  for (const row of rows) {
+  for (const row of effective) {
     counts.set(category(row), counts.get(category(row)) + 1);
     const day = dayKey(row.timestamp);
     if (day) days.add(day);
   }
   return {
-    total: rows.length,
-    articles: rankArticles(rows).length,
+    total: effective.length,
+    articles: rankArticles(effective).length,
     activeDays: days.size,
     annotations: counts.get("annotations"),
     notes: counts.get("notes"),
@@ -214,7 +274,7 @@ function summarize(rows) {
 }
 function daily(rows) {
   const groups = new Map();
-  for (const row of rows) {
+  for (const row of effectiveRows(rows)) {
     const day = dayKey(row.timestamp);
     if (!day) continue;
     let group = groups.get(day);
@@ -1185,6 +1245,7 @@ const api = {
   tagNames,
   filterActivities,
   rankArticles,
+  effectiveRows,
   summarize,
   daily,
   rankEntities,
@@ -1217,6 +1278,7 @@ export {
   tagNames,
   filterActivities,
   rankArticles,
+  effectiveRows,
   summarize,
   daily,
   rankEntities,

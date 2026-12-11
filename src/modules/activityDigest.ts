@@ -7,8 +7,12 @@
  * opens, while the pill's numbers refresh every 30 seconds.
  */
 
-import { readDayCounts, shiftDay, dayKey } from "./activitySummary";
+import { shiftDay, dayKey } from "./activitySummary";
 import type { DayCount, Queryable } from "./activitySummary";
+import {
+  effectiveReadingRows,
+  type ReadingSessionRow,
+} from "./readingSessions";
 
 export type ActivityCategory = "reading" | "annotations" | "notes" | "library";
 
@@ -38,6 +42,8 @@ export interface ActivityDigest {
 }
 
 export interface DigestOptions {
+  /** Feed-library ids to omit, matching the dashboard All scope. */
+  excludeLibraryIDs?: number[];
   /** How many articles the "recent" block lists. */
   recentLimit?: number;
   /** How many collections the ranking keeps. */
@@ -138,85 +144,112 @@ export async function readActivityDigest(
   const collectionDays = options.collectionDays ?? 365;
   const historyDays = options.historyDays ?? 2000;
   const since = `${dayKey(shiftDay(now, -(collectionDays - 1)))} 00:00:00`;
-
-  const [recentRows, collectionRows, days] = await Promise.all([
-    db.queryAsync(
-      `SELECT a.article_id AS id,p.title AS title,COUNT(*) AS count
-       FROM activities a JOIN items p ON p.id=a.article_id
-       WHERE a.visible=1 AND a.article_id IS NOT NULL
-       GROUP BY a.article_id
-       ORDER BY MAX(a.timestamp) DESC,a.article_id DESC
-       LIMIT ?`,
-      [recentLimit],
+  const historySince = `${dayKey(shiftDay(now, -(historyDays - 1)))} 00:00:00`;
+  const excluded = [
+    ...new Set(
+      (options.excludeLibraryIDs || []).filter(
+        (id) => Number.isSafeInteger(id) && id > 0,
+      ),
     ),
-    db.queryAsync(
-      `SELECT p.collection_ids AS ids,COUNT(*) AS count
-       FROM activities a JOIN items p ON p.id=a.article_id
-       WHERE a.visible=1 AND a.article_id IS NOT NULL AND a.timestamp>=?
-       GROUP BY a.article_id`,
-      [since],
-    ),
-    readDayCounts(db, historyDays),
-  ]);
+  ];
+  const feed = excluded.length
+    ? ` AND (
+      COALESCE(p.library_id, s.library_id) IS NULL
+      OR COALESCE(p.library_id, s.library_id) NOT IN (${excluded.map(() => "?").join(",")})
+    )`
+    : "";
+  const rows = (await db.queryAsync(
+    `SELECT a.id, a.timestamp, a.source_type AS sourceType,
+      a.source_event AS sourceEvent, a.attachment_id AS attachmentId,
+      a.article_id AS articleId, s.item_type AS subject_type,
+      p.title AS title, p.collection_ids AS ids,
+      COALESCE(p.library_id, s.library_id) AS library_id
+    FROM activities a
+    LEFT JOIN items p ON p.id=a.article_id
+    LEFT JOIN items s ON s.id=a.subject_item_id
+    WHERE a.visible=1 AND a.timestamp>=?${feed}
+    ORDER BY a.timestamp DESC,a.id DESC`,
+    [historySince, ...excluded],
+  )) as unknown as Array<
+    ReadingSessionRow & {
+      subject_type?: string | null;
+      title?: string | null;
+      ids?: string | null;
+      library_id?: number | null;
+    }
+  >;
 
-  const ids = (recentRows || [])
-    .map((row) => Number(row.id))
-    .filter((id: number) => Number.isInteger(id) && id > 0);
+  const events = effectiveReadingRows(rows);
+  const days = new Map<string, number>();
+  const byArticle = new Map<
+    number,
+    {
+      title: string | null;
+      total: number;
+      last: string;
+      types: Map<ActivityCategory, number>;
+    }
+  >();
+  const collectionCounts = new Map<
+    number,
+    { ids: string | null; count: number }
+  >();
 
-  let typeRows: Array<Record<string, unknown>> = [];
-  if (ids.length) {
-    typeRows = await db.queryAsync(
-      `SELECT a.article_id AS id,a.source_type AS source_type,s.item_type AS subject_type,COUNT(*) AS count
-       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id
-       WHERE a.visible=1 AND a.article_id IN (${ids.map(() => "?").join(",")})
-       GROUP BY a.article_id,a.source_type,s.item_type`,
-      ids,
-    );
-  }
-
-  const byArticle = new Map<number, Map<ActivityCategory, number>>();
-  for (const row of typeRows || []) {
-    const id = Number(row.id);
+  for (const row of events) {
+    const day = String(row.timestamp || "").slice(0, 10);
+    if (day) days.set(day, (days.get(day) || 0) + 1);
+    const articleId = Number(row.articleId);
+    if (!Number.isInteger(articleId) || articleId <= 0) continue;
+    let article = byArticle.get(articleId);
+    if (!article) {
+      article = {
+        title: text(row.title),
+        total: 0,
+        last: "",
+        types: new Map(),
+      };
+      byArticle.set(articleId, article);
+    }
+    article.total++;
+    if (row.timestamp > article.last) article.last = row.timestamp;
     const category = categoryOf({
       subjectType: asText(row.subject_type),
-      sourceType: asText(row.source_type),
+      sourceType: asText(row.sourceType),
     });
-    const buckets = byArticle.get(id) ?? new Map<ActivityCategory, number>();
-    buckets.set(
-      category,
-      (buckets.get(category) ?? 0) + (Number(row.count) || 0),
-    );
-    byArticle.set(id, buckets);
+    article.types.set(category, (article.types.get(category) || 0) + 1);
+    if (row.timestamp >= since) {
+      const entry = collectionCounts.get(articleId) || {
+        ids: asText(row.ids),
+        count: 0,
+      };
+      entry.count++;
+      collectionCounts.set(articleId, entry);
+    }
   }
 
-  const recent: ArticleActivity[] = (recentRows || []).map((row) => {
-    const articleId = Number(row.id);
-    const buckets = byArticle.get(articleId);
-    const types = buckets
-      ? [...buckets.entries()]
-          .map(([category, count]) => ({ category, count }))
-          .sort((a, b) => b.count - a.count)
-      : [];
-    return {
+  const recent: ArticleActivity[] = [...byArticle.entries()]
+    .sort((a, b) => b[1].last.localeCompare(a[1].last) || b[0] - a[0])
+    .slice(0, recentLimit)
+    .map(([articleId, article]) => ({
       articleId,
-      title: text(row.title),
-      total: Number(row.count) || 0,
-      types,
-    };
-  });
+      title: article.title,
+      total: article.total,
+      types: [...article.types.entries()]
+        .map(([category, count]) => ({ category, count }))
+        .sort((a, b) => b.count - a.count),
+    }));
 
   const ranked = rankCollections(
-    (collectionRows || []).map((row) => ({
-      ids: asText(row.ids),
-      count: Number(row.count) || 0,
-    })),
+    [...collectionCounts.values()],
     collectionLimit,
   );
 
   return {
     recent,
     collections: ranked.collections,
-    days,
+    days: [...days.entries()]
+      .map(([day, count]) => ({ day, count }))
+      .sort((a, b) => b.day.localeCompare(a.day)),
     collectionTotal: ranked.total,
   };
 }

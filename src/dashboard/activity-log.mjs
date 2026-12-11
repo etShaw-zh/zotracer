@@ -602,7 +602,9 @@ const ZoTracerActivityLog = {
       const lookup = new Map(
         relations.map((r) => [this.model.articleKey(r), r]),
       );
-      this.activities = rows.map((r) => ({
+      // The dashboard presents the same reading-session view as the status
+      // bar; raw tab/file events stay untouched in the database.
+      this.activities = this.model.effectiveRows(rows).map((r) => ({
         ...r,
         topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
       }));
@@ -1518,8 +1520,8 @@ const ZoTracerActivityLog = {
       start,
       end: now,
     });
-    this.text("stat-week", this.compact(week.length));
-    this.text("stat-month", this.compact(month.length));
+    this.text("stat-week", this.compact(model.summarize(week).total));
+    this.text("stat-month", this.compact(model.summarize(month).total));
     this.text(
       "stat-average",
       stats.activeDays ? (stats.total / stats.activeDays).toFixed(1) : "0",
