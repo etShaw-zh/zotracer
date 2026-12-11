@@ -958,3 +958,5 @@ whats-new-dismiss = Compris
 whats-new-settings = Voir l’historique des versions
 whats-new-version = ZoTracer { $version }
 whats-new-current = Actuelle
+onboarding-telemetry-reason = Sert à évaluer la synchronisation.
+onboarding-telemetry-issue = Issue #49

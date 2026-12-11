@@ -913,6 +913,8 @@ const FALLBACK = {
   "whats-new-settings": "See update history",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "Current",
+  "onboarding-telemetry-reason": "Used to evaluate sync.",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const ZH = {
   "window-title": "ZoTracer · 研究面板",
@@ -1823,6 +1825,8 @@ const ZH = {
   "whats-new-settings": "查看更新记录",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "本版",
+  "onboarding-telemetry-reason": "用于评估同步功能。",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const DE = {
   "window-title": "ZoTracer · Forschungs-Dashboard",
@@ -2733,6 +2737,8 @@ const DE = {
   "whats-new-settings": "Versionsverlauf ansehen",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "Aktuell",
+  "onboarding-telemetry-reason": "Dient zur Bewertung der Synchronisierung.",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const ES = {
   "window-title": "ZoTracer · Panel de investigación",
@@ -3643,6 +3649,8 @@ const ES = {
   "whats-new-settings": "Ver historial de versiones",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "Actual",
+  "onboarding-telemetry-reason": "Se usa para evaluar la sincronización.",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const FR = {
   "window-title": "ZoTracer · Tableau de bord de recherche",
@@ -4553,6 +4561,8 @@ const FR = {
   "whats-new-settings": "Voir l’historique des versions",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "Actuelle",
+  "onboarding-telemetry-reason": "Sert à évaluer la synchronisation.",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const JA = {
   "window-title": "ZoTracer · 研究ダッシュボード",
@@ -5463,6 +5473,8 @@ const JA = {
   "whats-new-settings": "更新履歴を見る",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "今回",
+  "onboarding-telemetry-reason": "同期機能の評価に使用します。",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const KO = {
   "window-title": "ZoTracer · 리서치 대시보드",
@@ -6373,6 +6385,8 @@ const KO = {
   "whats-new-settings": "업데이트 기록 보기",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "현재",
+  "onboarding-telemetry-reason": "동기화 기능 평가에 사용됩니다.",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const PT = {
   "window-title": "ZoTracer · Painel de pesquisa",
@@ -7283,6 +7297,8 @@ const PT = {
   "whats-new-settings": "Ver histórico de versões",
   "whats-new-version": "ZoTracer { $version }",
   "whats-new-current": "Atual",
+  "onboarding-telemetry-reason": "Usado para avaliar a sincronização.",
+  "onboarding-telemetry-issue": "Issue #49",
 };
 const TABLES = { "en-US": FALLBACK, "zh-CN": ZH, "de-DE": DE, "es-ES": ES, "fr-FR": FR, "ja-JP": JA, "ko-KR": KO, "pt-BR": PT };
 const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");
