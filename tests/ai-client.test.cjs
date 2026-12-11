@@ -11,6 +11,10 @@ test("model URLs preserve compatible provider prefixes and validate destinations
     "https://api.deepseek.com",
     "https://api.openai.com/v1",
     "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "https://api.moonshot.cn/v1",
+    "https://api.minimax.cn/v1",
+    "https://open.bigmodel.cn/api/paas/v4",
+    "https://tokenhub.tencentmaas.com/v1",
     "https://generativelanguage.googleapis.com/v1beta/openai",
   ])
     assert.equal(modelsURL(prefix + "/chat/completions"), prefix + "/models");

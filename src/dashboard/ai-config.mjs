@@ -29,6 +29,38 @@ const providers = Object.freeze([
     docs: "https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key",
   },
   {
+    id: "kimi",
+    name: "Kimi / 月之暗面",
+    endpoint: "https://api.moonshot.cn/v1/chat/completions",
+    model: "kimi-k3.1-pro",
+    models: ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"],
+    docs: "https://platform.kimi.com/docs/get-api-key",
+  },
+  {
+    id: "minimax",
+    name: "MiniMax",
+    endpoint: "https://api.minimax.cn/v1/chat/completions",
+    model: "MiniMax-M3.1-Flash",
+    models: ["MiniMax-M3.1-Flash"],
+    docs: "https://platform.minimaxi.com/docs/guides/text-generation",
+  },
+  {
+    id: "glm",
+    name: "GLM / 智谱",
+    endpoint: "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    model: "glm-5.4",
+    models: ["glm-5.4", "glm-5.3"],
+    docs: "https://docs.bigmodel.cn/cn/guide/develop/http/introduction",
+  },
+  {
+    id: "hunyuan",
+    name: "Hunyuan Hy4 / 腾讯混元",
+    endpoint: "https://tokenhub.tencentmaas.com/v1/chat/completions",
+    model: "hy4",
+    models: ["hy4", "hy4-flash", "hy3"],
+    docs: "https://cloud.tencent.com/document/product/1823/130078",
+  },
+  {
     id: "gemini",
     name: "Google Gemini",
     endpoint:
