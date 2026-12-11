@@ -10,19 +10,19 @@ export const RELEASE_NOTES = {
     "zh-CN": {
       items: [
         "新增状态栏记录小结：今日、7 天、30 天和累计，点开可看记录热力图、最近记录和常读文集。",
-        "新增研究动态收件箱：徽章、回顾提醒和周报/月报/年报会在这里提醒。",
-        "阅读记录按阅读会话统计，打开附件、翻页和关闭不再重复计数。",
-        "附件添加与文献添加分开显示，筛选更清楚。",
-        "新增报告归档，可以回看历史周报、月报和年报。",
+        "新增研究动态收件箱，集中显示徽章、回顾提醒和周报/月报/年报，并可从报告归档回看历史报告。",
+        "阅读记录按阅读会话统计，附件添加与文献添加分开显示，数字更贴近实际阅读。",
+        "AI 设置新增 Kimi、MiniMax、GLM 和腾讯混元预设，可直接选择或修改接口地址。",
+        "新增内置更新说明：升级后可查看本次变化和历史版本。",
       ],
     },
     "en-US": {
       items: [
         "The title bar now shows a records summary with today, 7-day, 30-day and total counts; open it for the heatmap, recent records and frequent collections.",
-        "A new research updates inbox collects badge alerts, review reminders and weekly, monthly and annual reports.",
-        "Reading records now count one reading session, so opening, paging and closing an attachment no longer add duplicate records.",
-        "Attachment additions are shown separately from article additions, with clearer filters.",
-        "A report archive lets you revisit past weekly, monthly and annual reports.",
+        "A new research updates inbox collects badge alerts, review reminders and weekly, monthly and annual reports, with an archive for past reports.",
+        "Reading records now count one reading session, and attachment additions are shown separately from article additions.",
+        "AI settings add Kimi, MiniMax, GLM and Tencent Hunyuan presets, with editable endpoints.",
+        "Built-in update notes show what changed in this release and in earlier versions.",
       ],
     },
   },
