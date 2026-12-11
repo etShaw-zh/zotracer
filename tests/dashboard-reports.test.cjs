@@ -672,6 +672,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       id === "reports-toolbar" ? toolbar : id === "reports-view" ? view : null,
     icon: (name) => makeNode("svg:" + name),
     number: (n) => String(n),
+    compact: (n) => String(n),
     openArticle() {},
     notice() {},
   };

@@ -705,13 +705,13 @@ function attach(ui, zotero, win) {
       });
     else if (state.history.busy || value?.status === "running")
       recoveryStatus.textContent = tr("settings-history-running", {
-        processed: ui.number((value?.imported || 0) + (value?.skipped || 0)),
-        total: ui.number(value?.total || 0),
+        processed: ui.compact((value?.imported || 0) + (value?.skipped || 0)),
+        total: ui.compact(value?.total || 0),
       });
     else if (value?.status === "complete")
       recoveryStatus.textContent = tr("settings-history-complete", {
-        imported: ui.number(value.imported),
-        skipped: ui.number(value.skipped),
+        imported: ui.compact(value.imported),
+        skipped: ui.compact(value.skipped),
       });
     else recoveryStatus.textContent = tr("settings-history-pending");
 
@@ -739,15 +739,15 @@ function attach(ui, zotero, win) {
         });
       else if (state.chartero.busy || value?.status === "running")
         recoveryStatus.textContent = tr("settings-chartero-running", {
-          processed: ui.number(
+          processed: ui.compact(
             value?.processed ?? (value?.imported || 0) + (value?.skipped || 0),
           ),
-          total: ui.number(value?.total || 0),
+          total: ui.compact(value?.total || 0),
         });
       else if (value?.status === "complete")
         recoveryStatus.textContent = tr("settings-chartero-complete", {
-          imported: ui.number(value.imported),
-          skipped: ui.number(value.skipped),
+          imported: ui.compact(value.imported),
+          skipped: ui.compact(value.skipped),
         });
       else recoveryStatus.textContent = tr("settings-chartero-pending");
     }
@@ -1030,7 +1030,7 @@ function attach(ui, zotero, win) {
       const row = node("div", "settings-stat");
       row.append(
         node("dt", "", tr(labelId)),
-        node("dd", "", ui.number(Number(value[key]) || 0)),
+        node("dd", "", ui.compact(Number(value[key]) || 0)),
       );
       list.append(row);
     }
@@ -1375,12 +1375,12 @@ function attach(ui, zotero, win) {
         mode: "",
         message: added
           ? tr("settings-data-imported", {
-              activities: ui.number(result.activities || 0),
-              items: ui.number(result.items || 0),
-              skipped: ui.number(result.skipped || 0),
+              activities: ui.compact(result.activities || 0),
+              items: ui.compact(result.items || 0),
+              skipped: ui.compact(result.skipped || 0),
             })
           : tr("settings-data-nothing", {
-              skipped: ui.number(result.skipped || 0),
+              skipped: ui.compact(result.skipped || 0),
             }),
         error: "",
       };

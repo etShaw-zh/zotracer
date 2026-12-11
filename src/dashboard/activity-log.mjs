@@ -7,11 +7,11 @@ const appLocale = () => (l10n ? l10n.locale() : "en-US");
 const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
 const countActivities = (count) =>
   msg(countId("count-activities", count), {
-    count: ZoTracerActivityLog.number(count),
+    count: ZoTracerActivityLog.compact(count),
   });
 const countArticles = (count) =>
   msg(countId("count-articles", count), {
-    count: ZoTracerActivityLog.number(count),
+    count: ZoTracerActivityLog.compact(count),
   });
 const ACTION_IDS = {
   import_reading: "action-import-reading",
@@ -1569,7 +1569,7 @@ const ZoTracerActivityLog = {
             choice.id === "all" ? "filter-type-all" : "category-" + choice.id,
           ),
         ),
-        this.node("strong", "", this.number(choice.count)),
+        this.node("strong", "", this.compact(choice.count)),
       );
       button.addEventListener("click", () => {
         this.byId("filter-type").value = choice.id;
@@ -1590,7 +1590,7 @@ const ZoTracerActivityLog = {
       this.node(
         "span",
         "filter-tag-total",
-        this.number(this.tagCounts?.get(tag) || 0),
+        this.compact(this.tagCounts?.get(tag) || 0),
       ),
     );
     if (selected) button.append(this.node("span", "", "×"));
@@ -1682,7 +1682,7 @@ const ZoTracerActivityLog = {
       "stat-average",
       stats.activeDays ? (stats.total / stats.activeDays).toFixed(1) : "0",
     );
-    this.text("stat-days", this.number(stats.activeDays));
+    this.text("stat-days", this.compact(stats.activeDays));
     this.text("total-activities", this.compact(stats.total));
     this.text("total-articles", this.compact(stats.articles));
     const totalActivities = this.byId?.("total-activities");
@@ -1691,7 +1691,7 @@ const ZoTracerActivityLog = {
     if (totalArticles) totalArticles.title = this.number(stats.articles);
     this.text(
       "all-active-days",
-      msg("overview-all-active-days", { count: this.number(all.activeDays) }),
+      msg("overview-all-active-days", { count: this.compact(all.activeDays) }),
     );
     const first = this.scopedRows().reduce(
       (best, r) =>
@@ -1739,7 +1739,7 @@ const ZoTracerActivityLog = {
         button.append(
           this.node("span", "rank-number", index + 1),
           this.node("span", "top-title", label),
-          this.node("span", "top-count", this.number(r.count)),
+          this.node("span", "top-count", this.compact(r.count)),
         );
         button.addEventListener("click", () =>
           this.focusArticles([r.id], label),
@@ -1770,7 +1770,7 @@ const ZoTracerActivityLog = {
       );
       card.append(
         label,
-        this.node("strong", "category-value", this.number(c.count)),
+        this.node("strong", "category-value", this.compact(c.count)),
         this.node(
           "span",
           "category-share",
@@ -1867,7 +1867,7 @@ const ZoTracerActivityLog = {
           this.node(
             key === "total" ? "strong" : "span",
             "",
-            this.number(day[key]),
+            this.compact(day[key]),
           ),
         );
         row.appendChild(td);
@@ -1958,7 +1958,7 @@ const ZoTracerActivityLog = {
           : group.path;
       heading.append(
         this.node("span", "collection-name", name),
-        this.node("strong", "", this.number(group.total)),
+        this.node("strong", "", this.compact(group.total)),
       );
       const track = this.node("span", "collection-bar-track"),
         bar = this.node("span", "collection-bar");
@@ -2280,7 +2280,7 @@ const ZoTracerActivityLog = {
         "span",
         "activity-action-badge",
         this.actionLabel({ activityType: type }) +
-          (count > 1 ? " ×" + this.number(count) : ""),
+          (count > 1 ? " ×" + this.compact(count) : ""),
       );
       badge.dataset.category = this.model.category({ activityType: type });
       actions.appendChild(badge);
@@ -2332,7 +2332,7 @@ const ZoTracerActivityLog = {
     const summary = this.node(
       "summary",
       "",
-      msg("activity-group-details", { count: this.number(group.rows.length) }),
+      msg("activity-group-details", { count: this.compact(group.rows.length) }),
     );
     const operations = this.node("div", "activity-group-operations");
     details.append(summary, operations);
@@ -2430,7 +2430,7 @@ const ZoTracerActivityLog = {
         ? msg("activity-group-page-range", {
             from: this.page * this.pageSize + 1,
             to: Math.min((this.page + 1) * this.pageSize, groups.length),
-            total: this.number(groups.length),
+            total: this.compact(groups.length),
           })
         : msg("activity-page-empty"),
     );
@@ -2514,7 +2514,7 @@ const ZoTracerActivityLog = {
             this.node(
               "strong",
               "ranking-dimension-value",
-              this.number(ranksByDimension[dimension].length),
+              this.compact(ranksByDimension[dimension].length),
             ),
           );
           countsEl.appendChild(pill);
@@ -2587,7 +2587,7 @@ const ZoTracerActivityLog = {
       identity.appendChild(wrapper);
       tr.append(number, identity);
       for (const key of ["articles", "count", "annotations", "notes"])
-        tr.appendChild(this.node("td", "", this.number(rank[key] || 0)));
+        tr.appendChild(this.node("td", "", this.compact(rank[key] || 0)));
       tr.appendChild(this.node("td", "last-seen", this.date(rank.lastSeen)));
       const share = this.node("td"),
         percent = rows.length ? (rank.count / rows.length) * 100 : 0;
@@ -2720,7 +2720,7 @@ const ZoTracerActivityLog = {
             "tier-count-label",
             msg("milestone-tier-" + item.name.toLowerCase()),
           ),
-          this.node("strong", "tier-count-value", this.number(item.count)),
+          this.node("strong", "tier-count-value", this.compact(item.count)),
         );
         tierSummary.append(pill);
       }
@@ -2761,8 +2761,8 @@ const ZoTracerActivityLog = {
           "p",
           "milestone-metric",
           m.unlocked
-            ? `${this.number(m.metric)} ${unitLabel}`
-            : `${this.number(m.metric)} / ${this.number(m.target)} ${unitLabel}`,
+            ? `${this.compact(m.metric)} ${unitLabel}`
+            : `${this.compact(m.metric)} / ${this.compact(m.target)} ${unitLabel}`,
         ),
       );
       parent.append(card);
@@ -2780,7 +2780,7 @@ const ZoTracerActivityLog = {
     const button = this.byId("syncToFlomo");
     button.disabled = true;
     this.notice(
-      msg("flomo-preparing", { count: this.number(selected.length) }),
+      msg("flomo-preparing", { count: this.compact(selected.length) }),
     );
     try {
       const rows = await this.fullRows(selected);
@@ -2801,7 +2801,7 @@ const ZoTracerActivityLog = {
       text += "#zotero #research";
       await Zotero.ZoTracer.HttpClient.sendToFlomo(text);
       this.notice(
-        msg("flomo-sent", { count: this.number(rows.length) }),
+        msg("flomo-sent", { count: this.compact(rows.length) }),
         "success",
       );
     } catch (error) {
@@ -2860,7 +2860,7 @@ const ZoTracerActivityLog = {
       if (path) {
         await Zotero.File.putContentsAsync(path, csv);
         this.notice(
-          msg("csv-exported", { count: this.number(rows.length) }),
+          msg("csv-exported", { count: this.compact(rows.length) }),
           "success",
         );
       }

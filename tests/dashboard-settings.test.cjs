@@ -167,6 +167,7 @@ function frontend(options = {}) {
       return element;
     },
     number: (value) => String(value),
+    compact: (value) => String(value),
     getTheme: () => theme,
     setTheme: (choice) => {
       theme = choice;

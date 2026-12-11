@@ -9,6 +9,8 @@ const views = ["rediscover", "insights", "wander"];
 const INSIGHT_LIMIT_PRESETS = [20, 50, 100];
 const INSIGHT_MAX_RECORDS = 100;
 function attach(ui, zotero, win, dependencies = {}) {
+  const compact = (value) =>
+    ui.compact ? ui.compact(value) : ui.number(value);
   const model = dependencies.model || discoveryModel;
   const insights = dependencies.insights || defaultInsights;
   const now = dependencies.now || (() => new Date());
@@ -339,7 +341,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         state.source === "subscriptions"
           ? "discovery-material-articles"
           : "discovery-material-fragments",
-        { count: state.loading ? "—" : ui.number(count) },
+        { count: state.loading ? "—" : compact(count) },
       ),
     );
     label.setAttribute("role", "status");
@@ -372,8 +374,8 @@ function attach(ui, zotero, win, dependencies = {}) {
           ? "discovery-rss-count-capped"
           : "discovery-data-capped",
         {
-          count: ui.number(count),
-          limit: ui.number(state.data.limit || 2000),
+          count: compact(count),
+          limit: compact(state.data.limit || 2000),
           source: sourceLabel(),
         },
       );
@@ -456,12 +458,12 @@ function attach(ui, zotero, win, dependencies = {}) {
       const key = model.reviewWhy?.(group.reason) || "";
       if (!key) return "";
       return tr(key, {
-        count: ui.number(
+        count: compact(
           group.reason.kind === "notes"
             ? group.reason.notes
             : group.reason.annotations,
         ),
-        days: ui.number(group.reason.days || 1),
+        days: compact(group.reason.days || 1),
       });
     };
     const card = (group, isFocused = false, lead = false) => {
@@ -497,7 +499,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       const explanation = why(group);
       const lastRead = group.reason?.lastDays
         ? tr("discovery-why-last-read", {
-            days: ui.number(group.reason.lastDays),
+            days: compact(group.reason.lastDays),
           })
         : "";
       const whyText = [explanation, lastRead].filter(Boolean).join(" · ");
@@ -562,7 +564,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       node(
         "span",
         "discovery-step",
-        tr("discovery-encounter", { count: ui.number(state.steps) }),
+        tr("discovery-encounter", { count: compact(state.steps) }),
       ),
     );
     card.append(head);
@@ -623,7 +625,7 @@ function attach(ui, zotero, win, dependencies = {}) {
           "h4",
           "",
           tr("discovery-wander-context-heading", {
-            count: ui.number(related.length),
+            count: compact(related.length),
           }),
         ),
         closeCtx,
@@ -668,7 +670,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     const contextBtn = button(
       related.length
         ? tr("discovery-wander-context-count", {
-            count: ui.number(related.length),
+            count: compact(related.length),
           })
         : tr("discovery-context"),
       () => {
@@ -1032,7 +1034,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         node(
           "span",
           "muted",
-          `${run.model} · ${tr("insights-records", { count: ui.number(run.recordCount) })}`,
+          `${run.model} · ${tr("insights-records", { count: compact(run.recordCount) })}`,
         ),
       );
       list.append(item);
@@ -1197,7 +1199,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         node(
           "p",
           "discovery-loading-subtitle",
-          tr("discovery-generating-detail", { count: ui.number(count) }),
+          tr("discovery-generating-detail", { count: compact(count) }),
         ),
         skeletons,
       );
@@ -1225,11 +1227,11 @@ function attach(ui, zotero, win, dependencies = {}) {
             "discovery-preview-title",
             preview.destination
               ? tr("discovery-send-summary", {
-                  count: ui.number(p.count),
+                  count: compact(p.count),
                   endpoint: preview.destination,
                 })
               : tr("discovery-preview-summary", {
-                  count: ui.number(p.count),
+                  count: compact(p.count),
                 }),
           ),
         );
@@ -1240,7 +1242,7 @@ function attach(ui, zotero, win, dependencies = {}) {
             tr("discovery-truncated-badge"),
           );
           badge.title = tr("discovery-payload-truncated", {
-            limit: ui.number(preview.effectiveLimit || config.maxRecords),
+            limit: compact(preview.effectiveLimit || config.maxRecords),
           });
           head.append(badge);
         }
@@ -1271,7 +1273,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         const active =
           state.customSelection === null && config.maxRecords === preset;
         const pick = button(
-          tr("insights-limit-option", { count: ui.number(preset) }),
+          tr("insights-limit-option", { count: compact(preset) }),
           () => {
             config.maxRecords = preset;
             resetSelection();
@@ -1299,15 +1301,15 @@ function attach(ui, zotero, win, dependencies = {}) {
           "span",
           "muted",
           tr("insights-selected-count", {
-            selected: ui.number(p ? p.count : 0),
-            total: ui.number(candidates.length),
+            selected: compact(p ? p.count : 0),
+            total: compact(candidates.length),
             kb: (bytes / 1024).toFixed(1),
           }),
         ),
       );
       const selectAllCount = Math.min(candidates.length, config.maxRecords);
       const selectAll = button(
-        tr("insights-select-all", { count: ui.number(selectAllCount) }),
+        tr("insights-select-all", { count: compact(selectAllCount) }),
         () => {
           state.customSelection = new Set(
             candidates.slice(0, selectAllCount).map((item) => item.id),
@@ -1373,7 +1375,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         check.setAttribute("data-preview-select", candidate.id);
         check.setAttribute(
           "aria-label",
-          tr("insights-item-select-aria", { index: ui.number(idx + 1) }),
+          tr("insights-item-select-aria", { index: compact(idx + 1) }),
         );
         check.addEventListener("change", () => {
           const next = new Set(
@@ -1440,7 +1442,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       if (candidates.length > visibleCount) {
         const more = button(
           tr("insights-show-more-candidates", {
-            remaining: ui.number(candidates.length - visibleCount),
+            remaining: compact(candidates.length - visibleCount),
           }),
           () => {
             state.previewVisible += 50;
@@ -1825,7 +1827,7 @@ function attach(ui, zotero, win, dependencies = {}) {
             node(
               "span",
               "insights-toolbar-summary muted",
-              tr("insights-history-count", { count: ui.number(total) }),
+              tr("insights-history-count", { count: compact(total) }),
             ),
           );
         }

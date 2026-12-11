@@ -873,7 +873,11 @@ function formatReportMarkdown(report, options = {}) {
   const tr = options.tr || ((id) => id);
   const includeExcerpts = options.includeExcerpts !== false;
   const includeZoteroLinks = options.includeZoteroLinks !== false;
-  const fmt = (n) => new Intl.NumberFormat(locale).format(n);
+  const fmt = (n) =>
+    new Intl.NumberFormat(locale, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(n);
 
   const titleKey = `report-md-title-${report.kind}`;
   const periodLabel =
@@ -1045,7 +1049,11 @@ function formatReportHTML(report, options = {}) {
   const includeExcerpts = options.includeExcerpts !== false;
   const includeZoteroLinks = options.includeZoteroLinks !== false;
   const theme = options.theme === "dark" ? "dark" : "light";
-  const fmt = (n) => new Intl.NumberFormat(locale).format(n);
+  const fmt = (n) =>
+    new Intl.NumberFormat(locale, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(n);
 
   const title = tr(`report-md-title-${report.kind}`);
   const periodLabel =

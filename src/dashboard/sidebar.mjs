@@ -44,6 +44,8 @@ async function getStarCount({ read, write, request, now = Date.now }) {
   }
 }
 function attach(ui, Zotero, win) {
+  const compact = (value) =>
+    ui.compact ? ui.compact(value) : ui.number(value);
   const app = ui.byId("dashboard-app");
   let disposed = false;
   let collapsed = false;
@@ -64,7 +66,7 @@ function attach(ui, Zotero, win) {
   function showStars(value) {
     const button = ui.byId("github-link"),
       count = value.count;
-    ui.text("github-stars", count === null ? "—" : ui.number(count));
+    ui.text("github-stars", count === null ? "—" : compact(count));
     const label =
       count === null
         ? tr("sidebar-github-unavailable")
@@ -72,7 +74,7 @@ function attach(ui, Zotero, win) {
             value.stale
               ? "sidebar-github-stars-cached"
               : "sidebar-github-stars",
-            { count: ui.number(count) },
+            { count: compact(count) },
           );
     button.setAttribute("aria-label", label);
     button.title = label;

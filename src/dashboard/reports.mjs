@@ -80,7 +80,7 @@ async function openReportHTML(report, html, zotero) {
 function formatDeltaBadge(deltaObj, ui) {
   if (!deltaObj) return { text: "—", cls: "neutral" };
   const sign = deltaObj.delta > 0 ? "+" : "";
-  const diff = `${sign}${ui.number(deltaObj.delta)}`;
+  const diff = `${sign}${ui.compact(deltaObj.delta)}`;
   const text =
     deltaObj.pct !== null ? `${diff} (${sign}${deltaObj.pct}%)` : diff;
   const cls =
@@ -358,7 +358,7 @@ function attach(ui, zotero, win) {
           seg.style.height = `${(b[cat] / b.total) * 100}%`;
           bar.append(seg);
         }
-        barTrack.title = `${b.date}: ${ui.number(b.total)}`;
+        barTrack.title = `${b.date}: ${ui.compact(b.total)}`;
       }
       barTrack.append(bar);
       let label;
@@ -401,7 +401,7 @@ function attach(ui, zotero, win) {
       item.append(
         el(doc, "span", "report-weekday-name", dayLabel),
         barBg,
-        el(doc, "span", "report-weekday-count", ui.number(bucket.total)),
+        el(doc, "span", "report-weekday-count", ui.compact(bucket.total)),
       );
       strip.append(item);
     }
@@ -436,7 +436,7 @@ function attach(ui, zotero, win) {
       box.style.gridColumnStart = String(cell.col + 1);
       box.style.gridRowStart = String(cell.row + 1);
       if (cell.inYear && !cell.future) {
-        box.title = `${cell.date}: ${ui.number(cell.count)}`;
+        box.title = `${cell.date}: ${ui.compact(cell.count)}`;
       }
       grid.append(box);
     }
@@ -461,7 +461,7 @@ function attach(ui, zotero, win) {
       meta.push(
         tr("report-peak-day", {
           date: d,
-          count: ui.number(report.rhythm.peakBucket.total),
+          count: ui.compact(report.rhythm.peakBucket.total),
         }),
       );
     } else if (report.kind === "month") {
@@ -469,7 +469,7 @@ function attach(ui, zotero, win) {
         meta.push(
           tr("report-peak-day", {
             date: report.rhythm.peakDay.date,
-            count: ui.number(report.rhythm.peakDay.total),
+            count: ui.compact(report.rhythm.peakDay.total),
           }),
         );
       }
@@ -492,14 +492,14 @@ function attach(ui, zotero, win) {
         meta.push(
           tr("report-peak-month", {
             month: m,
-            count: ui.number(report.rhythm.peakMonth.total),
+            count: ui.compact(report.rhythm.peakMonth.total),
           }),
         );
       }
       if (report.rhythm.longestWeekStreak > 0) {
         meta.push(
           tr("report-longest-streak", {
-            weeks: ui.number(report.rhythm.longestWeekStreak),
+            weeks: ui.compact(report.rhythm.longestWeekStreak),
           }),
         );
       }
@@ -535,7 +535,7 @@ function attach(ui, zotero, win) {
           "subtle",
           tr("report-most-revisited", {
             title: report.mostRevisitedArticle.title,
-            days: ui.number(report.mostRevisitedArticle.activeDays),
+            days: ui.compact(report.mostRevisitedArticle.activeDays),
           }),
         ),
       );
@@ -587,9 +587,9 @@ function attach(ui, zotero, win) {
       if (article.journal) subMeta.push(article.journal);
       subMeta.push(
         tr("report-article-meta", {
-          annotations: ui.number(article.annotations),
-          notes: ui.number(article.notes),
-          days: ui.number(article.activeDays),
+          annotations: ui.compact(article.annotations),
+          notes: ui.compact(article.notes),
+          days: ui.compact(article.activeDays),
         }),
       );
       row.append(
@@ -660,7 +660,7 @@ function attach(ui, zotero, win) {
         const li = el(doc, "li", "report-rank-row");
         const left = el(doc, "span", "report-rank-name", col.name);
         const right = el(doc, "span", "report-rank-stats");
-        right.append(el(doc, "strong", "", ui.number(col.total)));
+        right.append(el(doc, "strong", "", ui.compact(col.total)));
         if (col.delta !== 0) {
           const sign = col.delta > 0 ? "+" : "";
           right.append(
@@ -668,7 +668,7 @@ function attach(ui, zotero, win) {
               doc,
               "span",
               `report-delta-inline ${col.delta > 0 ? "up" : "down"}`,
-              `${sign}${ui.number(col.delta)}`,
+              `${sign}${ui.compact(col.delta)}`,
             ),
           );
         }
@@ -691,7 +691,7 @@ function attach(ui, zotero, win) {
             doc,
             "span",
             "report-tag-pill",
-            `#${t.name} · ${ui.number(t.count)}`,
+            `#${t.name} · ${ui.compact(t.count)}`,
           ),
         );
       }
@@ -714,7 +714,7 @@ function attach(ui, zotero, win) {
           const li = el(doc, "li", "report-rank-row");
           li.append(
             el(doc, "span", "report-rank-name", author.title),
-            el(doc, "strong", "", ui.number(author.count)),
+            el(doc, "strong", "", ui.compact(author.count)),
           );
           list.append(li);
         }
@@ -734,7 +734,7 @@ function attach(ui, zotero, win) {
           const li = el(doc, "li", "report-rank-row");
           li.append(
             el(doc, "span", "report-rank-name", journal.title),
-            el(doc, "strong", "", ui.number(journal.count)),
+            el(doc, "strong", "", ui.compact(journal.count)),
           );
           list.append(li);
         }
@@ -823,7 +823,7 @@ function attach(ui, zotero, win) {
           doc,
           "span",
           "report-archive-count",
-          tr("report-archive-count", { count: ui.number(periods.length) }),
+          tr("report-archive-count", { count: ui.compact(periods.length) }),
         ),
       );
     }
@@ -861,9 +861,9 @@ function attach(ui, zotero, win) {
           "span",
           "report-archive-summary",
           tr("report-archive-summary", {
-            count: ui.number(period.total),
-            days: ui.number(period.activeDays),
-            articles: ui.number(period.articles),
+            count: ui.compact(period.total),
+            days: ui.compact(period.activeDays),
+            articles: ui.compact(period.articles),
           }),
         ),
       );
@@ -977,7 +977,7 @@ function attach(ui, zotero, win) {
       const delta = formatDeltaBadge(deltaObj, ui);
       card.append(
         el(doc, "span", "report-kpi-label", tr(labelKey)),
-        el(doc, "strong", "report-kpi-value", ui.number(value)),
+        el(doc, "strong", "report-kpi-value", ui.compact(value)),
         el(
           doc,
           "span",
@@ -995,21 +995,21 @@ function attach(ui, zotero, win) {
         doc,
         "span",
         "report-meta-pill",
-        `${tr("report-kpi-added")}: ${ui.number(report.metrics.addedArticles)}`,
+        `${tr("report-kpi-added")}: ${ui.compact(report.metrics.addedArticles)}`,
       ),
       el(
         doc,
         "span",
         "report-meta-pill",
-        `${tr("report-kpi-revisited")}: ${ui.number(report.metrics.revisitedArticles)}`,
+        `${tr("report-kpi-revisited")}: ${ui.compact(report.metrics.revisitedArticles)}`,
       ),
       el(
         doc,
         "span",
         "report-meta-pill",
         tr("report-carryover-summary", {
-          continued: ui.number(report.carryover.continuedArticles),
-          added: ui.number(report.carryover.newArticles),
+          continued: ui.compact(report.carryover.continuedArticles),
+          added: ui.compact(report.carryover.newArticles),
         }),
       ),
     );
