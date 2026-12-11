@@ -947,3 +947,7 @@ discovery-saved-papers = 保存した文献
 discovery-review-empty = 過去3〜12か月のノートやハイライトはまだありません。
 discovery-why-last-read = 最後に読んだのは { $days } 日前
 settings-updates-rediscover-note = 毎週、古いハイライトかノートを1件。
+category-attachments = 添付ファイル
+filter-type-attachments = 添付ファイル
+action-add-attachment = 添付ファイルを追加しました
+action-modify-attachment = 添付ファイルを更新しました

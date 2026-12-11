@@ -346,7 +346,13 @@ function attach(ui, zotero, win) {
       const bar = el(doc, "div", "report-bar-stack");
       bar.style.height = `${heightPct}%`;
       if (b.total > 0) {
-        for (const cat of ["reading", "annotations", "notes", "library"]) {
+        for (const cat of [
+          "reading",
+          "annotations",
+          "notes",
+          "attachments",
+          "library",
+        ]) {
           if (!b[cat]) continue;
           const seg = el(doc, "span", `report-bar-seg cat-${cat}`);
           seg.style.height = `${(b[cat] / b.total) * 100}%`;

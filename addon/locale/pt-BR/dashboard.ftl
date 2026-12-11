@@ -947,3 +947,7 @@ discovery-saved-papers = Artigos salvos
 discovery-review-empty = Ainda não há notas ou destaques dos últimos 3–12 meses para revisar.
 discovery-why-last-read = última leitura há { $days } dias
 settings-updates-rediscover-note = Uma anotação ou nota antiga por semana.
+category-attachments = Anexos
+filter-type-attachments = Anexos
+action-add-attachment = Adicionou um anexo
+action-modify-attachment = Atualizou um anexo

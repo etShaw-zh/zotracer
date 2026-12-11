@@ -313,6 +313,7 @@ function buildRhythm(model, kind, currentRows, range, now) {
       reading: 0,
       annotations: 0,
       notes: 0,
+      attachments: 0,
       library: 0,
     }));
     for (const b of buckets) {
@@ -324,6 +325,7 @@ function buildRhythm(model, kind, currentRows, range, now) {
       target.reading += b.reading;
       target.annotations += b.annotations;
       target.notes += b.notes;
+      target.attachments += b.attachments || 0;
       target.library += b.library;
     }
     const peakDay =
@@ -452,6 +454,7 @@ function buildFocusedArticles(
         reading: 0,
         annotations: 0,
         notes: 0,
+        attachments: 0,
         days: new Set(),
         rows: [],
         lastSeen: row.timestamp,
@@ -463,6 +466,7 @@ function buildFocusedArticles(
     if (cat === "reading") group.reading++;
     if (cat === "annotations") group.annotations++;
     if (cat === "notes") group.notes++;
+    if (cat === "attachments") group.attachments++;
     const day = model.dayKey(row.timestamp);
     if (day) group.days.add(day);
     group.rows.push(row);
@@ -489,6 +493,7 @@ function buildFocusedArticles(
       reading: group.reading,
       annotations: group.annotations,
       notes: group.notes,
+      attachments: group.attachments,
       activeDays,
       score,
       lastSeen: group.lastSeen,
@@ -1158,7 +1163,7 @@ function formatReportHTML(report, options = {}) {
         b.total > 0 ? Math.max(6, (b.total / maxBucket) * 100) : 0;
       const segs =
         b.total > 0
-          ? ["reading", "annotations", "notes", "library"]
+          ? ["reading", "annotations", "notes", "attachments", "library"]
               .filter((cat) => b[cat] > 0)
               .map(
                 (cat) =>
@@ -1348,7 +1353,7 @@ function formatReportHTML(report, options = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(title)} — ${escapeHtml(periodLabel)}</title>
 <style>
-:root{--bg:#f6f8f6;--surface:#fff;--ink:#1d2321;--muted:#6d7671;--line:#e3e7e3;--soft:#f2f5f2;--green:#078866;--reading:#12b981;--annotations:#4385ee;--notes:#8874dc;--library:#d9a349}
+:root{--bg:#f6f8f6;--surface:#fff;--ink:#1d2321;--muted:#6d7671;--line:#e3e7e3;--soft:#f2f5f2;--green:#078866;--reading:#12b981;--annotations:#4385ee;--notes:#8874dc;--attachments:#4f9f95;--library:#d9a349}
 :root[data-theme="dark"]{--bg:#141c18;--surface:#1b2420;--ink:#e5eee8;--muted:#a5b5ab;--line:#35453b;--soft:#24342b;--green:#51c99b}
 *{box-sizing:border-box}
 body{margin:0;padding:32px 20px 48px;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -1382,7 +1387,7 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .bar-track{width:100%;flex:1 1 auto;display:flex;align-items:flex-end;justify-content:center}
 .bar-stack{width:min(100%,22px);border-radius:4px 4px 2px 2px;overflow:hidden;display:flex;flex-direction:column-reverse}
 .bar-seg{display:block;width:100%}
-.cat-reading{background:var(--reading)}.cat-annotations{background:var(--annotations)}.cat-notes{background:var(--notes)}.cat-library{background:var(--library)}
+.cat-reading{background:var(--reading)}.cat-annotations{background:var(--annotations)}.cat-notes{background:var(--notes)}.cat-attachments{background:var(--attachments)}.cat-library{background:var(--library)}
 .bar-label{font-size:11px;color:var(--muted);height:14px;line-height:14px}
 .weekday-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .weekday-cell{display:flex;flex-direction:column;gap:4px;font-size:12px}

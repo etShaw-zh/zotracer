@@ -9,11 +9,12 @@ const {
   rollupByRoot,
 } = loadTS("src/modules/activityDigest.ts");
 
-test("the four categories match the dashboard buckets", () => {
+test("the five categories match the dashboard buckets", () => {
   assert.equal(categoryOf({ subjectType: "annotation" }), "annotations");
   assert.equal(categoryOf({ subjectType: "note" }), "notes");
   assert.equal(categoryOf({ sourceType: "file" }), "reading");
   assert.equal(categoryOf({ sourceType: "tab" }), "reading");
+  assert.equal(categoryOf({ subjectType: "attachment" }), "attachments");
   assert.equal(categoryOf({ subjectType: "journalArticle" }), "library");
   assert.equal(categoryOf({}), "library");
 });

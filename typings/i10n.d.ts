@@ -3,6 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 export type FluentMessageId =
+  | 'action-add-attachment'
   | 'action-add-item'
   | 'action-add-note'
   | 'action-close-file'
@@ -16,6 +17,7 @@ export type FluentMessageId =
   | 'action-import-reading'
   | 'action-ink-annotation'
   | 'action-modify-annotation'
+  | 'action-modify-attachment'
   | 'action-modify-collections'
   | 'action-modify-item'
   | 'action-modify-note'
@@ -125,6 +127,7 @@ export type FluentMessageId =
   | 'breakdown-tabs-label'
   | 'breakdown-view-activity'
   | 'category-annotations'
+  | 'category-attachments'
   | 'category-card-aria'
   | 'category-library'
   | 'category-meter-aria'
@@ -305,6 +308,7 @@ export type FluentMessageId =
   | 'filter-tags-placeholder'
   | 'filter-type-all'
   | 'filter-type-annotations'
+  | 'filter-type-attachments'
   | 'filter-type-label'
   | 'filter-type-library'
   | 'filter-type-notes'

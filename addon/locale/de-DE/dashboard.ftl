@@ -947,3 +947,7 @@ discovery-saved-papers = Gespeicherte Artikel
 discovery-review-empty = Noch keine Notizen oder Markierungen aus den letzten 3–12 Monaten zum Wiederansehen.
 discovery-why-last-read = zuletzt gelesen vor { $days } Tagen
 settings-updates-rediscover-note = Jede Woche eine ältere Markierung oder Notiz.
+category-attachments = Anhänge
+filter-type-attachments = Anhänge
+action-add-attachment = Anhang hinzugefügt
+action-modify-attachment = Anhang aktualisiert

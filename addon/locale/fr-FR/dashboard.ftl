@@ -947,3 +947,7 @@ discovery-saved-papers = Articles enregistrés
 discovery-review-empty = Aucune note ou annotation des 3–12 derniers mois à relire pour le moment.
 discovery-why-last-read = dernière lecture il y a { $days } jours
 settings-updates-rediscover-note = Une ancienne annotation ou note chaque semaine.
+category-attachments = Pièces jointes
+filter-type-attachments = Pièces jointes
+action-add-attachment = A ajouté une pièce jointe
+action-modify-attachment = A mis à jour une pièce jointe

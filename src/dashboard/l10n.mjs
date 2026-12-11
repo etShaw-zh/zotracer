@@ -902,6 +902,10 @@ const FALLBACK = {
   "discovery-review-empty": "No notes or annotations from the last 3–12 months are ready to revisit yet.",
   "discovery-why-last-read": "last read { $days } days ago",
   "settings-updates-rediscover-note": "One older annotation or note each week.",
+  "category-attachments": "Attachments",
+  "filter-type-attachments": "Attachments",
+  "action-add-attachment": "Added an attachment",
+  "action-modify-attachment": "Updated an attachment",
 };
 const ZH = {
   "window-title": "ZoTracer · 研究面板",
@@ -1801,6 +1805,10 @@ const ZH = {
   "discovery-review-empty": "最近 3–12 个月内还没有可回顾的笔记或批注。",
   "discovery-why-last-read": "上次阅读 { $days } 天前",
   "settings-updates-rediscover-note": "每周从较旧的批注或笔记中选一篇。",
+  "category-attachments": "附件",
+  "filter-type-attachments": "附件",
+  "action-add-attachment": "添加了附件",
+  "action-modify-attachment": "更新了附件",
 };
 const DE = {
   "window-title": "ZoTracer · Forschungs-Dashboard",
@@ -2700,6 +2708,10 @@ const DE = {
   "discovery-review-empty": "Noch keine Notizen oder Markierungen aus den letzten 3–12 Monaten zum Wiederansehen.",
   "discovery-why-last-read": "zuletzt gelesen vor { $days } Tagen",
   "settings-updates-rediscover-note": "Jede Woche eine ältere Markierung oder Notiz.",
+  "category-attachments": "Anhänge",
+  "filter-type-attachments": "Anhänge",
+  "action-add-attachment": "Anhang hinzugefügt",
+  "action-modify-attachment": "Anhang aktualisiert",
 };
 const ES = {
   "window-title": "ZoTracer · Panel de investigación",
@@ -3599,6 +3611,10 @@ const ES = {
   "discovery-review-empty": "Aún no hay notas ni subrayados de los últimos 3–12 meses para revisar.",
   "discovery-why-last-read": "última lectura hace { $days } días",
   "settings-updates-rediscover-note": "Cada semana, una anotación o nota antigua.",
+  "category-attachments": "Archivos adjuntos",
+  "filter-type-attachments": "Archivos adjuntos",
+  "action-add-attachment": "Añadió un archivo adjunto",
+  "action-modify-attachment": "Actualizó un archivo adjunto",
 };
 const FR = {
   "window-title": "ZoTracer · Tableau de bord de recherche",
@@ -4498,6 +4514,10 @@ const FR = {
   "discovery-review-empty": "Aucune note ou annotation des 3–12 derniers mois à relire pour le moment.",
   "discovery-why-last-read": "dernière lecture il y a { $days } jours",
   "settings-updates-rediscover-note": "Une ancienne annotation ou note chaque semaine.",
+  "category-attachments": "Pièces jointes",
+  "filter-type-attachments": "Pièces jointes",
+  "action-add-attachment": "A ajouté une pièce jointe",
+  "action-modify-attachment": "A mis à jour une pièce jointe",
 };
 const JA = {
   "window-title": "ZoTracer · 研究ダッシュボード",
@@ -5397,6 +5417,10 @@ const JA = {
   "discovery-review-empty": "過去3〜12か月のノートやハイライトはまだありません。",
   "discovery-why-last-read": "最後に読んだのは { $days } 日前",
   "settings-updates-rediscover-note": "毎週、古いハイライトかノートを1件。",
+  "category-attachments": "添付ファイル",
+  "filter-type-attachments": "添付ファイル",
+  "action-add-attachment": "添付ファイルを追加しました",
+  "action-modify-attachment": "添付ファイルを更新しました",
 };
 const KO = {
   "window-title": "ZoTracer · 리서치 대시보드",
@@ -6296,6 +6320,10 @@ const KO = {
   "discovery-review-empty": "최근 3–12개월 동안 다시 볼 노트나 하이라이트가 아직 없습니다.",
   "discovery-why-last-read": "마지막으로 읽은 지 { $days }일 전",
   "settings-updates-rediscover-note": "매주 오래된 하이라이트나 노트 하나.",
+  "category-attachments": "첨부 파일",
+  "filter-type-attachments": "첨부 파일",
+  "action-add-attachment": "첨부 파일 추가",
+  "action-modify-attachment": "첨부 파일 수정",
 };
 const PT = {
   "window-title": "ZoTracer · Painel de pesquisa",
@@ -7195,6 +7223,10 @@ const PT = {
   "discovery-review-empty": "Ainda não há notas ou destaques dos últimos 3–12 meses para revisar.",
   "discovery-why-last-read": "última leitura há { $days } dias",
   "settings-updates-rediscover-note": "Uma anotação ou nota antiga por semana.",
+  "category-attachments": "Anexos",
+  "filter-type-attachments": "Anexos",
+  "action-add-attachment": "Adicionou um anexo",
+  "action-modify-attachment": "Atualizou um anexo",
 };
 const TABLES = { "en-US": FALLBACK, "zh-CN": ZH, "de-DE": DE, "es-ES": ES, "fr-FR": FR, "ja-JP": JA, "ko-KR": KO, "pt-BR": PT };
 const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");

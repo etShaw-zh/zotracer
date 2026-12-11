@@ -14,7 +14,12 @@ import {
   type ReadingSessionRow,
 } from "./readingSessions";
 
-export type ActivityCategory = "reading" | "annotations" | "notes" | "library";
+export type ActivityCategory =
+  | "reading"
+  | "annotations"
+  | "notes"
+  | "attachments"
+  | "library";
 
 export interface ArticleActivity {
   articleId: number;
@@ -65,6 +70,7 @@ export function categoryOf(row: {
   if (row.subjectType === "annotation") return "annotations";
   if (row.subjectType === "note") return "notes";
   if (row.sourceType === "file" || row.sourceType === "tab") return "reading";
+  if (row.subjectType === "attachment") return "attachments";
   return "library";
 }
 

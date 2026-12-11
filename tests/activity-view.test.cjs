@@ -892,7 +892,7 @@ test("overview category cards are static divs without filter click handlers", ()
 
   view.renderOverview();
   const cards = byId("category-cards").children;
-  assert.equal(cards.length, 4);
+  assert.equal(cards.length, 5);
   for (const card of cards) {
     assert.equal(card.tag, "div");
     assert.equal(card.listeners.click, undefined);

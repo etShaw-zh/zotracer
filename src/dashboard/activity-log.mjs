@@ -211,6 +211,18 @@ const ZoTracerActivityLog = {
     return `<span class="activity-action">${this.escape(this.actionLabel(activity))}</span><span>${this.escape(activity.annotationText || activity.annotationComment || String(activity.noteText || "").replace(/<[^>]*>/g, " "))}</span>`;
   },
   actionLabel(row) {
+    if (row.itemType === "attachment") {
+      if (
+        row.activityType === "add_item" ||
+        row.activityType === "attachment_created"
+      )
+        return msg("action-add-attachment");
+      if (
+        row.activityType === "modify_item" ||
+        row.activityType === "attachment_updated"
+      )
+        return msg("action-modify-attachment");
+    }
     const id = ACTION_IDS[row.activityType];
     return id ? msg(id) : msg("action-fallback");
   },

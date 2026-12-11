@@ -947,3 +947,7 @@ discovery-saved-papers = Saved papers
 discovery-review-empty = No notes or annotations from the last 3–12 months are ready to revisit yet.
 discovery-why-last-read = last read { $days } days ago
 settings-updates-rediscover-note = One older annotation or note each week.
+category-attachments = Attachments
+filter-type-attachments = Attachments
+action-add-attachment = Added an attachment
+action-modify-attachment = Updated an attachment

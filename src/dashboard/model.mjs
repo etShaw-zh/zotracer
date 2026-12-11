@@ -3,6 +3,7 @@ const categoryDefinitions = [
   { id: "reading", name: "Opening and paging", color: "#12b981" },
   { id: "annotations", name: "Annotations", color: "#4385ee" },
   { id: "notes", name: "Notes", color: "#8874dc" },
+  { id: "attachments", name: "Attachments", color: "#4f9f95" },
   { id: "library", name: "Library activity", color: "#d9a349" },
 ];
 function dateOf(value) {
@@ -95,6 +96,7 @@ function category(row) {
     )
   )
     return "reading";
+  if (row.itemType === "attachment") return "attachments";
   return "library";
 }
 function tagNames(row) {
@@ -264,11 +266,14 @@ function summarize(rows) {
     activeDays: days.size,
     annotations: counts.get("annotations"),
     notes: counts.get("notes"),
+    attachments: counts.get("attachments"),
     reading: counts.get("reading"),
     categories: categoryDefinitions.map((c) => ({
       ...c,
       count: counts.get(c.id),
-      percent: rows.length ? (counts.get(c.id) / rows.length) * 100 : 0,
+      percent: effective.length
+        ? (counts.get(c.id) / effective.length) * 100
+        : 0,
     })),
   };
 }
@@ -286,6 +291,7 @@ function daily(rows) {
         reading: 0,
         annotations: 0,
         notes: 0,
+        attachments: 0,
         library: 0,
       };
       groups.set(day, group);
@@ -540,6 +546,7 @@ function collectionBreakdown(rows, relations, collections, parent = null) {
         reading: 0,
         annotations: 0,
         notes: 0,
+        attachments: 0,
         library: 0,
         articleKeys: new Set(),
         activityIDs: [],
@@ -1122,6 +1129,7 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
       reading: 0,
       annotations: 0,
       notes: 0,
+      attachments: 0,
       library: 0,
     }));
     for (const row of rows) {
@@ -1171,12 +1179,20 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
       reading: 0,
       annotations: 0,
       notes: 0,
+      attachments: 0,
       library: 0,
     };
     group.end = dayStr;
     if (!isFuture) group.future = false;
     if (!isContext) group.context = false;
-    for (const field of ["total", "reading", "annotations", "notes", "library"])
+    for (const field of [
+      "total",
+      "reading",
+      "annotations",
+      "notes",
+      "attachments",
+      "library",
+    ])
       group[field] += source?.[field] || 0;
     groups.set(key, group);
   }

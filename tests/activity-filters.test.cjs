@@ -85,10 +85,10 @@ test("inline type chips show all categories and switch the selected type", () =>
     { activityType: "highlight_annotation" },
   ]);
   const chips = byId("activity-type-filters").children;
-  assert.equal(chips.length, 5);
+  assert.equal(chips.length, 6);
   assert.deepEqual(
     chips.map((c) => c.children.at(-1).textContent),
-    ["3", "1", "2", "0", "0"],
+    ["3", "1", "2", "0", "0", "0"],
   );
   assert.equal(chips[2].attributes["aria-pressed"], "true");
   chips[1].listeners.click();

@@ -947,3 +947,7 @@ discovery-saved-papers = 저장한 문헌
 discovery-review-empty = 최근 3–12개월 동안 다시 볼 노트나 하이라이트가 아직 없습니다.
 discovery-why-last-read = 마지막으로 읽은 지 { $days }일 전
 settings-updates-rediscover-note = 매주 오래된 하이라이트나 노트 하나.
+category-attachments = 첨부 파일
+filter-type-attachments = 첨부 파일
+action-add-attachment = 첨부 파일 추가
+action-modify-attachment = 첨부 파일 수정

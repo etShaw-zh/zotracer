@@ -947,3 +947,7 @@ discovery-saved-papers = 保存的文献
 discovery-review-empty = 最近 3–12 个月内还没有可回顾的笔记或批注。
 discovery-why-last-read = 上次阅读 { $days } 天前
 settings-updates-rediscover-note = 每周从较旧的批注或笔记中选一篇。
+category-attachments = 附件
+filter-type-attachments = 附件
+action-add-attachment = 添加了附件
+action-modify-attachment = 更新了附件
