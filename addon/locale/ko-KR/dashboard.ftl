@@ -907,7 +907,7 @@ onboarding-back = 이전
 onboarding-finish-note = 이 설정은 나중에 환경설정에서 변경할 수 있습니다.
 onboarding-error = 문제가 발생했습니다: { $error }
 
-settings-section-updates = 업데이트
+settings-section-updates = 연구 업데이트
 settings-updates-title = 연구 업데이트
 settings-updates-description = 제목 표시줄 업데이트에 표시할 항목을 선택하세요.
 settings-updates-badges = 배지 알림
@@ -946,3 +946,4 @@ discovery-chip-article = 저장한 문헌
 discovery-saved-papers = 저장한 문헌
 discovery-review-empty = 최근 3–12개월 동안 다시 볼 노트나 하이라이트가 아직 없습니다.
 discovery-why-last-read = 마지막으로 읽은 지 { $days }일 전
+settings-updates-rediscover-note = 매주 오래된 하이라이트나 노트 하나.

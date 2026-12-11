@@ -376,10 +376,6 @@ test("the updates section stores notification preferences", async () => {
     f.prefs.get("extensions.zotero.zotracer.updates.rediscover"),
     false,
   );
-
-  f.find("settings-updates-mark-all").listeners.click();
-  await flush();
-  assert.equal(f.ui.manager.markedAll, true);
 });
 
 test("the updates section honours stored notification preferences", async () => {
@@ -667,6 +663,44 @@ test("a requested settings tab opens directly", async () => {
   assert.equal(f.find("settings-panel-personal").hidden, true);
 });
 
+test("status settings use full-width rows with per-item help only", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const page = f.find("settings-panel-status");
+  const rows = page
+    .all()
+    .filter((node) => node.className === "settings-setting");
+  assert.equal(rows.length, 8, "three status rows and five update rows");
+  assert.ok(
+    rows.every((row) =>
+      row.children[0]?.children?.some((child) => child.tag === "h3"),
+    ),
+    "every row has the standard left-hand label",
+  );
+  assert.equal(
+    page.all().filter((node) => node.className === "settings-subhead").length,
+    0,
+    "message and notification categories are not used",
+  );
+  const notes = page
+    .all()
+    .filter((node) => node.className === "settings-setting-note");
+  assert.equal(
+    notes.length,
+    2,
+    "only the two settings that need help carry it",
+  );
+  assert.ok(
+    rows.some((row) =>
+      row.children[1]?.children?.some(
+        (child) => child.id === "settings-status-primary",
+      ),
+    ),
+    "the primary metric sits in a standard control column",
+  );
+});
+
 test("status bar and updates live in their own category, not General", async () => {
   const f = frontend();
   f.ui.renderSettings();
@@ -679,10 +713,13 @@ test("status bar and updates live in their own category, not General", async () 
   assert.ok(status.some((n) => n.id === "settings-updates-badges"));
   assert.ok(status.some((n) => n.id === "settings-updates-weekly"));
   assert.ok(
-    status.some(
-      (n) => n.className === "settings-switch settings-switch-labeled",
-    ),
-    "update switches expose their names",
+    status.some((n) => n.id === "settings-updates-weekly"),
+    "update switches expose their names through the row label",
+  );
+  assert.equal(
+    status.some((n) => n.id === "settings-updates-mark-all"),
+    false,
+    "the settings page does not duplicate the inbox mark-all action",
   );
 });
 

@@ -308,8 +308,10 @@
 }
 
 .feedback-dialog {
+  box-sizing: border-box;
   width: min(720px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 .feedback-field {
@@ -331,6 +333,7 @@
   font: inherit;
 }
 .feedback-dialog textarea {
+  max-width: 100%;
   min-height: 180px;
   resize: vertical;
   font-family: ui-monospace, monospace;
@@ -340,6 +343,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  min-width: 0;
   gap: 10px;
   margin-top: 16px;
 }

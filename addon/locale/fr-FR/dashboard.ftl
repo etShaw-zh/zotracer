@@ -907,7 +907,7 @@ onboarding-back = Précédent
 onboarding-finish-note = Vous pourrez modifier ces paramètres plus tard dans les Préférences.
 onboarding-error = Une erreur est survenue : { $error }
 
-settings-section-updates = Nouveautés
+settings-section-updates = Nouveautés de recherche
 settings-updates-title = Nouveautés de recherche
 settings-updates-description = Choisissez ce qui apparaît dans la boîte de nouveautés de la barre de titre.
 settings-updates-badges = Alertes de badges
@@ -946,3 +946,4 @@ discovery-chip-article = Article enregistré
 discovery-saved-papers = Articles enregistrés
 discovery-review-empty = Aucune note ou annotation des 3–12 derniers mois à relire pour le moment.
 discovery-why-last-read = dernière lecture il y a { $days } jours
+settings-updates-rediscover-note = Une ancienne annotation ou note chaque semaine.

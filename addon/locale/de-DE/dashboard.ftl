@@ -907,7 +907,7 @@ onboarding-back = Zurück
 onboarding-finish-note = Du kannst diese Einstellungen später unter Einstellungen ändern.
 onboarding-error = Etwas ist schiefgelaufen: { $error }
 
-settings-section-updates = Updates
+settings-section-updates = Forschungs-Updates
 settings-updates-title = Forschungs-Updates
 settings-updates-description = Lege fest, was im Updates-Posteingang der Titelleiste erscheint.
 settings-updates-badges = Abzeichen-Hinweise
@@ -946,3 +946,4 @@ discovery-chip-article = Gespeicherter Artikel
 discovery-saved-papers = Gespeicherte Artikel
 discovery-review-empty = Noch keine Notizen oder Markierungen aus den letzten 3–12 Monaten zum Wiederansehen.
 discovery-why-last-read = zuletzt gelesen vor { $days } Tagen
+settings-updates-rediscover-note = Jede Woche eine ältere Markierung oder Notiz.

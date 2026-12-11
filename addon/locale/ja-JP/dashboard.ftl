@@ -907,7 +907,7 @@ onboarding-back = 戻る
 onboarding-finish-note = これらの設定は後で「設定」から変更できます。
 onboarding-error = 問題が発生しました: { $error }
 
-settings-section-updates = 更新
+settings-section-updates = 研究の更新
 settings-updates-title = 研究の更新
 settings-updates-description = タイトルバーの更新に表示する内容を選択します。
 settings-updates-badges = バッジ通知
@@ -946,3 +946,4 @@ discovery-chip-article = 保存した文献
 discovery-saved-papers = 保存した文献
 discovery-review-empty = 過去3〜12か月のノートやハイライトはまだありません。
 discovery-why-last-read = 最後に読んだのは { $days } 日前
+settings-updates-rediscover-note = 毎週、古いハイライトかノートを1件。

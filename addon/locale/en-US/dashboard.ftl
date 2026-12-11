@@ -907,7 +907,7 @@ onboarding-back = Back
 onboarding-finish-note = You can change these settings later under Settings.
 onboarding-error = Something went wrong: { $error }
 
-settings-section-updates = Updates
+settings-section-updates = Research updates
 settings-updates-title = Research updates
 settings-updates-description = Choose what appears in the title-bar updates inbox.
 settings-updates-badges = Badge alerts
@@ -946,3 +946,4 @@ discovery-chip-article = Saved paper
 discovery-saved-papers = Saved papers
 discovery-review-empty = No notes or annotations from the last 3–12 months are ready to revisit yet.
 discovery-why-last-read = last read { $days } days ago
+settings-updates-rediscover-note = One older annotation or note each week.

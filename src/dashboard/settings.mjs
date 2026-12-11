@@ -286,7 +286,14 @@ function attach(ui, zotero, win) {
   function sectionHeading(panel, id) {
     panel.append(node("h3", "settings-section-heading", tr(id)));
   }
-  function switchRow(parent, labelId, checked, onChange, id) {
+  function switchRow(
+    parent,
+    labelId,
+    checked,
+    onChange,
+    id,
+    visibleLabel = true,
+  ) {
     const label = node("label", "settings-switch");
     const input = node("input", "");
     input.type = "checkbox";
@@ -295,7 +302,7 @@ function attach(ui, zotero, win) {
     input.id = id;
     input.addEventListener("change", () => onChange(input.checked));
     label.append(node("span", "", tr(labelId)), input);
-    if (id.startsWith("settings-updates-"))
+    if (id.startsWith("settings-updates-") || id === "settings-status-enabled")
       label.className += " settings-switch-labeled";
     parent.append(label);
     return input;
@@ -382,53 +389,73 @@ function attach(ui, zotero, win) {
     buildUpdates(panel);
   }
 
+  function settingRow(parent, labelId, noteId = "") {
+    const row = node("section", "settings-setting");
+    const label = node("div", "settings-setting-label");
+    label.append(node("h3", "", tr(labelId)));
+    if (noteId) label.append(node("span", "settings-setting-note", tr(noteId)));
+    const controls = node("div", "settings-setting-controls");
+    row.append(label, controls);
+    parent.append(row);
+    return controls;
+  }
+
+  function settingSwitch(parent, labelId, checked, onChange, id, noteId = "") {
+    const controls = settingRow(parent, labelId, noteId);
+    switchRow(controls, labelId, checked, onChange, id, false);
+  }
+
+  function settingSelect(parent, labelId, values, fallback, key) {
+    const controls = settingRow(parent, labelId);
+    const select = node("select", "settings-select");
+    select.id = "settings-status-" + key;
+    select.setAttribute("aria-label", tr(labelId));
+    for (const [value, optionId] of values) {
+      const option = node("option", "", tr(optionId));
+      option.value = value;
+      select.append(option);
+    }
+    select.value = readStatusPref(zotero, key, fallback);
+    select.addEventListener("change", () => {
+      writeStatusPref(zotero, key, select.value);
+      ui.debug?.("status bar " + key, select.value);
+    });
+    controls.append(select);
+  }
+
   function buildStatusBar(panel) {
     sectionHeading(panel, "settings-section-status");
-    panel.append(node("p", "settings-note", tr("settings-status-description")));
-    const enabled = card(panel, "settings-status-title", null);
-    switchRow(
-      enabled,
-      "settings-status-enabled",
+    settingSwitch(
+      panel,
+      "settings-status-title",
       readStatusPref(zotero, "enabled", true) !== false,
       (checked) => {
         writeStatusPref(zotero, "enabled", checked);
         ui.debug?.("status bar visible", checked);
       },
       "settings-status-enabled",
+      "settings-status-description",
     );
-    const slot = (key, titleId, values, fallback) => {
-      const body = card(panel, titleId, null);
-      const select = node("select", "settings-select");
-      select.id = "settings-status-" + key;
-      select.setAttribute("aria-label", tr(titleId));
-      for (const [value, optionId] of values) {
-        const option = node("option", "", tr(optionId));
-        option.value = value;
-        select.append(option);
-      }
-      select.value = readStatusPref(zotero, key, fallback);
-      select.addEventListener("change", () => {
-        writeStatusPref(zotero, key, select.value);
-        ui.debug?.("status bar " + key, select.value);
-      });
-      body.append(select);
-    };
-    slot("primary", "settings-status-primary", STATUS_METRICS, "today");
-    slot(
-      "secondary",
+    settingSelect(
+      panel,
+      "settings-status-primary",
+      STATUS_METRICS,
+      "today",
+      "primary",
+    );
+    settingSelect(
+      panel,
       "settings-status-secondary",
       [...STATUS_METRICS, ["none", "settings-status-metric-none"]],
       "total",
+      "secondary",
     );
   }
 
   function buildUpdates(panel) {
     sectionHeading(panel, "settings-section-updates");
-    const body = card(panel, "settings-updates-title", null);
-    body.append(node("p", "settings-note", tr("settings-updates-description")));
-    body.append(node("div", "settings-subhead", tr("settings-updates-alerts")));
-    switchRow(
-      body,
+    settingSwitch(
+      panel,
       "settings-updates-badges",
       readUpdatesPref(zotero, "badges", true) !== false,
       (checked) => {
@@ -437,8 +464,8 @@ function attach(ui, zotero, win) {
       },
       "settings-updates-badges",
     );
-    switchRow(
-      body,
+    settingSwitch(
+      panel,
       "settings-updates-rediscover",
       readUpdatesPref(zotero, "rediscover", true) !== false,
       async (checked) => {
@@ -454,13 +481,12 @@ function attach(ui, zotero, win) {
         }
       },
       "settings-updates-rediscover",
+      "settings-updates-rediscover-note",
     );
-    const status = statusLine(body);
-    body.append(
-      node("div", "settings-subhead", tr("settings-updates-notifications")),
-    );
-    switchRow(
-      body,
+    const status = node("p", "settings-status");
+    status.setAttribute("role", "status");
+    settingSwitch(
+      panel,
       "settings-updates-weekly",
       readUpdatesPref(zotero, "weeklyReview", false) === true,
       async (checked) => {
@@ -479,8 +505,8 @@ function attach(ui, zotero, win) {
       "settings-updates-weekly",
     );
     const reportToggle = (kind, labelId, key, fallback) => {
-      switchRow(
-        body,
+      settingSwitch(
+        panel,
         labelId,
         readUpdatesPref(zotero, key, fallback) === true,
         async (checked) => {
@@ -501,27 +527,7 @@ function attach(ui, zotero, win) {
     reportToggle("month", "settings-updates-monthly", "monthlyReview", false);
     reportToggle("year", "settings-updates-annual", "annualReview", true);
 
-    const actions = node("div", "settings-row");
-    const mark = button(
-      tr("settings-updates-mark-all"),
-      async () => {
-        mark.disabled = true;
-        status.textContent = tr("settings-updates-saving");
-        try {
-          const manager = await getManager();
-          await manager.markAllNotificationsRead?.();
-          status.textContent = tr("settings-updates-saved");
-        } catch {
-          status.textContent = tr("settings-updates-failed");
-        } finally {
-          mark.disabled = false;
-        }
-      },
-      "settings-button",
-    );
-    mark.id = "settings-updates-mark-all";
-    actions.append(mark);
-    body.append(actions);
+    panel.append(status);
   }
 
   function buildUpdate(panel) {

@@ -862,7 +862,7 @@ const FALLBACK = {
   "onboarding-back": "Back",
   "onboarding-finish-note": "You can change these settings later under Settings.",
   "onboarding-error": "Something went wrong: { $error }",
-  "settings-section-updates": "Updates",
+  "settings-section-updates": "Research updates",
   "settings-updates-title": "Research updates",
   "settings-updates-description": "Choose what appears in the title-bar updates inbox.",
   "settings-updates-badges": "Badge alerts",
@@ -901,6 +901,7 @@ const FALLBACK = {
   "discovery-saved-papers": "Saved papers",
   "discovery-review-empty": "No notes or annotations from the last 3–12 months are ready to revisit yet.",
   "discovery-why-last-read": "last read { $days } days ago",
+  "settings-updates-rediscover-note": "One older annotation or note each week.",
 };
 const ZH = {
   "window-title": "ZoTracer · 研究面板",
@@ -1760,7 +1761,7 @@ const ZH = {
   "onboarding-back": "上一步",
   "onboarding-finish-note": "这些设置随时可以在「偏好设置」里更改。",
   "onboarding-error": "出现问题：{ $error }",
-  "settings-section-updates": "动态",
+  "settings-section-updates": "研究动态",
   "settings-updates-title": "研究动态",
   "settings-updates-description": "选择标题栏动态中显示的内容。",
   "settings-updates-badges": "徽章提醒",
@@ -1799,6 +1800,7 @@ const ZH = {
   "discovery-saved-papers": "保存的文献",
   "discovery-review-empty": "最近 3–12 个月内还没有可回顾的笔记或批注。",
   "discovery-why-last-read": "上次阅读 { $days } 天前",
+  "settings-updates-rediscover-note": "每周从较旧的批注或笔记中选一篇。",
 };
 const DE = {
   "window-title": "ZoTracer · Forschungs-Dashboard",
@@ -2658,7 +2660,7 @@ const DE = {
   "onboarding-back": "Zurück",
   "onboarding-finish-note": "Du kannst diese Einstellungen später unter Einstellungen ändern.",
   "onboarding-error": "Etwas ist schiefgelaufen: { $error }",
-  "settings-section-updates": "Updates",
+  "settings-section-updates": "Forschungs-Updates",
   "settings-updates-title": "Forschungs-Updates",
   "settings-updates-description": "Lege fest, was im Updates-Posteingang der Titelleiste erscheint.",
   "settings-updates-badges": "Abzeichen-Hinweise",
@@ -2697,6 +2699,7 @@ const DE = {
   "discovery-saved-papers": "Gespeicherte Artikel",
   "discovery-review-empty": "Noch keine Notizen oder Markierungen aus den letzten 3–12 Monaten zum Wiederansehen.",
   "discovery-why-last-read": "zuletzt gelesen vor { $days } Tagen",
+  "settings-updates-rediscover-note": "Jede Woche eine ältere Markierung oder Notiz.",
 };
 const ES = {
   "window-title": "ZoTracer · Panel de investigación",
@@ -3556,7 +3559,7 @@ const ES = {
   "onboarding-back": "Atrás",
   "onboarding-finish-note": "Puedes cambiar estos ajustes más tarde en Configuración.",
   "onboarding-error": "Algo salió mal: { $error }",
-  "settings-section-updates": "Novedades",
+  "settings-section-updates": "Novedades de investigación",
   "settings-updates-title": "Novedades de investigación",
   "settings-updates-description": "Elige qué aparece en el buzón de novedades de la barra de título.",
   "settings-updates-badges": "Avisos de insignias",
@@ -3595,6 +3598,7 @@ const ES = {
   "discovery-saved-papers": "Artículos guardados",
   "discovery-review-empty": "Aún no hay notas ni subrayados de los últimos 3–12 meses para revisar.",
   "discovery-why-last-read": "última lectura hace { $days } días",
+  "settings-updates-rediscover-note": "Cada semana, una anotación o nota antigua.",
 };
 const FR = {
   "window-title": "ZoTracer · Tableau de bord de recherche",
@@ -4454,7 +4458,7 @@ const FR = {
   "onboarding-back": "Précédent",
   "onboarding-finish-note": "Vous pourrez modifier ces paramètres plus tard dans les Préférences.",
   "onboarding-error": "Une erreur est survenue : { $error }",
-  "settings-section-updates": "Nouveautés",
+  "settings-section-updates": "Nouveautés de recherche",
   "settings-updates-title": "Nouveautés de recherche",
   "settings-updates-description": "Choisissez ce qui apparaît dans la boîte de nouveautés de la barre de titre.",
   "settings-updates-badges": "Alertes de badges",
@@ -4493,6 +4497,7 @@ const FR = {
   "discovery-saved-papers": "Articles enregistrés",
   "discovery-review-empty": "Aucune note ou annotation des 3–12 derniers mois à relire pour le moment.",
   "discovery-why-last-read": "dernière lecture il y a { $days } jours",
+  "settings-updates-rediscover-note": "Une ancienne annotation ou note chaque semaine.",
 };
 const JA = {
   "window-title": "ZoTracer · 研究ダッシュボード",
@@ -5352,7 +5357,7 @@ const JA = {
   "onboarding-back": "戻る",
   "onboarding-finish-note": "これらの設定は後で「設定」から変更できます。",
   "onboarding-error": "問題が発生しました: { $error }",
-  "settings-section-updates": "更新",
+  "settings-section-updates": "研究の更新",
   "settings-updates-title": "研究の更新",
   "settings-updates-description": "タイトルバーの更新に表示する内容を選択します。",
   "settings-updates-badges": "バッジ通知",
@@ -5391,6 +5396,7 @@ const JA = {
   "discovery-saved-papers": "保存した文献",
   "discovery-review-empty": "過去3〜12か月のノートやハイライトはまだありません。",
   "discovery-why-last-read": "最後に読んだのは { $days } 日前",
+  "settings-updates-rediscover-note": "毎週、古いハイライトかノートを1件。",
 };
 const KO = {
   "window-title": "ZoTracer · 리서치 대시보드",
@@ -6250,7 +6256,7 @@ const KO = {
   "onboarding-back": "이전",
   "onboarding-finish-note": "이 설정은 나중에 환경설정에서 변경할 수 있습니다.",
   "onboarding-error": "문제가 발생했습니다: { $error }",
-  "settings-section-updates": "업데이트",
+  "settings-section-updates": "연구 업데이트",
   "settings-updates-title": "연구 업데이트",
   "settings-updates-description": "제목 표시줄 업데이트에 표시할 항목을 선택하세요.",
   "settings-updates-badges": "배지 알림",
@@ -6289,6 +6295,7 @@ const KO = {
   "discovery-saved-papers": "저장한 문헌",
   "discovery-review-empty": "최근 3–12개월 동안 다시 볼 노트나 하이라이트가 아직 없습니다.",
   "discovery-why-last-read": "마지막으로 읽은 지 { $days }일 전",
+  "settings-updates-rediscover-note": "매주 오래된 하이라이트나 노트 하나.",
 };
 const PT = {
   "window-title": "ZoTracer · Painel de pesquisa",
@@ -7148,7 +7155,7 @@ const PT = {
   "onboarding-back": "Voltar",
   "onboarding-finish-note": "Você pode alterar essas configurações depois em Configurações.",
   "onboarding-error": "Algo deu errado: { $error }",
-  "settings-section-updates": "Novidades",
+  "settings-section-updates": "Novidades de pesquisa",
   "settings-updates-title": "Novidades de pesquisa",
   "settings-updates-description": "Escolha o que aparece na caixa de novidades da barra de título.",
   "settings-updates-badges": "Alertas de selos",
@@ -7187,6 +7194,7 @@ const PT = {
   "discovery-saved-papers": "Artigos salvos",
   "discovery-review-empty": "Ainda não há notas ou destaques dos últimos 3–12 meses para revisar.",
   "discovery-why-last-read": "última leitura há { $days } dias",
+  "settings-updates-rediscover-note": "Uma anotação ou nota antiga por semana.",
 };
 const TABLES = { "en-US": FALLBACK, "zh-CN": ZH, "de-DE": DE, "es-ES": ES, "fr-FR": FR, "ja-JP": JA, "ko-KR": KO, "pt-BR": PT };
 const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");

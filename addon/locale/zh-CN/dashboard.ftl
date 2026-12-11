@@ -907,7 +907,7 @@ onboarding-back = 上一步
 onboarding-finish-note = 这些设置随时可以在「偏好设置」里更改。
 onboarding-error = 出现问题：{ $error }
 
-settings-section-updates = 动态
+settings-section-updates = 研究动态
 settings-updates-title = 研究动态
 settings-updates-description = 选择标题栏动态中显示的内容。
 settings-updates-badges = 徽章提醒
@@ -946,3 +946,4 @@ discovery-chip-article = 保存的文献
 discovery-saved-papers = 保存的文献
 discovery-review-empty = 最近 3–12 个月内还没有可回顾的笔记或批注。
 discovery-why-last-read = 上次阅读 { $days } 天前
+settings-updates-rediscover-note = 每周从较旧的批注或笔记中选一篇。

@@ -667,3 +667,12 @@
   clip-path: none;
   white-space: normal;
 }
+
+/* Status settings use the same full-width label/control rows as the other
+   settings categories; only switch/action alignment is specific to them. */
+.settings-setting-controls .settings-switch {
+  justify-content: flex-end;
+}
+.settings-status:empty {
+  display: none;
+}

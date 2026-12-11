@@ -778,6 +778,7 @@ export type FluentMessageId =
   | 'settings-updates-monthly'
   | 'settings-updates-notifications'
   | 'settings-updates-rediscover'
+  | 'settings-updates-rediscover-note'
   | 'settings-updates-saved'
   | 'settings-updates-saving'
   | 'settings-updates-title'

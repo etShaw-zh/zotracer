@@ -143,7 +143,7 @@ Preferences live in the dashboard's **Settings → Status bar** category, separa
 - Monthly review: off by default;
 - Annual review: on by default.
 
-Each switch has a visible label; the group headings and labels are translated into all eight dashboard locales. **Mark all read** is available in the same card. Changes apply immediately to open windows.
+Each switch uses the standard settings row with a visible label; labels are translated into all eight dashboard locales. **Mark all read** stays in the title-bar inbox, not in Settings. Changes apply immediately to open windows.
 
 ## Privacy
 
