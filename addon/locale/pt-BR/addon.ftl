@@ -34,7 +34,7 @@ status-widget-metric-today = Hoje
 status-widget-metric-week = 7 dias
 status-widget-metric-streak = Sequência
 status-widget-metric-total = Total
-status-widget-metric-days = Dias ativos
+status-widget-metric-days = Dias com registros
 status-widget-menu-primary = Métrica principal
 status-widget-menu-secondary = Métrica secundária
 status-widget-menu-none = Nenhuma
@@ -52,7 +52,7 @@ status-widget-panel-untitled = Sem título
 status-widget-category-reading = Leitura
 status-widget-category-annotations = Anotações
 status-widget-category-notes = Notas
-status-widget-category-library = Biblioteca
+status-widget-category-library = Organização da biblioteca
 
 # Install/update entry guidance
 reading-history-hint-title = Seu painel de pesquisa começa aqui
@@ -105,3 +105,4 @@ status-widget-hint-description = Clique no ícone para ver a atividade de hoje e
 status-widget-hint-open = Abrir painel
 status-widget-hint-dismiss = Entendi
 status-widget-hint-never = Não mostrar novamente
+status-widget-category-attachments = Anexos

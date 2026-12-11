@@ -149,7 +149,7 @@ const STRINGS = {
     week: "7 days",
     streak: "Streak",
     total: "Total",
-    days: "Active days",
+    days: "Days recorded",
   },
   menuPrimary: "Primary metric",
   menuSecondary: "Secondary metric",

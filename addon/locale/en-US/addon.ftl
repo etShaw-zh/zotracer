@@ -28,31 +28,31 @@ reading-history-label = Reading History
 reading-history-tooltip = Open ZoTracer reading history
 
 # Title-bar activity widget
-status-widget-label = ZoTracer research activity
-status-widget-preparing = Preparing your library history…
+status-widget-label = ZoTracer records summary
+status-widget-preparing = Preparing your records…
 status-widget-metric-today = Today
 status-widget-metric-week = 7 days
 status-widget-metric-streak = Streak
 status-widget-metric-total = Total
-status-widget-metric-days = Active days
+status-widget-metric-days = Days recorded
 status-widget-menu-primary = Primary metric
 status-widget-menu-secondary = Secondary metric
 status-widget-menu-none = None
 status-widget-menu-open = Open dashboard
 status-widget-panel-month = 30 days
-status-widget-panel-recent = Recent reading
+status-widget-panel-recent = Recent records
 status-widget-panel-empty = No activity recorded yet
 status-widget-panel-open = Open dashboard
-status-widget-panel-heat = Activity
+status-widget-panel-heat = Record heat
 status-widget-panel-trend = Trend
 status-widget-panel-less = Less
 status-widget-panel-more = More
-status-widget-panel-collections = Collections
+status-widget-panel-collections = Frequent collections
 status-widget-panel-untitled = Untitled
 status-widget-category-reading = Reading
 status-widget-category-annotations = Annotations
 status-widget-category-notes = Notes
-status-widget-category-library = Library
+status-widget-category-library = Library changes
 
 # Install/update entry guidance
 reading-history-hint-title = Your research dashboard starts here
@@ -105,3 +105,4 @@ status-widget-hint-description = Click the mark to see today's activity and rese
 status-widget-hint-open = Open dashboard
 status-widget-hint-dismiss = Got it
 status-widget-hint-never = Don't show again
+status-widget-category-attachments = Attachments

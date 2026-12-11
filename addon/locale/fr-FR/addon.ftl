@@ -34,7 +34,7 @@ status-widget-metric-today = Aujourd’hui
 status-widget-metric-week = 7 jours
 status-widget-metric-streak = Série
 status-widget-metric-total = Total
-status-widget-metric-days = Jours actifs
+status-widget-metric-days = Jours avec des entrées
 status-widget-menu-primary = Indicateur principal
 status-widget-menu-secondary = Indicateur secondaire
 status-widget-menu-none = Aucun
@@ -52,7 +52,7 @@ status-widget-panel-untitled = Sans titre
 status-widget-category-reading = Lecture
 status-widget-category-annotations = Annotations
 status-widget-category-notes = Notes
-status-widget-category-library = Bibliothèque
+status-widget-category-library = Gestion de la bibliothèque
 
 # Install/update entry guidance
 reading-history-hint-title = Votre tableau de bord de recherche commence ici
@@ -105,3 +105,4 @@ status-widget-hint-description = Cliquez sur l'icône pour voir l'activité du j
 status-widget-hint-open = Ouvrir le tableau de bord
 status-widget-hint-dismiss = Compris
 status-widget-hint-never = Ne plus afficher
+status-widget-category-attachments = Pièces jointes

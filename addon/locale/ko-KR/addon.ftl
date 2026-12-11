@@ -34,7 +34,7 @@ status-widget-metric-today = 오늘
 status-widget-metric-week = 7일
 status-widget-metric-streak = 연속
 status-widget-metric-total = 누적
-status-widget-metric-days = 활동 일수
+status-widget-metric-days = 기록한 날
 status-widget-menu-primary = 기본 지표
 status-widget-menu-secondary = 보조 지표
 status-widget-menu-none = 표시 안 함
@@ -52,7 +52,7 @@ status-widget-panel-untitled = 제목 없음
 status-widget-category-reading = 읽기
 status-widget-category-annotations = 주석
 status-widget-category-notes = 노트
-status-widget-category-library = 서재
+status-widget-category-library = 라이브러리 정리
 
 # Install/update entry guidance
 reading-history-hint-title = 여기서부터 연구 대시보드가 시작됩니다
@@ -105,3 +105,4 @@ status-widget-hint-description = 아이콘을 클릭하면 오늘의 활동과 �
 status-widget-hint-open = 대시보드 열기
 status-widget-hint-dismiss = 확인
 status-widget-hint-never = 다시 표시하지 않음
+status-widget-category-attachments = 첨부 파일

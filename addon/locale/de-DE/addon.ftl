@@ -34,7 +34,7 @@ status-widget-metric-today = Heute
 status-widget-metric-week = 7 Tage
 status-widget-metric-streak = Serie
 status-widget-metric-total = Gesamt
-status-widget-metric-days = Aktive Tage
+status-widget-metric-days = Tage mit Einträgen
 status-widget-menu-primary = Hauptkennzahl
 status-widget-menu-secondary = Nebenkennzahl
 status-widget-menu-none = Keine
@@ -52,7 +52,7 @@ status-widget-panel-untitled = Ohne Titel
 status-widget-category-reading = Lesen
 status-widget-category-annotations = Anmerkungen
 status-widget-category-notes = Notizen
-status-widget-category-library = Bibliothek
+status-widget-category-library = Bibliothekspflege
 
 # Install/update entry guidance
 reading-history-hint-title = Ihr Forschungs-Dashboard beginnt hier
@@ -105,3 +105,4 @@ status-widget-hint-description = Klicke auf das Symbol, um die heutige Aktivitä
 status-widget-hint-open = Dashboard öffnen
 status-widget-hint-dismiss = Verstanden
 status-widget-hint-never = Nicht mehr anzeigen
+status-widget-category-attachments = Anhänge

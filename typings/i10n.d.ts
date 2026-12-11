@@ -873,6 +873,7 @@ export type FluentMessageId =
   | 'status-refresh-failed'
   | 'status-updated'
   | 'status-widget-category-annotations'
+  | 'status-widget-category-attachments'
   | 'status-widget-category-library'
   | 'status-widget-category-notes'
   | 'status-widget-category-reading'

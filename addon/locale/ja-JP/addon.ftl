@@ -34,7 +34,7 @@ status-widget-metric-today = 今日
 status-widget-metric-week = 7日間
 status-widget-metric-streak = 連続
 status-widget-metric-total = 累計
-status-widget-metric-days = 活動日数
+status-widget-metric-days = 記録した日
 status-widget-menu-primary = メイン指標
 status-widget-menu-secondary = サブ指標
 status-widget-menu-none = 表示しない
@@ -52,7 +52,7 @@ status-widget-panel-untitled = 無題
 status-widget-category-reading = 読書
 status-widget-category-annotations = 注釈
 status-widget-category-notes = ノート
-status-widget-category-library = ライブラリ
+status-widget-category-library = ライブラリ整理
 
 # Install/update entry guidance
 reading-history-hint-title = 研究ダッシュボードはここから
@@ -105,3 +105,4 @@ status-widget-hint-description = アイコンをクリックすると今日の�
 status-widget-hint-open = ダッシュボードを開く
 status-widget-hint-dismiss = わかりました
 status-widget-hint-never = 今後表示しない
+status-widget-category-attachments = 添付ファイル

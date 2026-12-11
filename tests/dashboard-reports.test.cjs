@@ -404,9 +404,7 @@ test("formatReportMarkdown renders structured report and respects excerpt/link t
     includeZoteroLinks: true,
   });
   assert.ok(
-    mdFull.includes(
-      "# Weekly Research Report — Dec 7 – Dec 13, 2026 · to date",
-    ),
+    mdFull.includes("# Weekly report — Dec 7 – Dec 13, 2026 · to date"),
   );
   assert.ok(
     mdFull.includes("[Paper \\[One\\]](zotero://select/library/items/ART1)"),
