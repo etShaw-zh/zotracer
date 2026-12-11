@@ -3,20 +3,28 @@ import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
 import { installReadingHistoryHint } from "./readingHistoryHint";
 import {
+  installStatusWidgetHint,
+  statusWidgetHintEligible,
+} from "./statusWidgetHint";
+import {
   installStatusWidget,
+  type StatusUpdate,
   STATUS_WIDGET_ENABLED_PREF,
   STATUS_WIDGET_PRIMARY_PREF,
   STATUS_WIDGET_SECONDARY_PREF,
   type StatusWidgetHandle,
 } from "./statusWidget";
 import {
+  compactNumber,
   isMetric,
   type ActivitySummary,
   type MetricId,
 } from "./activitySummary";
 import type { ActivityDigest } from "./activityDigest";
 import { ActivityLog } from "./activitiesLog";
-import { rollupByRoot } from "./activityDigest";
+import type { NotificationRecord } from "./db/notifications";
+import { WEEKLY_REVIEW_PREF } from "./weeklyReport";
+import { UPDATES_REVISION_PREF } from "./database";
 
 const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
 const ENABLED_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_ENABLED_PREF}`;
@@ -37,31 +45,72 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Don't show again",
     "reading-history-label": "Reading History",
     "reading-history-tooltip": "Open ZoTracer reading history",
-    "status-widget-label": "ZoTracer research activity",
-    "status-widget-preparing": "Preparing your library history…",
+    "status-widget-label": "ZoTracer records summary",
+    "status-widget-preparing": "Preparing your records…",
     "status-widget-metric-today": "Today",
     "status-widget-metric-week": "7 days",
     "status-widget-metric-streak": "Streak",
     "status-widget-metric-total": "Total",
-    "status-widget-metric-days": "Active days",
+    "status-widget-metric-days": "Days recorded",
     "status-widget-menu-primary": "Primary metric",
     "status-widget-menu-secondary": "Secondary metric",
     "status-widget-menu-none": "None",
     "status-widget-menu-open": "Open dashboard",
     "status-widget-panel-month": "30 days",
-    "status-widget-panel-recent": "Recent reading",
+    "status-widget-panel-recent": "Recent records",
     "status-widget-panel-empty": "No activity recorded yet",
     "status-widget-panel-open": "Open dashboard",
-    "status-widget-panel-heat": "Activity",
+    "status-widget-panel-heat": "Record heat",
     "status-widget-panel-trend": "Trend",
     "status-widget-panel-less": "Less",
     "status-widget-panel-more": "More",
-    "status-widget-panel-collections": "Collections",
+    "status-widget-panel-collections": "Frequent collections",
     "status-widget-panel-untitled": "Untitled",
     "status-widget-category-reading": "Reading",
     "status-widget-category-annotations": "Annotations",
     "status-widget-category-notes": "Notes",
-    "status-widget-category-library": "Library",
+    "status-widget-category-attachments": "Attachments",
+    "status-widget-category-library": "Library changes",
+    "updates-title": "Updates",
+    "updates-hint": "Milestones, reports and reviews from your reading.",
+    "updates-empty-title": "No updates yet",
+    "updates-empty":
+      "Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.",
+    "updates-mark-all": "Mark all read",
+    "updates-unread": "{ $count } unread updates",
+    "updates-settings": "Settings",
+    "updates-dismiss": "Not interested",
+    "updates-kind-badge": "Badge",
+    "updates-kind-report": "Report",
+    "updates-kind-rediscover": "Review",
+    "updates-kind-system": "System",
+    "updates-batch-title": "New milestones",
+    "updates-batch-summary": "{ $count } new tiers unlocked",
+    "updates-report-weekly": "Weekly report",
+    "updates-report-monthly": "Monthly report",
+    "updates-report-annual": "Annual review",
+    "updates-report-summary": "{ $period } · { $count } activities",
+    "updates-intro-title": "Research updates",
+    "updates-intro-summary":
+      "Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.",
+    "updates-why-comment": "You wrote a comment here.",
+    "updates-why-annotations": "{ $count } highlights across { $days } days.",
+    "updates-why-notes": "{ $count } notes across { $days } days.",
+    "updates-why-fallback": "From your annotations and notes.",
+    "updates-why-last-read": "last read { $days } days ago",
+    "badge-name-rhythm": "Research Rhythm",
+    "badge-name-papers": "Paper Trail",
+    "badge-name-return": "Return to Ideas",
+    "badge-name-reading": "Close Reading",
+    "badge-name-ink": "Thinking in Ink",
+    "badge-name-practice": "Steady Practice",
+    "badge-name-publications": "In Print",
+    "badge-name-formats": "Across Forms",
+    "badge-name-coauthors": "Co-Authors",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Silver",
+    "badge-tier-gold": "Gold",
+    "badge-tier-diamond": "Diamond",
   },
   "zh-CN": {
     "reading-history-hint-title": "从这里打开研究面板",
@@ -72,31 +121,72 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "不再显示",
     "reading-history-label": "阅读历史",
     "reading-history-tooltip": "打开 ZoTracer 阅读历史",
-    "status-widget-label": "ZoTracer 研究动态",
-    "status-widget-preparing": "正在准备文库历史…",
+    "status-widget-label": "ZoTracer 记录小结",
+    "status-widget-preparing": "正在整理你的记录…",
     "status-widget-metric-today": "今日",
     "status-widget-metric-week": "近7天",
     "status-widget-metric-streak": "连续",
     "status-widget-metric-total": "累计",
-    "status-widget-metric-days": "活跃天数",
+    "status-widget-metric-days": "记录天数",
     "status-widget-menu-primary": "主指标",
     "status-widget-menu-secondary": "副指标",
     "status-widget-menu-none": "不显示",
     "status-widget-menu-open": "打开研究面板",
     "status-widget-panel-month": "30天",
-    "status-widget-panel-recent": "最近阅读",
+    "status-widget-panel-recent": "最近记录",
     "status-widget-panel-empty": "还没有记录",
     "status-widget-panel-open": "打开研究面板",
-    "status-widget-panel-heat": "活跃度",
+    "status-widget-panel-heat": "记录热度",
     "status-widget-panel-trend": "趋势",
     "status-widget-panel-less": "少",
     "status-widget-panel-more": "多",
-    "status-widget-panel-collections": "收藏来源",
+    "status-widget-panel-collections": "常读文集",
     "status-widget-panel-untitled": "无标题",
     "status-widget-category-reading": "阅读",
     "status-widget-category-annotations": "批注",
     "status-widget-category-notes": "笔记",
-    "status-widget-category-library": "文库",
+    "status-widget-category-attachments": "附件",
+    "status-widget-category-library": "文库整理",
+    "updates-title": "动态",
+    "updates-hint": "来自你阅读的徽章、报告和研究回顾。",
+    "updates-empty-title": "还没有研究动态",
+    "updates-empty":
+      "完成一周阅读、解锁徽章，或回看一条旧笔记后，这里会出现内容。可在“设置 → 状态栏”中选择接收哪些动态。",
+    "updates-mark-all": "全部已读",
+    "updates-unread": "{ $count } 条未读动态",
+    "updates-settings": "设置",
+    "updates-dismiss": "不感兴趣",
+    "updates-kind-badge": "徽章",
+    "updates-kind-report": "报告",
+    "updates-kind-rediscover": "回顾",
+    "updates-kind-system": "系统",
+    "updates-batch-title": "新的里程碑",
+    "updates-batch-summary": "解锁了 { $count } 个新等级",
+    "updates-report-weekly": "每周回顾",
+    "updates-report-monthly": "每月回顾",
+    "updates-report-annual": "年度回顾",
+    "updates-report-summary": "{ $period } · { $count } 条活动",
+    "updates-intro-title": "研究动态",
+    "updates-intro-summary":
+      "徽章、报告和研究回顾会显示在这里。可在“设置 → 动态”中选择接收哪些内容。",
+    "updates-why-comment": "你在这里写过评论。",
+    "updates-why-annotations": "{ $count } 处标记，分布在 { $days } 天里。",
+    "updates-why-notes": "{ $count } 条笔记，分布在 { $days } 天里。",
+    "updates-why-fallback": "来自你的批注和笔记。",
+    "updates-why-last-read": "上次阅读 { $days } 天前",
+    "badge-name-rhythm": "研究节律",
+    "badge-name-papers": "文献足迹",
+    "badge-name-return": "重回想法",
+    "badge-name-reading": "细读",
+    "badge-name-ink": "落笔成思",
+    "badge-name-practice": "稳定实践",
+    "badge-name-publications": "成果印记",
+    "badge-name-formats": "多元著述",
+    "badge-name-coauthors": "学术同行",
+    "badge-tier-bronze": "铜",
+    "badge-tier-silver": "银",
+    "badge-tier-gold": "金",
+    "badge-tier-diamond": "钻石",
   },
   "de-DE": {
     "reading-history-hint-title": "Ihr Forschungs-Dashboard beginnt hier",
@@ -131,7 +221,49 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-reading": "Lesen",
     "status-widget-category-annotations": "Anmerkungen",
     "status-widget-category-notes": "Notizen",
+    "status-widget-category-attachments": "Anhänge",
     "status-widget-category-library": "Bibliothek",
+    "updates-title": "Neuigkeiten",
+    "updates-empty":
+      "Beende eine Lesewoche, schalte einen Meilenstein frei oder sieh dir eine alte Notiz an. Unter Einstellungen → Statusleiste legst du fest, was erscheint.",
+    "updates-empty-title": "Noch keine Neuigkeiten",
+    "updates-hint": "Meilensteine, Berichte und Rückblicke aus deiner Lektüre.",
+    "updates-mark-all": "Alle als gelesen markieren",
+    "updates-unread": "{ $count } ungelesene Neuigkeiten",
+    "updates-kind-badge": "Abzeichen",
+    "updates-kind-report": "Bericht",
+    "updates-kind-rediscover": "Rückblick",
+    "updates-kind-system": "System",
+    "updates-batch-title": "Neue Meilensteine",
+    "updates-batch-summary": "{ $count } neue Stufen erreicht",
+    "updates-report-title": "Wochenbericht",
+    "updates-report-summary": "{ $period } · { $count } Aktivitäten",
+    "badge-name-rhythm": "Forschungsrhythmus",
+    "badge-name-papers": "Papierspur",
+    "badge-name-return": "Rückkehr zu Ideen",
+    "badge-name-reading": "Nahelesen",
+    "badge-name-ink": "Denken in Tinte",
+    "badge-name-practice": "Stetige Praxis",
+    "badge-name-publications": "Im Druck",
+    "badge-name-formats": "Über Formen hinweg",
+    "badge-name-coauthors": "Mitautoren",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Silber",
+    "badge-tier-gold": "Gold",
+    "badge-tier-diamond": "Diamant",
+    "updates-settings": "Einstellungen",
+    "updates-report-weekly": "Wochenbericht",
+    "updates-report-monthly": "Monatsbericht",
+    "updates-report-annual": "Jahresrückblick",
+    "updates-intro-title": "Forschungs-Updates",
+    "updates-intro-summary":
+      "Abzeichen, Berichte und Rückblicke erscheinen hier. Unter Einstellungen → Updates legst du fest, was du erhältst.",
+    "updates-dismiss": "Nicht interessiert",
+    "updates-why-comment": "Du hast hier einen Kommentar geschrieben.",
+    "updates-why-annotations": "{ $count } Markierungen an { $days } Tagen.",
+    "updates-why-notes": "{ $count } Notizen an { $days } Tagen.",
+    "updates-why-fallback": "Aus deinen Markierungen und Notizen.",
+    "updates-why-last-read": "zuletzt gelesen vor { $days } Tagen",
   },
   "es-ES": {
     "reading-history-hint-title": "Tu panel de investigación empieza aquí",
@@ -166,7 +298,49 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-reading": "Lectura",
     "status-widget-category-annotations": "Anotaciones",
     "status-widget-category-notes": "Notas",
+    "status-widget-category-attachments": "Archivos adjuntos",
     "status-widget-category-library": "Biblioteca",
+    "updates-title": "Novedades",
+    "updates-empty":
+      "Completa una semana de lectura, desbloquea un hito o revisa una nota antigua. Elige qué aparece en Ajustes → Barra de estado.",
+    "updates-empty-title": "Aún no hay novedades",
+    "updates-hint": "Hitos, informes y revisiones de tu lectura.",
+    "updates-mark-all": "Marcar todo como leído",
+    "updates-unread": "{ $count } novedades sin leer",
+    "updates-kind-badge": "Insignia",
+    "updates-kind-report": "Informe",
+    "updates-kind-rediscover": "Revisión",
+    "updates-kind-system": "Sistema",
+    "updates-batch-title": "Nuevos hitos",
+    "updates-batch-summary": "{ $count } niveles nuevos",
+    "updates-report-title": "Informe semanal",
+    "updates-report-summary": "{ $period } · { $count } actividades",
+    "badge-name-rhythm": "Ritmo de investigación",
+    "badge-name-papers": "Rastro de artículos",
+    "badge-name-return": "Volver a las ideas",
+    "badge-name-reading": "Lectura detallada",
+    "badge-name-ink": "Pensar con tinta",
+    "badge-name-practice": "Práctica constante",
+    "badge-name-publications": "En prensa",
+    "badge-name-formats": "Entre formatos",
+    "badge-name-coauthors": "Coautores",
+    "badge-tier-bronze": "Bronce",
+    "badge-tier-silver": "Plata",
+    "badge-tier-gold": "Oro",
+    "badge-tier-diamond": "Diamante",
+    "updates-settings": "Ajustes",
+    "updates-report-weekly": "Informe semanal",
+    "updates-report-monthly": "Informe mensual",
+    "updates-report-annual": "Revisión anual",
+    "updates-intro-title": "Novedades de investigación",
+    "updates-intro-summary":
+      "Aquí aparecerán insignias, informes y revisiones. Abre Ajustes → Novedades para elegir qué recibir.",
+    "updates-dismiss": "No me interesa",
+    "updates-why-comment": "Escribiste un comentario aquí.",
+    "updates-why-annotations": "{ $count } subrayados en { $days } días.",
+    "updates-why-notes": "{ $count } notas en { $days } días.",
+    "updates-why-fallback": "De tus subrayados y notas.",
+    "updates-why-last-read": "última lectura hace { $days } días",
   },
   "fr-FR": {
     "reading-history-hint-title":
@@ -198,12 +372,54 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-panel-trend": "Tendance",
     "status-widget-panel-less": "Moins",
     "status-widget-panel-more": "Plus",
-    "status-widget-panel-collections": "Collections",
+    "status-widget-panel-collections": "Frequent collections",
     "status-widget-panel-untitled": "Sans titre",
     "status-widget-category-reading": "Lecture",
     "status-widget-category-annotations": "Annotations",
     "status-widget-category-notes": "Notes",
+    "status-widget-category-attachments": "Pièces jointes",
     "status-widget-category-library": "Bibliothèque",
+    "updates-title": "Nouveautés",
+    "updates-empty":
+      "Terminez une semaine de lecture, débloquez un jalon ou relisez une ancienne note. Choisissez ce qui apparaît dans Paramètres → Barre d'état.",
+    "updates-empty-title": "Aucune nouveauté pour l'instant",
+    "updates-hint": "Jalons, bilans et relectures issus de vos lectures.",
+    "updates-mark-all": "Tout marquer comme lu",
+    "updates-unread": "{ $count } nouveautés non lues",
+    "updates-kind-badge": "Badge",
+    "updates-kind-report": "Rapport",
+    "updates-kind-rediscover": "Relecture",
+    "updates-kind-system": "Système",
+    "updates-batch-title": "Nouveaux jalons",
+    "updates-batch-summary": "{ $count } nouveaux niveaux",
+    "updates-report-title": "Bilan hebdomadaire",
+    "updates-report-summary": "{ $period } · { $count } activités",
+    "badge-name-rhythm": "Rythme de recherche",
+    "badge-name-papers": "Traces de lecture",
+    "badge-name-return": "Retour aux idées",
+    "badge-name-reading": "Lecture attentive",
+    "badge-name-ink": "Réflexion à l’encre",
+    "badge-name-practice": "Pratique régulière",
+    "badge-name-publications": "En publication",
+    "badge-name-formats": "À travers les formes",
+    "badge-name-coauthors": "Co-auteurs",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Argent",
+    "badge-tier-gold": "Or",
+    "badge-tier-diamond": "Diamant",
+    "updates-settings": "Paramètres",
+    "updates-report-weekly": "Bilan hebdomadaire",
+    "updates-report-monthly": "Bilan mensuel",
+    "updates-report-annual": "Bilan annuel",
+    "updates-intro-title": "Nouveautés de recherche",
+    "updates-intro-summary":
+      "Les badges, bilans et relectures apparaîtront ici. Ouvrez Paramètres → Nouveautés pour choisir ce que vous recevez.",
+    "updates-dismiss": "Pas intéressé",
+    "updates-why-comment": "Vous avez écrit un commentaire ici.",
+    "updates-why-annotations": "{ $count } annotations sur { $days } jours.",
+    "updates-why-notes": "{ $count } notes sur { $days } jours.",
+    "updates-why-fallback": "D'après vos annotations et notes.",
+    "updates-why-last-read": "dernière lecture il y a { $days } jours",
   },
   "ja-JP": {
     "reading-history-hint-title": "研究ダッシュボードはここから",
@@ -238,7 +454,50 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-reading": "読書",
     "status-widget-category-annotations": "注釈",
     "status-widget-category-notes": "ノート",
+    "status-widget-category-attachments": "添付ファイル",
     "status-widget-category-library": "ライブラリ",
+    "updates-title": "更新",
+    "updates-empty":
+      "1週間の読書を終える、バッジを解除する、古いノートを見返すと、ここに表示されます。設定 → ステータスバーで表示内容を選べます。",
+    "updates-empty-title": "まだ更新はありません",
+    "updates-hint": "読書から生まれたバッジ、レポート、振り返りです。",
+    "updates-mark-all": "すべて既読にする",
+    "updates-unread": "未読の更新 { $count } 件",
+    "updates-kind-badge": "バッジ",
+    "updates-kind-report": "レポート",
+    "updates-kind-rediscover": "振り返り",
+    "updates-kind-system": "システム",
+    "updates-batch-title": "新しいマイルストーン",
+    "updates-batch-summary": "{ $count } 個の新しいレベル",
+    "updates-report-title": "週次レポート",
+    "updates-report-summary": "{ $period } · { $count } 件のアクティビティ",
+    "badge-name-rhythm": "研究リズム",
+    "badge-name-papers": "論文の軌跡",
+    "badge-name-return": "アイデアへの回帰",
+    "badge-name-reading": "精読",
+    "badge-name-ink": "文字で思考する",
+    "badge-name-practice": "継続した実践",
+    "badge-name-publications": "出版",
+    "badge-name-formats": "多彩な形式",
+    "badge-name-coauthors": "共著者",
+    "badge-tier-bronze": "ブロンズ",
+    "badge-tier-silver": "シルバー",
+    "badge-tier-gold": "ゴールド",
+    "badge-tier-diamond": "ダイヤモンド",
+    "updates-settings": "設定",
+    "updates-report-weekly": "週次レポート",
+    "updates-report-monthly": "月次レポート",
+    "updates-report-annual": "年間レビュー",
+    "updates-intro-title": "研究の更新",
+    "updates-intro-summary":
+      "バッジ、レポート、振り返りがここに表示されます。設定 → 更新で受け取る内容を選べます。",
+    "updates-dismiss": "興味がない",
+    "updates-why-comment": "ここにコメントを書いています。",
+    "updates-why-annotations":
+      "{ $days } 日間に { $count } 件のハイライトがあります。",
+    "updates-why-notes": "{ $days } 日間に { $count } 件のノートがあります。",
+    "updates-why-fallback": "あなたのハイライトとノートから。",
+    "updates-why-last-read": "最後に読んだのは { $days } 日前",
   },
   "ko-KR": {
     "reading-history-hint-title": "여기서부터 연구 대시보드가 시작됩니다",
@@ -273,7 +532,50 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-reading": "읽기",
     "status-widget-category-annotations": "주석",
     "status-widget-category-notes": "노트",
+    "status-widget-category-attachments": "첨부 파일",
     "status-widget-category-library": "서재",
+    "updates-title": "업데이트",
+    "updates-empty":
+      "일주일 읽기를 마치거나 배지를 잠금 해제하거나 오래된 노트를 다시 보면 여기에 표시됩니다. 설정 → 상태 표시줄에서 받을 항목을 선택하세요.",
+    "updates-empty-title": "아직 업데이트가 없습니다",
+    "updates-hint": "읽기 활동에서 나온 배지, 보고서, 되돌아보기입니다.",
+    "updates-mark-all": "모두 읽음으로 표시",
+    "updates-unread": "읽지 않은 업데이트 { $count }개",
+    "updates-kind-badge": "배지",
+    "updates-kind-report": "보고서",
+    "updates-kind-rediscover": "다시 보기",
+    "updates-kind-system": "시스템",
+    "updates-batch-title": "새로운 마일스톤",
+    "updates-batch-summary": "{ $count }개의 새 단계",
+    "updates-report-title": "주간 보고서",
+    "updates-report-summary": "{ $period } · { $count }개 활동",
+    "badge-name-rhythm": "연구 리듬",
+    "badge-name-papers": "논문 흔적",
+    "badge-name-return": "아이디어로 되돌아가기",
+    "badge-name-reading": "정독",
+    "badge-name-ink": "펜으로 생각하기",
+    "badge-name-practice": "꾸준한 연습",
+    "badge-name-publications": "출판으로",
+    "badge-name-formats": "다양한 형태",
+    "badge-name-coauthors": "공동저자",
+    "badge-tier-bronze": "브론즈",
+    "badge-tier-silver": "실버",
+    "badge-tier-gold": "골드",
+    "badge-tier-diamond": "다이아몬드",
+    "updates-settings": "설정",
+    "updates-report-weekly": "주간 보고서",
+    "updates-report-monthly": "월간 보고서",
+    "updates-report-annual": "연간 리뷰",
+    "updates-intro-title": "연구 업데이트",
+    "updates-intro-summary":
+      "배지, 보고서, 되돌아보기가 여기에 표시됩니다. 설정 → 업데이트에서 받을 항목을 선택하세요.",
+    "updates-dismiss": "관심 없음",
+    "updates-why-comment": "여기에 댓글을 남겼습니다.",
+    "updates-why-annotations":
+      "{ $days }일 동안 { $count }개의 하이라이트가 있습니다.",
+    "updates-why-notes": "{ $days }일 동안 { $count }개의 노트가 있습니다.",
+    "updates-why-fallback": "내 하이라이트와 노트에서.",
+    "updates-why-last-read": "마지막으로 읽은 지 { $days }일 전",
   },
   "pt-BR": {
     "reading-history-hint-title": "Seu painel de pesquisa começa aqui",
@@ -308,7 +610,49 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-reading": "Leitura",
     "status-widget-category-annotations": "Anotações",
     "status-widget-category-notes": "Notas",
+    "status-widget-category-attachments": "Anexos",
     "status-widget-category-library": "Biblioteca",
+    "updates-title": "Novidades",
+    "updates-empty":
+      "Conclua uma semana de leitura, desbloqueie um selo ou reveja uma nota antiga. Escolha o que aparece em Configurações → Barra de status.",
+    "updates-empty-title": "Ainda não há novidades",
+    "updates-hint": "Selos, relatórios e revisões da sua leitura.",
+    "updates-mark-all": "Marcar tudo como lido",
+    "updates-unread": "{ $count } novidades não lidas",
+    "updates-kind-badge": "Selo",
+    "updates-kind-report": "Relatório",
+    "updates-kind-rediscover": "Revisão",
+    "updates-kind-system": "Sistema",
+    "updates-batch-title": "Novos marcos",
+    "updates-batch-summary": "{ $count } novos níveis",
+    "updates-report-title": "Relatório semanal",
+    "updates-report-summary": "{ $period } · { $count } atividades",
+    "badge-name-rhythm": "Ritmo de pesquisa",
+    "badge-name-papers": "Trilha de artigos",
+    "badge-name-return": "Retorno às ideias",
+    "badge-name-reading": "Leitura atenta",
+    "badge-name-ink": "Pensar em tinta",
+    "badge-name-practice": "Prática constante",
+    "badge-name-publications": "Em publicação",
+    "badge-name-formats": "Entre formatos",
+    "badge-name-coauthors": "Coautores",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Prata",
+    "badge-tier-gold": "Ouro",
+    "badge-tier-diamond": "Diamante",
+    "updates-settings": "Configurações",
+    "updates-report-weekly": "Relatório semanal",
+    "updates-report-monthly": "Relatório mensal",
+    "updates-report-annual": "Revisão anual",
+    "updates-intro-title": "Novidades de pesquisa",
+    "updates-intro-summary":
+      "Selos, relatórios e revisões aparecerão aqui. Abra Configurações → Novidades para escolher o que receber.",
+    "updates-dismiss": "Não tenho interesse",
+    "updates-why-comment": "Você escreveu um comentário aqui.",
+    "updates-why-annotations": "{ $count } destaques em { $days } dias.",
+    "updates-why-notes": "{ $count } notas em { $days } dias.",
+    "updates-why-fallback": "Das suas anotações e notas.",
+    "updates-why-last-read": "última leitura há { $days } dias",
   },
 };
 
@@ -329,8 +673,12 @@ function localizedString(id: string, fallback: string): string {
     const language = Zotero.Prefs.get(LANGUAGE_PREF, true);
     const overrides =
       typeof language === "string" ? OVERRIDES.get(language) : undefined;
-    const override = overrides?.get(id);
-    if (override) return override;
+    if (overrides) {
+      const override = overrides.get(id);
+      if (override) return override;
+      const english = OVERRIDES.get("en-US")?.get(id);
+      if (english) return english;
+    }
   } catch {
     /* preferences may be unavailable */
   }
@@ -342,12 +690,204 @@ function localizedString(id: string, fallback: string): string {
   }
 }
 
+function rediscoverWhy(
+  payload: Record<string, unknown>,
+  locale: string | undefined,
+): string | null {
+  const reason = payload.reason;
+  if (!reason || typeof reason !== "object") return null;
+  const value = reason as Record<string, unknown>;
+  const kind = String(value.kind || "");
+  const days = Math.max(1, Number(value.days) || 1);
+  const count = Math.max(
+    1,
+    Number(kind === "notes" ? value.notes : value.annotations) || 1,
+  );
+  if (kind === "comment")
+    return localizedString("updates-why-comment", "You wrote a comment here.");
+  if (kind === "annotations" || kind === "notes") {
+    const key =
+      kind === "annotations" ? "updates-why-annotations" : "updates-why-notes";
+    const fallback =
+      kind === "annotations"
+        ? "{ $count } highlights across { $days } days."
+        : "{ $count } notes across { $days } days.";
+    return localizedString(key, fallback)
+      .replace(/\{\s*\$?count\s*\}/g, compactNumber(count, locale))
+      .replace(/\{\s*\$?days\s*\}/g, compactNumber(days, locale));
+  }
+  return null;
+}
+
+function rediscoverLastRead(payload: Record<string, unknown>): string {
+  const reason = payload.reason;
+  if (!reason || typeof reason !== "object") return "";
+  const days = Math.max(
+    1,
+    Number((reason as Record<string, unknown>).lastDays) || 0,
+  );
+  if (!days) return "";
+  return localizedString(
+    "updates-why-last-read",
+    "last read { $days } days ago",
+  ).replace(/\{\s*\$?days\s*\}/g, String(days));
+}
+
+function updateFromRecord(
+  row: NotificationRecord,
+  locale: string | undefined,
+): StatusUpdate {
+  const payload = row.payload as Record<string, unknown>;
+  const label = (key: string, fallback: string) =>
+    typeof payload[key] === "string" ? (payload[key] as string) : fallback;
+  let title = "";
+  let summary = "";
+  switch (row.kind) {
+    case "badge":
+      if (payload.batch === true) {
+        title = localizedString("updates-batch-title", "New milestones");
+        summary = localizedString(
+          "updates-batch-summary",
+          "{ $count } new tiers",
+        ).replace(
+          /\{\s*\$?count\s*\}/g,
+          compactNumber(Number(payload.count) || 0, locale),
+        );
+      } else {
+        const badge = String(payload.badge || "");
+        const tier = Number(payload.tier) || 0;
+        const tierKey = ["bronze", "silver", "gold", "diamond"][tier - 1] || "";
+        title = localizedString(
+          `badge-name-${badge}`,
+          label("title", "") || badge || "Badge",
+        );
+        summary = localizedString(
+          `badge-tier-${tierKey}`,
+          label("tierName", "") || tierKey,
+        );
+      }
+      break;
+    case "report": {
+      const reportKind =
+        payload.kind === "month"
+          ? "month"
+          : payload.kind === "year"
+            ? "year"
+            : "week";
+      // The catalogs name the cadences weekly/monthly/annual, not week/month/year.
+      const reportTitleKey = {
+        week: "updates-report-weekly",
+        month: "updates-report-monthly",
+        year: "updates-report-annual",
+      }[reportKind];
+      title = localizedString(
+        reportTitleKey,
+        reportKind === "year"
+          ? "Annual review"
+          : reportKind === "month"
+            ? "Monthly report"
+            : "Weekly report",
+      );
+      const period =
+        row.periodStart && row.periodEnd
+          ? `${row.periodStart} – ${row.periodEnd}`
+          : "";
+      summary = localizedString(
+        "updates-report-summary",
+        "{ $period } · { $count } activities",
+      )
+        .replace(/\{\s*\$?period\s*\}/g, period)
+        .replace(
+          /\{\s*\$?count\s*\}/g,
+          compactNumber(Number(payload.count) || 0, locale),
+        );
+      break;
+    }
+    case "rediscover":
+      title = label(
+        "title",
+        localizedString("updates-kind-rediscover", "From your reading history"),
+      );
+      summary =
+        [rediscoverWhy(payload, locale), rediscoverLastRead(payload)]
+          .filter(Boolean)
+          .join(" · ") ||
+        localizedString(
+          "updates-why-fallback",
+          "From your annotations and notes.",
+        );
+      break;
+    default:
+      if (payload.intro === true) {
+        title = localizedString("updates-intro-title", "Research updates");
+        summary = localizedString(
+          "updates-intro-summary",
+          "Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.",
+        );
+      } else {
+        title = label(
+          "title",
+          localizedString("updates-kind-system", "Update"),
+        );
+        summary = label("summary", "");
+      }
+  }
+  let reportKind: StatusUpdate["reportKind"];
+  let articleKey: string | undefined;
+  let libraryID: number | undefined;
+  if (row.kind === "rediscover") {
+    articleKey = String(payload.articleKey || "") || undefined;
+    libraryID = Number(payload.libraryID) || undefined;
+  }
+  if (row.kind === "report") {
+    reportKind =
+      payload.kind === "month"
+        ? "month"
+        : payload.kind === "year"
+          ? "year"
+          : "week";
+  }
+  let time = "";
+  try {
+    time = new Date(row.createdAt).toLocaleDateString(locale, {
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    time = "";
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    title,
+    summary,
+    time,
+    unread: row.readAt === null,
+    reportKind,
+    periodStart: row.periodStart || undefined,
+    articleKey,
+    libraryID,
+  };
+}
+
 type RecoveryStatus = { status?: string };
 type StatusDatabase = {
   getActivitySummary: () => Promise<ActivitySummary>;
   getActivityDigest: () => Promise<ActivityDigest>;
   getHistoryBackfillStatus?: () => Promise<RecoveryStatus | null>;
   getCharteroImportStatus?: () => Promise<RecoveryStatus | null>;
+  listNotifications: (options?: {
+    limit?: number;
+    unreadOnly?: boolean;
+  }) => Promise<NotificationRecord[]>;
+  countUnreadNotifications: () => Promise<number>;
+  markNotificationRead: (id: string) => Promise<boolean>;
+  markAllNotificationsRead: () => Promise<void>;
+  dismissRediscover: (
+    articleKey: string,
+    notificationId?: string,
+  ) => Promise<void>;
+  ensureWeeklyReportNotification: () => Promise<boolean>;
 };
 
 type ZotracerNamespace = {
@@ -374,6 +914,7 @@ function prefsWithObservers() {
 type StatusWidgetState = {
   disposed: boolean;
   handle?: StatusWidgetHandle;
+  hintDispose?: () => void;
   observers: symbol[];
 };
 
@@ -392,6 +933,7 @@ export class UIManager {
   private windows = new Map<Window, WindowBinding>();
   private widgets = new Map<Window, StatusWidgetState>();
   private dashboard: Window | null = null;
+  private updatesObserver?: symbol;
   private hintWindow: { owner: Window | null } = { owner: null };
 
   private constructor() {}
@@ -451,45 +993,58 @@ export class UIManager {
           });
           const disposeEntry = binding.dispose;
           try {
-            const disposeHint = installReadingHistoryHint({
-              win,
-              container,
-              version,
-              shared: this.hintWindow,
-              getPref: (key) => Zotero.Prefs.get(key, true),
-              setPref: (key, value) => Zotero.Prefs.set(key, value, true),
-              strings: {
-                title: localizedString(
-                  "reading-history-hint-title",
-                  "Your research dashboard starts here",
-                ),
-                description: localizedString(
-                  "reading-history-hint-description",
-                  "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
-                ),
-                open: localizedString(
-                  "reading-history-hint-open",
-                  "Open dashboard",
-                ),
-                dismiss: localizedString(
-                  "reading-history-hint-dismiss",
-                  "Got it",
-                ),
-                never: localizedString(
-                  "reading-history-hint-never",
-                  "Don't show again",
-                ),
-              },
-              open: () => {
-                void this.openActivityLogWindow(win);
-              },
-              onError: (error) =>
-                ztoolkit.log("[ZoTracer] Entry guidance failed", error),
-            });
-            binding.dispose = () => {
-              disposeHint();
-              disposeEntry?.();
-            };
+            const statusHintPending =
+              statusWidgetEnabled() &&
+              (() => {
+                try {
+                  return statusWidgetHintEligible(version, (key) =>
+                    Zotero.Prefs.get(key, true),
+                  );
+                } catch {
+                  return false;
+                }
+              })();
+            if (!statusHintPending) {
+              const disposeHint = installReadingHistoryHint({
+                win,
+                container,
+                version,
+                shared: this.hintWindow,
+                getPref: (key) => Zotero.Prefs.get(key, true),
+                setPref: (key, value) => Zotero.Prefs.set(key, value, true),
+                strings: {
+                  title: localizedString(
+                    "reading-history-hint-title",
+                    "Your research dashboard starts here",
+                  ),
+                  description: localizedString(
+                    "reading-history-hint-description",
+                    "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
+                  ),
+                  open: localizedString(
+                    "reading-history-hint-open",
+                    "Open dashboard",
+                  ),
+                  dismiss: localizedString(
+                    "reading-history-hint-dismiss",
+                    "Got it",
+                  ),
+                  never: localizedString(
+                    "reading-history-hint-never",
+                    "Don't show again",
+                  ),
+                },
+                open: () => {
+                  void this.openActivityLogWindow(win);
+                },
+                onError: (error) =>
+                  ztoolkit.log("[ZoTracer] Entry guidance failed", error),
+              });
+              binding.dispose = () => {
+                disposeHint();
+                disposeEntry?.();
+              };
+            }
           } catch (error) {
             ztoolkit.log("[ZoTracer] Unable to install entry guidance", error);
           }
@@ -548,7 +1103,37 @@ export class UIManager {
     } catch (error) {
       ztoolkit.log("[ZoTracer] Unable to observe the language pref", error);
     }
+    this.ensureUpdatesObserver();
     this.applyStatusWidget(win);
+  }
+
+  /**
+   * Every window watches the same revision preference, so a message created or
+   * read in one window refreshes the pill in the others without a restart.
+   */
+  private ensureUpdatesObserver(): void {
+    if (this.updatesObserver) return;
+    try {
+      this.updatesObserver = prefsWithObservers().registerObserver(
+        UPDATES_REVISION_PREF,
+        () => {
+          for (const [win, state] of this.widgets) {
+            if (state.disposed || win.closed) continue;
+            try {
+              void Promise.resolve(state.handle?.refresh()).catch(() => {});
+            } catch (error) {
+              ztoolkit.log(
+                "[ZoTracer] Unable to refresh the research updates",
+                error,
+              );
+            }
+          }
+        },
+        true,
+      );
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Unable to observe the updates revision", error);
+    }
   }
 
   /** Mount, re-render, or remove the pill for the current preferences. */
@@ -556,6 +1141,8 @@ export class UIManager {
     const state = this.widgets.get(win);
     if (!state || state.disposed || win.closed) return;
     if (!statusWidgetEnabled()) {
+      state.hintDispose?.();
+      state.hintDispose = undefined;
       state.handle?.dispose();
       state.handle = undefined;
       return;
@@ -565,6 +1152,8 @@ export class UIManager {
         state.handle.render();
         return;
       }
+      state.hintDispose?.();
+      state.hintDispose = undefined;
       state.handle.dispose();
       state.handle = undefined;
     }
@@ -624,44 +1213,72 @@ export class UIManager {
             return { running: false };
           }
         },
-        getDigest: async () => {
-          const digest = await database.getActivityDigest();
-          // The database layer stays Zotero-free; roots and names are
-          // resolved here. Ranking by the top-level collection keeps a
-          // deeply filed paper from splitting its activity across leaves.
-          const roots = new Map<string, string>();
-          const names = new Map<string, string>();
-          const rootOf = (id: string) => {
-            if (roots.has(id)) return roots.get(id) as string;
-            let root = id;
-            try {
-              let current = Zotero.Collections.get(Number(id));
-              let guard = 0;
-              while (current && current.parentID && guard++ < 32) {
-                const parent = Zotero.Collections.get(current.parentID);
-                if (!parent) break;
-                current = parent;
-              }
-              if (current) {
-                root = String(current.id);
-                names.set(root, current.name || "");
-              }
-            } catch {
-              root = id;
-            }
-            roots.set(id, root);
-            return root;
-          };
-          const collections = rollupByRoot(digest.collections, rootOf, 4)
-            .map((collection) => ({
-              ...collection,
-              name: names.get(collection.id) || "",
-            }))
-            .filter((collection) => collection.count > 0);
-          return { ...digest, collections };
-        },
+        getDigest: () => database.getActivityDigest(),
         open: () => {
           void this.openActivityLogWindow(win);
+        },
+        getUpdates: async () => {
+          const [items, unread] = await Promise.all([
+            database.listNotifications({ limit: 10 }),
+            database.countUnreadNotifications(),
+          ]);
+          return {
+            items: items.map((item) => updateFromRecord(item, widgetLocale())),
+            unread,
+          };
+        },
+        markAllUpdatesRead: async () => {
+          await database.markAllNotificationsRead();
+        },
+        dismissUpdate: async (update) => {
+          if (update.kind !== "rediscover" || !update.articleKey) return;
+          await database.dismissRediscover(update.articleKey, update.id);
+        },
+        openSettings: () => {
+          void this.openActivityLogWindow(win, {
+            view: "settings",
+            settingsTab: "status",
+          });
+        },
+        openUpdate: async (update) => {
+          try {
+            const changed = await database.markNotificationRead(update.id);
+            if (!changed) {
+              ztoolkit.log(
+                "[ZoTracer] Notification was already read or missing",
+                update.id,
+              );
+            }
+          } catch (error) {
+            ztoolkit.log(
+              "[ZoTracer] Unable to mark notification read",
+              update.id,
+              error,
+            );
+          }
+          const options: {
+            view?: string;
+            settingsTab?: string;
+            reportKind?: "week" | "month" | "year";
+            reportAnchor?: string;
+            rediscoverArticle?: string;
+            rediscoverLibrary?: number;
+          } = {};
+          if (update.kind === "report") {
+            options.view = "reports";
+            options.reportKind = update.reportKind || "week";
+            options.reportAnchor = update.periodStart;
+          } else if (update.kind === "badge") {
+            options.view = "milestones";
+          } else if (update.kind === "rediscover") {
+            options.view = "rediscover";
+            options.rediscoverArticle = update.articleKey;
+            options.rediscoverLibrary = update.libraryID;
+          } else if (update.kind === "system") {
+            options.view = "settings";
+            options.settingsTab = "status";
+          }
+          void this.openActivityLogWindow(win, options);
         },
         locale: widgetLocale(),
         getSlots: () => {
@@ -699,7 +1316,7 @@ export class UIManager {
             week: localizedString("status-widget-metric-week", "7 days"),
             streak: localizedString("status-widget-metric-streak", "Streak"),
             total: localizedString("status-widget-metric-total", "Total"),
-            days: localizedString("status-widget-metric-days", "Active days"),
+            days: localizedString("status-widget-metric-days", "Days recorded"),
           },
           menuPrimary: localizedString(
             "status-widget-menu-primary",
@@ -714,43 +1331,39 @@ export class UIManager {
             "status-widget-menu-open",
             "Open dashboard",
           ),
+          updates: {
+            title: localizedString("updates-title", "Updates"),
+            hint: localizedString(
+              "updates-hint",
+              "Milestones, reports and reviews from your reading.",
+            ),
+            emptyTitle: localizedString(
+              "updates-empty-title",
+              "No updates yet",
+            ),
+            emptyBody: localizedString(
+              "updates-empty",
+              "Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.",
+            ),
+            markAll: localizedString("updates-mark-all", "Mark all read"),
+            unread: localizedString("updates-unread", "{count} unread updates"),
+            settings: localizedString("updates-settings", "Settings"),
+            dismiss: localizedString("updates-dismiss", "Not interested"),
+            kinds: {
+              badge: localizedString("updates-kind-badge", "Badge"),
+              report: localizedString("updates-kind-report", "Report"),
+              rediscover: localizedString("updates-kind-rediscover", "Review"),
+              system: localizedString("updates-kind-system", "System"),
+            },
+          },
           panel: {
             today: localizedString("status-widget-metric-today", "Today"),
             week: localizedString("status-widget-metric-week", "7 days"),
             month: localizedString("status-widget-panel-month", "30 days"),
             heat: localizedString("status-widget-panel-heat", "Activity"),
-            trend: localizedString("status-widget-panel-trend", "Trend"),
             less: localizedString("status-widget-panel-less", "Less"),
             more: localizedString("status-widget-panel-more", "More"),
-            recent: localizedString("status-widget-panel-recent", "Recent"),
-            collections: localizedString(
-              "status-widget-panel-collections",
-              "Collections",
-            ),
-            empty: localizedString(
-              "status-widget-panel-empty",
-              "No activity recorded yet",
-            ),
-            untitled: localizedString(
-              "status-widget-panel-untitled",
-              "Untitled",
-            ),
             open: localizedString("status-widget-panel-open", "Open dashboard"),
-            categories: {
-              reading: localizedString(
-                "status-widget-category-reading",
-                "Reading",
-              ),
-              annotations: localizedString(
-                "status-widget-category-annotations",
-                "Annotations",
-              ),
-              notes: localizedString("status-widget-category-notes", "Notes"),
-              library: localizedString(
-                "status-widget-category-library",
-                "Library",
-              ),
-            },
           },
         },
       });
@@ -758,18 +1371,100 @@ export class UIManager {
       state.handle = undefined;
       ztoolkit.log("[ZoTracer] Unable to install the status widget", error);
     }
+    if (state.handle) this.installStatusHint(win, state);
   }
 
-  public async openActivityLogWindow(win: Window) {
+  private installStatusHint(win: Window, state: StatusWidgetState): void {
+    state.hintDispose?.();
+    state.hintDispose = undefined;
+    try {
+      state.hintDispose = installStatusWidgetHint({
+        win,
+        container: win.document.getElementById(
+          "zotero-tabs-toolbar",
+        ) as HTMLElement,
+        version,
+        shared: this.hintWindow,
+        getPref: (key) => Zotero.Prefs.get(key, true),
+        setPref: (key, value) => Zotero.Prefs.set(key, value, true),
+        strings: {
+          title: localizedString(
+            "status-widget-hint-title",
+            "This is your research activity",
+          ),
+          description: localizedString(
+            "status-widget-hint-description",
+            "Click the mark to see today's activity and research updates. Right-click to choose the metrics; the panel's gear opens settings.",
+          ),
+          open: localizedString("status-widget-hint-open", "Open dashboard"),
+          dismiss: localizedString("status-widget-hint-dismiss", "Got it"),
+          never: localizedString(
+            "status-widget-hint-never",
+            "Don't show again",
+          ),
+        },
+        open: () => {
+          void this.openActivityLogWindow(win);
+        },
+        onError: (error) =>
+          ztoolkit.log("[ZoTracer] Status hint failed", error),
+      });
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Unable to install the status hint", error);
+    }
+  }
+
+  public async openActivityLogWindow(
+    win: Window,
+    options: {
+      view?: string;
+      settingsTab?: string;
+      reportKind?: "week" | "month" | "year";
+      reportAnchor?: string;
+      rediscoverArticle?: string;
+      rediscoverLibrary?: number;
+    } = {},
+  ) {
     if (this.dashboard && !this.dashboard.closed) {
+      if (options.view || options.reportKind) {
+        const target = this.dashboard as Window & {
+          ZoTracerDashboardView?: (request: {
+            view?: string;
+            settingsTab?: string;
+            reportKind?: string;
+            reportAnchor?: string;
+            rediscoverArticle?: string;
+            rediscoverLibrary?: number;
+          }) => void;
+        };
+        if (typeof target.ZoTracerDashboardView === "function")
+          target.ZoTracerDashboardView(options);
+      }
       this.dashboard.focus();
       return;
     }
     if (win.closed || !(Zotero as any).ZoTracer?.DatabaseManager) return;
     try {
       (Zotero as any).ZoTracer?.Diagnostics?.record("dashboard.open");
+      const params: string[] = [];
+      if (options.view) params.push(`view=${encodeURIComponent(options.view)}`);
+      if (options.settingsTab)
+        params.push(`settingsTab=${encodeURIComponent(options.settingsTab)}`);
+      if (options.reportKind)
+        params.push(`reportKind=${encodeURIComponent(options.reportKind)}`);
+      if (options.reportAnchor)
+        params.push(`reportAnchor=${encodeURIComponent(options.reportAnchor)}`);
+      if (options.rediscoverArticle)
+        params.push(
+          `rediscoverArticle=${encodeURIComponent(options.rediscoverArticle)}`,
+        );
+      if (options.rediscoverLibrary)
+        params.push(
+          `rediscoverLibrary=${encodeURIComponent(String(options.rediscoverLibrary))}`,
+        );
+      const query = params.join("&");
       this.dashboard = win.open(
-        `chrome://${config.addonRef}/content/activityLog.xhtml`,
+        `chrome://${config.addonRef}/content/activityLog.xhtml${query ? `?${query}` : ""}`,
         "ZoTracer-activity-log",
         "chrome,centerscreen,resizable",
       );
@@ -819,6 +1514,14 @@ export class UIManager {
       await binding.ready;
     }
     if (!win) {
+      if (this.updatesObserver) {
+        try {
+          prefsWithObservers().unregisterObserver(this.updatesObserver);
+        } catch {
+          /* the observer may already be gone */
+        }
+        this.updatesObserver = undefined;
+      }
       if (this.dashboard && !this.dashboard.closed) this.dashboard.close();
       this.dashboard = null;
     }

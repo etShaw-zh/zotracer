@@ -66,6 +66,7 @@ function frontend(options = {}) {
   let theme = "system";
   let nextFile = options.file ?? null;
   const manager = {
+    reportKinds: [],
     init: async () => {},
     getHistoryBackfillStatus: async () => null,
     getCharteroImportStatus: async () => null,
@@ -77,6 +78,14 @@ function frontend(options = {}) {
       cursor: 6,
       total: 6,
     }),
+    ensureWeeklyReportNotification: async () => true,
+    ensureReportNotification: async (kind) => {
+      manager.reportKinds.push(kind);
+      return true;
+    },
+    markAllNotificationsRead: async () => {
+      manager.markedAll = true;
+    },
     getStatistics: async () =>
       options.statistics ?? {
         activities: 10,
@@ -158,6 +167,7 @@ function frontend(options = {}) {
       return element;
     },
     number: (value) => String(value),
+    compact: (value) => String(value),
     getTheme: () => theme,
     setTheme: (choice) => {
       theme = choice;
@@ -206,14 +216,14 @@ test("byte sizes use the closest unit", () => {
   assert.equal(api.formatBytes(0), "0 B");
 });
 
-test("settings render four category tabs and show one panel at a time", async () => {
+test("settings render five category tabs and show one panel at a time", async () => {
   const f = frontend();
   f.ui.renderSettings();
   await flush();
   const tabs = f.host.all().filter((node) => node.className === "settings-tab");
   assert.deepEqual(
     tabs.map((node) => node.attributes.role),
-    ["tab", "tab", "tab", "tab"],
+    ["tab", "tab", "tab", "tab", "tab"],
   );
   assert.equal(tabs[0].attributes["aria-selected"], "true");
   const panels = f.host
@@ -221,7 +231,7 @@ test("settings render four category tabs and show one panel at a time", async ()
     .filter((node) => node.className === "settings-panel");
   assert.deepEqual(
     panels.map((node) => node.hidden),
-    [false, true, true, true],
+    [false, true, true, true, true],
   );
   tabs[1].listeners.click();
   await flush();
@@ -230,7 +240,7 @@ test("settings render four category tabs and show one panel at a time", async ()
     .filter((node) => node.className === "settings-panel");
   assert.deepEqual(
     after.map((node) => node.hidden),
-    [true, false, true, true],
+    [true, false, true, true, true],
   );
 });
 
@@ -316,6 +326,70 @@ test("the status bar section honours preferences that are already stored", async
   assert.equal(f.find("settings-status-enabled").checked, false);
   assert.equal(f.find("settings-status-primary").value, "days");
   assert.equal(f.find("settings-status-secondary").value, "none");
+});
+
+test("the updates section stores notification preferences", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+
+  const badges = f.find("settings-updates-badges");
+  assert.equal(badges.checked, true);
+  badges.checked = false;
+  badges.listeners.change();
+  assert.equal(f.prefs.get("extensions.zotero.zotracer.updates.badges"), false);
+
+  const weekly = f.find("settings-updates-weekly");
+  assert.equal(weekly.checked, false);
+  weekly.checked = true;
+  weekly.listeners.change();
+  await flush();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.updates.weeklyReview"),
+    true,
+  );
+
+  const monthly = f.find("settings-updates-monthly");
+  assert.equal(monthly.checked, false);
+  monthly.checked = true;
+  monthly.listeners.change();
+  await flush();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.updates.monthlyReview"),
+    true,
+  );
+  assert.deepEqual(f.ui.manager.reportKinds, ["month"]);
+
+  const annual = f.find("settings-updates-annual");
+  assert.equal(annual.checked, true);
+  annual.checked = false;
+  annual.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.updates.annualReview"),
+    false,
+  );
+
+  const rediscover = f.find("settings-updates-rediscover");
+  assert.equal(rediscover.checked, true);
+  rediscover.checked = false;
+  rediscover.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.updates.rediscover"),
+    false,
+  );
+});
+
+test("the updates section honours stored notification preferences", async () => {
+  const f = frontend({
+    prefs: [
+      ["extensions.zotero.zotracer.updates.badges", false],
+      ["extensions.zotero.zotracer.updates.weeklyReview", true],
+    ],
+  });
+  f.ui.renderSettings();
+  await flush();
+  assert.equal(f.find("settings-updates-badges").checked, false);
+  assert.equal(f.find("settings-updates-weekly").checked, true);
 });
 
 test("toggles persist the automatic update and debug preferences", async () => {
@@ -575,6 +649,79 @@ test("Chartero reading labels preserve shared attribution and reading detail", (
   assert.match(label, /group shared.*not attributed to you/);
   assert.match(label, /120 s/);
   assert.match(label, /3 pages/);
+});
+
+test("a requested settings tab opens directly", async () => {
+  const f = frontend();
+  f.ui.settingsTab = "status";
+  f.ui.renderSettings();
+  await flush();
+  assert.equal(
+    f.find("settings-panel-status").hidden,
+    false,
+    "the status panel opens",
+  );
+  assert.equal(f.find("settings-panel-personal").hidden, true);
+});
+
+test("status settings use full-width rows with per-item help only", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const page = f.find("settings-panel-status");
+  const rows = page
+    .all()
+    .filter((node) => node.className === "settings-setting");
+  assert.equal(rows.length, 8, "three status rows and five update rows");
+  assert.ok(
+    rows.every((row) =>
+      row.children[0]?.children?.some((child) => child.tag === "h3"),
+    ),
+    "every row has the standard left-hand label",
+  );
+  assert.equal(
+    page.all().filter((node) => node.className === "settings-subhead").length,
+    0,
+    "message and notification categories are not used",
+  );
+  const notes = page
+    .all()
+    .filter((node) => node.className === "settings-setting-note");
+  assert.equal(
+    notes.length,
+    2,
+    "only the two settings that need help carry it",
+  );
+  assert.ok(
+    rows.some((row) =>
+      row.children[1]?.children?.some(
+        (child) => child.id === "settings-status-primary",
+      ),
+    ),
+    "the primary metric sits in a standard control column",
+  );
+});
+
+test("status bar and updates live in their own category, not General", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const personal = f.find("settings-panel-personal").all();
+  const status = f.find("settings-panel-status").all();
+  assert.ok(!personal.some((n) => n.id === "settings-status-enabled"));
+  assert.ok(!personal.some((n) => n.id === "settings-updates-badges"));
+  assert.ok(status.some((n) => n.id === "settings-status-enabled"));
+  assert.ok(status.some((n) => n.id === "settings-updates-badges"));
+  assert.ok(status.some((n) => n.id === "settings-updates-weekly"));
+  assert.ok(
+    status.some((n) => n.id === "settings-updates-weekly"),
+    "update switches expose their names through the row label",
+  );
+  assert.equal(
+    status.some((n) => n.id === "settings-updates-mark-all"),
+    false,
+    "the settings page does not duplicate the inbox mark-all action",
+  );
 });
 
 test("settings group updates with appearance and keep database statistics under Data", async () => {

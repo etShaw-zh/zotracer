@@ -404,9 +404,7 @@ test("formatReportMarkdown renders structured report and respects excerpt/link t
     includeZoteroLinks: true,
   });
   assert.ok(
-    mdFull.includes(
-      "# Weekly Research Report — Dec 7 – Dec 13, 2026 · to date",
-    ),
+    mdFull.includes("# Weekly report — Dec 7 – Dec 13, 2026 · to date"),
   );
   assert.ok(
     mdFull.includes("[Paper \\[One\\]](zotero://select/library/items/ART1)"),
@@ -568,6 +566,39 @@ test("openReportHTML writes a temp HTML file and launches it in the default brow
   assert.deepEqual(launched, [outPath]);
 });
 
+test("listReportPeriods groups scoped activity into local report periods", () => {
+  const now = new Date(2026, 11, 9, 12);
+  const periods = reportModel.listReportPeriods({
+    model,
+    kind: "week",
+    scope: "personal",
+    allRows: [
+      row({ id: 1, timestamp: "2026-12-08 10:00:00", articleId: 1 }),
+      row({ id: 2, timestamp: "2026-12-07 09:00:00", articleId: 2 }),
+      row({ id: 3, timestamp: "2026-12-02 11:00:00", articleId: 1 }),
+      row({
+        id: 4,
+        timestamp: "2026-12-02 12:00:00",
+        articleId: 3,
+        libraryId: 2,
+        attribution: "shared-unattributed",
+      }),
+    ],
+    libraries,
+    now,
+  });
+  assert.deepEqual(
+    periods.map((period) => period.startKey),
+    ["2026-12-07", "2026-11-30"],
+  );
+  assert.equal(periods[0].total, 2);
+  assert.equal(periods[0].activeDays, 2);
+  assert.equal(periods[0].articles, 2);
+  assert.equal(periods[0].current, true);
+  assert.equal(periods[1].total, 1);
+  assert.equal(periods[1].current, false);
+});
+
 test("Reports toolbar orders scope All/Personal/Group, places group select to the left of scope, and uses an icon button for Open HTML", async () => {
   const makeNode = (tag) => {
     const attrs = {};
@@ -641,6 +672,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       id === "reports-toolbar" ? toolbar : id === "reports-view" ? view : null,
     icon: (name) => makeNode("svg:" + name),
     number: (n) => String(n),
+    compact: (n) => String(n),
     openArticle() {},
     notice() {},
   };
@@ -654,8 +686,14 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   ui.reportScope = "collaborative";
   await ui.renderReports();
 
-  assert.equal(toolbar.children.length, 3);
-  const actions = toolbar.children[2];
+  assert.equal(toolbar.children.length, 4);
+  const modeControl = toolbar.children[0];
+  assert.equal(modeControl.className, "period-control report-mode-control");
+  assert.deepEqual(
+    modeControl.children.map((button) => button.dataset.reportMode),
+    ["current", "archive"],
+  );
+  const actions = toolbar.children[3];
   assert.equal(actions.className, "toolbar-actions reports-toolbar-right");
   // Order inside toolbar-actions: [#report-group-select, .report-scope-control, #report-share-card, #report-open-html]
   assert.equal(actions.children.length, 4);
@@ -684,4 +722,19 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   assert.equal(openBtn.className, "icon-button");
   assert.ok(openBtn.title);
   assert.ok(openBtn.getAttribute("aria-label"));
+
+  ui.reportArchive = true;
+  await ui.renderReports();
+  const archive = view.children[0];
+  assert.equal(archive.className, "card report-archive");
+  const archiveList = archive.children[1];
+  const archiveRow = archiveList.children.find(
+    (node) => node.className === "report-archive-row",
+  );
+  assert.ok(archiveRow);
+  assert.equal(archiveRow.id, "report-archive-2026-12-01");
+  archiveRow.listeners.click();
+  assert.equal(ui.reportArchive, false);
+  assert.equal(ui.reportAnchor.getDate(), 1);
+  assert.equal(ui.reportAnchor.getMonth(), 11);
 });

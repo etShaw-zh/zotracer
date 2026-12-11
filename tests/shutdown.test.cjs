@@ -76,12 +76,20 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
+      "./modules/whatsNew": { prepareWhatsNew() {} },
       "./modules/activitiesLog": {
         ActivityLog: {
           stop: async () => {},
           synchronize: async () => {},
           ...activityOverrides,
         },
+      },
+      // The real scheduler arms long timers; startup only needs the flush.
+      "./modules/updateScheduler": {
+        startUpdateScheduler: (options) => ({
+          flush: () => options.run({ badges: true }),
+          stop() {},
+        }),
       },
       "./utils/locale": { initLocale() {}, getString() {} },
       "./utils/ztoolkit": { createZToolkit: () => ztoolkit },

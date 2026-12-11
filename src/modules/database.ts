@@ -18,9 +18,22 @@ import { readDashboardCollections } from "./dashboardCollections";
 import { readDashboardPublications } from "./dashboardPublications";
 import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
-import { readActivitySummary, type ActivitySummary } from "./activitySummary";
+import {
+  NotificationRepository,
+  type NotificationInput,
+} from "./db/notifications";
+import {
+  readEffectiveActivitySummary,
+  type ActivitySummary,
+} from "./activitySummary";
+import { takeWhatsNew } from "./whatsNew";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import { readDashboardSummary } from "./db/dashboard";
+import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
+import { badgeStates } from "./badgeProgress";
+import { DismissalRepository } from "./db/dismissals";
+import { selectRediscover, REDISCOVER_SCAN_LIMIT } from "./rediscoverUpdates";
+import { previousWeek } from "./weeklyReport";
 import {
   exportDatabase,
   importDatabase,
@@ -30,6 +43,18 @@ import {
   type DatabaseStatistics,
 } from "./db/transfer";
 import type { ActivityData, ItemData } from "./db/types";
+import { config } from "../../package.json";
+import {
+  ANNUAL_REVIEW_PREF,
+  MONTHLY_REVIEW_PREF,
+  WEEKLY_REVIEW_PREF,
+  ensureReport,
+  type ReportKind,
+  type ReportSummary,
+} from "./weeklyReport";
+
+export const UPDATES_REVISION_PREF =
+  "extensions.zotero.zotracer.updates.revision";
 
 export class DatabaseManager {
   private static instance: DatabaseManager;
@@ -164,14 +189,46 @@ export class DatabaseManager {
     return this.run(() => this.repository.getActivities(limit, offset));
   }
 
+  private feedLibraryIDs(): number[] {
+    try {
+      return Zotero.Libraries.getAll()
+        .filter((library) => library.libraryType === "feed")
+        .map((library) => library.libraryID)
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
+    } catch {
+      return [];
+    }
+  }
+
   /** Today, rolling seven days and streak for the title-bar status widget. */
   public getActivitySummary(now: Date = new Date()): Promise<ActivitySummary> {
-    return this.run(() => readActivitySummary(this.db, now));
+    return this.run(() =>
+      readEffectiveActivitySummary(this.db, now, this.feedLibraryIDs()),
+    );
   }
 
   /** Latest activity and top tags for the title-bar popover. */
   public getActivityDigest(now: Date = new Date()): Promise<ActivityDigest> {
-    return this.run(() => readActivityDigest(this.db, now));
+    return this.run(() =>
+      readActivityDigest(this.db, now, {
+        excludeLibraryIDs: this.feedLibraryIDs(),
+      }),
+    );
+  }
+
+  /** Whether an existing install already has recorded activity. */
+  public hasStoredHistory(): Promise<boolean> {
+    return this.run(async () => {
+      const rows = await this.db.queryAsync(
+        "SELECT 1 AS present FROM activities LIMIT 1",
+      );
+      return rows.length > 0;
+    });
+  }
+
+  /** Consume the one-time update notice for this version. */
+  public takeWhatsNew(version: string): boolean {
+    return takeWhatsNew(version);
   }
 
   public getActivitiesSimple() {
@@ -260,7 +317,11 @@ export class DatabaseManager {
         source === "personal" ? Zotero.Libraries.userLibraryID : ids,
         { shared: source === "collaborative" },
       );
-      return { ...data, sources };
+      return {
+        ...data,
+        sources,
+        dismissed: this.db ? await new DismissalRepository(this.db).list() : [],
+      };
     });
   }
 
@@ -360,6 +421,311 @@ export class DatabaseManager {
   // Explicit maintenance only: SQLite reuses freed pages without shrinking the file.
   public compactDatabase() {
     return this.run(() => this.db.queryAsync("VACUUM"));
+  }
+
+  public ensureReportNotification(kind: ReportKind): Promise<boolean> {
+    const prefs: Record<ReportKind, string> = {
+      week: WEEKLY_REVIEW_PREF,
+      month: MONTHLY_REVIEW_PREF,
+      year: ANNUAL_REVIEW_PREF,
+    };
+    const key = `${config.prefsPrefix}.${prefs[kind]}`;
+    return this.run(async () => {
+      const value = Zotero.Prefs.get(key, true);
+      const enabled = kind === "year" ? value !== false : value === true;
+      const added = await ensureReport(kind, {
+        enabled: () => enabled,
+        summary: async (from, to) => {
+          const summary = await readDashboardSummary(this.db, { from, to });
+          return {
+            total: summary.total,
+            activeDays: summary.activeDays,
+            articles: summary.articles,
+          } satisfies ReportSummary;
+        },
+        add: (input) => new NotificationRepository(this.db).add(input),
+      });
+      if (added) this.bumpUpdatesRevision();
+      return added;
+    });
+  }
+
+  public async ensureWeeklyReportNotification(): Promise<boolean> {
+    return this.ensureReportNotification("week");
+  }
+
+  public async ensurePeriodicReportNotifications(): Promise<number> {
+    const kinds: ReportKind[] = ["week", "month", "year"];
+    let added = 0;
+    for (const kind of kinds) {
+      try {
+        if (await this.ensureReportNotification(kind)) added++;
+      } catch {
+        /* one disabled or failed period must not block the others */
+      }
+    }
+    return added;
+  }
+
+  /** One-time inbox introduction, so the feature is discoverable. */
+  public ensureUpdatesIntroNotification(): Promise<boolean> {
+    return this.run(async () => {
+      const key = `${config.prefsPrefix}.updates.introShown`;
+      if (Zotero.Prefs.get(key, true) === true) return false;
+      const added = await new NotificationRepository(this.db).add({
+        id: "system:updates-intro",
+        kind: "system",
+        payload: { intro: true },
+      });
+      if (added) {
+        Zotero.Prefs.set(key, true, true);
+        this.bumpUpdatesRevision();
+      }
+      return added;
+    });
+  }
+
+  /** Surface one old annotation or note that has not been shown recently. */
+  public ensureRediscoverNotification(): Promise<boolean> {
+    return this.run(async () => {
+      const key = `${config.prefsPrefix}.updates.rediscover`;
+      if (Zotero.Prefs.get(key, true) === false) return false;
+      const repo = new NotificationRepository(this.db);
+      const weekKey = previousWeek(new Date()).key;
+      // At most one research review per week, however often the plugin restarts.
+      if (await repo.hasPeriod("rediscover", weekKey)) return false;
+      const now = Date.now();
+      const from = now - 365 * 24 * 60 * 60 * 1000;
+      const to = now - 90 * 24 * 60 * 60 * 1000;
+      const rows = await this.repository.getActivities(
+        REDISCOVER_SCAN_LIMIT,
+        0,
+        false,
+        { from, to, visibleOnly: true },
+      );
+      // Recently surfaced articles are skipped for now; dismissed ones forever.
+      const excluded = new Set<string>(
+        (await repo.list({ limit: 50 }))
+          .filter((row) => row.kind === "rediscover")
+          .map((row) => String(row.payload.articleKey || "")),
+      );
+      for (const dismissed of await new DismissalRepository(this.db).list())
+        excluded.add(dismissed);
+      const candidate = selectRediscover(
+        rows.filter(
+          (row) => row.libraryId == null || Number(row.libraryId) === 1,
+        ),
+        excluded,
+        { from, to, now },
+      );
+      if (!candidate) return false;
+      const added = await repo.add({
+        id: `rediscover:${candidate.articleKey}:${weekKey}`,
+        kind: "rediscover",
+        payload: {
+          title: candidate.title,
+          summary: candidate.excerpt,
+          articleKey: candidate.articleKey,
+          libraryID: candidate.libraryID,
+          reason: candidate.reason,
+        },
+      });
+      if (added) this.bumpUpdatesRevision();
+      return added;
+    });
+  }
+
+  /** Add recommendation reasons to reviews created before they were stored. */
+  public backfillRediscoverReasons(): Promise<number> {
+    return this.run(async () => {
+      const repo = new NotificationRepository(this.db);
+      const rows = await repo.list({ limit: 50 });
+      const targets = rows.filter(
+        (row) =>
+          row.kind === "rediscover" &&
+          !(
+            row.payload.reason &&
+            typeof row.payload.reason === "object" &&
+            typeof (row.payload.reason as any).kind === "string" &&
+            Number.isFinite((row.payload.reason as any).lastDays)
+          ),
+      );
+      if (!targets.length) return 0;
+      const now = Date.now();
+      const from = now - 365 * 24 * 60 * 60 * 1000;
+      const to = now - 90 * 24 * 60 * 60 * 1000;
+      const activities = await this.repository.getActivities(
+        REDISCOVER_SCAN_LIMIT,
+        0,
+        false,
+        { from, to, visibleOnly: true },
+      );
+      let updated = 0;
+      for (const target of targets) {
+        const payload = target.payload as Record<string, unknown>;
+        const articleKey = String(payload.articleKey || "");
+        if (!articleKey) continue;
+        const libraryID = Number(payload.libraryID) || undefined;
+        const matching = activities.filter(
+          (row) =>
+            row.articleKey === articleKey &&
+            (!libraryID || Number(row.libraryId) === libraryID),
+        );
+        if (!matching.length) continue;
+        const candidate = selectRediscover(matching, new Set(), {
+          from,
+          to,
+          now,
+        });
+        if (!candidate) continue;
+        if (
+          await repo.updatePayload(target.id, {
+            ...payload,
+            reason: candidate.reason,
+          })
+        )
+          updated++;
+      }
+      if (updated) this.bumpUpdatesRevision();
+      return updated;
+    });
+  }
+
+  /** Never offer this article again, and mark its review read. */
+  public dismissRediscover(
+    articleKey: string,
+    notificationId?: string,
+  ): Promise<void> {
+    return this.run(async () => {
+      await new DismissalRepository(this.db).dismiss(articleKey);
+      if (notificationId)
+        await new NotificationRepository(this.db).markRead(notificationId);
+      this.bumpUpdatesRevision();
+    });
+  }
+
+  /** Recompute badge tiers from the full local history, for startup alerts. */
+  public syncBadgeProgress(): Promise<number> {
+    return this.run(async () => {
+      const rows = await this.repository.getActivities();
+      const publications = await readDashboardPublications();
+      const badges = badgeStates(rows, publications);
+      const tiersKey = `${config.prefsPrefix}.updates.badgeTiers`;
+      const alertsKey = `${config.prefsPrefix}.updates.badges`;
+      const enabled = Zotero.Prefs.get(alertsKey, true) !== false;
+      const changed = await syncBadgeUpdates(
+        badges,
+        {
+          read: () => Zotero.Prefs.get(tiersKey, true),
+          write: (value) => Zotero.Prefs.set(tiersKey, value, true),
+          add: (input) => new NotificationRepository(this.db).add(input),
+        },
+        Date.now(),
+        enabled,
+      );
+      if (changed) this.bumpUpdatesRevision();
+      return changed;
+    });
+  }
+
+  public syncBadgeNotifications(badges: BadgeUpdate[]): Promise<number> {
+    const key = `${config.prefsPrefix}.updates.badgeTiers`;
+    return this.run(async () => {
+      const alertsKey = `${config.prefsPrefix}.updates.badges`;
+      const enabled = Zotero.Prefs.get(alertsKey, true) !== false;
+      const changed = await syncBadgeUpdates(
+        badges,
+        {
+          read: () => Zotero.Prefs.get(key, true),
+          write: (value) => Zotero.Prefs.set(key, value, true),
+          add: (input) => new NotificationRepository(this.db).add(input),
+        },
+        Date.now(),
+        enabled,
+      );
+      if (changed) this.bumpUpdatesRevision();
+      return changed;
+    });
+  }
+
+  public addNotification(input: NotificationInput): Promise<boolean> {
+    return this.run(async () => {
+      const added = await new NotificationRepository(this.db).add(input);
+      if (added) this.bumpUpdatesRevision();
+      return added;
+    });
+  }
+
+  public listNotifications(options?: { limit?: number; unreadOnly?: boolean }) {
+    return this.run(async () => {
+      const dismissed = new Set(await new DismissalRepository(this.db).list());
+      return new NotificationRepository(this.db).list({
+        ...options,
+        excludeArticleKeys: dismissed,
+      });
+    });
+  }
+
+  public countUnreadNotifications(): Promise<number> {
+    return this.run(() => new NotificationRepository(this.db).unreadCount());
+  }
+
+  public markNotificationRead(id: string): Promise<boolean> {
+    return this.run(async () => {
+      const changed = await new NotificationRepository(this.db).markRead(id);
+      if (changed) this.bumpUpdatesRevision();
+      return changed;
+    });
+  }
+
+  public markAllNotificationsRead(): Promise<void> {
+    return this.run(async () => {
+      await new NotificationRepository(this.db).markAllRead();
+      this.bumpUpdatesRevision();
+    });
+  }
+
+  private bumpUpdatesRevision() {
+    try {
+      Zotero.Prefs.set(UPDATES_REVISION_PREF, String(Date.now()), true);
+    } catch {
+      /* preferences may be unavailable during shutdown */
+    }
+  }
+
+  public pruneNotifications(): Promise<void> {
+    return this.run(() => new NotificationRepository(this.db).prune());
+  }
+
+  /**
+   * Run every idempotent update check. The cheap steps always run; the
+   * full-history badge pass only runs when the caller asks for it.
+   */
+  public async runUpdateChecks(
+    request: { badges?: boolean } = {},
+  ): Promise<void> {
+    const steps: Array<[string, () => Promise<unknown>]> = [
+      ["intro", () => this.ensureUpdatesIntroNotification()],
+      ["reasons", () => this.backfillRediscoverReasons()],
+      ["rediscover", () => this.ensureRediscoverNotification()],
+    ];
+    if (request.badges !== false)
+      steps.push(["badges", () => this.syncBadgeProgress()]);
+    steps.push(
+      ["weekly", () => this.ensurePeriodicReportNotifications()],
+      ["prune", () => this.pruneNotifications()],
+    );
+    for (const [name, step] of steps) {
+      try {
+        await step();
+      } catch (error) {
+        // One failing step must not block the others.
+        (Zotero as any).ZoTracer?.Diagnostics?.record?.(
+          `updates.${name}.failed`,
+          { code: (error as any)?.result },
+        );
+      }
+    }
   }
 
   public getStatistics(): Promise<DatabaseStatistics> {

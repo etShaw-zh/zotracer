@@ -9,6 +9,8 @@ const views = ["rediscover", "insights", "wander"];
 const INSIGHT_LIMIT_PRESETS = [20, 50, 100];
 const INSIGHT_MAX_RECORDS = 100;
 function attach(ui, zotero, win, dependencies = {}) {
+  const compact = (value) =>
+    ui.compact ? ui.compact(value) : ui.number(value);
   const model = dependencies.model || discoveryModel;
   const insights = dependencies.insights || defaultInsights;
   const now = dependencies.now || (() => new Date());
@@ -36,6 +38,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     groups: [],
     feeds: [],
     evidence: [],
+    dismissed: new Set(),
     loading: false,
     error: false,
     disposed: false,
@@ -338,7 +341,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         state.source === "subscriptions"
           ? "discovery-material-articles"
           : "discovery-material-fragments",
-        { count: state.loading ? "—" : ui.number(count) },
+        { count: state.loading ? "—" : compact(count) },
       ),
     );
     label.setAttribute("role", "status");
@@ -371,8 +374,8 @@ function attach(ui, zotero, win, dependencies = {}) {
           ? "discovery-rss-count-capped"
           : "discovery-data-capped",
         {
-          count: ui.number(count),
-          limit: ui.number(state.data.limit || 2000),
+          count: compact(count),
+          limit: compact(state.data.limit || 2000),
           source: sourceLabel(),
         },
       );
@@ -382,20 +385,146 @@ function attach(ui, zotero, win, dependencies = {}) {
   }
   function renderReview(host) {
     if (status(host) || empty(host)) return;
-    for (const group of model.dailyPicks(state.evidence, now(), 5)) {
+    const focus = ui.rediscoverFocus;
+    const useRanking = typeof model.reviewPicks === "function";
+    const reviewEvidence = state.evidence.filter(
+      (entry) =>
+        entry.kind !== "article" &&
+        !state.dismissed.has(String(entry.articleKey || "")),
+    );
+    let groups = useRanking
+      ? model.reviewPicks(reviewEvidence, now(), 5)
+      : model.dailyPicks(state.evidence, now(), 5);
+    let focused = null;
+    let focusMissing = false;
+    if (focus?.articleKey) {
+      const key = String(focus.articleKey);
+      const libraryID = Number(focus.libraryID) || undefined;
+      const matches = (entry) =>
+        String(entry?.articleKey || "") === key &&
+        (!libraryID || Number(entry.libraryID) === libraryID);
+      focused = groups.find((group) => matches(group.evidence[0])) || null;
+      if (!focused) {
+        const evidence = reviewEvidence.find(matches);
+        if (evidence) {
+          focused = useRanking
+            ? model.reviewPicks([evidence], now(), 1)[0] || null
+            : null;
+          if (!focused) {
+            focused = {
+              articleKey: evidence.articleKey,
+              title: evidence.title,
+              tags: evidence.tags || [],
+              evidence: [evidence],
+              reason: {
+                kind: evidence.comment
+                  ? "comment"
+                  : evidence.kind === "note"
+                    ? "notes"
+                    : "annotations",
+                comments: evidence.comment ? 1 : 0,
+                annotations: evidence.kind === "annotation" ? 1 : 0,
+                notes: evidence.kind === "note" ? 1 : 0,
+                days: 1,
+                lastDays: Math.max(
+                  1,
+                  Math.round(
+                    (+now() - +new Date(evidence.timestamp)) / 86400000,
+                  ),
+                ),
+              },
+            };
+          }
+        } else {
+          focusMissing = true;
+        }
+      }
+      // A deep link focuses once; later renders behave like a normal visit.
+      delete ui.rediscoverFocus;
+    }
+    if (focusMissing) {
+      host.append(
+        node("p", "discovery-focus-note", tr("discovery-review-missing")),
+      );
+    } else if (focused) {
+      host.append(
+        node("p", "discovery-focus-note", tr("discovery-from-updates")),
+      );
+      groups = [focused, ...groups.filter((group) => group !== focused)];
+    }
+
+    const why = (group) => {
+      if (!group.reason) return "";
+      const key = model.reviewWhy?.(group.reason) || "";
+      if (!key) return "";
+      return tr(key, {
+        count: compact(
+          group.reason.kind === "notes"
+            ? group.reason.notes
+            : group.reason.annotations,
+        ),
+        days: compact(group.reason.days || 1),
+      });
+    };
+    const card = (group, isFocused = false, lead = false) => {
       const e = group.evidence[0];
-      const card = node("article", "discovery-card");
+      const nodeCard = node(
+        "article",
+        "discovery-card" +
+          (isFocused ? " is-focused" : "") +
+          (lead ? " discovery-lead-card" : ""),
+      );
+      nodeCard.setAttribute("data-article-key", group.articleKey);
       const top = node("div", "discovery-card-top");
+      const reasonKind =
+        typeof group.reason === "string"
+          ? group.reason
+          : group.reason?.kind || "";
+      const chipKey =
+        reasonKind === "comment"
+          ? "discovery-chip-comment"
+          : reasonKind === "annotations"
+            ? "discovery-chip-annotations"
+            : reasonKind === "notes"
+              ? "discovery-chip-notes"
+              : reasonKind === "article"
+                ? "discovery-chip-article"
+                : "discovery-reason-" + reasonKind;
       top.append(
-        node("span", "discovery-chip", tr("discovery-reason-" + group.reason)),
+        node("span", "discovery-chip", tr(chipKey)),
         node("span", "muted", kind(e) + " · " + date(e.timestamp)),
       );
-      card.append(top);
-      content(card, e, group.title);
+      nodeCard.append(top);
+      content(nodeCard, e, group.title);
+      const explanation = why(group);
+      const lastRead = group.reason?.lastDays
+        ? tr("discovery-why-last-read", {
+            days: compact(group.reason.lastDays),
+          })
+        : "";
+      const whyText = [explanation, lastRead].filter(Boolean).join(" · ");
+      if (whyText) nodeCard.append(node("p", "discovery-why", whyText));
       const source = openSource(e);
-      if (source) card.append(source);
-      card.append(context(e));
-      host.append(card);
+      if (source) nodeCard.append(source);
+      nodeCard.append(context(e));
+      return nodeCard;
+    };
+    for (const group of groups) {
+      host.append(card(group, group === focused));
+    }
+
+    const leads =
+      typeof model.leadPicks === "function"
+        ? model.leadPicks(state.evidence, 4)
+        : [];
+    if (leads.length) {
+      host.append(
+        node("h3", "discovery-subheading", tr("discovery-saved-papers")),
+      );
+      for (const group of leads) host.append(card(group, false, true));
+    }
+    if (!groups.length && !leads.length && !focusMissing) {
+      host.append(node("div", "discovery-empty", tr("discovery-review-empty")));
     }
   }
   function renderWander(host, footer) {
@@ -435,7 +564,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       node(
         "span",
         "discovery-step",
-        tr("discovery-encounter", { count: ui.number(state.steps) }),
+        tr("discovery-encounter", { count: compact(state.steps) }),
       ),
     );
     card.append(head);
@@ -496,7 +625,7 @@ function attach(ui, zotero, win, dependencies = {}) {
           "h4",
           "",
           tr("discovery-wander-context-heading", {
-            count: ui.number(related.length),
+            count: compact(related.length),
           }),
         ),
         closeCtx,
@@ -541,7 +670,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     const contextBtn = button(
       related.length
         ? tr("discovery-wander-context-count", {
-            count: ui.number(related.length),
+            count: compact(related.length),
           })
         : tr("discovery-context"),
       () => {
@@ -905,7 +1034,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         node(
           "span",
           "muted",
-          `${run.model} · ${tr("insights-records", { count: ui.number(run.recordCount) })}`,
+          `${run.model} · ${tr("insights-records", { count: compact(run.recordCount) })}`,
         ),
       );
       list.append(item);
@@ -1070,7 +1199,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         node(
           "p",
           "discovery-loading-subtitle",
-          tr("discovery-generating-detail", { count: ui.number(count) }),
+          tr("discovery-generating-detail", { count: compact(count) }),
         ),
         skeletons,
       );
@@ -1098,11 +1227,11 @@ function attach(ui, zotero, win, dependencies = {}) {
             "discovery-preview-title",
             preview.destination
               ? tr("discovery-send-summary", {
-                  count: ui.number(p.count),
+                  count: compact(p.count),
                   endpoint: preview.destination,
                 })
               : tr("discovery-preview-summary", {
-                  count: ui.number(p.count),
+                  count: compact(p.count),
                 }),
           ),
         );
@@ -1113,7 +1242,7 @@ function attach(ui, zotero, win, dependencies = {}) {
             tr("discovery-truncated-badge"),
           );
           badge.title = tr("discovery-payload-truncated", {
-            limit: ui.number(preview.effectiveLimit || config.maxRecords),
+            limit: compact(preview.effectiveLimit || config.maxRecords),
           });
           head.append(badge);
         }
@@ -1144,7 +1273,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         const active =
           state.customSelection === null && config.maxRecords === preset;
         const pick = button(
-          tr("insights-limit-option", { count: ui.number(preset) }),
+          tr("insights-limit-option", { count: compact(preset) }),
           () => {
             config.maxRecords = preset;
             resetSelection();
@@ -1172,15 +1301,15 @@ function attach(ui, zotero, win, dependencies = {}) {
           "span",
           "muted",
           tr("insights-selected-count", {
-            selected: ui.number(p ? p.count : 0),
-            total: ui.number(candidates.length),
+            selected: compact(p ? p.count : 0),
+            total: compact(candidates.length),
             kb: (bytes / 1024).toFixed(1),
           }),
         ),
       );
       const selectAllCount = Math.min(candidates.length, config.maxRecords);
       const selectAll = button(
-        tr("insights-select-all", { count: ui.number(selectAllCount) }),
+        tr("insights-select-all", { count: compact(selectAllCount) }),
         () => {
           state.customSelection = new Set(
             candidates.slice(0, selectAllCount).map((item) => item.id),
@@ -1246,7 +1375,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         check.setAttribute("data-preview-select", candidate.id);
         check.setAttribute(
           "aria-label",
-          tr("insights-item-select-aria", { index: ui.number(idx + 1) }),
+          tr("insights-item-select-aria", { index: compact(idx + 1) }),
         );
         check.addEventListener("change", () => {
           const next = new Set(
@@ -1313,7 +1442,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       if (candidates.length > visibleCount) {
         const more = button(
           tr("insights-show-more-candidates", {
-            remaining: ui.number(candidates.length - visibleCount),
+            remaining: compact(candidates.length - visibleCount),
           }),
           () => {
             state.previewVisible += 50;
@@ -1698,7 +1827,7 @@ function attach(ui, zotero, win, dependencies = {}) {
             node(
               "span",
               "insights-toolbar-summary muted",
-              tr("insights-history-count", { count: ui.number(total) }),
+              tr("insights-history-count", { count: compact(total) }),
             ),
           );
         }
@@ -1880,6 +2009,9 @@ function attach(ui, zotero, win, dependencies = {}) {
           state.evidence = model.buildEvidence(data.rows, {
             source: selectedSource,
           });
+          state.dismissed = new Set(
+            (data.dismissed || []).map((key) => String(key)),
+          );
         }
         state.current = null;
       } catch {

@@ -258,7 +258,8 @@ function attach(ui, zotero, win) {
     if (ui.icon) element.append(ui.icon(icon));
     return element;
   };
-  const format = (v) => (ui.number ? ui.number(v) : String(v));
+  const format = (v) =>
+    ui.compact ? ui.compact(v) : ui.number ? ui.number(v) : String(v);
   const canFetch = (v) => {
     try {
       const endpoint = insights.validateEndpoint(v.endpoint);

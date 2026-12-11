@@ -3,6 +3,7 @@ const categoryDefinitions = [
   { id: "reading", name: "Opening and paging", color: "#12b981" },
   { id: "annotations", name: "Annotations", color: "#4385ee" },
   { id: "notes", name: "Notes", color: "#8874dc" },
+  { id: "attachments", name: "Attachments", color: "#4f9f95" },
   { id: "library", name: "Library activity", color: "#d9a349" },
 ];
 function dateOf(value) {
@@ -95,6 +96,7 @@ function category(row) {
     )
   )
     return "reading";
+  if (row.itemType === "attachment") return "attachments";
   return "library";
 }
 function tagNames(row) {
@@ -190,31 +192,94 @@ function rankArticles(rows) {
       a.id.localeCompare(b.id),
   );
 }
+const READING_SESSION_GAP_MS = 30 * 60 * 1000;
+
+function isReadingRow(row) {
+  const type = row?.type || "";
+  const event = row?.event || "";
+  return (
+    type === "chartero" ||
+    (type === "tab" && (event === "select" || event === "close")) ||
+    (type === "file" && ["open", "close", "pageChange"].includes(event))
+  );
+}
+
+function readingSessionKey(row) {
+  if (row?.attachmentId != null) return `a:${row.attachmentId}`;
+  if (row?.articleId != null) return `r:${row.articleId}`;
+  return `s:${row?.id ?? ""}`;
+}
+
+/**
+ * Keep raw rows for the timeline, but expose one row per reading session to
+ * aggregate statistics. Page turns and closes do not add a second activity.
+ */
+function effectiveRows(rows) {
+  const sorted = [...(rows || [])].sort((a, b) => {
+    const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
+    if (Number.isFinite(delta) && delta !== 0) return delta;
+    return Number(a.id || 0) - Number(b.id || 0);
+  });
+  const lastByKey = new Map();
+  const result = [];
+  for (const row of sorted) {
+    if (!isReadingRow(row)) {
+      result.push(row);
+      continue;
+    }
+    if (row.type === "chartero") {
+      result.push(row);
+      continue;
+    }
+    const key = readingSessionKey(row);
+    if (row.event === "close") {
+      lastByKey.delete(key);
+      continue;
+    }
+    const at = +dateOf(row.timestamp);
+    const previous = lastByKey.get(key);
+    if (
+      previous === undefined ||
+      !Number.isFinite(at) ||
+      at - previous > READING_SESSION_GAP_MS
+    ) {
+      result.push(row);
+    }
+    if (Number.isFinite(at)) lastByKey.set(key, at);
+    else lastByKey.delete(key);
+  }
+  return result;
+}
+
 function summarize(rows) {
+  const effective = effectiveRows(rows);
   const counts = new Map(categoryDefinitions.map((c) => [c.id, 0]));
   const days = new Set();
-  for (const row of rows) {
+  for (const row of effective) {
     counts.set(category(row), counts.get(category(row)) + 1);
     const day = dayKey(row.timestamp);
     if (day) days.add(day);
   }
   return {
-    total: rows.length,
-    articles: rankArticles(rows).length,
+    total: effective.length,
+    articles: rankArticles(effective).length,
     activeDays: days.size,
     annotations: counts.get("annotations"),
     notes: counts.get("notes"),
+    attachments: counts.get("attachments"),
     reading: counts.get("reading"),
     categories: categoryDefinitions.map((c) => ({
       ...c,
       count: counts.get(c.id),
-      percent: rows.length ? (counts.get(c.id) / rows.length) * 100 : 0,
+      percent: effective.length
+        ? (counts.get(c.id) / effective.length) * 100
+        : 0,
     })),
   };
 }
 function daily(rows) {
   const groups = new Map();
-  for (const row of rows) {
+  for (const row of effectiveRows(rows)) {
     const day = dayKey(row.timestamp);
     if (!day) continue;
     let group = groups.get(day);
@@ -226,6 +291,7 @@ function daily(rows) {
         reading: 0,
         annotations: 0,
         notes: 0,
+        attachments: 0,
         library: 0,
       };
       groups.set(day, group);
@@ -480,6 +546,7 @@ function collectionBreakdown(rows, relations, collections, parent = null) {
         reading: 0,
         annotations: 0,
         notes: 0,
+        attachments: 0,
         library: 0,
         articleKeys: new Set(),
         activityIDs: [],
@@ -1062,6 +1129,7 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
       reading: 0,
       annotations: 0,
       notes: 0,
+      attachments: 0,
       library: 0,
     }));
     for (const row of rows) {
@@ -1111,12 +1179,20 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
       reading: 0,
       annotations: 0,
       notes: 0,
+      attachments: 0,
       library: 0,
     };
     group.end = dayStr;
     if (!isFuture) group.future = false;
     if (!isContext) group.context = false;
-    for (const field of ["total", "reading", "annotations", "notes", "library"])
+    for (const field of [
+      "total",
+      "reading",
+      "annotations",
+      "notes",
+      "attachments",
+      "library",
+    ])
       group[field] += source?.[field] || 0;
     groups.set(key, group);
   }
@@ -1185,6 +1261,7 @@ const api = {
   tagNames,
   filterActivities,
   rankArticles,
+  effectiveRows,
   summarize,
   daily,
   rankEntities,
@@ -1217,6 +1294,7 @@ export {
   tagNames,
   filterActivities,
   rankArticles,
+  effectiveRows,
   summarize,
   daily,
   rankEntities,

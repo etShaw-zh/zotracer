@@ -24,10 +24,29 @@ function loadTS(file, globals = {}, cache = new Map()) {
         const target = path.resolve(path.dirname(file), name);
         if (fs.existsSync(target + ".ts"))
           return loadTS(target + ".ts", globals, cache);
+        if (fs.existsSync(target) && target.endsWith(".mjs"))
+          return loadModule(target, globals, cache);
       }
       return require(name);
     },
   };
+  vm.runInNewContext(
+    ts.transpileModule(fs.readFileSync(file, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+      },
+    }).outputText,
+    context,
+    { filename: file },
+  );
+  return exports;
+}
+function loadModule(file, globals, cache) {
+  if (cache.has(file)) return cache.get(file);
+  const exports = {};
+  cache.set(file, exports);
+  const context = { exports, console, ...globals };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(file, "utf8"), {
       compilerOptions: {

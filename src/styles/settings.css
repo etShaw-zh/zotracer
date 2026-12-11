@@ -646,3 +646,33 @@
     width: min(320px, 100%);
   }
 }
+
+.settings-subhead {
+  margin: 4px 0 -2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Update switches need their own visible labels: several share one card. */
+.settings-switch.settings-switch-labeled > span {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+/* Status settings use the same full-width label/control rows as the other
+   settings categories; only switch/action alignment is specific to them. */
+.settings-setting-controls .settings-switch {
+  justify-content: flex-end;
+}
+.settings-status:empty {
+  display: none;
+}

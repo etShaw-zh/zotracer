@@ -28,19 +28,33 @@
   outline-offset: 1px;
 }
 
-/* The plugin mark with its plate recoloured to toolbar grey. Fixed colours on
-   purpose: the plate has to stay grey and the book white in both themes. */
+/* A muted green outline keeps the brand present without a saturated plate. */
 .zotracer-status-mark {
+  position: relative;
   width: 16px;
   height: 16px;
   flex: none;
-  background: url("chrome://zotracer/content/icons/zotracer-mark-toolbar.svg")
-    center / contain no-repeat;
-  opacity: 0.9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #5f9b87;
 }
 
-.zotracer-status-button:hover .zotracer-status-mark,
-.zotracer-status-button:focus-visible .zotracer-status-mark {
+.zotracer-status-mark .zotracer-brand-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  opacity: 0.95;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.zotracer-status-button:hover .zotracer-status-mark .zotracer-brand-icon,
+.zotracer-status-button:focus-visible
+  .zotracer-status-mark
+  .zotracer-brand-icon {
+  color: #4c947c;
   opacity: 1;
 }
 
@@ -137,13 +151,14 @@
 
 .zotracer-panel {
   box-sizing: border-box;
-  width: 320px;
+  width: 340px;
+  height: 560px;
+  max-height: min(78vh, 560px);
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: min(78vh, 720px);
-  overflow-y: auto;
+  gap: 12px;
+  overflow: hidden;
   color: var(--zr-ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-size: 13px;
@@ -282,177 +297,18 @@
   background: transparent;
 }
 
-.zotracer-panel-segmented {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.zotracer-panel-segment {
-  border: 0;
-  border-radius: 5px;
-  padding: 2px 6px;
-  background: transparent;
-  color: var(--zr-faint);
-  font-family: inherit;
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.zotracer-panel-segment[aria-pressed="true"] {
-  background: var(--zr-soft);
-  color: var(--zr-ink);
-}
-
-.zotracer-panel-segment:focus-visible {
-  outline: 2px solid var(--zr-green);
-  outline-offset: 1px;
-}
-
-.zotracer-panel-chart-wrap {
-  position: relative;
-  padding-left: 24px;
-}
-
-.zotracer-panel-axis-max,
-.zotracer-panel-axis-zero {
-  position: absolute;
-  left: 0;
-  color: var(--zr-faint);
-  font-size: 8px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.zotracer-panel-axis-max {
-  top: 1px;
-}
-
-.zotracer-panel-axis-zero {
-  bottom: 0;
-}
-
-.zotracer-panel-chart-grid line {
-  stroke: var(--zr-ink);
-  stroke-opacity: 0.12;
-  stroke-dasharray: 2 2;
-  vector-effect: non-scaling-stroke;
-}
-
-.zotracer-panel-axis-x {
+.zotracer-panel-footer {
+  flex: none;
   display: flex;
-  justify-content: space-between;
-  padding-left: 24px;
-  margin-top: 2px;
-  color: var(--zr-faint);
-  font-size: 8px;
-  font-variant-numeric: tabular-nums;
-}
-
-.zotracer-panel-chart {
-  display: block;
-  width: 100%;
-  height: 56px;
-}
-
-.zotracer-panel-chart-area {
-  fill: var(--zr-heat-2);
-  fill-opacity: 0.35;
-  stroke: none;
-}
-
-.zotracer-panel-chart-line {
-  fill: none;
-  stroke: var(--zr-heat-4);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.zotracer-panel-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.zotracer-panel-article {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 9px;
-  border-top: 1px solid var(--zr-hair);
-}
-
-.zotracer-panel-article:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.zotracer-panel-article-title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--zr-body);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.zotracer-panel-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.zotracer-panel-chip {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--zr-chip);
-  color: var(--zr-muted);
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-}
-
-.zotracer-panel-collection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
   gap: 8px;
-  padding: 5px 0;
+  padding-top: 10px;
   border-top: 1px solid var(--zr-hair);
-  font-size: 11px;
 }
 
-.zotracer-panel-collection:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.zotracer-panel-collection-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--zr-body);
-}
-
-.zotracer-panel-collection-count {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.zotracer-panel-collection-share {
-  min-width: 34px;
-  text-align: right;
-  color: var(--zr-faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.zotracer-panel-empty {
-  color: var(--zr-faint);
-  font-size: 11px;
-}
-
-.zotracer-panel-open {
-  height: 32px;
+.zotracer-panel-open,
+.zotracer-panel-settings {
+  box-sizing: border-box;
+  height: 34px;
   border: 0;
   border-radius: 9px;
   background: var(--zr-green);
@@ -461,17 +317,341 @@
   font-size: 11px;
   font-weight: 550;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.zotracer-panel-open {
+  flex: 1;
+  min-width: 0;
+}
+
+.zotracer-panel-settings {
+  width: 34px;
+  flex: none;
+  background: var(--zr-soft);
+  color: var(--zr-body);
 }
 
 .zotracer-panel-open:hover {
   background: var(--zr-green-hover);
 }
 
-.zotracer-panel-open:focus-visible {
+.zotracer-panel-settings:hover {
+  background: var(--zr-chip);
+  color: var(--zr-ink);
+}
+
+.zotracer-panel-open:focus-visible,
+.zotracer-panel-settings:focus-visible {
   outline: 2px solid var(--zr-green);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+.zotracer-panel-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
 #zotracer-status-panel [data-hidden="true"] {
   display: none !important;
+}
+
+/* Unread research updates: a dot on the pill and a short inbox at the top of
+   the panel. The dot is decorative; the accessible label carries the count. */
+.zotracer-status-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--toolbar-bgcolor, #fff);
+  background: #e5484d;
+  box-sizing: content-box;
+  z-index: 1;
+}
+
+/* One unread is a quiet dot; multiple unread show a small count badge. */
+.zotracer-status-dot[data-count="true"] {
+  top: -4px;
+  right: -6px;
+  width: auto;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  .zotracer-status-dot {
+    border-color: #1c1b22;
+  }
+}
+
+.zotracer-panel-updates {
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zotracer-updates-mark-all {
+  all: unset;
+  flex: none;
+  color: var(--zr-green);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.zotracer-updates-mark-all:hover {
+  color: var(--zr-green-hover);
+  text-decoration: underline;
+}
+
+.zotracer-updates-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.zotracer-update {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.zotracer-update:hover {
+  background: var(--zr-soft);
+}
+
+.zotracer-update:focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: -2px;
+}
+
+/* A review row with its dismiss action beside it. The action stays out of the
+   way until the row is hovered or the button itself is focused. */
+.zotracer-update-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.zotracer-update-row .zotracer-update {
+  flex: 1;
+  min-width: 0;
+}
+
+.zotracer-update-dismiss {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 6px;
+  border-radius: 6px;
+  color: var(--zr-faint);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.zotracer-update-row:hover .zotracer-update-dismiss,
+.zotracer-update-dismiss:focus-visible {
+  opacity: 1;
+}
+
+.zotracer-update-dismiss:hover {
+  background: var(--zr-chip);
+  color: var(--zr-ink);
+}
+
+.zotracer-update-dismiss:focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: -2px;
+}
+
+.zotracer-update-dismiss[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.zotracer-update-kind {
+  flex: none;
+  margin-top: 1px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--zr-chip);
+  color: var(--zr-green);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.zotracer-update-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zotracer-update-title {
+  overflow: hidden;
+  color: var(--zr-ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zotracer-update[data-unread="true"] .zotracer-update-title {
+  font-weight: 650;
+}
+
+.zotracer-update-summary,
+.zotracer-update-time {
+  overflow: hidden;
+  color: var(--zr-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zotracer-updates-hint {
+  color: var(--zr-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.zotracer-updates-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 12px;
+  border: 1px solid var(--zr-hair);
+  border-radius: 9px;
+  background: var(--zr-soft);
+}
+.zotracer-updates-empty-title {
+  color: var(--zr-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.zotracer-updates-empty-body {
+  color: var(--zr-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.zotracer-update[data-unread="true"] {
+  background: color-mix(in srgb, var(--zr-green) 7%, transparent);
+}
+
+.zotracer-update[data-kind="badge"] .zotracer-update-kind {
+  color: #b07a16;
+  background: color-mix(in srgb, #d9a349 16%, transparent);
+}
+.zotracer-update[data-kind="report"] .zotracer-update-kind {
+  color: var(--zr-green);
+  background: color-mix(in srgb, var(--zr-green) 14%, transparent);
+}
+.zotracer-update[data-kind="rediscover"] .zotracer-update-kind {
+  color: #3f73d8;
+  background: color-mix(in srgb, #4385ee 14%, transparent);
+}
+.zotracer-update[data-kind="system"] .zotracer-update-kind {
+  color: var(--zr-muted);
+  background: var(--zr-chip);
+}
+
+/* First-run guidance anchored to the activity pill. */
+#zotracer-status-hint {
+  --panel-padding: 0px;
+  --arrowpanel-padding: 0px;
+}
+#zotracer-status-hint .zotracer-hint-content {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 18px;
+  color: var(--text-color, inherit);
+  font: menu;
+}
+#zotracer-status-hint .zotracer-hint-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#zotracer-status-hint .zotracer-hint-description {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#zotracer-status-hint .zotracer-hint-never {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#zotracer-status-hint .zotracer-hint-never-input {
+  margin: 0;
+}
+#zotracer-status-hint .zotracer-hint-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+#zotracer-status-hint .zotracer-hint-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--material-border-color, #abb6af);
+  border-radius: 5px;
+  font: inherit;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+#zotracer-status-hint .zotracer-hint-open {
+  background: #078866;
+  border-color: #078866 !important;
+  color: #fff;
+}
+#zotracer-status-hint .zotracer-hint-dismiss {
+  background: transparent;
+  color: inherit;
+}
+#zotracer-status-hint .zotracer-hint-actions button:focus-visible,
+#zotracer-status-hint .zotracer-hint-never-input:focus-visible {
+  outline: 2px solid var(--focus-border-color, #078866);
+  outline-offset: 2px;
 }

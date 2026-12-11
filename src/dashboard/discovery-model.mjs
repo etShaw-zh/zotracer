@@ -89,6 +89,7 @@ function buildEvidence(rows, { source = "personal" } = {}) {
       articleKey,
       title: r.articleTitle || r.subjectTitle || "",
       text,
+      comment: kind === "annotation" ? normalizeText(r.annotationComment) : "",
       timestamp: String(r.timestamp),
       tags: [...new Set([...tags(r.subjectTags), ...tags(r.annotationTags)])],
       kind,
@@ -225,6 +226,183 @@ function dailyPicks(evidence, now = new Date(), limit = 5) {
     )
     .slice(0, Math.max(0, limit));
 }
+const REVIEW_WEIGHT = {
+  comment: 3,
+  annotation: 2,
+  note: 2,
+  day: 1,
+  recency: 2,
+};
+const REVIEW_MAX_DAYS = 7;
+const DAY_MS = 86400000;
+
+function evidenceTime(value) {
+  const text = String(value || "");
+  const local = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(
+    text,
+  );
+  if (local)
+    return +new Date(
+      +local[1],
+      +local[2] - 1,
+      +local[3],
+      +local[4],
+      +local[5],
+      +local[6],
+    );
+  const time = Date.parse(text);
+  return Number.isFinite(time) ? time : NaN;
+}
+
+function evidenceDay(value) {
+  return String(value || "").slice(0, 10);
+}
+
+function reviewWhy(reason) {
+  if (!reason) return "";
+  const days = Math.max(1, Number(reason.days) || 1);
+  if (reason.kind === "comment") return "discovery-why-comment";
+  if (reason.kind === "notes") return "discovery-why-notes";
+  if (reason.kind === "article") return "discovery-why-article";
+  return "discovery-why-annotations";
+}
+
+function reviewReason(group, nowMs = Date.now()) {
+  const latest = evidenceTime(group.latest);
+  const lastDays =
+    Number.isFinite(latest) && nowMs > latest
+      ? Math.max(1, Math.round((nowMs - latest) / DAY_MS))
+      : 1;
+  const comments = group.evidence.filter((e) => e.comment).length;
+  const annotations = group.evidence.filter(
+    (e) => e.kind === "annotation",
+  ).length;
+  const notes = group.evidence.filter((e) => e.kind === "note").length;
+  const days = new Set(group.evidence.map((e) => evidenceDay(e.timestamp)))
+    .size;
+  return {
+    kind: comments ? "comment" : annotations >= notes ? "annotations" : "notes",
+    comments,
+    annotations,
+    notes,
+    days: Math.max(1, days),
+    lastDays,
+  };
+}
+
+function reviewScore(reason, latest, from, to) {
+  const recency =
+    Number.isFinite(latest) && to > from
+      ? Math.min(1, Math.max(0, (latest - from) / (to - from)))
+      : 0;
+  return (
+    reason.comments * REVIEW_WEIGHT.comment +
+    reason.annotations * REVIEW_WEIGHT.annotation +
+    reason.notes * REVIEW_WEIGHT.note +
+    Math.min(reason.days, REVIEW_MAX_DAYS) * REVIEW_WEIGHT.day +
+    recency * REVIEW_WEIGHT.recency
+  );
+}
+
+function groupReviewEvidence(evidence, now = new Date()) {
+  const nowMs = +now;
+  const from = nowMs - 365 * DAY_MS;
+  const to = nowMs - 90 * DAY_MS;
+  const groups = new Map();
+  for (const e of evidence || []) {
+    if (
+      !e?.articleKey ||
+      e.kind === "article" ||
+      e.evidenceType === "title-only"
+    )
+      continue;
+    const at = evidenceTime(e.timestamp);
+    if (!Number.isFinite(at) || at < from || at > to) continue;
+    const key = String(e.libraryID) + ":" + e.articleKey;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        articleKey: e.articleKey,
+        title: e.title || "",
+        tags: [],
+        evidence: [],
+        latest: "",
+      };
+      groups.set(key, group);
+    }
+    group.evidence.push(e);
+    group.tags = [...new Set([...group.tags, ...(e.tags || [])])];
+    if (!group.title && e.title) group.title = e.title;
+    if (String(e.timestamp) > group.latest) group.latest = String(e.timestamp);
+  }
+  return [...groups.values()]
+    .map((group) => {
+      group.evidence.sort(
+        (a, b) =>
+          Number(Boolean(b.comment)) - Number(Boolean(a.comment)) ||
+          String(b.timestamp).localeCompare(String(a.timestamp)),
+      );
+      const reason = reviewReason(group, nowMs);
+      const latest = evidenceTime(group.latest);
+      return {
+        ...group,
+        reason,
+        score: reviewScore(reason, latest, from, to),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        String(b.latest).localeCompare(String(a.latest)) ||
+        String(a.articleKey).localeCompare(String(b.articleKey)),
+    );
+}
+
+/**
+ * Rank old notes and annotations with the same signals as the weekly message.
+ * Article-only subscription leads are deliberately excluded.
+ */
+function reviewPicks(evidence, now = new Date(), limit = 5) {
+  return groupReviewEvidence(evidence, now).slice(0, Math.max(0, limit));
+}
+
+/** Article-only subscription/saved leads, kept outside the review ranking. */
+function leadPicks(evidence, limit = 4) {
+  const groups = new Map();
+  for (const e of evidence || []) {
+    if (!e?.articleKey) continue;
+    if (e.kind !== "article" && e.evidenceType !== "title-only") continue;
+    const key = String(e.libraryID) + ":" + e.articleKey;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        articleKey: e.articleKey,
+        title: e.title || "",
+        tags: [],
+        evidence: [e],
+        latest: String(e.timestamp || ""),
+        reason: {
+          kind: "article",
+          comments: 0,
+          annotations: 0,
+          notes: 0,
+          days: 1,
+        },
+      };
+      groups.set(key, group);
+    } else {
+      group.evidence.push(e);
+      group.tags = [...new Set([...group.tags, ...(e.tags || [])])];
+      if (!group.title && e.title) group.title = e.title;
+      if (String(e.timestamp) > group.latest)
+        group.latest = String(e.timestamp);
+    }
+  }
+  return [...groups.values()]
+    .sort((a, b) => String(b.latest).localeCompare(String(a.latest)))
+    .slice(0, Math.max(0, limit));
+}
+
 function wanderPool(evidence, tag = "") {
   return evidence.filter((e) => !tag || e.tags.includes(tag));
 }
@@ -246,6 +424,9 @@ const api = {
   buildEvidence,
   buildSubscriptionEvidence,
   dailyPicks,
+  reviewPicks,
+  leadPicks,
+  reviewWhy,
   wanderPool,
   nextWander,
 };
@@ -254,6 +435,9 @@ export {
   buildEvidence,
   buildSubscriptionEvidence,
   dailyPicks,
+  reviewPicks,
+  leadPicks,
+  reviewWhy,
   wanderPool,
   nextWander,
 };

@@ -80,7 +80,7 @@ async function openReportHTML(report, html, zotero) {
 function formatDeltaBadge(deltaObj, ui) {
   if (!deltaObj) return { text: "—", cls: "neutral" };
   const sign = deltaObj.delta > 0 ? "+" : "";
-  const diff = `${sign}${ui.number(deltaObj.delta)}`;
+  const diff = `${sign}${ui.compact(deltaObj.delta)}`;
   const text =
     deltaObj.pct !== null ? `${diff} (${sign}${deltaObj.pct}%)` : diff;
   const cls =
@@ -105,6 +105,7 @@ function attach(ui, zotero, win) {
   if (ui.reportGroupId === undefined) ui.reportGroupId = null;
   if (ui.reportIncludeExcerpts === undefined) ui.reportIncludeExcerpts = true;
   ui.lastReport = null;
+  if (ui.reportArchive === undefined) ui.reportArchive = false;
 
   function currentScopeLabel() {
     if (ui.reportScope === "personal") return tr("scope-personal");
@@ -173,6 +174,27 @@ function attach(ui, zotero, win) {
     toolbar.hidden = ui.view !== "reports";
     toolbar.replaceChildren();
 
+    const modeControl = el(doc, "div", "period-control report-mode-control");
+    modeControl.setAttribute("role", "group");
+    modeControl.setAttribute("aria-label", tr("report-mode-label"));
+    for (const [mode, labelKey] of [
+      ["current", "report-mode-current"],
+      ["archive", "report-mode-archive"],
+    ]) {
+      const btn = el(doc, "button", "", tr(labelKey));
+      btn.type = "button";
+      btn.id = `report-mode-${mode}`;
+      btn.dataset.reportMode = mode;
+      const selected = Boolean(ui.reportArchive) === (mode === "archive");
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+      btn.addEventListener("click", () => {
+        ui.reportArchive = mode === "archive";
+        ui.renderReports();
+      });
+      modeControl.append(btn);
+    }
+
     const kindControl = el(doc, "div", "period-control report-kind-control");
     kindControl.setAttribute("role", "group");
     kindControl.setAttribute("aria-label", tr("report-kind-label"));
@@ -230,6 +252,7 @@ function attach(ui, zotero, win) {
     datesWrap.append(nav);
 
     const right = el(doc, "div", "toolbar-actions reports-toolbar-right");
+    datesWrap.hidden = Boolean(ui.reportArchive);
     const groups = (ui.libraries || []).filter((l) => l.type === "group");
     if (ui.reportScope === "collaborative" && groups.length) {
       const select = el(doc, "select", "report-group-select");
@@ -284,6 +307,7 @@ function attach(ui, zotero, win) {
     shareBtn.type = "button";
     shareBtn.title = tr("report-share-card");
     shareBtn.setAttribute("aria-label", tr("report-share-card"));
+    shareBtn.hidden = Boolean(ui.reportArchive);
     shareBtn.disabled = !report.metrics.total;
     shareBtn.append(ui.icon("shareCard"));
     shareBtn.addEventListener("click", () => {
@@ -300,12 +324,13 @@ function attach(ui, zotero, win) {
     openHtmlBtn.type = "button";
     openHtmlBtn.title = tr("report-open-html");
     openHtmlBtn.setAttribute("aria-label", tr("report-open-html"));
+    openHtmlBtn.hidden = Boolean(ui.reportArchive);
     openHtmlBtn.disabled = !report.metrics.total;
     openHtmlBtn.append(ui.icon("share"));
     openHtmlBtn.addEventListener("click", handleOpenHTML);
 
     right.append(shareBtn, openHtmlBtn);
-    toolbar.append(kindControl, datesWrap, right);
+    toolbar.append(modeControl, kindControl, datesWrap, right);
   }
 
   function renderStackedBars(buckets, kind) {
@@ -321,13 +346,19 @@ function attach(ui, zotero, win) {
       const bar = el(doc, "div", "report-bar-stack");
       bar.style.height = `${heightPct}%`;
       if (b.total > 0) {
-        for (const cat of ["reading", "annotations", "notes", "library"]) {
+        for (const cat of [
+          "reading",
+          "annotations",
+          "notes",
+          "attachments",
+          "library",
+        ]) {
           if (!b[cat]) continue;
           const seg = el(doc, "span", `report-bar-seg cat-${cat}`);
           seg.style.height = `${(b[cat] / b.total) * 100}%`;
           bar.append(seg);
         }
-        barTrack.title = `${b.date}: ${ui.number(b.total)}`;
+        barTrack.title = `${b.date}: ${ui.compact(b.total)}`;
       }
       barTrack.append(bar);
       let label;
@@ -370,7 +401,7 @@ function attach(ui, zotero, win) {
       item.append(
         el(doc, "span", "report-weekday-name", dayLabel),
         barBg,
-        el(doc, "span", "report-weekday-count", ui.number(bucket.total)),
+        el(doc, "span", "report-weekday-count", ui.compact(bucket.total)),
       );
       strip.append(item);
     }
@@ -405,7 +436,7 @@ function attach(ui, zotero, win) {
       box.style.gridColumnStart = String(cell.col + 1);
       box.style.gridRowStart = String(cell.row + 1);
       if (cell.inYear && !cell.future) {
-        box.title = `${cell.date}: ${ui.number(cell.count)}`;
+        box.title = `${cell.date}: ${ui.compact(cell.count)}`;
       }
       grid.append(box);
     }
@@ -430,7 +461,7 @@ function attach(ui, zotero, win) {
       meta.push(
         tr("report-peak-day", {
           date: d,
-          count: ui.number(report.rhythm.peakBucket.total),
+          count: ui.compact(report.rhythm.peakBucket.total),
         }),
       );
     } else if (report.kind === "month") {
@@ -438,7 +469,7 @@ function attach(ui, zotero, win) {
         meta.push(
           tr("report-peak-day", {
             date: report.rhythm.peakDay.date,
-            count: ui.number(report.rhythm.peakDay.total),
+            count: ui.compact(report.rhythm.peakDay.total),
           }),
         );
       }
@@ -461,14 +492,14 @@ function attach(ui, zotero, win) {
         meta.push(
           tr("report-peak-month", {
             month: m,
-            count: ui.number(report.rhythm.peakMonth.total),
+            count: ui.compact(report.rhythm.peakMonth.total),
           }),
         );
       }
       if (report.rhythm.longestWeekStreak > 0) {
         meta.push(
           tr("report-longest-streak", {
-            weeks: ui.number(report.rhythm.longestWeekStreak),
+            weeks: ui.compact(report.rhythm.longestWeekStreak),
           }),
         );
       }
@@ -504,7 +535,7 @@ function attach(ui, zotero, win) {
           "subtle",
           tr("report-most-revisited", {
             title: report.mostRevisitedArticle.title,
-            days: ui.number(report.mostRevisitedArticle.activeDays),
+            days: ui.compact(report.mostRevisitedArticle.activeDays),
           }),
         ),
       );
@@ -556,9 +587,9 @@ function attach(ui, zotero, win) {
       if (article.journal) subMeta.push(article.journal);
       subMeta.push(
         tr("report-article-meta", {
-          annotations: ui.number(article.annotations),
-          notes: ui.number(article.notes),
-          days: ui.number(article.activeDays),
+          annotations: ui.compact(article.annotations),
+          notes: ui.compact(article.notes),
+          days: ui.compact(article.activeDays),
         }),
       );
       row.append(
@@ -629,7 +660,7 @@ function attach(ui, zotero, win) {
         const li = el(doc, "li", "report-rank-row");
         const left = el(doc, "span", "report-rank-name", col.name);
         const right = el(doc, "span", "report-rank-stats");
-        right.append(el(doc, "strong", "", ui.number(col.total)));
+        right.append(el(doc, "strong", "", ui.compact(col.total)));
         if (col.delta !== 0) {
           const sign = col.delta > 0 ? "+" : "";
           right.append(
@@ -637,7 +668,7 @@ function attach(ui, zotero, win) {
               doc,
               "span",
               `report-delta-inline ${col.delta > 0 ? "up" : "down"}`,
-              `${sign}${ui.number(col.delta)}`,
+              `${sign}${ui.compact(col.delta)}`,
             ),
           );
         }
@@ -660,7 +691,7 @@ function attach(ui, zotero, win) {
             doc,
             "span",
             "report-tag-pill",
-            `#${t.name} · ${ui.number(t.count)}`,
+            `#${t.name} · ${ui.compact(t.count)}`,
           ),
         );
       }
@@ -683,7 +714,7 @@ function attach(ui, zotero, win) {
           const li = el(doc, "li", "report-rank-row");
           li.append(
             el(doc, "span", "report-rank-name", author.title),
-            el(doc, "strong", "", ui.number(author.count)),
+            el(doc, "strong", "", ui.compact(author.count)),
           );
           list.append(li);
         }
@@ -703,7 +734,7 @@ function attach(ui, zotero, win) {
           const li = el(doc, "li", "report-rank-row");
           li.append(
             el(doc, "span", "report-rank-name", journal.title),
-            el(doc, "strong", "", ui.number(journal.count)),
+            el(doc, "strong", "", ui.compact(journal.count)),
           );
           list.append(li);
         }
@@ -766,6 +797,101 @@ function attach(ui, zotero, win) {
     return nodes;
   }
 
+  function renderArchive() {
+    const host = ui.byId("reports-view");
+    if (!host) return;
+    const periods = reportModel.listReportPeriods({
+      model: ui.model,
+      kind: ui.reportKind,
+      scope: ui.reportScope,
+      groupId: ui.reportGroupId,
+      allRows: ui.workspaceRows(),
+      libraries: ui.libraries || [],
+      now: new Date(),
+    });
+    const card = el(doc, "section", "card report-archive");
+    const head = el(doc, "div", "report-archive-head");
+    const title = el(doc, "div", "report-archive-title-wrap");
+    title.append(
+      el(doc, "h2", "", tr("report-archive-title")),
+      el(doc, "p", "report-archive-subtitle", tr("report-archive-subtitle")),
+    );
+    head.append(title);
+    if (periods.length) {
+      head.append(
+        el(
+          doc,
+          "span",
+          "report-archive-count",
+          tr("report-archive-count", { count: ui.compact(periods.length) }),
+        ),
+      );
+    }
+    card.append(head);
+    if (!periods.length) {
+      card.append(el(doc, "p", "empty-note", tr("report-archive-empty")));
+      host.append(card);
+      return;
+    }
+    const list = el(doc, "div", "report-archive-list");
+    let lastYear = "";
+    for (const period of periods) {
+      const year = period.startKey.slice(0, 4);
+      if (year !== lastYear) {
+        lastYear = year;
+        list.append(el(doc, "h3", "report-archive-year", year));
+      }
+      const label = formatPeriodLabel({
+        kind: ui.reportKind,
+        range: {
+          start: period.start,
+          end: period.end,
+          isCurrent: period.current,
+        },
+      });
+      const row = el(doc, "button", "report-archive-row");
+      row.type = "button";
+      row.id = `report-archive-${period.startKey}`;
+      row.setAttribute("aria-label", `${label}: ${tr("report-archive-open")}`);
+      const info = el(doc, "span", "report-archive-info");
+      info.append(
+        el(doc, "span", "report-archive-period", label),
+        el(
+          doc,
+          "span",
+          "report-archive-summary",
+          tr("report-archive-summary", {
+            count: ui.compact(period.total),
+            days: ui.compact(period.activeDays),
+            articles: ui.compact(period.articles),
+          }),
+        ),
+      );
+      if (period.current) {
+        info.append(
+          el(
+            doc,
+            "span",
+            "report-archive-current",
+            tr("report-archive-current"),
+          ),
+        );
+      }
+      row.append(
+        info,
+        el(doc, "span", "report-archive-open", tr("report-archive-open")),
+      );
+      row.addEventListener("click", () => {
+        ui.reportArchive = false;
+        ui.reportAnchor = new Date(+period.start);
+        ui.renderReports();
+      });
+      list.append(row);
+    }
+    card.append(list);
+    host.append(card);
+  }
+
   ui.renderReports = async function () {
     // Reports compare against the whole history and derive period milestones.
     await ui.ensureAllActivities?.();
@@ -787,6 +913,11 @@ function attach(ui, zotero, win) {
     ui.lastReport = report;
     renderToolbar(report);
     host.replaceChildren();
+
+    if (ui.reportArchive) {
+      renderArchive();
+      return;
+    }
 
     if (report.coverage.partialCoverage) {
       const banner = el(
@@ -846,7 +977,7 @@ function attach(ui, zotero, win) {
       const delta = formatDeltaBadge(deltaObj, ui);
       card.append(
         el(doc, "span", "report-kpi-label", tr(labelKey)),
-        el(doc, "strong", "report-kpi-value", ui.number(value)),
+        el(doc, "strong", "report-kpi-value", ui.compact(value)),
         el(
           doc,
           "span",
@@ -864,21 +995,21 @@ function attach(ui, zotero, win) {
         doc,
         "span",
         "report-meta-pill",
-        `${tr("report-kpi-added")}: ${ui.number(report.metrics.addedArticles)}`,
+        `${tr("report-kpi-added")}: ${ui.compact(report.metrics.addedArticles)}`,
       ),
       el(
         doc,
         "span",
         "report-meta-pill",
-        `${tr("report-kpi-revisited")}: ${ui.number(report.metrics.revisitedArticles)}`,
+        `${tr("report-kpi-revisited")}: ${ui.compact(report.metrics.revisitedArticles)}`,
       ),
       el(
         doc,
         "span",
         "report-meta-pill",
         tr("report-carryover-summary", {
-          continued: ui.number(report.carryover.continuedArticles),
-          added: ui.number(report.carryover.newArticles),
+          continued: ui.compact(report.carryover.continuedArticles),
+          added: ui.compact(report.carryover.newArticles),
         }),
       ),
     );

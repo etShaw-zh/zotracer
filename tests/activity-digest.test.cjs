@@ -9,11 +9,12 @@ const {
   rollupByRoot,
 } = loadTS("src/modules/activityDigest.ts");
 
-test("the four categories match the dashboard buckets", () => {
+test("the five categories match the dashboard buckets", () => {
   assert.equal(categoryOf({ subjectType: "annotation" }), "annotations");
   assert.equal(categoryOf({ subjectType: "note" }), "notes");
   assert.equal(categoryOf({ sourceType: "file" }), "reading");
   assert.equal(categoryOf({ sourceType: "tab" }), "reading");
+  assert.equal(categoryOf({ subjectType: "attachment" }), "attachments");
   assert.equal(categoryOf({ subjectType: "journalArticle" }), "library");
   assert.equal(categoryOf({}), "library");
 });
@@ -83,37 +84,68 @@ test("the rollup keeps only the busiest roots", () => {
   assert.equal(rolled[0].count, 9);
 });
 
-function fakeDb(rows) {
+function fakeDb(events) {
   const calls = [];
   return {
     calls,
     async queryAsync(sql, params = []) {
       calls.push({ sql, params });
-      if (sql.includes("substr(timestamp, 1, 10)")) return rows.days ?? [];
-      if (sql.includes("p.collection_ids AS ids"))
-        return rows.collections ?? [];
-      if (sql.includes("a.article_id IN")) return rows.types ?? [];
-      if (sql.includes("GROUP BY a.article_id")) return rows.recent ?? [];
-      return [];
+      return events;
     },
   };
 }
 
+function event(overrides) {
+  return {
+    id: 1,
+    timestamp: "2026-05-10 10:00:00",
+    sourceType: "item",
+    sourceEvent: "add",
+    attachmentId: null,
+    articleId: 1,
+    subject_type: "annotation",
+    title: "Attention is all you need",
+    ids: "[3]",
+    ...overrides,
+  };
+}
+
 test("the digest maps recent articles with their activity mix", async () => {
-  const db = fakeDb({
-    recent: [
-      { id: 1, title: "Attention is all you need", count: 20 },
-      { id: 2, title: null, count: 4 },
-    ],
-    types: [
-      { id: 1, source_type: "item", subject_type: "annotation", count: 17 },
-      { id: 1, source_type: "file", subject_type: "journalArticle", count: 3 },
-      { id: 2, source_type: "file", subject_type: "journalArticle", count: 4 },
-    ],
-    collections: [{ ids: "[3]", count: 20 }],
-    days: [{ day: "2026-05-10", count: 7 }],
-  });
-  const digest = await readActivityDigest(db, new Date("2026-05-10T12:00:00"));
+  const events = [];
+  for (let i = 0; i < 17; i++)
+    events.push(
+      event({
+        id: i + 1,
+        timestamp: `2026-05-10 09:${String(i).padStart(2, "0")}:00`,
+      }),
+    );
+  for (let i = 0; i < 3; i++)
+    events.push(
+      event({
+        id: 30 + i,
+        timestamp: `2026-05-10 11:0${i}:00`,
+        sourceType: "file",
+        sourceEvent: "open",
+        attachmentId: 100 + i,
+        subject_type: "journalArticle",
+      }),
+    );
+  for (let i = 0; i < 4; i++)
+    events.push(
+      event({
+        id: 40 + i,
+        timestamp: `2026-05-10 08:0${i}:00`,
+        sourceType: "file",
+        sourceEvent: "open",
+        attachmentId: 200 + i,
+        articleId: 2,
+        subject_type: "journalArticle",
+        title: null,
+        ids: null,
+      }),
+    );
+  const db = fakeDb(events);
+  const digest = await readActivityDigest(db, new Date("2026-05-10T22:00:00"));
   assert.equal(digest.recent.length, 2);
   assert.equal(digest.recent[0].title, "Attention is all you need");
   assert.equal(digest.recent[0].total, 20);
@@ -124,47 +156,74 @@ test("the digest maps recent articles with their activity mix", async () => {
     '[["annotations",17],["reading",3]]',
   );
   assert.equal(digest.recent[1].title, null);
-  assert.equal(digest.collectionTotal, 20);
+  assert.equal(digest.collectionTotal, 24);
   assert.equal(digest.days.length, 1);
+  assert.equal(digest.days[0].count, 24);
+});
+
+test("the digest collapses a reading session to one activity", async () => {
+  const events = [
+    event({
+      id: 1,
+      timestamp: "2026-05-10 10:00:00",
+      sourceType: "tab",
+      sourceEvent: "select",
+      attachmentId: 7,
+      subject_type: "journalArticle",
+    }),
+    event({
+      id: 2,
+      timestamp: "2026-05-10 10:00:01",
+      sourceType: "file",
+      sourceEvent: "open",
+      attachmentId: 7,
+      subject_type: "journalArticle",
+    }),
+    event({
+      id: 3,
+      timestamp: "2026-05-10 10:05:00",
+      sourceType: "file",
+      sourceEvent: "pageChange",
+      attachmentId: 7,
+      subject_type: "journalArticle",
+    }),
+    event({
+      id: 4,
+      timestamp: "2026-05-10 10:10:00",
+      sourceType: "tab",
+      sourceEvent: "close",
+      attachmentId: 7,
+      subject_type: "journalArticle",
+    }),
+  ];
+  const digest = await readActivityDigest(
+    fakeDb(events),
+    new Date("2026-05-10T22:00:00"),
+  );
+  assert.equal(digest.recent[0].total, 1);
+  assert.equal(digest.days[0].count, 1);
 });
 
 test("an empty database produces empty sections instead of throwing", async () => {
-  const digest = await readActivityDigest(fakeDb({}), new Date());
+  const digest = await readActivityDigest(fakeDb([]), new Date());
   assert.equal(digest.recent.length, 0);
   assert.equal(digest.collections.length, 0);
   assert.equal(digest.collectionTotal, 0);
   assert.equal(digest.days.length, 0);
 });
 
-test("queries only read visible activities and window the collections", async () => {
-  const db = fakeDb({ recent: [], collections: [], types: [], days: [] });
+test("the digest reads only visible, windowed rows and excludes feeds", async () => {
+  const db = fakeDb([]);
   await readActivityDigest(db, new Date("2026-05-10T12:00:00"), {
     recentLimit: 3,
     collectionDays: 30,
+    excludeLibraryIDs: [4, 5, 4],
   });
-  const recent = db.calls.find((call) =>
-    call.sql.includes("GROUP BY a.article_id"),
-  ).sql;
-  assert.match(recent, /a\.visible=1/);
-  assert.match(recent, /LIMIT \?/);
-  const collections = db.calls.find((call) =>
-    call.sql.includes("p.collection_ids AS ids"),
-  );
-  assert.match(collections.sql, /a\.visible=1/);
-  assert.equal(collections.params[0], "2026-04-11 00:00:00");
-});
-
-test("the per-article detail query binds each article id", async () => {
-  const db = fakeDb({
-    recent: [
-      { id: 1, title: "A", count: 2 },
-      { id: 2, title: "B", count: 1 },
-    ],
-    types: [],
-  });
-  await readActivityDigest(db, new Date("2026-05-10T12:00:00"));
-  const detail = db.calls.find((call) => call.sql.includes("a.article_id IN"));
-  assert.match(detail.sql, /IN \(\?,\?\)/);
-  assert.equal(JSON.stringify(detail.params), "[1,2]");
-  assert.match(detail.sql, /a\.visible=1/);
+  assert.equal(db.calls.length, 1);
+  const sql = db.calls[0].sql;
+  assert.match(sql, /a\.visible=1/);
+  assert.match(sql, /a\.timestamp>=\?/);
+  assert.match(sql, /NOT IN \(\?,\?\)/);
+  assert.equal(db.calls[0].params[0], "2020-11-18 00:00:00");
+  assert.equal(JSON.stringify(db.calls[0].params.slice(1)), "[4,5]");
 });

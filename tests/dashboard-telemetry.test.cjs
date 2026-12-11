@@ -284,6 +284,7 @@ test("settings UI defaults telemetry off, displays JSON preview, and wires manua
       return el;
     },
     number: String,
+    compact: String,
     getTheme: () => "system",
     manager: {
       init: async () => {},

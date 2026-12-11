@@ -7,16 +7,24 @@ import { createZToolkit } from "./utils/ztoolkit";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
 import { HttpClient } from "./utils/http";
+import { prepareWhatsNew } from "./modules/whatsNew";
 import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
+import {
+  startUpdateScheduler,
+  type UpdateScheduler,
+} from "./modules/updateScheduler";
 
 let notifierID: string | undefined;
 let storageStopped = false;
+let updateScheduler: UpdateScheduler | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
   diagnostics.record("storage.stopping");
+  updateScheduler?.stop();
+  updateScheduler = undefined;
   if (notifierID) {
     Zotero.Notifier.unregisterObserver(notifierID);
     notifierID = undefined;
@@ -38,6 +46,7 @@ async function onStartup() {
   }
 
   (Zotero as any).ZoTracer.Diagnostics = diagnostics;
+  (Zotero as any).ZoTracer.version = version;
   diagnostics.record("storage.starting");
   initLocale();
   ensureStatusWidgetDefaults();
@@ -57,6 +66,12 @@ async function onStartup() {
   }
   if (Zotero.closing || storageStopped) {
     return;
+  }
+  try {
+    const existingInstall = await dbManager.hasStoredHistory();
+    prepareWhatsNew(version, undefined, existingInstall);
+  } catch {
+    prepareWhatsNew(version);
   }
   Zotero.ZoTracer.DatabaseManager = DatabaseManager;
   Zotero.ZoTracer.HttpClient = HttpClient;
@@ -82,6 +97,13 @@ async function onStartup() {
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
+  // Updates follow activity, not just startup: a milestone reached mid-session
+  // or a week that ends while Zotero stays open still produces its message.
+  updateScheduler = startUpdateScheduler({
+    run: (request) => dbManager.runUpdateChecks(request),
+    subscribe: (listener) => ActivityLog.onChange(listener),
+  });
+  updateScheduler.flush();
   void dbManager.startHistoryBackfill().catch((error) => {
     diagnostics.record("history.failed", { code: (error as any)?.result });
     ztoolkit.log("[ZoTracer] Added history recovery failed", error);

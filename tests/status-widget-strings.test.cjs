@@ -3,32 +3,49 @@ const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
 
 const CATALOG = {
-  "status-widget-label": "ZoTracer research activity",
-  "status-widget-preparing": "Preparing your library history…",
+  "status-widget-label": "ZoTracer records summary",
+  "status-widget-preparing": "Preparing your records…",
   "status-widget-metric-today": "Today",
   "status-widget-metric-week": "7 days",
   "status-widget-metric-streak": "Streak",
   "status-widget-metric-total": "Total",
-  "status-widget-metric-days": "Active days",
+  "status-widget-metric-days": "Days recorded",
   "status-widget-menu-primary": "Primary metric",
   "status-widget-menu-secondary": "Secondary metric",
   "status-widget-menu-none": "None",
   "status-widget-menu-open": "Open dashboard",
   "status-widget-panel-month": "30 days",
-  "status-widget-panel-recent": "Recent",
-  "status-widget-panel-heat": "Activity",
-  "status-widget-panel-trend": "Trend",
-  "status-widget-panel-collections": "Collections",
+  "status-widget-panel-recent": "Recent records",
+  "status-widget-panel-heat": "Record heat",
+  "status-widget-panel-collections": "Frequent collections",
   "status-widget-panel-untitled": "Untitled",
   "status-widget-panel-empty": "No activity recorded yet",
   "status-widget-panel-open": "Open dashboard",
   "status-widget-category-reading": "Reading",
   "status-widget-category-annotations": "Annotations",
   "status-widget-category-notes": "Notes",
-  "status-widget-category-library": "Library",
+  "status-widget-category-attachments": "Attachments",
+  "status-widget-category-library": "Library changes",
+  "updates-report-weekly": "Catalog weekly",
+  "updates-report-monthly": "Catalog monthly",
+  "updates-report-annual": "Catalog annual",
+  "updates-hint": "Catalog hint",
+  "updates-empty-title": "Catalog empty",
+  "updates-empty": "Catalog empty body",
+  "updates-why-comment": "Catalog comment",
+  "updates-why-annotations":
+    "{ $count } Catalog highlights over { $days } days",
+  "updates-why-notes": "{ $count } Catalog notes over { $days } days",
+  "updates-why-fallback": "Catalog fallback reason",
+  "updates-why-last-read": "last read { $days } days ago",
 };
 
-function setup({ language, prefs = new Map(), catalog = true } = {}) {
+function setup({
+  language,
+  prefs = new Map(),
+  catalog = true,
+  notifications = [],
+} = {}) {
   let currentLanguage = language;
   const captured = [],
     writes = [],
@@ -67,6 +84,11 @@ function setup({ language, prefs = new Map(), catalog = true } = {}) {
             days: 1,
             lastDay: null,
           }),
+          listNotifications: async () => notifications,
+          countUnreadNotifications: async () =>
+            notifications.filter((row) => row.readAt === null).length,
+          markNotificationRead: async () => true,
+          markAllNotificationsRead: async () => {},
         }),
       },
     },
@@ -186,34 +208,125 @@ test("every metric slot gets a real caption, never undefined", async () => {
   }
 });
 
-test("the popover strings are wired, including the four categories", async () => {
+test("the popover strings are wired for the chart and updates layout", async () => {
   const ui = setup();
   await ui.manager.registerStatusWidget(ui.window());
   const { strings } = ui.captured[0];
   assert.equal(typeof ui.captured[0].getDigest, "function");
-  for (const key of [
-    "today",
-    "week",
-    "month",
-    "heat",
-    "trend",
-    "recent",
-    "collections",
-    "empty",
-    "untitled",
-    "open",
-  ]) {
+  for (const key of ["today", "week", "month", "heat", "open"]) {
     assert.equal(typeof strings.panel[key], "string", `panel.${key}`);
     assert.ok(strings.panel[key].length > 0, `panel.${key} must not be empty`);
   }
-  assert.deepEqual(Object.keys(strings.panel.categories).sort(), [
-    "annotations",
-    "library",
-    "notes",
-    "reading",
-  ]);
-  for (const value of Object.values(strings.panel.categories))
-    assert.ok(typeof value === "string" && value.length > 0);
+  assert.equal(typeof strings.updates.settings, "string");
+  assert.ok(strings.updates.settings.length > 0);
+  assert.equal(strings.updates.hint, "Catalog hint");
+  assert.equal(strings.updates.emptyTitle, "Catalog empty");
+  assert.equal(strings.updates.emptyBody, "Catalog empty body");
+});
+
+test("report updates take their title from the catalog cadence keys", async () => {
+  const report = (kind, id, periodStart, periodEnd) => ({
+    id,
+    kind: "report",
+    createdAt: 1,
+    readAt: null,
+    periodStart,
+    periodEnd,
+    payload: { kind, count: 3 },
+  });
+  const ui = setup({
+    notifications: [
+      report("week", "report:week:2026-W49", "2026-11-30", "2026-12-06"),
+      report("month", "report:month:2026-11", "2026-11-01", "2026-11-30"),
+      report("year", "report:year:2025", "2025-01-01", "2025-12-31"),
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.deepEqual(
+    items.map((item) => item.title),
+    ["Catalog weekly", "Catalog monthly", "Catalog annual"],
+  );
+});
+
+test("dashboard language overrides stored report text and compacts counts", async () => {
+  const report = {
+    id: "report:month:2026-11",
+    kind: "report",
+    createdAt: 1,
+    readAt: null,
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    payload: {
+      kind: "month",
+      count: 16446,
+      title: "每月回顾",
+      summary: "2026-11-01 – 2026-11-30 · 16446 条活动",
+    },
+  };
+  const english = setup({ language: "en-US", notifications: [report] });
+  await english.manager.registerStatusWidget(english.window());
+  let item = (await english.captured[0].getUpdates()).items[0];
+  assert.equal(item.title, "Monthly report");
+  assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 16.4K activities");
+
+  const chinese = setup({ language: "zh-CN", notifications: [report] });
+  await chinese.manager.registerStatusWidget(chinese.window());
+  item = (await chinese.captured[0].getUpdates()).items[0];
+  assert.equal(item.title, "每月回顾");
+  assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 1.6万 条活动");
+});
+
+test("a research review explains why it was recommended", async () => {
+  const ui = setup({
+    notifications: [
+      {
+        id: "rediscover:PAPER001:2026-W49",
+        kind: "rediscover",
+        createdAt: 1,
+        readAt: null,
+        periodStart: null,
+        periodEnd: null,
+        payload: {
+          title: "Attention",
+          summary: "An excerpt",
+          reason: {
+            kind: "annotations",
+            comments: 0,
+            annotations: 6,
+            notes: 0,
+            days: 3,
+            lastDays: 100,
+          },
+        },
+      },
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.equal(
+    items[0].summary,
+    "6 Catalog highlights over 3 days · last read 100 days ago",
+  );
+});
+
+test("an older review without structured signals still explains itself", async () => {
+  const ui = setup({
+    notifications: [
+      {
+        id: "rediscover:PAPER001:2026-W48",
+        kind: "rediscover",
+        createdAt: 1,
+        readAt: null,
+        periodStart: null,
+        periodEnd: null,
+        payload: { title: "Older review", summary: "An old excerpt" },
+      },
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.equal(items[0].summary, "Catalog fallback reason");
 });
 
 test("English fallbacks are used when the Fluent catalog is unavailable", async () => {
@@ -221,7 +334,7 @@ test("English fallbacks are used when the Fluent catalog is unavailable", async 
   await ui.manager.registerStatusWidget(ui.window());
   const { strings } = ui.captured[0];
   assert.equal(strings.metrics.today, "Today");
-  assert.equal(strings.metrics.days, "Active days");
+  assert.equal(strings.metrics.days, "Days recorded");
   assert.equal(strings.menuNone, "None");
 });
 
@@ -233,18 +346,12 @@ test("the dashboard language override reaches every caption", async () => {
   assert.equal(strings.metrics.week, "近7天");
   assert.equal(strings.metrics.streak, "连续");
   assert.equal(strings.metrics.total, "累计");
-  assert.equal(strings.metrics.days, "活跃天数");
-  assert.equal(strings.preparing, "正在准备文库历史…");
+  assert.equal(strings.metrics.days, "记录天数");
+  assert.equal(strings.preparing, "正在整理你的记录…");
   assert.equal(strings.menuPrimary, "主指标");
   assert.equal(strings.menuNone, "不显示");
   assert.equal(strings.panel.month, "30天");
-  assert.equal(strings.panel.recent, "最近阅读");
-  assert.equal(strings.panel.heat, "活跃度");
-  assert.equal(strings.panel.trend, "趋势");
-  assert.equal(strings.panel.collections, "收藏来源");
-  assert.equal(strings.panel.untitled, "无标题");
-  assert.equal(strings.panel.categories.annotations, "批注");
-  assert.equal(strings.panel.categories.library, "文库");
+  assert.equal(strings.panel.heat, "记录热度");
 });
 
 test("changing the dashboard language rebuilds the pill with the new captions", async () => {
@@ -257,7 +364,7 @@ test("changing the dashboard language rebuilds the pill with the new captions", 
   assert.equal(ui.disposed(), 1, "the old captions must be removed");
   assert.equal(ui.captured.length, 2);
   assert.equal(ui.captured[1].strings.metrics.today, "今日");
-  assert.equal(ui.captured[1].strings.preparing, "正在准备文库历史…");
+  assert.equal(ui.captured[1].strings.preparing, "正在整理你的记录…");
 });
 
 test("slots fall back to today and total when nothing is stored", async () => {

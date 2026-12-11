@@ -189,6 +189,7 @@ function setup(fetch, options = {}) {
   );
   return {
     ui,
+    model,
     hosts,
     unload,
     requests,
@@ -474,6 +475,77 @@ test("source multi-select preserves choices across pages, empty means no evidenc
   await flush();
   assert.deepEqual(calls.at(-1).groupIds, []);
   assert.ok(all(f).some((n) => n.className === "discovery-empty"));
+});
+
+test("a review deep link focuses the matching card in Rediscover", async () => {
+  const f = setup();
+  f.ui.rediscoverFocus = { articleKey: "a1" };
+  f.ui.view = "rediscover";
+  await f.ui.renderDiscovery();
+  const page = f.hosts.get("discovery-rediscover");
+  assert.ok(
+    page.all().some((node) => String(node.className).includes("is-focused")),
+    "the matching card is highlighted",
+  );
+  assert.ok(
+    page
+      .all()
+      .some(
+        (node) =>
+          node.className === "discovery-focus-note" &&
+          node.textContent === l10n.t("discovery-from-updates"),
+      ),
+    "the card explains why it was opened",
+  );
+  assert.equal(f.ui.rediscoverFocus, undefined);
+});
+
+test("a ranked review card explains why it was suggested", async () => {
+  const f = setup();
+  f.model.reviewPicks = (rows) => [
+    {
+      articleKey: "a1",
+      title: rows[0].title,
+      tags: [],
+      evidence: rows,
+      reason: {
+        kind: "annotations",
+        comments: 0,
+        annotations: 2,
+        notes: 0,
+        days: 2,
+        lastDays: 120,
+      },
+    },
+  ];
+  f.model.reviewWhy = (reason) => `discovery-why-${reason.kind}`;
+  f.ui.view = "rediscover";
+  await f.ui.renderDiscovery();
+  const page = f.hosts.get("discovery-rediscover");
+  assert.ok(
+    page
+      .all()
+      .some(
+        (node) =>
+          node.className === "discovery-why" &&
+          node.textContent ===
+            l10n.t("discovery-why-annotations", { count: 2, days: 2 }) +
+              " · " +
+              l10n.t("discovery-why-last-read", { days: 120 }),
+      ),
+  );
+});
+
+test("a review outside the daily picks is still shown when focused", async () => {
+  const f = setup();
+  f.model.dailyPicks = () => [];
+  f.ui.rediscoverFocus = { articleKey: "a1" };
+  f.ui.view = "rediscover";
+  await f.ui.renderDiscovery();
+  const page = f.hosts.get("discovery-rediscover");
+  assert.ok(
+    page.all().some((node) => String(node.className).includes("is-focused")),
+  );
 });
 
 test("Discovery uses the fixed workspace toolbar and a separate scrolling content shell", async () => {

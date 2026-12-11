@@ -751,3 +751,88 @@
 .expanded-trend .trend-bar {
   max-width: none;
 }
+
+/* One-time update notice: a quiet banner plus an optional detail dialog. */
+.whats-new-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.whats-new-banner-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.whats-new-banner-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+.whats-new-banner-text {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.whats-new-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.whats-new-dialog {
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 48px));
+}
+.whats-new-list {
+  margin: 14px 0 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.whats-new-list li + li {
+  margin-top: 6px;
+}
+.whats-new-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+@media (max-width: 520px) {
+  .whats-new-banner-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+.whats-new-history {
+  max-height: min(52vh, 420px);
+  margin-top: 12px;
+  overflow-y: auto;
+}
+.whats-new-version {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.whats-new-version-head {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.whats-new-version .whats-new-list {
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.whats-new-link {
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -300,3 +300,13 @@
     margin-top: 0;
   }
 }
+
+/* Keep every navigation label in the same flexible slot so the icons and
+   trailing counts line up regardless of label length. */
+.nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -16,12 +16,12 @@ ZoTracer turns your Zotero activity into a private research dashboard: what you 
 
 ## What you can do
 
-- **Review any period** — day, week, month, all time, or a custom range; filter by activity type, annotation color, or tag.
-- **Catch up from the title bar** — today, 7 days, streak, or all-time metrics at a glance; click for a quick panel or the full dashboard.
-- **Find your focus** — activity by collection, plus Top Focus rankings for the articles, authors, and journals you return to.
-- **Mark progress** — tiered milestones for reading, annotating, note-taking, and publications, ready to turn into a share card.
-- **Rediscover ideas** — revisit earlier notes and annotations, or try optional AI insights with your own provider.
-- **Make it yours** — follow Zotero's theme and language, recover library history, or export and import backups in Settings.
+- **Review any period** — day, week, month, all time, or custom; filter by type, color, or tag.
+- **Catch up at a glance** — today, 7 days, streak, or all-time; click for details.
+- **Find your focus** — collection activity plus article, author, and journal rankings.
+- **Mark progress** — tiered reading, annotation, note, and publication milestones.
+- **Rediscover ideas** — revisit earlier notes and annotations, or try optional AI insights.
+- **Make it yours** — Zotero theme and language, history recovery, and backup tools.
 
 <img src="doc/imgs/readme/activity.png" width="840" alt="Activity grouped by article with type, color, and tag filters">
 

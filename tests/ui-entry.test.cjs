@@ -10,7 +10,13 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
     hints = [],
     events = [];
   const api = {
-    Prefs: { get: () => language },
+    Prefs: {
+      get: (key) =>
+        key === "extensions.zotero.zotracer.statusWidgetHint.seenVersion"
+          ? "2.0.7"
+          : language,
+      set: () => {},
+    },
     Libraries: { userLibraryID: 1 },
     CollectionTreeRow: class {},
     ZoTracer: { DatabaseManager: {} },
@@ -39,6 +45,7 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
   });
   const manager = UIManager.getInstance();
   let windows = 0;
+  const opened = [];
   const dashboard = {
     closed: false,
     focus() {
@@ -61,8 +68,9 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
       clearTimeout,
       addEventListener: (name, fn) => handlers.set(name, fn),
       removeEventListener: (name) => handlers.delete(name),
-      open() {
+      open(url) {
         windows++;
+        opened.push(url);
         return dashboard;
       },
       handlers,
@@ -75,6 +83,7 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
     hints,
     events,
     dashboard,
+    opened,
     windows: () => windows,
   };
 }
@@ -142,6 +151,27 @@ test("repeated entry activation focuses a single dashboard and a closed dashboar
   await e.manager.openActivityLogWindow(win);
   assert.equal(e.windows(), 2);
   await e.manager.unregisterUI();
+});
+
+test("a new dashboard receives the view, report period and settings tab", async () => {
+  const e = setup(),
+    win = e.main();
+  await e.manager.openActivityLogWindow(win, {
+    view: "reports",
+    reportKind: "year",
+    reportAnchor: "2025-01-01",
+    settingsTab: "status",
+    rediscoverArticle: "PAPER001",
+    rediscoverLibrary: 2,
+  });
+  assert.equal(e.opened.length, 1);
+  const url = new URL(e.opened[0]);
+  assert.equal(url.searchParams.get("view"), "reports");
+  assert.equal(url.searchParams.get("reportKind"), "year");
+  assert.equal(url.searchParams.get("reportAnchor"), "2025-01-01");
+  assert.equal(url.searchParams.get("settingsTab"), "status");
+  assert.equal(url.searchParams.get("rediscoverArticle"), "PAPER001");
+  assert.equal(url.searchParams.get("rediscoverLibrary"), "2");
 });
 
 test("entry guidance shares a window claim, follows the plugin version, and opens the dashboard", async () => {

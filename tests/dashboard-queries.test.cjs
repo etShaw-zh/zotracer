@@ -247,6 +247,21 @@ test("range scans use the additive visible-time index", async () => {
   );
 });
 
+test("dashboard summary avoids unbound LIKE clauses rejected by Zotero", async () => {
+  const { db, readDashboardSummary } = await setup();
+  const strict = {
+    queryAsync(sql, params) {
+      assert.doesNotMatch(sql, /\bLIKE\b/i);
+      return db.queryAsync(sql, params);
+    },
+  };
+  const summary = await readDashboardSummary(strict, {
+    from: Date.UTC(2026, 0, 1),
+    to: Date.UTC(2026, 11, 31),
+  });
+  assert.equal(typeof summary.total, "number");
+});
+
 test("invalid ranges are rejected", async () => {
   const { db, repo, readDashboardSummary } = await setup();
   await assert.rejects(

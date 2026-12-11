@@ -17,6 +17,27 @@ export interface FeatureMigration {
  */
 export const FEATURE_MIGRATIONS: FeatureMigration[] = [
   {
+    id: "2026-12-notifications",
+    description: "Store local research updates and their read state",
+    apply: async (db) => {
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created_at INTEGER NOT NULL, read_at INTEGER, period_start TEXT, period_end TEXT, payload_json TEXT NOT NULL DEFAULT '{}')",
+      );
+      await db.queryAsync(
+        "CREATE INDEX IF NOT EXISTS notifications_unread ON notifications(read_at, created_at DESC)",
+      );
+    },
+  },
+  {
+    id: "2026-12-rediscover-dismissals",
+    description: "Remember articles dismissed from research reviews",
+    apply: async (db) => {
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS rediscover_dismissals (article_key TEXT PRIMARY KEY, dismissed_at INTEGER NOT NULL)",
+      );
+    },
+  },
+  {
     id: "2026-12-visible-time-index",
     description: "Index visible activities by time for dashboard range reads",
     apply: async (db) => {

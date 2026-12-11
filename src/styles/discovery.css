@@ -26,6 +26,29 @@
   color: var(--tone-7e8d82, #7e8d82);
   font-size: 12px;
 }
+.discovery-card.is-focused {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 18%, transparent);
+}
+.discovery-focus-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.discovery-why {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.discovery-subheading {
+  margin: 22px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.discovery-lead-card {
+  background: var(--soft, #f6f8f7);
+}
 .discovery-card {
   background: var(--tone-ffffff, #fff);
   border: 1px solid var(--tone-e0e6e1, #e0e6e1);

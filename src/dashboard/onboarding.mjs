@@ -58,6 +58,8 @@ function writeStatusPref(zotero, key, value) {
 }
 
 function attach(ui, zotero, win) {
+  const compact = (value) =>
+    ui.compact ? ui.compact(value) : ui.number(value);
   const doc = win.document;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
   let overlay = null;
@@ -443,14 +445,14 @@ function attach(ui, zotero, win) {
         job.row.status.textContent =
           progress.total > 0
             ? tr("onboarding-data-complete", {
-                imported: ui.number(progress.imported),
+                imported: compact(progress.imported),
               })
             : tr("onboarding-data-nothing");
       else if (progress.status === "running" || progress.total > 0)
         job.row.status.textContent = tr("onboarding-data-progress", {
-          processed: ui.number(progress.processed),
-          total: ui.number(progress.total),
-          imported: ui.number(progress.imported),
+          processed: compact(progress.processed),
+          total: compact(progress.total),
+          imported: compact(progress.imported),
         });
       else job.row.status.textContent = tr("onboarding-data-waiting");
     }

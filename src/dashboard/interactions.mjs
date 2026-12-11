@@ -6,11 +6,13 @@ export function install(ui) {
     win = globalThis.window;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
   const tr = (id, args) => (l10n ? l10n.t(id, args) : id);
+  const compact = (value) =>
+    ui.compact ? ui.compact(value) : ui.number(value);
   const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
   const activities = (count) =>
-    tr(countId("count-activities", count), { count: ui.number(count) });
+    tr(countId("count-activities", count), { count: compact(count) });
   const articles = (count) =>
-    tr(countId("count-articles", count), { count: ui.number(count) });
+    tr(countId("count-articles", count), { count: compact(count) });
   const tier = (name) => tr("milestone-tier-" + String(name).toLowerCase());
   const milestoneTitle = (m) => tr("milestone-" + m.id + "-title");
   const milestoneDescription = (m) => tr("milestone-" + m.id + "-description");
@@ -18,7 +20,7 @@ export function install(ui) {
   const nextText = (m) =>
     m.nextTier
       ? tr("milestone-more-to", {
-          count: ui.number(m.remaining),
+          count: compact(m.remaining),
           tier: tier(m.nextTier),
         })
       : tr("milestone-highest-tier");
@@ -121,7 +123,7 @@ export function install(ui) {
       ...ui.model.categoryDefinitions.map((c) =>
         tr("breakdown-category", {
           name: tr("category-" + c.id),
-          count: ui.number(stats[c.id] || 0),
+          count: compact(stats[c.id] || 0),
           percent: stats.total
             ? (((stats[c.id] || 0) / stats.total) * 100).toFixed(1)
             : "0",
@@ -390,7 +392,7 @@ export function install(ui) {
       make(
         "strong",
         "coin-engrave-value",
-        m.unlocked ? ui.number(m.metric) : "···",
+        m.unlocked ? compact(m.metric) : "···",
       ),
       make(
         "span",
@@ -584,7 +586,7 @@ export function install(ui) {
     const valueRow = make("div", "badge-spec-row");
     valueRow.append(
       make("dt", "", tr("milestone-recorded-label")),
-      make("dd", "badge-spec-value", `${ui.number(m.metric)} ${unitLabel}`),
+      make("dd", "badge-spec-value", `${compact(m.metric)} ${unitLabel}`),
     );
     specs.append(valueRow);
 
@@ -599,7 +601,7 @@ export function install(ui) {
         make(
           "span",
           "badge-progress-ratio",
-          `${ui.number(m.metric)} / ${ui.number(m.target)}`,
+          `${compact(m.metric)} / ${compact(m.target)}`,
         ),
       );
     }
@@ -655,7 +657,7 @@ export function install(ui) {
         make(
           "span",
           "milestone-level-target",
-          `${ui.number(level.threshold)} ${unitLabel}`,
+          `${compact(level.threshold)} ${unitLabel}`,
         ),
         make(
           "small",
@@ -1040,7 +1042,7 @@ export function install(ui) {
         tr("milestone-card-aria", {
           title: milestoneTitle(m),
           tier: tier(m.tierName),
-          metric: ui.number(m.metric),
+          metric: compact(m.metric),
           unit: milestoneUnit(m),
           next: nextText(m),
         }),
