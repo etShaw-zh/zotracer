@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
+const pkg = require("../package.json");
 const { prepareWhatsNew, takeWhatsNew } = loadTS("src/modules/whatsNew.ts");
 const {
   releaseNotesFor,
@@ -75,5 +76,21 @@ test("release notes are concise and fall back to English", () => {
   assert.equal(
     telemetry.link.href,
     "https://github.com/etShaw-zh/zotracer/issues/49",
+  );
+});
+
+test("the package version has a current, concise release-note entry", () => {
+  const versions = releaseNotesVersions();
+  assert.equal(
+    versions[0],
+    pkg.version,
+    "release notes must put the package version first",
+  );
+  const notes = releaseNotesFor(pkg.version, "en-US");
+  assert.ok(notes, `${pkg.version} needs release notes`);
+  assert.ok(notes.items.length > 0, "current release notes cannot be empty");
+  assert.ok(
+    notes.items.length <= 5,
+    "keep the current release notes to at most five user-facing points",
   );
 });

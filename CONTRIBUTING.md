@@ -88,6 +88,18 @@ performance still requires validation against a real Zotero history.
 - Keep internal agent planning documents such as `docs/superpowers/plans/` local; do not commit them. The `docs/superpowers/` directory is ignored.
 - Creating a local commit does not imply permission to push or publish it.
 
+## Releases
+
+The release workflow (`.github/workflows/release.yml`) publishes a tagged build, but it does not write user-facing release notes. Before tagging:
+
+1. Add the current version at the top of `RELEASE_NOTES` in `src/dashboard/release-notes.mjs` with at most five concise, user-facing points. Keep older versions below it.
+2. Bump `version` in `package.json` and `package-lock.json`.
+3. Run `npm test` and `npm run build`. The release-notes test fails when the package version is missing from the notes or is not the first entry.
+4. Commit the version bump and notes together as `chore(release): bump version to X.Y.Z`.
+5. Tag the release as `vX.Y.Z`, push `main` and the tag, then verify the one-time update notice and the version history dialog from an upgrade.
+
+The notes are bundled with the plugin, so they remain available offline. Do not rely on the GitHub release body for the in-app notice.
+
 ## Dashboard frontend
 
 The dashboard stylesheet is split by view under `src/styles/`. `src/styles/dashboard.css` is the only entry: it imports the fragments in cascade order, and the esbuild build bundles them into `content/dashboard.css` inside the XPI. Edit the fragments and add any new fragment to the import list; a test checks that every fragment is imported and that the entry stays in sync. The bundled stylesheet is generated, not committed.
