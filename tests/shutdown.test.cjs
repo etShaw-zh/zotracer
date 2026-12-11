@@ -83,6 +83,13 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
           ...activityOverrides,
         },
       },
+      // The real scheduler arms long timers; startup only needs the flush.
+      "./modules/updateScheduler": {
+        startUpdateScheduler: (options) => ({
+          flush: () => options.run({ badges: true }),
+          stop() {},
+        }),
+      },
       "./utils/locale": { initLocale() {}, getString() {} },
       "./utils/ztoolkit": { createZToolkit: () => ztoolkit },
       "./modules/ui": {

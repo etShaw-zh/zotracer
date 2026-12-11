@@ -62,7 +62,9 @@ reading-history-hint-dismiss = 了解
 reading-history-hint-never = 今後表示しない
 
 updates-title = 更新
-updates-empty = 最初の1週間が終わると、ここに更新が表示されます。
+updates-empty = 1週間の読書を終える、バッジを解除する、古いノートを見返すと、ここに表示されます。設定 → ステータスバーで表示内容を選べます。
+updates-empty-title = まだ更新はありません
+updates-hint = 読書から生まれたバッジ、レポート、振り返りです。
 updates-mark-all = すべて既読にする
 updates-unread = 未読の更新 { $count } 件
 updates-kind-badge = バッジ
@@ -92,3 +94,4 @@ updates-report-monthly = 月次レポート
 updates-report-annual = 年間レビュー
 updates-intro-title = 研究の更新
 updates-intro-summary = バッジ、レポート、振り返りがここに表示されます。設定 → 更新で受け取る内容を選べます。
+updates-dismiss = 興味がない

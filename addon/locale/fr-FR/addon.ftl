@@ -62,7 +62,9 @@ reading-history-hint-dismiss = J’ai compris
 reading-history-hint-never = Ne plus afficher
 
 updates-title = Nouveautés
-updates-empty = Les nouveautés apparaissent après votre première semaine complète.
+updates-empty = Terminez une semaine de lecture, débloquez un jalon ou relisez une ancienne note. Choisissez ce qui apparaît dans Paramètres → Barre d'état.
+updates-empty-title = Aucune nouveauté pour l'instant
+updates-hint = Jalons, bilans et relectures issus de vos lectures.
 updates-mark-all = Tout marquer comme lu
 updates-unread = { $count } nouveautés non lues
 updates-kind-badge = Badge
@@ -92,3 +94,4 @@ updates-report-monthly = Bilan mensuel
 updates-report-annual = Bilan annuel
 updates-intro-title = Nouveautés de recherche
 updates-intro-summary = Les badges, bilans et relectures apparaîtront ici. Ouvrez Paramètres → Nouveautés pour choisir ce que vous recevez.
+updates-dismiss = Pas intéressé

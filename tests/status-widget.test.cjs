@@ -11,8 +11,17 @@ class El {
     this.children = [];
     this.attrs = {};
     this.listeners = new Map();
-    this.textContent = "";
+    this._text = "";
     this.parentNode = null;
+  }
+  get textContent() {
+    return this._text;
+  }
+  // Assigning textContent replaces every child, exactly as it does in the DOM.
+  set textContent(value) {
+    for (const child of this.children) child.parentNode = null;
+    this.children = [];
+    this._text = String(value);
   }
   setAttribute(key, value) {
     this.attrs[key] = String(value);
@@ -148,10 +157,13 @@ const STRINGS = {
   menuOpen: "Open dashboard",
   updates: {
     title: "Updates",
-    empty: "Updates appear after a full week.",
+    hint: "Milestones, reports and reviews from your reading.",
+    emptyTitle: "No updates yet",
+    emptyBody: "Updates appear after a full week.",
     markAll: "Mark all read",
     unread: "{count} unread updates",
     settings: "Settings",
+    dismiss: "Not interested",
     kinds: {
       badge: "Badge",
       report: "Report",
@@ -164,7 +176,6 @@ const STRINGS = {
     week: "7 days",
     month: "30 days",
     heat: "Activity",
-    trend: "Trend",
     less: "Less",
     more: "More",
     recent: "Recent reading",
@@ -200,6 +211,7 @@ function setup({
     markedAll: 0,
     settingsOpened: 0,
     openedUpdate: null,
+    dismissed: null,
     fail,
     failUpdates,
     opened: 0,
@@ -254,6 +266,13 @@ function setup({
           item.id === update.id ? { ...item, unread: false } : item,
         ),
         unread: Math.max(0, state.updates.unread - 1),
+      };
+    },
+    dismissUpdate: async (update) => {
+      state.dismissed = update.id;
+      state.updates = {
+        items: state.updates.items.filter((item) => item.id !== update.id),
+        unread: Math.max(0, state.updates.unread - (update.unread ? 1 : 0)),
       };
     },
     getSlots: () => state.slots,
@@ -320,6 +339,8 @@ function setup({
     inPanel((node) => node.attrs.class === "zotracer-updates-mark-all");
   const settingsButton = () =>
     inPanel((node) => node.attrs.class === "zotracer-panel-settings");
+  const dismissButtons = () =>
+    allInPanel((node) => node.attrs.class === "zotracer-update-dismiss");
   return {
     doc,
     container,
@@ -340,6 +361,7 @@ function setup({
     updatesEmpty,
     markAllUpdates,
     settingsButton,
+    dismissButtons,
     inPanel,
     allInPanel,
     statValues,
@@ -441,6 +463,56 @@ test("clicking an update opens it and refreshes the unread state", async () => {
   assert.equal(ui.panel.state, "closed");
 });
 
+const REVIEW = {
+  id: "rediscover:PAPER001:2026-W49",
+  kind: "rediscover",
+  title: "Attention",
+  summary: "Key idea",
+  time: "Mon",
+  unread: true,
+  articleKey: "PAPER001",
+  libraryID: 1,
+};
+
+test("only a review row offers the dismiss action", async () => {
+  const ui = setup({
+    updates: {
+      items: [
+        {
+          id: "badge:reading:gold",
+          kind: "badge",
+          title: "Reading · Gold",
+          summary: "Milestone unlocked",
+          time: "2m",
+          unread: true,
+        },
+        REVIEW,
+      ],
+      unread: 2,
+    },
+  });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(ui.updateRows().length, 2);
+  const dismiss = ui.dismissButtons();
+  assert.equal(dismiss.length, 1, "only the review can be dismissed");
+  assert.equal(dismiss[0].attrs["aria-label"], STRINGS.updates.dismiss);
+});
+
+test("dismissing a review hides it and keeps the panel open", async () => {
+  const ui = setup({ updates: { items: [REVIEW], unread: 1 } });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  ui.dismissButtons()[0].fire("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(ui.state.dismissed, REVIEW.id);
+  assert.equal(ui.updateRows().length, 0);
+  assert.equal(ui.panel.state, "open");
+  assert.equal(ui.dot.attrs["data-hidden"], "true");
+});
+
 test("the updates panel links to notification settings", async () => {
   const ui = setup();
   await ui.handle.refresh();
@@ -457,7 +529,14 @@ test("an empty updates list explains what will appear", async () => {
   ui.button.fire("click", { preventDefault() {} });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(ui.updateRows().length, 0);
-  assert.equal(ui.updatesEmpty().textContent, STRINGS.updates.empty);
+  assert.equal(
+    ui.updatesEmpty().children[0].textContent,
+    STRINGS.updates.emptyTitle,
+  );
+  assert.equal(
+    ui.updatesEmpty().children[1].textContent,
+    STRINGS.updates.emptyBody,
+  );
 });
 
 test("each slot stacks the number above the metric name", async () => {
@@ -606,47 +685,28 @@ test("the heatmap labels months and carries a less-to-more legend", async () => 
   assert.equal(legend.children.at(-1).textContent, "More");
 });
 
-test("the trend chart draws axes around the daily series", async () => {
+test("the panel no longer renders the trend chart", async () => {
   const ui = await openPanel();
   assert.equal(
-    ui.inPanel((node) => node.attrs.class === "zotracer-panel-segmented"),
+    ui.inPanel((node) => node.attrs.class === "zotracer-panel-chart"),
     undefined,
-    "the switcher is gone",
-  );
-  const max = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-axis-max",
   );
   assert.equal(
-    max.textContent,
-    "7",
-    "the busiest day sets the top of the axis",
+    ui.inPanel((node) => node.attrs.class === "zotracer-panel-axis-x"),
+    undefined,
   );
-  const axis = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-axis-x",
-  );
-  assert.equal(axis.children.length, 3);
-  assert.ok(axis.children.every((label) => label.textContent.includes("/")));
-  const grid = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-chart-grid",
-  );
-  assert.equal(grid.children.length, 3, "top, middle and baseline rules");
 });
 
-test("the trend chart draws the daily series without a mode switcher", async () => {
+test("the updates section explains itself and guides an empty inbox", async () => {
   const ui = await openPanel();
   assert.equal(
-    ui.inPanel((node) => node.attrs.class === "zotracer-panel-segmented"),
-    undefined,
-    "the switcher is gone",
+    ui.inPanel((node) => node.attrs.class === "zotracer-updates-hint")
+      .textContent,
+    STRINGS.updates.hint,
   );
-  const line = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-chart-line",
-  );
-  assert.ok(line.getAttribute("d").startsWith("M"));
-  const area = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-chart-area",
-  );
-  assert.match(area.getAttribute("d"), /Z$/);
+  const empty = ui.updatesEmpty();
+  assert.equal(empty.children[0].textContent, STRINGS.updates.emptyTitle);
+  assert.equal(empty.children[1].textContent, STRINGS.updates.emptyBody);
 });
 
 test("the panel ends with dashboard and settings actions and no digest lists", async () => {
@@ -672,6 +732,21 @@ test("the panel ends with dashboard and settings actions and no digest lists", a
       .length,
     0,
   );
+});
+
+test("rendering the updates leaves the settings action an icon button", async () => {
+  const ui = await openPanel();
+  const settings = ui.settingsButton();
+  assert.equal(
+    settings.textContent,
+    "",
+    "the label belongs on aria-label and title, not in the button body",
+  );
+  assert.ok(
+    settings.children.some((child) => child.name === "svg"),
+    "the icon survives a panel render",
+  );
+  assert.equal(settings.getAttribute("aria-label"), STRINGS.updates.settings);
 });
 
 test("a second click closes the popover", async () => {

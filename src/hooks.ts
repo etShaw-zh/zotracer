@@ -9,14 +9,21 @@ import { DatabaseManager } from "./modules/database";
 import { HttpClient } from "./utils/http";
 import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
+import {
+  startUpdateScheduler,
+  type UpdateScheduler,
+} from "./modules/updateScheduler";
 
 let notifierID: string | undefined;
 let storageStopped = false;
+let updateScheduler: UpdateScheduler | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
   diagnostics.record("storage.stopping");
+  updateScheduler?.stop();
+  updateScheduler = undefined;
   if (notifierID) {
     Zotero.Notifier.unregisterObserver(notifierID);
     notifierID = undefined;
@@ -82,26 +89,13 @@ async function onStartup() {
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );
-  void dbManager.ensureUpdatesIntroNotification().catch((error) => {
-    diagnostics.record("updates.intro.failed", {
-      code: (error as any)?.result,
-    });
+  // Updates follow activity, not just startup: a milestone reached mid-session
+  // or a week that ends while Zotero stays open still produces its message.
+  updateScheduler = startUpdateScheduler({
+    run: (request) => dbManager.runUpdateChecks(request),
+    subscribe: (listener) => ActivityLog.onChange(listener),
   });
-  void dbManager.ensureRediscoverNotification().catch((error) => {
-    diagnostics.record("updates.rediscover.failed", {
-      code: (error as any)?.result,
-    });
-  });
-  void dbManager.syncBadgeProgress().catch((error) => {
-    diagnostics.record("updates.badges.failed", {
-      code: (error as any)?.result,
-    });
-  });
-  void dbManager.ensurePeriodicReportNotifications().catch((error) => {
-    diagnostics.record("updates.weekly.failed", {
-      code: (error as any)?.result,
-    });
-  });
+  updateScheduler.flush();
   void dbManager.startHistoryBackfill().catch((error) => {
     diagnostics.record("history.failed", { code: (error as any)?.result });
     ztoolkit.log("[ZoTracer] Added history recovery failed", error);

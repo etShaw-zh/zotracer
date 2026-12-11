@@ -62,7 +62,9 @@ reading-history-hint-dismiss = Entendido
 reading-history-hint-never = No mostrar de nuevo
 
 updates-title = Novedades
-updates-empty = Las novedades aparecen después de tu primera semana completa.
+updates-empty = Completa una semana de lectura, desbloquea un hito o revisa una nota antigua. Elige qué aparece en Ajustes → Barra de estado.
+updates-empty-title = Aún no hay novedades
+updates-hint = Hitos, informes y revisiones de tu lectura.
 updates-mark-all = Marcar todo como leído
 updates-unread = { $count } novedades sin leer
 updates-kind-badge = Insignia
@@ -92,3 +94,4 @@ updates-report-monthly = Informe mensual
 updates-report-annual = Revisión anual
 updates-intro-title = Novedades de investigación
 updates-intro-summary = Aquí aparecerán insignias, informes y revisiones. Abre Ajustes → Novedades para elegir qué recibir.
+updates-dismiss = No me interesa

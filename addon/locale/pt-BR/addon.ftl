@@ -62,7 +62,9 @@ reading-history-hint-dismiss = Entendi
 reading-history-hint-never = Não mostrar novamente
 
 updates-title = Novidades
-updates-empty = As novidades aparecem após sua primeira semana completa.
+updates-empty = Conclua uma semana de leitura, desbloqueie um selo ou reveja uma nota antiga. Escolha o que aparece em Configurações → Barra de status.
+updates-empty-title = Ainda não há novidades
+updates-hint = Selos, relatórios e revisões da sua leitura.
 updates-mark-all = Marcar tudo como lido
 updates-unread = { $count } novidades não lidas
 updates-kind-badge = Selo
@@ -92,3 +94,4 @@ updates-report-monthly = Relatório mensal
 updates-report-annual = Revisão anual
 updates-intro-title = Novidades de pesquisa
 updates-intro-summary = Selos, relatórios e revisões aparecerão aqui. Abra Configurações → Novidades para escolher o que receber.
+updates-dismiss = Não tenho interesse

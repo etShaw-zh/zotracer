@@ -24,11 +24,10 @@ Clicking the pill, or pressing Enter/Space on it, opens a popover instead of the
 
 1. **Headline numbers** — today, the last seven days and the last thirty days.
 2. **Activity heatmap** — 26 week columns with Monday on top, using the dashboard's green ramp. Month labels run above the grid where the month changes, and a less-to-more legend sits underneath. Days still in the future are left blank; hovering a cell shows its date and count.
-3. **Trend** — a daily area chart for the last 14 days, with a 0-to-peak value axis, three dashed rules and start/middle/end date labels. Days with no activity are kept as zero so the line does not collapse over a quiet stretch. There is no legend because the chart plots one series.
-4. **Updates** — unread badge and weekly-report messages, with a type label, summary and time. The list is the only scrolling area and leaves the numbers and charts in place. **Mark all read** appears while anything is unread; the section links to the dashboard's notification settings.
-5. **Actions** — **Open dashboard** and a gear button for **Settings → Status bar**, both at the bottom so they stay reachable regardless of the unread list.
+3. **Updates** — a short guidance line, then badge, report, research-review and system messages with a colour-coded type label, summary and time. Unread rows carry a subtle tint. The list is the only scrolling area and gets the space freed by removing the old trend chart; **Mark all read** appears while anything is unread and the section links to the dashboard's notification settings. An empty inbox explains what will appear and where to change the cadence.
+4. **Actions** — **Open dashboard** and a gear button for **Settings → Status bar**, both at the bottom so they stay reachable regardless of the unread list.
 
-The popover is filled when it opens, not on the 30-second pill refresh, because the digest costs extra queries. While it stays open, a newly recorded activity still updates the headline numbers. The card has a fixed 340 × 560 px footprint (capped at 78% of the window height); the updates list scrolls inside it. Clicking the pill again, pressing Escape, or clicking elsewhere closes it without opening anything.
+The popover is filled when it opens, not on the 30-second pill refresh, because the digest costs extra queries. While it stays open, a newly recorded activity still updates the headline numbers. The card has a fixed 340 × 560 px footprint (capped at 78% of the window height); the updates list scrolls inside it. The old daily trend chart was removed from this compact surface so the inbox has more room; the full trend remains in the dashboard. Clicking the pill again, pressing Escape, or clicking elsewhere closes it without opening anything.
 
 ## Calendar navigation
 

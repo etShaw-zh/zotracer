@@ -47,3 +47,76 @@ test("rediscover skips seen articles, empty text and non-note activity", () => {
   assert.equal(candidate.excerpt, "A note");
   assert.equal(selectRediscover(rows, new Set(["PAPER001", "PAPER002"])), null);
 });
+
+const annotation = (articleKey, day, extra = {}) => ({
+  articleKey,
+  libraryId: 1,
+  articleTitle: articleKey,
+  activityType: "add_annotation",
+  annotationText: "quoted",
+  timestamp: `${day} 10:00:00`,
+  ...extra,
+});
+
+test("the reader's own words outrank an equally marked-up article", () => {
+  const candidates = [
+    annotation("PLAIN01", "2026-01-05"),
+    annotation("PLAIN01", "2026-01-06"),
+    annotation("THOUGHT", "2026-01-05", { annotationComment: "my own take" }),
+    annotation("THOUGHT", "2026-01-06"),
+  ];
+  const candidate = selectRediscover(candidates, new Set());
+  assert.equal(candidate.articleKey, "THOUGHT");
+  assert.equal(candidate.excerpt, "my own take");
+});
+
+test("coming back on separate days outranks one long sitting", () => {
+  const candidates = [
+    annotation("SPREAD1", "2026-01-05"),
+    annotation("SPREAD1", "2026-01-09"),
+    annotation("SPREAD1", "2026-01-20"),
+    annotation("SITTER", "2026-01-05"),
+    annotation("SITTER", "2026-01-05"),
+    annotation("SITTER", "2026-01-05"),
+  ];
+  assert.equal(selectRediscover(candidates, new Set()).articleKey, "SPREAD1");
+});
+
+test("recency adds a small bonus inside the window", () => {
+  const candidates = [
+    annotation("OLDKEY", "2026-02-01"),
+    annotation("NEWKEY", "2026-11-01"),
+  ];
+  const window = {
+    from: +new Date(2026, 0, 1),
+    to: +new Date(2026, 11, 31, 23, 59, 59),
+  };
+  const candidate = selectRediscover(candidates, new Set(), window);
+  assert.equal(candidate.articleKey, "NEWKEY");
+  assert.ok(candidate.score > 3, "the recency bonus is included");
+});
+
+test("a dismissed article never comes back, however well it scores", () => {
+  const candidates = [
+    annotation("PLAIN01", "2026-01-05"),
+    annotation("THOUGHT", "2026-01-05", { annotationComment: "my own take" }),
+    annotation("THOUGHT", "2026-01-06", { annotationComment: "more of mine" }),
+  ];
+  assert.equal(selectRediscover(candidates, new Set()).articleKey, "THOUGHT");
+  assert.equal(
+    selectRediscover(candidates, new Set(["THOUGHT"])).articleKey,
+    "PLAIN01",
+  );
+});
+
+test("reading activity alone never becomes a review", () => {
+  const candidates = [
+    {
+      articleKey: "READONLY",
+      libraryId: 1,
+      activityType: "open_file",
+      timestamp: "2026-01-05 10:00:00",
+    },
+  ];
+  assert.equal(selectRediscover(candidates, new Set()), null);
+});

@@ -3,10 +3,9 @@
  * Each slot shows a number above its metric name, the left slot is the
  * primary metric and the right one the secondary.
  *
- * Left click opens a popover with the digest — headline numbers, a heatmap,
- * a trend chart, the latest articles and the busiest collections — while
- * right click configures both slots and the popover footer opens the
- * dashboard.
+ * Left click opens a popover with the digest — headline numbers, a heatmap
+ * and the research-updates inbox — while right click configures both slots
+ * and the popover footer opens the dashboard.
  *
  * The widget owns no data of its own. It renders whatever `getSummary()` and
  * `getDigest()` return, so the title bar and the dashboard cannot drift apart
@@ -16,7 +15,6 @@
 import type { ActivitySummary, MetricId } from "./activitySummary";
 import {
   METRIC_IDS,
-  buildTrend,
   compactNumber,
   dayKey,
   exactNumber,
@@ -51,8 +49,6 @@ const HEAT_DAYS = HEAT_WEEKS * 7;
 const RECOVERY_POLL_MS = 4_000;
 /** The first background tick catches a recovery that started after mounting. */
 const FIRST_TICK_MS = 5_000;
-const CHART_WIDTH = 252;
-const CHART_HEIGHT = 56;
 
 export type SlotId = "primary" | "secondary";
 export type StatusUpdateKind = "badge" | "report" | "rediscover" | "system";
@@ -72,11 +68,15 @@ export interface StatusUpdate {
 
 export interface StatusUpdateStrings {
   title: string;
-  empty: string;
+  hint: string;
+  emptyTitle: string;
+  emptyBody: string;
   markAll: string;
   /** Template containing {count}, used for the accessible label. */
   unread: string;
   settings: string;
+  /** Accessible label for the action that hides a review for good. */
+  dismiss: string;
   kinds: Record<StatusUpdateKind, string>;
 }
 
@@ -91,7 +91,6 @@ export interface StatusPanelStrings {
   week: string;
   month: string;
   heat: string;
-  trend: string;
   less: string;
   more: string;
   open: string;
@@ -124,6 +123,8 @@ export interface StatusWidgetOptions {
   getUpdates?: () => Promise<{ items: StatusUpdate[]; unread: number }>;
   markAllUpdatesRead?: () => Promise<void>;
   openUpdate?: (update: StatusUpdate) => void | Promise<void>;
+  /** Permanently hides a review; only offered for `rediscover` updates. */
+  dismissUpdate?: (update: StatusUpdate) => void | Promise<void>;
   openSettings?: () => void;
   getSlots: () => StatusSlots;
   setSlot: (slot: SlotId, metric: MetricId | null) => void;
@@ -291,6 +292,7 @@ export function installStatusWidget(
     getUpdates,
     markAllUpdatesRead,
     openUpdate,
+    dismissUpdate,
     openSettings,
     getSlots,
     setSlot,
@@ -408,13 +410,23 @@ export function installStatusWidget(
     class: "zotracer-updates-mark-all",
   });
   updatesHead.append(updatesTitle, updatesMarkAll);
+  const updatesHint = create(doc, HTML_NS, "span", {
+    class: "zotracer-updates-hint",
+  });
   const updatesList = create(doc, HTML_NS, "div", {
     class: "zotracer-updates-list",
   });
-  const updatesEmpty = create(doc, HTML_NS, "span", {
+  const updatesEmpty = create(doc, HTML_NS, "div", {
     class: "zotracer-updates-empty",
   });
-  updatesSection.append(updatesHead, updatesList, updatesEmpty);
+  const updatesEmptyTitle = create(doc, HTML_NS, "span", {
+    class: "zotracer-updates-empty-title",
+  });
+  const updatesEmptyBody = create(doc, HTML_NS, "span", {
+    class: "zotracer-updates-empty-body",
+  });
+  updatesEmpty.append(updatesEmptyTitle, updatesEmptyBody);
+  updatesSection.append(updatesHead, updatesHint, updatesList, updatesEmpty);
 
   const stats = create(doc, HTML_NS, "div", { class: "zotracer-panel-stats" });
   const stat = (caption: string) => {
@@ -481,63 +493,6 @@ export function installStatusWidget(
   heatLegend.append(lessLabel, ...legendSwatches, moreLabel);
   heatSection.append(heatHead, heatMonths, heatmap, heatLegend);
 
-  const trendSection = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-block",
-  });
-  const trendHead = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-head",
-  });
-  const trendTitle = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-kicker",
-  });
-  trendTitle.textContent = strings.panel.trend;
-  trendHead.append(trendTitle);
-  const chartWrap = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-chart-wrap",
-  });
-  const axisMax = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-axis-max",
-  });
-  const axisZero = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-axis-zero",
-  });
-  axisZero.textContent = "0";
-  const chart = create(doc, SVG_NS, "svg", {
-    class: "zotracer-panel-chart",
-    viewBox: `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`,
-    preserveAspectRatio: "none",
-    "aria-hidden": "true",
-  });
-  const grid = create(doc, SVG_NS, "g", { class: "zotracer-panel-chart-grid" });
-  for (const y of [4, 28, 52]) {
-    grid.append(
-      create(doc, SVG_NS, "line", {
-        x1: "0",
-        x2: String(CHART_WIDTH),
-        y1: String(y),
-        y2: String(y),
-      }),
-    );
-  }
-  const chartArea = create(doc, SVG_NS, "path", {
-    class: "zotracer-panel-chart-area",
-    d: "",
-  });
-  const chartLine = create(doc, SVG_NS, "path", {
-    class: "zotracer-panel-chart-line",
-    d: "",
-  });
-  chart.append(grid, chartArea, chartLine);
-  chartWrap.append(axisMax, axisZero, chart);
-  const axisX = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-axis-x",
-  });
-  const axisStart = create(doc, HTML_NS, "span", {});
-  const axisMiddle = create(doc, HTML_NS, "span", {});
-  const axisEnd = create(doc, HTML_NS, "span", {});
-  axisX.append(axisStart, axisMiddle, axisEnd);
-  trendSection.append(trendHead, chartWrap, axisX);
-
   function panelIcon(name: "dashboard" | "settings") {
     const svg = create(doc, SVG_NS, "svg", {
       class: "zotracer-panel-icon",
@@ -599,7 +554,7 @@ export function installStatusWidget(
   settingsButton.append(panelIcon("settings"));
   footer.append(openButton, settingsButton);
 
-  body.append(stats, heatSection, trendSection, updatesSection, footer);
+  body.append(stats, heatSection, updatesSection, footer);
   panel.append(body);
   (doc.documentElement ?? root).append(panel);
 
@@ -656,8 +611,8 @@ export function installStatusWidget(
     if (!strings.updates || !getUpdates) return;
     const copy = strings.updates;
     updatesTitle.textContent = copy.title;
+    updatesHint.textContent = copy.hint;
     updatesMarkAll.textContent = copy.markAll;
-    settingsButton.textContent = copy.settings;
     updatesMarkAll.setAttribute(
       "data-hidden",
       unreadUpdates > 0 ? "false" : "true",
@@ -665,7 +620,8 @@ export function installStatusWidget(
     updatesList.replaceChildren();
     updatesEmpty.setAttribute("data-hidden", updates.length ? "true" : "false");
     if (!updates.length) {
-      updatesEmpty.textContent = copy.empty;
+      updatesEmptyTitle.textContent = copy.emptyTitle;
+      updatesEmptyBody.textContent = copy.emptyBody;
       return;
     }
     for (const update of updates.slice(0, 10)) {
@@ -673,6 +629,7 @@ export function installStatusWidget(
         type: "button",
         class: "zotracer-update",
         "data-unread": update.unread ? "true" : "false",
+        "data-kind": update.kind,
       });
       const kind = create(doc, HTML_NS, "span", {
         class: "zotracer-update-kind",
@@ -706,7 +663,29 @@ export function installStatusWidget(
           .catch(() => {})
           .finally(() => void loadUpdates());
       });
-      updatesList.append(row);
+      if (!dismissUpdate || update.kind !== "rediscover" || !copy.dismiss) {
+        updatesList.append(row);
+        continue;
+      }
+      // A button cannot nest, so the dismiss action sits beside the row.
+      const wrap = create(doc, HTML_NS, "div", {
+        class: "zotracer-update-row",
+      });
+      const dismiss = create(doc, HTML_NS, "button", {
+        type: "button",
+        class: "zotracer-update-dismiss",
+        "aria-label": copy.dismiss,
+        title: copy.dismiss,
+      });
+      dismiss.textContent = "\u00d7";
+      dismiss.addEventListener("click", () => {
+        dismiss.setAttribute("disabled", "true");
+        void Promise.resolve(dismissUpdate(update))
+          .catch(() => {})
+          .finally(() => void loadUpdates());
+      });
+      wrap.append(row, dismiss);
+      updatesList.append(wrap);
     }
   }
 
@@ -767,19 +746,6 @@ export function installStatusWidget(
     }
   }
 
-  function formatDayLabel(day: string) {
-    const [year, month, date] = day.split("-").map(Number);
-    const value = new Date(year, month - 1, date);
-    try {
-      return value.toLocaleDateString(locale || undefined, {
-        month: "numeric",
-        day: "numeric",
-      });
-    } catch {
-      return `${month}/${date}`;
-    }
-  }
-
   function formatMonthLabel(day: string) {
     const [year, month] = day.split("-").map(Number);
     const value = new Date(year, month - 1, 1);
@@ -817,30 +783,12 @@ export function installStatusWidget(
     }
   }
 
-  function renderTrend() {
-    if (!digest) return;
-    const points = buildTrend(digest.days, "day", new Date());
-    const counts = points.map((point) => point.count);
-    const path = chartPath(counts, CHART_WIDTH, CHART_HEIGHT);
-    chartLine.setAttribute("d", path.line);
-    chartArea.setAttribute("d", path.area);
-    axisMax.textContent = compactNumber(Math.max(0, ...counts), locale);
-    if (points.length) {
-      axisStart.textContent = formatDayLabel(points[0].key);
-      axisMiddle.textContent = formatDayLabel(
-        points[Math.floor((points.length - 1) / 2)].key,
-      );
-      axisEnd.textContent = formatDayLabel(points.at(-1)!.key);
-    }
-  }
-
   function renderPanel() {
     if (!active || !summary) return;
     statToday.textContent = compactNumber(summary.today, locale);
     statWeek.textContent = compactNumber(summary.week, locale);
     statMonth.textContent = compactNumber(summary.month, locale);
     renderHeat();
-    renderTrend();
     renderUpdates();
   }
 

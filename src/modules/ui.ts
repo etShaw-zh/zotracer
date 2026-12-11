@@ -381,10 +381,16 @@ function updateFromRecord(
           : payload.kind === "year"
             ? "year"
             : "week";
+      // The catalogs name the cadences weekly/monthly/annual, not week/month/year.
+      const reportTitleKey = {
+        week: "updates-report-weekly",
+        month: "updates-report-monthly",
+        year: "updates-report-annual",
+      }[reportKind];
       title = label(
         "title",
         localizedString(
-          `updates-report-${reportKind}`,
+          reportTitleKey,
           reportKind === "year"
             ? "Annual review"
             : reportKind === "month"
@@ -479,6 +485,10 @@ type StatusDatabase = {
   countUnreadNotifications: () => Promise<number>;
   markNotificationRead: (id: string) => Promise<boolean>;
   markAllNotificationsRead: () => Promise<void>;
+  dismissRediscover: (
+    articleKey: string,
+    notificationId?: string,
+  ) => Promise<void>;
   ensureWeeklyReportNotification: () => Promise<boolean>;
 };
 
@@ -681,7 +691,37 @@ export class UIManager {
     } catch (error) {
       ztoolkit.log("[ZoTracer] Unable to observe the language pref", error);
     }
+    this.ensureUpdatesObserver();
     this.applyStatusWidget(win);
+  }
+
+  /**
+   * Every window watches the same revision preference, so a message created or
+   * read in one window refreshes the pill in the others without a restart.
+   */
+  private ensureUpdatesObserver(): void {
+    if (this.updatesObserver) return;
+    try {
+      this.updatesObserver = prefsWithObservers().registerObserver(
+        UPDATES_REVISION_PREF,
+        () => {
+          for (const [win, state] of this.widgets) {
+            if (state.disposed || win.closed) continue;
+            try {
+              void Promise.resolve(state.handle?.refresh()).catch(() => {});
+            } catch (error) {
+              ztoolkit.log(
+                "[ZoTracer] Unable to refresh the research updates",
+                error,
+              );
+            }
+          }
+        },
+        true,
+      );
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Unable to observe the updates revision", error);
+    }
   }
 
   /** Mount, re-render, or remove the pill for the current preferences. */
@@ -773,6 +813,10 @@ export class UIManager {
         },
         markAllUpdatesRead: async () => {
           await database.markAllNotificationsRead();
+        },
+        dismissUpdate: async (update) => {
+          if (update.kind !== "rediscover" || !update.articleKey) return;
+          await database.dismissRediscover(update.articleKey, update.id);
         },
         openSettings: () => {
           void this.openActivityLogWindow(win, {
@@ -891,13 +935,22 @@ export class UIManager {
           ),
           updates: {
             title: localizedString("updates-title", "Updates"),
-            empty: localizedString(
+            hint: localizedString(
+              "updates-hint",
+              "Milestones, reports and reviews from your reading.",
+            ),
+            emptyTitle: localizedString(
+              "updates-empty-title",
+              "No updates yet",
+            ),
+            emptyBody: localizedString(
               "updates-empty",
-              "Updates appear after your first full week.",
+              "Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.",
             ),
             markAll: localizedString("updates-mark-all", "Mark all read"),
             unread: localizedString("updates-unread", "{count} unread updates"),
             settings: localizedString("updates-settings", "Settings"),
+            dismiss: localizedString("updates-dismiss", "Not interested"),
             kinds: {
               badge: localizedString("updates-kind-badge", "Badge"),
               report: localizedString("updates-kind-report", "Report"),
@@ -910,7 +963,6 @@ export class UIManager {
             week: localizedString("status-widget-metric-week", "7 days"),
             month: localizedString("status-widget-panel-month", "30 days"),
             heat: localizedString("status-widget-panel-heat", "Activity"),
-            trend: localizedString("status-widget-panel-trend", "Trend"),
             less: localizedString("status-widget-panel-less", "Less"),
             more: localizedString("status-widget-panel-more", "More"),
             open: localizedString("status-widget-panel-open", "Open dashboard"),

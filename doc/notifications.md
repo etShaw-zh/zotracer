@@ -18,7 +18,7 @@ Non-goals: OS notifications, a public feed, leaderboards, AI-generated messages,
 | Surface               | Purpose                                                                 |
 | --------------------- | ----------------------------------------------------------------------- |
 | Title-bar status icon | Shows the current metric, the unread state, and opens the updates panel |
-| Updates panel         | Charts first, then the message list and its actions                     |
+| Updates panel         | Headline stats and heatmap first, then a guided message list            |
 | Dashboard             | Reports, Milestones, Rediscover and Settings                            |
 | Settings → Status bar | Title-bar controls and notification preferences                         |
 
@@ -44,6 +44,7 @@ The settings UI groups the first two event kinds under **Messages** and the thre
 - One unread message shows a small dot; more than one shows a count badge, capped at `9+`. The accessible label always contains the exact number.
 - All unread kinds raise the dot, including research reviews and the one-time introduction.
 - Opening a row marks it read before navigating. A failed read update is logged and does not prevent navigation.
+- A research-review row also offers a hover/focus **Not interested** action. It records the article in `rediscover_dismissals`, marks the current message read, and hides every dismissed article from the inbox while preventing it from being offered again.
 - Multiple Zotero windows refresh from the same revision preference; a second window sees the same read state on its next refresh.
 
 ## Generation
@@ -59,7 +60,7 @@ rediscover:<article-key>:<period>
 system:updates-intro
 ```
 
-Generation runs at startup in the background:
+Generation runs at startup in the background, and again from activity: a debounced check after each batch of written activity, plus an hourly tick that catches a period ending while Zotero stays open. The full-history badge pass is throttled to once every ten minutes; the other checks are aggregate queries.
 
 1. one-time introduction;
 2. badge calculation and badge events;
@@ -80,7 +81,7 @@ Badges are calculated from the same all-time data as Milestones. The first run r
 
 ### Research review
 
-One old annotation or note is selected from roughly 90 to 365 days ago. Articles already surfaced in recent reviews are skipped. The message stores the title and a short excerpt, and opens the source item directly; if the item cannot be resolved, the dashboard's Rediscover view is the fallback.
+One old annotation or note is selected from roughly 90 to 365 days ago. Candidates are grouped by article and ranked: the reader's own comments weigh most, then how much was annotated or noted, then how many separate days they came back, with recency as a small tiebreaker. Articles already surfaced in recent reviews are skipped, and an article dismissed from the panel is never offered again. The message stores the title and a short excerpt, and opens the source item directly; if the item cannot be resolved, the dashboard's Rediscover view is the fallback.
 
 ## Deep-link contract
 
@@ -111,6 +112,8 @@ CREATE INDEX notifications_unread ON notifications(read_at, created_at DESC);
 ```
 
 The payload is small and display-only: badge id/tier, period, article key, title and excerpt. Message bodies are never duplicated from the activity database.
+
+Dismissed articles live in a separate `rediscover_dismissals` table, so the exclusion outlives the retention pruning below.
 
 Retention:
 
@@ -167,7 +170,7 @@ Implemented and tested:
 - per-kind deep links and exact report periods;
 - Settings → Status bar with visible labels and eight locales.
 
-Validated with 534 Node tests and a production build, plus a clean-profile Zotero run where the annual report was generated and the red dot was visible. Click-through navigation is covered by tests but has not yet been exercised with a real mouse in this environment.
+Validated with 555 Node tests and a production build, plus a clean-profile Zotero run where the annual report was generated and the red dot was visible. Click-through navigation is covered by tests but has not yet been exercised with a real mouse in this environment.
 
 Open design questions:
 

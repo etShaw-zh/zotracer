@@ -29,6 +29,15 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
     },
   },
   {
+    id: "2026-12-rediscover-dismissals",
+    description: "Remember articles dismissed from research reviews",
+    apply: async (db) => {
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS rediscover_dismissals (article_key TEXT PRIMARY KEY, dismissed_at INTEGER NOT NULL)",
+      );
+    },
+  },
+  {
     id: "2026-12-visible-time-index",
     description: "Index visible activities by time for dashboard range reads",
     apply: async (db) => {

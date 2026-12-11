@@ -62,7 +62,9 @@ reading-history-hint-dismiss = Got it
 reading-history-hint-never = Don't show again
 
 updates-title = Updates
-updates-empty = Updates appear after your first full week.
+updates-empty = Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.
+updates-empty-title = No updates yet
+updates-hint = Milestones, reports and reviews from your reading.
 updates-mark-all = Mark all read
 updates-unread = { $count } unread updates
 updates-kind-badge = Badge
@@ -92,3 +94,4 @@ updates-report-monthly = Monthly report
 updates-report-annual = Annual review
 updates-intro-title = Research updates
 updates-intro-summary = Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.
+updates-dismiss = Not interested

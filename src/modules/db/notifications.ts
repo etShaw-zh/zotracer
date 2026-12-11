@@ -113,9 +113,13 @@ export class NotificationRepository {
   async list({
     limit = 20,
     unreadOnly = false,
-  }: { limit?: number; unreadOnly?: boolean } = {}): Promise<
-    NotificationRecord[]
-  > {
+    excludeArticleKeys,
+  }: {
+    limit?: number;
+    unreadOnly?: boolean;
+    /** Hide reviews for articles the reader dismissed. */
+    excludeArticleKeys?: Set<string>;
+  } = {}): Promise<NotificationRecord[]> {
     const size = Math.max(1, Math.min(50, Number(limit) || 20));
     const rows = await this.db.queryAsync(
       `SELECT id,kind,created_at,read_at,period_start,period_end,payload_json FROM notifications ${
@@ -123,7 +127,34 @@ export class NotificationRepository {
       } ORDER BY created_at DESC, id DESC LIMIT ?`,
       [size],
     );
-    return rows.map(record);
+    const excluded = excludeArticleKeys?.size ? excludeArticleKeys : null;
+    return rows
+      .map(record)
+      .filter(
+        (row) =>
+          !excluded ||
+          row.kind !== "rediscover" ||
+          !excluded.has(String(row.payload.articleKey || "")),
+      );
+  }
+
+  /**
+   * True when a message of this kind already exists for a period key.
+   *
+   * The period key is the trailing segment of the stable id (`…:2026-W49`).
+   * `instr` is used instead of `LIKE` because Zotero's connection rejects
+   * unbound `LIKE` patterns.
+   */
+  async hasPeriod(kind: NotificationKind, periodKey: string): Promise<boolean> {
+    if (!NOTIFICATION_KINDS.includes(kind))
+      throw new Error("Invalid notification kind");
+    if (typeof periodKey !== "string" || !periodKey)
+      throw new Error("Invalid notification period");
+    const rows = await this.db.queryAsync(
+      "SELECT 1 AS n FROM notifications WHERE kind=? AND instr(id, ?) > 0 LIMIT 1",
+      [kind, `:${periodKey}`],
+    );
+    return rows.length > 0;
   }
 
   async unreadCount(): Promise<number> {

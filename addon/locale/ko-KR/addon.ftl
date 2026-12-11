@@ -62,7 +62,9 @@ reading-history-hint-dismiss = 확인
 reading-history-hint-never = 다시 표시하지 않음
 
 updates-title = 업데이트
-updates-empty = 첫 주가 지나면 여기에 업데이트가 표시됩니다.
+updates-empty = 일주일 읽기를 마치거나 배지를 잠금 해제하거나 오래된 노트를 다시 보면 여기에 표시됩니다. 설정 → 상태 표시줄에서 받을 항목을 선택하세요.
+updates-empty-title = 아직 업데이트가 없습니다
+updates-hint = 읽기 활동에서 나온 배지, 보고서, 되돌아보기입니다.
 updates-mark-all = 모두 읽음으로 표시
 updates-unread = 읽지 않은 업데이트 { $count }개
 updates-kind-badge = 배지
@@ -92,3 +94,4 @@ updates-report-monthly = 월간 보고서
 updates-report-annual = 연간 리뷰
 updates-intro-title = 연구 업데이트
 updates-intro-summary = 배지, 보고서, 되돌아보기가 여기에 표시됩니다. 설정 → 업데이트에서 받을 항목을 선택하세요.
+updates-dismiss = 관심 없음

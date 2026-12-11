@@ -62,7 +62,9 @@ reading-history-hint-dismiss = 知道了
 reading-history-hint-never = 不再显示
 
 updates-title = 动态
-updates-empty = 完成第一周后，这里会出现研究动态。
+updates-empty = 完成一周阅读、解锁徽章，或回看一条旧笔记后，这里会出现内容。可在“设置 → 状态栏”中选择接收哪些动态。
+updates-empty-title = 还没有研究动态
+updates-hint = 来自你阅读的徽章、报告和研究回顾。
 updates-mark-all = 全部已读
 updates-unread = { $count } 条未读动态
 updates-kind-badge = 徽章
@@ -92,3 +94,4 @@ updates-report-monthly = 每月回顾
 updates-report-annual = 年度回顾
 updates-intro-title = 研究动态
 updates-intro-summary = 徽章、报告和研究回顾会显示在这里。可在“设置 → 动态”中选择接收哪些内容。
+updates-dismiss = 不感兴趣

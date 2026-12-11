@@ -27,7 +27,8 @@ import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import { readDashboardSummary } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
 import { badgeStates } from "./badgeProgress";
-import { selectRediscover } from "./rediscoverUpdates";
+import { DismissalRepository } from "./db/dismissals";
+import { selectRediscover, REDISCOVER_SCAN_LIMIT } from "./rediscoverUpdates";
 import { previousWeek } from "./weeklyReport";
 import {
   exportDatabase,
@@ -449,22 +450,31 @@ export class DatabaseManager {
     return this.run(async () => {
       const key = `${config.prefsPrefix}.updates.rediscover`;
       if (Zotero.Prefs.get(key, true) === false) return false;
-      const now = Date.now();
-      const rows = await this.repository.getActivities(200, 0, false, {
-        from: now - 365 * 24 * 60 * 60 * 1000,
-        to: now - 90 * 24 * 60 * 60 * 1000,
-        visibleOnly: true,
-      });
       const repo = new NotificationRepository(this.db);
-      const seen = new Set(
+      const weekKey = previousWeek(new Date()).key;
+      // At most one research review per week, however often the plugin restarts.
+      if (await repo.hasPeriod("rediscover", weekKey)) return false;
+      const now = Date.now();
+      const from = now - 365 * 24 * 60 * 60 * 1000;
+      const to = now - 90 * 24 * 60 * 60 * 1000;
+      const rows = await this.repository.getActivities(
+        REDISCOVER_SCAN_LIMIT,
+        0,
+        false,
+        { from, to, visibleOnly: true },
+      );
+      // Recently surfaced articles are skipped for now; dismissed ones forever.
+      const excluded = new Set<string>(
         (await repo.list({ limit: 50 }))
           .filter((row) => row.kind === "rediscover")
           .map((row) => String(row.payload.articleKey || "")),
       );
-      const candidate = selectRediscover(rows, seen);
+      for (const dismissed of await new DismissalRepository(this.db).list())
+        excluded.add(dismissed);
+      const candidate = selectRediscover(rows, excluded, { from, to });
       if (!candidate) return false;
       const added = await repo.add({
-        id: `rediscover:${candidate.articleKey}:${previousWeek(new Date()).key}`,
+        id: `rediscover:${candidate.articleKey}:${weekKey}`,
         kind: "rediscover",
         payload: {
           title: candidate.title,
@@ -475,6 +485,19 @@ export class DatabaseManager {
       });
       if (added) this.bumpUpdatesRevision();
       return added;
+    });
+  }
+
+  /** Never offer this article again, and mark its review read. */
+  public dismissRediscover(
+    articleKey: string,
+    notificationId?: string,
+  ): Promise<void> {
+    return this.run(async () => {
+      await new DismissalRepository(this.db).dismiss(articleKey);
+      if (notificationId)
+        await new NotificationRepository(this.db).markRead(notificationId);
+      this.bumpUpdatesRevision();
     });
   }
 
@@ -531,7 +554,13 @@ export class DatabaseManager {
   }
 
   public listNotifications(options?: { limit?: number; unreadOnly?: boolean }) {
-    return this.run(() => new NotificationRepository(this.db).list(options));
+    return this.run(async () => {
+      const dismissed = new Set(await new DismissalRepository(this.db).list());
+      return new NotificationRepository(this.db).list({
+        ...options,
+        excludeArticleKeys: dismissed,
+      });
+    });
   }
 
   public countUnreadNotifications(): Promise<number> {
@@ -563,6 +592,36 @@ export class DatabaseManager {
 
   public pruneNotifications(): Promise<void> {
     return this.run(() => new NotificationRepository(this.db).prune());
+  }
+
+  /**
+   * Run every idempotent update check. The cheap steps always run; the
+   * full-history badge pass only runs when the caller asks for it.
+   */
+  public async runUpdateChecks(
+    request: { badges?: boolean } = {},
+  ): Promise<void> {
+    const steps: Array<[string, () => Promise<unknown>]> = [
+      ["intro", () => this.ensureUpdatesIntroNotification()],
+      ["rediscover", () => this.ensureRediscoverNotification()],
+    ];
+    if (request.badges !== false)
+      steps.push(["badges", () => this.syncBadgeProgress()]);
+    steps.push(
+      ["weekly", () => this.ensurePeriodicReportNotifications()],
+      ["prune", () => this.pruneNotifications()],
+    );
+    for (const [name, step] of steps) {
+      try {
+        await step();
+      } catch (error) {
+        // One failing step must not block the others.
+        (Zotero as any).ZoTracer?.Diagnostics?.record?.(
+          `updates.${name}.failed`,
+          { code: (error as any)?.result },
+        );
+      }
+    }
   }
 
   public getStatistics(): Promise<DatabaseStatistics> {

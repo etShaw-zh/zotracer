@@ -62,7 +62,9 @@ reading-history-hint-dismiss = Verstanden
 reading-history-hint-never = Nicht mehr anzeigen
 
 updates-title = Neuigkeiten
-updates-empty = Neuigkeiten erscheinen nach deiner ersten vollen Woche.
+updates-empty = Beende eine Lesewoche, schalte einen Meilenstein frei oder sieh dir eine alte Notiz an. Unter Einstellungen → Statusleiste legst du fest, was erscheint.
+updates-empty-title = Noch keine Neuigkeiten
+updates-hint = Meilensteine, Berichte und Rückblicke aus deiner Lektüre.
 updates-mark-all = Alle als gelesen markieren
 updates-unread = { $count } ungelesene Neuigkeiten
 updates-kind-badge = Abzeichen
@@ -92,3 +94,4 @@ updates-report-monthly = Monatsbericht
 updates-report-annual = Jahresrückblick
 updates-intro-title = Forschungs-Updates
 updates-intro-summary = Abzeichen, Berichte und Rückblicke erscheinen hier. Unter Einstellungen → Updates legst du fest, was du erhältst.
+updates-dismiss = Nicht interessiert

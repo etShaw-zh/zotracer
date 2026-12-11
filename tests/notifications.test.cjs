@@ -124,6 +124,39 @@ test("pruning removes old read updates and keeps unread ones", async () => {
   ]);
 });
 
+test("a period lookup finds an existing message of the same kind", async () => {
+  const { repo } = await setup();
+  await repo.add({ id: "rediscover:PAPER001:2026-W49", kind: "rediscover" });
+  await repo.add({ id: "report:week:2026-W49", kind: "report" });
+  assert.equal(await repo.hasPeriod("rediscover", "2026-W49"), true);
+  assert.equal(await repo.hasPeriod("rediscover", "2026-W50"), false);
+  assert.equal(await repo.hasPeriod("report", "2026-W49"), true);
+  assert.equal(await repo.hasPeriod("badge", "2026-W49"), false);
+  await assert.rejects(() => repo.hasPeriod("other", "2026-W49"));
+  await assert.rejects(() => repo.hasPeriod("rediscover", ""));
+});
+
+test("reviews for dismissed articles are hidden from the inbox", async () => {
+  const { repo } = await setup();
+  await repo.add({
+    id: "rediscover:PAPER001:2026-W49",
+    kind: "rediscover",
+    payload: { articleKey: "PAPER001" },
+  });
+  await repo.add({
+    id: "rediscover:PAPER002:2026-W49",
+    kind: "rediscover",
+    payload: { articleKey: "PAPER002" },
+  });
+  const rows = await repo.list({
+    excludeArticleKeys: new Set(["PAPER001"]),
+  });
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    ["rediscover:PAPER002:2026-W49"],
+  );
+});
+
 test("malformed notification fields are rejected", async () => {
   const { repo } = await setup();
   await assert.rejects(() => repo.add({ id: "bad id", kind: "badge" }));
