@@ -48,6 +48,88 @@ test("daily groups stable, prefer older evidence and wander never repeats", () =
   assert.equal(m.nextWander(e, "1", () => 0).id, "2");
 });
 
+test("reviewPicks ranks notes with reasons and keeps article leads separate", () => {
+  const now = new Date(2026, 11, 11);
+  const evidence = m.buildEvidence([
+    {
+      id: 1,
+      itemType: "annotation",
+      annotationKey: "A1",
+      articleKey: "A",
+      articleTitle: "Commented paper",
+      libraryId: 1,
+      timestamp: "2026-08-01 10:00:00",
+      annotationText: "quoted",
+      annotationComment: "my own comment",
+    },
+    {
+      id: 2,
+      itemType: "annotation",
+      annotationKey: "A2",
+      articleKey: "A",
+      articleTitle: "Commented paper",
+      libraryId: 1,
+      timestamp: "2026-08-09 10:00:00",
+      annotationText: "another",
+    },
+    {
+      id: 3,
+      itemType: "annotation",
+      annotationKey: "B1",
+      articleKey: "B",
+      articleTitle: "Marked paper",
+      libraryId: 1,
+      timestamp: "2026-09-01 10:00:00",
+      annotationText: "one",
+    },
+    {
+      id: 4,
+      itemType: "annotation",
+      annotationKey: "C1",
+      articleKey: "C",
+      articleTitle: "Recent paper",
+      libraryId: 1,
+      timestamp: "2026-11-20 10:00:00",
+      annotationText: "recent",
+    },
+  ]);
+  const picks = m.reviewPicks(evidence, now, 5);
+  assert.deepEqual(
+    picks.map((p) => p.articleKey),
+    ["A", "B"],
+  );
+  assert.deepEqual(
+    { ...picks[0].reason },
+    {
+      kind: "comment",
+      comments: 1,
+      annotations: 2,
+      notes: 0,
+      days: 2,
+      lastDays: 124,
+    },
+  );
+  assert.equal(m.reviewWhy(picks[0].reason), "discovery-why-comment");
+  assert.equal(
+    picks.some((p) => p.articleKey === "C"),
+    false,
+  );
+
+  const leads = m.leadPicks([
+    {
+      id: "rss:1",
+      kind: "article",
+      evidenceType: "title-only",
+      articleKey: "rss:1",
+      title: "Saved paper",
+      timestamp: "2026-11-01",
+      libraryID: 1,
+    },
+  ]);
+  assert.equal(leads.length, 1);
+  assert.equal(leads[0].reason.kind, "article");
+});
+
 test("plain annotation comparison symbols remain original text", () => {
   const text = "If x < y and z > q, continue";
   const evidence = m.buildEvidence([

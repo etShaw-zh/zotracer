@@ -261,6 +261,12 @@ const ZoTracerActivityLog = {
         if (anchor) this.reportAnchor = anchor;
       }
       if (request?.settingsTab) this.settingsTab = request.settingsTab;
+      if (request?.rediscoverArticle) {
+        this.rediscoverFocus = {
+          articleKey: String(request.rediscoverArticle),
+          libraryID: Number(request.rediscoverLibrary) || undefined,
+        };
+      }
       if (request?.view) this.switchView(request.view);
     };
     try {
@@ -269,6 +275,13 @@ const ZoTracerActivityLog = {
       this.initialReportKind = params.get("reportKind");
       this.initialReportAnchor = params.get("reportAnchor");
       this.settingsTab = params.get("settingsTab");
+      const rediscoverArticle = params.get("rediscoverArticle");
+      if (rediscoverArticle) {
+        this.rediscoverFocus = {
+          articleKey: rediscoverArticle,
+          libraryID: Number(params.get("rediscoverLibrary")) || undefined,
+        };
+      }
     } catch {
       this.initialView = null;
       this.initialReportKind = null;

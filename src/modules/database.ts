@@ -281,7 +281,11 @@ export class DatabaseManager {
         source === "personal" ? Zotero.Libraries.userLibraryID : ids,
         { shared: source === "collaborative" },
       );
-      return { ...data, sources };
+      return {
+        ...data,
+        sources,
+        dismissed: this.db ? await new DismissalRepository(this.db).list() : [],
+      };
     });
   }
 
@@ -471,7 +475,13 @@ export class DatabaseManager {
       );
       for (const dismissed of await new DismissalRepository(this.db).list())
         excluded.add(dismissed);
-      const candidate = selectRediscover(rows, excluded, { from, to });
+      const candidate = selectRediscover(
+        rows.filter(
+          (row) => row.libraryId == null || Number(row.libraryId) === 1,
+        ),
+        excluded,
+        { from, to, now },
+      );
       if (!candidate) return false;
       const added = await repo.add({
         id: `rediscover:${candidate.articleKey}:${weekKey}`,
@@ -481,10 +491,67 @@ export class DatabaseManager {
           summary: candidate.excerpt,
           articleKey: candidate.articleKey,
           libraryID: candidate.libraryID,
+          reason: candidate.reason,
         },
       });
       if (added) this.bumpUpdatesRevision();
       return added;
+    });
+  }
+
+  /** Add recommendation reasons to reviews created before they were stored. */
+  public backfillRediscoverReasons(): Promise<number> {
+    return this.run(async () => {
+      const repo = new NotificationRepository(this.db);
+      const rows = await repo.list({ limit: 50 });
+      const targets = rows.filter(
+        (row) =>
+          row.kind === "rediscover" &&
+          !(
+            row.payload.reason &&
+            typeof row.payload.reason === "object" &&
+            typeof (row.payload.reason as any).kind === "string" &&
+            Number.isFinite((row.payload.reason as any).lastDays)
+          ),
+      );
+      if (!targets.length) return 0;
+      const now = Date.now();
+      const from = now - 365 * 24 * 60 * 60 * 1000;
+      const to = now - 90 * 24 * 60 * 60 * 1000;
+      const activities = await this.repository.getActivities(
+        REDISCOVER_SCAN_LIMIT,
+        0,
+        false,
+        { from, to, visibleOnly: true },
+      );
+      let updated = 0;
+      for (const target of targets) {
+        const payload = target.payload as Record<string, unknown>;
+        const articleKey = String(payload.articleKey || "");
+        if (!articleKey) continue;
+        const libraryID = Number(payload.libraryID) || undefined;
+        const matching = activities.filter(
+          (row) =>
+            row.articleKey === articleKey &&
+            (!libraryID || Number(row.libraryId) === libraryID),
+        );
+        if (!matching.length) continue;
+        const candidate = selectRediscover(matching, new Set(), {
+          from,
+          to,
+          now,
+        });
+        if (!candidate) continue;
+        if (
+          await repo.updatePayload(target.id, {
+            ...payload,
+            reason: candidate.reason,
+          })
+        )
+          updated++;
+      }
+      if (updated) this.bumpUpdatesRevision();
+      return updated;
     });
   }
 
@@ -603,6 +670,7 @@ export class DatabaseManager {
   ): Promise<void> {
     const steps: Array<[string, () => Promise<unknown>]> = [
       ["intro", () => this.ensureUpdatesIntroNotification()],
+      ["reasons", () => this.backfillRediscoverReasons()],
       ["rediscover", () => this.ensureRediscoverNotification()],
     ];
     if (request.badges !== false)

@@ -170,7 +170,7 @@ Implemented and tested:
 - per-kind deep links and exact report periods;
 - Settings → Status bar with visible labels and eight locales.
 
-Validated with 555 Node tests and a production build, plus a clean-profile Zotero run where the annual report was generated and the red dot was visible. Click-through navigation is covered by tests but has not yet been exercised with a real mouse in this environment.
+Validated with 563 Node tests and a production build, plus a clean-profile Zotero run where the annual report was generated and the red dot was visible. Click-through navigation is covered by tests but has not yet been exercised with a real mouse in this environment.
 
 Open design questions:
 

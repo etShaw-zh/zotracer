@@ -164,6 +164,24 @@ export class NotificationRepository {
     return Number(rows[0]?.n) || 0;
   }
 
+  /** Replace the display payload while keeping the stable message identity. */
+  async updatePayload(
+    id: string,
+    value: Record<string, unknown>,
+  ): Promise<boolean> {
+    if (!ID_PATTERN.test(id)) throw new Error("Invalid notification id");
+    const existing = await this.db.queryAsync(
+      "SELECT 1 AS n FROM notifications WHERE id=?",
+      [id],
+    );
+    if (!existing.length) return false;
+    await this.db.queryAsync(
+      "UPDATE notifications SET payload_json=? WHERE id=?",
+      [payload(value), id],
+    );
+    return true;
+  }
+
   async markRead(id: string, at = Date.now()): Promise<boolean> {
     if (!ID_PATTERN.test(id)) throw new Error("Invalid notification id");
     const existing = await this.db.queryAsync(

@@ -36,6 +36,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     groups: [],
     feeds: [],
     evidence: [],
+    dismissed: new Set(),
     loading: false,
     error: false,
     disposed: false,
@@ -382,20 +383,146 @@ function attach(ui, zotero, win, dependencies = {}) {
   }
   function renderReview(host) {
     if (status(host) || empty(host)) return;
-    for (const group of model.dailyPicks(state.evidence, now(), 5)) {
+    const focus = ui.rediscoverFocus;
+    const useRanking = typeof model.reviewPicks === "function";
+    const reviewEvidence = state.evidence.filter(
+      (entry) =>
+        entry.kind !== "article" &&
+        !state.dismissed.has(String(entry.articleKey || "")),
+    );
+    let groups = useRanking
+      ? model.reviewPicks(reviewEvidence, now(), 5)
+      : model.dailyPicks(state.evidence, now(), 5);
+    let focused = null;
+    let focusMissing = false;
+    if (focus?.articleKey) {
+      const key = String(focus.articleKey);
+      const libraryID = Number(focus.libraryID) || undefined;
+      const matches = (entry) =>
+        String(entry?.articleKey || "") === key &&
+        (!libraryID || Number(entry.libraryID) === libraryID);
+      focused = groups.find((group) => matches(group.evidence[0])) || null;
+      if (!focused) {
+        const evidence = reviewEvidence.find(matches);
+        if (evidence) {
+          focused = useRanking
+            ? model.reviewPicks([evidence], now(), 1)[0] || null
+            : null;
+          if (!focused) {
+            focused = {
+              articleKey: evidence.articleKey,
+              title: evidence.title,
+              tags: evidence.tags || [],
+              evidence: [evidence],
+              reason: {
+                kind: evidence.comment
+                  ? "comment"
+                  : evidence.kind === "note"
+                    ? "notes"
+                    : "annotations",
+                comments: evidence.comment ? 1 : 0,
+                annotations: evidence.kind === "annotation" ? 1 : 0,
+                notes: evidence.kind === "note" ? 1 : 0,
+                days: 1,
+                lastDays: Math.max(
+                  1,
+                  Math.round(
+                    (+now() - +new Date(evidence.timestamp)) / 86400000,
+                  ),
+                ),
+              },
+            };
+          }
+        } else {
+          focusMissing = true;
+        }
+      }
+      // A deep link focuses once; later renders behave like a normal visit.
+      delete ui.rediscoverFocus;
+    }
+    if (focusMissing) {
+      host.append(
+        node("p", "discovery-focus-note", tr("discovery-review-missing")),
+      );
+    } else if (focused) {
+      host.append(
+        node("p", "discovery-focus-note", tr("discovery-from-updates")),
+      );
+      groups = [focused, ...groups.filter((group) => group !== focused)];
+    }
+
+    const why = (group) => {
+      if (!group.reason) return "";
+      const key = model.reviewWhy?.(group.reason) || "";
+      if (!key) return "";
+      return tr(key, {
+        count: ui.number(
+          group.reason.kind === "notes"
+            ? group.reason.notes
+            : group.reason.annotations,
+        ),
+        days: ui.number(group.reason.days || 1),
+      });
+    };
+    const card = (group, isFocused = false, lead = false) => {
       const e = group.evidence[0];
-      const card = node("article", "discovery-card");
+      const nodeCard = node(
+        "article",
+        "discovery-card" +
+          (isFocused ? " is-focused" : "") +
+          (lead ? " discovery-lead-card" : ""),
+      );
+      nodeCard.setAttribute("data-article-key", group.articleKey);
       const top = node("div", "discovery-card-top");
+      const reasonKind =
+        typeof group.reason === "string"
+          ? group.reason
+          : group.reason?.kind || "";
+      const chipKey =
+        reasonKind === "comment"
+          ? "discovery-chip-comment"
+          : reasonKind === "annotations"
+            ? "discovery-chip-annotations"
+            : reasonKind === "notes"
+              ? "discovery-chip-notes"
+              : reasonKind === "article"
+                ? "discovery-chip-article"
+                : "discovery-reason-" + reasonKind;
       top.append(
-        node("span", "discovery-chip", tr("discovery-reason-" + group.reason)),
+        node("span", "discovery-chip", tr(chipKey)),
         node("span", "muted", kind(e) + " · " + date(e.timestamp)),
       );
-      card.append(top);
-      content(card, e, group.title);
+      nodeCard.append(top);
+      content(nodeCard, e, group.title);
+      const explanation = why(group);
+      const lastRead = group.reason?.lastDays
+        ? tr("discovery-why-last-read", {
+            days: ui.number(group.reason.lastDays),
+          })
+        : "";
+      const whyText = [explanation, lastRead].filter(Boolean).join(" · ");
+      if (whyText) nodeCard.append(node("p", "discovery-why", whyText));
       const source = openSource(e);
-      if (source) card.append(source);
-      card.append(context(e));
-      host.append(card);
+      if (source) nodeCard.append(source);
+      nodeCard.append(context(e));
+      return nodeCard;
+    };
+    for (const group of groups) {
+      host.append(card(group, group === focused));
+    }
+
+    const leads =
+      typeof model.leadPicks === "function"
+        ? model.leadPicks(state.evidence, 4)
+        : [];
+    if (leads.length) {
+      host.append(
+        node("h3", "discovery-subheading", tr("discovery-saved-papers")),
+      );
+      for (const group of leads) host.append(card(group, false, true));
+    }
+    if (!groups.length && !leads.length && !focusMissing) {
+      host.append(node("div", "discovery-empty", tr("discovery-review-empty")));
     }
   }
   function renderWander(host, footer) {
@@ -1880,6 +2007,9 @@ function attach(ui, zotero, win, dependencies = {}) {
           state.evidence = model.buildEvidence(data.rows, {
             source: selectedSource,
           });
+          state.dismissed = new Set(
+            (data.dismissed || []).map((key) => String(key)),
+          );
         }
         state.current = null;
       } catch {

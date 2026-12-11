@@ -9,6 +9,20 @@ export interface RediscoverRow {
   timestamp?: string | null;
 }
 
+export type RediscoverReasonKind = "comment" | "annotations" | "notes";
+
+export interface RediscoverReason {
+  kind: RediscoverReasonKind;
+  comments: number;
+  annotations: number;
+  notes: number;
+  days: number;
+  /** Whole months since the latest matching activity, at least 1. */
+  months: number;
+  /** Whole days since the latest matching activity, at least 1. */
+  lastDays: number;
+}
+
 export interface RediscoverCandidate {
   articleKey: string;
   libraryID: number;
@@ -16,12 +30,15 @@ export interface RediscoverCandidate {
   excerpt: string;
   /** Transparent ranking score; higher means more worth revisiting. */
   score: number;
+  reason: RediscoverReason;
 }
 
 export interface RediscoverWindow {
   /** Inclusive epoch-ms bounds of the window the rows came from. */
   from: number;
   to: number;
+  /** Reference time for the "months ago" explanation. */
+  now?: number;
 }
 
 /**
@@ -197,11 +214,36 @@ export function selectRediscover(
   }
   if (!best) return null;
   const excerpt = best.bucket.excerpt.slice(0, 160);
+  const days = best.bucket.days.size;
+  const reference = window?.now ?? Date.now();
+  const latest = epoch(best.bucket.latest);
+  const months =
+    Number.isFinite(latest) && reference > latest
+      ? Math.max(1, Math.round((reference - latest) / (30 * 86400000)))
+      : 1;
+  const lastDays =
+    Number.isFinite(latest) && reference > latest
+      ? Math.max(1, Math.round((reference - latest) / 86400000))
+      : 1;
   return {
     articleKey: best.bucket.articleKey,
     libraryID: best.bucket.libraryID,
     title: best.bucket.title || excerpt.slice(0, 80),
     excerpt,
     score: best.score,
+    reason: {
+      kind:
+        best.bucket.comments > 0
+          ? "comment"
+          : best.bucket.annotations >= best.bucket.notes
+            ? "annotations"
+            : "notes",
+      comments: best.bucket.comments,
+      annotations: best.bucket.annotations,
+      notes: best.bucket.notes,
+      days,
+      months,
+      lastDays,
+    },
   };
 }

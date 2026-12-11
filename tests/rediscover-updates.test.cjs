@@ -58,6 +58,81 @@ const annotation = (articleKey, day, extra = {}) => ({
   ...extra,
 });
 
+test("a candidate carries the signals that explain its recommendation", () => {
+  const from = +new Date(2026, 0, 1);
+  const to = +new Date(2026, 11, 1);
+  const candidate = selectRediscover(
+    [
+      annotation("THOUGHT", "2026-02-05", {
+        annotationComment: "my own take",
+      }),
+      annotation("THOUGHT", "2026-02-09"),
+      annotation("THOUGHT", "2026-03-01"),
+    ],
+    new Set(),
+    { from, to, now: +new Date(2026, 11, 11) },
+  );
+  assert.deepEqual(
+    { ...candidate.reason },
+    {
+      kind: "comment",
+      comments: 1,
+      annotations: 3,
+      notes: 0,
+      days: 3,
+      months: 9,
+      lastDays: 285,
+    },
+  );
+});
+
+test("the weekly message and Rediscover rank the same article", async () => {
+  const discovery = (await import("../src/dashboard/discovery-model.mjs"))
+    .default;
+  const now = +new Date(2026, 11, 11);
+  const rows = [
+    {
+      articleKey: "A",
+      libraryId: 1,
+      articleTitle: "Commented",
+      activityType: "add_annotation",
+      annotationText: "quoted",
+      annotationComment: "my own comment",
+      timestamp: "2026-06-01 10:00:00",
+    },
+    {
+      articleKey: "B",
+      libraryId: 1,
+      articleTitle: "Marked",
+      activityType: "add_annotation",
+      annotationText: "another",
+      timestamp: "2026-06-02 10:00:00",
+    },
+  ];
+  const candidate = selectRediscover(rows, new Set(), {
+    from: now - 365 * 86400000,
+    to: now - 90 * 86400000,
+    now,
+  });
+  const evidence = discovery.buildEvidence(
+    rows.map((row, index) => ({
+      id: index + 1,
+      itemType: "annotation",
+      annotationKey: "K" + index,
+      articleKey: row.articleKey,
+      articleTitle: row.articleTitle,
+      libraryId: row.libraryId,
+      timestamp: row.timestamp,
+      annotationText: row.annotationText,
+      annotationComment: row.annotationComment || "",
+    })),
+  );
+  const pick = discovery.reviewPicks(evidence, new Date(now), 5)[0];
+  assert.equal(candidate.articleKey, pick.articleKey);
+  assert.equal(candidate.reason.kind, pick.reason.kind);
+  assert.equal(candidate.title, pick.title);
+});
+
 test("the reader's own words outrank an equally marked-up article", () => {
   const candidates = [
     annotation("PLAIN01", "2026-01-05"),

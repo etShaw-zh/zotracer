@@ -31,6 +31,12 @@ const CATALOG = {
   "updates-hint": "Catalog hint",
   "updates-empty-title": "Catalog empty",
   "updates-empty": "Catalog empty body",
+  "updates-why-comment": "Catalog comment",
+  "updates-why-annotations":
+    "{ $count } Catalog highlights over { $days } days",
+  "updates-why-notes": "{ $count } Catalog notes over { $days } days",
+  "updates-why-fallback": "Catalog fallback reason",
+  "updates-why-last-read": "last read { $days } days ago",
 };
 
 function setup({
@@ -240,6 +246,58 @@ test("report updates take their title from the catalog cadence keys", async () =
     items.map((item) => item.title),
     ["Catalog weekly", "Catalog monthly", "Catalog annual"],
   );
+});
+
+test("a research review explains why it was recommended", async () => {
+  const ui = setup({
+    notifications: [
+      {
+        id: "rediscover:PAPER001:2026-W49",
+        kind: "rediscover",
+        createdAt: 1,
+        readAt: null,
+        periodStart: null,
+        periodEnd: null,
+        payload: {
+          title: "Attention",
+          summary: "An excerpt",
+          reason: {
+            kind: "annotations",
+            comments: 0,
+            annotations: 6,
+            notes: 0,
+            days: 3,
+            lastDays: 100,
+          },
+        },
+      },
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.equal(
+    items[0].summary,
+    "6 Catalog highlights over 3 days · last read 100 days ago",
+  );
+});
+
+test("an older review without structured signals still explains itself", async () => {
+  const ui = setup({
+    notifications: [
+      {
+        id: "rediscover:PAPER001:2026-W48",
+        kind: "rediscover",
+        createdAt: 1,
+        readAt: null,
+        periodStart: null,
+        periodEnd: null,
+        payload: { title: "Older review", summary: "An old excerpt" },
+      },
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.equal(items[0].summary, "Catalog fallback reason");
 });
 
 test("English fallbacks are used when the Fluent catalog is unavailable", async () => {

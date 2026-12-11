@@ -345,6 +345,46 @@ function localizedString(id: string, fallback: string): string {
   }
 }
 
+function rediscoverWhy(payload: Record<string, unknown>): string | null {
+  const reason = payload.reason;
+  if (!reason || typeof reason !== "object") return null;
+  const value = reason as Record<string, unknown>;
+  const kind = String(value.kind || "");
+  const days = Math.max(1, Number(value.days) || 1);
+  const count = Math.max(
+    1,
+    Number(kind === "notes" ? value.notes : value.annotations) || 1,
+  );
+  if (kind === "comment")
+    return localizedString("updates-why-comment", "You wrote a comment here.");
+  if (kind === "annotations" || kind === "notes") {
+    const key =
+      kind === "annotations" ? "updates-why-annotations" : "updates-why-notes";
+    const fallback =
+      kind === "annotations"
+        ? "{ $count } highlights across { $days } days."
+        : "{ $count } notes across { $days } days.";
+    return localizedString(key, fallback)
+      .replace(/\{\s*\$?count\s*\}/g, String(count))
+      .replace(/\{\s*\$?days\s*\}/g, String(days));
+  }
+  return null;
+}
+
+function rediscoverLastRead(payload: Record<string, unknown>): string {
+  const reason = payload.reason;
+  if (!reason || typeof reason !== "object") return "";
+  const days = Math.max(
+    1,
+    Number((reason as Record<string, unknown>).lastDays) || 0,
+  );
+  if (!days) return "";
+  return localizedString(
+    "updates-why-last-read",
+    "last read { $days } days ago",
+  ).replace(/\{\s*\$?days\s*\}/g, String(days));
+}
+
 function updateFromRecord(
   row: NotificationRecord,
   locale: string | undefined,
@@ -417,7 +457,14 @@ function updateFromRecord(
         "title",
         localizedString("updates-kind-rediscover", "From your reading history"),
       );
-      summary = label("summary", "");
+      summary =
+        [rediscoverWhy(payload), rediscoverLastRead(payload)]
+          .filter(Boolean)
+          .join(" · ") ||
+        localizedString(
+          "updates-why-fallback",
+          "From your annotations and notes.",
+        );
       break;
     default:
       if (payload.intro === true) {
@@ -840,33 +887,13 @@ export class UIManager {
               error,
             );
           }
-          if (
-            update.kind === "rediscover" &&
-            update.articleKey &&
-            update.libraryID
-          ) {
-            try {
-              const item = await Zotero.Items.getByLibraryAndKeyAsync(
-                update.libraryID,
-                update.articleKey,
-              );
-              if (item) {
-                await Zotero.getActiveZoteroPane()?.selectItem(item.id);
-                return;
-              }
-            } catch (error) {
-              ztoolkit.log(
-                "[ZoTracer] Unable to open the reviewed item",
-                update.articleKey,
-                error,
-              );
-            }
-          }
           const options: {
             view?: string;
             settingsTab?: string;
             reportKind?: "week" | "month" | "year";
             reportAnchor?: string;
+            rediscoverArticle?: string;
+            rediscoverLibrary?: number;
           } = {};
           if (update.kind === "report") {
             options.view = "reports";
@@ -876,6 +903,8 @@ export class UIManager {
             options.view = "milestones";
           } else if (update.kind === "rediscover") {
             options.view = "rediscover";
+            options.rediscoverArticle = update.articleKey;
+            options.rediscoverLibrary = update.libraryID;
           } else if (update.kind === "system") {
             options.view = "settings";
             options.settingsTab = "status";
@@ -982,6 +1011,8 @@ export class UIManager {
       settingsTab?: string;
       reportKind?: "week" | "month" | "year";
       reportAnchor?: string;
+      rediscoverArticle?: string;
+      rediscoverLibrary?: number;
     } = {},
   ) {
     if (this.dashboard && !this.dashboard.closed) {
@@ -992,6 +1023,8 @@ export class UIManager {
             settingsTab?: string;
             reportKind?: string;
             reportAnchor?: string;
+            rediscoverArticle?: string;
+            rediscoverLibrary?: number;
           }) => void;
         };
         if (typeof target.ZoTracerDashboardView === "function")
@@ -1011,6 +1044,14 @@ export class UIManager {
         params.push(`reportKind=${encodeURIComponent(options.reportKind)}`);
       if (options.reportAnchor)
         params.push(`reportAnchor=${encodeURIComponent(options.reportAnchor)}`);
+      if (options.rediscoverArticle)
+        params.push(
+          `rediscoverArticle=${encodeURIComponent(options.rediscoverArticle)}`,
+        );
+      if (options.rediscoverLibrary)
+        params.push(
+          `rediscoverLibrary=${encodeURIComponent(String(options.rediscoverLibrary))}`,
+        );
       const query = params.join("&");
       this.dashboard = win.open(
         `chrome://${config.addonRef}/content/activityLog.xhtml${query ? `?${query}` : ""}`,
