@@ -76,6 +76,7 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
+      "./modules/whatsNew": { prepareWhatsNew() {} },
       "./modules/activitiesLog": {
         ActivityLog: {
           stop: async () => {},

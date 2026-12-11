@@ -7,6 +7,7 @@ import { createZToolkit } from "./utils/ztoolkit";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
 import { HttpClient } from "./utils/http";
+import { prepareWhatsNew } from "./modules/whatsNew";
 import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
 import {
@@ -45,6 +46,7 @@ async function onStartup() {
   }
 
   (Zotero as any).ZoTracer.Diagnostics = diagnostics;
+  (Zotero as any).ZoTracer.version = version;
   diagnostics.record("storage.starting");
   initLocale();
   ensureStatusWidgetDefaults();
@@ -64,6 +66,12 @@ async function onStartup() {
   }
   if (Zotero.closing || storageStopped) {
     return;
+  }
+  try {
+    const existingInstall = await dbManager.hasStoredHistory();
+    prepareWhatsNew(version, undefined, existingInstall);
+  } catch {
+    prepareWhatsNew(version);
   }
   Zotero.ZoTracer.DatabaseManager = DatabaseManager;
   Zotero.ZoTracer.HttpClient = HttpClient;

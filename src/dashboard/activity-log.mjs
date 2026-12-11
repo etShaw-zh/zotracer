@@ -1,4 +1,5 @@
 import defaultModel from "./model.mjs";
+import { releaseNotesFor, releaseNotesVersions } from "./release-notes.mjs";
 /* global Zotero */
 import l10n from "./l10n.mjs";
 const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
@@ -54,6 +55,7 @@ const ZoTracerActivityLog = {
   pageSizePresets: [5, 10, 20],
   ready: false,
   bound: false,
+  whatsNewShown: false,
   /** Epoch-ms lower bound loaded from SQL; null means the whole timeline. */
   loadedFrom: null,
   loadRequestId: 0,
@@ -625,6 +627,7 @@ const ZoTracerActivityLog = {
       this.page = 0;
       this.notice("");
       this.render();
+      this.maybeShowWhatsNew();
       this.text(
         "updated-at",
         msg("status-updated", {
@@ -1209,6 +1212,147 @@ const ZoTracerActivityLog = {
     if (this.ready && this.view === "activity" && this.activityTagsOpen)
       this.renderTagFilters();
   },
+  noteText(item) {
+    return typeof item === "string" ? item : String(item?.text || "");
+  },
+  appendNoteItem(parent, item) {
+    const li = this.node("li", "");
+    li.append(globalThis.document.createTextNode(this.noteText(item)));
+    if (item?.link?.href) {
+      li.append(globalThis.document.createTextNode(" "));
+      const link = this.node("a", "whats-new-link", item.link.label || "Issue");
+      link.href = "#";
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (typeof Zotero.launchURL === "function")
+          Zotero.launchURL(item.link.href);
+        else globalThis.open?.(item.link.href, "_blank", "noopener");
+      });
+      li.append(link);
+    }
+    parent.append(li);
+  },
+  whatsNewNotes() {
+    const version = String(Zotero.ZoTracer?.version || "");
+    if (!version) return null;
+    const notes = releaseNotesFor(version, appLocale());
+    return notes ? { version, notes } : null;
+  },
+  maybeShowWhatsNew() {
+    if (this.whatsNewShown) return;
+    if (typeof this.manager?.takeWhatsNew !== "function") return;
+    const data = this.whatsNewNotes();
+    if (!data) return;
+    if (!this.manager.takeWhatsNew(data.version)) return;
+    this.whatsNewShown = true;
+    this.renderWhatsNewBanner(data);
+  },
+  renderWhatsNewBanner(data) {
+    const host = this.byId("workspace-scroll");
+    if (!host) return;
+    this.byId("whats-new-banner")?.remove();
+    const banner = this.node("div", "whats-new-banner");
+    banner.id = "whats-new-banner";
+    const copy = this.node("div", "whats-new-banner-copy");
+    copy.append(
+      this.node(
+        "strong",
+        "whats-new-banner-title",
+        msg("whats-new-banner-title", { version: data.version }),
+      ),
+      this.node(
+        "p",
+        "whats-new-banner-text",
+        this.noteText(data.notes.items[0]),
+      ),
+    );
+    const actions = this.node("div", "whats-new-banner-actions");
+    const open = this.node("button", "settings-button", msg("whats-new-open"));
+    open.type = "button";
+    open.id = "whats-new-open";
+    open.addEventListener("click", () => {
+      banner.remove();
+      this.openWhatsNew(data);
+    });
+    const dismiss = this.node(
+      "button",
+      "text-button",
+      msg("whats-new-dismiss"),
+    );
+    dismiss.type = "button";
+    dismiss.id = "whats-new-dismiss";
+    dismiss.addEventListener("click", () => banner.remove());
+    actions.append(open, dismiss);
+    banner.append(copy, actions);
+    host.insertBefore(banner, host.firstChild || null);
+  },
+  openWhatsNewForCurrentVersion() {
+    const data = this.whatsNewNotes();
+    if (data) this.openWhatsNew(data);
+  },
+  openWhatsNew(data) {
+    this.byId("whats-new-backdrop")?.remove();
+    const doc = globalThis.document;
+    if (!doc) return;
+    const previousFocus = doc.activeElement;
+    const backdrop = this.node("div", "dialog-backdrop");
+    backdrop.id = "whats-new-backdrop";
+    const panel = this.node("section", "dashboard-dialog whats-new-dialog");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-labelledby", "whats-new-heading");
+    const heading = this.node("div", "dialog-heading");
+    const title = this.node("h2", "", msg("whats-new-title"));
+    title.id = "whats-new-heading";
+    const close = this.node("button", "dialog-close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", msg("whats-new-dismiss"));
+    heading.append(title, close);
+    const history = this.node("div", "whats-new-history");
+    for (const version of releaseNotesVersions()) {
+      const notes = releaseNotesFor(version, appLocale());
+      if (!notes) continue;
+      const details = this.node("details", "whats-new-version");
+      details.open = version === data.version;
+      const summary = this.node(
+        "summary",
+        "whats-new-version-head",
+        "ZoTracer v" +
+          version +
+          (version === data.version ? " · " + msg("whats-new-current") : ""),
+      );
+      const list = this.node("ul", "whats-new-list");
+      for (const item of notes.items) this.appendNoteItem(list, item);
+      details.append(summary, list);
+      history.append(details);
+    }
+    const actions = this.node("div", "whats-new-actions");
+    const dismiss = this.node(
+      "button",
+      "settings-button",
+      msg("whats-new-dismiss"),
+    );
+    dismiss.type = "button";
+    actions.append(dismiss);
+    panel.append(heading, history, actions);
+    backdrop.append(panel);
+    const closeDialog = () => {
+      backdrop.remove();
+      doc.removeEventListener("keydown", onKey);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") closeDialog();
+    };
+    close.addEventListener("click", closeDialog);
+    dismiss.addEventListener("click", closeDialog);
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) closeDialog();
+    });
+    doc.addEventListener("keydown", onKey);
+    (doc.body || doc.documentElement).append(backdrop);
+    close.focus?.();
+  },
   render() {
     if (!this.ready) return;
     // A period or view change may reach before the loaded window. Refetch the
@@ -1539,8 +1683,12 @@ const ZoTracerActivityLog = {
       stats.activeDays ? (stats.total / stats.activeDays).toFixed(1) : "0",
     );
     this.text("stat-days", this.number(stats.activeDays));
-    this.text("total-activities", this.number(stats.total));
-    this.text("total-articles", this.number(stats.articles));
+    this.text("total-activities", this.compact(stats.total));
+    this.text("total-articles", this.compact(stats.articles));
+    const totalActivities = this.byId?.("total-activities");
+    if (totalActivities) totalActivities.title = this.number(stats.total);
+    const totalArticles = this.byId?.("total-articles");
+    if (totalArticles) totalArticles.title = this.number(stats.articles);
     this.text(
       "all-active-days",
       msg("overview-all-active-days", { count: this.number(all.activeDays) }),
@@ -2325,7 +2473,7 @@ const ZoTracerActivityLog = {
         ? Math.min(1, top3Activity / rows.length)
         : 0;
       if (this.byId("ranking-total-count"))
-        this.text("ranking-total-count", this.number(ranks.length));
+        this.text("ranking-total-count", this.compact(ranks.length));
       if (this.byId("ranking-top3-percent"))
         this.text("ranking-top3-percent", Math.round(top3Share * 100) + "%");
       const meter = this.byId("ranking-meter");

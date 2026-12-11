@@ -906,6 +906,13 @@ const FALLBACK = {
   "filter-type-attachments": "Attachments",
   "action-add-attachment": "Added an attachment",
   "action-modify-attachment": "Updated an attachment",
+  "whats-new-title": "Update history",
+  "whats-new-banner-title": "Updated to ZoTracer { $version }",
+  "whats-new-open": "See what's new",
+  "whats-new-dismiss": "Got it",
+  "whats-new-settings": "See update history",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "Current",
 };
 const ZH = {
   "window-title": "ZoTracer · 研究面板",
@@ -1809,6 +1816,13 @@ const ZH = {
   "filter-type-attachments": "附件",
   "action-add-attachment": "添加了附件",
   "action-modify-attachment": "更新了附件",
+  "whats-new-title": "更新记录",
+  "whats-new-banner-title": "已更新到 ZoTracer { $version }",
+  "whats-new-open": "查看更新",
+  "whats-new-dismiss": "知道了",
+  "whats-new-settings": "查看更新记录",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "本版",
 };
 const DE = {
   "window-title": "ZoTracer · Forschungs-Dashboard",
@@ -2712,6 +2726,13 @@ const DE = {
   "filter-type-attachments": "Anhänge",
   "action-add-attachment": "Anhang hinzugefügt",
   "action-modify-attachment": "Anhang aktualisiert",
+  "whats-new-title": "Versionsverlauf",
+  "whats-new-banner-title": "Aktualisiert auf ZoTracer { $version }",
+  "whats-new-open": "Neuigkeiten ansehen",
+  "whats-new-dismiss": "Verstanden",
+  "whats-new-settings": "Versionsverlauf ansehen",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "Aktuell",
 };
 const ES = {
   "window-title": "ZoTracer · Panel de investigación",
@@ -3615,6 +3636,13 @@ const ES = {
   "filter-type-attachments": "Archivos adjuntos",
   "action-add-attachment": "Añadió un archivo adjunto",
   "action-modify-attachment": "Actualizó un archivo adjunto",
+  "whats-new-title": "Historial de versiones",
+  "whats-new-banner-title": "Actualizado a ZoTracer { $version }",
+  "whats-new-open": "Ver novedades",
+  "whats-new-dismiss": "Entendido",
+  "whats-new-settings": "Ver historial de versiones",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "Actual",
 };
 const FR = {
   "window-title": "ZoTracer · Tableau de bord de recherche",
@@ -4518,6 +4546,13 @@ const FR = {
   "filter-type-attachments": "Pièces jointes",
   "action-add-attachment": "A ajouté une pièce jointe",
   "action-modify-attachment": "A mis à jour une pièce jointe",
+  "whats-new-title": "Historique des versions",
+  "whats-new-banner-title": "Mis à jour vers ZoTracer { $version }",
+  "whats-new-open": "Voir les nouveautés",
+  "whats-new-dismiss": "Compris",
+  "whats-new-settings": "Voir l’historique des versions",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "Actuelle",
 };
 const JA = {
   "window-title": "ZoTracer · 研究ダッシュボード",
@@ -5421,6 +5456,13 @@ const JA = {
   "filter-type-attachments": "添付ファイル",
   "action-add-attachment": "添付ファイルを追加しました",
   "action-modify-attachment": "添付ファイルを更新しました",
+  "whats-new-title": "更新履歴",
+  "whats-new-banner-title": "ZoTracer { $version } に更新しました",
+  "whats-new-open": "更新内容を見る",
+  "whats-new-dismiss": "確認",
+  "whats-new-settings": "更新履歴を見る",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "今回",
 };
 const KO = {
   "window-title": "ZoTracer · 리서치 대시보드",
@@ -6324,6 +6366,13 @@ const KO = {
   "filter-type-attachments": "첨부 파일",
   "action-add-attachment": "첨부 파일 추가",
   "action-modify-attachment": "첨부 파일 수정",
+  "whats-new-title": "업데이트 기록",
+  "whats-new-banner-title": "ZoTracer { $version }(으)로 업데이트되었습니다",
+  "whats-new-open": "새 소식 보기",
+  "whats-new-dismiss": "확인",
+  "whats-new-settings": "업데이트 기록 보기",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "현재",
 };
 const PT = {
   "window-title": "ZoTracer · Painel de pesquisa",
@@ -7227,6 +7276,13 @@ const PT = {
   "filter-type-attachments": "Anexos",
   "action-add-attachment": "Adicionou um anexo",
   "action-modify-attachment": "Atualizou um anexo",
+  "whats-new-title": "Histórico de versões",
+  "whats-new-banner-title": "Atualizado para ZoTracer { $version }",
+  "whats-new-open": "Ver novidades",
+  "whats-new-dismiss": "Entendi",
+  "whats-new-settings": "Ver histórico de versões",
+  "whats-new-version": "ZoTracer { $version }",
+  "whats-new-current": "Atual",
 };
 const TABLES = { "en-US": FALLBACK, "zh-CN": ZH, "de-DE": DE, "es-ES": ES, "fr-FR": FR, "ja-JP": JA, "ko-KR": KO, "pt-BR": PT };
 const stripNamespace = (id) => String(id || "").replace(/^zotracer-/, "");

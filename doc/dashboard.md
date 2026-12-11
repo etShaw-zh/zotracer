@@ -170,3 +170,7 @@ Users can edit or remove the diagnostics before opening a prefilled GitHub draft
 - **Focused articles and milestones**: Lists top engaged articles with deduplicated annotation/note excerpts (clickable to open the item or annotation in Zotero), top collections with period-over-period deltas, tags, authors/journals (for Monthly and Annual), and milestone tiers reached within the selected interval.
 - **Open HTML report**: Generates a self-contained offline HTML report (with embedded styles, printable/PDF `@media print` layout, matching light/dark theme, optional annotation/note excerpts, and clickable `zotero://select/...` item links) and opens it directly in the system default browser.
 - **Share PNG card**: Generates a local `1080×1540` poster snapshot from the active report (showing the 52-week heatmap and 12-month trend for Annual reports, daily trend and weekday distribution for Monthly reports, Light/Dark themes, privacy-by-default collection/tag opt-in, and period milestone medallions) for saving as PNG or copying to the clipboard.
+
+## Update notice
+
+After an upgrade, the dashboard shows a dismissible banner once per version and offers the same notes from **Settings → General → Current version → See update history**. The dialog opens the current version and keeps older versions collapsed. The notes are curated, user-facing highlights bundled in `src/dashboard/release-notes.mjs`; they do not depend on the GitHub release body. A fresh install is seeded silently, and a version without notes never opens the notice.

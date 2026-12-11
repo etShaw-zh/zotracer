@@ -26,6 +26,7 @@ import {
   readEffectiveActivitySummary,
   type ActivitySummary,
 } from "./activitySummary";
+import { takeWhatsNew } from "./whatsNew";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import { readDashboardSummary } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
@@ -213,6 +214,21 @@ export class DatabaseManager {
         excludeLibraryIDs: this.feedLibraryIDs(),
       }),
     );
+  }
+
+  /** Whether an existing install already has recorded activity. */
+  public hasStoredHistory(): Promise<boolean> {
+    return this.run(async () => {
+      const rows = await this.db.queryAsync(
+        "SELECT 1 AS present FROM activities LIMIT 1",
+      );
+      return rows.length > 0;
+    });
+  }
+
+  /** Consume the one-time update notice for this version. */
+  public takeWhatsNew(version: string): boolean {
+    return takeWhatsNew(version);
   }
 
   public getActivitiesSimple() {

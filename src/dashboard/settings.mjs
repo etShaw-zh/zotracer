@@ -556,7 +556,13 @@ function attach(ui, zotero, win) {
     check.id = "settings-check-update";
     iconButton(check, "settings-update-check", "refresh");
     check.disabled = state.update.status === "checking" || updateBusy();
-    actions.append(check);
+    const whatsNew = button(
+      tr("whats-new-settings"),
+      () => ui.openWhatsNewForCurrentVersion?.(),
+      "settings-button",
+    );
+    whatsNew.id = "settings-whats-new";
+    actions.append(check, whatsNew);
     versionRow.append(actions);
     const updateStatus = statusLine(versionRow);
     updateStatus.textContent = "ZoTracer v" + currentVersion();

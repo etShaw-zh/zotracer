@@ -1016,4 +1016,11 @@ export type FluentMessageId =
   | 'view-subscriptions-title'
   | 'view-wander-subtitle'
   | 'view-wander-title'
+  | 'whats-new-banner-title'
+  | 'whats-new-current'
+  | 'whats-new-dismiss'
+  | 'whats-new-open'
+  | 'whats-new-settings'
+  | 'whats-new-title'
+  | 'whats-new-version'
   | 'window-title';
