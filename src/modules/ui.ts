@@ -15,6 +15,7 @@ import {
   type StatusWidgetHandle,
 } from "./statusWidget";
 import {
+  compactNumber,
   isMetric,
   type ActivitySummary,
   type MetricId,
@@ -70,6 +71,46 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "Notes",
     "status-widget-category-attachments": "Attachments",
     "status-widget-category-library": "Library changes",
+    "updates-title": "Updates",
+    "updates-hint": "Milestones, reports and reviews from your reading.",
+    "updates-empty-title": "No updates yet",
+    "updates-empty":
+      "Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.",
+    "updates-mark-all": "Mark all read",
+    "updates-unread": "{ $count } unread updates",
+    "updates-settings": "Settings",
+    "updates-dismiss": "Not interested",
+    "updates-kind-badge": "Badge",
+    "updates-kind-report": "Report",
+    "updates-kind-rediscover": "Review",
+    "updates-kind-system": "System",
+    "updates-batch-title": "New milestones",
+    "updates-batch-summary": "{ $count } new tiers unlocked",
+    "updates-report-weekly": "Weekly report",
+    "updates-report-monthly": "Monthly report",
+    "updates-report-annual": "Annual review",
+    "updates-report-summary": "{ $period } · { $count } activities",
+    "updates-intro-title": "Research updates",
+    "updates-intro-summary":
+      "Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.",
+    "updates-why-comment": "You wrote a comment here.",
+    "updates-why-annotations": "{ $count } highlights across { $days } days.",
+    "updates-why-notes": "{ $count } notes across { $days } days.",
+    "updates-why-fallback": "From your annotations and notes.",
+    "updates-why-last-read": "last read { $days } days ago",
+    "badge-name-rhythm": "Research Rhythm",
+    "badge-name-papers": "Paper Trail",
+    "badge-name-return": "Return to Ideas",
+    "badge-name-reading": "Close Reading",
+    "badge-name-ink": "Thinking in Ink",
+    "badge-name-practice": "Steady Practice",
+    "badge-name-publications": "In Print",
+    "badge-name-formats": "Across Forms",
+    "badge-name-coauthors": "Co-Authors",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Silver",
+    "badge-tier-gold": "Gold",
+    "badge-tier-diamond": "Diamond",
   },
   "zh-CN": {
     "reading-history-hint-title": "从这里打开研究面板",
@@ -106,6 +147,46 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "笔记",
     "status-widget-category-attachments": "附件",
     "status-widget-category-library": "文库整理",
+    "updates-title": "动态",
+    "updates-hint": "来自你阅读的徽章、报告和研究回顾。",
+    "updates-empty-title": "还没有研究动态",
+    "updates-empty":
+      "完成一周阅读、解锁徽章，或回看一条旧笔记后，这里会出现内容。可在“设置 → 状态栏”中选择接收哪些动态。",
+    "updates-mark-all": "全部已读",
+    "updates-unread": "{ $count } 条未读动态",
+    "updates-settings": "设置",
+    "updates-dismiss": "不感兴趣",
+    "updates-kind-badge": "徽章",
+    "updates-kind-report": "报告",
+    "updates-kind-rediscover": "回顾",
+    "updates-kind-system": "系统",
+    "updates-batch-title": "新的里程碑",
+    "updates-batch-summary": "解锁了 { $count } 个新等级",
+    "updates-report-weekly": "每周回顾",
+    "updates-report-monthly": "每月回顾",
+    "updates-report-annual": "年度回顾",
+    "updates-report-summary": "{ $period } · { $count } 条活动",
+    "updates-intro-title": "研究动态",
+    "updates-intro-summary":
+      "徽章、报告和研究回顾会显示在这里。可在“设置 → 动态”中选择接收哪些内容。",
+    "updates-why-comment": "你在这里写过评论。",
+    "updates-why-annotations": "{ $count } 处标记，分布在 { $days } 天里。",
+    "updates-why-notes": "{ $count } 条笔记，分布在 { $days } 天里。",
+    "updates-why-fallback": "来自你的批注和笔记。",
+    "updates-why-last-read": "上次阅读 { $days } 天前",
+    "badge-name-rhythm": "研究节律",
+    "badge-name-papers": "文献足迹",
+    "badge-name-return": "重回想法",
+    "badge-name-reading": "细读",
+    "badge-name-ink": "落笔成思",
+    "badge-name-practice": "稳定实践",
+    "badge-name-publications": "成果印记",
+    "badge-name-formats": "多元著述",
+    "badge-name-coauthors": "学术同行",
+    "badge-tier-bronze": "铜",
+    "badge-tier-silver": "银",
+    "badge-tier-gold": "金",
+    "badge-tier-diamond": "钻石",
   },
   "de-DE": {
     "reading-history-hint-title": "Ihr Forschungs-Dashboard beginnt hier",
@@ -142,6 +223,47 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "Notizen",
     "status-widget-category-attachments": "Anhänge",
     "status-widget-category-library": "Bibliothek",
+    "updates-title": "Neuigkeiten",
+    "updates-empty":
+      "Beende eine Lesewoche, schalte einen Meilenstein frei oder sieh dir eine alte Notiz an. Unter Einstellungen → Statusleiste legst du fest, was erscheint.",
+    "updates-empty-title": "Noch keine Neuigkeiten",
+    "updates-hint": "Meilensteine, Berichte und Rückblicke aus deiner Lektüre.",
+    "updates-mark-all": "Alle als gelesen markieren",
+    "updates-unread": "{ $count } ungelesene Neuigkeiten",
+    "updates-kind-badge": "Abzeichen",
+    "updates-kind-report": "Bericht",
+    "updates-kind-rediscover": "Rückblick",
+    "updates-kind-system": "System",
+    "updates-batch-title": "Neue Meilensteine",
+    "updates-batch-summary": "{ $count } neue Stufen erreicht",
+    "updates-report-title": "Wochenbericht",
+    "updates-report-summary": "{ $period } · { $count } Aktivitäten",
+    "badge-name-rhythm": "Forschungsrhythmus",
+    "badge-name-papers": "Papierspur",
+    "badge-name-return": "Rückkehr zu Ideen",
+    "badge-name-reading": "Nahelesen",
+    "badge-name-ink": "Denken in Tinte",
+    "badge-name-practice": "Stetige Praxis",
+    "badge-name-publications": "Im Druck",
+    "badge-name-formats": "Über Formen hinweg",
+    "badge-name-coauthors": "Mitautoren",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Silber",
+    "badge-tier-gold": "Gold",
+    "badge-tier-diamond": "Diamant",
+    "updates-settings": "Einstellungen",
+    "updates-report-weekly": "Wochenbericht",
+    "updates-report-monthly": "Monatsbericht",
+    "updates-report-annual": "Jahresrückblick",
+    "updates-intro-title": "Forschungs-Updates",
+    "updates-intro-summary":
+      "Abzeichen, Berichte und Rückblicke erscheinen hier. Unter Einstellungen → Updates legst du fest, was du erhältst.",
+    "updates-dismiss": "Nicht interessiert",
+    "updates-why-comment": "Du hast hier einen Kommentar geschrieben.",
+    "updates-why-annotations": "{ $count } Markierungen an { $days } Tagen.",
+    "updates-why-notes": "{ $count } Notizen an { $days } Tagen.",
+    "updates-why-fallback": "Aus deinen Markierungen und Notizen.",
+    "updates-why-last-read": "zuletzt gelesen vor { $days } Tagen",
   },
   "es-ES": {
     "reading-history-hint-title": "Tu panel de investigación empieza aquí",
@@ -178,6 +300,47 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "Notas",
     "status-widget-category-attachments": "Archivos adjuntos",
     "status-widget-category-library": "Biblioteca",
+    "updates-title": "Novedades",
+    "updates-empty":
+      "Completa una semana de lectura, desbloquea un hito o revisa una nota antigua. Elige qué aparece en Ajustes → Barra de estado.",
+    "updates-empty-title": "Aún no hay novedades",
+    "updates-hint": "Hitos, informes y revisiones de tu lectura.",
+    "updates-mark-all": "Marcar todo como leído",
+    "updates-unread": "{ $count } novedades sin leer",
+    "updates-kind-badge": "Insignia",
+    "updates-kind-report": "Informe",
+    "updates-kind-rediscover": "Revisión",
+    "updates-kind-system": "Sistema",
+    "updates-batch-title": "Nuevos hitos",
+    "updates-batch-summary": "{ $count } niveles nuevos",
+    "updates-report-title": "Informe semanal",
+    "updates-report-summary": "{ $period } · { $count } actividades",
+    "badge-name-rhythm": "Ritmo de investigación",
+    "badge-name-papers": "Rastro de artículos",
+    "badge-name-return": "Volver a las ideas",
+    "badge-name-reading": "Lectura detallada",
+    "badge-name-ink": "Pensar con tinta",
+    "badge-name-practice": "Práctica constante",
+    "badge-name-publications": "En prensa",
+    "badge-name-formats": "Entre formatos",
+    "badge-name-coauthors": "Coautores",
+    "badge-tier-bronze": "Bronce",
+    "badge-tier-silver": "Plata",
+    "badge-tier-gold": "Oro",
+    "badge-tier-diamond": "Diamante",
+    "updates-settings": "Ajustes",
+    "updates-report-weekly": "Informe semanal",
+    "updates-report-monthly": "Informe mensual",
+    "updates-report-annual": "Revisión anual",
+    "updates-intro-title": "Novedades de investigación",
+    "updates-intro-summary":
+      "Aquí aparecerán insignias, informes y revisiones. Abre Ajustes → Novedades para elegir qué recibir.",
+    "updates-dismiss": "No me interesa",
+    "updates-why-comment": "Escribiste un comentario aquí.",
+    "updates-why-annotations": "{ $count } subrayados en { $days } días.",
+    "updates-why-notes": "{ $count } notas en { $days } días.",
+    "updates-why-fallback": "De tus subrayados y notas.",
+    "updates-why-last-read": "última lectura hace { $days } días",
   },
   "fr-FR": {
     "reading-history-hint-title":
@@ -216,6 +379,47 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "Notes",
     "status-widget-category-attachments": "Pièces jointes",
     "status-widget-category-library": "Bibliothèque",
+    "updates-title": "Nouveautés",
+    "updates-empty":
+      "Terminez une semaine de lecture, débloquez un jalon ou relisez une ancienne note. Choisissez ce qui apparaît dans Paramètres → Barre d'état.",
+    "updates-empty-title": "Aucune nouveauté pour l'instant",
+    "updates-hint": "Jalons, bilans et relectures issus de vos lectures.",
+    "updates-mark-all": "Tout marquer comme lu",
+    "updates-unread": "{ $count } nouveautés non lues",
+    "updates-kind-badge": "Badge",
+    "updates-kind-report": "Rapport",
+    "updates-kind-rediscover": "Relecture",
+    "updates-kind-system": "Système",
+    "updates-batch-title": "Nouveaux jalons",
+    "updates-batch-summary": "{ $count } nouveaux niveaux",
+    "updates-report-title": "Bilan hebdomadaire",
+    "updates-report-summary": "{ $period } · { $count } activités",
+    "badge-name-rhythm": "Rythme de recherche",
+    "badge-name-papers": "Traces de lecture",
+    "badge-name-return": "Retour aux idées",
+    "badge-name-reading": "Lecture attentive",
+    "badge-name-ink": "Réflexion à l’encre",
+    "badge-name-practice": "Pratique régulière",
+    "badge-name-publications": "En publication",
+    "badge-name-formats": "À travers les formes",
+    "badge-name-coauthors": "Co-auteurs",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Argent",
+    "badge-tier-gold": "Or",
+    "badge-tier-diamond": "Diamant",
+    "updates-settings": "Paramètres",
+    "updates-report-weekly": "Bilan hebdomadaire",
+    "updates-report-monthly": "Bilan mensuel",
+    "updates-report-annual": "Bilan annuel",
+    "updates-intro-title": "Nouveautés de recherche",
+    "updates-intro-summary":
+      "Les badges, bilans et relectures apparaîtront ici. Ouvrez Paramètres → Nouveautés pour choisir ce que vous recevez.",
+    "updates-dismiss": "Pas intéressé",
+    "updates-why-comment": "Vous avez écrit un commentaire ici.",
+    "updates-why-annotations": "{ $count } annotations sur { $days } jours.",
+    "updates-why-notes": "{ $count } notes sur { $days } jours.",
+    "updates-why-fallback": "D'après vos annotations et notes.",
+    "updates-why-last-read": "dernière lecture il y a { $days } jours",
   },
   "ja-JP": {
     "reading-history-hint-title": "研究ダッシュボードはここから",
@@ -252,6 +456,48 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "ノート",
     "status-widget-category-attachments": "添付ファイル",
     "status-widget-category-library": "ライブラリ",
+    "updates-title": "更新",
+    "updates-empty":
+      "1週間の読書を終える、バッジを解除する、古いノートを見返すと、ここに表示されます。設定 → ステータスバーで表示内容を選べます。",
+    "updates-empty-title": "まだ更新はありません",
+    "updates-hint": "読書から生まれたバッジ、レポート、振り返りです。",
+    "updates-mark-all": "すべて既読にする",
+    "updates-unread": "未読の更新 { $count } 件",
+    "updates-kind-badge": "バッジ",
+    "updates-kind-report": "レポート",
+    "updates-kind-rediscover": "振り返り",
+    "updates-kind-system": "システム",
+    "updates-batch-title": "新しいマイルストーン",
+    "updates-batch-summary": "{ $count } 個の新しいレベル",
+    "updates-report-title": "週次レポート",
+    "updates-report-summary": "{ $period } · { $count } 件のアクティビティ",
+    "badge-name-rhythm": "研究リズム",
+    "badge-name-papers": "論文の軌跡",
+    "badge-name-return": "アイデアへの回帰",
+    "badge-name-reading": "精読",
+    "badge-name-ink": "文字で思考する",
+    "badge-name-practice": "継続した実践",
+    "badge-name-publications": "出版",
+    "badge-name-formats": "多彩な形式",
+    "badge-name-coauthors": "共著者",
+    "badge-tier-bronze": "ブロンズ",
+    "badge-tier-silver": "シルバー",
+    "badge-tier-gold": "ゴールド",
+    "badge-tier-diamond": "ダイヤモンド",
+    "updates-settings": "設定",
+    "updates-report-weekly": "週次レポート",
+    "updates-report-monthly": "月次レポート",
+    "updates-report-annual": "年間レビュー",
+    "updates-intro-title": "研究の更新",
+    "updates-intro-summary":
+      "バッジ、レポート、振り返りがここに表示されます。設定 → 更新で受け取る内容を選べます。",
+    "updates-dismiss": "興味がない",
+    "updates-why-comment": "ここにコメントを書いています。",
+    "updates-why-annotations":
+      "{ $days } 日間に { $count } 件のハイライトがあります。",
+    "updates-why-notes": "{ $days } 日間に { $count } 件のノートがあります。",
+    "updates-why-fallback": "あなたのハイライトとノートから。",
+    "updates-why-last-read": "最後に読んだのは { $days } 日前",
   },
   "ko-KR": {
     "reading-history-hint-title": "여기서부터 연구 대시보드가 시작됩니다",
@@ -288,6 +534,48 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "노트",
     "status-widget-category-attachments": "첨부 파일",
     "status-widget-category-library": "서재",
+    "updates-title": "업데이트",
+    "updates-empty":
+      "일주일 읽기를 마치거나 배지를 잠금 해제하거나 오래된 노트를 다시 보면 여기에 표시됩니다. 설정 → 상태 표시줄에서 받을 항목을 선택하세요.",
+    "updates-empty-title": "아직 업데이트가 없습니다",
+    "updates-hint": "읽기 활동에서 나온 배지, 보고서, 되돌아보기입니다.",
+    "updates-mark-all": "모두 읽음으로 표시",
+    "updates-unread": "읽지 않은 업데이트 { $count }개",
+    "updates-kind-badge": "배지",
+    "updates-kind-report": "보고서",
+    "updates-kind-rediscover": "다시 보기",
+    "updates-kind-system": "시스템",
+    "updates-batch-title": "새로운 마일스톤",
+    "updates-batch-summary": "{ $count }개의 새 단계",
+    "updates-report-title": "주간 보고서",
+    "updates-report-summary": "{ $period } · { $count }개 활동",
+    "badge-name-rhythm": "연구 리듬",
+    "badge-name-papers": "논문 흔적",
+    "badge-name-return": "아이디어로 되돌아가기",
+    "badge-name-reading": "정독",
+    "badge-name-ink": "펜으로 생각하기",
+    "badge-name-practice": "꾸준한 연습",
+    "badge-name-publications": "출판으로",
+    "badge-name-formats": "다양한 형태",
+    "badge-name-coauthors": "공동저자",
+    "badge-tier-bronze": "브론즈",
+    "badge-tier-silver": "실버",
+    "badge-tier-gold": "골드",
+    "badge-tier-diamond": "다이아몬드",
+    "updates-settings": "설정",
+    "updates-report-weekly": "주간 보고서",
+    "updates-report-monthly": "월간 보고서",
+    "updates-report-annual": "연간 리뷰",
+    "updates-intro-title": "연구 업데이트",
+    "updates-intro-summary":
+      "배지, 보고서, 되돌아보기가 여기에 표시됩니다. 설정 → 업데이트에서 받을 항목을 선택하세요.",
+    "updates-dismiss": "관심 없음",
+    "updates-why-comment": "여기에 댓글을 남겼습니다.",
+    "updates-why-annotations":
+      "{ $days }일 동안 { $count }개의 하이라이트가 있습니다.",
+    "updates-why-notes": "{ $days }일 동안 { $count }개의 노트가 있습니다.",
+    "updates-why-fallback": "내 하이라이트와 노트에서.",
+    "updates-why-last-read": "마지막으로 읽은 지 { $days }일 전",
   },
   "pt-BR": {
     "reading-history-hint-title": "Seu painel de pesquisa começa aqui",
@@ -324,6 +612,47 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-notes": "Notas",
     "status-widget-category-attachments": "Anexos",
     "status-widget-category-library": "Biblioteca",
+    "updates-title": "Novidades",
+    "updates-empty":
+      "Conclua uma semana de leitura, desbloqueie um selo ou reveja uma nota antiga. Escolha o que aparece em Configurações → Barra de status.",
+    "updates-empty-title": "Ainda não há novidades",
+    "updates-hint": "Selos, relatórios e revisões da sua leitura.",
+    "updates-mark-all": "Marcar tudo como lido",
+    "updates-unread": "{ $count } novidades não lidas",
+    "updates-kind-badge": "Selo",
+    "updates-kind-report": "Relatório",
+    "updates-kind-rediscover": "Revisão",
+    "updates-kind-system": "Sistema",
+    "updates-batch-title": "Novos marcos",
+    "updates-batch-summary": "{ $count } novos níveis",
+    "updates-report-title": "Relatório semanal",
+    "updates-report-summary": "{ $period } · { $count } atividades",
+    "badge-name-rhythm": "Ritmo de pesquisa",
+    "badge-name-papers": "Trilha de artigos",
+    "badge-name-return": "Retorno às ideias",
+    "badge-name-reading": "Leitura atenta",
+    "badge-name-ink": "Pensar em tinta",
+    "badge-name-practice": "Prática constante",
+    "badge-name-publications": "Em publicação",
+    "badge-name-formats": "Entre formatos",
+    "badge-name-coauthors": "Coautores",
+    "badge-tier-bronze": "Bronze",
+    "badge-tier-silver": "Prata",
+    "badge-tier-gold": "Ouro",
+    "badge-tier-diamond": "Diamante",
+    "updates-settings": "Configurações",
+    "updates-report-weekly": "Relatório semanal",
+    "updates-report-monthly": "Relatório mensal",
+    "updates-report-annual": "Revisão anual",
+    "updates-intro-title": "Novidades de pesquisa",
+    "updates-intro-summary":
+      "Selos, relatórios e revisões aparecerão aqui. Abra Configurações → Novidades para escolher o que receber.",
+    "updates-dismiss": "Não tenho interesse",
+    "updates-why-comment": "Você escreveu um comentário aqui.",
+    "updates-why-annotations": "{ $count } destaques em { $days } dias.",
+    "updates-why-notes": "{ $count } notas em { $days } dias.",
+    "updates-why-fallback": "Das suas anotações e notas.",
+    "updates-why-last-read": "última leitura há { $days } dias",
   },
 };
 
@@ -344,8 +673,12 @@ function localizedString(id: string, fallback: string): string {
     const language = Zotero.Prefs.get(LANGUAGE_PREF, true);
     const overrides =
       typeof language === "string" ? OVERRIDES.get(language) : undefined;
-    const override = overrides?.get(id);
-    if (override) return override;
+    if (overrides) {
+      const override = overrides.get(id);
+      if (override) return override;
+      const english = OVERRIDES.get("en-US")?.get(id);
+      if (english) return english;
+    }
   } catch {
     /* preferences may be unavailable */
   }
@@ -357,7 +690,10 @@ function localizedString(id: string, fallback: string): string {
   }
 }
 
-function rediscoverWhy(payload: Record<string, unknown>): string | null {
+function rediscoverWhy(
+  payload: Record<string, unknown>,
+  locale: string | undefined,
+): string | null {
   const reason = payload.reason;
   if (!reason || typeof reason !== "object") return null;
   const value = reason as Record<string, unknown>;
@@ -377,8 +713,8 @@ function rediscoverWhy(payload: Record<string, unknown>): string | null {
         ? "{ $count } highlights across { $days } days."
         : "{ $count } notes across { $days } days.";
     return localizedString(key, fallback)
-      .replace(/\{\s*\$?count\s*\}/g, String(count))
-      .replace(/\{\s*\$?days\s*\}/g, String(days));
+      .replace(/\{\s*\$?count\s*\}/g, compactNumber(count, locale))
+      .replace(/\{\s*\$?days\s*\}/g, compactNumber(days, locale));
   }
   return null;
 }
@@ -413,17 +749,22 @@ function updateFromRecord(
         summary = localizedString(
           "updates-batch-summary",
           "{ $count } new tiers",
-        ).replace(/\{\s*\$?count\s*\}/g, String(payload.count || 0));
+        ).replace(
+          /\{\s*\$?count\s*\}/g,
+          compactNumber(Number(payload.count) || 0, locale),
+        );
       } else {
         const badge = String(payload.badge || "");
         const tier = Number(payload.tier) || 0;
         const tierKey = ["bronze", "silver", "gold", "diamond"][tier - 1] || "";
-        title =
-          label("title", "") ||
-          localizedString(`badge-name-${badge}`, badge || "Badge");
-        summary =
-          label("tierName", "") ||
-          localizedString(`badge-tier-${tierKey}`, tierKey);
+        title = localizedString(
+          `badge-name-${badge}`,
+          label("title", "") || badge || "Badge",
+        );
+        summary = localizedString(
+          `badge-tier-${tierKey}`,
+          label("tierName", "") || tierKey,
+        );
       }
       break;
     case "report": {
@@ -439,29 +780,27 @@ function updateFromRecord(
         month: "updates-report-monthly",
         year: "updates-report-annual",
       }[reportKind];
-      title = label(
-        "title",
-        localizedString(
-          reportTitleKey,
-          reportKind === "year"
-            ? "Annual review"
-            : reportKind === "month"
-              ? "Monthly report"
-              : "Weekly report",
-        ),
+      title = localizedString(
+        reportTitleKey,
+        reportKind === "year"
+          ? "Annual review"
+          : reportKind === "month"
+            ? "Monthly report"
+            : "Weekly report",
       );
       const period =
         row.periodStart && row.periodEnd
           ? `${row.periodStart} – ${row.periodEnd}`
           : "";
-      summary =
-        label("summary", "") ||
-        localizedString(
-          "updates-report-summary",
-          "{ $period } · { $count } activities",
-        )
-          .replace(/\{\s*\$?period\s*\}/g, period)
-          .replace(/\{\s*\$?count\s*\}/g, String(payload.count || 0));
+      summary = localizedString(
+        "updates-report-summary",
+        "{ $period } · { $count } activities",
+      )
+        .replace(/\{\s*\$?period\s*\}/g, period)
+        .replace(
+          /\{\s*\$?count\s*\}/g,
+          compactNumber(Number(payload.count) || 0, locale),
+        );
       break;
     }
     case "rediscover":
@@ -470,7 +809,7 @@ function updateFromRecord(
         localizedString("updates-kind-rediscover", "From your reading history"),
       );
       summary =
-        [rediscoverWhy(payload), rediscoverLastRead(payload)]
+        [rediscoverWhy(payload, locale), rediscoverLastRead(payload)]
           .filter(Boolean)
           .join(" · ") ||
         localizedString(

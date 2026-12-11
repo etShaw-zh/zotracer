@@ -249,6 +249,34 @@ test("report updates take their title from the catalog cadence keys", async () =
   );
 });
 
+test("dashboard language overrides stored report text and compacts counts", async () => {
+  const report = {
+    id: "report:month:2026-11",
+    kind: "report",
+    createdAt: 1,
+    readAt: null,
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    payload: {
+      kind: "month",
+      count: 16446,
+      title: "每月回顾",
+      summary: "2026-11-01 – 2026-11-30 · 16446 条活动",
+    },
+  };
+  const english = setup({ language: "en-US", notifications: [report] });
+  await english.manager.registerStatusWidget(english.window());
+  let item = (await english.captured[0].getUpdates()).items[0];
+  assert.equal(item.title, "Monthly report");
+  assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 16.4K activities");
+
+  const chinese = setup({ language: "zh-CN", notifications: [report] });
+  await chinese.manager.registerStatusWidget(chinese.window());
+  item = (await chinese.captured[0].getUpdates()).items[0];
+  assert.equal(item.title, "每月回顾");
+  assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 1.6万 条活动");
+});
+
 test("a research review explains why it was recommended", async () => {
   const ui = setup({
     notifications: [
