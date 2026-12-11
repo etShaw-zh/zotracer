@@ -28,20 +28,33 @@
   outline-offset: 1px;
 }
 
-/* The plugin mark with its plate recoloured to toolbar grey. Fixed colours on
-   purpose: the plate has to stay grey and the book white in both themes. */
+/* A muted green outline keeps the brand present without a saturated plate. */
 .zotracer-status-mark {
   position: relative;
   width: 16px;
   height: 16px;
   flex: none;
-  background: url("chrome://zotracer/content/icons/zotracer-mark-toolbar.svg")
-    center / contain no-repeat;
-  opacity: 0.9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #5f9b87;
 }
 
-.zotracer-status-button:hover .zotracer-status-mark,
-.zotracer-status-button:focus-visible .zotracer-status-mark {
+.zotracer-status-mark .zotracer-brand-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  opacity: 0.95;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.zotracer-status-button:hover .zotracer-status-mark .zotracer-brand-icon,
+.zotracer-status-button:focus-visible
+  .zotracer-status-mark
+  .zotracer-brand-icon {
+  color: #4c947c;
   opacity: 1;
 }
 
@@ -575,4 +588,70 @@
 .zotracer-update[data-kind="system"] .zotracer-update-kind {
   color: var(--zr-muted);
   background: var(--zr-chip);
+}
+
+/* First-run guidance anchored to the activity pill. */
+#zotracer-status-hint {
+  --panel-padding: 0px;
+  --arrowpanel-padding: 0px;
+}
+#zotracer-status-hint .zotracer-hint-content {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 18px;
+  color: var(--text-color, inherit);
+  font: menu;
+}
+#zotracer-status-hint .zotracer-hint-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#zotracer-status-hint .zotracer-hint-description {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#zotracer-status-hint .zotracer-hint-never {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#zotracer-status-hint .zotracer-hint-never-input {
+  margin: 0;
+}
+#zotracer-status-hint .zotracer-hint-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+#zotracer-status-hint .zotracer-hint-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--material-border-color, #abb6af);
+  border-radius: 5px;
+  font: inherit;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+#zotracer-status-hint .zotracer-hint-open {
+  background: #078866;
+  border-color: #078866 !important;
+  color: #fff;
+}
+#zotracer-status-hint .zotracer-hint-dismiss {
+  background: transparent;
+  color: inherit;
+}
+#zotracer-status-hint .zotracer-hint-actions button:focus-visible,
+#zotracer-status-hint .zotracer-hint-never-input:focus-visible {
+  outline: 2px solid var(--focus-border-color, #078866);
+  outline-offset: 2px;
 }

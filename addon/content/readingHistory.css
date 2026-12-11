@@ -56,11 +56,16 @@
   margin-top: 16px;
 }
 .zotracer-hint-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin: 0;
   padding: 6px 10px;
   border: 1px solid var(--material-border-color, #abb6af);
   border-radius: 5px;
   font: inherit;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
 }
 .zotracer-hint-open {
@@ -76,4 +81,27 @@
 .zotracer-hint-never-input:focus-visible {
   outline: 2px solid var(--focus-border-color, #078866);
   outline-offset: 2px;
+}
+
+/* The tree row gets an inline outline mark; keep it optically aligned with
+   native 16px collection icons and let the row colour drive currentColor. */
+.zotracer-history-row .zotracer-history-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  color: #5f9b87;
+}
+.zotracer-history-row .zotracer-brand-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  opacity: 0.95;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+.zotracer-history-row:hover .zotracer-brand-icon {
+  color: #4c947c;
+  opacity: 1;
 }

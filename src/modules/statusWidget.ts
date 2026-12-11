@@ -24,6 +24,7 @@ import {
   shiftDay,
 } from "./activitySummary";
 import type { ActivityDigest } from "./activityDigest";
+import { createBrandOutlineIcon } from "./brandIcon";
 
 export const STATUS_WIDGET_ID = "zotracer-status-widget";
 export const STATUS_WIDGET_PANEL_ID = "zotracer-status-panel";
@@ -349,7 +350,7 @@ export function installStatusWidget(
     class: "zotracer-status-dot",
     "aria-hidden": "true",
   });
-  mark.append(dot);
+  mark.append(createBrandOutlineIcon(doc, "zotracer-brand-icon"), dot);
   button.append(mark, primary.box, divider, secondary.box);
 
   const style = styleURL

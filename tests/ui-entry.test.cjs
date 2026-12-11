@@ -10,7 +10,13 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
     hints = [],
     events = [];
   const api = {
-    Prefs: { get: () => language },
+    Prefs: {
+      get: (key) =>
+        key === "extensions.zotero.zotracer.statusWidgetHint.seenVersion"
+          ? "2.0.7"
+          : language,
+      set: () => {},
+    },
     Libraries: { userLibraryID: 1 },
     CollectionTreeRow: class {},
     ZoTracer: { DatabaseManager: {} },

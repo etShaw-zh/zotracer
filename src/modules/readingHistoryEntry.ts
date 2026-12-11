@@ -1,6 +1,8 @@
 /** Instance-scoped adapter for Zotero 10's virtualized collection tree.
  * Keep private native hooks here so version compatibility has one boundary.
  */
+import { createBrandOutlineIcon } from "./brandIcon";
+
 export const READING_HISTORY_ID = "zotracer-reading-history";
 const MARKER = "data-zotracer-reading-history";
 
@@ -154,6 +156,24 @@ export function installReadingHistoryEntry(options: EntryOptions): () => void {
         }
         const cell = node.querySelector(".cell");
         if (!cell) return node;
+        const icon =
+          typeof cell.querySelector === "function"
+            ? (cell.querySelector(".cell-icon, .icon") as HTMLElement | null)
+            : null;
+        if (icon) {
+          icon.classList.add("zotracer-history-icon");
+          icon.style.setProperty("background-image", "none", "important");
+          icon.style.setProperty(
+            "background-color",
+            "transparent",
+            "important",
+          );
+          icon.style.setProperty("mask", "none", "important");
+          icon.style.setProperty("-webkit-mask", "none", "important");
+          icon.replaceChildren(
+            createBrandOutlineIcon(doc, "zotracer-brand-icon"),
+          );
+        }
         const button = doc.createElementNS(
           "http://www.w3.org/1999/xhtml",
           "button",

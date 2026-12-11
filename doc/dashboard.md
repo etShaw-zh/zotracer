@@ -27,6 +27,8 @@ Clicking the pill, or pressing Enter/Space on it, opens a popover instead of the
 3. **Updates** — a short guidance line, then badge, report, research-review and system messages with a colour-coded type label, summary and time. Unread rows carry a subtle tint. The list is the only scrolling area and gets the space freed by removing the old trend chart; **Mark all read** appears while anything is unread and the section links to the dashboard's notification settings. An empty inbox explains what will appear and where to change the cadence.
 4. **Actions** — **Open dashboard** and a gear button for **Settings → Status bar**, both at the bottom so they stay reachable regardless of the unread list.
 
+On the first launch after an install or version update, a small hint anchored below the pill explains the click, right-click and settings actions. It is shown once per version, can be disabled permanently, and shares a single window claim with the Reading History hint so only one onboarding panel appears at a time.
+
 The popover is filled when it opens, not on the 30-second pill refresh, because the digest costs extra queries. While it stays open, a newly recorded activity still updates the headline numbers. The card has a fixed 340 × 560 px footprint (capped at 78% of the window height); the updates list scrolls inside it. The old daily trend chart was removed from this compact surface so the inbox has more room; the full trend remains in the dashboard. Clicking the pill again, pressing Escape, or clicking elsewhere closes it without opening anything.
 
 ## Calendar navigation

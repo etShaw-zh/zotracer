@@ -3,6 +3,10 @@ import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
 import { installReadingHistoryHint } from "./readingHistoryHint";
 import {
+  installStatusWidgetHint,
+  statusWidgetHintEligible,
+} from "./statusWidgetHint";
+import {
   installStatusWidget,
   type StatusUpdate,
   STATUS_WIDGET_ENABLED_PREF,
@@ -563,6 +567,7 @@ function prefsWithObservers() {
 type StatusWidgetState = {
   disposed: boolean;
   handle?: StatusWidgetHandle;
+  hintDispose?: () => void;
   observers: symbol[];
 };
 
@@ -641,45 +646,58 @@ export class UIManager {
           });
           const disposeEntry = binding.dispose;
           try {
-            const disposeHint = installReadingHistoryHint({
-              win,
-              container,
-              version,
-              shared: this.hintWindow,
-              getPref: (key) => Zotero.Prefs.get(key, true),
-              setPref: (key, value) => Zotero.Prefs.set(key, value, true),
-              strings: {
-                title: localizedString(
-                  "reading-history-hint-title",
-                  "Your research dashboard starts here",
-                ),
-                description: localizedString(
-                  "reading-history-hint-description",
-                  "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
-                ),
-                open: localizedString(
-                  "reading-history-hint-open",
-                  "Open dashboard",
-                ),
-                dismiss: localizedString(
-                  "reading-history-hint-dismiss",
-                  "Got it",
-                ),
-                never: localizedString(
-                  "reading-history-hint-never",
-                  "Don't show again",
-                ),
-              },
-              open: () => {
-                void this.openActivityLogWindow(win);
-              },
-              onError: (error) =>
-                ztoolkit.log("[ZoTracer] Entry guidance failed", error),
-            });
-            binding.dispose = () => {
-              disposeHint();
-              disposeEntry?.();
-            };
+            const statusHintPending =
+              statusWidgetEnabled() &&
+              (() => {
+                try {
+                  return statusWidgetHintEligible(version, (key) =>
+                    Zotero.Prefs.get(key, true),
+                  );
+                } catch {
+                  return false;
+                }
+              })();
+            if (!statusHintPending) {
+              const disposeHint = installReadingHistoryHint({
+                win,
+                container,
+                version,
+                shared: this.hintWindow,
+                getPref: (key) => Zotero.Prefs.get(key, true),
+                setPref: (key, value) => Zotero.Prefs.set(key, value, true),
+                strings: {
+                  title: localizedString(
+                    "reading-history-hint-title",
+                    "Your research dashboard starts here",
+                  ),
+                  description: localizedString(
+                    "reading-history-hint-description",
+                    "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
+                  ),
+                  open: localizedString(
+                    "reading-history-hint-open",
+                    "Open dashboard",
+                  ),
+                  dismiss: localizedString(
+                    "reading-history-hint-dismiss",
+                    "Got it",
+                  ),
+                  never: localizedString(
+                    "reading-history-hint-never",
+                    "Don't show again",
+                  ),
+                },
+                open: () => {
+                  void this.openActivityLogWindow(win);
+                },
+                onError: (error) =>
+                  ztoolkit.log("[ZoTracer] Entry guidance failed", error),
+              });
+              binding.dispose = () => {
+                disposeHint();
+                disposeEntry?.();
+              };
+            }
           } catch (error) {
             ztoolkit.log("[ZoTracer] Unable to install entry guidance", error);
           }
@@ -776,6 +794,8 @@ export class UIManager {
     const state = this.widgets.get(win);
     if (!state || state.disposed || win.closed) return;
     if (!statusWidgetEnabled()) {
+      state.hintDispose?.();
+      state.hintDispose = undefined;
       state.handle?.dispose();
       state.handle = undefined;
       return;
@@ -785,6 +805,8 @@ export class UIManager {
         state.handle.render();
         return;
       }
+      state.hintDispose?.();
+      state.hintDispose = undefined;
       state.handle.dispose();
       state.handle = undefined;
     }
@@ -1001,6 +1023,47 @@ export class UIManager {
     } catch (error) {
       state.handle = undefined;
       ztoolkit.log("[ZoTracer] Unable to install the status widget", error);
+    }
+    if (state.handle) this.installStatusHint(win, state);
+  }
+
+  private installStatusHint(win: Window, state: StatusWidgetState): void {
+    state.hintDispose?.();
+    state.hintDispose = undefined;
+    try {
+      state.hintDispose = installStatusWidgetHint({
+        win,
+        container: win.document.getElementById(
+          "zotero-tabs-toolbar",
+        ) as HTMLElement,
+        version,
+        shared: this.hintWindow,
+        getPref: (key) => Zotero.Prefs.get(key, true),
+        setPref: (key, value) => Zotero.Prefs.set(key, value, true),
+        strings: {
+          title: localizedString(
+            "status-widget-hint-title",
+            "This is your research activity",
+          ),
+          description: localizedString(
+            "status-widget-hint-description",
+            "Click the mark to see today's activity and research updates. Right-click to choose the metrics; the panel's gear opens settings.",
+          ),
+          open: localizedString("status-widget-hint-open", "Open dashboard"),
+          dismiss: localizedString("status-widget-hint-dismiss", "Got it"),
+          never: localizedString(
+            "status-widget-hint-never",
+            "Don't show again",
+          ),
+        },
+        open: () => {
+          void this.openActivityLogWindow(win);
+        },
+        onError: (error) =>
+          ztoolkit.log("[ZoTracer] Status hint failed", error),
+      });
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Unable to install the status hint", error);
     }
   }
 
