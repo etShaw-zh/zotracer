@@ -39,6 +39,7 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
   });
   const manager = UIManager.getInstance();
   let windows = 0;
+  const opened = [];
   const dashboard = {
     closed: false,
     focus() {
@@ -61,8 +62,9 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
       clearTimeout,
       addEventListener: (name, fn) => handlers.set(name, fn),
       removeEventListener: (name) => handlers.delete(name),
-      open() {
+      open(url) {
         windows++;
+        opened.push(url);
         return dashboard;
       },
       handlers,
@@ -75,6 +77,7 @@ function setup(getString = (id) => `zotracer-${id}`, language) {
     hints,
     events,
     dashboard,
+    opened,
     windows: () => windows,
   };
 }
@@ -142,6 +145,23 @@ test("repeated entry activation focuses a single dashboard and a closed dashboar
   await e.manager.openActivityLogWindow(win);
   assert.equal(e.windows(), 2);
   await e.manager.unregisterUI();
+});
+
+test("a new dashboard receives the view, report period and settings tab", async () => {
+  const e = setup(),
+    win = e.main();
+  await e.manager.openActivityLogWindow(win, {
+    view: "reports",
+    reportKind: "year",
+    reportAnchor: "2025-01-01",
+    settingsTab: "status",
+  });
+  assert.equal(e.opened.length, 1);
+  const url = new URL(e.opened[0]);
+  assert.equal(url.searchParams.get("view"), "reports");
+  assert.equal(url.searchParams.get("reportKind"), "year");
+  assert.equal(url.searchParams.get("reportAnchor"), "2025-01-01");
+  assert.equal(url.searchParams.get("settingsTab"), "status");
 });
 
 test("entry guidance shares a window claim, follows the plugin version, and opens the dashboard", async () => {

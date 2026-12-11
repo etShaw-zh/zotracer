@@ -634,6 +634,62 @@ function filterAnnualPublications(model, publications, year) {
   return list.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Group scoped activity rows into the periods that have activity. */
+function listReportPeriods(options = {}) {
+  const model = resolveModel(options.model);
+  const kind = normalizeKind(options.kind);
+  const scope = options.scope || "personal";
+  const groupId = options.groupId ?? null;
+  const now = options.now ? model.dateOf(options.now) : new Date();
+  const allRows = Array.isArray(options.allRows) ? options.allRows : [];
+  const libraries = Array.isArray(options.libraries) ? options.libraries : [];
+  const pool = libraries.length
+    ? model.scopeActivities(allRows, libraries, scope, groupId)
+    : scope === "personal"
+      ? allRows.filter(
+          (row) =>
+            row.attribution !== "shared-unattributed" &&
+            (row.libraryId == null || row.libraryId === 1),
+        )
+      : allRows;
+  const currentStart = model.dayKey(
+    model.periodRange(kind, now, "", "", now).start,
+  );
+  const buckets = new Map();
+  for (const row of pool) {
+    const date = model.dateOf(row.timestamp);
+    if (!Number.isFinite(+date)) continue;
+    const range = model.periodRange(kind, now, "", "", date);
+    const startKey = model.dayKey(range.start);
+    let bucket = buckets.get(startKey);
+    if (!bucket) {
+      bucket = {
+        startKey,
+        start: range.start,
+        end: range.end,
+        total: 0,
+        days: new Set(),
+        articles: new Set(),
+      };
+      buckets.set(startKey, bucket);
+    }
+    bucket.total += 1;
+    bucket.days.add(model.dayKey(date));
+    if (row.articleId != null) bucket.articles.add(String(row.articleId));
+  }
+  return [...buckets.values()]
+    .map((bucket) => ({
+      startKey: bucket.startKey,
+      start: bucket.start,
+      end: bucket.end,
+      total: bucket.total,
+      activeDays: bucket.days.size,
+      articles: bucket.articles.size,
+      current: bucket.startKey === currentStart,
+    }))
+    .sort((a, b) => +b.start - +a.start);
+}
+
 function buildPeriodicReport(options = {}) {
   const model = resolveModel(options.model);
   const kind = normalizeKind(options.kind);
@@ -1388,6 +1444,7 @@ const api = {
   isEngagedActivity,
   buildYearHeatmap,
   buildPeriodicReport,
+  listReportPeriods,
   formatReportMarkdown,
   formatReportHTML,
 };
@@ -1398,6 +1455,7 @@ export {
   isEngagedActivity,
   buildYearHeatmap,
   buildPeriodicReport,
+  listReportPeriods,
   formatReportMarkdown,
   formatReportHTML,
 };

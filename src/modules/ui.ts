@@ -782,11 +782,61 @@ export class UIManager {
         },
         openUpdate: async (update) => {
           try {
-            await database.markNotificationRead(update.id);
-          } catch {
-            /* the next refresh retries */
+            const changed = await database.markNotificationRead(update.id);
+            if (!changed) {
+              ztoolkit.log(
+                "[ZoTracer] Notification was already read or missing",
+                update.id,
+              );
+            }
+          } catch (error) {
+            ztoolkit.log(
+              "[ZoTracer] Unable to mark notification read",
+              update.id,
+              error,
+            );
           }
-          void this.openActivityLogWindow(win);
+          if (
+            update.kind === "rediscover" &&
+            update.articleKey &&
+            update.libraryID
+          ) {
+            try {
+              const item = await Zotero.Items.getByLibraryAndKeyAsync(
+                update.libraryID,
+                update.articleKey,
+              );
+              if (item) {
+                await Zotero.getActiveZoteroPane()?.selectItem(item.id);
+                return;
+              }
+            } catch (error) {
+              ztoolkit.log(
+                "[ZoTracer] Unable to open the reviewed item",
+                update.articleKey,
+                error,
+              );
+            }
+          }
+          const options: {
+            view?: string;
+            settingsTab?: string;
+            reportKind?: "week" | "month" | "year";
+            reportAnchor?: string;
+          } = {};
+          if (update.kind === "report") {
+            options.view = "reports";
+            options.reportKind = update.reportKind || "week";
+            options.reportAnchor = update.periodStart;
+          } else if (update.kind === "badge") {
+            options.view = "milestones";
+          } else if (update.kind === "rediscover") {
+            options.view = "rediscover";
+          } else if (update.kind === "system") {
+            options.view = "settings";
+            options.settingsTab = "status";
+          }
+          void this.openActivityLogWindow(win, options);
         },
         locale: widgetLocale(),
         getSlots: () => {
@@ -901,11 +951,17 @@ export class UIManager {
     if (win.closed || !(Zotero as any).ZoTracer?.DatabaseManager) return;
     try {
       (Zotero as any).ZoTracer?.Diagnostics?.record("dashboard.open");
-      const view = options.view
-        ? `?view=${encodeURIComponent(options.view)}`
-        : "";
+      const params: string[] = [];
+      if (options.view) params.push(`view=${encodeURIComponent(options.view)}`);
+      if (options.settingsTab)
+        params.push(`settingsTab=${encodeURIComponent(options.settingsTab)}`);
+      if (options.reportKind)
+        params.push(`reportKind=${encodeURIComponent(options.reportKind)}`);
+      if (options.reportAnchor)
+        params.push(`reportAnchor=${encodeURIComponent(options.reportAnchor)}`);
+      const query = params.join("&");
       this.dashboard = win.open(
-        `chrome://${config.addonRef}/content/activityLog.xhtml${view}`,
+        `chrome://${config.addonRef}/content/activityLog.xhtml${query ? `?${query}` : ""}`,
         "ZoTracer-activity-log",
         "chrome,centerscreen,resizable",
       );

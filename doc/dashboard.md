@@ -157,7 +157,7 @@ Users can edit or remove the diagnostics before opening a prefilled GitHub draft
 
 ## Periodic reports
 
-**Reports** under WORKSPACE provides **Weekly**, **Monthly**, and **Annual** summaries derived purely from local recorded activity, without introducing any database schema changes. Reports default to **Personal Study** scope (excluding `shared-unattributed` group records) and also support **All** and **Collaborative Research** scopes.
+**Reports** under WORKSPACE provides **Weekly**, **Monthly**, and **Annual** summaries derived purely from local recorded activity, without introducing any database schema changes. Reports default to **Personal Study** scope (excluding `shared-unattributed` group records) and also support **All** and **Collaborative Research** scopes. The toolbar switches between the **current report** and **All reports**, a year-grouped archive of every period with recorded activity; selecting an archive row opens that exact period.
 
 - **Equal-elapsed comparisons**: Completed historical periods compare against the full preceding period, while an in-progress period compares only against the matching elapsed calendar days of the preceding period so partial periods are not artificially skewed.
 - **Partial local coverage**: When the selected period starts before the earliest local record date, a banner indicates the actual local start date.

@@ -254,6 +254,8 @@ const ZoTracerActivityLog = {
     if (!this.bound) this.bind();
     globalThis.ZoTracerDashboardView = (request) => {
       if (request?.reportKind) this.reportKind = request.reportKind;
+      if (request?.reportKind || request?.reportAnchor)
+        this.reportArchive = false;
       if (request?.reportAnchor) {
         const anchor = this.parseAnchor(request.reportAnchor);
         if (anchor) this.reportAnchor = anchor;
@@ -286,6 +288,8 @@ const ZoTracerActivityLog = {
         const anchor = this.parseAnchor(this.initialReportAnchor);
         if (anchor) this.reportAnchor = anchor;
       }
+      if (this.initialReportKind || this.initialReportAnchor)
+        this.reportArchive = false;
       if (
         this.ready &&
         requested &&

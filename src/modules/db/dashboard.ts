@@ -41,9 +41,9 @@ export interface DashboardSummary {
  */
 const CATEGORY_SQL = `(CASE
   WHEN COALESCE(json_extract(a.details_json,'$.itemType'),s.item_type)='annotation'
-    OR a.event_type LIKE '%annotation%' THEN 'annotations'
+    OR instr(lower(COALESCE(a.event_type,'')),'annotation')>0 THEN 'annotations'
   WHEN COALESCE(json_extract(a.details_json,'$.itemType'),s.item_type)='note'
-    OR a.event_type LIKE '%note%' THEN 'notes'
+    OR instr(lower(COALESCE(a.event_type,'')),'note')>0 THEN 'notes'
   WHEN a.source_type='chartero'
     OR (a.source_type='tab' AND a.source_event IN ('select','open','close'))
     OR (a.source_type='file' AND a.source_event IN ('open','close','pageChange'))

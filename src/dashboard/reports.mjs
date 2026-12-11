@@ -105,6 +105,7 @@ function attach(ui, zotero, win) {
   if (ui.reportGroupId === undefined) ui.reportGroupId = null;
   if (ui.reportIncludeExcerpts === undefined) ui.reportIncludeExcerpts = true;
   ui.lastReport = null;
+  if (ui.reportArchive === undefined) ui.reportArchive = false;
 
   function currentScopeLabel() {
     if (ui.reportScope === "personal") return tr("scope-personal");
@@ -173,6 +174,27 @@ function attach(ui, zotero, win) {
     toolbar.hidden = ui.view !== "reports";
     toolbar.replaceChildren();
 
+    const modeControl = el(doc, "div", "period-control report-mode-control");
+    modeControl.setAttribute("role", "group");
+    modeControl.setAttribute("aria-label", tr("report-mode-label"));
+    for (const [mode, labelKey] of [
+      ["current", "report-mode-current"],
+      ["archive", "report-mode-archive"],
+    ]) {
+      const btn = el(doc, "button", "", tr(labelKey));
+      btn.type = "button";
+      btn.id = `report-mode-${mode}`;
+      btn.dataset.reportMode = mode;
+      const selected = Boolean(ui.reportArchive) === (mode === "archive");
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+      btn.addEventListener("click", () => {
+        ui.reportArchive = mode === "archive";
+        ui.renderReports();
+      });
+      modeControl.append(btn);
+    }
+
     const kindControl = el(doc, "div", "period-control report-kind-control");
     kindControl.setAttribute("role", "group");
     kindControl.setAttribute("aria-label", tr("report-kind-label"));
@@ -230,6 +252,7 @@ function attach(ui, zotero, win) {
     datesWrap.append(nav);
 
     const right = el(doc, "div", "toolbar-actions reports-toolbar-right");
+    datesWrap.hidden = Boolean(ui.reportArchive);
     const groups = (ui.libraries || []).filter((l) => l.type === "group");
     if (ui.reportScope === "collaborative" && groups.length) {
       const select = el(doc, "select", "report-group-select");
@@ -284,6 +307,7 @@ function attach(ui, zotero, win) {
     shareBtn.type = "button";
     shareBtn.title = tr("report-share-card");
     shareBtn.setAttribute("aria-label", tr("report-share-card"));
+    shareBtn.hidden = Boolean(ui.reportArchive);
     shareBtn.disabled = !report.metrics.total;
     shareBtn.append(ui.icon("shareCard"));
     shareBtn.addEventListener("click", () => {
@@ -300,12 +324,13 @@ function attach(ui, zotero, win) {
     openHtmlBtn.type = "button";
     openHtmlBtn.title = tr("report-open-html");
     openHtmlBtn.setAttribute("aria-label", tr("report-open-html"));
+    openHtmlBtn.hidden = Boolean(ui.reportArchive);
     openHtmlBtn.disabled = !report.metrics.total;
     openHtmlBtn.append(ui.icon("share"));
     openHtmlBtn.addEventListener("click", handleOpenHTML);
 
     right.append(shareBtn, openHtmlBtn);
-    toolbar.append(kindControl, datesWrap, right);
+    toolbar.append(modeControl, kindControl, datesWrap, right);
   }
 
   function renderStackedBars(buckets, kind) {
@@ -766,6 +791,101 @@ function attach(ui, zotero, win) {
     return nodes;
   }
 
+  function renderArchive() {
+    const host = ui.byId("reports-view");
+    if (!host) return;
+    const periods = reportModel.listReportPeriods({
+      model: ui.model,
+      kind: ui.reportKind,
+      scope: ui.reportScope,
+      groupId: ui.reportGroupId,
+      allRows: ui.workspaceRows(),
+      libraries: ui.libraries || [],
+      now: new Date(),
+    });
+    const card = el(doc, "section", "card report-archive");
+    const head = el(doc, "div", "report-archive-head");
+    const title = el(doc, "div", "report-archive-title-wrap");
+    title.append(
+      el(doc, "h2", "", tr("report-archive-title")),
+      el(doc, "p", "report-archive-subtitle", tr("report-archive-subtitle")),
+    );
+    head.append(title);
+    if (periods.length) {
+      head.append(
+        el(
+          doc,
+          "span",
+          "report-archive-count",
+          tr("report-archive-count", { count: ui.number(periods.length) }),
+        ),
+      );
+    }
+    card.append(head);
+    if (!periods.length) {
+      card.append(el(doc, "p", "empty-note", tr("report-archive-empty")));
+      host.append(card);
+      return;
+    }
+    const list = el(doc, "div", "report-archive-list");
+    let lastYear = "";
+    for (const period of periods) {
+      const year = period.startKey.slice(0, 4);
+      if (year !== lastYear) {
+        lastYear = year;
+        list.append(el(doc, "h3", "report-archive-year", year));
+      }
+      const label = formatPeriodLabel({
+        kind: ui.reportKind,
+        range: {
+          start: period.start,
+          end: period.end,
+          isCurrent: period.current,
+        },
+      });
+      const row = el(doc, "button", "report-archive-row");
+      row.type = "button";
+      row.id = `report-archive-${period.startKey}`;
+      row.setAttribute("aria-label", `${label}: ${tr("report-archive-open")}`);
+      const info = el(doc, "span", "report-archive-info");
+      info.append(
+        el(doc, "span", "report-archive-period", label),
+        el(
+          doc,
+          "span",
+          "report-archive-summary",
+          tr("report-archive-summary", {
+            count: ui.number(period.total),
+            days: ui.number(period.activeDays),
+            articles: ui.number(period.articles),
+          }),
+        ),
+      );
+      if (period.current) {
+        info.append(
+          el(
+            doc,
+            "span",
+            "report-archive-current",
+            tr("report-archive-current"),
+          ),
+        );
+      }
+      row.append(
+        info,
+        el(doc, "span", "report-archive-open", tr("report-archive-open")),
+      );
+      row.addEventListener("click", () => {
+        ui.reportArchive = false;
+        ui.reportAnchor = new Date(+period.start);
+        ui.renderReports();
+      });
+      list.append(row);
+    }
+    card.append(list);
+    host.append(card);
+  }
+
   ui.renderReports = async function () {
     // Reports compare against the whole history and derive period milestones.
     await ui.ensureAllActivities?.();
@@ -787,6 +907,11 @@ function attach(ui, zotero, win) {
     ui.lastReport = report;
     renderToolbar(report);
     host.replaceChildren();
+
+    if (ui.reportArchive) {
+      renderArchive();
+      return;
+    }
 
     if (report.coverage.partialCoverage) {
       const banner = el(
