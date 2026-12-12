@@ -52,12 +52,21 @@ export class BadgeProgressCache {
       this.from = Math.min(this.from ?? Infinity, +append);
     }
   }
-  async read(db: Connection, excluded: number[], publications: unknown[]) {
-    const scope = [...excluded].sort().join(",");
+  async read(
+    db: Connection,
+    excluded: number[],
+    publications: unknown[],
+    excludedItems = "",
+  ) {
+    const scope = [...excluded].sort().join(",") + ":" + excludedItems;
     if (this.scope !== scope) this.invalidate();
     if (this.progress && this.from === undefined)
       return badgeStates([], publications, this.progress);
-    const rows = await readMetricRows(db, { from: this.from }, excluded);
+    const rows = await readMetricRows(
+      db,
+      { from: this.from, excludedItems },
+      excluded,
+    );
     const [last] = await db.queryAsync(
       "SELECT MAX(timestamp) AS latest FROM activities WHERE visible=1",
     );

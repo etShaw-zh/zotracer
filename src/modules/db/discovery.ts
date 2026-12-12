@@ -1,3 +1,4 @@
+import { collectionClause } from "../collectionScope";
 import type { Connection } from "./types";
 import { previewBody, type ActivityRepository } from "./repository";
 
@@ -8,7 +9,10 @@ export class DiscoveryRepository {
     private db: Connection,
     private activities: ActivityRepository,
   ) {}
-  async read(libraryIDs: number | number[], { shared = false } = {}) {
+  async read(
+    libraryIDs: number | number[],
+    { shared = false, excludedItems = "" } = {},
+  ) {
     const ids = [
       ...new Set(Array.isArray(libraryIDs) ? libraryIDs : [libraryIDs]),
     ];
@@ -17,6 +21,7 @@ export class DiscoveryRepository {
     const rows: any[] = [];
     let offset = 0;
     while (ids.length && offset < DISCOVERY_LIMIT) {
+      const params: unknown[] = [...ids];
       const candidates = await this.db.queryAsync(
         `SELECT a.id,s.item_type discovery_kind,s.title subject_title,s.library_id discovery_library_id,
         ${previewBody("c.body", 16000)} body,${previewBody("cc.body", 16000)} comment,
@@ -26,7 +31,7 @@ export class DiscoveryRepository {
         WHERE a.visible=1 AND a.source_type='item' AND a.source_event IN ('add','modify')
         AND s.item_type IN ('note','annotation') AND s.library_id IN (${ids.map(() => "?").join(",")})
         AND ${shared ? "coalesce(json_extract(a.details_json,'$.attribution'),'shared-unattributed') ='shared-unattributed'" : "coalesce(json_extract(a.details_json,'$.attribution'),'personal')='personal'"}
-        AND json_extract(a.details_json,'$.excludedReason') IS NULL
+        AND json_extract(a.details_json,'$.excludedReason') IS NULL${collectionClause(excludedItems, params)}
         AND (trim(coalesce(c.body,''))<>'' OR trim(coalesce(cc.body,''))<>'')
         AND NOT EXISTS (
           WITH RECURSIVE ancestors(id) AS (
@@ -36,7 +41,7 @@ export class DiscoveryRepository {
           ) SELECT 1 FROM ancestors x JOIN items i ON i.id=x.id
           WHERE i.library_id IS NOT s.library_id OR i.deleted_at IS NOT NULL OR i.trashed_at IS NOT NULL
         ) ORDER BY a.timestamp DESC,a.id DESC LIMIT 200 OFFSET ?`,
-        [...ids, offset],
+        [...params, offset],
       );
       if (!candidates.length) break;
       const eligible = candidates.filter(

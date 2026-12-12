@@ -14,6 +14,7 @@ import {
   SubscriptionsRepository,
   type SubscriptionsData,
 } from "./db/subscriptions";
+import { excludedItemKeys, filterMembers } from "./collectionScope";
 import { readDashboardCollections } from "./dashboardCollections";
 import { readDashboardPublications } from "./dashboardPublications";
 import { initializeDatabase } from "./db/migration";
@@ -224,15 +225,21 @@ export class DatabaseManager {
 
   /** Today, rolling seven days and streak for the title-bar status widget. */
   public getActivitySummary(now: Date = new Date()): Promise<ActivitySummary> {
-    return this.run(() =>
-      this.activityCache.read(this.db, now, this.feedLibraryIDs()),
+    return this.run(async () =>
+      this.activityCache.read(
+        this.db,
+        now,
+        this.feedLibraryIDs(),
+        await excludedItemKeys(),
+      ),
     );
   }
 
   /** Latest activity and top tags for the title-bar popover. */
   public getActivityDigest(now: Date = new Date()): Promise<ActivityDigest> {
-    return this.run(() =>
+    return this.run(async () =>
       readActivityDigest(this.db, now, {
+        excludedItems: await excludedItemKeys(),
         excludeLibraryIDs: this.feedLibraryIDs(),
       }),
     );
@@ -258,8 +265,9 @@ export class DatabaseManager {
   }
 
   public getDashboardActivities() {
-    return this.run(() =>
+    return this.run(async () =>
       this.repository.getActivities(undefined, 0, false, {
+        excludedItems: await excludedItemKeys(),
         summary: true,
         visibleOnly: true,
       }),
@@ -275,8 +283,9 @@ export class DatabaseManager {
       offset?: number;
     } = {},
   ) {
-    return this.run(() =>
+    return this.run(async () =>
       this.repository.getActivities(options.limit, options.offset ?? 0, false, {
+        excludedItems: await excludedItemKeys(),
         summary: true,
         visibleOnly: true,
         from: options.from,
@@ -288,8 +297,9 @@ export class DatabaseManager {
   public countDashboardActivities(
     options: { from?: number; to?: number } = {},
   ) {
-    return this.run(() =>
+    return this.run(async () =>
       this.repository.countActivities(false, {
+        excludedItems: await excludedItemKeys(),
         visibleOnly: true,
         from: options.from,
         to: options.to,
@@ -299,8 +309,12 @@ export class DatabaseManager {
 
   /** First-screen totals and daily buckets without transferring the rows. */
   public getDashboardSummary(options: { from?: number; to?: number } = {}) {
-    return this.run(() =>
-      readDashboardSummary(this.db, options, this.feedLibraryIDs()),
+    return this.run(async () =>
+      readDashboardSummary(
+        this.db,
+        { ...options, excludedItems: await excludedItemKeys() },
+        this.feedLibraryIDs(),
+      ),
     );
   }
 
@@ -339,7 +353,10 @@ export class DatabaseManager {
       }
       const data = await new DiscoveryRepository(this.db, this.repository).read(
         source === "personal" ? Zotero.Libraries.userLibraryID : ids,
-        { shared: source === "collaborative" },
+        {
+          shared: source === "collaborative",
+          excludedItems: await excludedItemKeys(),
+        },
       );
       return {
         ...data,
@@ -350,7 +367,12 @@ export class DatabaseManager {
   }
 
   public getDashboardRelations() {
-    return this.run(() => this.repository.getDashboardRelations());
+    return this.run(async () =>
+      filterMembers(
+        await this.repository.getDashboardRelations(),
+        await excludedItemKeys(),
+      ),
+    );
   }
 
   public getDashboardCollections(relations: any[]) {
@@ -358,16 +380,23 @@ export class DatabaseManager {
   }
 
   public getDashboardPublications() {
-    return this.run(() => readDashboardPublications());
+    return this.run(async () =>
+      filterMembers(
+        await readDashboardPublications(),
+        await excludedItemKeys(),
+      ),
+    );
   }
 
   public getDashboardDetails(ids: number[]) {
     return this.run(async () => {
+      const excludedItems = await excludedItemKeys();
       const result: any[] = [];
       for (let start = 0; start < ids.length; start += 400)
         result.push(
           ...(await this.repository.getActivities(undefined, 0, false, {
             ids: ids.slice(start, start + 400),
+            excludedItems,
             visibleOnly: true,
           })),
         );
@@ -466,6 +495,7 @@ export class DatabaseManager {
         enabled: () => true,
         summary: async (from, to) => {
           const summary = await readDashboardSummary(this.db, {
+            excludedItems: await excludedItemKeys(),
             from,
             to,
             libraryId: Zotero.Libraries.userLibraryID,
@@ -531,11 +561,16 @@ export class DatabaseManager {
       const repo = new NotificationRepository(this.db);
       const now = Date.now();
       if (!(await repo.reviewDue(now))) return false;
-      const rows = await this.repository.reviewRows(now, REDISCOVER_SCAN_LIMIT);
+      const excludedItems = await excludedItemKeys();
+      const rows = await this.repository.reviewRows(
+        now,
+        REDISCOVER_SCAN_LIMIT,
+        excludedItems,
+      );
       if (!rows.length) return false;
       const related =
         Zotero.Prefs.get(`${config.prefsPrefix}.updates.related`, true) === true
-          ? await this.repository.relatedArticleKeys(now)
+          ? await this.repository.relatedArticleKeys(now, excludedItems)
           : undefined;
       // Recently surfaced articles are skipped for now; dismissed ones forever.
       const excluded = new Set<string>(
@@ -592,7 +627,12 @@ export class DatabaseManager {
         REDISCOVER_SCAN_LIMIT,
         0,
         false,
-        { from, to, visibleOnly: true },
+        {
+          from,
+          to,
+          visibleOnly: true,
+          excludedItems: await excludedItemKeys(),
+        },
       );
       let updated = 0;
       for (const target of targets) {
@@ -641,11 +681,16 @@ export class DatabaseManager {
   /** Update badge tiers from local history, for startup alerts. */
   public syncBadgeProgress(): Promise<number> {
     return this.run(async () => {
-      const publications = await readDashboardPublications();
+      const excludedItems = await excludedItemKeys();
+      const publications = filterMembers(
+        await readDashboardPublications(),
+        excludedItems,
+      );
       const badges = await this.badgeCache.read(
         this.db,
         this.feedLibraryIDs(),
         publications,
+        excludedItems,
       );
       const tiersKey = `${config.prefsPrefix}.updates.badgeTiers`;
       const alertsKey = `${config.prefsPrefix}.updates.badges`;

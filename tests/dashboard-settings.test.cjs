@@ -131,6 +131,8 @@ function frontend(options = {}) {
     }
   }
   const zotero = {
+    Libraries: options.libraries,
+    Collections: options.collections,
     Prefs: {
       get: (key) => prefs.get(key),
       set: (key, value) => prefs.set(key, value),
@@ -870,4 +872,52 @@ test("reopening the setup guide opens it in place when the gate is present", asy
     true,
     "no status line is needed when the guide is already open",
   );
+});
+
+test("collection picker shows nested paths and applies or clears exclusions", async () => {
+  const f = frontend({
+    libraries: {
+      getAll: () => [
+        { libraryID: 1, name: "Mine", libraryType: "user" },
+        { libraryID: 2, name: "Team", libraryType: "group" },
+      ],
+    },
+    collections: {
+      getByLibrary: (id) =>
+        id === 1
+          ? [
+              { id: 1, key: "PARENT", name: "Parent" },
+              { id: 2, key: "ART", parentID: 1, name: "Reading" },
+            ]
+          : [{ id: 3, key: "ART", name: "Reading" }],
+    },
+  });
+  f.ui.renderSettings();
+  await flush();
+  const details = f.find("settings-collections");
+  details.open = true;
+  details.listeners.toggle();
+  assert.ok(f.texts().includes("Mine / Parent / Reading"));
+  const parent = details.all().find((n) => n.value === "1:PARENT");
+  const child = details.all().find((n) => n.value === "1:ART");
+  parent.checked = true;
+  parent.listeners.change();
+  assert.ok(child.disabled && child.checked);
+  parent.checked = false;
+  parent.listeners.change();
+  assert.ok(!child.disabled && !child.checked);
+  const search = f.find("settings-collections-search");
+  search.value = "Team";
+  search.listeners.input();
+  const check = details.all().find((n) => n.type === "checkbox");
+  assert.equal(check.value, "2:ART");
+  check.checked = true;
+  check.listeners.change();
+  await f.find("settings-collections-apply").listeners.click();
+  const pref = "extensions.zotero.zotracer.dashboard.excludedCollections";
+  assert.equal(f.prefs.get(pref), '["2:ART"]');
+  assert.ok(f.loaded.some((entry) => entry[0] === "load"));
+  f.find("settings-collections-clear").listeners.click();
+  await f.find("settings-collections-apply").listeners.click();
+  assert.equal(f.prefs.get(pref), "[]");
 });

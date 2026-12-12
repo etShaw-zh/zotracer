@@ -1,3 +1,4 @@
+import { collectionClause } from "./collectionScope";
 /**
  * The rows the title-bar popover shows beyond the three headline numbers:
  * the latest articles with their activity mix, the per-day series behind the
@@ -48,6 +49,7 @@ export interface ActivityDigest {
 
 export interface DigestOptions {
   /** Feed-library ids to omit, matching the dashboard All scope. */
+  excludedItems?: string;
   excludeLibraryIDs?: number[];
   /** How many articles the "recent" block lists. */
   recentLimit?: number;
@@ -164,6 +166,7 @@ export async function readActivityDigest(
       OR COALESCE(p.library_id, s.library_id) NOT IN (${excluded.map(() => "?").join(",")})
     )`
     : "";
+  const params: unknown[] = [historySince, ...excluded];
   const rows = (await db.queryAsync(
     `SELECT a.id, a.timestamp, a.source_type AS sourceType,
       a.source_event AS sourceEvent, a.attachment_id AS attachmentId,
@@ -173,9 +176,9 @@ export async function readActivityDigest(
     FROM activities a
     LEFT JOIN items p ON p.id=a.article_id
     LEFT JOIN items s ON s.id=a.subject_item_id
-    WHERE a.visible=1 AND a.timestamp>=?${feed}
+    WHERE a.visible=1 AND a.timestamp>=?${feed}${collectionClause(options.excludedItems, params)}
     ORDER BY a.timestamp DESC,a.id DESC`,
-    [historySince, ...excluded],
+    params,
   )) as unknown as Array<
     ReadingSessionRow & {
       subject_type?: string | null;

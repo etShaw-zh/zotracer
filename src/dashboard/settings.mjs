@@ -318,6 +318,166 @@ function attach(ui, zotero, win) {
     return status;
   }
 
+  let collectionDraft;
+  let collectionSearch = "";
+  let collectionsSaved = false;
+  function buildCollectionPicker(panel) {
+    const pref = "excludedCollections";
+    if (!collectionDraft) {
+      let saved;
+      try {
+        saved = JSON.parse(readPref(zotero, pref, "[]"));
+      } catch {
+        saved = [];
+      }
+      collectionDraft = new Set(Array.isArray(saved) ? saved : []);
+    }
+    const details = disclosure(
+      "settings-collections-title",
+      "settings-details settings-collections",
+      "settings-collections",
+    );
+    panel.append(details);
+    let built = false;
+    function populate() {
+      if (!details.open || built) return;
+      built = true;
+      const search = node("input", "settings-select");
+      search.type = "search";
+      search.placeholder = tr("settings-collections-search");
+      search.setAttribute("aria-label", search.placeholder);
+      search.id = "settings-collections-search";
+      search.value = collectionSearch;
+      const list = node("div", "settings-collection-list");
+      const status = node("span", "settings-note");
+      status.setAttribute("role", "status");
+      if (collectionsSaved) status.textContent = tr("settings-updates-saved");
+      const entries = [];
+      for (const lib of zotero.Libraries?.getAll?.() || []) {
+        if (!["user", "group"].includes(lib.libraryType)) continue;
+        try {
+          const items = zotero.Collections.getByLibrary(
+            lib.libraryID,
+            true,
+          ).filter((c) => !c.deleted);
+          const byId = new Map(items.map((c) => [c.id, c]));
+          for (const c of items) {
+            const names = [],
+              seen = new Set();
+            for (
+              let parent = c;
+              parent && !seen.has(parent.id);
+              parent = byId.get(parent.parentID)
+            ) {
+              names.unshift(parent.name);
+              seen.add(parent.id);
+            }
+            const path = [
+              lib.name || zotero.Libraries.getName(lib.libraryID),
+              ...names,
+            ].join(" / ");
+            const ancestors = [...seen]
+              .slice(1)
+              .map((id) => lib.libraryID + ":" + byId.get(id).key);
+            entries.push({ key: lib.libraryID + ":" + c.key, path, ancestors });
+          }
+        } catch (error) {
+          ui.debug?.("collections", String(error));
+          status.textContent = tr("settings-updates-failed");
+        }
+      }
+      entries.sort((a, b) => a.path.localeCompare(b.path));
+      const visible = new Map();
+      const syncChecks = () => {
+        for (const [check, { key, ancestors }] of visible) {
+          check.disabled = ancestors.some((k) => collectionDraft.has(k));
+          check.checked = check.disabled || collectionDraft.has(key);
+        }
+        clear.disabled = !collectionDraft.size;
+        apply.disabled =
+          JSON.stringify([...collectionDraft].sort()) ===
+          readPref(zotero, pref, "[]");
+      };
+      function render() {
+        visible.clear();
+        const query = collectionSearch.trim().toLocaleLowerCase();
+        const labels = [];
+        for (const { key, path, ancestors } of entries) {
+          if (query && !path.toLocaleLowerCase().includes(query)) continue;
+          const label = node("label", "settings-collection-option");
+          const check = node("input");
+          check.type = "checkbox";
+          check.value = key;
+          visible.set(check, { key, ancestors });
+          check.addEventListener("change", () => {
+            if (check.checked) collectionDraft.add(key);
+            else collectionDraft.delete(key);
+            collectionsSaved = false;
+            syncChecks();
+            status.textContent = "";
+          });
+          label.append(check, node("span", "", path));
+          labels.push(label);
+        }
+        syncChecks();
+        list.replaceChildren(
+          ...(labels.length
+            ? labels
+            : [node("p", "settings-note", tr("settings-collections-empty"))]),
+        );
+      }
+      search.addEventListener("input", () => {
+        collectionSearch = search.value;
+        render();
+      });
+      const clear = button(
+        tr("settings-collections-clear"),
+        () => {
+          collectionDraft.clear();
+          collectionsSaved = false;
+          collectionSearch = search.value = "";
+          status.textContent = "";
+          render();
+        },
+        "settings-button",
+      );
+      clear.id = "settings-collections-clear";
+      const apply = button(
+        tr("settings-collections-apply"),
+        async () => {
+          if (
+            !writePref(
+              zotero,
+              pref,
+              JSON.stringify([...collectionDraft].sort()),
+            )
+          ) {
+            status.textContent = tr("settings-updates-failed");
+            return;
+          }
+          collectionSearch = search.value = "";
+          collectionsSaved = true;
+          status.textContent = tr("settings-updates-saved");
+          render();
+          await ui.loadData?.();
+        },
+        "button primary",
+      );
+      apply.id = "settings-collections-apply";
+      const actions = node("div", "settings-row");
+      actions.append(status, clear, apply);
+      details.append(
+        node("p", "settings-description", tr("settings-collections-note")),
+        search,
+        list,
+        actions,
+      );
+      render();
+    }
+    details.addEventListener("toggle", populate);
+    populate();
+  }
+
   function buildPersonal(panel) {
     sectionHeading(panel, "settings-section-interface");
     const appearance = card(
@@ -1189,6 +1349,7 @@ function attach(ui, zotero, win) {
     layout.append(panels);
     host.append(layout);
     buildPersonal(panels.children[0]);
+    buildCollectionPicker(panels.children[0]);
     buildUpdate(panels.children[0]);
     buildStatusPanel(panels.children[1]);
     buildApp(panels.children[2]);

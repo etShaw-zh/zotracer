@@ -1,3 +1,4 @@
+import { collectionClause } from "../collectionScope";
 import {
   effectiveOrderedReadingRows,
   SESSION_FIELDS_SQL,
@@ -16,6 +17,7 @@ export interface DashboardRange {
   /** Inclusive epoch-ms upper bound. */
   to?: number;
   libraryId?: number;
+  excludedItems?: string;
 }
 
 export interface DashboardBucket {
@@ -77,7 +79,7 @@ export async function readMetricRows(
   });
   const start = range.from === undefined ? "" : timestampText(range.from);
   const library = "COALESCE(p.library_id,s.library_id)";
-  let filter = "";
+  let filter = collectionClause(range.excludedItems, params);
   if (range.libraryId !== undefined) {
     filter += " AND " + library + "=?";
     params.push(range.libraryId);

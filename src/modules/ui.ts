@@ -25,6 +25,7 @@ import type { NotificationRecord } from "./db/notifications";
 import { WEEKLY_REVIEW_PREF } from "./weeklyReport";
 import { UPDATES_REVISION_PREF } from "./database";
 
+import { COLLECTION_PREF } from "./collectionScope";
 const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
 const ENABLED_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_ENABLED_PREF}`;
 const PRIMARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_PRIMARY_PREF}`;
@@ -1112,6 +1113,13 @@ export class UIManager {
     try {
       state.observers.push(
         prefsWithObservers().registerObserver(LANGUAGE_PREF, relabel, true),
+        prefsWithObservers().registerObserver(
+          COLLECTION_PREF,
+          () => {
+            if (!state.disposed) void state.handle?.refresh();
+          },
+          true,
+        ),
       );
     } catch (error) {
       ztoolkit.log("[ZoTracer] Unable to observe the language pref", error);

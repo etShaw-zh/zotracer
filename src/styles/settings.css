@@ -676,3 +676,33 @@
 .settings-status:empty {
   display: none;
 }
+
+.settings-collections {
+  grid-column: 1 / -1;
+}
+.settings-collections > input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.settings-collection-list {
+  max-height: min(32vh, 320px);
+  overflow-y: auto;
+  margin: 8px 0 12px;
+}
+.settings-collection-option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.settings-collection-option:hover {
+  background: var(--soft);
+}
+.settings-collection-option input {
+  accent-color: var(--green);
+}
+.settings-collections .settings-row {
+  justify-content: flex-end;
+}

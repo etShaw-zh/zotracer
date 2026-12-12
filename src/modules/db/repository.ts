@@ -1,3 +1,4 @@
+import { collectionClause } from "../collectionScope";
 import { activityTypeFor } from "./model";
 import type { ActivityData, Connection, Hash, ItemData } from "./types";
 import { EntityStore } from "./entities";
@@ -26,6 +27,7 @@ export function previewBody(column: string, limit: number) {
 }
 
 export interface ActivitiesQueryOptions {
+  excludedItems?: string;
   summary?: boolean;
   reviewCutoff?: number;
   visibleOnly?: boolean;
@@ -72,8 +74,13 @@ function activityFilters(
     conditions.push(`a.timestamp${operator}?`);
     params.push(timestampText(bound));
   }
+  const blocked = collectionClause(options.excludedItems, params);
   return {
-    where: conditions.length ? "WHERE " + conditions.join(" AND ") : "",
+    where: conditions.length
+      ? "WHERE " + conditions.join(" AND ") + blocked
+      : blocked
+        ? "WHERE 1=1" + blocked
+        : "",
     params,
   };
 }
@@ -291,15 +298,20 @@ export class ActivityRepository extends EntityStore {
       [row.id],
     );
   }
-  reviewRows(now: number, limit: number) {
+  reviewRows(now: number, limit: number, excludedItems = "") {
     const cutoff = now - 30 * 86400000;
     return this.getActivities(limit, 0, true, {
       to: cutoff,
       reviewCutoff: cutoff,
+      excludedItems,
     });
   }
 
-  async relatedArticleKeys(now: number): Promise<Set<string>> {
+  async relatedArticleKeys(
+    now: number,
+    excludedItems = "",
+  ): Promise<Set<string>> {
+    const params: unknown[] = [timestampText(now - 30 * 86400000)];
     const rows = await this.db.queryAsync(
       `SELECT DISTINCT p.zotero_key AS article_key FROM item_tags candidate
        JOIN items p ON p.id=candidate.item_id
@@ -307,8 +319,8 @@ export class ActivityRepository extends EntityStore {
          SELECT t.tag_id FROM activities a JOIN item_tags t ON t.item_id=a.article_id
          JOIN items recent ON recent.id=a.article_id
          WHERE a.visible=1 AND recent.library_id=1 AND a.timestamp>=?
-         AND a.source_type IN ('file','tab','chartero'))`,
-      [timestampText(now - 30 * 86400000)],
+         AND a.source_type IN ('file','tab','chartero')${collectionClause(excludedItems, params)})`,
+      params,
     );
     return new Set(rows.map((row) => String(row.article_key)));
   }

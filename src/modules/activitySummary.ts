@@ -1,3 +1,4 @@
+import { collectionClause } from "./collectionScope";
 /**
  * Compact activity totals for the title-bar status widget.
  *
@@ -171,15 +172,25 @@ export class ActivitySummaryCache {
     this.dirtyFrom = undefined;
     this.days = undefined;
   }
-  async read(db: Queryable, now: Date, excluded: number[]) {
-    const scope = [...excluded].sort().join(",");
+  async read(db: Queryable, now: Date, excluded: number[], excludedItems = "") {
+    const scope = [...excluded].sort().join(",") + ":" + excludedItems;
     if (!this.days || scope !== this.scope) {
-      this.days = await readEffectiveDays(db, excluded);
+      this.days = await readEffectiveDays(
+        db,
+        excluded,
+        undefined,
+        excludedItems,
+      );
       this.scope = scope;
       this.dirtyFrom = undefined;
     } else if (this.dirtyFrom) {
       const start = this.dirtyFrom;
-      const recent = await readEffectiveDays(db, excluded, start);
+      const recent = await readEffectiveDays(
+        db,
+        excluded,
+        start,
+        excludedItems,
+      );
       this.days = this.days.filter((entry) => entry.day < start).concat(recent);
       this.dirtyFrom = undefined;
     }
@@ -191,6 +202,7 @@ async function readEffectiveDays(
   db: Queryable,
   excludedLibraryIDs: number[],
   start?: string,
+  excludedItems = "",
 ) {
   // Include the prior day for sessions continuing across local midnight.
   const since = start ? " AND a.timestamp>=?" : "";
@@ -198,6 +210,8 @@ async function readEffectiveDays(
     ? dayKey(shiftDay(new Date(start + "T12:00:00"), -1))
     : "";
   const filter = feedFilter(excludedLibraryIDs);
+  const params: unknown[] = [...filter.params];
+  const collections = collectionClause(excludedItems, params);
   const joins = !filter.sql
     ? ""
     : `LEFT JOIN items s ON s.id=a.subject_item_id
@@ -205,16 +219,16 @@ async function readEffectiveDays(
   const nonReading = await db.queryAsync(
     `SELECT substr(a.timestamp, 1, 10) AS day, COUNT(*) AS count
       FROM activities a ${joins}
-      WHERE a.visible = 1 AND NOT ${READING_SQL}${filter.sql}${since}
+      WHERE a.visible = 1 AND NOT ${READING_SQL}${filter.sql}${collections}${since}
       GROUP BY day ORDER BY day DESC`,
-    [...filter.params, ...(start ? [start] : [])],
+    [...params, ...(start ? [start] : [])],
   );
   const reading = await db.queryAsync(
     `SELECT json_object(${SESSION_FIELDS_SQL}) AS packed
     FROM activities a ${joins}
-    WHERE a.visible = 1 AND ${READING_SQL}${filter.sql}${since}
+    WHERE a.visible = 1 AND ${READING_SQL}${filter.sql}${collections}${since}
     ORDER BY a.timestamp ASC, a.id ASC`,
-    [...filter.params, ...(start ? [prior] : [])],
+    [...params, ...(start ? [prior] : [])],
   );
   const byDay = new Map<string, number>();
   for (const row of nonReading) {

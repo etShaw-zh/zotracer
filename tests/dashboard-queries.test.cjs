@@ -425,3 +425,61 @@ test("packed previews preserve structured fields, tags and Unicode", async () =>
     JSON.stringify([{ tag: '方法 "β"', type: 1 }]),
   );
 });
+
+test("current collection membership filters dashboard pages, status, reports and digest before pagination", async () => {
+  const { db, repo, readDashboardSummary } = await setup();
+  await db.queryAsync(
+    "UPDATE items SET identity_key='library:1:key:' || zotero_key",
+  );
+  const native = new Connection();
+  native.sqlite.exec(`
+ CREATE TABLE collections(collectionID INTEGER,libraryID INTEGER,key TEXT,parentCollectionID INTEGER);
+ CREATE TABLE deletedCollections(collectionID INTEGER);
+ CREATE TABLE items(itemID INTEGER,libraryID INTEGER,key TEXT);
+ CREATE TABLE collectionItems(collectionID INTEGER,itemID INTEGER);
+ INSERT INTO collections VALUES(1,1,'ROOT',NULL),(2,1,'CHILD',1),(3,2,'ROOT',NULL),(4,1,'OTHER',NULL),(5,1,'TRASH',1);
+ INSERT INTO deletedCollections VALUES(5);
+ INSERT INTO items VALUES(11,1,'ART00001'),(12,1,'ART00002'),(13,2,'ART00001');
+ INSERT INTO collectionItems VALUES(2,11),(4,11),(5,12),(3,13);`);
+  let setting = '["1:ROOT"]';
+  const { excludedItemKeys, filterMembers } = loadTS(
+    "src/modules/collectionScope.ts",
+    { Zotero: { Prefs: { get: () => setting }, DB: native } },
+  );
+  const excludedItems = await excludedItemKeys();
+  assert.equal(excludedItems, '["library:1:key:ART00001"]');
+  const options = { from, to, excludedItems, visibleOnly: true };
+  assert.equal(await repo.countActivities(false, options), 3);
+  assert.deepEqual(
+    (await repo.getActivities(2, 0, false, options)).map((r) => r.id),
+    [7, 6],
+  );
+  assert.equal((await readDashboardSummary(db, options)).total, 3);
+  assert.equal(
+    filterMembers(await repo.getDashboardRelations(), excludedItems).length,
+    1,
+  );
+  const { ActivitySummaryCache } = loadTS("src/modules/activitySummary.ts");
+  const cache = new ActivitySummaryCache();
+  assert.equal((await cache.read(db, rangeEnd, [], excludedItems)).total, 3);
+  const { readActivityDigest } = loadTS("src/modules/activityDigest.ts");
+  const digest = await readActivityDigest(db, rangeEnd, { excludedItems });
+  assert.equal(
+    digest.days.reduce((n, x) => n + x.count, 0),
+    3,
+  );
+  await native.queryAsync("DELETE FROM collectionItems WHERE collectionID=2");
+  assert.equal(await excludedItemKeys(), "");
+  assert.equal(
+    (await cache.read(db, rangeEnd, [], await excludedItemKeys())).total,
+    8,
+  );
+  setting = '["2:ROOT"]';
+  assert.equal(await excludedItemKeys(), '["library:2:key:ART00001"]');
+  setting = "[]";
+  assert.equal(await excludedItemKeys(), "");
+  assert.equal(
+    await repo.countActivities(false, { from, to, visibleOnly: true }),
+    7,
+  );
+});
