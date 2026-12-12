@@ -130,7 +130,14 @@ function frontend(statistics = async () => ({ schemaVersion: 3 })) {
   app.append(trigger, version);
   doc.documentElement.append(app);
   const launched = [],
-    win = { document: doc, addEventListener() {} };
+    copied = [],
+    win = {
+      navigator: {
+        clipboard: { writeText: async (text) => copied.push(text) },
+      },
+      document: doc,
+      addEventListener() {},
+    };
   const ui = {
     bind() {},
     manager: { getStatistics: statistics },
@@ -153,6 +160,7 @@ function frontend(statistics = async () => ({ schemaVersion: 3 })) {
     trigger,
     ui,
     launched,
+    copied,
     find: (id) => ui.byId(id),
     all: () => doc.documentElement.all(),
   };
@@ -228,3 +236,23 @@ test(
     assert.match(report, /Schema: unavailable/);
   },
 );
+
+test("email feedback only pre-fills the versioned subject and copies diagnostics separately", async () => {
+  const f = frontend();
+  f.find("dashboard-version").textContent = "2.1.0";
+  await f.ui.openFeedback();
+  assert.ok(f.all().some((n) => n.textContent === "et_shaw@126.com"));
+  f.find("feedback-preview").value = "private draft";
+  await f.find("feedback-email-copy").listeners.click();
+  assert.deepEqual(f.copied, ["et_shaw@126.com"]);
+  assert.ok(f.all().some((n) => n.textContent === "Copied"));
+  await f.find("feedback-email-diagnostics").listeners.click();
+  assert.match(f.copied[1], /ZoTracer: 2.1.0/);
+  assert.doesNotMatch(f.copied[1], /private draft/);
+  assert.equal(f.launched.length, 0);
+  await f.find("feedback-email-send").listeners.click();
+  assert.deepEqual(f.launched, [
+    "mailto:et_shaw@126.com?subject=" +
+      encodeURIComponent("[ZoTracer v2.1.0] Feedback"),
+  ]);
+});

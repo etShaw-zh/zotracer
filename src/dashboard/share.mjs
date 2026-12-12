@@ -1,3 +1,4 @@
+import { copyTextToClipboard } from "./clipboard.mjs";
 /* global Zotero, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
 import L10n from "./l10n.mjs";
 const PREF_PREFIX = "extensions.zotero.zotracer.dashboard.";
@@ -2542,29 +2543,6 @@ async function copyPngToClipboard(canvas, win) {
     return true;
   }
 
-  return false;
-}
-
-async function copyTextToClipboard(text, zotero, win) {
-  if (win?.navigator?.clipboard?.writeText) {
-    try {
-      await win.navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall through to XPCOM / ztoolkit.
-    }
-  }
-  const ztoolkitClip = zotero?.ZoTracer?.data?.ztoolkit?.Clipboard;
-  if (ztoolkitClip) {
-    new ztoolkitClip().addText(text, "text/unicode").copy();
-    return true;
-  }
-  if (typeof Cc !== "undefined" && typeof Ci !== "undefined") {
-    Cc["@mozilla.org/widget/clipboardhelper;1"]
-      .getService(Ci.nsIClipboardHelper)
-      .copyString(text);
-    return true;
-  }
   return false;
 }
 

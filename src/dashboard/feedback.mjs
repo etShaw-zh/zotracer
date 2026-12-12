@@ -1,4 +1,6 @@
 import l10n from "./l10n.mjs";
+import { copyTextToClipboard } from "./clipboard.mjs";
+const EMAIL = "et_shaw@126.com";
 const root = globalThis;
 const REPO = "https://github.com/etShaw-zh/zotracer";
 const CATEGORIES = {
@@ -165,11 +167,76 @@ function attach(ui, zotero, win) {
     submit.disabled = true;
     actions.append(discussions, submit);
     panel.append(status, actions);
+    let diagnostics = "";
+    const version = versionText(
+      ui.byId("dashboard-version")?.textContent?.trim(),
+    );
+    const email = make("section", "feedback-email");
+    const address = make("span", "feedback-address", EMAIL);
+    const controls = make("div", "feedback-actions");
+    const message = make("span", "feedback-email-status");
+    message.setAttribute("role", "status");
+    function emailButton(action, handler) {
+      const button = make(
+        "button",
+        "settings-button",
+        tr("feedback-email-" + action),
+      );
+      button.id = "feedback-email-" + action;
+      button.type = "button";
+      button.addEventListener("click", handler);
+      controls.append(button);
+      return button;
+    }
+    async function copy(value) {
+      try {
+        if (await copyTextToClipboard(value, zotero, win)) {
+          message.textContent = tr("feedback-email-copied");
+          return;
+        }
+      } catch {
+        /* The address and preview remain selectable. */
+      }
+      message.textContent = tr("feedback-email-failed");
+    }
+    controls.append(address);
+    const copyEmail = emailButton("copy", () => copy(EMAIL));
+    const copyDiagnostics = emailButton("diagnostics", () => copy(diagnostics));
+    copyDiagnostics.disabled = true;
+    const send = emailButton("send", async () => {
+      const suffix =
+        version === "unavailable" ? "" : " v" + version.replace(/^v/, "");
+      const subject =
+        "[ZoTracer" + suffix + "] " + tr("feedback-email-subject");
+      message.textContent = "";
+      try {
+        await zotero.launchURL(
+          "mailto:" + EMAIL + "?subject=" + encodeURIComponent(subject),
+        );
+      } catch {
+        message.textContent = tr("feedback-email-unavailable");
+      }
+    });
+    email.append(
+      make("h3", "", tr("feedback-email-title")),
+      make("p", "settings-note", tr("feedback-email-note")),
+      controls,
+      message,
+    );
+    panel.append(email);
     backdrop.append(panel);
     const focusable = () =>
-      [dismiss, category, summary, preview, discussions, submit].filter(
-        (el) => !el.disabled,
-      );
+      [
+        dismiss,
+        category,
+        summary,
+        preview,
+        discussions,
+        submit,
+        copyEmail,
+        copyDiagnostics,
+        send,
+      ].filter((el) => !el.disabled);
     panel.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -195,8 +262,7 @@ function attach(ui, zotero, win) {
     ui.byId("dashboard-app")?.setAttribute("inert", "");
     doc.documentElement.append(backdrop);
     category.focus();
-    let diagnostics = "",
-      generatedDraft = "";
+    let generatedDraft = "";
     category.addEventListener("change", () => {
       // Refresh untouched scaffolding, but never replace user edits.
       if (preview.value === generatedDraft) {
@@ -225,7 +291,7 @@ function attach(ui, zotero, win) {
     });
     diagnostics = await collectDiagnostics({
       zotero,
-      version: ui.byId("dashboard-version")?.textContent?.trim(),
+      version,
       manager: ui.manager,
     });
     if (modal !== backdrop || win.closed) return;
@@ -233,6 +299,7 @@ function attach(ui, zotero, win) {
     preview.value = generatedDraft;
     preview.readOnly = false;
     submit.disabled = false;
+    copyDiagnostics.disabled = false;
     status.textContent = tr("feedback-review");
   }
   const bind = ui.bind;

@@ -348,6 +348,32 @@
   margin-top: 16px;
 }
 
+.feedback-email {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.feedback-email h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.feedback-email .feedback-actions {
+  align-items: center;
+  margin-top: 10px;
+}
+.feedback-address {
+  margin-inline-end: auto;
+  user-select: text;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.feedback-email-status:not(:empty) {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  text-align: end;
+}
+
 #reports-toolbar {
   display: grid;
   grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
