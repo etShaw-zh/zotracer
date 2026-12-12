@@ -33,7 +33,7 @@ import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
 import { badgeStates } from "./badgeProgress";
 import { DismissalRepository } from "./db/dismissals";
 import { selectRediscover, REDISCOVER_SCAN_LIMIT } from "./rediscoverUpdates";
-import { previousWeek } from "./weeklyReport";
+
 import {
   exportDatabase,
   importDatabase,
@@ -49,6 +49,7 @@ import {
   MONTHLY_REVIEW_PREF,
   WEEKLY_REVIEW_PREF,
   ensureReport,
+  previousPeriod,
   type ReportKind,
   type ReportSummary,
 } from "./weeklyReport";
@@ -432,9 +433,14 @@ export class DatabaseManager {
     const key = `${config.prefsPrefix}.${prefs[kind]}`;
     return this.run(async () => {
       const value = Zotero.Prefs.get(key, true);
-      const enabled = kind === "year" ? value !== false : value === true;
+      if (value === false) return false;
+      const repo = new NotificationRepository(this.db);
+      const now = new Date();
+      if (await repo.has(`report:${kind}:${previousPeriod(kind, now).key}`))
+        return false;
       const added = await ensureReport(kind, {
-        enabled: () => enabled,
+        now,
+        enabled: () => true,
         summary: async (from, to) => {
           const summary = await readDashboardSummary(this.db, { from, to });
           return {
@@ -443,7 +449,7 @@ export class DatabaseManager {
             articles: summary.articles,
           } satisfies ReportSummary;
         },
-        add: (input) => new NotificationRepository(this.db).add(input),
+        add: (input) => repo.addScheduled(input),
       });
       if (added) this.bumpUpdatesRevision();
       return added;
@@ -455,7 +461,7 @@ export class DatabaseManager {
   }
 
   public async ensurePeriodicReportNotifications(): Promise<number> {
-    const kinds: ReportKind[] = ["week", "month", "year"];
+    const kinds: ReportKind[] = ["year", "month", "week"];
     let added = 0;
     for (const kind of kinds) {
       try {
@@ -472,7 +478,12 @@ export class DatabaseManager {
     return this.run(async () => {
       const key = `${config.prefsPrefix}.updates.introShown`;
       if (Zotero.Prefs.get(key, true) === true) return false;
-      const added = await new NotificationRepository(this.db).add({
+      const repo = new NotificationRepository(this.db);
+      if ((await repo.list({ limit: 1 })).length) {
+        Zotero.Prefs.set(key, true, true);
+        return false;
+      }
+      const added = await repo.addScheduled({
         id: "system:updates-intro",
         kind: "system",
         payload: { intro: true },
@@ -491,18 +502,14 @@ export class DatabaseManager {
       const key = `${config.prefsPrefix}.updates.rediscover`;
       if (Zotero.Prefs.get(key, true) === false) return false;
       const repo = new NotificationRepository(this.db);
-      const weekKey = previousWeek(new Date()).key;
-      // At most one research review per week, however often the plugin restarts.
-      if (await repo.hasPeriod("rediscover", weekKey)) return false;
       const now = Date.now();
-      const from = now - 365 * 24 * 60 * 60 * 1000;
-      const to = now - 90 * 24 * 60 * 60 * 1000;
-      const rows = await this.repository.getActivities(
-        REDISCOVER_SCAN_LIMIT,
-        0,
-        false,
-        { from, to, visibleOnly: true },
-      );
+      if (!(await repo.reviewDue(now))) return false;
+      const rows = await this.repository.reviewRows(now, REDISCOVER_SCAN_LIMIT);
+      if (!rows.length) return false;
+      const related =
+        Zotero.Prefs.get(`${config.prefsPrefix}.updates.related`, true) === true
+          ? await this.repository.relatedArticleKeys(now)
+          : undefined;
       // Recently surfaced articles are skipped for now; dismissed ones forever.
       const excluded = new Set<string>(
         (await repo.list({ limit: 50 }))
@@ -511,16 +518,16 @@ export class DatabaseManager {
       );
       for (const dismissed of await new DismissalRepository(this.db).list())
         excluded.add(dismissed);
-      const candidate = selectRediscover(
-        rows.filter(
-          (row) => row.libraryId == null || Number(row.libraryId) === 1,
-        ),
-        excluded,
-        { from, to, now },
-      );
+      const candidate = selectRediscover(rows, excluded, {
+        now,
+        from: now - 365 * 86400000,
+        to: now - 30 * 86400000,
+        related,
+      });
       if (!candidate) return false;
-      const added = await repo.add({
-        id: `rediscover:${candidate.articleKey}:${weekKey}`,
+      const added = await repo.addScheduled({
+        id: `rediscover:${candidate.articleKey}:${Math.floor(now / 86400000)}`,
+        createdAt: now,
         kind: "rediscover",
         payload: {
           title: candidate.title,
@@ -618,7 +625,8 @@ export class DatabaseManager {
         {
           read: () => Zotero.Prefs.get(tiersKey, true),
           write: (value) => Zotero.Prefs.set(tiersKey, value, true),
-          add: (input) => new NotificationRepository(this.db).add(input),
+          add: (input) =>
+            new NotificationRepository(this.db).addScheduled(input),
         },
         Date.now(),
         enabled,
@@ -638,7 +646,8 @@ export class DatabaseManager {
         {
           read: () => Zotero.Prefs.get(key, true),
           write: (value) => Zotero.Prefs.set(key, value, true),
-          add: (input) => new NotificationRepository(this.db).add(input),
+          add: (input) =>
+            new NotificationRepository(this.db).addScheduled(input),
         },
         Date.now(),
         enabled,
@@ -650,7 +659,9 @@ export class DatabaseManager {
 
   public addNotification(input: NotificationInput): Promise<boolean> {
     return this.run(async () => {
-      const added = await new NotificationRepository(this.db).add(input);
+      const added = await new NotificationRepository(this.db).addScheduled(
+        input,
+      );
       if (added) this.bumpUpdatesRevision();
       return added;
     });
@@ -705,14 +716,14 @@ export class DatabaseManager {
     request: { badges?: boolean } = {},
   ): Promise<void> {
     const steps: Array<[string, () => Promise<unknown>]> = [
-      ["intro", () => this.ensureUpdatesIntroNotification()],
       ["reasons", () => this.backfillRediscoverReasons()],
-      ["rediscover", () => this.ensureRediscoverNotification()],
     ];
     if (request.badges !== false)
       steps.push(["badges", () => this.syncBadgeProgress()]);
     steps.push(
-      ["weekly", () => this.ensurePeriodicReportNotifications()],
+      ["reports", () => this.ensurePeriodicReportNotifications()],
+      ["rediscover", () => this.ensureRediscoverNotification()],
+      ["intro", () => this.ensureUpdatesIntroNotification()],
       ["prune", () => this.pruneNotifications()],
     );
     for (const [name, step] of steps) {

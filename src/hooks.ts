@@ -74,11 +74,24 @@ async function onStartup() {
   if (Zotero.closing || storageStopped) {
     return;
   }
+  let showRelease: boolean;
   try {
     const existingInstall = await dbManager.hasStoredHistory();
-    prepareWhatsNew(version, undefined, existingInstall);
+    showRelease = prepareWhatsNew(version, undefined, existingInstall);
   } catch {
-    prepareWhatsNew(version);
+    showRelease = prepareWhatsNew(version);
+  }
+  if (
+    showRelease &&
+    Zotero.Prefs.get(`${config.prefsPrefix}.updates.releases`, true) !== false
+  ) {
+    await dbManager
+      .addNotification({
+        id: "system:release:" + version.replace(/[^a-zA-Z0-9_-]/g, "_"),
+        kind: "system",
+        payload: { releaseVersion: version },
+      })
+      .catch(() => diagnostics.record("updates.release.failed"));
   }
   plugin.DatabaseManager = DatabaseManager;
   plugin.HttpClient = HttpClient;

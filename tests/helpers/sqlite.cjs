@@ -70,6 +70,11 @@ class Connection {
   }
   async queryAsync(sql, params = []) {
     const statement = this.sqlite.prepare(sql);
+    const token = sql.match(/^[^a-z]*[^ ]+/i)?.[0].toLowerCase();
+    if (statement.columns().length && !["select", "pragma"].includes(token)) {
+      statement.all(...params);
+      return undefined;
+    }
     return statement.columns().length
       ? statement.all(...params)
       : (statement.run(...params), []);

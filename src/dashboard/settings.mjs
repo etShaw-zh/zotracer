@@ -25,6 +25,7 @@ const UPDATES_PREFIX = "extensions.zotero.zotracer.updates.";
 const STATUS_METRICS = [
   ["today", "settings-status-metric-today"],
   ["week", "settings-status-metric-week"],
+  ["month", "settings-status-metric-month"],
   ["streak", "settings-status-metric-streak"],
   ["total", "settings-status-metric-total"],
   ["days", "settings-status-metric-days"],
@@ -405,7 +406,14 @@ function attach(ui, zotero, win) {
     switchRow(controls, labelId, checked, onChange, id, false);
   }
 
-  function settingSelect(parent, labelId, values, fallback, key) {
+  function settingSelect(
+    parent,
+    labelId,
+    values,
+    fallback,
+    key,
+    renderPreview,
+  ) {
     const controls = settingRow(parent, labelId);
     const select = node("select", "settings-select");
     select.id = "settings-status-" + key;
@@ -419,8 +427,10 @@ function attach(ui, zotero, win) {
     select.addEventListener("change", () => {
       writeStatusPref(zotero, key, select.value);
       ui.debug?.("status bar " + key, select.value);
+      renderPreview();
     });
     controls.append(select);
+    return select;
   }
 
   function buildStatusBar(panel) {
@@ -436,20 +446,45 @@ function attach(ui, zotero, win) {
       "settings-status-enabled",
       "settings-status-description",
     );
-    settingSelect(
+    const preview = node("output", "status-preview");
+    let summary;
+    function renderPreview() {
+      preview.textContent = [primary, secondary]
+        .filter((s) => s.value !== "none")
+        .map((s) => {
+          const label = STATUS_METRICS.find(([k]) => k === s.value)?.[1];
+          return label
+            ? tr(label) + " " + (summary ? ui.compact(summary[s.value]) : "…")
+            : "";
+        })
+        .join("  ·  ");
+    }
+    const primary = settingSelect(
       panel,
       "settings-status-primary",
       STATUS_METRICS,
       "today",
       "primary",
+      renderPreview,
     );
-    settingSelect(
+    const secondary = settingSelect(
       panel,
       "settings-status-secondary",
       [...STATUS_METRICS, ["none", "settings-status-metric-none"]],
-      "total",
+      "streak",
       "secondary",
+      renderPreview,
     );
+    panel.append(preview);
+    preview.hidden = true;
+    ui.manager
+      ?.getActivitySummary?.()
+      .then((data) => {
+        summary = data;
+        renderPreview();
+        preview.hidden = false;
+      })
+      .catch(() => {});
   }
 
   function buildUpdates(panel) {
@@ -483,12 +518,19 @@ function attach(ui, zotero, win) {
       "settings-updates-rediscover",
       "settings-updates-rediscover-note",
     );
+    settingSwitch(
+      panel,
+      "settings-updates-related",
+      readUpdatesPref(zotero, "related", false) === true,
+      (checked) => writeUpdatesPref(zotero, "related", checked),
+      "settings-updates-related",
+    );
     const status = node("p", "settings-status");
     status.setAttribute("role", "status");
     settingSwitch(
       panel,
       "settings-updates-weekly",
-      readUpdatesPref(zotero, "weeklyReview", false) === true,
+      readUpdatesPref(zotero, "weeklyReview", true) === true,
       async (checked) => {
         writeUpdatesPref(zotero, "weeklyReview", checked);
         ui.debug?.("weekly review", checked);
@@ -524,9 +566,16 @@ function attach(ui, zotero, win) {
         labelId,
       );
     };
-    reportToggle("month", "settings-updates-monthly", "monthlyReview", false);
+    reportToggle("month", "settings-updates-monthly", "monthlyReview", true);
     reportToggle("year", "settings-updates-annual", "annualReview", true);
 
+    settingSwitch(
+      panel,
+      "settings-updates-releases",
+      readUpdatesPref(zotero, "releases", true) !== false,
+      (checked) => writeUpdatesPref(zotero, "releases", checked),
+      "settings-updates-releases",
+    );
     panel.append(status);
   }
 

@@ -727,3 +727,26 @@ test("standalone dashboard subjects retain library identity and current tags", a
   assert.equal(rows[0].libraryId, 1);
   assert.equal(rows[0].subjectTags[0].tag, "inquiry");
 });
+
+test("review pool includes older personal notes and excludes recently reopened articles", async () => {
+  const { repo } = await setup();
+  await repo.record(change());
+  const now = 1700000000000 + 700 * 86400000;
+  assert.equal((await repo.reviewRows(now, 2000)).length, 1);
+  const recent = paper("PAPER002");
+  await repo.record({
+    ...change(recent),
+    article: recent,
+    sourceType: "file",
+    event: "open",
+    timestamp: now - 1000,
+  });
+  assert.equal((await repo.relatedArticleKeys(now)).has("PAPER001"), true);
+  await repo.record({
+    ...change(paper()),
+    sourceType: "file",
+    event: "open",
+    timestamp: now - 1000,
+  });
+  assert.equal((await repo.reviewRows(now, 2000)).length, 0);
+});

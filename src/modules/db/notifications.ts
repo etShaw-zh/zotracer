@@ -84,6 +84,44 @@ function record(row: any): NotificationRecord {
 export class NotificationRepository {
   constructor(private db: Connection) {}
 
+  // Count deliveries even after they are read. Quiet entries stay in the inbox.
+  private async hasRoom(now: number) {
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const rows = await this.db.queryAsync(
+      "SELECT count(*) AS n FROM notifications WHERE created_at>=?",
+      [+midnight],
+    );
+    return Number(rows[0].n) < 2;
+  }
+
+  async reviewDue(now: number) {
+    const recent = await this.db.queryAsync(
+      "SELECT 1 AS found FROM notifications WHERE kind='rediscover' AND created_at>? LIMIT 1",
+      [now - 4 * 86400000],
+    );
+    return !recent.length && this.hasRoom(now);
+  }
+
+  async addScheduled(input: NotificationInput) {
+    const now = input.createdAt ?? Date.now();
+    const quiet = !(await this.hasRoom(now));
+    if (quiet && input.kind === "rediscover") return false;
+    return this.add({
+      ...input,
+      createdAt: now,
+      readAt: quiet ? now : input.readAt,
+    });
+  }
+
+  async has(id: string) {
+    const rows = await this.db.queryAsync(
+      "SELECT 1 AS found FROM notifications WHERE id=?",
+      [id],
+    );
+    return rows.length > 0;
+  }
+
   /** Insert once; an existing stable key is left unchanged. */
   async add(input: NotificationInput): Promise<boolean> {
     if (!input || !ID_PATTERN.test(input.id))
@@ -98,11 +136,7 @@ export class NotificationRepository {
       input.readAt === undefined || input.readAt === null
         ? null
         : stamp(input.readAt);
-    const exists = await this.db.queryAsync(
-      "SELECT 1 FROM notifications WHERE id=?",
-      [input.id],
-    );
-    if (exists.length) return false;
+    if (await this.has(input.id)) return false;
     await this.db.queryAsync(
       "INSERT INTO notifications (id,kind,created_at,read_at,period_start,period_end,payload_json) VALUES (?,?,?,?,?,?,?)",
       [input.id, input.kind, createdAt, readAt, periodStart, periodEnd, body],

@@ -235,12 +235,14 @@ test("hidden activities stay out of pages and counts", async () => {
 
 test("range scans use the additive visible-time index", async () => {
   const { db } = await setup();
-  const plan = await db.queryAsync(
-    `EXPLAIN QUERY PLAN SELECT a.id FROM activities a
+  // EXPLAIN is a SQLite diagnostic, outside Zotero queryAsync.
+  const plan = db.sqlite
+    .prepare(
+      `EXPLAIN QUERY PLAN SELECT a.id FROM activities a
      WHERE a.visible=1 AND a.timestamp>=? AND a.timestamp<=?
      ORDER BY a.timestamp DESC,a.id DESC LIMIT 10`,
-    ["2026-01-01 00:00:00", "2026-01-02 23:59:59"],
-  );
+    )
+    .all("2026-01-01 00:00:00", "2026-01-02 23:59:59");
   assert.ok(
     plan.some((row) => /activities_visible_time/.test(row.detail)),
     JSON.stringify(plan),

@@ -94,3 +94,12 @@ test("the package version has a current, concise release-note entry", () => {
     "keep the current release notes to at most five user-facing points",
   );
 });
+
+test("inbox release alerts only fire on upgrades with notes", () => {
+  const store = prefs();
+  assert.equal(prepareWhatsNew("2.0.8", store), false);
+  assert.equal(prepareWhatsNew("2.1.0", store), true);
+  assert.equal(prepareWhatsNew("2.1.0", store), false);
+  assert.equal(prepareWhatsNew("2.0.8", store), false);
+  assert.equal(prepareWhatsNew("9.0.0", store), false);
+});

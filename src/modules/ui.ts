@@ -20,7 +20,6 @@ import {
   type ActivitySummary,
   type MetricId,
 } from "./activitySummary";
-import type { ActivityDigest } from "./activityDigest";
 import { ActivityLog } from "./activitiesLog";
 import type { NotificationRecord } from "./db/notifications";
 import { WEEKLY_REVIEW_PREF } from "./weeklyReport";
@@ -31,12 +30,13 @@ const ENABLED_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_ENABLED_PREF}`;
 const PRIMARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_PRIMARY_PREF}`;
 const SECONDARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_SECONDARY_PREF}`;
 const DEFAULT_PRIMARY: MetricId = "today";
-const DEFAULT_SECONDARY: MetricId = "total";
+const DEFAULT_SECONDARY: MetricId = "streak";
 // Mirrors addon.ftl for the collection-tree entry and its guidance. The dashboard can
 // override the interface language, and this entry has to follow it; Fluent
 // here always resolves through the Zotero locale.
 const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
   "en-US": {
+    "updates-release": "Plugin release notes",
     "reading-history-hint-title": "Your research dashboard starts here",
     "reading-history-hint-description":
       "Open Reading History to view your reading, annotations and notes in the ZoTracer dashboard.",
@@ -113,6 +113,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-diamond": "Diamond",
   },
   "zh-CN": {
+    "updates-release": "插件更新说明",
     "reading-history-hint-title": "从这里打开研究面板",
     "reading-history-hint-description":
       "点击「阅读历史」，即可在 ZoTracer 研究面板中查看阅读、批注与笔记记录。",
@@ -125,14 +126,14 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-preparing": "正在整理你的记录…",
     "status-widget-metric-today": "今日",
     "status-widget-metric-week": "近7天",
-    "status-widget-metric-streak": "连续",
+    "status-widget-metric-streak": "连续天数",
     "status-widget-metric-total": "累计",
     "status-widget-metric-days": "记录天数",
-    "status-widget-menu-primary": "主指标",
-    "status-widget-menu-secondary": "副指标",
+    "status-widget-menu-primary": "第一个指标",
+    "status-widget-menu-secondary": "第二个指标",
     "status-widget-menu-none": "不显示",
     "status-widget-menu-open": "打开研究面板",
-    "status-widget-panel-month": "30天",
+    "status-widget-panel-month": "近30天",
     "status-widget-panel-recent": "最近记录",
     "status-widget-panel-empty": "还没有记录",
     "status-widget-panel-open": "打开研究面板",
@@ -149,7 +150,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-library": "文库整理",
     "updates-title": "动态",
     "updates-hint": "来自你阅读的徽章、报告和研究回顾。",
-    "updates-empty-title": "还没有研究动态",
+    "updates-empty-title": "暂无研究动态",
     "updates-empty":
       "完成一周阅读、解锁徽章，或回看一条旧笔记后，这里会出现内容。可在“设置 → 状态栏”中选择接收哪些动态。",
     "updates-mark-all": "全部已读",
@@ -189,6 +190,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-diamond": "钻石",
   },
   "de-DE": {
+    "updates-release": "Versionshinweise",
     "reading-history-hint-title": "Ihr Forschungs-Dashboard beginnt hier",
     "reading-history-hint-description":
       "Öffnen Sie die Lesehistorie, um Ihr Lesen, Ihre Markierungen und Notizen im ZoTracer-Dashboard zu sehen.",
@@ -266,6 +268,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-last-read": "zuletzt gelesen vor { $days } Tagen",
   },
   "es-ES": {
+    "updates-release": "Notas de la versión",
     "reading-history-hint-title": "Tu panel de investigación empieza aquí",
     "reading-history-hint-description":
       "Abre el historial de lectura para ver tus lecturas, anotaciones y notas en el panel de ZoTracer.",
@@ -343,6 +346,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-last-read": "última lectura hace { $days } días",
   },
   "fr-FR": {
+    "updates-release": "Notes de version",
     "reading-history-hint-title":
       "Votre tableau de bord de recherche commence ici",
     "reading-history-hint-description":
@@ -422,6 +426,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-last-read": "dernière lecture il y a { $days } jours",
   },
   "ja-JP": {
+    "updates-release": "プラグインの更新情報",
     "reading-history-hint-title": "研究ダッシュボードはここから",
     "reading-history-hint-description":
       "読書履歴を開くと、ZoTracer のダッシュボードで読書・注釈・ノートを確認できます。",
@@ -500,6 +505,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-last-read": "最後に読んだのは { $days } 日前",
   },
   "ko-KR": {
+    "updates-release": "플러그인 업데이트 내역",
     "reading-history-hint-title": "여기서부터 연구 대시보드가 시작됩니다",
     "reading-history-hint-description":
       "읽기 기록을 열어 ZoTracer 대시보드에서 읽기, 주석, 노트를 확인하세요.",
@@ -578,6 +584,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-last-read": "마지막으로 읽은 지 { $days }일 전",
   },
   "pt-BR": {
+    "updates-release": "Notas da versão",
     "reading-history-hint-title": "Seu painel de pesquisa começa aqui",
     "reading-history-hint-description":
       "Abra o Histórico de Leitura para ver suas leituras, anotações e notas no painel do ZoTracer.",
@@ -818,7 +825,10 @@ function updateFromRecord(
         );
       break;
     default:
-      if (payload.intro === true) {
+      if (typeof payload.releaseVersion === "string") {
+        title = "ZoTracer v" + payload.releaseVersion;
+        summary = localizedString("updates-release", "Update history");
+      } else if (payload.intro === true) {
         title = localizedString("updates-intro-title", "Research updates");
         summary = localizedString(
           "updates-intro-summary",
@@ -865,6 +875,10 @@ function updateFromRecord(
     unread: row.readAt === null,
     reportKind,
     periodStart: row.periodStart || undefined,
+    releaseVersion:
+      row.kind === "system" && typeof payload.releaseVersion === "string"
+        ? payload.releaseVersion
+        : undefined,
     articleKey,
     libraryID,
   };
@@ -873,7 +887,6 @@ function updateFromRecord(
 type RecoveryStatus = { status?: string };
 type StatusDatabase = {
   getActivitySummary: () => Promise<ActivitySummary>;
-  getActivityDigest: () => Promise<ActivityDigest>;
   getHistoryBackfillStatus?: () => Promise<RecoveryStatus | null>;
   getCharteroImportStatus?: () => Promise<RecoveryStatus | null>;
   listNotifications: (options?: {
@@ -1213,13 +1226,12 @@ export class UIManager {
             return { running: false };
           }
         },
-        getDigest: () => database.getActivityDigest(),
         open: () => {
           void this.openActivityLogWindow(win);
         },
         getUpdates: async () => {
           const [items, unread] = await Promise.all([
-            database.listNotifications({ limit: 10 }),
+            database.listNotifications({ limit: 50 }),
             database.countUnreadNotifications(),
           ]);
           return {
@@ -1259,6 +1271,7 @@ export class UIManager {
           const options: {
             view?: string;
             settingsTab?: string;
+            releaseVersion?: string;
             reportKind?: "week" | "month" | "year";
             reportAnchor?: string;
             rediscoverArticle?: string;
@@ -1276,7 +1289,9 @@ export class UIManager {
             options.rediscoverLibrary = update.libraryID;
           } else if (update.kind === "system") {
             options.view = "settings";
-            options.settingsTab = "status";
+            if (update.releaseVersion)
+              options.releaseVersion = update.releaseVersion;
+            else options.settingsTab = "status";
           }
           void this.openActivityLogWindow(win, options);
         },
@@ -1314,6 +1329,7 @@ export class UIManager {
           metrics: {
             today: localizedString("status-widget-metric-today", "Today"),
             week: localizedString("status-widget-metric-week", "7 days"),
+            month: localizedString("status-widget-panel-month", "30 days"),
             streak: localizedString("status-widget-metric-streak", "Streak"),
             total: localizedString("status-widget-metric-total", "Total"),
             days: localizedString("status-widget-metric-days", "Days recorded"),
@@ -1332,18 +1348,10 @@ export class UIManager {
             "Open dashboard",
           ),
           updates: {
-            title: localizedString("updates-title", "Updates"),
-            hint: localizedString(
-              "updates-hint",
-              "Milestones, reports and reviews from your reading.",
-            ),
+            title: localizedString("updates-intro-title", "Research updates"),
             emptyTitle: localizedString(
               "updates-empty-title",
               "No updates yet",
-            ),
-            emptyBody: localizedString(
-              "updates-empty",
-              "Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.",
             ),
             markAll: localizedString("updates-mark-all", "Mark all read"),
             unread: localizedString("updates-unread", "{count} unread updates"),
@@ -1357,12 +1365,6 @@ export class UIManager {
             },
           },
           panel: {
-            today: localizedString("status-widget-metric-today", "Today"),
-            week: localizedString("status-widget-metric-week", "7 days"),
-            month: localizedString("status-widget-panel-month", "30 days"),
-            heat: localizedString("status-widget-panel-heat", "Activity"),
-            less: localizedString("status-widget-panel-less", "Less"),
-            more: localizedString("status-widget-panel-more", "More"),
             open: localizedString("status-widget-panel-open", "Open dashboard"),
           },
         },
@@ -1394,7 +1396,7 @@ export class UIManager {
           ),
           description: localizedString(
             "status-widget-hint-description",
-            "Click the mark to see today's activity and research updates. Right-click to choose the metrics; the panel's gear opens settings.",
+            "Click the mark to see research updates. Right-click to choose the metrics; the panel's gear opens settings.",
           ),
           open: localizedString("status-widget-hint-open", "Open dashboard"),
           dismiss: localizedString("status-widget-hint-dismiss", "Got it"),
@@ -1419,6 +1421,7 @@ export class UIManager {
     options: {
       view?: string;
       settingsTab?: string;
+      releaseVersion?: string;
       reportKind?: "week" | "month" | "year";
       reportAnchor?: string;
       rediscoverArticle?: string;
@@ -1431,6 +1434,7 @@ export class UIManager {
           ZoTracerDashboardView?: (request: {
             view?: string;
             settingsTab?: string;
+            releaseVersion?: string;
             reportKind?: string;
             reportAnchor?: string;
             rediscoverArticle?: string;
@@ -1448,6 +1452,10 @@ export class UIManager {
       (Zotero as any).ZoTracer?.Diagnostics?.record("dashboard.open");
       const params: string[] = [`v=${encodeURIComponent(version)}`];
       if (options.view) params.push(`view=${encodeURIComponent(options.view)}`);
+      if (options.releaseVersion)
+        params.push(
+          `releaseVersion=${encodeURIComponent(options.releaseVersion)}`,
+        );
       if (options.settingsTab)
         params.push(`settingsTab=${encodeURIComponent(options.settingsTab)}`);
       if (options.reportKind)

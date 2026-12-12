@@ -3,27 +3,16 @@
  * Each slot shows a number above its metric name, the left slot is the
  * primary metric and the right one the secondary.
  *
- * Left click opens a popover with the digest — headline numbers, a heatmap
- * and the research-updates inbox — while right click configures both slots
- * and the popover footer opens the dashboard.
- *
- * The widget owns no data of its own. It renders whatever `getSummary()` and
- * `getDigest()` return, so the title bar and the dashboard cannot drift apart
- * as long as both read the same database.
+ * Click to read research updates. Right-click to configure the two metrics.
  */
 
 import type { ActivitySummary, MetricId } from "./activitySummary";
 import {
   METRIC_IDS,
-  compactNumber,
-  dayKey,
   exactNumber,
   formatMetric,
-  heatLevel,
   metricNumber,
-  shiftDay,
 } from "./activitySummary";
-import type { ActivityDigest } from "./activityDigest";
 import { createBrandOutlineIcon } from "./brandIcon";
 
 export const STATUS_WIDGET_ID = "zotracer-status-widget";
@@ -44,8 +33,6 @@ interface XulPopup extends Element {
   openPopupAtScreen?: (x: number, y: number, parent: boolean) => void;
 }
 
-const HEAT_WEEKS = 26;
-const HEAT_DAYS = HEAT_WEEKS * 7;
 /** Refresh quickly while recovery is still filling the database. */
 const RECOVERY_POLL_MS = 4_000;
 /** The first background tick catches a recovery that started after mounting. */
@@ -63,15 +50,14 @@ export interface StatusUpdate {
   unread: boolean;
   reportKind?: "week" | "month" | "year";
   periodStart?: string;
+  releaseVersion?: string;
   articleKey?: string;
   libraryID?: number;
 }
 
 export interface StatusUpdateStrings {
   title: string;
-  hint: string;
   emptyTitle: string;
-  emptyBody: string;
   markAll: string;
   /** Template containing {count}, used for the accessible label. */
   unread: string;
@@ -88,12 +74,6 @@ export interface StatusSlots {
 }
 
 export interface StatusPanelStrings {
-  today: string;
-  week: string;
-  month: string;
-  heat: string;
-  less: string;
-  more: string;
   open: string;
 }
 
@@ -117,7 +97,6 @@ export interface StatusWidgetOptions {
   /** Insert immediately before this node (the sync button) when possible. */
   anchor?: Element | null;
   getSummary: () => Promise<ActivitySummary>;
-  getDigest: () => Promise<ActivityDigest>;
   /** Reports whether a recovery job is still writing activities. */
   getRecovery?: () => Promise<{ running: boolean }>;
   open: () => void;
@@ -159,6 +138,8 @@ export function metricCaption(strings: StatusWidgetStrings, metric: MetricId) {
   switch (metric) {
     case "today":
       return label.today || metric;
+    case "month":
+      return label.month || metric;
     case "week":
       return label.week || metric;
     case "streak":
@@ -184,52 +165,6 @@ export function widgetTooltip(
         `${metricCaption(strings, metric)} ${exactNumber(metricNumber(summary, metric), locale)}`,
     )
     .join(" · ");
-}
-
-/** Column-major grid: 26 week columns, Monday at the top. */
-export function heatGrid(
-  days: Array<{ day: string; count: number }>,
-  now: Date,
-  weeks = HEAT_WEEKS,
-) {
-  const counts = new Map(days.map((entry) => [entry.day, entry.count]));
-  const today = dayKey(now);
-  const monday = shiftDay(now, -((now.getDay() + 6) % 7));
-  const start = shiftDay(monday, -(weeks - 1) * 7);
-  const total = weeks * 7;
-  const max = [...counts.values()].reduce(
-    (highest, count) => Math.max(highest, count),
-    0,
-  );
-  const cells: Array<{ day: string; count: number; level: number }> = [];
-  for (let index = 0; index < total; index++) {
-    const day = dayKey(shiftDay(start, index));
-    const future = day > today;
-    const count = future ? 0 : (counts.get(day) ?? 0);
-    cells.push({ day, count, level: future ? -1 : heatLevel(count, max) });
-  }
-  return cells;
-}
-
-/** Normalised polyline for the trend chart. */
-export function chartPath(points: number[], width: number, height: number) {
-  if (!points.length) return { line: "", area: "" };
-  const source = points.length === 1 ? [points[0], points[0]] : points;
-  const max = Math.max(1, ...source);
-  const step = width / (source.length - 1);
-  const top = 4;
-  const usable = height - top - 4;
-  const coords = source.map((value, index) => [
-    index * step,
-    top + usable - (value / max) * usable,
-  ]);
-  const line = coords
-    .map(
-      ([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`,
-    )
-    .join(" ");
-  const area = `${line} L${width} ${height} L0 ${height} Z`;
-  return { line, area };
 }
 
 function create(
@@ -287,7 +222,6 @@ export function installStatusWidget(
     container,
     anchor,
     getSummary,
-    getDigest,
     getRecovery,
     open,
     getUpdates,
@@ -385,7 +319,12 @@ export function installStatusWidget(
       label: strings.menuOpen,
     }),
   );
-  root.append(button, menu);
+  // Match the divider beside Zotero's List All Tabs button.
+  const separator = create(doc, HTML_NS, "div", {
+    class: "zotero-tb-separator",
+    "aria-hidden": "true",
+  });
+  root.append(button, separator, menu);
 
   // ---------------------------------------------------------------- panel
   const panel = create(doc, XUL_NS, "panel", {
@@ -393,7 +332,7 @@ export function installStatusWidget(
     type: "arrow",
     animate: "false",
     role: "dialog",
-    "aria-label": strings.label,
+    "aria-label": strings.updates?.title ?? strings.label,
   }) as XulPopup;
   const body = create(doc, HTML_NS, "div", { class: "zotracer-panel" });
 
@@ -411,9 +350,7 @@ export function installStatusWidget(
     class: "zotracer-updates-mark-all",
   });
   updatesHead.append(updatesTitle, updatesMarkAll);
-  const updatesHint = create(doc, HTML_NS, "span", {
-    class: "zotracer-updates-hint",
-  });
+
   const updatesList = create(doc, HTML_NS, "div", {
     class: "zotracer-updates-list",
   });
@@ -423,76 +360,8 @@ export function installStatusWidget(
   const updatesEmptyTitle = create(doc, HTML_NS, "span", {
     class: "zotracer-updates-empty-title",
   });
-  const updatesEmptyBody = create(doc, HTML_NS, "span", {
-    class: "zotracer-updates-empty-body",
-  });
-  updatesEmpty.append(updatesEmptyTitle, updatesEmptyBody);
-  updatesSection.append(updatesHead, updatesHint, updatesList, updatesEmpty);
-
-  const stats = create(doc, HTML_NS, "div", { class: "zotracer-panel-stats" });
-  const stat = (caption: string) => {
-    const box = create(doc, HTML_NS, "div", { class: "zotracer-panel-stat" });
-    const value = create(doc, HTML_NS, "span", {
-      class: "zotracer-panel-value",
-    });
-    const label = create(doc, HTML_NS, "span", {
-      class: "zotracer-panel-caption",
-    });
-    label.textContent = caption;
-    box.append(value, label);
-    stats.append(box);
-    return value;
-  };
-  const statToday = stat(strings.panel.today);
-  const statWeek = stat(strings.panel.week);
-  const statMonth = stat(strings.panel.month);
-
-  const heatSection = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-block zotracer-panel-heat-block",
-  });
-  const heatHead = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-head",
-  });
-  const heatTitle = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-kicker",
-  });
-  heatTitle.textContent = strings.panel.heat;
-  heatHead.append(heatTitle);
-  const heatMonths = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-heat-months",
-    "aria-hidden": "true",
-  });
-  const heatMonthCells: Element[] = [];
-  for (let index = 0; index < HEAT_WEEKS; index++)
-    heatMonthCells.push(create(doc, HTML_NS, "span", { class: "" }));
-  heatMonths.append(...heatMonthCells);
-  const heatmap = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-heatmap",
-    "aria-hidden": "true",
-  });
-  const heatCells: Element[] = [];
-  for (let index = 0; index < HEAT_DAYS; index++)
-    heatCells.push(
-      create(doc, HTML_NS, "span", { class: "zotracer-panel-heat-cell" }),
-    );
-  heatmap.append(...heatCells);
-  const heatLegend = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-heat-legend",
-  });
-  const lessLabel = create(doc, HTML_NS, "span", {});
-  lessLabel.textContent = strings.panel.less;
-  const moreLabel = create(doc, HTML_NS, "span", {});
-  moreLabel.textContent = strings.panel.more;
-  const legendSwatches: Element[] = [];
-  for (let level = 0; level <= 4; level++) {
-    const swatch = create(doc, HTML_NS, "i", {
-      class: "zotracer-panel-heat-swatch",
-      "data-level": String(level),
-    });
-    legendSwatches.push(swatch);
-  }
-  heatLegend.append(lessLabel, ...legendSwatches, moreLabel);
-  heatSection.append(heatHead, heatMonths, heatmap, heatLegend);
+  updatesEmpty.append(updatesEmptyTitle);
+  updatesSection.append(updatesHead, updatesList, updatesEmpty);
 
   function panelIcon(name: "dashboard" | "settings") {
     const svg = create(doc, SVG_NS, "svg", {
@@ -553,15 +422,14 @@ export function installStatusWidget(
   settingsButton.setAttribute("aria-label", settingsLabel);
   settingsButton.setAttribute("title", settingsLabel);
   settingsButton.append(panelIcon("settings"));
-  footer.append(openButton, settingsButton);
-
-  body.append(stats, heatSection, updatesSection, footer);
+  updatesHead.append(settingsButton);
+  footer.append(openButton);
+  body.append(updatesSection, footer);
   panel.append(body);
   (doc.documentElement ?? root).append(panel);
 
   let active = true;
   let summary: ActivitySummary | null = null;
-  let digest: ActivityDigest | null = null;
   let updates: StatusUpdate[] = [];
   let unreadUpdates = 0;
   let failed = false;
@@ -611,8 +479,10 @@ export function installStatusWidget(
   function renderUpdates() {
     if (!strings.updates || !getUpdates) return;
     const copy = strings.updates;
-    updatesTitle.textContent = copy.title;
-    updatesHint.textContent = copy.hint;
+    updatesTitle.textContent =
+      copy.title +
+      (unreadUpdates > 0 ? " · " + exactNumber(unreadUpdates, locale) : "");
+    updatesList.setAttribute("data-hidden", String(!updates.length));
     updatesMarkAll.textContent = copy.markAll;
     updatesMarkAll.setAttribute(
       "data-hidden",
@@ -622,10 +492,9 @@ export function installStatusWidget(
     updatesEmpty.setAttribute("data-hidden", updates.length ? "true" : "false");
     if (!updates.length) {
       updatesEmptyTitle.textContent = copy.emptyTitle;
-      updatesEmptyBody.textContent = copy.emptyBody;
       return;
     }
-    for (const update of updates.slice(0, 10)) {
+    for (const update of updates) {
       const row = create(doc, HTML_NS, "button", {
         type: "button",
         class: "zotracer-update",
@@ -635,7 +504,16 @@ export function installStatusWidget(
       const kind = create(doc, HTML_NS, "span", {
         class: "zotracer-update-kind",
       });
-      kind.textContent = copy.kinds[update.kind] || update.kind;
+      const kindLabel = copy.kinds[update.kind] || update.kind;
+      kind.setAttribute("title", kindLabel);
+      kind.setAttribute("role", "img");
+      kind.setAttribute("aria-label", kindLabel);
+      kind.textContent = {
+        badge: "◇",
+        report: "▤",
+        rediscover: "◷",
+        system: "ⓘ",
+      }[update.kind];
       const content = create(doc, HTML_NS, "span", {
         class: "zotracer-update-content",
       });
@@ -747,52 +625,6 @@ export function installStatusWidget(
     }
   }
 
-  function formatMonthLabel(day: string) {
-    const [year, month] = day.split("-").map(Number);
-    const value = new Date(year, month - 1, 1);
-    try {
-      return value.toLocaleDateString(locale || undefined, { month: "short" });
-    } catch {
-      return `${month}`;
-    }
-  }
-
-  function renderHeat() {
-    if (!digest) return;
-    const cells = heatGrid(digest.days, new Date());
-    cells.forEach((cell, index) => {
-      const element = heatCells.at(index);
-      if (!element) return;
-      element.setAttribute("data-level", String(cell.level));
-      element.setAttribute("title", `${cell.day} · ${cell.count}`);
-    });
-    // One month label per column, shown where the month changes.
-    let previous = "";
-    for (let week = 0; week < HEAT_WEEKS; week++) {
-      const day = cells[week * 7]?.day || "";
-      const month = day.slice(0, 7);
-      const label = heatMonthCells.at(week);
-      if (!label) continue;
-      if (month && month !== previous) {
-        label.textContent = formatMonthLabel(day);
-        label.setAttribute("data-show", "true");
-        previous = month;
-      } else {
-        label.textContent = "";
-        label.setAttribute("data-show", "false");
-      }
-    }
-  }
-
-  function renderPanel() {
-    if (!active || !summary) return;
-    statToday.textContent = compactNumber(summary.today, locale);
-    statWeek.textContent = compactNumber(summary.week, locale);
-    statMonth.textContent = compactNumber(summary.month, locale);
-    renderHeat();
-    renderUpdates();
-  }
-
   function load(): Promise<void> {
     if (!active) return Promise.resolve();
     if (inflight) {
@@ -825,7 +657,7 @@ export function installStatusWidget(
         ztoolkit.log("[ZoTracer] Unable to refresh the status widget", error);
       }
       renderPill();
-      if (panel.state === "open") renderPanel();
+      if (panel.state === "open") renderUpdates();
     })().finally(() => {
       inflight = null;
       if (queued && active) {
@@ -840,34 +672,13 @@ export function installStatusWidget(
     if (!active) return;
     if (opening) return opening;
     opening = (async () => {
-      try {
-        const [nextSummary, nextDigest, nextUpdates] = await Promise.all([
-          getSummary(),
-          getDigest(),
-          getUpdates
-            ? getUpdates().catch((error) => {
-                ztoolkit.log("[ZoTracer] Unable to load updates", error);
-                return { items: [], unread: 0 };
-              })
-            : Promise.resolve(null),
-        ]);
-        if (!active) return;
-        summary = nextSummary;
-        digest = nextDigest;
-        if (nextUpdates) {
-          updates = nextUpdates.items;
-          unreadUpdates = nextUpdates.unread;
-        }
-        failed = false;
-      } catch (error) {
-        if (!active) return;
-        failed = true;
-        ztoolkit.log("[ZoTracer] Unable to load the status panel", error);
-      }
-      renderPill();
-      renderPanel();
-      if (panel.state !== "open")
+      await loadUpdates();
+      if (!active) return;
+      if (panel.state !== "open") {
+        renderUpdates();
+        updatesList.scrollTop = 0;
         panel.openPopup?.(button, "after_start", 0, 6);
+      }
     })().finally(() => {
       opening = null;
     });

@@ -300,7 +300,7 @@ test("the status bar section stores the pill preferences", async () => {
   );
 
   const secondary = f.find("settings-status-secondary");
-  assert.equal(secondary.value, "total");
+  assert.equal(secondary.value, "streak");
   assert.ok(
     secondary.children.some((option) => option.value === "none"),
     "the secondary slot can be hidden",
@@ -340,7 +340,7 @@ test("the updates section stores notification preferences", async () => {
   assert.equal(f.prefs.get("extensions.zotero.zotracer.updates.badges"), false);
 
   const weekly = f.find("settings-updates-weekly");
-  assert.equal(weekly.checked, false);
+  assert.equal(weekly.checked, true);
   weekly.checked = true;
   weekly.listeners.change();
   await flush();
@@ -350,7 +350,7 @@ test("the updates section stores notification preferences", async () => {
   );
 
   const monthly = f.find("settings-updates-monthly");
-  assert.equal(monthly.checked, false);
+  assert.equal(monthly.checked, true);
   monthly.checked = true;
   monthly.listeners.change();
   await flush();
@@ -383,13 +383,16 @@ test("the updates section honours stored notification preferences", async () => 
   const f = frontend({
     prefs: [
       ["extensions.zotero.zotracer.updates.badges", false],
-      ["extensions.zotero.zotracer.updates.weeklyReview", true],
+      ["extensions.zotero.zotracer.updates.weeklyReview", false],
+      ["extensions.zotero.zotracer.updates.monthlyReview", false],
     ],
   });
   f.ui.renderSettings();
   await flush();
   assert.equal(f.find("settings-updates-badges").checked, false);
-  assert.equal(f.find("settings-updates-weekly").checked, true);
+  assert.equal(f.find("settings-updates-weekly").checked, false);
+  assert.equal(f.find("settings-updates-monthly").checked, false);
+  assert.equal(f.find("settings-updates-related").checked, false);
 });
 
 test("toggles persist the automatic update and debug preferences", async () => {
@@ -672,7 +675,7 @@ test("status settings use full-width rows with per-item help only", async () => 
   const rows = page
     .all()
     .filter((node) => node.className === "settings-setting");
-  assert.equal(rows.length, 8, "three status rows and five update rows");
+  assert.equal(rows.length, 10, "three status rows and seven update rows");
   assert.ok(
     rows.every((row) =>
       row.children[0]?.children?.some((child) => child.tag === "h3"),

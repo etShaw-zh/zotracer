@@ -245,7 +245,7 @@ test("the pill formats its metric through the compact helper", () => {
 test("only known metric ids are accepted", () => {
   assert.deepEqual(
     [...METRIC_IDS],
-    ["today", "week", "streak", "total", "days"],
+    ["today", "week", "month", "streak", "total", "days"],
   );
   for (const id of METRIC_IDS) assert.equal(isMetric(id), true);
   for (const id of ["week ", "none", "", null, undefined, 3, {}])

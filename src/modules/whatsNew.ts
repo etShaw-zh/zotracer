@@ -24,8 +24,8 @@ export function prepareWhatsNew(
   version: string,
   prefs: WhatsNewPrefs = defaultPrefs(),
   existingInstall = false,
-): void {
-  if (!version) return;
+): boolean {
+  if (!version) return false;
   const last = String(prefs.getPref(LAST_RUN_PREF) || "");
   if (!last) {
     prefs.setPref(LAST_RUN_PREF, version);
@@ -33,9 +33,14 @@ export function prepareWhatsNew(
     // marker. If the database already has history, treat it as an upgrade
     // and let takeWhatsNew() show the notes once.
     if (!existingInstall) prefs.setPref(SEEN_PREF, version);
-    return;
+    return existingInstall && hasReleaseNotes(version);
   }
-  if (last !== version) prefs.setPref(LAST_RUN_PREF, version);
+  if (last === version) return false;
+  prefs.setPref(LAST_RUN_PREF, version);
+  return (
+    hasReleaseNotes(version) &&
+    version.localeCompare(last, "en", { numeric: true }) > 0
+  );
 }
 
 /**

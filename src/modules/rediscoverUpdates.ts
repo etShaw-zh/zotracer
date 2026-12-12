@@ -39,6 +39,7 @@ export interface RediscoverWindow {
   to: number;
   /** Reference time for the "months ago" explanation. */
   now?: number;
+  related?: ReadonlySet<string>;
 }
 
 /**
@@ -129,6 +130,7 @@ function scoreOf(bucket: Bucket, window?: RediscoverWindow): number {
       );
   }
   const score =
+    (window?.related?.has(bucket.articleKey) ? 4 : 0) +
     bucket.comments * WEIGHT.comment +
     bucket.annotations * WEIGHT.annotation +
     bucket.notes * WEIGHT.note +

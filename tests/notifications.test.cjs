@@ -179,3 +179,28 @@ test("malformed notification fields are rejected", async () => {
     }),
   );
 });
+
+test("scheduled updates keep extra reports quietly and defer reviews until the next local day", async () => {
+  const { repo } = await setup();
+  const now = +new Date(2026, 11, 12, 14);
+  for (const kind of ["badge", "report", "system"])
+    await repo.addScheduled({ id: kind, kind, createdAt: now });
+  assert.equal(await repo.unreadCount(), 2);
+  assert.equal((await repo.list()).length, 3);
+  await repo.markAllRead();
+  assert.equal(await repo.reviewDue(now), false);
+  assert.equal(await repo.reviewDue(+new Date(2026, 11, 13, 0)), true);
+});
+
+test("review cooldown lasts four days even after reading", async () => {
+  const { repo } = await setup();
+  const now = Date.now();
+  await repo.add({
+    id: "rediscover:A",
+    kind: "rediscover",
+    createdAt: now,
+    readAt: now,
+  });
+  assert.equal(await repo.reviewDue(now + 4 * 86400000 - 1), false);
+  assert.equal(await repo.reviewDue(now + 4 * 86400000), true);
+});

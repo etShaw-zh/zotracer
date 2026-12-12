@@ -14,11 +14,12 @@ import {
   type ReadingSessionRow,
 } from "./readingSessions";
 
-export type MetricId = "today" | "week" | "streak" | "total" | "days";
+export type MetricId = "today" | "week" | "month" | "streak" | "total" | "days";
 
 export const METRIC_IDS: readonly MetricId[] = [
   "today",
   "week",
+  "month",
   "streak",
   "total",
   "days",
@@ -273,6 +274,8 @@ export function metricNumber(summary: ActivitySummary, metric: MetricId) {
       return summary.today;
     case "week":
       return summary.week;
+    case "month":
+      return summary.month;
     case "streak":
       return summary.streak;
     case "total":

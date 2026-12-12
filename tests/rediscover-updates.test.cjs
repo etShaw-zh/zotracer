@@ -195,3 +195,16 @@ test("reading activity alone never becomes a review", () => {
   ];
   assert.equal(selectRediscover(candidates, new Set()), null);
 });
+
+test("optional shared tags can lift a relevant article without overriding exclusions", () => {
+  const window = { from: 0, to: 1, related: new Set(["PAPER002"]) };
+  assert.equal(
+    selectRediscover(rows.slice(0, 2), new Set(), window).articleKey,
+    "PAPER002",
+  );
+  assert.equal(
+    selectRediscover(rows.slice(0, 2), new Set(["PAPER002"]), window)
+      .articleKey,
+    "PAPER001",
+  );
+});

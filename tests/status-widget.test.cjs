@@ -1,8 +1,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
-const { installStatusWidget, widgetValue, widgetTooltip, heatGrid, chartPath } =
-  loadTS("src/modules/statusWidget.ts");
+const { installStatusWidget, widgetValue, widgetTooltip } = loadTS(
+  "src/modules/statusWidget.ts",
+);
 
 class El {
   constructor(name, namespace) {
@@ -100,9 +101,6 @@ class El {
   }
 }
 
-const dayKey = (date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
 const SUMMARY = {
   today: 7,
   week: 9,
@@ -112,33 +110,6 @@ const SUMMARY = {
   total: 384,
   days: 64,
   lastDay: "2026-05-10",
-};
-
-const now = new Date();
-const DIGEST = {
-  recent: [
-    {
-      articleId: 1,
-      title: "Attention is all you need",
-      total: 20,
-      types: [
-        { category: "annotations", count: 17 },
-        { category: "reading", count: 3 },
-      ],
-    },
-    {
-      articleId: 2,
-      title: "Conjecture mapping",
-      total: 5,
-      types: [{ category: "reading", count: 5 }],
-    },
-  ],
-  collections: [
-    { id: "3", count: 414, name: "Research" },
-    { id: "5", count: 210, name: "Methods" },
-  ],
-  days: [{ day: dayKey(now), count: 7 }],
-  collectionTotal: 1290,
 };
 
 const STRINGS = {
@@ -161,7 +132,7 @@ const STRINGS = {
     emptyTitle: "No updates yet",
     emptyBody: "Updates appear after a full week.",
     markAll: "Mark all read",
-    unread: "{count} unread updates",
+    unread: "{ $count } unread updates",
     settings: "Settings",
     dismiss: "Not interested",
     kinds: {
@@ -171,27 +142,8 @@ const STRINGS = {
       system: "System",
     },
   },
-  panel: {
-    today: "Today",
-    week: "7 days",
-    month: "30 days",
-    heat: "Activity",
-    less: "Less",
-    more: "More",
-    recent: "Recent reading",
-    collections: "Collections",
-    empty: "No activity recorded yet",
-    untitled: "Untitled",
-    open: "Open dashboard",
-    categories: {
-      reading: "Reading",
-      annotations: "Annotations",
-      notes: "Notes",
-      library: "Library",
-    },
-  },
+  panel: { open: "Open dashboard" },
 };
-
 function setup({
   slots = { primary: "today", secondary: "total" },
   fail = false,
@@ -205,7 +157,7 @@ function setup({
   const state = {
     slots: { ...slots },
     summary: { ...SUMMARY },
-    digest: DIGEST,
+
     recovery: { ...recovery },
     updates: { items: [...updates.items], unread: updates.unread },
     markedAll: 0,
@@ -234,12 +186,9 @@ function setup({
     container,
     anchor,
     getSummary: async () => {
+      state.summaryCalls = (state.summaryCalls || 0) + 1;
       if (state.fail) throw new Error("database offline");
       return state.summary;
-    },
-    getDigest: async () => {
-      if (state.fail) throw new Error("database offline");
-      return state.digest;
     },
     getRecovery: async () => state.recovery,
     open: () => {
@@ -317,10 +266,6 @@ function setup({
   const divider = find(
     (node) => node.attrs.class === "zotracer-status-divider",
   );
-  const statValues = () =>
-    allInPanel((node) => node.attrs.class === "zotracer-panel-stat").map(
-      (box) => box.children[0].textContent,
-    );
   const item = (id, metric) =>
     find(
       (node) =>
@@ -364,7 +309,7 @@ function setup({
     dismissButtons,
     inPanel,
     allInPanel,
-    statValues,
+
     state,
     events,
   };
@@ -381,6 +326,9 @@ test("the pill sits immediately before the sync button and shows two slots", () 
   const ui = setup();
   assert.equal(ui.container.children.length, 2);
   assert.equal(ui.container.children[0], ui.root);
+  assert.equal(ui.root.children[0], ui.button);
+  assert.equal(ui.root.children[1].attrs.class, "zotero-tb-separator");
+  assert.equal(ui.root.children[1].attrs["aria-hidden"], "true");
   assert.equal(ui.container.children[1], ui.anchor);
   assert.equal(ui.slotBox("primary").attrs["data-slot"], "primary");
 });
@@ -428,6 +376,11 @@ test("unread updates mark the pill and mark all read clears it", async () => {
   ui.button.fire("click", { preventDefault() {} });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(ui.updateRows().length, 2);
+  assert.equal(
+    ui.allInPanel((n) => n.attrs.class === "zotracer-panel-kicker").at(-1)
+      .textContent,
+    "Updates · 2",
+  );
   assert.equal(ui.markAllUpdates().attrs["data-hidden"], "false");
 
   ui.markAllUpdates().fire("click");
@@ -533,12 +486,8 @@ test("an empty updates list explains what will appear", async () => {
     ui.updatesEmpty().children[0].textContent,
     STRINGS.updates.emptyTitle,
   );
-  assert.equal(
-    ui.updatesEmpty().children[1].textContent,
-    STRINGS.updates.emptyBody,
-  );
+  assert.equal(ui.updatesEmpty().children.length, 1);
 });
-
 test("each slot stacks the number above the metric name", async () => {
   const ui = setup();
   await ui.handle.refresh();
@@ -638,102 +587,43 @@ test("a left click opens the popover instead of the dashboard", async () => {
   assert.equal(ui.button.getAttribute("aria-expanded"), "true");
 });
 
-test("the popover opens with today, 7 days and 30 days", async () => {
-  const ui = await openPanel();
-  assert.deepEqual(ui.statValues(), ["7", "9", "21"]);
-});
-
-test("the heatmap draws 26 weeks of days and ignores the future", async () => {
-  const ui = await openPanel();
-  const cells = ui.allInPanel(
-    (node) => node.attrs.class === "zotracer-panel-heat-cell",
+test("opening the inbox skips summary queries and keeps controls outside the list", async () => {
+  const ui = setup();
+  await ui.handle.refresh();
+  const before = ui.state.summaryCalls;
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(ui.state.summaryCalls, before);
+  const head = ui.inPanel((n) => n.attrs.class === "zotracer-panel-head");
+  assert.equal(head.children[0].textContent, STRINGS.updates.title);
+  assert.equal(head.children.at(-1), ui.settingsButton());
+  assert.equal(ui.markAllUpdates().attrs["data-hidden"], "true");
+  const footer = ui.inPanel((n) => n.attrs.class === "zotracer-panel-footer");
+  assert.deepEqual(
+    footer.children.map((n) => n.attrs.class),
+    ["zotracer-panel-open"],
   );
-  assert.equal(cells.length, 182);
-  assert.equal(
-    cells.filter((cell) => cell.getAttribute("data-level") === "4").length,
-    1,
-    "the single busy day is the darkest cell",
-  );
-  assert.ok(
-    cells.some((cell) => cell.getAttribute("data-level") === "-1"),
-    "the trailing days of this week are empty",
-  );
-});
-
-test("the heatmap labels months and carries a less-to-more legend", async () => {
-  const ui = await openPanel();
-  const grid = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-heat-months",
-  );
-  assert.equal(grid.children.length, 26);
-  const shown = grid.children.filter(
-    (cell) => cell.getAttribute("data-show") === "true",
-  );
-  assert.ok(shown.length >= 3, "26 weeks span several months");
-  assert.ok(
-    shown.every((cell) => cell.textContent.length > 0),
-    "every shown label has text",
-  );
-  const swatches = ui.allInPanel(
-    (node) => node.attrs.class === "zotracer-panel-heat-swatch",
-  );
-  assert.equal(swatches.length, 5);
-  const legend = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-heat-legend",
-  );
-  assert.equal(legend.children[0].textContent, "Less");
-  assert.equal(legend.children.at(-1).textContent, "More");
-});
-
-test("the panel no longer renders the trend chart", async () => {
-  const ui = await openPanel();
-  assert.equal(
-    ui.inPanel((node) => node.attrs.class === "zotracer-panel-chart"),
-    undefined,
-  );
-  assert.equal(
-    ui.inPanel((node) => node.attrs.class === "zotracer-panel-axis-x"),
-    undefined,
-  );
-});
-
-test("the updates section explains itself and guides an empty inbox", async () => {
-  const ui = await openPanel();
-  assert.equal(
-    ui.inPanel((node) => node.attrs.class === "zotracer-updates-hint")
-      .textContent,
-    STRINGS.updates.hint,
-  );
-  const empty = ui.updatesEmpty();
-  assert.equal(empty.children[0].textContent, STRINGS.updates.emptyTitle);
-  assert.equal(empty.children[1].textContent, STRINGS.updates.emptyBody);
-});
-
-test("the panel ends with dashboard and settings actions and no digest lists", async () => {
-  const ui = await openPanel();
-  const footer = ui.inPanel(
-    (node) => node.attrs.class === "zotracer-panel-footer",
-  );
-  assert.ok(footer);
-  assert.equal(footer.children[0].attrs.class, "zotracer-panel-open");
-  assert.equal(footer.children[1].attrs.class, "zotracer-panel-settings");
-  for (const button of footer.children)
-    assert.ok(
-      button.children.some((child) => child.name === "svg"),
-      "each footer action carries an icon",
+  for (const name of [
+    "zotracer-tabs",
+    "zotracer-overview",
+    "zotracer-panel-stat",
+    "zotracer-panel-heatmap",
+  ])
+    assert.equal(
+      ui.inPanel((n) => n.attrs.class === name),
+      undefined,
     );
-  assert.equal(
-    ui.allInPanel((node) => node.attrs.class === "zotracer-panel-article")
-      .length,
-    0,
-  );
-  assert.equal(
-    ui.allInPanel((node) => node.attrs.class === "zotracer-panel-collection")
-      .length,
-    0,
-  );
 });
-
+test("read updates remain visible without a tab switch", async () => {
+  const ui = setup({
+    updates: { items: [{ ...REVIEW, unread: false }], unread: 0 },
+  });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(ui.updateRows().length, 1);
+  assert.equal(ui.updatesEmpty().attrs["data-hidden"], "true");
+});
 test("rendering the updates leaves the settings action an icon button", async () => {
   const ui = await openPanel();
   const settings = ui.settingsButton();
@@ -786,25 +676,6 @@ test("dispose removes the pill and the popover", async () => {
   assert.equal(ui.container.children.length, 1);
 });
 
-test("heatGrid aligns weeks from Monday and skips future days", () => {
-  const now = new Date(2026, 4, 13); // a Wednesday
-  const cells = heatGrid([{ day: "2026-05-13", count: 4 }], now, 2);
-  assert.equal(cells.length, 14);
-  assert.equal(cells[0].day, "2026-05-04");
-  assert.equal(cells.at(-1).day, "2026-05-17");
-  const busy = cells.find((cell) => cell.day === "2026-05-13");
-  assert.equal(busy.count, 4);
-  assert.equal(busy.level, 4);
-  assert.equal(cells.find((cell) => cell.day === "2026-05-14").level, -1);
-});
-
-test("chartPath keeps a flat line for a single bucket", () => {
-  const path = chartPath([5], 100, 40);
-  assert.match(path.line, /^M\d/);
-  assert.equal(path.line.split("L").length, 2);
-  assert.match(path.area, /Z$/);
-});
-
 test("the helpers format slots without touching the DOM", () => {
   const summary = { ...SUMMARY, total: 240 };
   assert.equal(widgetValue(summary, "total"), "240");
@@ -812,4 +683,16 @@ test("the helpers format slots without touching the DOM", () => {
     widgetTooltip(summary, { primary: "today", secondary: "streak" }, STRINGS),
     "Today 7 · Streak 4",
   );
+});
+
+test("the inbox does not truncate unread updates after ten rows", async () => {
+  const items = Array.from({ length: 12 }, (_, i) => ({
+    ...REVIEW,
+    id: String(i),
+  }));
+  const ui = setup({ updates: { items, unread: items.length } });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(ui.updateRows().length, items.length);
 });

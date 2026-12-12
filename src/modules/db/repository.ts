@@ -26,6 +26,7 @@ export function previewBody(column: string, limit: number) {
 
 export interface ActivitiesQueryOptions {
   summary?: boolean;
+  reviewCutoff?: number;
   visibleOnly?: boolean;
   ids?: number[];
   /** Inclusive epoch-ms bounds against the stored local timestamp text. */
@@ -47,6 +48,14 @@ function activityFilters(
   const params: any[] = [];
   if (onlyArticles) conditions.push("a.article_id IS NOT NULL");
   if (onlyArticles || options.visibleOnly) conditions.push("a.visible=1");
+  if (options.reviewCutoff !== undefined) {
+    conditions.push(
+      "EXISTS (SELECT 1 FROM items p WHERE p.id=a.article_id AND p.library_id=1 AND p.trashed_at IS NULL AND p.deleted_at IS NULL)",
+      "(a.content_id IS NOT NULL OR a.comment_content_id IS NOT NULL)",
+      "NOT EXISTS (SELECT 1 FROM activities recent WHERE recent.article_id=a.article_id AND recent.visible=1 AND recent.timestamp>=?)",
+    );
+    params.push(timestampText(options.reviewCutoff));
+  }
   if (options.ids?.some((id) => !Number.isInteger(id) || id <= 0))
     throw new Error("Invalid activity IDs");
   if (options.ids?.length) {
@@ -276,6 +285,28 @@ export class ActivityRepository extends EntityStore {
       [row.id],
     );
   }
+  reviewRows(now: number, limit: number) {
+    const cutoff = now - 30 * 86400000;
+    return this.getActivities(limit, 0, true, {
+      to: cutoff,
+      reviewCutoff: cutoff,
+    });
+  }
+
+  async relatedArticleKeys(now: number): Promise<Set<string>> {
+    const rows = await this.db.queryAsync(
+      `SELECT DISTINCT p.zotero_key AS article_key FROM item_tags candidate
+       JOIN items p ON p.id=candidate.item_id
+       WHERE p.library_id=1 AND candidate.tag_id IN (
+         SELECT t.tag_id FROM activities a JOIN item_tags t ON t.item_id=a.article_id
+         JOIN items recent ON recent.id=a.article_id
+         WHERE a.visible=1 AND recent.library_id=1 AND a.timestamp>=?
+         AND a.source_type IN ('file','tab','chartero'))`,
+      [timestampText(now - 30 * 86400000)],
+    );
+    return new Set(rows.map((row) => String(row.article_key)));
+  }
+
   async getActivities(
     limit?: number,
     offset = 0,

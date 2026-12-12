@@ -176,6 +176,7 @@ test("every metric slot gets a real caption, never undefined", async () => {
   const { strings } = ui.captured[0];
   assert.deepEqual(Object.keys(strings.metrics).sort(), [
     "days",
+    "month",
     "streak",
     "today",
     "total",
@@ -208,20 +209,18 @@ test("every metric slot gets a real caption, never undefined", async () => {
   }
 });
 
-test("the popover strings are wired for the chart and updates layout", async () => {
+test("the popover strings are wired for the updates inbox", async () => {
   const ui = setup();
   await ui.manager.registerStatusWidget(ui.window());
   const { strings } = ui.captured[0];
-  assert.equal(typeof ui.captured[0].getDigest, "function");
-  for (const key of ["today", "week", "month", "heat", "open"]) {
+  assert.equal(ui.captured[0].getDigest, undefined);
+  for (const key of ["open"]) {
     assert.equal(typeof strings.panel[key], "string", `panel.${key}`);
     assert.ok(strings.panel[key].length > 0, `panel.${key} must not be empty`);
   }
   assert.equal(typeof strings.updates.settings, "string");
   assert.ok(strings.updates.settings.length > 0);
-  assert.equal(strings.updates.hint, "Catalog hint");
   assert.equal(strings.updates.emptyTitle, "Catalog empty");
-  assert.equal(strings.updates.emptyBody, "Catalog empty body");
 });
 
 test("report updates take their title from the catalog cadence keys", async () => {
@@ -344,14 +343,13 @@ test("the dashboard language override reaches every caption", async () => {
   const { strings } = ui.captured[0];
   assert.equal(strings.metrics.today, "今日");
   assert.equal(strings.metrics.week, "近7天");
-  assert.equal(strings.metrics.streak, "连续");
+  assert.equal(strings.metrics.streak, "连续天数");
   assert.equal(strings.metrics.total, "累计");
   assert.equal(strings.metrics.days, "记录天数");
   assert.equal(strings.preparing, "正在整理你的记录…");
-  assert.equal(strings.menuPrimary, "主指标");
+  assert.equal(strings.menuPrimary, "第一个指标");
   assert.equal(strings.menuNone, "不显示");
-  assert.equal(strings.panel.month, "30天");
-  assert.equal(strings.panel.heat, "记录热度");
+  assert.equal(strings.metrics.month, "近30天");
 });
 
 test("changing the dashboard language rebuilds the pill with the new captions", async () => {
@@ -367,12 +365,12 @@ test("changing the dashboard language rebuilds the pill with the new captions", 
   assert.equal(ui.captured[1].strings.preparing, "正在整理你的记录…");
 });
 
-test("slots fall back to today and total when nothing is stored", async () => {
+test("slots fall back to today and streak when nothing is stored", async () => {
   const ui = setup();
   await ui.manager.registerStatusWidget(ui.window());
   const slots = ui.captured[0].getSlots();
   assert.equal(slots.primary, "today");
-  assert.equal(slots.secondary, "total");
+  assert.equal(slots.secondary, "streak");
 });
 
 test("stored slots are honoured, including a hidden secondary slot", async () => {
@@ -396,7 +394,7 @@ test("unknown stored values fall back instead of blanking the pill", async () =>
   await ui.manager.registerStatusWidget(ui.window());
   const slots = ui.captured[0].getSlots();
   assert.equal(slots.primary, "today");
-  assert.equal(slots.secondary, "total");
+  assert.equal(slots.secondary, "streak");
 });
 
 test("slot changes are written to the matching preference", async () => {
@@ -456,10 +454,28 @@ test("missing preferences are seeded so the pane starts checked", () => {
     JSON.stringify([
       ["extensions.zotero.zotracer.statusWidget.enabled", true],
       ["extensions.zotero.zotracer.statusWidget.primary", "today"],
-      ["extensions.zotero.zotracer.statusWidget.secondary", "total"],
+      ["extensions.zotero.zotracer.statusWidget.secondary", "streak"],
     ]),
   );
   // A second run must not overwrite a user's choice.
   ui.ensureStatusWidgetDefaults();
   assert.equal(ui.writes.length, 3);
+});
+
+test("upgrade messages retain their target version for the release history", async () => {
+  const ui = setup({
+    notifications: [
+      {
+        id: "system:release:2_1_0",
+        kind: "system",
+        createdAt: 1,
+        readAt: null,
+        payload: { releaseVersion: "2.1.0" },
+      },
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.equal(items[0].releaseVersion, "2.1.0");
+  assert.equal(items[0].title, "ZoTracer v2.1.0");
 });

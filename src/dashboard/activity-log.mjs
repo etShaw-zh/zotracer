@@ -282,10 +282,12 @@ const ZoTracerActivityLog = {
         };
       }
       if (request?.view) this.switchView(request.view);
+      if (request?.releaseVersion) this.openRelease(request.releaseVersion);
     };
     try {
       const params = new URLSearchParams(globalThis.location?.search || "");
       this.initialView = params.get("view");
+      this.initialRelease = params.get("releaseVersion");
       this.initialReportKind = params.get("reportKind");
       this.initialReportAnchor = params.get("reportAnchor");
       this.settingsTab = params.get("settingsTab");
@@ -334,6 +336,8 @@ const ZoTracerActivityLog = {
         ].includes(requested)
       )
         this.switchView(requested);
+      if (this.ready && this.initialRelease)
+        this.openRelease(this.initialRelease);
     } catch (error) {
       Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
         code: error?.result,
@@ -1285,6 +1289,14 @@ const ZoTracerActivityLog = {
     actions.append(open, dismiss);
     banner.append(copy, actions);
     host.insertBefore(banner, host.firstChild || null);
+  },
+  openRelease(version) {
+    if (!releaseNotesVersions().includes(version)) return;
+    this.byId("whats-new-banner")?.remove();
+    this.openWhatsNew({
+      version,
+      notes: releaseNotesFor(version, appLocale()),
+    });
   },
   openWhatsNewForCurrentVersion() {
     const data = this.whatsNewNotes();
