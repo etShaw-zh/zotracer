@@ -271,3 +271,17 @@ test("reading sessions use library-scoped keys when local IDs are missing", () =
   ];
   assert.equal(model.effectiveRows(events).length, 4);
 });
+
+test("summarizing already collapsed sessions preserves a fast reopen", () => {
+  const events = ["open", "close", "open"].map((event, id) => ({
+    ...rows[0],
+    id,
+    type: "file",
+    event,
+    timestamp: "2026-12-01 09:0" + id + ":00",
+  }));
+  const sessions = model.effectiveRows(events).map((row) => ({ ...row }));
+  assert.equal(sessions.length, 2);
+  assert.equal(model.summarize(sessions).total, 2);
+  assert.equal(model.daily(sessions)[0].total, 2);
+});

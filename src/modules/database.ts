@@ -22,15 +22,12 @@ import {
   NotificationRepository,
   type NotificationInput,
 } from "./db/notifications";
-import {
-  readEffectiveActivitySummary,
-  type ActivitySummary,
-} from "./activitySummary";
+import { ActivitySummaryCache, type ActivitySummary } from "./activitySummary";
 import { takeWhatsNew } from "./whatsNew";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
-import { readDashboardSummary } from "./db/dashboard";
+import { readDashboardSummary, readTelemetrySummary } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
-import { badgeStates } from "./badgeProgress";
+import { BadgeProgressCache } from "./badgeProgress";
 import { DismissalRepository } from "./db/dismissals";
 import { selectRediscover, REDISCOVER_SCAN_LIMIT } from "./rediscoverUpdates";
 
@@ -154,18 +151,42 @@ export class DatabaseManager {
   public deleteInsightRun(id: string) {
     return this.run(() => new InsightHistoryRepository(this.db).remove(id));
   }
+  private readonly badgeCache = new BadgeProgressCache();
+  private readonly activityCache = new ActivitySummaryCache();
+  private mutateActivities<T>(operation: () => Promise<T>, appendFrom?: Date) {
+    return this.run(async () => {
+      const revision = this.repository.identityRevision;
+      try {
+        return await operation();
+      } finally {
+        const from =
+          this.repository.identityRevision === revision
+            ? appendFrom
+            : undefined;
+        this.activityCache.invalidate(from);
+        this.badgeCache.invalidate(from);
+      }
+    });
+  }
+  public getTelemetrySummary() {
+    return this.run(() => readTelemetrySummary(this.db));
+  }
   public logActivity(data: ActivityData) {
-    return this.run(() => this.repository.record(data));
+    const append = data.sourceType === "file" || data.sourceType === "tab";
+    return this.mutateActivities(
+      () => this.repository.record(data),
+      append ? new Date(data.timestamp ?? Date.now()) : undefined,
+    );
   }
 
   public syncItem(data: ItemData) {
-    return this.run(() =>
+    return this.mutateActivities(() =>
       this.db.executeTransaction(() => this.repository.syncItem(data)),
     );
   }
 
   public ignorePluginData(item: ItemData) {
-    return this.run(() => this.repository.ignorePluginData(item));
+    return this.mutateActivities(() => this.repository.ignorePluginData(item));
   }
 
   public findItemByLocalID(id: number) {
@@ -204,7 +225,7 @@ export class DatabaseManager {
   /** Today, rolling seven days and streak for the title-bar status widget. */
   public getActivitySummary(now: Date = new Date()): Promise<ActivitySummary> {
     return this.run(() =>
-      readEffectiveActivitySummary(this.db, now, this.feedLibraryIDs()),
+      this.activityCache.read(this.db, now, this.feedLibraryIDs()),
     );
   }
 
@@ -278,7 +299,9 @@ export class DatabaseManager {
 
   /** First-screen totals and daily buckets without transferring the rows. */
   public getDashboardSummary(options: { from?: number; to?: number } = {}) {
-    return this.run(() => readDashboardSummary(this.db, options));
+    return this.run(() =>
+      readDashboardSummary(this.db, options, this.feedLibraryIDs()),
+    );
   }
 
   public getDiscoveryEvidence(
@@ -442,7 +465,11 @@ export class DatabaseManager {
         now,
         enabled: () => true,
         summary: async (from, to) => {
-          const summary = await readDashboardSummary(this.db, { from, to });
+          const summary = await readDashboardSummary(this.db, {
+            from,
+            to,
+            libraryId: Zotero.Libraries.userLibraryID,
+          });
           return {
             total: summary.total,
             activeDays: summary.activeDays,
@@ -611,12 +638,15 @@ export class DatabaseManager {
     });
   }
 
-  /** Recompute badge tiers from the full local history, for startup alerts. */
+  /** Update badge tiers from local history, for startup alerts. */
   public syncBadgeProgress(): Promise<number> {
     return this.run(async () => {
-      const rows = await this.repository.getActivities();
       const publications = await readDashboardPublications();
-      const badges = badgeStates(rows, publications);
+      const badges = await this.badgeCache.read(
+        this.db,
+        this.feedLibraryIDs(),
+        publications,
+      );
       const tiersKey = `${config.prefsPrefix}.updates.badgeTiers`;
       const alertsKey = `${config.prefsPrefix}.updates.badges`;
       const enabled = Zotero.Prefs.get(alertsKey, true) !== false;
@@ -748,7 +778,7 @@ export class DatabaseManager {
   }
 
   public importDatabase(sourcePath: string): Promise<DatabaseImportResult> {
-    return this.run(async () => {
+    return this.mutateActivities(async () => {
       const result = await importDatabase(this.db, sourcePath);
       // The merged rows have to be read again by the panels.
       this.subscriptionEpoch++;
@@ -780,7 +810,8 @@ export class DatabaseManager {
         {
           read: () => this.run(() => repository.read()),
           save: (state) => this.run(() => repository.save(state)),
-          commit: (entries) => this.run(() => repository.commit(entries)),
+          commit: (entries) =>
+            this.mutateActivities(() => repository.commit(entries)),
         },
         new ZoteroHistorySource((item) => this.ignorePluginData(item)),
         { force, isStopped: stopped },
@@ -824,7 +855,7 @@ export class DatabaseManager {
           read: () => this.run(() => repository.read()),
           save: (state) => this.run(() => repository.save(state)),
           commit: (entries) =>
-            this.run(() =>
+            this.mutateActivities(() =>
               repository.commit(
                 entries.map((entry) => ({
                   cursor: entry.cursor,
@@ -878,6 +909,8 @@ export class DatabaseManager {
   }
 
   private async cleanupConnection() {
+    this.activityCache.invalidate();
+    this.badgeCache.invalidate();
     if (this.db) {
       // Retire this DBConnection, including its backup idle observer, so late
       // queries cannot reopen it. A later init() creates a fresh DBConnection.

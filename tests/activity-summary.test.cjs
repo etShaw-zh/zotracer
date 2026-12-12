@@ -330,6 +330,7 @@ test("effective status summary merges sessions with non-reading day counts", asy
   const calls = [];
   const db = {
     async queryAsync(sql) {
+      assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
       calls.push(sql);
       if (sql.includes("GROUP BY day") && sql.includes("NOT"))
         return [{ day: "2026-05-10", count: 3 }];
@@ -356,11 +357,35 @@ test("effective status summary merges sessions with non-reading day counts", asy
             sourceEvent: "pageChange",
             attachmentId: 7,
           },
-        ];
+        ].map((row) => ({ packed: JSON.stringify(row) }));
       return [];
     },
   };
   const summary = await readEffectiveActivitySummary(db, at("2026-05-10"));
   assert.equal(summary.today, 4);
   assert.equal(calls.length, 2);
+});
+
+test("status cache reuses days, refreshes after writes and changes feed scope", async () => {
+  const { ActivitySummaryCache } = loadTS("src/modules/activitySummary.ts");
+  const cache = new ActivitySummaryCache();
+  let calls = 0,
+    count = 2;
+  const db = {
+    async queryAsync(sql, params) {
+      assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
+      calls++;
+      return sql.includes("GROUP BY day") ? [{ day: "2026-05-10", count }] : [];
+    },
+  };
+  const now = at("2026-05-10");
+  assert.equal((await cache.read(db, now, [])).today, 2);
+  await cache.read(db, now, []);
+  assert.equal(calls, 2);
+  count = 4;
+  cache.invalidate();
+  assert.equal((await cache.read(db, now, [])).today, 4);
+  assert.equal((await cache.read(db, at("2026-05-11"), [])).today, 0);
+  await cache.read(db, now, [4]);
+  assert.equal(calls, 6);
 });

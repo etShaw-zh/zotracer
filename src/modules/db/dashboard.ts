@@ -1,11 +1,21 @@
+import {
+  effectiveOrderedReadingRows,
+  SESSION_FIELDS_SQL,
+  unpackSessions,
+  type ReadingSessionRow,
+  READING_SESSION_GAP_MS,
+} from "../readingSessions";
+// @ts-ignore - shared dashboard ESM
+import { category } from "../../dashboard/model.mjs";
 import type { Connection } from "./types";
-import { timestampText } from "./model";
+import { activityTypeFor, timestampText } from "./model";
 
 export interface DashboardRange {
   /** Inclusive epoch-ms lower bound. */
   from?: number;
   /** Inclusive epoch-ms upper bound. */
   to?: number;
+  libraryId?: number;
 }
 
 export interface DashboardBucket {
@@ -17,6 +27,7 @@ export interface DashboardBucket {
   annotations: number;
   notes: number;
   library: number;
+  attachments: number;
 }
 
 export interface DashboardSummary {
@@ -30,30 +41,9 @@ export interface DashboardSummary {
   annotations: number;
   notes: number;
   library: number;
+  attachments: number;
   /** Ascending by date; days without activity are omitted. */
   daily: DashboardBucket[];
-}
-
-/**
- * Category expression mirroring `category()` in dashboard-model.js. The
- * projection in ActivityRepository derives `activityType` from source type and
- * event, while legacy rows keep it in `event_type`/details; both are covered.
- */
-const CATEGORY_SQL = `(CASE
-  WHEN COALESCE(json_extract(a.details_json,'$.itemType'),s.item_type)='annotation'
-    OR instr(lower(COALESCE(a.event_type,'')),'annotation')>0 THEN 'annotations'
-  WHEN COALESCE(json_extract(a.details_json,'$.itemType'),s.item_type)='note'
-    OR instr(lower(COALESCE(a.event_type,'')),'note')>0 THEN 'notes'
-  WHEN a.source_type='chartero'
-    OR (a.source_type='tab' AND a.source_event IN ('select','open','close'))
-    OR (a.source_type='file' AND a.source_event IN ('open','close','pageChange'))
-    THEN 'reading'
-  ELSE 'library'
-END)`;
-
-function count(value: unknown) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
 }
 
 function rangeWhere(range: DashboardRange) {
@@ -72,62 +62,122 @@ function rangeWhere(range: DashboardRange) {
   return { where: "WHERE " + conditions.join(" AND "), params };
 }
 
-/**
- * First-screen aggregate: totals and per-day buckets without transferring the
- * matching activity rows. Callers that need the non-period filters (tags,
- * colours, free text) still filter the bounded row page themselves.
- */
+/** Include enough prior events to distinguish a continuing session from a new one. */
+export async function readMetricRows(
+  db: Connection,
+  range: DashboardRange = {},
+  excludedLibraryIDs: number[] = [],
+) {
+  const { where, params } = rangeWhere({
+    ...range,
+    from:
+      range.from === undefined
+        ? undefined
+        : range.from - READING_SESSION_GAP_MS,
+  });
+  const start = range.from === undefined ? "" : timestampText(range.from);
+  const library = "COALESCE(p.library_id,s.library_id)";
+  let filter = "";
+  if (range.libraryId !== undefined) {
+    filter += " AND " + library + "=?";
+    params.push(range.libraryId);
+  }
+  if (excludedLibraryIDs.length) {
+    filter +=
+      " AND (" +
+      library +
+      " IS NULL OR " +
+      library +
+      " NOT IN (" +
+      excludedLibraryIDs.map(() => "?").join(",") +
+      "))";
+    params.push(...excludedLibraryIDs);
+  }
+  const rows = await db.queryAsync(
+    `SELECT json_object(${SESSION_FIELDS_SQL},'libraryId',${library},
+ 'item_type',s.item_type,'details',json(a.details_json)) AS packed
+ FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
+ ${where}${filter} ORDER BY a.timestamp,a.id`,
+    params,
+  );
+  type MetricEvent = ReadingSessionRow & {
+    sourceType: string;
+    sourceEvent: string;
+    item_type: string;
+    details: Record<string, any>;
+  };
+  return effectiveOrderedReadingRows(unpackSessions<MetricEvent>(rows))
+    .filter((r) => r.timestamp >= start)
+    .map((r) => {
+      const d = r.details;
+      const kind = d.itemType || r.item_type;
+      return {
+        id: r.id,
+        timestamp: r.timestamp,
+        articleId: r.articleId,
+        libraryId: r.libraryId,
+        attribution: d.attribution,
+        itemType: kind,
+        activityType: activityTypeFor(r.sourceType, r.sourceEvent, kind, d),
+      };
+    });
+}
+
 export async function readDashboardSummary(
   db: Connection,
   range: DashboardRange = {},
+  excludedLibraryIDs: number[] = [],
 ): Promise<DashboardSummary> {
-  const { where, params } = rangeWhere(range);
-  const totals =
-    (
-      await db.queryAsync(
-        `SELECT count(*) total,
-          min(a.timestamp) first,
-          max(a.timestamp) last,
-          count(DISTINCT a.article_id) articles,
-          count(DISTINCT date(a.timestamp)) activeDays,
-          sum(CASE WHEN ${CATEGORY_SQL}='annotations' THEN 1 ELSE 0 END) annotations,
-          sum(CASE WHEN ${CATEGORY_SQL}='notes' THEN 1 ELSE 0 END) notes,
-          sum(CASE WHEN ${CATEGORY_SQL}='reading' THEN 1 ELSE 0 END) reading,
-          sum(CASE WHEN ${CATEGORY_SQL}='library' THEN 1 ELSE 0 END) library
-        FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id ${where}`,
-        params,
-      )
-    )[0] || {};
-  const daily = await db.queryAsync(
-    `SELECT date(a.timestamp) date,
-      count(*) total,
-      count(DISTINCT a.article_id) articles,
-      sum(CASE WHEN ${CATEGORY_SQL}='annotations' THEN 1 ELSE 0 END) annotations,
-      sum(CASE WHEN ${CATEGORY_SQL}='notes' THEN 1 ELSE 0 END) notes,
-      sum(CASE WHEN ${CATEGORY_SQL}='reading' THEN 1 ELSE 0 END) reading,
-      sum(CASE WHEN ${CATEGORY_SQL}='library' THEN 1 ELSE 0 END) library
-    FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id ${where}
-    GROUP BY date(a.timestamp) ORDER BY date(a.timestamp)`,
-    params,
+  const rows = await readMetricRows(db, range, excludedLibraryIDs);
+  const empty = () => ({
+    reading: 0,
+    annotations: 0,
+    notes: 0,
+    library: 0,
+    attachments: 0,
+  });
+  const counts = empty();
+  const daily: DashboardBucket[] = [];
+  const articles = new Set<number>(),
+    dayArticles = new Set<number>();
+  let bucket: DashboardBucket | undefined;
+  for (const row of rows) {
+    const date = row.timestamp.slice(0, 10);
+    if (!bucket || bucket.date !== date) {
+      bucket = { date, total: 0, articles: 0, ...empty() };
+      daily.push(bucket);
+      dayArticles.clear();
+    }
+    if (row.articleId != null) {
+      articles.add(row.articleId);
+      dayArticles.add(row.articleId);
+    }
+    bucket.articles = dayArticles.size;
+    const key = category(row) as keyof typeof counts;
+    bucket.total++;
+    bucket[key]++;
+    counts[key]++;
+  }
+  return {
+    ...counts,
+    total: rows.length,
+    first: rows[0]?.timestamp ?? null,
+    last: rows[rows.length - 1]?.timestamp ?? null,
+    articles: articles.size,
+    activeDays: daily.length,
+    daily,
+  };
+}
+
+/** Telemetry describes stored rows, including individual page changes. */
+export async function readTelemetrySummary(db: Connection) {
+  const [row] = await db.queryAsync(
+    "SELECT COUNT(*) AS total,MIN(timestamp) AS first,COUNT(DISTINCT article_id) AS articles,COUNT(DISTINCT substr(timestamp,1,10)) AS activeDays FROM activities WHERE visible=1",
   );
   return {
-    total: count(totals.total),
-    first: totals.first ? String(totals.first) : null,
-    last: totals.last ? String(totals.last) : null,
-    articles: count(totals.articles),
-    activeDays: count(totals.activeDays),
-    reading: count(totals.reading),
-    annotations: count(totals.annotations),
-    notes: count(totals.notes),
-    library: count(totals.library),
-    daily: daily.map((row: any) => ({
-      date: String(row.date),
-      total: count(row.total),
-      articles: count(row.articles),
-      reading: count(row.reading),
-      annotations: count(row.annotations),
-      notes: count(row.notes),
-      library: count(row.library),
-    })),
+    total: row.total,
+    first: row.first,
+    articles: row.articles,
+    activeDays: row.activeDays,
   };
 }

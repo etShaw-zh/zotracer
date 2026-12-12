@@ -1,5 +1,9 @@
 // @ts-ignore - the dashboard model is plain ESM shared with the bundled window.
-import { milestones } from "../dashboard/model.mjs";
+import { milestones, createMilestoneProgress } from "../dashboard/model.mjs";
+
+import type { Connection } from "./db/types";
+import { readMetricRows } from "./db/dashboard";
+import { timestampText } from "./db/model";
 
 export interface BadgeState {
   id: string;
@@ -11,8 +15,9 @@ export interface BadgeState {
 export function badgeStates(
   rows: unknown[],
   publications: unknown[],
+  progress = createMilestoneProgress(),
 ): BadgeState[] {
-  const list = milestones(rows, { publications }) as Array<{
+  const list = milestones(rows, { publications, progress }) as Array<{
     id: string;
     tier: number;
     title?: string;
@@ -26,4 +31,42 @@ export function badgeStates(
       title: "",
       tierName: badge.tierName || "",
     }));
+}
+
+/** Retain distinct milestone keys only. Late events can merge old sessions,
+ * so only chronological file/tab appends can extend the cached sets. */
+export class BadgeProgressCache {
+  private progress?: ReturnType<typeof createMilestoneProgress>;
+  private scope = "";
+  private latest = "";
+  private from?: number;
+  invalidate(append?: Date) {
+    if (
+      !append ||
+      !Number.isFinite(+append) ||
+      timestampText(+append) < this.latest
+    ) {
+      this.progress = undefined;
+      this.from = undefined;
+    } else if (this.progress) {
+      this.from = Math.min(this.from ?? Infinity, +append);
+    }
+  }
+  async read(db: Connection, excluded: number[], publications: unknown[]) {
+    const scope = [...excluded].sort().join(",");
+    if (this.scope !== scope) this.invalidate();
+    if (this.progress && this.from === undefined)
+      return badgeStates([], publications, this.progress);
+    const rows = await readMetricRows(db, { from: this.from }, excluded);
+    const [last] = await db.queryAsync(
+      "SELECT MAX(timestamp) AS latest FROM activities WHERE visible=1",
+    );
+    const progress = this.progress ?? createMilestoneProgress();
+    const badges = badgeStates(rows, publications, progress);
+    this.latest = last.latest ?? "";
+    this.scope = scope;
+    this.progress = progress;
+    this.from = undefined;
+    return badges;
+  }
 }

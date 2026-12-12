@@ -77,15 +77,37 @@ export class EntityStore {
       (await this.one("SELECT id FROM items WHERE identity_key=?", [itemKey]))
         .id;
     if (item.tags !== undefined) {
-      await this.db.queryAsync("DELETE FROM item_tags WHERE item_id=?", [id]);
-      for (const tag of tagsJSON(item.tags)) {
-        const scope =
-          item.libraryID === undefined ? "legacy" : String(item.libraryID);
-        const tagID = await this.tagID(scope, item.libraryID ?? null, tag.tag);
-        await this.db.queryAsync(
-          "INSERT INTO item_tags (item_id,tag_id,tag_type) VALUES (?,?,?)",
-          [id, tagID, tag.type],
-        );
+      const tags = tagsJSON(item.tags);
+      const stored =
+        existingID == null
+          ? []
+          : await this.db.queryAsync(
+              "SELECT t.name AS tag,it.tag_type AS type,t.library_id AS libraryId FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=? ORDER BY t.name",
+              [id],
+            );
+      if (
+        tags.length !== stored.length ||
+        tags.some(
+          (tag, i) =>
+            stored[i].libraryId !== (item.libraryID ?? null) ||
+            tag.tag !== stored[i].tag ||
+            tag.type !== stored[i].type,
+        )
+      ) {
+        await this.db.queryAsync("DELETE FROM item_tags WHERE item_id=?", [id]);
+        for (const tag of tags) {
+          const scope =
+            item.libraryID === undefined ? "legacy" : String(item.libraryID);
+          const tagID = await this.tagID(
+            scope,
+            item.libraryID ?? null,
+            tag.tag,
+          );
+          await this.db.queryAsync(
+            "INSERT INTO item_tags (item_id,tag_id,tag_type) VALUES (?,?,?)",
+            [id, tagID, tag.type],
+          );
+        }
       }
     }
     if (item.article !== undefined) await this.syncArticle(id, item);
@@ -101,6 +123,8 @@ export class EntityStore {
       ]);
     return id;
   }
+  // Rebinding can change session keys and library membership anywhere in history.
+  identityRevision = 0;
   private async bindLegacyIdentity(item: ItemData) {
     if (item.libraryID === undefined || item.localID === undefined) return;
     const legacy = await this.one(
@@ -108,6 +132,7 @@ export class EntityStore {
       [item.localID, item.key, `legacy-id-${item.localID}`],
     );
     if (!legacy) return;
+    this.identityRevision++;
     const target = await this.one("SELECT id FROM items WHERE identity_key=?", [
       identity(item),
     ]);
@@ -255,6 +280,19 @@ export class EntityStore {
       );
     }
     if (data.creators !== undefined) {
+      const stored = await this.db.queryAsync(
+        "SELECT position,source_name_json FROM article_authors WHERE article_id=? ORDER BY position",
+        [id],
+      );
+      if (
+        stored.length === data.creators.length &&
+        data.creators.every(
+          (creator, i) =>
+            stored[i].position === i &&
+            stored[i].source_name_json === stableJSON(creator),
+        )
+      )
+        return;
       await this.db.queryAsync(
         "DELETE FROM article_authors WHERE article_id=?",
         [id],

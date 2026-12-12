@@ -1039,12 +1039,24 @@ function attach(ui, zotero, win) {
     const preview = node("pre", "settings-telemetry-preview");
     preview.id = "settings-telemetry-preview";
     if (ui.telemetry?.previewPayload) {
-      const payload = ui.telemetry.previewPayload({
-        stats: state.stats.value,
-        historyStatus: state.history.value,
-        charteroStatus: state.chartero.value,
-      });
-      preview.textContent = JSON.stringify(payload, null, 2);
+      const renderPreview = (allTime) => {
+        const payload = ui.telemetry.previewPayload({
+          allTime,
+          stats: state.stats.value,
+          historyStatus: state.history.value,
+          charteroStatus: state.chartero.value,
+        });
+        preview.textContent = JSON.stringify(payload, null, 2);
+      };
+      renderPreview();
+      if (ui.manager?.getTelemetrySummary)
+        details.addEventListener("toggle", () => {
+          if (details.open)
+            void ui.manager
+              .getTelemetrySummary()
+              .then(renderPreview)
+              .catch(() => {});
+        });
     }
     details.append(preview);
     tel.append(details);

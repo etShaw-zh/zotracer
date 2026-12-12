@@ -192,9 +192,17 @@ test("validateEndpoint, feature tracking, and weekly cadence respect strict opt-
   });
   const ui = { model, activities: [], libraries: [], debug() {} };
 
+  let reads = 0;
+  ui.manager = {
+    getTelemetrySummary: async () => {
+      reads++;
+      return { total: 40, activeDays: 2, articles: 1 };
+    },
+  };
   // Disabled by default: feature recording and weekly sending are no-ops
   assert.equal(telemetry.recordFeatureUse(zotero, "reports"), false);
   const resDisabled = await telemetry.maybeSendWeekly({ ui, zotero });
+  assert.equal(reads, 0);
   assert.deepEqual(resDisabled, { sent: false, reason: "disabled" });
   assert.equal(zotero.httpCalls.length, 0);
 
@@ -216,6 +224,7 @@ test("validateEndpoint, feature tracking, and weekly cadence respect strict opt-
     zotero,
     now: new Date("2026-12-10T12:00:00Z"),
   });
+  assert.equal(reads, 1);
   assert.deepEqual(sent2, { sent: false, reason: "already-sent" });
   assert.equal(zotero.httpCalls.length, 1);
 });

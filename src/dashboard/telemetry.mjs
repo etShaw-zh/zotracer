@@ -303,6 +303,7 @@ function clampVersionInt(value) {
 
 function buildTelemetryPayload({
   ui,
+  allTime = ui?.allTimeSummary || null,
   zotero,
   stats = null,
   historyStatus = null,
@@ -319,7 +320,7 @@ function buildTelemetryPayload({
         : [];
   const libraries = Array.isArray(ui?.libraries) ? ui.libraries : [];
   // Views may load only a recent window; keep telemetry on all-time totals.
-  const allTime = ui?.allTimeSummary || null;
+
   const summary = allTime
     ? { activeDays: allTime.activeDays, articles: allTime.articles }
     : typeof ui?.model?.summarize === "function"
@@ -466,6 +467,7 @@ async function maybeSendWeekly({
 
     const payload = buildTelemetryPayload({
       ui,
+      allTime: await ui?.manager?.getTelemetrySummary?.(),
       zotero,
       stats,
       historyStatus,
@@ -523,7 +525,13 @@ function attach(ui, zotero) {
       const endpoint = validateEndpoint(resolveEndpoint(zotero));
       if (!endpoint) throw new Error("Telemetry endpoint is not configured");
       const now = opts.now || new Date();
-      const payload = buildTelemetryPayload({ ui, zotero, ...opts, now });
+      const payload = buildTelemetryPayload({
+        ui,
+        zotero,
+        ...opts,
+        now,
+        allTime: await ui?.manager?.getTelemetrySummary?.(),
+      });
       await sendTelemetry({ payload, endpoint, zotero });
       writeRawPref(zotero, TELEMETRY_PREFIX + "lastSentWeek", isoWeekKey(now));
       writeRawPref(

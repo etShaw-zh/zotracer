@@ -80,3 +80,25 @@ export const operationNames: Record<string, string> = {
   move: "moved",
   remove: "removed",
 };
+
+export function activityTypeFor(
+  type: string,
+  event: string,
+  kind: string,
+  d: Record<string, any>,
+): string {
+  let activityType = d.legacyActivityType || `${event}_${type}`;
+  if (!d.legacyActivityType && type === "item" && kind === "annotation")
+    activityType =
+      event === "add"
+        ? `${d.annotationType || "highlight"}_annotation`
+        : `${event}_annotation`;
+  if (!d.legacyActivityType && type === "item" && kind === "note")
+    activityType = `${event}_note`;
+  if (type === "chartero") activityType = "import_reading";
+  if (!d.legacyActivityType && type === "item-tag")
+    activityType = "modify_tags";
+  if (!d.legacyActivityType && type === "collection-item")
+    activityType = "modify_collections";
+  return activityType;
+}

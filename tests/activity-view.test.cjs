@@ -2310,7 +2310,14 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   view.notice = () => {};
   view.debug = () => {};
   const requests = [];
+  let summaries = 0;
   view.manager = {
+    getDashboardSummary: async () => {
+      summaries++;
+    },
+    getTelemetrySummary: async () => {
+      summaries++;
+    },
     init: async () => {},
     getDashboardActivitiesPage: async ({ from }) => {
       requests.push(from);
@@ -2328,6 +2335,7 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   view.period = "month";
   view.view = "overview";
   await view.loadData();
+  assert.equal(summaries, 0);
   assert.equal(requests.length, 1);
   assert.equal(typeof requests[0], "number");
   assert.ok(requests[0] > 0, "a recent view narrows the SQL range");

@@ -217,6 +217,8 @@ function readingSessionKey(row) {
  * Keep raw rows for the timeline, but expose one row per reading session to
  * aggregate statistics. Page turns and closes do not add a second activity.
  */
+// Survives object spread when the dashboard enriches rows after removing closes.
+const sessionStart = Symbol("sessionStart");
 function effectiveRows(rows) {
   const sorted = [...(rows || [])].sort((a, b) => {
     const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
@@ -242,11 +244,12 @@ function effectiveRows(rows) {
     const at = +dateOf(row.timestamp);
     const previous = lastByKey.get(key);
     if (
+      row[sessionStart] ||
       previous === undefined ||
       !Number.isFinite(at) ||
       at - previous > READING_SESSION_GAP_MS
     ) {
-      result.push(row);
+      result.push(row[sessionStart] ? row : { ...row, [sessionStart]: true });
     }
     if (Number.isFinite(at)) lastByKey.set(key, at);
     else lastByKey.delete(key);
@@ -791,22 +794,38 @@ function publicationCreatorKey(creator) {
     .replace(/([\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, "$1")
     .toLowerCase();
 }
+export function createMilestoneProgress() {
+  return {
+    days: new Set(),
+    papers: new Set(),
+    annotated: new Set(),
+    noteDays: new Set(),
+    returns: new Set(),
+    weeks: new Set(),
+    visits: new Map(),
+    weekDays: new Map(),
+  };
+}
+
 function milestones(rows, options = {}) {
-  const ordered = (rows || [])
-    .filter(
-      (row) => positiveActivity(row) && Number.isFinite(+dateOf(row.timestamp)),
-    )
-    .slice()
-    .sort((a, b) => dateOf(a.timestamp) - dateOf(b.timestamp));
+  // Background checks need only distinct counts, not dates or evidence IDs.
+  const tiersOnly = !!options.progress;
+  const ordered = (rows || []).filter(
+    (row) => positiveActivity(row) && Number.isFinite(+dateOf(row.timestamp)),
+  );
+  if (!tiersOnly)
+    ordered.sort((a, b) => dateOf(a.timestamp) - dateOf(b.timestamp));
   const pubs = normalizePublications(options?.publications);
-  const days = new Set(),
-    papers = new Set(),
-    annotated = new Set(),
-    noteDays = new Set(),
-    returns = new Set(),
-    weeks = new Set(),
-    visits = new Map(),
-    weekDays = new Map();
+  const {
+    days,
+    papers,
+    annotated,
+    noteDays,
+    returns,
+    weeks,
+    visits,
+    weekDays,
+  } = options.progress ?? createMilestoneProgress();
   const dates = Object.fromEntries(
     milestoneDefinitions.map((def) => [def.id, []]),
   );
@@ -921,6 +940,7 @@ function milestones(rows, options = {}) {
         annotated.add(article);
     }
     if (/^(add|modify)_note$/.test(row.activityType)) noteDays.add(day);
+    if (tiersOnly) continue;
     const values = metrics();
     for (const def of milestoneDefinitions) {
       if (publicationBadgeIds.has(def.id)) continue;
@@ -934,6 +954,12 @@ function milestones(rows, options = {}) {
   return milestoneDefinitions.map((def) => {
     const metric = values[def.id],
       tier = def.thresholds.filter((target) => metric >= target).length;
+    if (tiersOnly)
+      return {
+        id: def.id,
+        tier,
+        tierName: tier ? tierNames[tier - 1] : "Locked",
+      };
     const target = def.thresholds[Math.min(tier, 3)],
       lower = tier ? def.thresholds[tier - 1] : 0;
     const evidence = publicationBadgeIds.has(def.id)
@@ -1256,6 +1282,7 @@ const api = {
   sortRows,
   recommendedTrendUnit,
   trendBuckets,
+  READING_SESSION_GAP_MS,
   categoryDefinitions,
   dateOf,
   dayKey,

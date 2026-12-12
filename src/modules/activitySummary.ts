@@ -10,8 +10,9 @@
 
 /** Metrics the title-bar pill can show in either slot. */
 import {
-  effectiveReadingRows,
-  type ReadingSessionRow,
+  effectiveOrderedReadingRows,
+  SESSION_FIELDS_SQL,
+  unpackSessions,
 } from "./readingSessions";
 
 export type MetricId = "today" | "week" | "month" | "streak" | "total" | "days";
@@ -154,39 +155,78 @@ export async function readEffectiveActivitySummary(
   now: Date = new Date(),
   excludedLibraryIDs: number[] = [],
 ): Promise<ActivitySummary> {
+  return summarizeDays(await readEffectiveDays(db, excludedLibraryIDs), now);
+}
+
+export class ActivitySummaryCache {
+  private days?: DayCount[];
+  private scope = "";
+  private dirtyFrom?: string;
+  invalidate(from?: Date) {
+    if (from && this.days && Number.isFinite(+from)) {
+      const day = dayKey(from);
+      if (!this.dirtyFrom || day < this.dirtyFrom) this.dirtyFrom = day;
+      return;
+    }
+    this.dirtyFrom = undefined;
+    this.days = undefined;
+  }
+  async read(db: Queryable, now: Date, excluded: number[]) {
+    const scope = [...excluded].sort().join(",");
+    if (!this.days || scope !== this.scope) {
+      this.days = await readEffectiveDays(db, excluded);
+      this.scope = scope;
+      this.dirtyFrom = undefined;
+    } else if (this.dirtyFrom) {
+      const start = this.dirtyFrom;
+      const recent = await readEffectiveDays(db, excluded, start);
+      this.days = this.days.filter((entry) => entry.day < start).concat(recent);
+      this.dirtyFrom = undefined;
+    }
+    return summarizeDays(this.days, now);
+  }
+}
+
+async function readEffectiveDays(
+  db: Queryable,
+  excludedLibraryIDs: number[],
+  start?: string,
+) {
+  // Include the prior day for sessions continuing across local midnight.
+  const since = start ? " AND a.timestamp>=?" : "";
+  const prior = start
+    ? dayKey(shiftDay(new Date(start + "T12:00:00"), -1))
+    : "";
   const filter = feedFilter(excludedLibraryIDs);
-  const joins = `LEFT JOIN items s ON s.id=a.subject_item_id
+  const joins = !filter.sql
+    ? ""
+    : `LEFT JOIN items s ON s.id=a.subject_item_id
     LEFT JOIN items p ON p.id=a.article_id`;
   const nonReading = await db.queryAsync(
     `SELECT substr(a.timestamp, 1, 10) AS day, COUNT(*) AS count
       FROM activities a ${joins}
-      WHERE a.visible = 1 AND NOT ${READING_SQL}${filter.sql}
+      WHERE a.visible = 1 AND NOT ${READING_SQL}${filter.sql}${since}
       GROUP BY day ORDER BY day DESC`,
-    [...filter.params],
+    [...filter.params, ...(start ? [start] : [])],
   );
-  const reading = (await db.queryAsync(
-    `SELECT a.id, a.timestamp,
-      a.source_type AS sourceType, a.source_event AS sourceEvent,
-      a.attachment_id AS attachmentId, a.article_id AS articleId,
-      COALESCE(p.library_id, s.library_id) AS libraryId
+  const reading = await db.queryAsync(
+    `SELECT json_object(${SESSION_FIELDS_SQL}) AS packed
     FROM activities a ${joins}
-    WHERE a.visible = 1 AND ${READING_SQL}${filter.sql}
+    WHERE a.visible = 1 AND ${READING_SQL}${filter.sql}${since}
     ORDER BY a.timestamp ASC, a.id ASC`,
-    [...filter.params],
-  )) as unknown as ReadingSessionRow[];
+    [...filter.params, ...(start ? [prior] : [])],
+  );
   const byDay = new Map<string, number>();
   for (const row of nonReading) {
     const day = String(row.day || "");
     if (day) byDay.set(day, (byDay.get(day) || 0) + (Number(row.count) || 0));
   }
-  for (const row of effectiveReadingRows(reading)) {
+  for (const row of effectiveOrderedReadingRows(unpackSessions(reading))) {
     const day = String(row.timestamp || "").slice(0, 10);
-    if (day) byDay.set(day, (byDay.get(day) || 0) + 1);
+    if (day && (!start || day >= start))
+      byDay.set(day, (byDay.get(day) || 0) + 1);
   }
-  return summarizeDays(
-    [...byDay].map(([day, count]) => ({ day, count })),
-    now,
-  );
+  return [...byDay].map(([day, count]) => ({ day, count }));
 }
 
 export { summarizeDays };

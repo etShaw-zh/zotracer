@@ -178,7 +178,7 @@ test("the first-screen summary matches the dashboard model", async () => {
     expected.categories.find((category) => category.id === "library").count,
   );
   assert.deepEqual(
-    summary.daily.map(({ date, total }) => ({ date, total })),
+    Array.from(summary.daily, ({ date, total }) => ({ date, total })),
     daily.map(({ date, total }) => ({ date, total })),
   );
 });
@@ -274,4 +274,154 @@ test("invalid ranges are rejected", async () => {
     /range/i,
   );
   await assert.rejects(readDashboardSummary(db, { to: Infinity }), /range/i);
+});
+
+test("summary respects sessions across midnight, closing and reopening, without loading note bodies", async () => {
+  const { db, readDashboardSummary } = await setup();
+  for (const [id, time, action] of [
+    [10, "2025-12-31 23:55:00", "open"],
+    [11, "2026-01-01 00:02:00", "pageChange"],
+    [12, "2026-01-01 00:04:00", "close"],
+    [13, "2026-01-01 00:06:00", "open"],
+    [14, "2026-01-01 00:07:00", "pageChange"],
+  ]) {
+    await db.queryAsync(INSERT, [
+      id,
+      time,
+      1,
+      "attachment_opened",
+      null,
+      1,
+      "file",
+      action,
+      String(id),
+      "{}",
+      1,
+    ]);
+  }
+  const summary = await readDashboardSummary(db, { from, to });
+  assert.equal(summary.total, 8);
+  assert.equal(summary.reading, 3);
+  assert.equal(summary.first, "2026-01-01 00:06:00");
+  assert.equal(summary.daily[0].total, 5);
+  const { readMetricRows, readTelemetrySummary } = modules();
+  const rows = await readMetricRows(db, { from, to }, [1]);
+  assert.equal(rows.length, 0);
+  const all = await readTelemetrySummary(db);
+  assert.equal(all.total, 14);
+  assert.equal(all.articles, 2);
+});
+
+test("incremental status refresh preserves prior days and a session spanning midnight", async () => {
+  const { db } = await setup();
+  const { ActivitySummaryCache, readEffectiveActivitySummary } = loadTS(
+    "src/modules/activitySummary.ts",
+  );
+  const cache = new ActivitySummaryCache();
+  const now = new Date(2026, 0, 3, 12);
+  const insert = (id, time, event) =>
+    db.queryAsync(INSERT, [
+      id,
+      time,
+      1,
+      "attachment_opened",
+      null,
+      1,
+      "file",
+      event,
+      String(id),
+      "{}",
+      1,
+    ]);
+  await insert(10, "2026-01-02 23:55:00", "open");
+  await cache.read(db, now, []);
+  await insert(11, "2026-01-03 00:03:00", "pageChange");
+  cache.invalidate(now);
+  const actual = await cache.read(db, now, []);
+  assert.deepEqual(actual, await readEffectiveActivitySummary(db, now));
+});
+
+test("badge checks reuse activity metrics, refresh publications and rebuild for late events", async () => {
+  const { db } = await setup();
+  const { BadgeProgressCache, badgeStates } = loadTS(
+    "src/modules/badgeProgress.ts",
+  );
+  const { readMetricRows } = modules();
+  const cache = new BadgeProgressCache();
+  let scans = 0;
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = (sql, ...args) => {
+    if (sql.includes("ORDER BY a.timestamp,a.id")) scans++;
+    return query(sql, ...args);
+  };
+  const pubs = Array.from({ length: 10 }, (_, id) => ({
+    id,
+    timestamp: "2026-01-01",
+  }));
+  await cache.read(db, [], []);
+  const refreshed = await cache.read(db, [], pubs);
+  assert.equal(scans, 1);
+  assert.ok(refreshed.some((b) => b.id === "publications"));
+  for (const time of [
+    "2026-02-01 09:00:00",
+    "2026-02-01 09:05:00",
+    "2026-02-02 10:00:00",
+    "2026-02-03 11:00:00",
+    "2026-01-15 08:00:00",
+  ]) {
+    const id = 100 + scans;
+    await db.queryAsync(INSERT, [
+      id,
+      time,
+      1,
+      "attachment_opened",
+      null,
+      1,
+      "file",
+      "open",
+      String(id),
+      "{}",
+      1,
+    ]);
+    cache.invalidate(new Date(time.replace(" ", "T")));
+    assert.deepEqual(
+      await cache.read(db, [], pubs),
+      badgeStates(await readMetricRows(db), pubs),
+    );
+  }
+  assert.ok((await cache.read(db, [], pubs)).some((b) => b.id === "rhythm"));
+  assert.equal((await cache.read(db, [1], [])).length, 0);
+  cache.invalidate();
+  assert.deepEqual(
+    await cache.read(db, [], []),
+    badgeStates(await readMetricRows(db), []),
+  );
+});
+
+test("packed previews preserve structured fields, tags and Unicode", async () => {
+  const { db, repo } = await setup();
+  await db.queryAsync("INSERT INTO tags VALUES(1,'1',1,?)", ['方法 "β"']);
+  await db.queryAsync("INSERT INTO item_tags VALUES(2,1,1)");
+  await db.queryAsync("UPDATE activities SET details_json=? WHERE id=1", [
+    JSON.stringify({
+      itemType: "annotation",
+      annotationTags: ["甲"],
+      collectionIds: [1, 2],
+      annotationColor: "#ffffff",
+    }),
+  ]);
+  const raw = await repo.getActivities();
+  const preview = await repo.getActivities(undefined, 0, false, {
+    summary: true,
+  });
+  for (const [i, row] of preview.entries()) {
+    assert.deepEqual(
+      { ...row, subjectTags: null },
+      { ...raw[i], subjectTags: null },
+    );
+  }
+  assert.equal(
+    JSON.stringify(preview.find((row) => row.id === 1).subjectTags),
+    JSON.stringify([{ tag: '方法 "β"', type: 1 }]),
+  );
 });

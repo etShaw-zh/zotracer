@@ -60,7 +60,6 @@ const ZoTracerActivityLog = {
   loadedFrom: null,
   loadRequestId: 0,
   /** All-time totals kept in sync while views load only a window. */
-  allTimeSummary: null,
   loadAllRequested: false,
   focusedArticles: null,
   focusArticleLabel: "",
@@ -589,21 +588,23 @@ const ZoTracerActivityLog = {
     try {
       await this.manager.init();
       const pubRequestId = ++this.publicationsRequestId;
-      const [rows, relations, publications, allTime] = await Promise.all([
+      const [rows, relations, publications] = await Promise.all([
         paged
-          ? this.manager.getDashboardActivitiesPage({ from })
+          ? this.manager.getDashboardActivitiesPage({
+              from:
+                from === undefined
+                  ? undefined
+                  : from - this.model.READING_SESSION_GAP_MS,
+            })
           : this.manager.getDashboardActivities(),
         this.manager.getDashboardRelations(),
         this.manager.getDashboardPublications
           ? this.manager.getDashboardPublications().catch(() => [])
           : Promise.resolve([]),
-        this.manager.getDashboardSummary
-          ? this.manager.getDashboardSummary().catch(() => null)
-          : Promise.resolve(null),
       ]);
       if (requestId !== this.loadRequestId) return;
       this.loadedFrom = paged ? (from ?? null) : null;
-      this.allTimeSummary = allTime || null;
+
       if (pubRequestId === this.publicationsRequestId)
         this.publications = Array.isArray(publications) ? publications : [];
       const collectionData =
@@ -622,10 +623,15 @@ const ZoTracerActivityLog = {
       );
       // The dashboard presents the same reading-session view as the status
       // bar; raw tab/file events stay untouched in the database.
-      this.activities = this.model.effectiveRows(rows).map((r) => ({
-        ...r,
-        topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
-      }));
+      this.activities = this.model
+        .effectiveRows(rows)
+        .filter(
+          (row) => !paged || !from || +this.model.dateOf(row.timestamp) >= from,
+        )
+        .map((r) => ({
+          ...r,
+          topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
+        }));
       this.ready = true;
       this.invalidateDiscovery?.();
       this.page = 0;

@@ -750,3 +750,26 @@ test("review pool includes older personal notes and excludes recently reopened a
   });
   assert.equal((await repo.reviewRows(now, 2000)).length, 0);
 });
+
+test("unchanged shared article snapshots avoid duplicate relation writes", async () => {
+  const { db, repo } = await setup();
+  const item = paper();
+  const data = { ...change(item), article: item };
+  await repo.record(data);
+  const sqls = [];
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = (sql, ...args) => {
+    sqls.push(sql);
+    return query(sql, ...args);
+  };
+  await repo.record(data);
+  assert.equal(
+    sqls.filter((s) => s.startsWith("INSERT INTO items ")).length,
+    1,
+  );
+  assert.equal(
+    sqls.filter((s) => /^DELETE FROM (item_tags|article_authors)/.test(s))
+      .length,
+    0,
+  );
+});

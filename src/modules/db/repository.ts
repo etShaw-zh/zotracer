@@ -1,3 +1,4 @@
+import { activityTypeFor } from "./model";
 import type { ActivityData, Connection, Hash, ItemData } from "./types";
 import { EntityStore } from "./entities";
 import {
@@ -52,7 +53,7 @@ function activityFilters(
     conditions.push(
       "EXISTS (SELECT 1 FROM items p WHERE p.id=a.article_id AND p.library_id=1 AND p.trashed_at IS NULL AND p.deleted_at IS NULL)",
       "(a.content_id IS NOT NULL OR a.comment_content_id IS NOT NULL)",
-      "NOT EXISTS (SELECT 1 FROM activities recent WHERE recent.article_id=a.article_id AND recent.visible=1 AND recent.timestamp>=?)",
+      "NOT EXISTS (SELECT 1 FROM activities recent INDEXED BY activities_article_time WHERE recent.article_id=a.article_id AND recent.visible=1 AND recent.timestamp>=?)",
     );
     params.push(timestampText(options.reviewCutoff));
   }
@@ -96,17 +97,22 @@ export class ActivityRepository extends EntityStore {
       const attachmentID = data.attachment
         ? await this.syncItem(data.attachment, articleID ?? undefined)
         : null;
-      const subjectID = data.subject
-        ? await this.syncItem(
-            data.subject,
-            (data.subject.itemType === "annotation"
-              ? attachmentID
-              : data.subject.itemType === "attachment" ||
-                  data.subject.itemType === "note"
-                ? articleID
-                : undefined) ?? undefined,
-          )
-        : null;
+      const subjectID =
+        data.subject === data.article && articleID !== null
+          ? articleID
+          : data.subject === data.attachment && attachmentID !== null
+            ? attachmentID
+            : data.subject
+              ? await this.syncItem(
+                  data.subject,
+                  (data.subject.itemType === "annotation"
+                    ? attachmentID
+                    : data.subject.itemType === "attachment" ||
+                        data.subject.itemType === "note"
+                      ? articleID
+                      : undefined) ?? undefined,
+                )
+              : null;
       const old =
         subjectID === null
           ? undefined
@@ -133,7 +139,7 @@ export class ActivityRepository extends EntityStore {
         );
       const next = { ...previous, ...observed };
       const changed = stableJSON(previous) !== stableJSON(next);
-      if (subjectID !== null)
+      if (subjectID !== null && (changed || old?.state_json == null))
         await this.db.queryAsync("UPDATE items SET state_json=? WHERE id=?", [
           stableJSON(next),
           subjectID,
@@ -321,10 +327,22 @@ export class ActivityRepository extends EntityStore {
       throw new Error("Invalid activity pagination");
     if (options.ids && !options.ids.length) return [];
     const { where, params } = activityFilters(onlyArticles, options);
-    let sql = `SELECT a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,s.library_id subject_library_id,
-      ${options.summary ? "(SELECT json_group_array(json_object('tag',t.name,'type',it.tag_type)) FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=s.id)" : "NULL"} subject_tags,
+    // A single packed column avoids repeated native row-property access in Zotero.
+    const projection = options.summary
+      ? `json_object(
+    'id',a.id,'timestamp',a.timestamp,'source_id',a.source_id,'source_type',a.source_type,
+    'source_event',a.source_event,'details_json',json(a.details_json),
+    'item_type',s.item_type,'subject_key',s.zotero_key,'subject_local_id',s.local_item_id,
+    'subject_library_id',s.library_id,
+    'subject_tags',json((SELECT json_group_array(json_object('tag',t.name,'type',it.tag_type)) FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=s.id)),
+    'article_key',p.zotero_key,'article_local_id',p.local_item_id,'article_title',p.title,
+    'library_id',p.library_id,'collection_ids',p.collection_ids,
+    'attachment_key',f.zotero_key,'attachment_local_id',f.local_item_id,
+    'content_body',${previewBody("c.body", 280)},'comment_body',${previewBody("cc.body", 280)}) AS packed`
+      : `a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,s.library_id subject_library_id,
       p.zotero_key article_key,p.local_item_id article_local_id,p.title article_title,p.library_id,p.collection_ids,
-      f.zotero_key attachment_key,f.local_item_id attachment_local_id,${options.summary ? previewBody("c.body", 280) : "c.body"} content_body,${options.summary ? previewBody("cc.body", 280) : "cc.body"} comment_body
+      f.zotero_key attachment_key,f.local_item_id attachment_local_id,c.body content_body,cc.body comment_body`;
+    let sql = `SELECT ${projection}
       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
       LEFT JOIN items f ON f.id=a.attachment_id LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
       ${where} ORDER BY a.timestamp DESC,a.id DESC`;
@@ -332,28 +350,17 @@ export class ActivityRepository extends EntityStore {
       sql += " LIMIT ? OFFSET ?";
       params.push(limit ?? -1, offset);
     }
-    return (await this.db.queryAsync(sql, params)).map((r) => {
-      const d = JSON.parse(r.details_json),
+    return (await this.db.queryAsync(sql, params)).map((row) => {
+      const r = options.summary ? JSON.parse(row.packed) : row;
+      const d = options.summary ? r.details_json : JSON.parse(r.details_json),
         content = { body: r.content_body, comment: r.comment_body };
       const kind = d.itemType || r.item_type;
-      let activityType =
-        d.legacyActivityType || `${r.source_event}_${r.source_type}`;
-      if (
-        !d.legacyActivityType &&
-        r.source_type === "item" &&
-        kind === "annotation"
-      )
-        activityType =
-          r.source_event === "add"
-            ? `${d.annotationType || "highlight"}_annotation`
-            : `${r.source_event}_annotation`;
-      if (!d.legacyActivityType && r.source_type === "item" && kind === "note")
-        activityType = `${r.source_event}_note`;
-      if (r.source_type === "chartero") activityType = "import_reading";
-      if (!d.legacyActivityType && r.source_type === "item-tag")
-        activityType = "modify_tags";
-      if (!d.legacyActivityType && r.source_type === "collection-item")
-        activityType = "modify_collections";
+      const activityType = activityTypeFor(
+        r.source_type,
+        r.source_event,
+        kind,
+        d,
+      );
       return {
         id: r.id,
         timestamp: r.timestamp,
@@ -369,7 +376,7 @@ export class ActivityRepository extends EntityStore {
         type: r.source_type,
         itemType: kind,
         libraryId: r.library_id ?? r.subject_library_id,
-        subjectTags: r.subject_tags ? JSON.parse(r.subject_tags) : [],
+        subjectTags: options.summary ? r.subject_tags : [],
         articleId: r.article_local_id,
         articleKey: r.article_key,
         articleTitle: r.article_title,
