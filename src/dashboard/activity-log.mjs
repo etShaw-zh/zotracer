@@ -1,6 +1,6 @@
 import defaultModel from "./model.mjs";
 import { releaseNotesFor, releaseNotesVersions } from "./release-notes.mjs";
-/* global Zotero */
+/* global Zotero, URLSearchParams */
 import l10n from "./l10n.mjs";
 const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
 const appLocale = () => (l10n ? l10n.locale() : "en-US");

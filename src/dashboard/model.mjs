@@ -206,7 +206,10 @@ function isReadingRow(row) {
 
 function readingSessionKey(row) {
   if (row?.attachmentId != null) return `a:${row.attachmentId}`;
+  if (row?.attachmentKey)
+    return `ak:${row.libraryId ?? "legacy"}:${row.attachmentKey}`;
   if (row?.articleId != null) return `r:${row.articleId}`;
+  if (row?.articleKey) return `rk:${articleKey(row)}`;
   return `s:${row?.id ?? ""}`;
 }
 

@@ -202,9 +202,11 @@ export class PluginUpdater {
         version: install.version,
         percent: null,
       });
-      void Promise.resolve(install.install()).catch((error) =>
-        this.fail(error),
-      );
+      const attempt = this.listener;
+      void Promise.resolve(install.install()).catch((error) => {
+        // A failed native download may reject after its listener triggered a retry.
+        if (this.listener === attempt) this.fail(error);
+      });
     } catch (error) {
       this.fail(error);
     }

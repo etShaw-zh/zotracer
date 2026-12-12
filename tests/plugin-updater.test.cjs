@@ -177,3 +177,22 @@ test("a slow download refreshes the restoration window when installation begins"
   const next = new s.updater.constructor(s.options);
   assert.equal(next.takeDashboardRestore("2.0.8"), true);
 });
+
+test("late rejection from a failed download leaves its retry intact", async () => {
+  const s = setup();
+  let rejectFirst;
+  s.install.install = () =>
+    new Promise((_, reject) => {
+      rejectFirst = reject;
+    });
+  await s.updater.install();
+  s.listener.onDownloadFailed({ error: -3 });
+  s.install.install = () => {};
+  await s.updater.install();
+  const retry = s.listener;
+  rejectFirst(new Error("late failure"));
+  await new Promise(setImmediate);
+  assert.equal(s.updater.getState().status, "downloading");
+  assert.equal(s.listener, retry);
+  assert.equal(s.updater.takeDashboardRestore("2.0.8"), true);
+});

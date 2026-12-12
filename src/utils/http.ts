@@ -8,7 +8,9 @@ export class HttpClient {
   private static getFlomoWebhookUrl(): string {
     const webhookUrl = getPref("flomo.webhook.url");
     if (!webhookUrl) {
-      throw new Error("Flomo webhook URL is not set. Please set it in ZoTracer preferences.");
+      throw new Error(
+        "Flomo webhook URL is not set. Please set it in ZoTracer preferences.",
+      );
     }
     return webhookUrl as string;
   }
@@ -30,7 +32,7 @@ export class HttpClient {
         }),
       });
 
-      const data = await response.json();
+      const data = (await response.json()) as { code?: number };
       if (data.code === -1) {
         throw new Error("This feature requires Flomo PRO membership");
       }

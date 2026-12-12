@@ -738,3 +738,15 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   assert.equal(ui.reportAnchor.getDate(), 1);
   assert.equal(ui.reportAnchor.getMonth(), 11);
 });
+
+test("report archive counts distinct article keys without local IDs", () => {
+  const periods = reportModel.listReportPeriods({
+    model,
+    kind: "year",
+    allRows: ["A", "A", "B"].map((articleKey) =>
+      row({ timestamp: "2025-12-08 10:00:00", articleId: null, articleKey }),
+    ),
+    now: new Date(2026, 11, 9),
+  });
+  assert.equal(periods[0].articles, 2);
+});

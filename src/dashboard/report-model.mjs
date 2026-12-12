@@ -680,7 +680,8 @@ function listReportPeriods(options = {}) {
     }
     bucket.total += 1;
     bucket.days.add(model.dayKey(date));
-    if (row.articleId != null) bucket.articles.add(String(row.articleId));
+    const key = model.articleKey(row);
+    if (key) bucket.articles.add(key);
   }
   return [...buckets.values()]
     .map((bucket) => ({

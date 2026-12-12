@@ -1,3 +1,4 @@
+/* global URL */
 const MAX_CHARS = 64000;
 const MAX_RECORDS = 100;
 // The model is told which language to answer in. The dashboard can override

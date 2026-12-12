@@ -258,3 +258,16 @@ test("the loaded window covers the heatmap, period and ranking ranges", () => {
     "an unknown period falls back to the heatmap window",
   );
 });
+
+test("reading sessions use library-scoped keys when local IDs are missing", () => {
+  const open = { ...rows[0], articleId: null, type: "file", event: "open" };
+  const events = [
+    open,
+    { ...open, id: 2, type: "tab", event: "select" },
+    { ...open, id: 3, libraryId: 2 },
+    { ...open, id: 4, attachmentKey: "PDF00001" },
+    { ...open, id: 5, attachmentKey: "PDF00002" },
+    { ...open, id: 6, attachmentKey: "PDF00002" },
+  ];
+  assert.equal(model.effectiveRows(events).length, 4);
+});

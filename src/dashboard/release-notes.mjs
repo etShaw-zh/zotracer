@@ -9,7 +9,7 @@ export const RELEASE_NOTES = {
   "2.1.0": {
     "zh-CN": {
       items: [
-        "新增状态栏记录小结：今日、7 天、30 天和累计，点开可看记录热力图、最近记录和常读文集。",
+        "状态栏可显示今日、近 7 天、近 30 天或累计记录数。点击记录小结可查看热力图和研究动态。",
         "新增研究动态收件箱，集中显示徽章、回顾提醒和周报/月报/年报，并可从报告归档回看历史报告。",
         "阅读记录按阅读会话统计，附件添加与文献添加分开显示，数字更贴近实际阅读。",
         "AI 设置新增 Kimi、MiniMax、GLM 和腾讯混元预设，可直接选择或修改接口地址。",
@@ -18,7 +18,7 @@ export const RELEASE_NOTES = {
     },
     "en-US": {
       items: [
-        "The title bar now shows a records summary with today, 7-day, 30-day and total counts; open it for the heatmap, recent records and frequent collections.",
+        "Choose a record count for today, the last 7 or 30 days, or all time in the status bar. Open the summary to see the heatmap and research updates.",
         "A new research updates inbox collects badge alerts, review reminders and weekly, monthly and annual reports, with an archive for past reports.",
         "Reading records now count one reading session, and attachment additions are shown separately from article additions.",
         "AI settings add Kimi, MiniMax, GLM and Tencent Hunyuan presets, with editable endpoints.",

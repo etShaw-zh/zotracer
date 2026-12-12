@@ -41,12 +41,19 @@ async function onStartup() {
   ]);
 
   // Initialize ZoTracer namespace
-  if (!Zotero.ZoTracer) {
-    Zotero.ZoTracer = {};
-  }
+  const host = Zotero as typeof Zotero & {
+    ZoTracer?: {
+      DatabaseManager?: typeof DatabaseManager;
+      HttpClient?: typeof HttpClient;
+      Diagnostics?: DiagnosticLog;
+      version?: string;
+      Updater?: PluginUpdater;
+    };
+  };
+  const plugin = (host.ZoTracer ??= {});
 
-  (Zotero as any).ZoTracer.Diagnostics = diagnostics;
-  (Zotero as any).ZoTracer.version = version;
+  plugin.Diagnostics = diagnostics;
+  plugin.version = version;
   diagnostics.record("storage.starting");
   initLocale();
   ensureStatusWidgetDefaults();
@@ -73,8 +80,8 @@ async function onStartup() {
   } catch {
     prepareWhatsNew(version);
   }
-  Zotero.ZoTracer.DatabaseManager = DatabaseManager;
-  Zotero.ZoTracer.HttpClient = HttpClient;
+  plugin.DatabaseManager = DatabaseManager;
+  plugin.HttpClient = HttpClient;
   const updater = new PluginUpdater({
     get manager() {
       return ChromeUtils.importESModule(
@@ -85,7 +92,7 @@ async function onStartup() {
     getPref: (key) => Zotero.Prefs.get(key, true),
     setPref: (key, value) => Zotero.Prefs.set(key, value, true),
   });
-  (Zotero as any).ZoTracer.Updater = updater;
+  plugin.Updater = updater;
   let updateStatus = "";
   updater.subscribe((state) => {
     if (state.status !== updateStatus)
@@ -173,7 +180,7 @@ async function onShutdown(): Promise<void> {
 
   // Remove addon object
   addon.data.alive = false;
-  delete Zotero[addon.data.config.addonInstance];
+  Reflect.deleteProperty(Zotero, addon.data.config.addonInstance);
 }
 
 async function onNotify(

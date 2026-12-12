@@ -10,6 +10,7 @@ export default tseslint.config(
       "dist/**",
       "node_modules/**",
       "scripts/**",
+      "addon/content/lib/chart.min.js",
       "services/telemetry/node_modules/**",
       "services/telemetry/.wrangler/**",
       "services/telemetry/worker-configuration.d.ts",
@@ -52,9 +53,27 @@ export default tseslint.config(
     },
   },
   {
+    files: ["tests/**/*.cjs", "services/**/test/**/*.mjs"],
+    languageOptions: {
+      globals: Object.fromEntries(
+        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request"
+          .split(" ")
+          .map((name) => [name, "readonly"]),
+      ),
+    },
+    rules: {
+      // Mock constructors expose their instances to test assertions.
+      "@typescript-eslint/no-this-alias": [
+        "error",
+        { allowedNames: ["observer", "db"] },
+      ],
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  {
     files: [
-      "addon/content/dashboard-ai-client.js",
-      "addon/content/dashboard-insights.js",
+      "src/dashboard/ai-client.mjs",
+      "src/dashboard/insights.mjs",
       "src/modules/db/transfer.ts",
     ],
     rules: {

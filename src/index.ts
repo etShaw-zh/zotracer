@@ -4,12 +4,17 @@ import { config } from "../package.json";
 
 const basicTool = new BasicTool();
 
-if (!basicTool.getGlobal("Zotero")[config.addonInstance]) {
+type PluginHost = { [key: string]: Addon | undefined };
+if (
+  !(basicTool.getGlobal("Zotero") as unknown as PluginHost)[
+    config.addonInstance
+  ]
+) {
   _globalThis.addon = new Addon();
   defineGlobal("ztoolkit", () => {
     return _globalThis.addon.data.ztoolkit;
   });
-  Zotero[config.addonInstance] = addon;
+  Object.assign(Zotero, { [config.addonInstance]: addon });
 }
 
 function defineGlobal(name: Parameters<BasicTool["getGlobal"]>[0]): void;

@@ -92,7 +92,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-summary": "{ $period } · { $count } activities",
     "updates-intro-title": "Research updates",
     "updates-intro-summary":
-      "Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.",
+      "Badges, reports and reviews will appear here. Open Settings → Status bar to choose what you receive.",
     "updates-why-comment": "You wrote a comment here.",
     "updates-why-annotations": "{ $count } highlights across { $days } days.",
     "updates-why-notes": "{ $count } notes across { $days } days.",
@@ -168,7 +168,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-summary": "{ $period } · { $count } 条活动",
     "updates-intro-title": "研究动态",
     "updates-intro-summary":
-      "徽章、报告和研究回顾会显示在这里。可在“设置 → 动态”中选择接收哪些内容。",
+      "徽章、报告和研究回顾会显示在这里。可在“设置 → 状态栏”中选择接收哪些内容。",
     "updates-why-comment": "你在这里写过评论。",
     "updates-why-annotations": "{ $count } 处标记，分布在 { $days } 天里。",
     "updates-why-notes": "{ $count } 条笔记，分布在 { $days } 天里。",
@@ -257,7 +257,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Jahresrückblick",
     "updates-intro-title": "Forschungs-Updates",
     "updates-intro-summary":
-      "Abzeichen, Berichte und Rückblicke erscheinen hier. Unter Einstellungen → Updates legst du fest, was du erhältst.",
+      "Abzeichen, Berichte und Rückblicke erscheinen hier. Unter Einstellungen → Statusleiste legst du fest, was du erhältst.",
     "updates-dismiss": "Nicht interessiert",
     "updates-why-comment": "Du hast hier einen Kommentar geschrieben.",
     "updates-why-annotations": "{ $count } Markierungen an { $days } Tagen.",
@@ -334,7 +334,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Revisión anual",
     "updates-intro-title": "Novedades de investigación",
     "updates-intro-summary":
-      "Aquí aparecerán insignias, informes y revisiones. Abre Ajustes → Novedades para elegir qué recibir.",
+      "Aquí aparecerán insignias, informes y revisiones. Abre Ajustes → Barra de estado para elegir qué recibir.",
     "updates-dismiss": "No me interesa",
     "updates-why-comment": "Escribiste un comentario aquí.",
     "updates-why-annotations": "{ $count } subrayados en { $days } días.",
@@ -413,7 +413,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Bilan annuel",
     "updates-intro-title": "Nouveautés de recherche",
     "updates-intro-summary":
-      "Les badges, bilans et relectures apparaîtront ici. Ouvrez Paramètres → Nouveautés pour choisir ce que vous recevez.",
+      "Les badges, bilans et relectures apparaîtront ici. Ouvrez Paramètres → Barre d'état pour choisir ce que vous recevez.",
     "updates-dismiss": "Pas intéressé",
     "updates-why-comment": "Vous avez écrit un commentaire ici.",
     "updates-why-annotations": "{ $count } annotations sur { $days } jours.",
@@ -490,7 +490,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "年間レビュー",
     "updates-intro-title": "研究の更新",
     "updates-intro-summary":
-      "バッジ、レポート、振り返りがここに表示されます。設定 → 更新で受け取る内容を選べます。",
+      "バッジ、レポート、振り返りがここに表示されます。設定 → ステータスバーで受け取る内容を選べます。",
     "updates-dismiss": "興味がない",
     "updates-why-comment": "ここにコメントを書いています。",
     "updates-why-annotations":
@@ -568,7 +568,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "연간 리뷰",
     "updates-intro-title": "연구 업데이트",
     "updates-intro-summary":
-      "배지, 보고서, 되돌아보기가 여기에 표시됩니다. 설정 → 업데이트에서 받을 항목을 선택하세요.",
+      "배지, 보고서, 되돌아보기가 여기에 표시됩니다. 설정 → 상태 표시줄에서 받을 항목을 선택하세요.",
     "updates-dismiss": "관심 없음",
     "updates-why-comment": "여기에 댓글을 남겼습니다.",
     "updates-why-annotations":
@@ -646,7 +646,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Revisão anual",
     "updates-intro-title": "Novidades de pesquisa",
     "updates-intro-summary":
-      "Selos, relatórios e revisões aparecerão aqui. Abra Configurações → Novidades para escolher o que receber.",
+      "Selos, relatórios e revisões aparecerão aqui. Abra Configurações → Barra de status para escolher o que receber.",
     "updates-dismiss": "Não tenho interesse",
     "updates-why-comment": "Você escreveu um comentário aqui.",
     "updates-why-annotations": "{ $count } destaques em { $days } dias.",
@@ -740,8 +740,8 @@ function updateFromRecord(
   const payload = row.payload as Record<string, unknown>;
   const label = (key: string, fallback: string) =>
     typeof payload[key] === "string" ? (payload[key] as string) : fallback;
-  let title = "";
-  let summary = "";
+  let title: string;
+  let summary: string;
   switch (row.kind) {
     case "badge":
       if (payload.batch === true) {
@@ -822,7 +822,7 @@ function updateFromRecord(
         title = localizedString("updates-intro-title", "Research updates");
         summary = localizedString(
           "updates-intro-summary",
-          "Badges, reports and reviews will appear here. Open Settings → Updates to choose what you receive.",
+          "Badges, reports and reviews will appear here. Open Settings → Status bar to choose what you receive.",
         );
       } else {
         title = label(
@@ -847,7 +847,7 @@ function updateFromRecord(
           ? "year"
           : "week";
   }
-  let time = "";
+  let time: string;
   try {
     time = new Date(row.createdAt).toLocaleDateString(locale, {
       month: "short",

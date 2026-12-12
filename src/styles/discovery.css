@@ -1750,3 +1750,46 @@
   width: 15px;
   height: 15px;
 }
+
+:root[data-theme="dark"] #ai-save {
+  color: #102c23;
+}
+:root[data-theme="dark"] {
+  --muted: #b2c1b8;
+}
+@media (max-height: 740px) {
+  .settings-setting {
+    padding-block: 11px;
+    min-height: 54px;
+  }
+  #dashboard-app .sidebar .nav-list {
+    gap: 2px;
+  }
+  #dashboard-app .sidebar .nav-button,
+  #dashboard-app .account-block .account-link {
+    padding-block: 5px;
+    min-height: 30px;
+  }
+  #dashboard-app .sidebar .nav-caption {
+    margin-block: 4px;
+  }
+  #dashboard-app .account-block {
+    margin-top: 6px;
+    gap: 3px;
+  }
+  #dashboard-app .sidebar-header {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 1050px) {
+  .workspace .toolbar {
+    column-gap: 6px;
+    row-gap: 6px;
+  }
+  .workspace .toolbar > .period-control button {
+    padding-inline: 5px;
+  }
+  .workspace .toolbar-actions {
+    margin-left: auto;
+  }
+}
