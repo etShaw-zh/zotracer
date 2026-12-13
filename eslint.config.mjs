@@ -71,6 +71,19 @@ export default tseslint.config(
     },
   },
   {
+    files: ["site/**/*.js"],
+    languageOptions: {
+      globals: Object.fromEntries(
+        "window document localStorage sessionStorage navigator URLSearchParams fetch AbortController Promise console"
+          .split(" ")
+          .map((name) => [name, "readonly"]),
+      ),
+    },
+    rules: {
+      "no-restricted-globals": "off",
+    },
+  },
+  {
     files: [
       "src/dashboard/ai-client.mjs",
       "src/dashboard/insights.mjs",

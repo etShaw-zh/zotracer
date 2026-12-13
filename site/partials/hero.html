@@ -1,0 +1,136 @@
+<section class="hero">
+  <canvas id="hero-particles" class="hero-canvas" aria-hidden="true"></canvas>
+  <div class="hero-glow" aria-hidden="true"></div>
+
+  <div class="paper-constellation" aria-hidden="true">
+    <div class="paper-node paper-node--1" data-color="reading">
+      <div class="paper-node__head">
+        <span>PDF</span>
+        <span>p.4</span>
+      </div>
+      <div class="paper-node__line"></div>
+      <div class="paper-node__highlight paper-node__highlight--reading"></div>
+      <div class="paper-node__line paper-node__line--short"></div>
+    </div>
+
+    <div class="paper-node paper-node--2" data-color="annotations">
+      <div class="paper-node__head">
+        <span>PDF</span>
+        <span>p.8</span>
+      </div>
+      <div class="paper-node__line"></div>
+      <div
+        class="paper-node__highlight paper-node__highlight--annotations"
+      ></div>
+      <div class="paper-node__line paper-node__line--short"></div>
+    </div>
+
+    <div class="paper-node paper-node--3" data-color="notes">
+      <div class="paper-node__head">
+        <span>Note</span>
+        <span>p.14</span>
+      </div>
+      <div class="paper-node__line"></div>
+      <div class="paper-node__highlight paper-node__highlight--notes"></div>
+      <div class="paper-node__line paper-node__line--short"></div>
+    </div>
+
+    <div class="paper-node paper-node--4" data-color="reading">
+      <div class="paper-node__head">
+        <span>PDF</span>
+        <span>p.12</span>
+      </div>
+      <div class="paper-node__line"></div>
+      <div class="paper-node__highlight paper-node__highlight--reading"></div>
+      <div class="paper-node__line paper-node__line--short"></div>
+    </div>
+
+    <div class="paper-node paper-node--5" data-color="annotations">
+      <div class="paper-node__head">
+        <span>PDF</span>
+        <span>p.19</span>
+      </div>
+      <div class="paper-node__line"></div>
+      <div
+        class="paper-node__highlight paper-node__highlight--annotations"
+      ></div>
+      <div class="paper-node__line paper-node__line--short"></div>
+    </div>
+
+    <div class="paper-node paper-node--6" data-color="library">
+      <div class="paper-node__head">
+        <span>PDF</span>
+        <span>p.23</span>
+      </div>
+      <div class="paper-node__line"></div>
+      <div class="paper-node__highlight paper-node__highlight--library"></div>
+      <div class="paper-node__line paper-node__line--short"></div>
+    </div>
+  </div>
+
+  <div class="container hero-content">
+    <h1 class="hero-title">
+      <span class="hero-title__top" data-i18n="heroLine1">{{t:heroLine1}}</span>
+      <span class="hero-title__accent" data-i18n="heroLine2"
+        >{{t:heroLine2}}</span
+      >
+    </h1>
+
+    <div class="hero-actions-row">
+      <a
+        class="pill-cta pill-cta--lg"
+        href="https://github.com/etShaw-zh/zotracer/releases/latest"
+        target="_blank"
+        rel="noopener"
+        data-download-link
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span data-i18n="heroDownload">{{t:heroDownload}}</span>
+        <span class="cta-version" id="hero-version">v{{VERSION}}</span>
+      </a>
+
+      <a
+        class="glass-pill glass-pill--lg"
+        href="https://github.com/etShaw-zh/zotracer"
+        target="_blank"
+        rel="noopener"
+        data-i18n="heroGithub"
+        >{{t:heroGithub}}</a
+      >
+    </div>
+
+    <p class="hero-meta" data-i18n="heroMeta">{{t:heroMeta}}</p>
+
+    <a class="convergence-pill" id="convergence-hub" href="#gallery">
+      <img
+        src="./assets/zotracer-mark.svg"
+        width="20"
+        height="20"
+        alt=""
+        aria-hidden="true"
+      />
+      <span class="convergence-pill__bar" aria-hidden="true">
+        <i class="c-seg c-seg--reading"></i>
+        <i class="c-seg c-seg--annotations"></i>
+        <i class="c-seg c-seg--notes"></i>
+        <i class="c-seg c-seg--library"></i>
+      </span>
+      <span class="convergence-pill__label" data-i18n="hubLabel"
+        >{{t:hubLabel}}</span
+      >
+      <span class="convergence-pill__arrow" aria-hidden="true">&darr;</span>
+    </a>
+  </div>
+</section>

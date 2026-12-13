@@ -1,5 +1,6 @@
 .vscode
 build
+dist
 logs
 node_modules
 package-lock.json

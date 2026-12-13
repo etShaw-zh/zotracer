@@ -1,0 +1,89 @@
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p class="footer-tagline" data-i18n="footerTagline">{{t:footerTagline}}</p>
+
+    <nav class="footer-links" aria-label="Footer">
+      <a
+        href="https://github.com/etShaw-zh/zotracer"
+        target="_blank"
+        rel="noopener"
+        >GitHub</a
+      >
+      <a
+        href="https://github.com/etShaw-zh/zotracer/releases"
+        target="_blank"
+        rel="noopener"
+        data-i18n="footerReleases"
+        >{{t:footerReleases}}</a
+      >
+      <a
+        href="https://github.com/etShaw-zh/zotracer/blob/main/doc/dashboard.md"
+        target="_blank"
+        rel="noopener"
+        data-i18n="footerGuide"
+        >{{t:footerGuide}}</a
+      >
+      <a
+        href="https://github.com/etShaw-zh/zotracer/discussions"
+        target="_blank"
+        rel="noopener"
+        data-i18n="footerDiscussions"
+        >{{t:footerDiscussions}}</a
+      >
+      <a
+        href="https://github.com/etShaw-zh/zotracer/issues"
+        target="_blank"
+        rel="noopener"
+        data-i18n="footerIssues"
+        >{{t:footerIssues}}</a
+      >
+      <a
+        href="https://github.com/etShaw-zh/zotracer/blob/main/LICENSE"
+        target="_blank"
+        rel="noopener"
+        >AGPL-3.0</a
+      >
+      <a href="https://xiaojianjun.cn" target="_blank" rel="noopener"
+        >Jianjun Xiao</a
+      >
+    </nav>
+  </div>
+</footer>
+
+<div
+  class="lightbox"
+  id="lightbox"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Screenshot preview"
+  hidden
+>
+  <button
+    type="button"
+    class="lightbox-close"
+    id="lightbox-close"
+    aria-label="Close preview"
+  >
+    &times;
+  </button>
+  <button
+    type="button"
+    class="lightbox-nav lightbox-nav--prev"
+    id="lightbox-prev"
+    aria-label="Previous screenshot"
+  >
+    &lsaquo;
+  </button>
+  <button
+    type="button"
+    class="lightbox-nav lightbox-nav--next"
+    id="lightbox-next"
+    aria-label="Next screenshot"
+  >
+    &rsaquo;
+  </button>
+  <figure class="lightbox-figure">
+    <img id="lightbox-img" src="" alt="" />
+    <figcaption id="lightbox-caption"></figcaption>
+  </figure>
+</div>

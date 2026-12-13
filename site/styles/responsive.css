@@ -1,0 +1,95 @@
+@media (max-width: 1024px) {
+  .paper-constellation {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .main-nav,
+  .header-download {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .gallery-grid,
+  .privacy-pillars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .medallion-shelf {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 18px;
+  }
+
+  .header-inner {
+    height: 62px;
+  }
+
+  .header-left,
+  .header-controls {
+    gap: 8px;
+  }
+
+  .github-text {
+    display: none;
+  }
+
+  .hero {
+    min-height: auto;
+    padding: 102px 0 60px;
+  }
+
+  .hero-meta {
+    margin-bottom: 36px;
+  }
+
+  .section,
+  .section--gallery {
+    padding: 64px 0;
+  }
+
+  .gallery-grid,
+  .privacy-pillars {
+    grid-template-columns: 1fr;
+  }
+
+  .orbital-cta {
+    padding: 36px 12px;
+  }
+
+  .orbital-ring {
+    display: none;
+  }
+
+  .lightbox {
+    padding: 20px;
+  }
+
+  .lightbox-nav {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .paper-node {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

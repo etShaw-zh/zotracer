@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{t:pageTitle}}</title>
+    <meta name="description" content="{{t:metaDescription}}" />
+    <meta
+      name="keywords"
+      content="ZoTracer, Zotero, Zotero plugin, reading tracker, literature review, research dashboard, learning analytics, open source"
+    />
+    <link rel="canonical" href="https://zotracer.xiaojianjun.cn/" />
+    <link rel="icon" href="./assets/zotracer-mark.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://zotracer.xiaojianjun.cn/" />
+    <meta
+      property="og:title"
+      content="ZoTracer — Trace Every Paper’s Reading Journey"
+    />
+    <meta property="og:description" content="{{t:metaDescription}}" />
+    <meta
+      property="og:image"
+      content="https://zotracer.xiaojianjun.cn/assets/social-preview.jpg"
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="ZoTracer — Trace Every Paper’s Reading Journey"
+    />
+    <meta name="twitter:description" content="{{t:metaDescription}}" />
+    <meta
+      name="twitter:image"
+      content="https://zotracer.xiaojianjun.cn/assets/social-preview.jpg"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "ZoTracer",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "macOS, Windows, Linux",
+        "softwareVersion": "{{VERSION}}",
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "url": "https://zotracer.xiaojianjun.cn/",
+        "downloadUrl": "https://github.com/etShaw-zh/zotracer/releases/latest",
+        "codeRepository": "https://github.com/etShaw-zh/zotracer",
+        "description": {{json:metaDescription}},
+        "author": {
+          "@type": "Person",
+          "name": "Jianjun Xiao",
+          "url": "https://xiaojianjun.cn"
+        }
+      }
+    </script>
+
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var qLang = params.get("lang");
+          var storedLang = localStorage.getItem("zotracer-site-lang");
+          var navLang = (navigator.language || "").toLowerCase();
+          var lang =
+            qLang === "zh" || qLang === "en"
+              ? qLang
+              : storedLang === "zh" || storedLang === "en"
+                ? storedLang
+                : navLang.startsWith("zh")
+                  ? "zh"
+                  : "en";
+          document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+          document.documentElement.dataset.lang = lang;
+
+          var qTheme = params.get("theme");
+          var storedTheme = localStorage.getItem("zotracer-site-theme");
+          var theme =
+            qTheme === "dark" || qTheme === "light"
+              ? qTheme
+              : storedTheme === "dark" || storedTheme === "light"
+                ? storedTheme
+                : "dark";
+          document.documentElement.dataset.theme = theme;
+        } catch (_err) {
+          /* Ignore storage errors in restricted environments. */
+        }
+      })();
+    </script>
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="skipToContent"
+      >{{t:skipToContent}}</a
+    >
+
+    {{> header}}
+
+    <main id="main">
+      {{> hero}} {{> gallery}} {{> milestones}} {{> privacy}} {{> cta}}
+    </main>
+
+    {{> footer}}
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

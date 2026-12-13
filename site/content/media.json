@@ -1,0 +1,60 @@
+{
+  "shots": {
+    "overview": {
+      "en": "./assets/screenshots/overview.png",
+      "zh": "./assets/screenshots/overview-zhCN.png",
+      "altKey": "shotAltOverview"
+    },
+    "status-widget": {
+      "en": "./assets/screenshots/status-widget.png",
+      "zh": "./assets/screenshots/status-widget-zhCN.png",
+      "altKey": "shotAltSidebar"
+    },
+    "collections": {
+      "en": "./assets/screenshots/collections.png",
+      "zh": "./assets/screenshots/collections-zhCN.png",
+      "altKey": "shotAltCollections"
+    },
+    "activity": {
+      "en": "./assets/screenshots/activity.png",
+      "zh": "./assets/screenshots/activity-zhCN.png",
+      "altKey": "shotAltActivity"
+    },
+    "rankings": {
+      "en": "./assets/screenshots/rankings.png",
+      "zh": "./assets/screenshots/rankings-zhCN.png",
+      "altKey": "shotAltRankings"
+    },
+    "wander": {
+      "en": "./assets/screenshots/wander.png",
+      "zh": "./assets/screenshots/wander-zhCN.png",
+      "altKey": "shotAltWander"
+    },
+    "insights": {
+      "en": "./assets/screenshots/insights.png",
+      "zh": "./assets/screenshots/insights-zhCN.png",
+      "altKey": "shotAltInsights"
+    },
+    "milestones": {
+      "en": "./assets/screenshots/milestones.png",
+      "zh": "./assets/screenshots/milestones-zhCN.png",
+      "altKey": "shotAltMilestones"
+    },
+    "share": {
+      "en": "./assets/screenshots/share.png",
+      "zh": "./assets/screenshots/share-zhCN.png",
+      "altKey": "shotAltShare"
+    }
+  },
+  "badges": [
+    "rhythm.png",
+    "papers.png",
+    "return.png",
+    "reading.png",
+    "ink.png",
+    "practice.png",
+    "publications.png",
+    "formats.png",
+    "coauthors.png"
+  ]
+}

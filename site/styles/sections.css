@@ -1,0 +1,459 @@
+/* Sections */
+.section {
+  padding: 96px 0;
+  position: relative;
+}
+
+.section--tinted {
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.section-header {
+  max-width: 920px;
+  margin-bottom: 44px;
+}
+
+.section-header--center {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
+.section-eyebrow {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--emerald);
+}
+
+.section-title {
+  margin: 0 0 12px;
+  font-size: clamp(26px, 3.6vw, 42px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.section-sub {
+  margin: 0;
+  font-size: 16.5px;
+  color: var(--muted);
+}
+
+/* Direct 3x2 Gallery Matrix (fits one desktop screen) */
+.section--gallery {
+  padding: 84px 0 56px;
+}
+
+.section--gallery .section-header {
+  margin-bottom: 28px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.gallery-card {
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+  box-shadow: var(--shadow-frame);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.gallery-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.gallery-trigger {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: zoom-in;
+}
+
+.gallery-trigger img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top center;
+  background: var(--bg);
+}
+
+.gallery-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.gallery-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.gallery-zoom {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--muted);
+  border: 1px solid var(--hairline);
+}
+
+.gallery-card:hover .gallery-zoom {
+  color: var(--emerald);
+  border-color: var(--emerald);
+}
+
+/* Medallion Pedestals */
+.medallion-shelf {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.medallion-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  text-align: center;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.medallion-item:hover {
+  transform: translateY(-4px);
+  border-color: rgba(16, 185, 129, 0.45);
+  background: var(--surface-hover);
+}
+
+.medallion-item img {
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+}
+
+.medallion-item span {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* Monumental Privacy Statement */
+.privacy-statement {
+  max-width: 900px;
+  margin: 0 auto 48px;
+  text-align: center;
+}
+
+.privacy-headline {
+  margin: 0 0 14px;
+  font-size: clamp(28px, 4.2vw, 48px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.privacy-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.hairline-card {
+  padding: 26px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.hairline-card:hover {
+  border-color: var(--hairline-strong);
+  background: var(--surface-hover);
+}
+
+.hairline-card h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.hairline-card p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* Orbital Bottom CTA */
+.cta-section {
+  border-top: 1px solid var(--hairline);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.orbital-cta {
+  position: relative;
+  max-width: 780px;
+  margin: 0 auto 60px;
+  padding: 54px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.orbital-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed var(--hairline-strong);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.cta-title {
+  position: relative;
+  margin: 0 0 12px;
+  font-size: clamp(30px, 4.4vw, 48px);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.cta-sub {
+  position: relative;
+  margin: 0 0 24px;
+  font-size: 16.5px;
+  color: var(--muted);
+}
+
+.install-steps-inline {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+.install-steps-inline span {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cta-actions {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.hero-secondary-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.cta-note {
+  position: relative;
+  margin: 0;
+  max-width: 580px;
+  font-size: 14px;
+  color: var(--subtle);
+}
+
+/* Compact FAQ */
+.faq-compact {
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faq-item {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 0 22px;
+}
+
+.faq-item summary {
+  list-style: none;
+  padding: 17px 28px 17px 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.faq-item[open] summary::after {
+  content: "\2212";
+  color: var(--emerald);
+}
+
+.faq-item p {
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+/* Ultra-Minimal Footer */
+.site-footer {
+  border-top: 1px solid var(--hairline);
+  padding: 28px 0;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.footer-tagline {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--subtle);
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.footer-links a:hover {
+  color: var(--ink);
+}
+
+/* Lightbox with Gallery Nav */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(4, 7, 6, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 68px;
+}
+
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox-close,
+.lightbox-nav {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.lightbox-close {
+  top: 18px;
+  right: 22px;
+}
+
+.lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 28px;
+}
+
+.lightbox-nav--prev {
+  left: 18px;
+}
+
+.lightbox-nav--next {
+  right: 18px;
+}
+
+.lightbox-close:hover,
+.lightbox-nav:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.lightbox-figure {
+  margin: 0;
+  max-width: 1220px;
+  max-height: 90vh;
+  text-align: center;
+}
+
+.lightbox-figure img {
+  max-height: 82vh;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+}
+
+.lightbox-figure figcaption {
+  margin-top: 12px;
+  color: #d7e2dc;
+  font-size: 14px;
+}
