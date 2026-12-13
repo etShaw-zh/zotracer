@@ -49,8 +49,6 @@ An optional AI model can give new and existing annotations short, searchable tit
 
 Open the dashboard from **Reading History** below **Recently Read**, or from the bottom of the sidebar.
 
-> The annotation sidebar and AI titles are not available in v2.1.0.
-
 ## Privacy
 
 Reading history stays on your device. Anonymous usage statistics are off by default.
