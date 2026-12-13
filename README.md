@@ -17,7 +17,7 @@ ZoTracer turns your Zotero activity into a private research dashboard: what you 
 ## What you can do
 
 - **Review any period** — day, week, month, all time, or custom; filter by type, color, or tag.
-- **Catch up at a glance** — today, 7 days, streak, or all-time; click for details.
+- **Navigate annotations** — browse open documents in a persistent sidebar, preview comments, and jump straight to the original highlight.
 - **Find your focus** — collection activity plus article, author, and journal rankings.
 - **Mark progress** — tiered reading, annotation, note, and publication milestones.
 - **Rediscover ideas** — revisit earlier notes and annotations, or try optional AI insights.
@@ -36,7 +36,7 @@ ZoTracer turns your Zotero activity into a private research dashboard: what you 
 1. Download the latest **`.xpi`** from [Releases](https://github.com/etShaw-zh/zotracer/releases).
 2. In Zotero, open **Tools → Plugins**, click the gear, and choose **Install Plugin From File…**.
 3. Read, annotate, and take notes as usual; ZoTracer records in the background.
-4. Open the dashboard from the title-bar summary, or from **Reading History** below **Recently Read** in your library.
+4. Click the title-bar ZoTracer button for research navigation. Open Dashboard from its footer or **Reading History** below **Recently Read**.
 
 Also available in [Zotero Add-ons](https://github.com/syt2/zotero-addons). To send activity to [Flomo](https://flomoapp.com/), add your webhook URL in **Zotero Settings → ZoTracer**.
 
@@ -45,7 +45,7 @@ Also available in [Zotero Add-ons](https://github.com/syt2/zotero-addons). To se
 Reading history, annotations, notes, and backups stay on your device. ZoTracer goes online only when you use a feature that needs it:
 
 - **Updates and stars** — optional release checks and the sidebar star count use GitHub's public API.
-- **AI insights** — only the records you preview and approve are sent to the provider you configure; attachments and PDFs are excluded.
+- **AI features** — Insights sends the records you preview and approve. Automatic annotation titles send highlighted text and comments to your configured model in the background; turn this off in Settings → AI. Attachments and full PDFs are excluded.
 - **Anonymous usage stats** — opt-in and off by default; you can preview the payload before enabling.
 
 ## Development
@@ -59,6 +59,8 @@ npm run build
 ```
 
 [Dashboard guide](doc/dashboard.md) · [Badge rules](doc/dashboard.md#tiered-badges) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/etShaw-zh/zotracer/issues)
+
+Set `AI_TEST_ENDPOINT`, `AI_TEST_MODEL`, and `AI_TEST_API_KEY` in `.env` before running `npm start`. The AI settings, research insights, and annotation titles share this configuration. Changes saved in the AI panel apply only to this development session. Restart `npm start` to reload `.env`.
 
 ## Contact
 

@@ -3,6 +3,7 @@ export interface RediscoverRow {
   libraryId?: number | null;
   articleTitle?: string | null;
   activityType?: string | null;
+  annotationTitle?: string;
   annotationText?: string | null;
   annotationComment?: string | null;
   noteText?: string | null;
@@ -89,10 +90,12 @@ function clean(value: unknown): string {
 
 /** The reader's own comment outranks the quoted text, which outranks a note. */
 function excerptOf(row: RediscoverRow): { text: string; rank: number } {
+  const title = clean(row.annotationTitle);
+  const prefix = title ? "AI · " + title + " — " : "";
   const comment = clean(row.annotationComment);
-  if (comment) return { text: comment, rank: 2 };
+  if (comment) return { text: prefix + comment, rank: 2 };
   const annotation = clean(row.annotationText);
-  if (annotation) return { text: annotation, rank: 1 };
+  if (annotation) return { text: prefix + annotation, rank: 1 };
   const note = clean(row.noteText);
   if (note) return { text: note, rank: 0 };
   return { text: "", rank: -1 };

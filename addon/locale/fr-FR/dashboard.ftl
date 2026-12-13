@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = Actuelle
 onboarding-telemetry-reason = Sert à évaluer la synchronisation.
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = Titres automatiques des annotations
+settings-annotation-titles-note = Créer un titre pour chaque annotation nouvelle ou modifiée et ajouter une note si nécessaire.
+
+settings-annotation-titles-run = Générer maintenant
+settings-annotation-titles-run-note = Compléter les titres manquants des documents ouverts et des annotations en attente avec la configuration IA enregistrée. Conserver les titres valides.
+settings-annotation-titles-preparing = Préparation des annotations…
+settings-annotation-titles-progress = Traitement de { $done } / { $total } annotations…
+settings-annotation-titles-complete = { $count } titres générés.
+settings-annotation-titles-empty = Aucun titre à générer.
+settings-annotation-titles-configuration = Enregistrez d’abord une configuration IA valide.
+settings-annotation-titles-busy = Une génération est déjà en cours. Veuillez patienter.
+settings-annotation-titles-failed = { $count } titres générés ; { $failed } restent à compléter. Réessayez plus tard.
+settings-annotation-titles-error = Échec de la génération. Vérifiez la configuration IA et réessayez.
+settings-annotation-titles-reason-output = La réponse du modèle a été tronquée.
+settings-annotation-titles-reason-response = Le modèle n’a pas renvoyé tous les titres valides.
+settings-annotation-titles-reason-connection = Échec de connexion ou délai dépassé.
+settings-annotation-titles-reason-http = Le service a renvoyé HTTP { $code }. Vérifiez la configuration ou le service.
+settings-annotation-titles-reason-changed = L’annotation a changé pendant la génération. Relancez-la.

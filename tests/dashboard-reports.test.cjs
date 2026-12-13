@@ -22,6 +22,7 @@ function row({
   articleTitle = `Paper ${articleId}`,
   libraryId = 1,
   activityType = "highlight_annotation",
+  annotationTitle = "",
   annotationText = "",
   annotationComment = "",
   annotationColor = "",
@@ -39,6 +40,7 @@ function row({
     articleTitle,
     libraryId,
     activityType,
+    annotationTitle,
     annotationText,
     annotationComment,
     annotationColor,
@@ -461,6 +463,7 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
         articleTitle: "",
         activityType: "highlight_annotation",
         annotationText: "Quote & 2 < 3",
+        annotationTitle: "Limits <evidence>",
         annotationComment: "Note & Check",
         annotationColor: "#ffd400",
       }),
@@ -497,6 +500,7 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
   assert.equal(html.includes("<script>alert(1)</script>"), false);
   assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.ok(html.includes("Quote &amp; 2 &lt; 3"));
+  assert.ok(html.includes("AI · Limits &lt;evidence&gt;"));
   assert.ok(html.includes("hm-grid"));
 
   const htmlNoExcerpts = reportModel.formatReportHTML(report, {
@@ -508,6 +512,7 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
   });
   assert.equal(htmlNoExcerpts.includes("zotero://"), false);
   assert.equal(htmlNoExcerpts.includes("Note &amp; Check"), false);
+  assert.equal(htmlNoExcerpts.includes("Limits"), false);
 });
 
 test("openReportHTML writes a temp HTML file and launches it in the default browser", async () => {

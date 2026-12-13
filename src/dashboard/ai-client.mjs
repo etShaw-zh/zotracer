@@ -115,7 +115,16 @@ function createTrackedRequest(request, record, identity = {}) {
         success: false,
         usage: usageOf(error?.xmlhttp?.response),
       });
-      throw new Error("AI request failed or timed out.");
+      const failure = new Error("AI request failed or timed out.");
+      const status = Number(error?.status ?? error?.xmlhttp?.status);
+      if (Number.isInteger(status) && status >= 100 && status <= 599)
+        failure.status = status;
+      failure.code = /timeout|timed?\s*out/i.test(
+        String(error?.name) + " " + String(error?.message),
+      )
+        ? "timeout"
+        : "network";
+      throw failure;
     }
     await write({
       ...snapshot,

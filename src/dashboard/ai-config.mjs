@@ -84,6 +84,9 @@ const providers = Object.freeze([
     models: [],
   },
 ]);
+export function formatUsage(value, known, finished, format) {
+  return (known < finished ? "≥ " : "") + format(value);
+}
 function createStore({
   read = () => null,
   write = () => {},
@@ -247,6 +250,7 @@ function attach(ui, zotero, win) {
     validateEndpoint: insights.validateEndpoint,
     readKey: (p, e) => getManager().getAIKey(p, e),
     writeKey: (p, e, k) => getManager().saveAIKey(p, e, k),
+    ...zotero.ZoTracer?.ResearchNavigation?.aiSession,
   });
   ui.aiConfig = store;
   const state = {
@@ -259,6 +263,7 @@ function attach(ui, zotero, win) {
     usage: null,
     usageLoading: false,
     usageError: false,
+    titles: { running: false, key: "", args: {} },
   };
   const identity = (v) => v.provider + ":" + v.endpoint;
   const node = (tag, cls, text) => ui.node(tag, cls, text);
@@ -290,8 +295,7 @@ function attach(ui, zotero, win) {
     if (ui.icon) element.append(ui.icon(icon));
     return element;
   };
-  const format = (v) =>
-    ui.compact ? ui.compact(v) : ui.number ? ui.number(v) : String(v);
+  const format = (v) => (ui.number ? ui.number(v) : String(v));
   const canFetch = (v) => {
     try {
       const endpoint = insights.validateEndpoint(v.endpoint);
@@ -308,6 +312,74 @@ function attach(ui, zotero, win) {
     )
       ui.renderAISettings(state.parent);
   };
+  function paintTitleGeneration() {
+    if (state.disposed) return;
+    const run = state.parent?.querySelector?.(
+      "#settings-annotation-titles-run",
+    );
+    if (run) run.disabled = state.titles.running;
+    const message = state.parent?.querySelector?.(
+      "#settings-annotation-titles-result",
+    );
+    if (message)
+      message.textContent = state.titles.key
+        ? tr(
+            "settings-annotation-titles-" + state.titles.key,
+            state.titles.args,
+          ) +
+          (state.titles.reason
+            ? " " + generationReason(state.titles.reason)
+            : "")
+        : "";
+  }
+  function generationReason(reason) {
+    if (!reason) return "";
+    const kind =
+      reason === "output_limit"
+        ? "output"
+        : ["invalid_response", "missing_titles"].includes(reason)
+          ? "response"
+          : reason === "content_changed"
+            ? "changed"
+            : /^http_\d{3}$/.test(reason)
+              ? "http"
+              : "connection";
+    return tr("settings-annotation-titles-reason-" + kind, {
+      code: reason.slice(5),
+    });
+  }
+  async function generateTitlesNow() {
+    if (state.titles.running) return;
+    state.titles = { running: true, key: "preparing", args: {} };
+    paintTitleGeneration();
+    try {
+      const navigation = zotero.ZoTracer?.ResearchNavigation;
+      if (!navigation?.generateNow) throw Error("Navigation unavailable");
+      const result = await navigation.generateNow(
+        zotero.getMainWindow(),
+        (progress) => {
+          state.titles.key = "progress";
+          state.titles.args = progress;
+          paintTitleGeneration();
+        },
+      );
+      state.titles.key = ["configuration", "busy", "empty"].includes(
+        result.status,
+      )
+        ? result.status
+        : result.failed || result.status !== "complete"
+          ? "failed"
+          : "complete";
+      state.titles.args = { count: result.generated, failed: result.failed };
+      state.titles.reason = result.reason;
+    } catch {
+      state.titles.key = "error";
+      state.titles.args = {};
+    } finally {
+      state.titles.running = false;
+      paintTitleGeneration();
+    }
+  }
   async function loadUsage() {
     if (state.usageLoading || state.disposed) return;
     state.usageLoading = true;
@@ -374,7 +446,12 @@ function attach(ui, zotero, win) {
       [
         "ai-usage-total",
         sum("knownTotal")
-          ? format(sum("totalTokens")) + (sum("unknownUsage") ? " + ?" : "")
+          ? formatUsage(
+              sum("totalTokens"),
+              sum("knownTotal"),
+              sum("succeeded") + sum("failed"),
+              format,
+            )
           : sum("calls")
             ? tr("ai-usage-unknown")
             : 0,
@@ -416,8 +493,12 @@ function attach(ui, zotero, win) {
         const provider = providers.find((p) => p.id === row.provider);
         const token = (field, known) =>
           row[known]
-            ? format(row[field]) +
-              (row[known] < row.succeeded + row.failed ? " + ?" : "")
+            ? formatUsage(
+                row[field],
+                row[known],
+                row.succeeded + row.failed,
+                format,
+              )
             : tr("ai-usage-unknown");
         const providerCell = node(
           "td",
@@ -670,6 +751,52 @@ function attach(ui, zotero, win) {
     actions.className += " ai-config-actions";
     card.append(actions, status);
     parent.append(card);
+    const automatic = node("section", "settings-setting");
+    const label = node("div", "settings-setting-label");
+    const title = node("h3", "", tr("settings-annotation-titles"));
+    title.id = "settings-annotation-titles-label";
+    const note = node(
+      "span",
+      "settings-setting-note",
+      tr("settings-annotation-titles-note"),
+    );
+    note.id = "settings-annotation-titles-description";
+    label.append(title, note);
+    const controls = node("div", "settings-setting-controls"),
+      toggleLabel = node("label", "settings-switch"),
+      toggle = node("input", "");
+    const pref = "extensions.zotero.zotracer.dashboard.autoAnnotationTitles";
+    toggle.id = "settings-annotation-titles";
+    toggle.type = "checkbox";
+    toggle.setAttribute("role", "switch");
+    toggle.setAttribute("aria-labelledby", title.id);
+    toggle.setAttribute("aria-describedby", note.id);
+    toggle.checked = zotero.Prefs.get(pref, true) !== false;
+    const message = node("span", "settings-status");
+    message.setAttribute("role", "status");
+    toggle.addEventListener("change", () => {
+      try {
+        zotero.Prefs.set(pref, toggle.checked, true);
+        message.textContent = "";
+      } catch {
+        toggle.checked = !toggle.checked;
+        message.textContent = tr("settings-updates-failed");
+      }
+    });
+    toggleLabel.append(toggle);
+    const run = button(
+      tr("settings-annotation-titles-run"),
+      generateTitlesNow,
+      "settings-annotation-titles-run",
+    );
+    const result = node("span", "settings-status");
+    result.id = "settings-annotation-titles-result";
+    result.setAttribute("role", "status");
+    controls.append(toggleLabel, run, message, result);
+    run.title = tr("settings-annotation-titles-run-note");
+    automatic.append(label, controls);
+    parent.append(automatic);
+    paintTitleGeneration();
     renderUsage(parent);
     if (!state.usage && !state.usageLoading && !state.usageError)
       void loadUsage();

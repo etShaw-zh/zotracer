@@ -1,3 +1,4 @@
+import { ResearchNavigation } from "./modules/researchNavigation";
 import { DiagnosticLog } from "./modules/diagnostics";
 import { config, version } from "../package.json";
 import { PluginUpdater } from "./modules/pluginUpdater";
@@ -29,6 +30,7 @@ async function stopStorage() {
     Zotero.Notifier.unregisterObserver(notifierID);
     notifierID = undefined;
   }
+  await ResearchNavigation.getInstance().stop();
   await ActivityLog.stop();
   await DatabaseManager.getInstance().cleanup();
 }
@@ -45,6 +47,7 @@ async function onStartup() {
     ZoTracer?: {
       DatabaseManager?: typeof DatabaseManager;
       HttpClient?: typeof HttpClient;
+      ResearchNavigation?: ResearchNavigation;
       Diagnostics?: DiagnosticLog;
       version?: string;
       Updater?: PluginUpdater;
@@ -94,6 +97,21 @@ async function onStartup() {
       .catch(() => diagnostics.record("updates.release.failed"));
   }
   plugin.DatabaseManager = DatabaseManager;
+  plugin.ResearchNavigation = ResearchNavigation.getInstance();
+  if (typeof __env__ !== "undefined" && __env__ === "development") {
+    try {
+      const env = (Components.classes as any)[
+        "@mozilla.org/process/environment;1"
+      ].getService(Components.interfaces.nsIEnvironment);
+      if (env.get("npm_lifecycle_event") === "start") {
+        // @ts-ignore - development-only module
+        const devAI = await import("./modules/developmentAI.mjs");
+        plugin.ResearchNavigation.aiSession = devAI.createDevelopmentAI(env);
+      }
+    } catch {
+      ztoolkit.log("[ZoTracer] Invalid development AI settings");
+    }
+  }
   plugin.HttpClient = HttpClient;
   const updater = new PluginUpdater({
     get manager() {
@@ -114,6 +132,7 @@ async function onStartup() {
   });
 
   registerActivityNotifier();
+  ResearchNavigation.getInstance().start();
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
   );

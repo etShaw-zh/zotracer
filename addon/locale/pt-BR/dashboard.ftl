@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = Atual
 onboarding-telemetry-reason = Usado para avaliar a sincronização.
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = Títulos automáticos de anotações
+settings-annotation-titles-note = Criar títulos para anotações novas ou editadas e incluir uma nota se necessário.
+
+settings-annotation-titles-run = Gerar agora
+settings-annotation-titles-run-note = Completar títulos pendentes de documentos abertos e anotações na fila com a configuração de IA salva. Preservar títulos válidos.
+settings-annotation-titles-preparing = Preparando anotações…
+settings-annotation-titles-progress = Processando { $done } / { $total } anotações…
+settings-annotation-titles-complete = { $count } títulos gerados.
+settings-annotation-titles-empty = Não há títulos pendentes.
+settings-annotation-titles-configuration = Salve uma configuração de IA válida primeiro.
+settings-annotation-titles-busy = A geração já está em andamento. Aguarde um momento.
+settings-annotation-titles-failed = { $count } títulos gerados; { $failed } ainda pendentes. Tente mais tarde.
+settings-annotation-titles-error = Falha na geração. Verifique a configuração de IA e tente novamente.
+settings-annotation-titles-reason-output = A resposta do modelo foi truncada.
+settings-annotation-titles-reason-response = O modelo não retornou todos os títulos válidos.
+settings-annotation-titles-reason-connection = Falha de conexão ou tempo esgotado.
+settings-annotation-titles-reason-http = O serviço retornou HTTP { $code }. Verifique a configuração ou o serviço.
+settings-annotation-titles-reason-changed = A anotação mudou durante a geração. Gere novamente.

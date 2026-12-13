@@ -209,7 +209,7 @@ const ZoTracerActivityLog = {
     );
   },
   formatActivityDescription(activity) {
-    return `<span class="activity-action">${this.escape(this.actionLabel(activity))}</span><span>${this.escape(activity.annotationText || activity.annotationComment || String(activity.noteText || "").replace(/<[^>]*>/g, " "))}</span>`;
+    return `<span class="activity-action">${this.escape(this.actionLabel(activity))}</span>${activity.annotationTitle ? '<strong class="annotation-heading">AI · ' + this.escape(activity.annotationTitle) + "</strong>" : ""}<span>${this.escape(activity.annotationText || activity.annotationComment || String(activity.noteText || "").replace(/<[^>]*>/g, " "))}</span>`;
   },
   actionLabel(row) {
     if (row.itemType === "attachment") {
@@ -587,6 +587,7 @@ const ZoTracerActivityLog = {
     const paged = typeof this.manager.getDashboardActivitiesPage === "function";
     try {
       await this.manager.init();
+      const titleRevision = this.manager.annotationTitleRevision;
       const pubRequestId = ++this.publicationsRequestId;
       const [rows, relations, publications] = await Promise.all([
         paged
@@ -603,6 +604,7 @@ const ZoTracerActivityLog = {
           : Promise.resolve([]),
       ]);
       if (requestId !== this.loadRequestId) return;
+      this.titleRevision = titleRevision;
       this.loadedFrom = paged ? (from ?? null) : null;
 
       if (pubRequestId === this.publicationsRequestId)
@@ -1089,6 +1091,12 @@ const ZoTracerActivityLog = {
     // Milestones need the full timeline. Entering the view from a windowed
     // dashboard must fetch it; renderMilestones() paints once loadData() ends.
     if (view === "milestones" && this.manager) void this.ensureAllActivities();
+    if (
+      this.ready &&
+      (view === "activity" || view === "reports") &&
+      this.manager?.annotationTitleRevision !== this.titleRevision
+    )
+      void this.loadData();
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
       if (view === "rankings") this.renderRankings();
@@ -2251,16 +2259,32 @@ const ZoTracerActivityLog = {
       ),
     ];
   },
-  createExcerptNode(text, sourceRow) {
+  createExcerptNode(text, sourceRow, withTitle = true) {
     if (this.isAnnotationTarget(sourceRow)) {
       const button = this.node(
         "button",
         "operation-excerpt operation-excerpt-link",
         text,
       );
+      if (withTitle && sourceRow.annotationTitle) {
+        button.textContent = "";
+        button.append(
+          this.node(
+            "strong",
+            "annotation-heading",
+            "AI · " + sourceRow.annotationTitle,
+          ),
+          this.node("span", "annotation-original", text),
+        );
+      }
       button.type = "button";
       button.title = msg("open-annotation-title");
-      button.setAttribute("aria-label", msg("open-annotation-title"));
+      button.setAttribute(
+        "aria-label",
+        [msg("open-annotation-title"), sourceRow.annotationTitle, text]
+          .filter(Boolean)
+          .join(" · "),
+      );
       button.addEventListener("click", () => this.openArticle(sourceRow));
       return button;
     }
@@ -2333,10 +2357,17 @@ const ZoTracerActivityLog = {
     const previewMap = new Map();
     for (const groupRow of group.rows) {
       for (const text of this.activityTexts(groupRow)) {
-        if (!previewMap.has(text)) previewMap.set(text, groupRow);
+        const key = groupRow.annotationTitle
+          ? JSON.stringify([
+              groupRow.libraryId,
+              groupRow.annotationKey,
+              groupRow.annotationTitle,
+            ])
+          : text;
+        if (!previewMap.has(key)) previewMap.set(key, [text, groupRow]);
       }
     }
-    for (const [text, sourceRow] of [...previewMap.entries()].slice(0, 2))
+    for (const [text, sourceRow] of [...previewMap.values()].slice(0, 2))
       content.appendChild(this.createExcerptNode(text, sourceRow));
     const tags = [
       ...new Set(group.rows.flatMap((row) => this.model.tagNames(row))),
@@ -2390,8 +2421,17 @@ const ZoTracerActivityLog = {
           }
           const origin = this.originLabel(operation);
           if (origin) item.append(this.node("p", "activity-origin", origin));
-          for (const text of this.activityTexts(operation, Infinity))
-            item.appendChild(this.createExcerptNode(text, operation));
+          this.activityTexts(operation, Infinity).forEach((text, i) =>
+            item.appendChild(this.createExcerptNode(text, operation, i === 0)),
+          );
+          if (operation.annotationAIComment)
+            item.append(
+              this.node(
+                "p",
+                "operation-excerpt annotation-ai-note",
+                "AI · " + operation.annotationAIComment,
+              ),
+            );
           operations.appendChild(item);
         }
       } catch (error) {

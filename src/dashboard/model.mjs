@@ -146,6 +146,7 @@ function filterActivities(rows, options = {}) {
         !text ||
         [
           row.articleTitle,
+          row.annotationTitle,
           row.annotationText,
           row.annotationComment,
           row.noteText,

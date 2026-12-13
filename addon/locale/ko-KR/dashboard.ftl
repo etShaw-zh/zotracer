@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = 현재
 onboarding-telemetry-reason = 동기화 기능 평가에 사용됩니다.
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = 주석 제목 자동 생성
+settings-annotation-titles-note = 주석을 추가하거나 수정하면 짧은 제목을 만들고 필요에 따라 설명을 덧붙입니다.
+
+settings-annotation-titles-run = 지금 생성
+settings-annotation-titles-run-note = 저장한 AI 설정으로 열린 문헌과 대기 중인 주석의 누락된 제목을 만듭니다. 유효한 제목은 유지합니다.
+settings-annotation-titles-preparing = 주석 준비 중…
+settings-annotation-titles-progress = { $done } / { $total }개 처리 중…
+settings-annotation-titles-complete = 제목 { $count }개를 생성했습니다.
+settings-annotation-titles-empty = 생성할 제목이 없습니다.
+settings-annotation-titles-configuration = 유효한 AI 설정을 먼저 저장하세요.
+settings-annotation-titles-busy = 이미 생성 중입니다. 잠시 후 다시 시도하세요.
+settings-annotation-titles-failed = { $count }개 생성, { $failed }개 미완료. 나중에 다시 시도하세요.
+settings-annotation-titles-error = 생성하지 못했습니다. AI 설정을 확인하고 다시 시도하세요.
+settings-annotation-titles-reason-output = 모델 출력이 잘렸습니다.
+settings-annotation-titles-reason-response = 유효한 제목이 모두 반환되지 않았습니다.
+settings-annotation-titles-reason-connection = 연결 실패 또는 요청 시간 초과입니다.
+settings-annotation-titles-reason-http = HTTP { $code }가 반환되었습니다. 설정이나 서비스를 확인하세요.
+settings-annotation-titles-reason-changed = 생성 중 주석이 변경되었습니다. 다시 생성하세요.

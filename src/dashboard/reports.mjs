@@ -610,18 +610,31 @@ function attach(ui, zotero, win) {
             ex.comment && ex.text
               ? `${ex.comment} — “${ex.text}”`
               : ex.comment || ex.text;
-          if (
-            ex.kind === "annotation" &&
-            (ex.annotationKey || ex.annotationId)
-          ) {
-            const exBtn = el(
-              doc,
-              "button",
-              "operation-excerpt operation-excerpt-link",
-              labelText,
+          const linked =
+            ex.kind === "annotation" && (ex.annotationKey || ex.annotationId);
+          const excerpt = el(
+            doc,
+            linked ? "button" : "p",
+            linked
+              ? "operation-excerpt operation-excerpt-link"
+              : "operation-excerpt",
+            labelText,
+          );
+          if (ex.annotationTitle) {
+            excerpt.textContent = "";
+            excerpt.append(
+              el(
+                doc,
+                "strong",
+                "annotation-heading",
+                "AI · " + ex.annotationTitle,
+              ),
+              el(doc, "span", "annotation-original", labelText),
             );
-            exBtn.type = "button";
-            exBtn.addEventListener("click", () =>
+          }
+          if (linked) {
+            excerpt.type = "button";
+            excerpt.addEventListener("click", () =>
               ui.openArticle({
                 articleId: article.articleId,
                 articleKey: article.articleKey,
@@ -632,10 +645,8 @@ function attach(ui, zotero, win) {
                 annotationKey: ex.annotationKey,
               }),
             );
-            item.append(exBtn);
-          } else {
-            item.append(el(doc, "p", "operation-excerpt", labelText));
           }
+          item.append(excerpt);
           excerptsBox.append(item);
         }
         row.append(excerptsBox);

@@ -221,3 +221,28 @@ test("HTTP usage is recorded even when the later insight parser rejects the cont
   assert.equal(events[1].success, true);
   assert.deepEqual(events[1].usage, { input: 10, output: 3, total: 13 });
 });
+
+test("request accounting preserves only safe status codes for title diagnostics", async () => {
+  const request = createTrackedRequest(
+    async () => {
+      throw {
+        status: 429,
+        message: "private-key and provider payload",
+        xmlhttp: { response: { private: "body" } },
+      };
+    },
+    async () => {},
+    {
+      provider: "custom",
+      endpoint: "https://example.test/v1/chat/completions",
+      model: "m",
+      kind: "generation",
+    },
+  );
+  await assert.rejects(
+    request("POST", "https://example.test/v1/chat/completions", {}),
+    (error) =>
+      error.status === 429 &&
+      !/private-key|provider payload/.test(error.message),
+  );
+});

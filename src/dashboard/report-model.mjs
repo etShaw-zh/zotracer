@@ -401,6 +401,9 @@ function extractArticleExcerpts(model, rows, limit = 3) {
     seen.add(dedupeKey);
     excerpts.push({
       kind: cat === "annotations" ? "annotation" : "note",
+      ...(cat === "annotations" && row.annotationTitle
+        ? { annotationTitle: row.annotationTitle }
+        : {}),
       text: cat === "annotations" ? quote : note,
       comment: cat === "annotations" ? comment : "",
       date: model.dayKey(row.timestamp),
@@ -966,6 +969,13 @@ function formatReportMarkdown(report, options = {}) {
             ex.comment && ex.text
               ? `${ex.comment} — "${ex.text}"`
               : ex.comment || ex.text;
+          if (ex.annotationTitle)
+            lines.push(
+              "  AI · " +
+                escapeMarkdownLinkText(ex.annotationTitle)
+                  .replace(/[\r\n]/g, " ")
+                  .replace(/</g, "&lt;"),
+            );
           if (text) lines.push(`  > ${text.replace(/\r?\n/g, " ")}`);
         }
       }
@@ -1275,7 +1285,7 @@ function formatReportHTML(report, options = {}) {
                       ex.comment && ex.text
                         ? `${ex.comment} — “${ex.text}”`
                         : ex.comment || ex.text;
-                    return `<div class="excerpt">${dot}<blockquote>${escapeHtml(body)}</blockquote></div>`;
+                    return `<div class="excerpt">${dot}<blockquote>${ex.annotationTitle ? `<strong>AI · ${escapeHtml(ex.annotationTitle)}</strong><br>` : ""}${escapeHtml(body)}</blockquote></div>`;
                   })
                   .join("")}</div>`
               : "";

@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = Current
 onboarding-telemetry-reason = Used to evaluate sync.
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = Automatic annotation titles
+settings-annotation-titles-note = Generate titles for new or edited annotations and add brief notes when needed.
+
+settings-annotation-titles-run = Generate now
+settings-annotation-titles-run-note = Fill missing titles for open documents and queued annotations. Keep valid titles and use the saved AI configuration.
+settings-annotation-titles-preparing = Preparing annotations…
+settings-annotation-titles-progress = Processing { $done } / { $total } annotations…
+settings-annotation-titles-complete = Generated { $count } titles.
+settings-annotation-titles-empty = No annotations need titles.
+settings-annotation-titles-configuration = Save a valid AI configuration first.
+settings-annotation-titles-busy = Generation is already running. Please try again shortly.
+settings-annotation-titles-failed = Generated { $count } titles; { $failed } remain unfinished. Try again later.
+settings-annotation-titles-error = Generation failed. Check your AI configuration and try again.
+settings-annotation-titles-reason-output = Model output was truncated.
+settings-annotation-titles-reason-response = The model did not return a complete set of valid titles.
+settings-annotation-titles-reason-connection = Connection failed or the request timed out.
+settings-annotation-titles-reason-http = The service returned HTTP { $code }. Check configuration or service availability.
+settings-annotation-titles-reason-changed = The annotation changed during generation. Generate again.

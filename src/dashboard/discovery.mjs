@@ -190,6 +190,18 @@ function attach(ui, zotero, win, dependencies = {}) {
     r.articleKey === e.articleKey && r.libraryID === e.libraryID;
   const bibliography = (e) =>
     [e.authors, e.journal, e.publicationDate].filter(Boolean).join(" · ");
+  function appendAnnotationHeading(parent, e) {
+    if (e?.annotationTitle)
+      parent.append(
+        node("strong", "annotation-heading", "AI · " + e.annotationTitle),
+      );
+  }
+  function appendAnnotationNote(parent, e) {
+    if (e.annotationAIComment)
+      parent.append(
+        node("p", "annotation-ai-note", "AI · " + e.annotationAIComment),
+      );
+  }
   function content(card, e, title = e.title) {
     if (e.kind === "article")
       card.append(
@@ -197,7 +209,9 @@ function attach(ui, zotero, win, dependencies = {}) {
         node("p", "muted", bibliography(e)),
       );
     else {
+      appendAnnotationHeading(card, e);
       card.append(node("blockquote", "discovery-quote", e.text));
+      appendAnnotationNote(card, e);
       if (title) card.append(node("h3", "discovery-source-title", title));
     }
     card.append(tags(e.tags));
@@ -270,8 +284,9 @@ function attach(ui, zotero, win, dependencies = {}) {
     const wrap = node("div", "discovery-fragment");
     wrap.append(
       node("p", "discovery-fragment-meta", kind(e) + " · " + date(e.timestamp)),
-      node(e.kind === "article" ? "h4" : "blockquote", "", e.text),
     );
+    appendAnnotationHeading(wrap, e);
+    wrap.append(node(e.kind === "article" ? "h4" : "blockquote", "", e.text));
     const source = openSource(e);
     if (source) wrap.append(source);
     return wrap;
@@ -575,6 +590,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       const bib = bibliography(current);
       if (bib) body.append(node("p", "discovery-wander-bib muted", bib));
     } else {
+      appendAnnotationHeading(body, current);
       body.append(
         node(
           "blockquote",
@@ -583,6 +599,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         ),
       );
     }
+    appendAnnotationNote(body, current);
     card.append(body);
 
     const sourceLink = openSource(current);
@@ -644,8 +661,9 @@ function attach(ui, zotero, win, dependencies = {}) {
         );
         const fragSource = openSource(e);
         if (fragSource) fragHead.append(fragSource);
+        wrap.append(fragHead);
+        appendAnnotationHeading(wrap, e);
         wrap.append(
-          fragHead,
           node(e.kind === "article" ? "h4" : "blockquote", "", e.text),
         );
         list.append(wrap);
@@ -1155,13 +1173,21 @@ function attach(ui, zotero, win, dependencies = {}) {
           const record = run.records.find((item) => item.id === id);
           if (!record) continue;
           const evidence = node("div", "discovery-evidence");
+          const live = state.evidence.find((item) => item.id === id);
           evidence.append(
             node("h4", "", record.title),
             node("p", "muted", date(record.date)),
+          );
+          if (
+            live &&
+            live.text.startsWith(record.text) &&
+            live.title === record.title
+          )
+            appendAnnotationHeading(evidence, live);
+          evidence.append(
             node("blockquote", "discovery-quote", record.text),
             tags(record.tags),
           );
-          const live = state.evidence.find((item) => item.id === id);
           const source = live ? openSource(live) : null;
           if (source) evidence.append(source);
           details.append(evidence);
@@ -1417,6 +1443,7 @@ function attach(ui, zotero, win, dependencies = {}) {
             node("h4", "discovery-preview-heading", rec.title || rec.text),
           );
         } else {
+          appendAnnotationHeading(item, candidate);
           item.append(node("blockquote", "discovery-preview-text", rec.text));
         }
         const itemMeta = node("div", "discovery-preview-item-meta");
@@ -1950,7 +1977,13 @@ function attach(ui, zotero, win, dependencies = {}) {
     clearAI();
     if (views.includes(ui.view)) void ui.renderDiscovery();
   };
+  let titleRevision;
   ui.renderDiscovery = function (force = false) {
+    const revisionNow = ui.manager?.annotationTitleRevision;
+    if (revisionNow !== titleRevision) {
+      if (state.data && !state.busy && !state.composerOpen) force = true;
+      if (!state.busy && !state.composerOpen) titleRevision = revisionNow;
+    }
     if (state.disposed) return Promise.resolve();
     if (force) {
       state.revision++;

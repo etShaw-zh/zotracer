@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = 今回
 onboarding-telemetry-reason = 同期機能の評価に使用します。
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = 注釈の短いタイトルを自動生成
+settings-annotation-titles-note = 注釈の追加・編集時に短いタイトルを付け、必要に応じて解説を添えます。
+
+settings-annotation-titles-run = 今すぐ生成
+settings-annotation-titles-run-note = 保存済みの AI 設定で、開いている文献と処理待ちの注釈の不足タイトルを生成します。有効なタイトルは保持します。
+settings-annotation-titles-preparing = 注釈を準備中…
+settings-annotation-titles-progress = { $done } / { $total } 件を処理中…
+settings-annotation-titles-complete = { $count } 件のタイトルを生成しました。
+settings-annotation-titles-empty = 生成が必要な注釈はありません。
+settings-annotation-titles-configuration = 有効な AI 設定を先に保存してください。
+settings-annotation-titles-busy = 生成処理が進行中です。しばらくお待ちください。
+settings-annotation-titles-failed = { $count } 件を生成、{ $failed } 件が未完了です。後で再試行してください。
+settings-annotation-titles-error = 生成に失敗しました。AI 設定を確認して再試行してください。
+settings-annotation-titles-reason-output = モデルの出力が途中で切れました。
+settings-annotation-titles-reason-response = 有効なタイトルがすべて返されませんでした。
+settings-annotation-titles-reason-connection = 接続失敗またはタイムアウトです。
+settings-annotation-titles-reason-http = HTTP { $code } が返されました。設定やサービスを確認してください。
+settings-annotation-titles-reason-changed = 生成中に注釈が変更されました。再生成してください。

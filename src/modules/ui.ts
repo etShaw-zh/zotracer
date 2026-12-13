@@ -1,3 +1,5 @@
+import { ResearchNavigation } from "./researchNavigation";
+import { NAVIGATION_STRINGS } from "./navigationStrings";
 import { config, version } from "../../package.json";
 import { getString } from "../utils/locale";
 import { installReadingHistoryEntry } from "./readingHistoryEntry";
@@ -1213,6 +1215,43 @@ export class UIManager {
       const database = manager.getInstance();
       state.handle = installStatusWidget({
         doc: win.document,
+        sidebarHost:
+          win.document.getElementById("tabs-deck")?.parentElement ?? undefined,
+        sharedSidebar: {
+          getTarget: () => {
+            const library =
+              (win as any).Zotero_Tabs?.selectedType === "library";
+            const host = win.document.getElementById(
+              library ? "zotero-item-pane" : "zotero-context-pane",
+            );
+            return host
+              ? {
+                  host,
+                  splitter: win.document.getElementById(
+                    library
+                      ? "zotero-items-splitter"
+                      : "zotero-context-splitter",
+                  ),
+                }
+              : undefined;
+          },
+        },
+        navigation: {
+          generateTitles: (onProgress) =>
+            ResearchNavigation.getInstance().generateNow(win, onProgress),
+          getDocuments: () => ResearchNavigation.getInstance().documents(win),
+          locate: (row) => ResearchNavigation.getInstance().locate(win, row),
+          subscribe: (listener) =>
+            ResearchNavigation.getInstance().subscribe(listener),
+          strings:
+            NAVIGATION_STRINGS[widgetLocale() || "en-US"] ||
+            NAVIGATION_STRINGS[
+              widgetLocale()?.split("-")[0] === "zh" ? "zh-CN" : "en-US"
+            ],
+          read: (key) => readPref(`${config.prefsPrefix}.navigation.${key}`),
+          write: (key, value) =>
+            writePref(`${config.prefsPrefix}.navigation.${key}`, value),
+        },
         container,
         anchor: win.document.getElementById("zotero-tb-sync"),
         getSummary: () => database.getActivitySummary(),
@@ -1385,6 +1424,14 @@ export class UIManager {
   }
 
   private installStatusHint(win: Window, state: StatusWidgetState): void {
+    const language = String(
+      Zotero.Prefs.get(LANGUAGE_PREF, true) || Zotero.locale || "en-US",
+    );
+    const copy =
+      NAVIGATION_STRINGS[language] ||
+      NAVIGATION_STRINGS[Zotero.locale] ||
+      NAVIGATION_STRINGS["en-US"];
+
     state.hintDispose?.();
     state.hintDispose = undefined;
     try {
@@ -1398,15 +1445,9 @@ export class UIManager {
         getPref: (key) => Zotero.Prefs.get(key, true),
         setPref: (key, value) => Zotero.Prefs.set(key, value, true),
         strings: {
-          title: localizedString(
-            "status-widget-hint-title",
-            "This is your research activity",
-          ),
-          description: localizedString(
-            "status-widget-hint-description",
-            "Click the mark to see research updates. Right-click to choose the metrics; the panel's gear opens settings.",
-          ),
-          open: localizedString("status-widget-hint-open", "Open dashboard"),
+          title: copy.label,
+          description: copy.hint,
+          open: copy.label,
           dismiss: localizedString("status-widget-hint-dismiss", "Got it"),
           never: localizedString(
             "status-widget-hint-never",
@@ -1414,7 +1455,7 @@ export class UIManager {
           ),
         },
         open: () => {
-          void this.openActivityLogWindow(win);
+          state.handle?.showNavigation?.();
         },
         onError: (error) =>
           ztoolkit.log("[ZoTracer] Status hint failed", error),

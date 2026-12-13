@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = 本版
 onboarding-telemetry-reason = 用于评估同步功能。
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = 自动生成批注短标题
+settings-annotation-titles-note = 新增或修改批注时生成短标题，必要时补充简评。
+
+settings-annotation-titles-run = 立即生成
+settings-annotation-titles-run-note = 为已打开文献中的批注和排队中的批注补齐短标题。
+settings-annotation-titles-preparing = 正在准备批注…
+settings-annotation-titles-progress = 正在处理 { $done } / { $total } 条批注…
+settings-annotation-titles-complete = 已生成 { $count } 条短标题。
+settings-annotation-titles-empty = 暂无需要生成标题的批注。
+settings-annotation-titles-configuration = 请先保存可用的 AI 配置。
+settings-annotation-titles-busy = 后台正在生成，请稍后再试。
+settings-annotation-titles-failed = 已生成 { $count } 条，{ $failed } 条暂未完成，可稍后重试。
+settings-annotation-titles-error = 生成失败，请检查 AI 配置后重试。
+settings-annotation-titles-reason-output = 模型输出被截断。
+settings-annotation-titles-reason-response = 模型未返回完整有效的标题。
+settings-annotation-titles-reason-connection = 连接失败或请求超时。
+settings-annotation-titles-reason-http = 接口返回 HTTP { $code }，请检查配置或服务状态。
+settings-annotation-titles-reason-changed = 生成期间批注已修改，请重新生成。

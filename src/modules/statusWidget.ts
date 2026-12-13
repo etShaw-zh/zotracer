@@ -1,3 +1,11 @@
+import {
+  installSharedSidebar,
+  type SharedSidebarOptions,
+} from "./sharedSidebar";
+import {
+  installNavigationView,
+  type NavigationOptions,
+} from "./navigationView";
 /**
  * Title-bar status pill: two stacked slots in Zotero's top-right toolbar.
  * Each slot shows a number above its metric name, the left slot is the
@@ -91,6 +99,9 @@ export interface StatusWidgetStrings {
 }
 
 export interface StatusWidgetOptions {
+  navigation?: NavigationOptions;
+  sidebarHost?: Element;
+  sharedSidebar?: SharedSidebarOptions;
   doc: Document;
   /** `#zotero-tabs-toolbar`, the container holding the sync button. */
   container: Element;
@@ -118,6 +129,7 @@ export interface StatusWidgetOptions {
 }
 
 export interface StatusWidgetHandle {
+  showNavigation?: () => void;
   refresh: () => Promise<void>;
   /** Repaint from the current preferences without another query. */
   render: () => void;
@@ -219,6 +231,9 @@ export function installStatusWidget(
 ): StatusWidgetHandle {
   const {
     doc,
+    navigation,
+    sidebarHost,
+    sharedSidebar,
     container,
     anchor,
     getSummary,
@@ -252,7 +267,7 @@ export function installStatusWidget(
   const button = create(doc, HTML_NS, "button", {
     type: "button",
     class: "zotracer-status-button",
-    "aria-haspopup": "dialog",
+    "aria-controls": STATUS_WIDGET_PANEL_ID,
     "aria-expanded": "false",
   });
 
@@ -327,11 +342,10 @@ export function installStatusWidget(
   root.append(button, separator, menu);
 
   // ---------------------------------------------------------------- panel
-  const panel = create(doc, XUL_NS, "panel", {
+  const panel = create(doc, HTML_NS, "aside", {
     id: STATUS_WIDGET_PANEL_ID,
-    type: "arrow",
-    animate: "false",
-    role: "dialog",
+    "data-hidden": "true",
+    role: "complementary",
     "aria-label": strings.updates?.title ?? strings.label,
   }) as XulPopup;
   const body = create(doc, HTML_NS, "div", { class: "zotracer-panel" });
@@ -423,10 +437,219 @@ export function installStatusWidget(
   settingsButton.setAttribute("title", settingsLabel);
   settingsButton.append(panelIcon("settings"));
   updatesHead.append(settingsButton);
+  const generationStatus = create(doc, HTML_NS, "div", {
+    class: "zotracer-nav-message",
+    id: "zotracer-title-generation-result",
+    role: "status",
+  });
+  if (navigation?.generateTitles) {
+    const generate = create(doc, HTML_NS, "button", {
+      type: "button",
+      class: "zotracer-panel-generate",
+    }) as HTMLButtonElement;
+    const caption = navigation.strings.generate || "Generate titles";
+    generate.textContent = caption;
+    const message = (key: string, args: Record<string, unknown> = {}) =>
+      (navigation.strings[key] || key).replace(
+        /\{\s*\$?(\w+)\s*\}/g,
+        (_, name) => String(args[name] ?? ""),
+      );
+    let running = false;
+    generate.addEventListener("click", async () => {
+      if (running) return;
+      running = true;
+      generate.disabled = true;
+      generationStatus.textContent = message("generationPreparing");
+      try {
+        const result = await navigation.generateTitles!((value) => {
+          if (!active) return;
+          generationStatus.textContent = message("generationProgress", value);
+        });
+        if (!active) return;
+        const key =
+          result.status === "complete"
+            ? "generationComplete"
+            : result.status === "empty"
+              ? "generationEmpty"
+              : result.status === "configuration"
+                ? "generationConfiguration"
+                : result.status === "busy"
+                  ? "generationBusy"
+                  : result.status === "failed"
+                    ? "generationFailed"
+                    : "generationError";
+        generationStatus.textContent = message(key, {
+          count: result.generated,
+          failed: result.failed,
+        });
+        if (result.reason) {
+          const kind =
+            result.reason === "output_limit"
+              ? "Output"
+              : ["invalid_response", "missing_titles"].includes(result.reason)
+                ? "Response"
+                : result.reason === "content_changed"
+                  ? "Changed"
+                  : /^http_\d{3}$/.test(result.reason)
+                    ? "Http"
+                    : "Connection";
+          generationStatus.textContent +=
+            " " +
+            message("generationReason" + kind, {
+              code: result.reason.slice(5),
+            });
+        }
+        if (currentTab === "navigation") void navView?.refresh();
+      } catch {
+        if (active) generationStatus.textContent = message("generationError");
+      } finally {
+        running = false;
+        if (active) generate.disabled = false;
+      }
+    });
+    footer.append(generate);
+  }
   footer.append(openButton);
-  body.append(updatesSection, footer);
+  body.append(updatesSection, generationStatus, footer);
   panel.append(body);
-  (doc.documentElement ?? root).append(panel);
+  const mount = sidebarHost ?? doc.documentElement ?? root;
+  mount.append(panel);
+  const shared = sharedSidebar
+    ? installSharedSidebar(panel, mount, sharedSidebar, () => closePanel(false))
+    : undefined;
+  panel.state = "closed";
+  const text = (key: string, fallback: string) =>
+    navigation?.strings[key] || fallback;
+  const tabs = create(doc, HTML_NS, "div", {
+    class: "zotracer-sidebar-tabs",
+    role: "tablist",
+  });
+  const navTab = create(doc, HTML_NS, "button", {
+    type: "button",
+    role: "tab",
+    id: "zotracer-nav-tab",
+    "aria-controls": "zotracer-navigation",
+  });
+  const updatesTab = create(doc, HTML_NS, "button", {
+    type: "button",
+    role: "tab",
+    id: "zotracer-updates-tab",
+    "aria-controls": "zotracer-updates-section",
+  });
+  navTab.textContent = text("navigation", "Navigation");
+  const close = create(doc, HTML_NS, "button", {
+    type: "button",
+    class: "zotracer-sidebar-close",
+    "aria-label": text("close", "Close"),
+  });
+  close.textContent = "×";
+  tabs.append(navTab, updatesTab);
+  tabs.append(close);
+  const navigationHost = create(doc, HTML_NS, "div", {
+    id: "zotracer-navigation",
+    class: "zotracer-navigation",
+    role: "tabpanel",
+    "aria-labelledby": "zotracer-nav-tab",
+  });
+  updatesSection.setAttribute("id", "zotracer-updates-section");
+  updatesSection.setAttribute("role", "tabpanel");
+  updatesSection.setAttribute("aria-labelledby", "zotracer-updates-tab");
+  body.insertBefore(tabs, updatesSection);
+  body.insertBefore(navigationHost, updatesSection);
+  const navView = navigation
+    ? installNavigationView(doc, navigationHost, navigation)
+    : undefined;
+  let currentTab =
+    navigation?.read?.("tab") === "updates" || !navigation
+      ? "updates"
+      : "navigation";
+  function setTab(value: string) {
+    currentTab = value;
+    navTab.setAttribute("aria-selected", String(value === "navigation"));
+    updatesTab.setAttribute("aria-selected", String(value === "updates"));
+    navTab.setAttribute("tabindex", value === "navigation" ? "0" : "-1");
+    updatesTab.setAttribute("tabindex", value === "updates" ? "0" : "-1");
+    navigationHost.setAttribute("data-hidden", String(value !== "navigation"));
+    updatesSection.setAttribute("data-hidden", String(value !== "updates"));
+    navigation?.write?.("tab", value);
+    if (value === "navigation" && panel.state === "open")
+      void navView?.refresh();
+  }
+  navTab.addEventListener("click", () => setTab("navigation"));
+  updatesTab.addEventListener("click", () => setTab("updates"));
+  close.addEventListener("click", () => closePanel());
+  tabs.addEventListener("keydown", (event) => {
+    const key = (event as KeyboardEvent).key;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+    event.preventDefault();
+    setTab(
+      key === "Home"
+        ? "navigation"
+        : key === "End"
+          ? "updates"
+          : currentTab === "navigation"
+            ? "updates"
+            : "navigation",
+    );
+    (
+      (currentTab === "navigation" ? navTab : updatesTab) as HTMLElement
+    ).focus?.();
+  });
+  setTab(currentTab);
+  const resize = create(doc, HTML_NS, "div", {
+    class: "zotracer-sidebar-resize",
+    role: "separator",
+    tabindex: "0",
+    "aria-orientation": "vertical",
+    "aria-label": text("resize", "Resize sidebar"),
+  });
+  panel.insertBefore(resize, body);
+  let panelWidth = Math.max(
+    280,
+    Math.min(480, Number(navigation?.read?.("width")) || 340),
+  );
+  const setWidth = (width: number) => {
+    panelWidth = Math.max(280, Math.min(480, width));
+    (panel as HTMLElement).style?.setProperty("width", panelWidth + "px");
+    shared?.resize(panelWidth);
+    resize.setAttribute("aria-valuenow", String(panelWidth));
+    navigation?.write?.("width", String(panelWidth));
+  };
+  resize.setAttribute("aria-valuemin", "280");
+  resize.setAttribute("aria-valuemax", "480");
+  setWidth(panelWidth);
+  let dragging = false,
+    startX = 0,
+    startWidth = 0;
+  const stopResize = () => {
+    dragging = false;
+    doc.defaultView?.removeEventListener("pointermove", onResize);
+    doc.defaultView?.removeEventListener("pointerup", stopResize);
+  };
+  const onResize = (event: Event) => {
+    if (dragging)
+      setWidth(startWidth + startX - (event as PointerEvent).clientX);
+  };
+  resize.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    dragging = true;
+    startX = (event as PointerEvent).clientX;
+    startWidth = panelWidth;
+    doc.defaultView?.addEventListener("pointermove", onResize);
+    doc.defaultView?.addEventListener("pointerup", stopResize);
+  });
+  resize.addEventListener("keydown", (event) => {
+    const key = (event as KeyboardEvent).key;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      event.preventDefault();
+      setWidth(panelWidth + (key === "ArrowLeft" ? 20 : -20));
+    }
+  });
+  const unsubscribeNavigation = navigation?.subscribe(() => {
+    if (panel.state === "open" && shared) setWidth(shared.show(panelWidth));
+    if (panel.state === "open" && currentTab === "navigation")
+      void navView?.refresh();
+  });
 
   let active = true;
   let summary: ActivitySummary | null = null;
@@ -435,7 +658,6 @@ export function installStatusWidget(
   let failed = false;
   let recovering = false;
   let inflight: Promise<void> | null = null;
-  let opening: Promise<void> | null = null;
   let queued = false;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -537,7 +759,6 @@ export function installStatusWidget(
       state.setAttribute("data-hidden", update.unread ? "false" : "true");
       row.append(kind, content, state);
       row.addEventListener("click", () => {
-        closePanel();
         void Promise.resolve(openUpdate?.(update))
           .catch(() => {})
           .finally(() => void loadUpdates());
@@ -585,6 +806,9 @@ export function installStatusWidget(
   }
 
   function renderPill() {
+    updatesTab.textContent =
+      (navigation?.strings.updates || strings.updates?.title || "Updates") +
+      (unreadUpdates > 0 ? " · " + unreadUpdates : "");
     if (!active) return;
     const slots = getSlots();
     renderSlot(primary, slots.primary);
@@ -657,7 +881,10 @@ export function installStatusWidget(
         ztoolkit.log("[ZoTracer] Unable to refresh the status widget", error);
       }
       renderPill();
-      if (panel.state === "open") renderUpdates();
+      if (panel.state === "open") {
+        renderUpdates();
+        if (currentTab === "navigation") void navView?.refresh();
+      }
     })().finally(() => {
       inflight = null;
       if (queued && active) {
@@ -668,27 +895,32 @@ export function installStatusWidget(
     return inflight;
   }
 
-  async function showPanel() {
+  async function showPanel(restoring = false) {
     if (!active) return;
-    if (opening) return opening;
-    opening = (async () => {
-      await loadUpdates();
-      if (!active) return;
-      if (panel.state !== "open") {
-        renderUpdates();
-        updatesList.scrollTop = 0;
-        panel.openPopup?.(button, "after_start", 0, 6);
-      }
-    })().finally(() => {
-      opening = null;
-    });
-    return opening;
+    if (shared && !shared.claim(restoring)) {
+      navigation?.write?.("open", "false");
+      return;
+    }
+    if (shared) setWidth(shared.show(panelWidth));
+    panel.state = "open";
+    panel.setAttribute("data-hidden", "false");
+    onPanelShown();
+    navigation?.write?.("open", "true");
+    renderUpdates();
+    await Promise.all([
+      loadUpdates(),
+      currentTab === "navigation" ? navView?.refresh() : undefined,
+    ]);
   }
-
-  function closePanel() {
-    if (panel.state === "open") panel.hidePopup?.();
+  function closePanel(focus = true) {
+    panel.state = "closed";
+    panel.setAttribute("data-hidden", "true");
+    onPanelHidden();
+    stopResize();
+    shared?.hide();
+    navigation?.write?.("open", "false");
+    if (focus) (button as HTMLElement).focus?.({ preventScroll: true });
   }
-
   function togglePanel() {
     if (panel.state === "open") closePanel();
     else void showPanel();
@@ -740,7 +972,6 @@ export function installStatusWidget(
     renderPill();
   };
   const onOpenClick = () => {
-    closePanel();
     open();
   };
   const onPanelShown = () => {
@@ -763,7 +994,6 @@ export function installStatusWidget(
     await loadUpdates();
   };
   const onSettingsClick = () => {
-    closePanel();
     openSettings?.();
   };
   updatesMarkAll.addEventListener("click", onMarkAllUpdates);
@@ -773,8 +1003,6 @@ export function installStatusWidget(
   menu.addEventListener("command", onMenuCommand);
   openButton.addEventListener("click", onOpenClick);
   settingsButton.addEventListener("click", onSettingsClick);
-  panel.addEventListener("popupshown", onPanelShown);
-  panel.addEventListener("popuphidden", onPanelHidden);
   const unsubscribe = subscribe?.(schedule);
 
   const view = doc.defaultView;
@@ -806,8 +1034,13 @@ export function installStatusWidget(
 
   renderPill();
   void load().finally(armRefresh);
+  if (navigation?.read?.("open") === "true") void showPanel(true);
 
   return {
+    showNavigation: () => {
+      setTab("navigation");
+      void showPanel();
+    },
     refresh: () => load(),
     render: () => renderPill(),
     dispose() {
@@ -824,8 +1057,10 @@ export function installStatusWidget(
       menu.removeEventListener("command", onMenuCommand);
       openButton.removeEventListener("click", onOpenClick);
       settingsButton.removeEventListener("click", onSettingsClick);
-      panel.removeEventListener("popupshown", onPanelShown);
-      panel.removeEventListener("popuphidden", onPanelHidden);
+      unsubscribeNavigation?.();
+      navView?.dispose();
+      stopResize();
+      shared?.dispose();
       try {
         panel.hidePopup?.();
       } catch {

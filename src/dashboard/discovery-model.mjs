@@ -89,6 +89,12 @@ function buildEvidence(rows, { source = "personal" } = {}) {
       articleKey,
       title: r.articleTitle || r.subjectTitle || "",
       text,
+      ...(kind === "annotation" && r.annotationTitle
+        ? {
+            annotationTitle: r.annotationTitle,
+            annotationAIComment: r.annotationAIComment || "",
+          }
+        : {}),
       comment: kind === "annotation" ? normalizeText(r.annotationComment) : "",
       timestamp: String(r.timestamp),
       tags: [...new Set([...tags(r.subjectTags), ...tags(r.annotationTags)])],

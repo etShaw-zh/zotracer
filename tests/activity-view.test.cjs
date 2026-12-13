@@ -1857,6 +1857,7 @@ test("renderActivityGroup routes annotation excerpts and locate buttons to exact
     annotationId: 31,
     annotationKey: "KEY00031",
     annotationText: "First highlighted sentence",
+    annotationTitle: "Limits of the evidence",
   };
   const annRow2 = {
     id: 2,
@@ -1887,6 +1888,20 @@ test("renderActivityGroup routes annotation excerpts and locate buttons to exact
     .find((n) => n.className.includes("operation-excerpt-link"));
   assert.ok(singleTitle);
   assert.ok(singleExcerpt);
+  assert.ok(
+    singleExcerpt
+      .all()
+      .some(
+        (n) =>
+          n.className === "annotation-heading" &&
+          n.textContent.includes("Limits of the evidence"),
+      ),
+  );
+  assert.ok(
+    singleExcerpt
+      .all()
+      .some((n) => n.textContent === "First highlighted sentence"),
+  );
   singleTitle.listeners.click();
   singleExcerpt.listeners.click();
   assert.deepEqual(JSON.parse(JSON.stringify(opened)), [annRow1, annRow1]);

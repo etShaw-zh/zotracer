@@ -56,7 +56,19 @@ test("key entry enables models, saves via vault, preserves switching and tracks 
       node: (tag, cls, text) =>
         Object.assign(new El(tag, text), { className: cls }),
     };
+    let generated = 0;
     const zotero = {
+      getMainWindow: () => ({ id: "main" }),
+      ZoTracer: {
+        ResearchNavigation: {
+          generateNow: async (win, onProgress) => {
+            generated++;
+            assert.equal(win.id, "main");
+            onProgress({ done: 2, total: 2, generated: 2 });
+            return { status: "complete", generated: 2, total: 2, failed: 0 };
+          },
+        },
+      },
       Prefs: { get: (k) => prefs.get(k), set: (k, v) => prefs.set(k, v) },
       HTTP: {
         request: async (...args) => {
@@ -69,6 +81,22 @@ test("key entry enables models, saves via vault, preserves switching and tracks 
     ui.renderAISettings(host);
     await flush();
     const find = (id) => host.querySelector("#" + id);
+    const automatic = find("settings-annotation-titles");
+    assert.ok(automatic);
+    assert.equal(automatic.checked, true);
+    automatic.checked = false;
+    automatic.listeners.change();
+    assert.equal(
+      prefs.get("extensions.zotero.zotracer.dashboard.autoAnnotationTitles"),
+      false,
+    );
+    ui.renderAISettings(host);
+    assert.equal(find("settings-annotation-titles").checked, false);
+    prefs.delete("extensions.zotero.zotracer.dashboard.autoAnnotationTitles");
+    await find("settings-annotation-titles-run").listeners.click();
+    assert.equal(generated, 1);
+    assert.equal(find("settings-annotation-titles-run").disabled, false);
+    assert.match(find("settings-annotation-titles-result").textContent, /2/);
     assert.equal(requests.length, 0);
     assert.ok(find("ai-connection-options"));
     assert.equal(find("ai-connection-options").open, false);
@@ -99,4 +127,10 @@ test("key entry enables models, saves via vault, preserves switching and tracks 
     assert.equal(find("ai-api-key").value, "secret");
     assert.equal(find("ai-model-select").value, "account-model");
   }
+});
+test("partial token counts show a lower bound, complete and zero totals stay exact", async () => {
+  const { formatUsage } = await import("../src/dashboard/ai-config.mjs");
+  assert.equal(formatUsage(573, 1, 31, String), "≥ 573");
+  assert.equal(formatUsage(573, 31, 31, String), "573");
+  assert.equal(formatUsage(0, 1, 1, String), "0");
 });

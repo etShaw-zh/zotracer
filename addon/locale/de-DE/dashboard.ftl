@@ -978,3 +978,22 @@ whats-new-version = ZoTracer { $version }
 whats-new-current = Aktuell
 onboarding-telemetry-reason = Dient zur Bewertung der Synchronisierung.
 onboarding-telemetry-issue = Issue #49
+
+settings-annotation-titles = Automatische Anmerkungstitel
+settings-annotation-titles-note = Für neue oder bearbeitete Anmerkungen Kurztitel und bei Bedarf kurze Hinweise erstellen.
+
+settings-annotation-titles-run = Jetzt erstellen
+settings-annotation-titles-run-note = Fehlende Titel für offene Dokumente und vorgemerkte Anmerkungen mit der gespeicherten KI-Konfiguration ergänzen. Gültige Titel bleiben erhalten.
+settings-annotation-titles-preparing = Anmerkungen vorbereiten…
+settings-annotation-titles-progress = { $done } / { $total } Anmerkungen verarbeiten…
+settings-annotation-titles-complete = { $count } Titel erstellt.
+settings-annotation-titles-empty = Keine fehlenden Titel.
+settings-annotation-titles-configuration = Speichern Sie zuerst eine gültige KI-Konfiguration.
+settings-annotation-titles-busy = Die Erstellung läuft bereits. Bitte warten.
+settings-annotation-titles-failed = { $count } Titel erstellt; { $failed } noch offen. Später erneut versuchen.
+settings-annotation-titles-error = Erstellung fehlgeschlagen. Prüfen Sie die KI-Konfiguration und versuchen Sie es erneut.
+settings-annotation-titles-reason-output = Die Modellausgabe wurde abgeschnitten.
+settings-annotation-titles-reason-response = Das Modell lieferte keine vollständigen gültigen Titel.
+settings-annotation-titles-reason-connection = Verbindungsfehler oder Zeitüberschreitung.
+settings-annotation-titles-reason-http = Der Dienst meldete HTTP { $code }. Konfiguration oder Dienst prüfen.
+settings-annotation-titles-reason-changed = Die Anmerkung wurde während der Erstellung geändert. Erneut erstellen.

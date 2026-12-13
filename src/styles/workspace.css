@@ -923,3 +923,34 @@
   padding: 2px;
   scrollbar-width: thin;
 }
+
+.annotation-heading {
+  display: block;
+  margin: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.operation-excerpt-link:hover .annotation-heading,
+.operation-excerpt-link:focus-visible .annotation-heading {
+  color: var(--green);
+}
+.activity-group-content > .operation-excerpt-link .annotation-original {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.discovery-wander-body .annotation-heading {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.annotation-ai-note {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}

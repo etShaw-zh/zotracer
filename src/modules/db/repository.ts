@@ -350,13 +350,18 @@ export class ActivityRepository extends EntityStore {
     'article_key',p.zotero_key,'article_local_id',p.local_item_id,'article_title',p.title,
     'library_id',p.library_id,'collection_ids',p.collection_ids,
     'attachment_key',f.zotero_key,'attachment_local_id',f.local_item_id,
+    'ai_title',atitle.title,'ai_comment',json_extract(atitle.source_json,'$.aiComment'),
     'content_body',${previewBody("c.body", 280)},'comment_body',${previewBody("cc.body", 280)}) AS packed`
       : `a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,s.library_id subject_library_id,
       p.zotero_key article_key,p.local_item_id article_local_id,p.title article_title,p.library_id,p.collection_ids,
-      f.zotero_key attachment_key,f.local_item_id attachment_local_id,c.body content_body,cc.body comment_body`;
+      f.zotero_key attachment_key,f.local_item_id attachment_local_id,atitle.title ai_title,json_extract(atitle.source_json,'$.aiComment') ai_comment,c.body content_body,cc.body comment_body`;
     let sql = `SELECT ${projection}
       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
       LEFT JOIN items f ON f.id=a.attachment_id LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
+      LEFT JOIN annotation_titles atitle ON s.item_type='annotation'
+        AND atitle.library_id=s.library_id AND atitle.annotation_key=s.zotero_key AND atitle.title<>''
+        AND json_extract(atitle.source_json,'$.text')=coalesce(c.body,'')
+        AND json_extract(atitle.source_json,'$.comment')=coalesce(cc.body,'')
       ${where} ORDER BY a.timestamp DESC,a.id DESC`;
     if (limit !== undefined || offset) {
       sql += " LIMIT ? OFFSET ?";
@@ -397,6 +402,12 @@ export class ActivityRepository extends EntityStore {
         attachmentKey: r.attachment_key,
         annotationId: kind === "annotation" ? r.subject_local_id : null,
         annotationKey: kind === "annotation" ? r.subject_key : null,
+        ...(kind === "annotation" && r.ai_title
+          ? {
+              annotationTitle: r.ai_title,
+              annotationAIComment: r.ai_comment || "",
+            }
+          : {}),
         annotationText: kind === "annotation" ? (content.body ?? null) : null,
         annotationComment:
           kind === "annotation" ? (content.comment ?? null) : null,

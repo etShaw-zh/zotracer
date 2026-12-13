@@ -15,6 +15,9 @@ class El {
     this._text = "";
     this.parentNode = null;
   }
+  get options() {
+    return this.children;
+  }
   get textContent() {
     return this._text;
   }
@@ -152,6 +155,7 @@ function setup({
   recovery = { running: false },
   updates = { items: [], unread: 0 },
   failUpdates = false,
+  navigation,
 } = {}) {
   const events = [];
   const state = {
@@ -183,6 +187,7 @@ function setup({
 
   const handle = installStatusWidget({
     doc,
+    navigation,
     container,
     anchor,
     getSummary: async () => {
@@ -413,7 +418,7 @@ test("clicking an update opens it and refreshes the unread state", async () => {
   assert.equal(ui.state.openedUpdate.id, "badge:reading:gold");
   assert.equal(ui.dot.attrs["data-hidden"], "true");
   assert.equal(ui.dot.textContent, "");
-  assert.equal(ui.panel.state, "closed");
+  assert.equal(ui.panel.state, "open");
 });
 
 const REVIEW = {
@@ -473,7 +478,7 @@ test("the updates panel links to notification settings", async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   ui.settingsButton().fire("click");
   assert.equal(ui.state.settingsOpened, 1);
-  assert.equal(ui.panel.state, "closed");
+  assert.equal(ui.panel.state, "open");
 });
 
 test("an empty updates list explains what will appear", async () => {
@@ -646,14 +651,14 @@ test("a second click closes the popover", async () => {
   assert.equal(ui.button.getAttribute("aria-expanded"), "false");
 });
 
-test("the footer button closes the popover and opens the dashboard", async () => {
+test("opening Dashboard preserves the navigation sidebar", async () => {
   const ui = await openPanel();
   const openButton = ui.inPanel(
     (node) => node.attrs.class === "zotracer-panel-open",
   );
   openButton.fire("click", {});
   assert.equal(ui.state.opened, 1);
-  assert.equal(ui.panel.state, "closed");
+  assert.equal(ui.panel.state, "open");
 });
 
 test("a failed refresh keeps the last values and marks the error state", async () => {
@@ -695,4 +700,58 @@ test("the inbox does not truncate unread updates after ten rows", async () => {
   ui.button.fire("click", { preventDefault() {} });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(ui.updateRows().length, items.length);
+});
+
+test("navigation is an embedded persistent sidebar and does not read notifications", async () => {
+  const ui = await openPanel();
+  assert.equal(ui.panel.name, "aside");
+  assert.equal(ui.panel.attrs.role, "complementary");
+  assert.equal(ui.panel.attrs["data-hidden"], "false");
+  assert.equal(ui.state.markedAll, 0);
+  ui.doc.documentElement.fire("click", { target: ui.container });
+  assert.equal(ui.panel.state, "open");
+  ui.button.fire("click", { preventDefault() {} });
+  assert.equal(ui.panel.attrs["data-hidden"], "true");
+});
+
+test("footer generation sits left of Dashboard and prevents duplicate clicks", async () => {
+  let finish,
+    calls = 0;
+  const ui = setup({
+    navigation: {
+      getDocuments: async () => [],
+      locate: async () => {},
+      subscribe: () => () => {},
+      strings: {
+        generate: "Generate titles",
+        generationComplete: "Generated {count}",
+      },
+      generateTitles: () => {
+        calls++;
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    },
+  });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const footer = ui.inPanel((n) => n.attrs.class === "zotracer-panel-footer");
+  const button = footer.children[0];
+  assert.equal(button.attrs.class, "zotracer-panel-generate");
+  assert.equal(footer.children.at(-1).attrs.class, "zotracer-panel-open");
+  const task = button.listeners.get("click")();
+  assert.equal(button.disabled, true);
+  button.fire("click");
+  assert.equal(calls, 1);
+  finish({ status: "complete", generated: 2, total: 2, failed: 0 });
+  await task;
+  assert.equal(button.disabled, false);
+  assert.equal(ui.panel.state, "open");
+  assert.equal(
+    ui.inPanel((n) => n.attrs.id === "zotracer-title-generation-result")
+      .textContent,
+    "Generated 2",
+  );
 });

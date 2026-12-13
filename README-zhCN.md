@@ -36,7 +36,7 @@ ZoTracer 把你的 Zotero 阅读、批注和笔记整理成一份本地研究面
 1. 到 [Releases](https://github.com/etShaw-zh/zotracer/releases) 下载最新的 **`.xpi`**。
 2. 在 Zotero 中打开**工具 → 插件**，点击齿轮图标，选择 **Install Plugin From File…**。
 3. 照常阅读、批注和记笔记，ZoTracer 会在后台记录。
-4. 从标题栏的小结进入研究面板，或在个人文库中点击**最近阅读**下方的**阅读历史**。
+4. 点击标题栏 ZoTracer 按钮展开研究导航；从侧栏底部进入研究面板，也可以点击**最近阅读**下方的**阅读历史**。
 
 也收录于 [Zotero 插件市场](https://github.com/syt2/zotero-addons)。如需发送到 [Flomo](https://flomoapp.com/)，在 **Zotero 设置 → ZoTracer** 中填写 Webhook 地址。
 
@@ -45,7 +45,7 @@ ZoTracer 把你的 Zotero 阅读、批注和笔记整理成一份本地研究面
 阅读轨迹、批注、笔记和备份都保存在本地。只有使用需要联网的功能时才会发起请求：
 
 - **更新与星标** — 可选的版本检查与侧栏 Star 数使用 GitHub 公开接口。
-- **研究洞察（AI）** — 只发送你预览并确认的材料，不包含附件或 PDF 全文。
+- **AI 功能** — 研究洞察发送经你预览确认的材料。自动批注短标题会在后台将高亮原文和评论发送给已配置的模型，可在「偏好设置 → AI」关闭。不发送附件或 PDF 全文。
 - **匿名使用统计** — 默认关闭，需主动开启；开启前可以预览发送内容。
 
 ## 开发
@@ -59,6 +59,8 @@ npm run build
 ```
 
 [面板说明](doc/dashboard.md) · [徽章规则](doc/dashboard.md#tiered-badges) · [贡献指南](CONTRIBUTING.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues)
+
+在 `.env` 中填写 `AI_TEST_ENDPOINT`、`AI_TEST_MODEL` 和 `AI_TEST_API_KEY`，运行 `npm start` 后即可在「偏好设置 → AI」中查看配置。研究洞察和批注短标题共用这套配置。此时在 AI 面板保存的模型配置仅在本次开发会话中生效。修改 `.env` 后，请重新运行 `npm start`。
 
 ## 联系方式
 

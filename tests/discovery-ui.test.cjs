@@ -653,6 +653,8 @@ test("buildEvidence and openSource preserve annotation identity for reader navig
       annotationId: 88,
       annotationKey: "ANNKEY88",
       annotationText: "Key highlighted passage",
+      annotationTitle: "Study design",
+      annotationAIComment: "A longitudinal study.",
       timestamp: "2026-12-06 10:00:00",
     },
   ]);
@@ -673,6 +675,8 @@ test("buildEvidence and openSource preserve annotation identity for reader navig
   };
   await f.ui.renderDiscovery();
   await flush();
+  assert.ok(all(f).some((n) => n.textContent === "AI · Study design"));
+  assert.ok(all(f).some((n) => n.textContent === "AI · A longitudinal study."));
   const open = all(f).find(
     (n) => n.attributes?.["data-discovery-source"] === "91",
   );
@@ -991,6 +995,7 @@ test("wander card adapts quote sizing, separates header/source metadata, and han
       libraryID: 1,
       title: "Short Paper",
       text: shortText,
+      annotationTitle: "Research gap",
       timestamp: "2020-01-10 09:00:00",
       tags: ["theory", "methods"],
       kind: "annotation",
@@ -1044,6 +1049,8 @@ test("wander card adapts quote sizing, separates header/source metadata, and han
   const getStep = () =>
     wander.all().find((n) => n.className === "discovery-step");
 
+  assert.ok(wander.all().some((n) => n.textContent === "AI · Research gap"));
+  assert.equal(getQuote().textContent, shortText);
   // Card 1: short annotation with separated chip, date, encounter pill, and tag pills
   assert.ok(getQuote().className.includes("is-short"));
   assert.equal(

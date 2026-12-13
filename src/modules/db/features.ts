@@ -1,3 +1,4 @@
+import { TITLE_SCHEMA } from "./annotation-titles";
 import type { Connection } from "./types";
 
 export interface FeatureMigration {
@@ -16,6 +17,16 @@ export interface FeatureMigration {
  * rewriting existing objects belongs in a base-version migration instead.
  */
 export const FEATURE_MIGRATIONS: FeatureMigration[] = [
+  {
+    id: "2026-12-annotation-titles",
+    description: "Persist navigation titles and resumable background jobs",
+    apply: async (db) => {
+      await db.queryAsync(TITLE_SCHEMA);
+      await db.queryAsync(
+        "CREATE INDEX IF NOT EXISTS annotation_titles_pending ON annotation_titles(next_attempt,updated_at) WHERE title=''",
+      );
+    },
+  },
   {
     id: "2026-12-notifications",
     description: "Store local research updates and their read state",

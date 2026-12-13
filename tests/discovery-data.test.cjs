@@ -366,3 +366,55 @@ test("preview windows skip a leading citation tag so notes stay readable", async
   assert.ok(row.noteText.includes("<h1>Chapter</h1>"));
   assert.ok(!row.noteText.includes("data-citation-items"));
 });
+test("annotation headings match the full snapshot and library in history, previews and discovery", async () => {
+  const db = new Connection();
+  await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
+  const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
+  const repo = new ActivityRepository(db, hash);
+  const { AnnotationTitles } = loadTS("src/modules/db/annotation-titles.ts");
+  const titles = new AnnotationTitles(db);
+  const text = "same prefix ".repeat(30);
+  for (const [i, libraryID, body, comment] of [
+    [1, 1, text + "first", ""],
+    [2, 1, text + "second", ""],
+    [3, 2, text + "second", ""],
+    [4, 1, text + "second", "changed"],
+  ]) {
+    await repo.record({
+      event: "add",
+      sourceType: "item",
+      sourceID: String(i),
+      subject: { key: "ANN", libraryID, itemType: "annotation", body, comment },
+      timestamp: 1700000000000 + i * 1000,
+    });
+  }
+  const row = {
+    libraryId: 1,
+    key: "ANN",
+    text: text + "second",
+    comment: "",
+    language: "en-US",
+    fingerprint: "f",
+    attachmentKey: "PDF",
+  };
+  await titles.observe(row);
+  await titles.save(row, "Evidence limits", "Small sample.");
+  for (const summary of [true, false]) {
+    const rows = await repo.getActivities(undefined, 0, false, { summary });
+    assert.equal(rows.length, 4);
+    assert.deepEqual(
+      Array.from(
+        rows.filter((r) => r.annotationTitle),
+        (r) => r.activityId,
+      ),
+      ["2"],
+    );
+  }
+  const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
+  const data = await new DiscoveryRepository(db, repo).read(1);
+  const model = (await import("../src/dashboard/discovery-model.mjs")).default;
+  const e = model.buildEvidence(data.rows).find((r) => r.annotationTitle);
+  assert.equal(e.annotationTitle, "Evidence limits");
+  assert.equal(e.annotationAIComment, "Small sample.");
+  assert.equal(e.text.includes("Small sample."), false);
+});

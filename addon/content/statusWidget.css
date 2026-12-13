@@ -521,3 +521,323 @@
   outline: 2px solid var(--focus-border-color, #078866);
   outline-offset: 2px;
 }
+
+/* Embedded navigation occupies layout space and remains open during reading. */
+#zotracer-status-panel {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 340px;
+  min-width: min(280px, 42vw);
+  max-width: min(480px, 45vw);
+  min-height: 0;
+  overflow: visible;
+  border-inline-start: 1px solid var(--zr-hair);
+  background: var(--panel-background);
+  color: var(--zr-ink);
+  text-align: start;
+}
+#zotracer-status-panel[data-hidden="true"] {
+  display: none !important;
+}
+#zotracer-status-panel .zotracer-panel {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+.zotracer-sidebar-tabs {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 16px;
+  gap: 18px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--zr-hair);
+}
+.zotracer-sidebar-tabs button {
+  font: inherit;
+  background: none;
+  color: var(--zr-muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 14px 0;
+  cursor: pointer;
+}
+.zotracer-sidebar-tabs button[aria-selected="true"] {
+  color: var(--zr-green);
+  border-bottom-color: var(--zr-green);
+  font-weight: 600;
+}
+.zotracer-sidebar-tabs .zotracer-sidebar-close {
+  margin-inline-start: auto;
+  font-size: 20px;
+  padding: 6px;
+}
+#zotracer-status-panel button:focus-visible,
+#zotracer-status-panel summary:focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: -2px;
+}
+.zotracer-sidebar-resize {
+  position: absolute;
+  inset-inline-start: -4px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 2;
+}
+.zotracer-sidebar-resize:hover {
+  background: color-mix(in srgb, var(--zr-green) 15%, transparent);
+}
+.zotracer-navigation {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.zotracer-nav-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  font-size: 11px;
+  color: var(--zr-muted);
+  flex: none;
+}
+.zotracer-nav-scope {
+  font: inherit;
+  min-width: 0;
+  color: var(--zr-body);
+  border: 0;
+  background: transparent;
+  max-width: 75%;
+}
+.zotracer-nav-list {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.zotracer-nav-count {
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--zr-muted);
+  font-weight: 400;
+}
+.zotracer-nav-group {
+  border-bottom: 1px solid var(--zr-hair);
+}
+.zotracer-nav-group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-size: 12px;
+  list-style: none;
+}
+.zotracer-nav-group-title::before {
+  content: "›";
+  color: var(--zr-muted);
+}
+.zotracer-nav-group[open] > .zotracer-nav-group-title::before {
+  transform: rotate(90deg);
+}
+.zotracer-nav-document {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.zotracer-nav-annotation {
+  position: relative;
+  display: flex;
+  align-items: start;
+  margin: 0 8px 4px;
+  border-radius: 6px;
+}
+.zotracer-nav-annotation::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 15px;
+  width: 3px;
+  height: 12px;
+  background: var(--annotation-color);
+  border-radius: 2px;
+}
+.zotracer-nav-annotation[data-selected="true"] {
+  background: var(--zr-chip);
+}
+.zotracer-nav-jump {
+  display: block;
+  text-align: start;
+  width: 100%;
+  min-width: 0;
+  min-height: 62px;
+  padding: 10px 34px 10px 18px;
+  background: none;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.zotracer-nav-jump:hover {
+  background: var(--zr-soft);
+}
+.zotracer-nav-rowtitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.zotracer-nav-shorttitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.zotracer-nav-page {
+  font-size: 10px;
+  color: var(--zr-muted);
+  white-space: nowrap;
+}
+.zotracer-nav-excerpt {
+  display: block;
+  font-size: 11px;
+  color: var(--zr-muted);
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zotracer-nav-expand {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 8px;
+  width: 24px;
+  height: 26px;
+  border: 0;
+  background: none;
+  color: var(--zr-muted);
+  cursor: pointer;
+}
+.zotracer-nav-preview {
+  margin: 4px 18px 16px 26px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--zr-hair);
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.zotracer-nav-preview small {
+  display: block;
+  color: var(--zr-muted);
+  font-size: 10px;
+}
+.zotracer-nav-preview p {
+  white-space: pre-wrap;
+  margin: 4px 0 12px;
+}
+.zotracer-nav-message {
+  font-size: 12px;
+  color: var(--zr-muted);
+  padding: 12px 18px;
+  line-height: 1.8;
+}
+.zotracer-nav-message:empty {
+  display: none;
+}
+#zotracer-status-panel .zotracer-panel-updates {
+  padding: 16px;
+  flex: 1;
+  overflow: hidden;
+}
+#zotracer-status-panel .zotracer-updates-list {
+  max-height: none;
+  flex: 1;
+  overflow: auto;
+}
+#zotracer-status-panel .zotracer-panel-footer {
+  margin-top: auto;
+  padding: 12px 16px;
+}
+
+#zotracer-status-panel .zotracer-panel-open {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  background: transparent;
+  color: var(--zr-body);
+  height: 24px;
+  font-weight: 400;
+}
+#zotracer-status-panel .zotracer-panel-open:hover {
+  color: var(--zr-green);
+  background: var(--zr-soft);
+}
+#zotracer-status-panel .zotracer-panel-open .zotracer-panel-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* Cover the native detail region while keeping its state and contents intact. */
+[data-zotracer-shared="true"] {
+  position: relative !important;
+  display: flex !important;
+  visibility: visible !important;
+  flex: 0 0 auto !important;
+  width: var(--zotracer-sidebar-width, 340px) !important;
+  min-width: 0 !important;
+  max-width: min(480px, 45vw) !important;
+}
+[data-zotracer-shared="true"] > :not(#zotracer-status-panel) {
+  display: none !important;
+}
+[data-zotracer-shared="true"] > #zotracer-status-panel {
+  box-sizing: border-box;
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100%;
+  max-width: none;
+  min-width: 0;
+}
+[data-zotracer-replaced="true"] {
+  display: none !important;
+}
+
+.zotracer-panel-generate {
+  align-self: center;
+  padding: 4px 0;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  color: var(--zr-green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  text-align: start;
+}
+.zotracer-panel-generate:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#zotracer-title-generation-result {
+  flex: none;
+  font-size: 11px;
+  padding-block: 6px;
+}

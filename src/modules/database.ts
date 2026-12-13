@@ -1,3 +1,4 @@
+import { AnnotationTitles, type TitleSource } from "./db/annotation-titles";
 import {
   InsightHistoryRepository,
   type InsightRun,
@@ -171,6 +172,35 @@ export class DatabaseManager {
   }
   public getTelemetrySummary() {
     return this.run(() => readTelemetrySummary(this.db));
+  }
+  public observeNavigationAnnotations(rows: TitleSource[]) {
+    return this.run(async () => {
+      const repo = new AnnotationTitles(this.db);
+      return repo.observeMany(rows);
+    });
+  }
+  public allPendingAnnotationTitles() {
+    return this.run(() => new AnnotationTitles(this.db).allPending());
+  }
+  public pendingAnnotationTitles() {
+    return this.run(() => new AnnotationTitles(this.db).pending());
+  }
+  public annotationTitleRevision = 0;
+  public saveAnnotationTitle(
+    row: TitleSource,
+    title: string,
+    aiComment?: string,
+  ) {
+    return this.run(async () => {
+      await new AnnotationTitles(this.db).save(row, title, aiComment);
+      this.annotationTitleRevision++;
+    });
+  }
+  public retryAnnotationTitles(rows: TitleSource[]) {
+    return this.run(() => new AnnotationTitles(this.db).retry(rows));
+  }
+  public removeAnnotationTitle(libraryId: number, key: string) {
+    return this.run(() => new AnnotationTitles(this.db).remove(libraryId, key));
   }
   public logActivity(data: ActivityData) {
     const append = data.sourceType === "file" || data.sourceType === "tab";

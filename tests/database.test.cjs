@@ -273,7 +273,7 @@ test("additive features upgrade a version-six database with one backup", async (
 
   await initializeDatabase(db);
   assert.equal(db.backups, 1, "an existing database is backed up");
-  assert.equal(await count(db, "feature_migrations"), 3);
+  assert.equal(await count(db, "feature_migrations"), 4);
   const indexes = (
     await db.queryAsync("SELECT name FROM sqlite_master WHERE type='index'")
   ).map((row) => row.name);
@@ -336,7 +336,7 @@ test("a version-five database is backed up before upgrading", async () => {
     (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
     6,
   );
-  assert.equal(await count(db, "feature_migrations"), 3);
+  assert.equal(await count(db, "feature_migrations"), 4);
 });
 
 test("a failed additive migration records nothing", async () => {
