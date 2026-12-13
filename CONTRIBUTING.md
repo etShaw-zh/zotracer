@@ -1,5 +1,11 @@
 # Contributing
 
+## Local development
+
+Use Node.js 24 or newer. Run `npm ci`, then copy [.env.example](.env.example) to `.env` and set the paths for your Zotero development profile. Run `npm start` to launch Zotero, `npm test` to run the tests, and `npm run build` to package the plugin.
+
+To try AI features in Zotero, set `AI_TEST_ENDPOINT`, `AI_TEST_MODEL`, and `AI_TEST_API_KEY` in `.env`. Insights and annotation titles share these settings. With this configuration, changes saved in the AI panel apply only to the current development session. Restart `npm start` to reload `.env`.
+
 ## Commit messages
 
 Use Conventional Commits, consistent with this repository's existing history:

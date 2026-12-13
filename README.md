@@ -7,65 +7,54 @@ English | [简体中文](README-zhCN.md)
 [![Zotero 7+](https://img.shields.io/badge/Zotero-7%2B-green)](https://www.zotero.org)
 
 <p align="center">
-  <img src="doc/imgs/social-preview.jpg" width="880" alt="ZoTracer dashboard with activity overview, heatmap, and trend">
+  <img src="doc/imgs/social-preview.jpg" width="880" alt="ZoTracer dashboard with an activity heatmap and trends alongside the Zotero reader, where the status bar opens a sidebar linking AI-generated titles to highlighted passages">
 </p>
 
-ZoTracer turns your Zotero activity into a private research dashboard: what you read, annotate, and note, where your attention goes, and how your work adds up over time.
+ZoTracer is an open-source Zotero plugin that tracks your reading, annotations, and notes. Review your progress over time or jump back to a passage you highlighted.
 
-**[Install from Releases →](https://github.com/etShaw-zh/zotracer/releases)** · [Dashboard guide](doc/dashboard.md) · [Privacy](#your-data-stays-local)
+**[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Installation](#install-and-get-started) · [User guide](doc/dashboard.md)
 
-## What you can do
+## Jump back to a passage
 
-- **Review any period** — day, week, month, all time, or custom; filter by type, color, or tag.
-- **Navigate annotations** — browse open documents in a persistent sidebar, preview comments, and jump straight to the original highlight.
-- **Find your focus** — collection activity plus article, author, and journal rankings.
-- **Mark progress** — tiered reading, annotation, note, and publication milestones.
-- **Rediscover ideas** — revisit earlier notes and annotations, or try optional AI insights.
-- **Make it yours** — Zotero theme and language, history recovery, and backup tools.
+The status bar in the upper right shows today’s activity and your current streak. Click it to browse annotations grouped by document. The sidebar stays open as you switch tabs.
+
+<img src="doc/imgs/readme/status-widget.png" width="840" alt="ZoTracer in the Zotero reader with Building shared knowledge selected in the sidebar and the matching passage highlighted in yellow">
+
+Expand an annotation to preview the passage and your comment. Click its title to jump to the highlight.
+
+An optional AI model can give new and existing annotations short, searchable titles. It can also suggest a brief note when a comment is missing. Your original annotations stay intact.
+
+## Review your research in the dashboard
+
+- **Track reading habits** — explore the activity heatmap and generate weekly, monthly, or annual reports.
+- **Find past work** — filter by date, tag, or highlight color and see which papers you revisit.
+- **Reconnect with ideas** — use Wander to revisit notes and highlights, or select material for AI insights.
+- **Share your progress** — save a card with your activity, heatmap, and milestone badges.
 
 <img src="doc/imgs/readme/activity.png" width="840" alt="Activity grouped by article with type, color, and tag filters">
+
+<details>
+<summary>See milestones and a share card</summary>
 
 <img src="doc/imgs/readme/milestones.png" width="840" alt="Milestone badges with tier progress">
 
 <img src="doc/imgs/readme/share.png" width="760" alt="Share card with activity stats, heatmap, and badges">
 
-<sub>Screenshots use sample data.</sub>
+</details>
 
-## Install
+## Install and get started
 
-1. Download the latest **`.xpi`** from [Releases](https://github.com/etShaw-zh/zotracer/releases).
+1. Download the latest `.xpi` file from [Releases](https://github.com/etShaw-zh/zotracer/releases).
 2. In Zotero, open **Tools → Plugins**, click the gear, and choose **Install Plugin From File…**.
-3. Read, annotate, and take notes as usual; ZoTracer records in the background.
-4. Click the title-bar ZoTracer button for research navigation. Open Dashboard from its footer or **Reading History** below **Recently Read**.
 
-Also available in [Zotero Add-ons](https://github.com/syt2/zotero-addons). To send activity to [Flomo](https://flomoapp.com/), add your webhook URL in **Zotero Settings → ZoTracer**.
+Open the dashboard from **Reading History** below **Recently Read**, or from the bottom of the sidebar.
 
-## Your data stays local
+> The annotation sidebar and AI titles are not available in v2.1.0.
 
-Reading history, annotations, notes, and backups stay on your device. ZoTracer goes online only when you use a feature that needs it:
+## Privacy
 
-- **Updates and stars** — optional release checks and the sidebar star count use GitHub's public API.
-- **AI features** — Insights sends the records you preview and approve. Automatic annotation titles send highlighted text and comments to your configured model in the background; turn this off in Settings → AI. Attachments and full PDFs are excluded.
-- **Anonymous usage stats** — opt-in and off by default; you can preview the payload before enabling.
+Reading history stays on your device. Anonymous usage statistics are off by default.
 
-## Development
+AI is optional. Insights sends only the material you review and approve. Once configured, ZoTracer automatically sends highlights and comments to your model for short titles. It may include nearby highlights on the same page. Turn off automatic generation in **Settings → AI**.
 
-Node.js 24+; database tests use `node:sqlite`.
-
-```bash
-npm ci
-npm test
-npm run build
-```
-
-[Dashboard guide](doc/dashboard.md) · [Badge rules](doc/dashboard.md#tiered-badges) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/etShaw-zh/zotracer/issues)
-
-Set `AI_TEST_ENDPOINT`, `AI_TEST_MODEL`, and `AI_TEST_API_KEY` in `.env` before running `npm start`. The AI settings, research insights, and annotation titles share this configuration. Changes saved in the AI panel apply only to this development session. Restart `npm start` to reload `.env`.
-
-## Contact
-
-Questions, problems, or feedback? Email [et_shaw@126.com](mailto:et_shaw@126.com).
-
-## License
-
-[AGPL-3.0-or-later](LICENSE). Built with [Zotero](https://www.zotero.org/) and [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template); thanks to the [zotero-addons](https://github.com/syt2/zotero-addons) and [zotero-plugins](https://github.com/zotero-chinese/zotero-plugins) communities.
+[User guide](doc/dashboard.md) · [Report an issue](https://github.com/etShaw-zh/zotracer/issues) · [Email](mailto:et_shaw@126.com) · [Contribute](CONTRIBUTING.md) · [AGPL-3.0-or-later](LICENSE)
