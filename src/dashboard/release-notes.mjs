@@ -6,6 +6,26 @@
  * when the package version changes; locales may fall back to English.
  */
 export const RELEASE_NOTES = {
+  "2.1.1": {
+    "zh-CN": {
+      items: [
+        "点击 Zotero 右上角的状态栏，在侧栏浏览多篇文献的批注，点击批注即可跳回原文。",
+        "配置 AI 模型后，可自动生成批注短标题和简评，也可为旧批注补齐标题。",
+        "优化研究动态的提醒频率，切换 ZoTracer 和 Beaver 侧栏更顺畅。",
+        "可在偏好设置中排除收藏夹，研究面板和状态栏将同步调整统计范围。",
+        "加快活动统计和面板查询，新增邮件反馈入口。",
+      ],
+    },
+    "en-US": {
+      items: [
+        "Click the status bar to browse annotations across open papers and jump to the original passage.",
+        "Configure an AI model to generate short titles and brief notes for annotations. You can also fill in missing titles for older highlights.",
+        "Research updates arrive less often, and switching between the ZoTracer and Beaver sidebars is smoother.",
+        "Exclude collections from both dashboard and status bar statistics in Settings.",
+        "Activity statistics and dashboard queries load faster. You can now send feedback by email.",
+      ],
+    },
+  },
   "2.1.0": {
     "zh-CN": {
       items: [

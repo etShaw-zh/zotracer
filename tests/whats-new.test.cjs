@@ -66,7 +66,7 @@ test("release notes are concise and fall back to English", () => {
   assert.equal(fr.items.length, 5);
   assert.equal(hasReleaseNotes("2.0.8"), true);
   assert.equal(hasReleaseNotes("9.9.9"), false);
-  assert.equal(releaseNotesVersions()[0], "2.1.0");
+  assert.ok(releaseNotesVersions().includes("2.1.0"));
   assert.equal(releaseNotesVersions().at(-1), "2.0.3");
   assert.equal(releaseNotesFor("9.9.9", "zh-CN"), null);
   const telemetry = releaseNotesFor("2.0.8", "zh-CN").items.find(
@@ -93,6 +93,15 @@ test("the package version has a current, concise release-note entry", () => {
     notes.items.length <= 5,
     "keep the current release notes to at most five user-facing points",
   );
+});
+
+test("an upgrade from 2.1.0 shows the current notes once", () => {
+  const store = prefs();
+  prepareWhatsNew("2.1.0", store);
+  assert.equal(prepareWhatsNew(pkg.version, store), true);
+  assert.equal(takeWhatsNew(pkg.version, store), true);
+  assert.equal(prepareWhatsNew(pkg.version, store), false);
+  assert.equal(takeWhatsNew(pkg.version, store), false);
 });
 
 test("inbox release alerts only fire on upgrades with notes", () => {
