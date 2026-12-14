@@ -1,7 +1,8 @@
 .hero {
   position: relative;
   overflow: hidden;
-  min-height: 90svh;
+  /* Height follows the content. A viewport taller than the content used to
+     leave a large empty band below the preview cards. */
   padding: clamp(96px, 11vh, 140px) 0 64px;
   background: radial-gradient(
     ellipse 55% 320px at 50% 400px,
@@ -257,9 +258,6 @@ html[data-theme="light"] #convergence-hub [aria-pressed="true"] {
   #convergence-hub button {
     padding: 8px 12px;
     font-size: 14px;
-  }
-  .hero {
-    min-height: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
