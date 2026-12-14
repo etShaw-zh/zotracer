@@ -193,6 +193,9 @@ summary:focus-visible {
   border-left: 1px solid var(--hairline);
   font-variant-numeric: tabular-nums;
 }
+.github-stars:empty {
+  display: none;
+}
 
 html[data-theme="dark"] .icon-moon,
 html[data-theme="light"] .icon-sun {

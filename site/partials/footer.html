@@ -2,7 +2,11 @@
   <div class="container footer-inner">
     <p class="footer-tagline" data-i18n="footerTagline">{{t:footerTagline}}</p>
 
-    <nav class="footer-links" aria-label="Footer">
+    <nav
+      class="footer-links"
+      aria-label="{{t:navFooterLabel}}"
+      data-i18n-aria-label="navFooterLabel"
+    >
       <a
         href="https://github.com/etShaw-zh/zotracer"
         target="_blank"
@@ -55,14 +59,16 @@
   id="lightbox"
   role="dialog"
   aria-modal="true"
-  aria-label="Screenshot preview"
+  aria-label="{{t:lightboxLabel}}"
+  data-i18n-aria-label="lightboxLabel"
   hidden
 >
   <button
     type="button"
     class="lightbox-close"
     id="lightbox-close"
-    aria-label="Close preview"
+    aria-label="{{t:lightboxCloseLabel}}"
+    data-i18n-aria-label="lightboxCloseLabel"
   >
     &times;
   </button>
@@ -70,7 +76,8 @@
     type="button"
     class="lightbox-nav lightbox-nav--prev"
     id="lightbox-prev"
-    aria-label="Previous screenshot"
+    aria-label="{{t:lightboxPrevLabel}}"
+    data-i18n-aria-label="lightboxPrevLabel"
   >
     &lsaquo;
   </button>
@@ -78,7 +85,8 @@
     type="button"
     class="lightbox-nav lightbox-nav--next"
     id="lightbox-next"
-    aria-label="Next screenshot"
+    aria-label="{{t:lightboxNextLabel}}"
+    data-i18n-aria-label="lightboxNextLabel"
   >
     &rsaquo;
   </button>
@@ -89,5 +97,10 @@
       alt=""
     />
     <figcaption id="lightbox-caption"></figcaption>
+    <span
+      class="lightbox-counter"
+      id="lightbox-counter"
+      aria-hidden="true"
+    ></span>
   </figure>
 </div>

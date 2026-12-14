@@ -53,6 +53,13 @@
       }
     });
 
+    document.querySelectorAll("[data-i18n-aria-label]").forEach(function (el) {
+      var key = el.getAttribute("data-i18n-aria-label");
+      if (key && dict[key] !== undefined) {
+        el.setAttribute("aria-label", dict[key]);
+      }
+    });
+
     var langLabel = document.getElementById("lang-label");
     if (langLabel && dict.langButton) {
       langLabel.textContent = dict.langButton;
@@ -147,6 +154,7 @@
     var lightbox = document.getElementById("lightbox");
     var lightboxImg = document.getElementById("lightbox-img");
     var lightboxCaption = document.getElementById("lightbox-caption");
+    var lightboxCounter = document.getElementById("lightbox-counter");
     var closeBtn = document.getElementById("lightbox-close");
     var prevBtn = document.getElementById("lightbox-prev");
     var nextBtn = document.getElementById("lightbox-next");
@@ -167,6 +175,9 @@
       lightboxImg.alt = img.alt;
       lightboxCaption.textContent =
         (titleEl && titleEl.textContent) || img.alt || "";
+      if (lightboxCounter) {
+        lightboxCounter.textContent = activeIndex + 1 + " / " + triggers.length;
+      }
     }
 
     // The page behind the dialog must not be reachable by pointer, keyboard
@@ -227,6 +238,27 @@
         closeLightbox();
       }
     });
+    var touchStartX = 0;
+    lightbox.addEventListener(
+      "touchstart",
+      function (event) {
+        if (event.touches.length === 1) {
+          touchStartX = event.touches[0].clientX;
+        }
+      },
+      { passive: true },
+    );
+    lightbox.addEventListener(
+      "touchend",
+      function (event) {
+        if (event.target.closest && event.target.closest("button")) return;
+        if (event.changedTouches.length !== 1) return;
+        var delta = event.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(delta) < 40) return;
+        showAt(activeIndex + (delta < 0 ? 1 : -1));
+      },
+      { passive: true },
+    );
     function trapFocus(event) {
       var focusable = Array.prototype.slice
         .call(lightbox.querySelectorAll("button:not([disabled])"))
@@ -333,8 +365,9 @@
       });
     }
     if (versionText) {
-      var heroVer = document.getElementById("hero-version");
-      if (heroVer) heroVer.textContent = versionText;
+      document.querySelectorAll("[data-version-label]").forEach(function (el) {
+        el.textContent = versionText;
+      });
     }
   }
 

@@ -1,5 +1,5 @@
 {
-  "pageTitle": "ZoTracer — Trace Every Paper’s Reading Journey",
+  "pageTitle": "ZoTracer — Trace every paper’s reading journey",
   "metaDescription": "A local-first, open-source Zotero 7+ plugin that collects reading, highlights, and notes across papers into a calm dashboard and persistent reader sidebar.",
   "skipToContent": "Skip to content",
   "navGallery": "Features",
@@ -7,9 +7,14 @@
   "navPrivacy": "Privacy",
   "navInstall": "Install",
   "navDownload": "Download",
+  "navPrimaryLabel": "Primary",
+  "navFooterLabel": "Footer",
+  "langToggleLabel": "Switch language",
+  "themeToggleLabel": "Toggle color theme",
+  "menuToggleLabel": "Toggle menu",
   "langButton": "中文",
   "heroLine1": "Trace every paper’s",
-  "heroLine2": "Reading Journey",
+  "heroLine2": "reading journey",
   "heroDownload": "Download latest .xpi",
   "heroGithub": "GitHub",
   "heroMeta": "Zotero 7+ · Free and open source",
@@ -112,5 +117,9 @@
   "faqTitle": "Frequently asked questions",
   "heatHint": "Swipe to explore the year. Tap a day for details.",
   "noscriptHeat": "The sample heatmap is drawn with JavaScript. Enable it to see the year at a glance.",
-  "noscriptMilestones": "Badge previews need JavaScript. Enable it to explore each milestone."
+  "noscriptMilestones": "Badge previews need JavaScript. Enable it to explore each milestone.",
+  "lightboxLabel": "Screenshot preview",
+  "lightboxCloseLabel": "Close preview",
+  "lightboxPrevLabel": "Previous screenshot",
+  "lightboxNextLabel": "Next screenshot"
 }

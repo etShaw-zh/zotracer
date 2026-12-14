@@ -7,6 +7,11 @@
   "navPrivacy": "数据隐私",
   "navInstall": "安装",
   "navDownload": "下载插件",
+  "navPrimaryLabel": "主导航",
+  "navFooterLabel": "页脚导航",
+  "langToggleLabel": "切换语言",
+  "themeToggleLabel": "切换浅色或深色主题",
+  "menuToggleLabel": "切换导航菜单",
   "langButton": "EN",
   "heroLine1": "追踪每一篇文献的",
   "heroLine2": "阅读轨迹",
@@ -112,5 +117,9 @@
   "faqTitle": "常见问题",
   "heatHint": "左右滑动查看全年，轻点方格查看当天记录。",
   "noscriptHeat": "示例热力图由 JavaScript 绘制，开启后即可查看全年记录。",
-  "noscriptMilestones": "徽章预览需要 JavaScript，开启后即可查看各等级条件。"
+  "noscriptMilestones": "徽章预览需要 JavaScript，开启后即可查看各等级条件。",
+  "lightboxLabel": "截图预览",
+  "lightboxCloseLabel": "关闭预览",
+  "lightboxPrevLabel": "上一张截图",
+  "lightboxNextLabel": "下一张截图"
 }

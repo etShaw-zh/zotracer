@@ -19,6 +19,7 @@
     const grid = root.querySelector(".days");
     const months = root.querySelector(".months");
     const output = root.querySelector("output");
+    const scroller = root.querySelector(".year-scroll");
     const stats = root.querySelectorAll(".metrics strong");
     const cells = [];
     // Monday-first grid; January 1, 2025 was a Wednesday.
@@ -32,6 +33,15 @@
       const cell = cells[index];
       cell.tabIndex = 0;
       output.textContent = cell.title;
+    }
+    function revealFocused() {
+      if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+      const viewport = scroller.getBoundingClientRect();
+      const cell = cells[focused].getBoundingClientRect();
+      if (cell.left < viewport.left || cell.right > viewport.right) {
+        scroller.scrollLeft +=
+          cell.left - viewport.left - (viewport.width - cell.width) / 2;
+      }
     }
     for (let day = 0; day < 365; day++) {
       const date = new Date(2025, 0, day + 1);
@@ -114,6 +124,7 @@
         .toLocaleString(lang);
       stats[2].textContent = peak;
       inspect(focused);
+      revealFocused();
     }
     update();
     const observer = new IntersectionObserver((entries) => {
@@ -128,8 +139,17 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const figures = document.querySelectorAll(".gallery-card");
-    choices(".feature-options button", (index) => {
+    const featureDetail = document.getElementById("feature-detail");
+    function updateFeatureDetail(button) {
+      if (!featureDetail || !button) return;
+      const description = button.querySelector("small");
+      featureDetail.textContent = description
+        ? description.textContent.trim()
+        : "";
+    }
+    choices(".feature-options button", (index, button) => {
       figures.forEach((figure, i) => (figure.hidden = i !== index));
+      updateFeatureDetail(button);
     });
     const award = document.querySelector(".award");
     function updateAward() {
@@ -155,6 +175,9 @@
     document.addEventListener("site-language", () => {
       updateAward();
       refresh();
+      updateFeatureDetail(
+        document.querySelector('.feature-options button[aria-pressed="true"]'),
+      );
     });
   });
 })();

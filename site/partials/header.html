@@ -24,12 +24,16 @@
           />
         </svg>
         <span class="github-text">Star</span>
-        <span class="github-stars" id="github-stars">--</span>
+        <span class="github-stars" id="github-stars"></span>
       </a>
     </div>
 
     <div class="header-right">
-      <nav class="main-nav" aria-label="Primary">
+      <nav
+        class="main-nav"
+        aria-label="{{t:navPrimaryLabel}}"
+        data-i18n-aria-label="navPrimaryLabel"
+      >
         <a href="#gallery" data-i18n="navGallery">{{t:navGallery}}</a>
         <a href="#heatmap" data-i18n="heatTitle">{{t:heatTitle}}</a>
         <a href="#milestones" data-i18n="navMilestones">{{t:navMilestones}}</a>
@@ -42,7 +46,8 @@
           type="button"
           class="glass-pill"
           id="lang-toggle"
-          aria-label="Switch language"
+          aria-label="{{t:langToggleLabel}}"
+          data-i18n-aria-label="langToggleLabel"
         >
           <span id="lang-label">{{t:langButton}}</span>
         </button>
@@ -51,7 +56,8 @@
           type="button"
           class="glass-pill glass-pill--icon"
           id="theme-toggle"
-          aria-label="Toggle color theme"
+          aria-label="{{t:themeToggleLabel}}"
+          data-i18n-aria-label="themeToggleLabel"
         >
           <svg
             class="icon-sun"
@@ -93,9 +99,26 @@
           target="_blank"
           rel="noopener"
           data-download-link
-          data-i18n="navDownload"
-          >{{t:navDownload}}</a
+          aria-label="{{t:navDownload}}"
+          data-i18n-aria-label="navDownload"
         >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M4 20h16" />
+          </svg>
+          <span class="header-download-label" data-i18n="navDownload"
+            >{{t:navDownload}}</span
+          >
+        </a>
 
         <button
           type="button"
@@ -103,7 +126,8 @@
           id="mobile-menu-toggle"
           aria-expanded="false"
           aria-controls="mobile-drawer"
-          aria-label="Toggle menu"
+          aria-label="{{t:menuToggleLabel}}"
+          data-i18n-aria-label="menuToggleLabel"
         >
           <svg
             viewBox="0 0 24 24"

@@ -85,6 +85,9 @@
   color: var(--muted);
   font-size: 13px;
 }
+.feature-detail {
+  display: none;
+}
 .gallery-card {
   grid-area: 1 / 1;
   margin: 0;
@@ -611,4 +614,13 @@
   margin-top: 12px;
   color: #d7e2dc;
   font-size: 14px;
+}
+.lightbox-counter {
+  display: inline-block;
+  margin-top: 4px;
+  color: #aebbb4;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
 }

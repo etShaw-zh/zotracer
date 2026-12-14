@@ -1,6 +1,5 @@
 @media (max-width: 1080px) {
-  .main-nav,
-  .header-download {
+  .main-nav {
     display: none;
   }
 
@@ -29,6 +28,13 @@
   .feature-options [aria-pressed="true"] small {
     display: none;
   }
+  .feature-detail {
+    display: block;
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+  }
   .feature-options [aria-pressed="true"] {
     background: var(--glass);
     border-color: var(--emerald);
@@ -38,7 +44,7 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 1100px) {
   .heat-hint {
     display: block;
     color: var(--muted);
@@ -47,6 +53,11 @@
   }
   #heatmap .section-title {
     margin-bottom: 16px;
+  }
+  /* Keep each day a usable touch target instead of squeezing 53 weeks
+     into the available width (10-15px cells before this breakpoint). */
+  .year {
+    min-width: 1480px;
   }
 }
 @media (max-width: 640px) {
@@ -115,21 +126,43 @@
     padding: 18px 6px 26px;
   }
   .lightbox {
-    padding: 20px;
+    padding: 20px 20px 100px;
   }
-
+  .lightbox-figure img {
+    max-height: calc(100vh - 220px);
+  }
   .lightbox-nav {
-    display: none;
+    top: auto;
+    bottom: 22px;
+    transform: none;
+  }
+  .lightbox-nav--prev {
+    left: calc(50% - 64px);
+  }
+  .lightbox-nav--next {
+    right: calc(50% - 64px);
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 560px) {
   .github-pill {
     display: none;
   }
 
   .header-controls {
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 440px) {
+  .header-download {
+    width: 34px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .header-download-label {
+    display: none;
   }
 }
 

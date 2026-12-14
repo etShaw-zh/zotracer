@@ -44,6 +44,25 @@ html:lang(en) .hero-title {
   line-height: 1.6;
   font-size: clamp(15px, 1.6vw, 18px);
 }
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 20px;
+  margin-top: 22px;
+}
+.hero-guide-link {
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 3px;
+  transition: color 0.15s ease;
+}
+.hero-guide-link:hover {
+  color: var(--ink);
+}
 .hero-title__accent {
   background: linear-gradient(
     135deg,
@@ -213,6 +232,23 @@ html[data-theme="light"] #convergence-hub [aria-pressed="true"] {
 .hero-card:not(.active):hover {
   filter: brightness(0.95);
 }
+@media (min-width: 601px) {
+  /* Reclaim some vertical room for the hero preview once the download
+     CTA is present, while keeping the particle streams room to breathe. */
+  .hero {
+    padding-top: clamp(88px, 9.5vh, 128px);
+    padding-bottom: 56px;
+  }
+  .hero-title {
+    margin-bottom: 16px;
+  }
+  .sources {
+    margin-top: 30px;
+  }
+  #convergence-hub {
+    margin: 78px 0 24px;
+  }
+}
 @media (max-width: 600px) {
   .hero-deck {
     width: 94vw;
@@ -251,6 +287,10 @@ html[data-theme="light"] #convergence-hub [aria-pressed="true"] {
     max-width: 19em;
     min-height: 3.2em;
     text-wrap: balance;
+  }
+  .hero-actions {
+    gap: 8px 16px;
+    margin-top: 18px;
   }
   #convergence-hub {
     margin: 76px 0 20px;
