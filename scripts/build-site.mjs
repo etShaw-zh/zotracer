@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -59,6 +60,13 @@ function escapeHtml(str) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+// Browsers only re-fetch a bundle when its URL changes, so the query
+// string is tied to the bundle content: a new build that changes a bundle
+// gets a new URL, while an unchanged bundle keeps its cached copy.
+function assetVersion(content) {
+  return createHash("sha256").update(content).digest("hex").slice(0, 10);
 }
 
 function copyChecked(srcPath, destPath) {
@@ -179,6 +187,8 @@ function renderPage(page) {
   out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
   out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
   out = out.replaceAll("{{CANONICAL}}", SITE_ORIGIN + page.path);
+  out = out.replaceAll("{{STYLES_VERSION}}", assetVersions.styles);
+  out = out.replaceAll("{{APP_VERSION}}", assetVersions.app);
 
   const unresolved = out.match(/\{\{[^}]+\}\}/);
   if (unresolved) {
@@ -212,6 +222,11 @@ const jsParts = SCRIPT_FILES.map((file) => {
 }).join("\n\n");
 
 const jsBundle = `window.__ZOTRACER_SITE__ = ${JSON.stringify(payload)};\n${jsParts}\n`;
+
+const assetVersions = {
+  styles: assetVersion(cssBundle),
+  app: assetVersion(jsBundle),
+};
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
