@@ -168,11 +168,31 @@
       }
     }
 
+    var running = false;
+
     function loop(now) {
+      if (!running) return;
       drawFrame(now);
-      if (!reducedMotion) {
-        rafId = window.requestAnimationFrame(loop);
+      rafId = window.requestAnimationFrame(loop);
+    }
+
+    function start() {
+      if (running || reducedMotion) return;
+      running = true;
+      rafId = window.requestAnimationFrame(loop);
+    }
+
+    function stop() {
+      running = false;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
+    }
+
+    function refresh() {
+      resize();
+      if (!running) drawFrame(0);
     }
 
     resize();
@@ -182,20 +202,22 @@
       attributes: true,
       attributeFilter: ["data-lang", "data-theme"],
     });
-    function refresh() {
-      resize();
-      if (reducedMotion) drawFrame(0);
-    }
 
-    if (!reducedMotion) {
-      rafId = window.requestAnimationFrame(loop);
-    } else {
+    if (reducedMotion) {
       drawFrame(0);
+    } else {
+      start();
+      if (typeof window.IntersectionObserver === "function") {
+        new window.IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) start();
+            else stop();
+          });
+        }).observe(hero);
+      }
     }
 
-    window.addEventListener("beforeunload", function () {
-      if (rafId) window.cancelAnimationFrame(rafId);
-    });
+    window.addEventListener("beforeunload", stop);
   }
 
   if (document.readyState === "loading") {

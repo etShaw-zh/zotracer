@@ -63,16 +63,18 @@
     });
 
     document.dispatchEvent(new Event("site-language"));
-    try {
-      localStorage.setItem("zotracer-site-lang", currentLang);
-    } catch (_err) {
-      /* Ignore storage restrictions. */
-    }
   }
 
   function applyTheme(theme) {
     var next = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute(
+        "content",
+        next === "light" ? "#fafafa" : "#050807",
+      );
+    }
     try {
       localStorage.setItem("zotracer-site-theme", next);
     } catch (_err) {
@@ -167,10 +169,23 @@
         (titleEl && titleEl.textContent) || img.alt || "";
     }
 
+    // The page behind the dialog must not be reachable by pointer, keyboard
+    // or screen reader while the preview is open.
+    function setBackgroundInert(on) {
+      Array.prototype.forEach.call(document.body.children, function (el) {
+        if (el.id === "lightbox" || el.tagName === "SCRIPT") return;
+        if (on) {
+          el.setAttribute("inert", "");
+        } else {
+          el.removeAttribute("inert");
+        }
+      });
+    }
+
     var opener;
     function closeLightbox() {
       lightbox.hidden = true;
-      lightboxImg.src = "";
+      setBackgroundInert(false);
       document.body.style.overflow = "";
       if (opener) opener.focus();
     }
@@ -179,6 +194,7 @@
       opener = document.activeElement;
       showAt(idx);
       lightbox.hidden = false;
+      setBackgroundInert(true);
       document.body.style.overflow = "hidden";
       closeBtn.focus();
     }
@@ -211,6 +227,24 @@
         closeLightbox();
       }
     });
+    function trapFocus(event) {
+      var focusable = Array.prototype.slice
+        .call(lightbox.querySelectorAll("button:not([disabled])"))
+        .filter(function (el) {
+          return el.getClientRects().length > 0;
+        });
+      if (focusable.length === 0) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
     document.addEventListener("keydown", function (event) {
       if (lightbox.hidden) return;
       if (event.key === "Escape") {
@@ -219,6 +253,8 @@
         showAt(activeIndex - 1);
       } else if (event.key === "ArrowRight") {
         showAt(activeIndex + 1);
+      } else if (event.key === "Tab") {
+        trapFocus(event);
       }
     });
   }
@@ -228,17 +264,65 @@
     var drawer = document.getElementById("mobile-drawer");
     if (!btn || !drawer) return;
 
+    function isOpen() {
+      return !drawer.hidden;
+    }
+
+    function closeDrawer(restoreFocus) {
+      if (!isOpen()) return;
+      btn.setAttribute("aria-expanded", "false");
+      drawer.hidden = true;
+      if (restoreFocus) btn.focus();
+    }
+
+    function openDrawer() {
+      btn.setAttribute("aria-expanded", "true");
+      drawer.hidden = false;
+      var firstLink = drawer.querySelector("a");
+      if (firstLink) firstLink.focus();
+    }
+
     btn.addEventListener("click", function () {
-      var expanded = btn.getAttribute("aria-expanded") === "true";
-      btn.setAttribute("aria-expanded", expanded ? "false" : "true");
-      drawer.hidden = expanded;
+      if (isOpen()) closeDrawer(true);
+      else openDrawer();
     });
 
     drawer.querySelectorAll("a").forEach(function (link) {
       link.addEventListener("click", function () {
-        btn.setAttribute("aria-expanded", "false");
-        drawer.hidden = true;
+        closeDrawer(false);
       });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (!isOpen()) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDrawer(true);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      var focusable = [btn].concat(
+        Array.prototype.slice.call(drawer.querySelectorAll("a")),
+      );
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!isOpen()) return;
+      if (drawer.contains(event.target) || btn.contains(event.target)) return;
+      closeDrawer(false);
+    });
+
+    window.addEventListener("resize", function () {
+      if (window.innerWidth > 1080) closeDrawer(false);
     });
   }
 
@@ -361,10 +445,26 @@
   document.addEventListener("DOMContentLoaded", function () {
     applyLanguage(currentLang);
 
+    // Each language is its own static page, so switching navigates instead
+    // of rewriting the DOM: the URL, the served HTML and the stored choice
+    // always agree.
     var langBtn = document.getElementById("lang-toggle");
     if (langBtn) {
       langBtn.addEventListener("click", function () {
-        applyLanguage(currentLang === "zh" ? "en" : "zh");
+        var next = currentLang === "zh" ? "en" : "zh";
+        try {
+          localStorage.setItem("zotracer-site-lang", next);
+        } catch (_err) {
+          /* Ignore storage restrictions. */
+        }
+        var params = new URLSearchParams(window.location.search);
+        params.delete("lang");
+        var query = params.toString();
+        window.location.assign(
+          (next === "zh" ? "zh.html" : "index.html") +
+            (query ? "?" + query : "") +
+            window.location.hash,
+        );
       });
     }
 

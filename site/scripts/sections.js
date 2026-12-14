@@ -25,6 +25,7 @@
     const start = new Date(2025, 0, 1);
     const offset = (start.getDay() + 6) % 7;
     let focused = 0;
+    let seeded = false;
     function inspect(index) {
       cells[focused].tabIndex = -1;
       focused = index;
@@ -85,6 +86,10 @@
         );
       });
       const peak = Math.max(...values);
+      if (!seeded) {
+        focused = values.indexOf(peak);
+        seeded = true;
+      }
       const label =
         window.__ZOTRACER_SITE__.i18n[
           document.documentElement.dataset.lang || "en"

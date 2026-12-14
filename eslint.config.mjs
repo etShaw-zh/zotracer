@@ -8,6 +8,7 @@ export default tseslint.config(
     ignores: [
       "build/**",
       "dist/**",
+      "logs/**",
       "node_modules/**",
       "scripts/**",
       "addon/content/lib/chart.min.js",
@@ -74,7 +75,7 @@ export default tseslint.config(
     files: ["site/**/*.js"],
     languageOptions: {
       globals: Object.fromEntries(
-        "window document localStorage sessionStorage navigator URLSearchParams fetch AbortController Promise console"
+        "window document localStorage sessionStorage navigator URLSearchParams fetch AbortController Promise console Event ResizeObserver MutationObserver IntersectionObserver"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),

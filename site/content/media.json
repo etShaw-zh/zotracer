@@ -10,11 +10,6 @@
       "zh": "./assets/screenshots/status-widget-zhCN.png",
       "altKey": "shotAltSidebar"
     },
-    "collections": {
-      "en": "./assets/screenshots/collections.png",
-      "zh": "./assets/screenshots/collections-zhCN.png",
-      "altKey": "shotAltCollections"
-    },
     "activity": {
       "en": "./assets/screenshots/activity.png",
       "zh": "./assets/screenshots/activity-zhCN.png",
@@ -25,20 +20,10 @@
       "zh": "./assets/screenshots/rankings-zhCN.png",
       "altKey": "shotAltRankings"
     },
-    "wander": {
-      "en": "./assets/screenshots/wander.png",
-      "zh": "./assets/screenshots/wander-zhCN.png",
-      "altKey": "shotAltWander"
-    },
     "insights": {
       "en": "./assets/screenshots/insights.png",
       "zh": "./assets/screenshots/insights-zhCN.png",
       "altKey": "shotAltInsights"
-    },
-    "milestones": {
-      "en": "./assets/screenshots/milestones.png",
-      "zh": "./assets/screenshots/milestones-zhCN.png",
-      "altKey": "shotAltMilestones"
     },
     "share": {
       "en": "./assets/screenshots/share.png",

@@ -9,9 +9,10 @@
   --hairline-strong: rgba(255, 255, 255, 0.16);
   --ink: #f5f7f6;
   --muted: #919f98;
-  --subtle: #66736c;
+  --subtle: #6f7d75;
   --emerald: #10b981;
   --mint: #6ee7b7;
+  --gold: #bd893d;
   --reading: #12b981;
   --annotations: #4385ee;
   --notes: #8874dc;
@@ -43,9 +44,10 @@ html[data-theme="light"] {
   --hairline-strong: rgba(17, 24, 21, 0.18);
   --ink: #0a0f0d;
   --muted: #4b5751;
-  --subtle: #738079;
-  --emerald: #078866;
+  --subtle: #636f68;
+  --emerald: #067a5c;
   --mint: #10b981;
+  --gold: #8a5f1a;
   --cta-bg: #0c1612;
   --cta-ink: #ffffff;
   --cta-hover: #182b23;

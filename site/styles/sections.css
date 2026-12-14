@@ -72,9 +72,13 @@
 .feature-options [aria-pressed="true"] small {
   display: block;
 }
+/* All previews share one grid cell, so the tallest screenshot sizes the
+   row and switching options never shifts the sections below. */
 .feature-preview {
   min-width: 0;
   text-align: center;
+  display: grid;
+  align-items: start;
 }
 .feature-preview p {
   margin: 14px 0 0;
@@ -82,6 +86,7 @@
   font-size: 13px;
 }
 .gallery-card {
+  grid-area: 1 / 1;
   margin: 0;
   overflow: hidden;
   border: 1px solid var(--hairline-strong);
@@ -89,16 +94,19 @@
   box-shadow: var(--shadow-frame);
   background: var(--bg-elevated);
 }
+.gallery-card[hidden] {
+  display: block;
+  visibility: hidden;
+}
 .gallery-trigger {
   display: block;
   width: 100%;
   cursor: zoom-in;
 }
+/* Each screenshot keeps its own ratio: no crop and no letterbox bars. */
 .gallery-trigger img {
   width: 100%;
-  aspect-ratio: 1.58;
-  object-fit: contain;
-  background: var(--bg-elevated);
+  height: auto;
   transition: transform 0.5s;
 }
 .gallery-trigger:hover img {
@@ -107,8 +115,14 @@
 .gallery-trigger:focus-visible {
   outline-offset: -4px;
 }
-.gallery-bar {
-  display: none;
+.noscript-note {
+  margin: 0 auto;
+  max-width: 560px;
+  padding: 14px 18px;
+  border: 1px dashed var(--hairline-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 14px;
 }
 #heatmap,
 #milestones {
@@ -195,7 +209,7 @@
   background: radial-gradient(ellipse at 42% 48%, #da984611, transparent 58%);
 }
 #milestones .section-eyebrow {
-  color: #bd893d;
+  color: var(--gold);
 }
 .award {
   display: flex;

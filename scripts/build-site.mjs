@@ -4,11 +4,13 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import model from "../src/dashboard/model.mjs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, "..");
@@ -24,6 +26,8 @@ const STYLE_FILES = [
 ];
 
 const SCRIPT_FILES = ["particles.js", "sections.js", "main.js"];
+
+const SITE_ORIGIN = "https://zotracer.xiaojianjun.cn";
 
 function ensureExists(filePath) {
   if (!existsSync(filePath)) {
@@ -63,6 +67,40 @@ function copyChecked(srcPath, destPath) {
   cpSync(srcPath, destPath);
 }
 
+// Screenshots and badges are flat UI artwork, so a 256-colour palette with
+// dithering cuts them by roughly 70% without a visible difference. Re-encoding
+// losslessly gains nothing here: the sources are already well compressed.
+const PNG_OPTIONS = { palette: true, quality: 80, dither: 1, effort: 10 };
+const JPEG_OPTIONS = { quality: 82, mozjpeg: true };
+const imageStats = { count: 0, before: 0, after: 0 };
+
+async function copyImage(srcPath, destPath) {
+  ensureExists(srcPath);
+  mkdirSync(dirname(destPath), { recursive: true });
+
+  const ext = extname(destPath).toLowerCase();
+  const before = statSync(srcPath).size;
+  const pipeline =
+    ext === ".png"
+      ? sharp(srcPath).png(PNG_OPTIONS)
+      : ext === ".jpg" || ext === ".jpeg"
+        ? sharp(srcPath).jpeg(JPEG_OPTIONS)
+        : null;
+
+  if (pipeline) {
+    const buffer = await pipeline.toBuffer();
+    // Never ship a file larger than the source.
+    if (buffer.length < before) {
+      writeFileSync(destPath, buffer);
+      imageStats.count += 1;
+      imageStats.before += before;
+      imageStats.after += buffer.length;
+      return;
+    }
+  }
+  cpSync(srcPath, destPath);
+}
+
 const pkg = readJson(join(rootDir, "package.json"));
 const version = String(pkg.version || "0.0.0").trim();
 
@@ -73,33 +111,82 @@ assertI18nParity(en, zh);
 
 const indexTemplatePath = join(siteSrcDir, "index.html");
 ensureExists(indexTemplatePath);
-let html = readFileSync(indexTemplatePath, "utf8");
+const html = readFileSync(indexTemplatePath, "utf8").replace(
+  /\{\{>\s*([a-zA-Z0-9_-]+)\s*\}\}/g,
+  (_match, name) => {
+    const partialPath = join(siteSrcDir, "partials", `${name}.html`);
+    ensureExists(partialPath);
+    return readFileSync(partialPath, "utf8").trimEnd();
+  },
+);
 
-html = html.replace(/\{\{>\s*([a-zA-Z0-9_-]+)\s*\}\}/g, (_match, name) => {
-  const partialPath = join(siteSrcDir, "partials", `${name}.html`);
-  ensureExists(partialPath);
-  return readFileSync(partialPath, "utf8").trimEnd();
-});
+const DICTS = { en, zh };
 
-html = html.replace(/\{\{t:([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
-  if (!(key in en)) {
-    throw new Error(`Missing i18n key "${key}" in site/content/en.json`);
+// Every language ships as its own static page so the served HTML already
+// matches the URL: no English flash for Chinese visitors and each language
+// stays independently indexable.
+const PAGES = [
+  {
+    lang: "en",
+    htmlLang: "en",
+    ogLocale: "en_US",
+    file: "index.html",
+    path: "/",
+  },
+  {
+    lang: "zh",
+    htmlLang: "zh-CN",
+    ogLocale: "zh_CN",
+    file: "zh.html",
+    path: "/zh.html",
+  },
+];
+
+function renderPage(page) {
+  const dict = DICTS[page.lang];
+  let out = html;
+
+  out = out.replace(/\{\{t:([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
+    if (!(key in dict)) {
+      throw new Error(
+        `Missing i18n key "${key}" in site/content/${page.lang}.json`,
+      );
+    }
+    return escapeHtml(dict[key]);
+  });
+
+  out = out.replace(/\{\{json:([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
+    if (!(key in dict)) {
+      throw new Error(
+        `Missing i18n key "${key}" in site/content/${page.lang}.json`,
+      );
+    }
+    return JSON.stringify(dict[key]);
+  });
+
+  out = out.replace(/\{\{shot:([a-zA-Z0-9_-]+)\}\}/g, (_match, key) => {
+    const spec = (media.shots || {})[key];
+    if (!spec || !spec[page.lang]) {
+      throw new Error(
+        `Missing screenshot "${key}" for "${page.lang}" in site/content/media.json`,
+      );
+    }
+    return escapeHtml(spec[page.lang]);
+  });
+
+  out = out.replaceAll("{{VERSION}}", escapeHtml(version));
+  out = out.replaceAll("{{LANG}}", page.lang);
+  out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
+  out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
+  out = out.replaceAll("{{CANONICAL}}", SITE_ORIGIN + page.path);
+
+  const unresolved = out.match(/\{\{[^}]+\}\}/);
+  if (unresolved) {
+    throw new Error(
+      `Unresolved template placeholder in ${page.file}: ${unresolved[0]}`,
+    );
   }
-  return escapeHtml(en[key]);
-});
-
-html = html.replace(/\{\{json:([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
-  if (!(key in en)) {
-    throw new Error(`Missing i18n key "${key}" in site/content/en.json`);
-  }
-  return JSON.stringify(en[key]);
-});
-
-html = html.replaceAll("{{VERSION}}", escapeHtml(version));
-
-const unresolved = html.match(/\{\{[^}]+\}\}/);
-if (unresolved) {
-  throw new Error(`Unresolved template placeholder: ${unresolved[0]}`);
+  return out;
 }
 
 const cssBundle = STYLE_FILES.map((file) => {
@@ -129,7 +216,9 @@ const jsBundle = `window.__ZOTRACER_SITE__ = ${JSON.stringify(payload)};\n${jsPa
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
-writeFileSync(join(outDir, "index.html"), html, "utf8");
+for (const page of PAGES) {
+  writeFileSync(join(outDir, page.file), renderPage(page), "utf8");
+}
 writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
 
@@ -137,14 +226,14 @@ copyChecked(
   join(rootDir, "addon", "content", "icons", "zotracer-mark.svg"),
   join(outDir, "assets", "zotracer-mark.svg"),
 );
-copyChecked(
+await copyImage(
   join(rootDir, "doc", "imgs", "social-preview.jpg"),
   join(outDir, "assets", "social-preview.jpg"),
 );
 
 for (const key of Object.keys(media.shots || {})) {
   for (const file of [`${key}.png`, `${key}-zhCN.png`]) {
-    copyChecked(
+    await copyImage(
       join(rootDir, "doc", "imgs", "readme", file),
       join(outDir, "assets", "screenshots", file),
     );
@@ -152,7 +241,7 @@ for (const key of Object.keys(media.shots || {})) {
 }
 
 for (const badge of media.badges || []) {
-  copyChecked(
+  await copyImage(
     join(rootDir, "addon", "content", "badges", badge),
     join(outDir, "assets", "badges", badge),
   );
@@ -160,5 +249,12 @@ for (const badge of media.badges || []) {
 
 writeFileSync(join(outDir, "CNAME"), "zotracer.xiaojianjun.cn\n", "utf8");
 writeFileSync(join(outDir, ".nojekyll"), "", "utf8");
+
+if (imageStats.count > 0) {
+  const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
+  console.log(
+    `Optimised ${imageStats.count} images: ${kb(imageStats.before)} -> ${kb(imageStats.after)}`,
+  );
+}
 
 console.log(`Built ZoTracer site v${version} -> ${outDir}`);

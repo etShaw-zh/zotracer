@@ -25,10 +25,9 @@
               >{{t:galActivityDesc}}</small
             ></button
           ><button type="button" aria-pressed="false">
-            <strong data-i18n="galCollectionsTitle"
-              >{{t:galCollectionsTitle}}</strong
-            ><small data-i18n="galCollectionsDesc"
-              >{{t:galCollectionsDesc}}</small
+            <strong data-i18n="galRankingsTitle">{{t:galRankingsTitle}}</strong
+            ><small data-i18n="galRankingsDesc"
+              >{{t:galRankingsDesc}}</small
             ></button
           ><button type="button" aria-pressed="false">
             <strong data-i18n="galInsightsTitle">{{t:galInsightsTitle}}</strong
@@ -47,15 +46,14 @@
             <img
               id="gal-overview"
               data-shot-key="overview"
-              src="./assets/screenshots/overview.png"
+              src="{{shot:overview}}"
+              width="1440"
+              height="1000"
               alt="{{t:shotAltOverview}}"
             />
-            <span class="gallery-bar">
-              <span class="gallery-title" data-i18n="galOverviewTitle"
-                >{{t:galOverviewTitle}}</span
-              >
-              <span class="gallery-zoom" aria-hidden="true">+</span>
-            </span>
+            <span class="gallery-title" data-i18n="galOverviewTitle" hidden
+              >{{t:galOverviewTitle}}</span
+            >
           </button>
         </figure>
         <figure hidden class="gallery-card">
@@ -63,15 +61,14 @@
             <img
               id="gal-sidebar"
               data-shot-key="status-widget"
-              src="./assets/screenshots/status-widget.png"
+              src="{{shot:status-widget}}"
+              width="1710"
+              height="1101"
               alt="{{t:shotAltSidebar}}"
             />
-            <span class="gallery-bar">
-              <span class="gallery-title" data-i18n="galSidebarTitle"
-                >{{t:galSidebarTitle}}</span
-              >
-              <span class="gallery-zoom" aria-hidden="true">+</span>
-            </span>
+            <span class="gallery-title" data-i18n="galSidebarTitle" hidden
+              >{{t:galSidebarTitle}}</span
+            >
           </button>
         </figure>
         <figure hidden class="gallery-card">
@@ -79,33 +76,31 @@
             <img
               id="gal-activity"
               data-shot-key="activity"
-              src="./assets/screenshots/activity.png"
+              src="{{shot:activity}}"
+              width="1440"
+              height="1000"
               alt="{{t:shotAltActivity}}"
               loading="lazy"
             />
-            <span class="gallery-bar">
-              <span class="gallery-title" data-i18n="galActivityTitle"
-                >{{t:galActivityTitle}}</span
-              >
-              <span class="gallery-zoom" aria-hidden="true">+</span>
-            </span>
+            <span class="gallery-title" data-i18n="galActivityTitle" hidden
+              >{{t:galActivityTitle}}</span
+            >
           </button>
         </figure>
         <figure hidden class="gallery-card">
           <button type="button" class="gallery-trigger" data-zoom-index="3">
             <img
-              id="gal-collections"
-              data-shot-key="collections"
-              src="./assets/screenshots/collections.png"
-              alt="{{t:shotAltCollections}}"
+              id="gal-rankings"
+              data-shot-key="rankings"
+              src="{{shot:rankings}}"
+              width="1440"
+              height="1000"
+              alt="{{t:shotAltRankings}}"
               loading="lazy"
             />
-            <span class="gallery-bar">
-              <span class="gallery-title" data-i18n="galCollectionsTitle"
-                >{{t:galCollectionsTitle}}</span
-              >
-              <span class="gallery-zoom" aria-hidden="true">+</span>
-            </span>
+            <span class="gallery-title" data-i18n="galRankingsTitle" hidden
+              >{{t:galRankingsTitle}}</span
+            >
           </button>
         </figure>
         <figure hidden class="gallery-card">
@@ -113,16 +108,15 @@
             <img
               id="gal-insights"
               data-shot-key="insights"
-              src="./assets/screenshots/insights.png"
+              src="{{shot:insights}}"
+              width="1440"
+              height="1000"
               alt="{{t:shotAltInsights}}"
               loading="lazy"
             />
-            <span class="gallery-bar">
-              <span class="gallery-title" data-i18n="galInsightsTitle"
-                >{{t:galInsightsTitle}}</span
-              >
-              <span class="gallery-zoom" aria-hidden="true">+</span>
-            </span>
+            <span class="gallery-title" data-i18n="galInsightsTitle" hidden
+              >{{t:galInsightsTitle}}</span
+            >
           </button>
         </figure>
         <figure hidden class="gallery-card">
@@ -130,16 +124,15 @@
             <img
               id="gal-share"
               data-shot-key="share"
-              src="./assets/screenshots/share.png"
+              src="{{shot:share}}"
+              width="1440"
+              height="1000"
               alt="{{t:shotAltShare}}"
               loading="lazy"
             />
-            <span class="gallery-bar">
-              <span class="gallery-title" data-i18n="galShareTitle"
-                >{{t:galShareTitle}}</span
-              >
-              <span class="gallery-zoom" aria-hidden="true">+</span>
-            </span>
+            <span class="gallery-title" data-i18n="galShareTitle" hidden
+              >{{t:galShareTitle}}</span
+            >
           </button>
         </figure>
         <p data-i18n="gallerySub">{{t:gallerySub}}</p>

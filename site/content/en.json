@@ -29,7 +29,7 @@
   "galOverviewTitle": "Overview",
   "galSidebarTitle": "Annotation sidebar",
   "galActivityTitle": "Activity log",
-  "galCollectionsTitle": "Collections",
+  "galRankingsTitle": "Top Focus",
   "galInsightsTitle": "AI insights",
   "galShareTitle": "Share cards",
   "mileEyebrow": "Milestones",
@@ -91,7 +91,7 @@
   "galOverviewDesc": "Review reading, annotations and notes by day, week or month.",
   "galSidebarDesc": "Expand a highlight and select its title to return to the passage.",
   "galActivityDesc": "Filter activity by date, tag or highlight color.",
-  "galCollectionsDesc": "Compare activity across Zotero collections.",
+  "galRankingsDesc": "See the articles and authors you keep returning to.",
   "galInsightsDesc": "Choose notes and annotations and preview what you send.",
   "galShareDesc": "Save your heatmap and milestones as an image.",
   "heatTitle": "Heatmap",
@@ -110,5 +110,7 @@
   "confirmed": "Approved excerpts only",
   "optional": "Optional AI insights",
   "faqTitle": "Frequently asked questions",
-  "heatHint": "Swipe to explore the year. Tap a day for details."
+  "heatHint": "Swipe to explore the year. Tap a day for details.",
+  "noscriptHeat": "The sample heatmap is drawn with JavaScript. Enable it to see the year at a glance.",
+  "noscriptMilestones": "Badge previews need JavaScript. Enable it to explore each milestone."
 }

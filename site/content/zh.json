@@ -29,7 +29,7 @@
   "galOverviewTitle": "研究概览",
   "galSidebarTitle": "批注导航",
   "galActivityTitle": "活动明细",
-  "galCollectionsTitle": "分类分析",
+  "galRankingsTitle": "高频关注",
   "galInsightsTitle": "AI 洞察",
   "galShareTitle": "分享卡片",
   "mileEyebrow": "研究里程碑",
@@ -91,7 +91,7 @@
   "galOverviewDesc": "按日、周、月回顾阅读、批注与笔记。",
   "galSidebarDesc": "展开批注，点击标题跳回原文。",
   "galActivityDesc": "按日期、标签或高亮颜色筛选记录。",
-  "galCollectionsDesc": "对比各个文献分类中的研究活动。",
+  "galRankingsDesc": "看看你最常回访的文献与作者。",
   "galInsightsDesc": "选择笔记和批注，发送前预览内容。",
   "galShareDesc": "把热力图和里程碑保存为图片。",
   "heatTitle": "热力图",
@@ -110,5 +110,7 @@
   "confirmed": "仅确认的片段",
   "optional": "可选 AI 洞察",
   "faqTitle": "常见问题",
-  "heatHint": "左右滑动查看全年，轻点方格查看当天记录。"
+  "heatHint": "左右滑动查看全年，轻点方格查看当天记录。",
+  "noscriptHeat": "示例热力图由 JavaScript 绘制，开启后即可查看全年记录。",
+  "noscriptMilestones": "徽章预览需要 JavaScript，开启后即可查看各等级条件。"
 }

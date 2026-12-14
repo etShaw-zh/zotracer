@@ -1,23 +1,40 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="{{HTML_LANG}}" data-theme="dark" data-lang="{{LANG}}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#050807" />
     <title>{{t:pageTitle}}</title>
     <meta name="description" content="{{t:metaDescription}}" />
     <meta
       name="keywords"
       content="ZoTracer, Zotero, Zotero plugin, reading tracker, literature review, research dashboard, learning analytics, open source"
     />
-    <link rel="canonical" href="https://zotracer.xiaojianjun.cn/" />
+    <link rel="canonical" href="{{CANONICAL}}" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://zotracer.xiaojianjun.cn/"
+    />
+    <link
+      rel="alternate"
+      hreflang="zh-Hans"
+      href="https://zotracer.xiaojianjun.cn/zh.html"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://zotracer.xiaojianjun.cn/"
+    />
     <link rel="icon" href="./assets/zotracer-mark.svg" type="image/svg+xml" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://zotracer.xiaojianjun.cn/" />
-    <meta
-      property="og:title"
-      content="ZoTracer — Trace Every Paper’s Reading Journey"
-    />
+    <meta property="og:site_name" content="ZoTracer" />
+    <meta property="og:url" content="{{CANONICAL}}" />
+    <meta property="og:locale" content="{{OG_LOCALE}}" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:title" content="{{t:pageTitle}}" />
     <meta property="og:description" content="{{t:metaDescription}}" />
     <meta
       property="og:image"
@@ -25,10 +42,7 @@
     />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="ZoTracer — Trace Every Paper’s Reading Journey"
-    />
+    <meta name="twitter:title" content="{{t:pageTitle}}" />
     <meta name="twitter:description" content="{{t:metaDescription}}" />
     <meta
       name="twitter:image"
@@ -60,20 +74,6 @@
       (function () {
         try {
           var params = new URLSearchParams(window.location.search);
-          var qLang = params.get("lang");
-          var storedLang = localStorage.getItem("zotracer-site-lang");
-          var navLang = (navigator.language || "").toLowerCase();
-          var lang =
-            qLang === "zh" || qLang === "en"
-              ? qLang
-              : storedLang === "zh" || storedLang === "en"
-                ? storedLang
-                : navLang.startsWith("zh")
-                  ? "zh"
-                  : "en";
-          document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-          document.documentElement.dataset.lang = lang;
-
           var qTheme = params.get("theme");
           var storedTheme = localStorage.getItem("zotracer-site-theme");
           var theme =
@@ -83,6 +83,43 @@
                 ? storedTheme
                 : "dark";
           document.documentElement.dataset.theme = theme;
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) {
+            themeMeta.setAttribute(
+              "content",
+              theme === "light" ? "#fafafa" : "#050807",
+            );
+          }
+
+          // Each language is a static page, so the only thing left to decide
+          // here is whether this page is the one the visitor asked for. An
+          // explicit ?lang= or stored choice always wins; otherwise the
+          // English root falls back to the browser language.
+          var qLang = params.get("lang");
+          var storedLang = localStorage.getItem("zotracer-site-lang");
+          var explicit =
+            qLang === "zh" || qLang === "en"
+              ? qLang
+              : storedLang === "zh" || storedLang === "en"
+                ? storedLang
+                : null;
+          var pageLang = document.documentElement.dataset.lang;
+          var target = null;
+          if (pageLang === "en") {
+            var wanted =
+              explicit ||
+              ((navigator.language || "").toLowerCase().startsWith("zh")
+                ? "zh"
+                : "en");
+            if (wanted === "zh") target = "zh.html";
+          } else if (explicit === "en") {
+            target = "index.html";
+          }
+          if (target) {
+            window.location.replace(
+              target + window.location.search + window.location.hash,
+            );
+          }
         } catch (_err) {
           /* Ignore storage errors in restricted environments. */
         }
@@ -99,7 +136,8 @@
     {{> header}}
 
     <main id="main">
-      {{> hero}} {{> gallery}} {{> heatmap}} {{> milestones}} {{> privacy}} {{> cta}}
+      {{> hero}} {{> gallery}} {{> heatmap}} {{> milestones}} {{> privacy}} {{>
+      cta}}
     </main>
 
     {{> footer}}
