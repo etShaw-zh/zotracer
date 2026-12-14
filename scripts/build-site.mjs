@@ -6,6 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import model from "../src/dashboard/model.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +23,7 @@ const STYLE_FILES = [
   "responsive.css",
 ];
 
-const SCRIPT_FILES = ["particles.js", "main.js"];
+const SCRIPT_FILES = ["particles.js", "sections.js", "main.js"];
 
 function ensureExists(filePath) {
   if (!existsSync(filePath)) {
@@ -107,7 +108,11 @@ const cssBundle = STYLE_FILES.map((file) => {
   return readFileSync(cssPath, "utf8").trimEnd();
 }).join("\n\n");
 
+const thresholds = Object.fromEntries(
+  model.milestones([]).map((badge) => [badge.id, badge.thresholds]),
+);
 const payload = {
+  thresholds,
   version,
   media,
   i18n: { en, zh },

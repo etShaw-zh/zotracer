@@ -1,149 +1,149 @@
 <section class="section section--gallery" id="gallery">
   <div class="container">
-    <header class="section-header section-header--center">
-      <p class="section-eyebrow" data-i18n="galleryEyebrow">
-        {{t:galleryEyebrow}}
-      </p>
-      <h2 class="section-title" data-i18n="galleryTitle">{{t:galleryTitle}}</h2>
-      <p class="section-sub" data-i18n="gallerySub">{{t:gallerySub}}</p>
-    </header>
-
-    <div class="gallery-grid">
-      <figure class="gallery-card">
-        <button
-          type="button"
-          class="gallery-trigger"
-          data-zoom-index="0"
-          aria-label="Enlarge screenshot"
-        >
-          <img
-            id="gal-overview"
-            data-shot-key="overview"
-            src="./assets/screenshots/overview.png"
-            alt="{{t:shotAltOverview}}"
-          />
-          <span class="gallery-bar">
-            <span class="gallery-title" data-i18n="galOverviewTitle"
-              >{{t:galOverviewTitle}}</span
-            >
-            <span class="gallery-zoom" aria-hidden="true">+</span>
-          </span>
-        </button>
-      </figure>
-
-      <figure class="gallery-card">
-        <button
-          type="button"
-          class="gallery-trigger"
-          data-zoom-index="1"
-          aria-label="Enlarge screenshot"
-        >
-          <img
-            id="gal-sidebar"
-            data-shot-key="status-widget"
-            src="./assets/screenshots/status-widget.png"
-            alt="{{t:shotAltSidebar}}"
-          />
-          <span class="gallery-bar">
-            <span class="gallery-title" data-i18n="galSidebarTitle"
-              >{{t:galSidebarTitle}}</span
-            >
-            <span class="gallery-zoom" aria-hidden="true">+</span>
-          </span>
-        </button>
-      </figure>
-
-      <figure class="gallery-card">
-        <button
-          type="button"
-          class="gallery-trigger"
-          data-zoom-index="2"
-          aria-label="Enlarge screenshot"
-        >
-          <img
-            id="gal-activity"
-            data-shot-key="activity"
-            src="./assets/screenshots/activity.png"
-            alt="{{t:shotAltActivity}}"
-            loading="lazy"
-          />
-          <span class="gallery-bar">
-            <span class="gallery-title" data-i18n="galActivityTitle"
-              >{{t:galActivityTitle}}</span
-            >
-            <span class="gallery-zoom" aria-hidden="true">+</span>
-          </span>
-        </button>
-      </figure>
-
-      <figure class="gallery-card">
-        <button
-          type="button"
-          class="gallery-trigger"
-          data-zoom-index="3"
-          aria-label="Enlarge screenshot"
-        >
-          <img
-            id="gal-collections"
-            data-shot-key="collections"
-            src="./assets/screenshots/collections.png"
-            alt="{{t:shotAltCollections}}"
-            loading="lazy"
-          />
-          <span class="gallery-bar">
-            <span class="gallery-title" data-i18n="galCollectionsTitle"
-              >{{t:galCollectionsTitle}}</span
-            >
-            <span class="gallery-zoom" aria-hidden="true">+</span>
-          </span>
-        </button>
-      </figure>
-
-      <figure class="gallery-card">
-        <button
-          type="button"
-          class="gallery-trigger"
-          data-zoom-index="4"
-          aria-label="Enlarge screenshot"
-        >
-          <img
-            id="gal-insights"
-            data-shot-key="insights"
-            src="./assets/screenshots/insights.png"
-            alt="{{t:shotAltInsights}}"
-            loading="lazy"
-          />
-          <span class="gallery-bar">
-            <span class="gallery-title" data-i18n="galInsightsTitle"
-              >{{t:galInsightsTitle}}</span
-            >
-            <span class="gallery-zoom" aria-hidden="true">+</span>
-          </span>
-        </button>
-      </figure>
-
-      <figure class="gallery-card">
-        <button
-          type="button"
-          class="gallery-trigger"
-          data-zoom-index="5"
-          aria-label="Enlarge screenshot"
-        >
-          <img
-            id="gal-share"
-            data-shot-key="share"
-            src="./assets/screenshots/share.png"
-            alt="{{t:shotAltShare}}"
-            loading="lazy"
-          />
-          <span class="gallery-bar">
-            <span class="gallery-title" data-i18n="galShareTitle"
-              >{{t:galShareTitle}}</span
-            >
-            <span class="gallery-zoom" aria-hidden="true">+</span>
-          </span>
-        </button>
-      </figure>
+    <div class="feature-layout">
+      <div>
+        <p class="section-eyebrow" data-i18n="galleryEyebrow">
+          {{t:galleryEyebrow}}
+        </p>
+        <h2 class="section-title" data-i18n="galleryTitle">
+          {{t:galleryTitle}}
+        </h2>
+        <div class="feature-options">
+          <button type="button" aria-pressed="true">
+            <strong data-i18n="galOverviewTitle">{{t:galOverviewTitle}}</strong
+            ><small data-i18n="galOverviewDesc"
+              >{{t:galOverviewDesc}}</small
+            ></button
+          ><button type="button" aria-pressed="false">
+            <strong data-i18n="galSidebarTitle">{{t:galSidebarTitle}}</strong
+            ><small data-i18n="galSidebarDesc"
+              >{{t:galSidebarDesc}}</small
+            ></button
+          ><button type="button" aria-pressed="false">
+            <strong data-i18n="galActivityTitle">{{t:galActivityTitle}}</strong
+            ><small data-i18n="galActivityDesc"
+              >{{t:galActivityDesc}}</small
+            ></button
+          ><button type="button" aria-pressed="false">
+            <strong data-i18n="galCollectionsTitle"
+              >{{t:galCollectionsTitle}}</strong
+            ><small data-i18n="galCollectionsDesc"
+              >{{t:galCollectionsDesc}}</small
+            ></button
+          ><button type="button" aria-pressed="false">
+            <strong data-i18n="galInsightsTitle">{{t:galInsightsTitle}}</strong
+            ><small data-i18n="galInsightsDesc"
+              >{{t:galInsightsDesc}}</small
+            ></button
+          ><button type="button" aria-pressed="false">
+            <strong data-i18n="galShareTitle">{{t:galShareTitle}}</strong
+            ><small data-i18n="galShareDesc">{{t:galShareDesc}}</small>
+          </button>
+        </div>
+      </div>
+      <div class="feature-preview">
+        <figure class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="0">
+            <img
+              id="gal-overview"
+              data-shot-key="overview"
+              src="./assets/screenshots/overview.png"
+              alt="{{t:shotAltOverview}}"
+            />
+            <span class="gallery-bar">
+              <span class="gallery-title" data-i18n="galOverviewTitle"
+                >{{t:galOverviewTitle}}</span
+              >
+              <span class="gallery-zoom" aria-hidden="true">+</span>
+            </span>
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="1">
+            <img
+              id="gal-sidebar"
+              data-shot-key="status-widget"
+              src="./assets/screenshots/status-widget.png"
+              alt="{{t:shotAltSidebar}}"
+            />
+            <span class="gallery-bar">
+              <span class="gallery-title" data-i18n="galSidebarTitle"
+                >{{t:galSidebarTitle}}</span
+              >
+              <span class="gallery-zoom" aria-hidden="true">+</span>
+            </span>
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="2">
+            <img
+              id="gal-activity"
+              data-shot-key="activity"
+              src="./assets/screenshots/activity.png"
+              alt="{{t:shotAltActivity}}"
+              loading="lazy"
+            />
+            <span class="gallery-bar">
+              <span class="gallery-title" data-i18n="galActivityTitle"
+                >{{t:galActivityTitle}}</span
+              >
+              <span class="gallery-zoom" aria-hidden="true">+</span>
+            </span>
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="3">
+            <img
+              id="gal-collections"
+              data-shot-key="collections"
+              src="./assets/screenshots/collections.png"
+              alt="{{t:shotAltCollections}}"
+              loading="lazy"
+            />
+            <span class="gallery-bar">
+              <span class="gallery-title" data-i18n="galCollectionsTitle"
+                >{{t:galCollectionsTitle}}</span
+              >
+              <span class="gallery-zoom" aria-hidden="true">+</span>
+            </span>
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="4">
+            <img
+              id="gal-insights"
+              data-shot-key="insights"
+              src="./assets/screenshots/insights.png"
+              alt="{{t:shotAltInsights}}"
+              loading="lazy"
+            />
+            <span class="gallery-bar">
+              <span class="gallery-title" data-i18n="galInsightsTitle"
+                >{{t:galInsightsTitle}}</span
+              >
+              <span class="gallery-zoom" aria-hidden="true">+</span>
+            </span>
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="5">
+            <img
+              id="gal-share"
+              data-shot-key="share"
+              src="./assets/screenshots/share.png"
+              alt="{{t:shotAltShare}}"
+              loading="lazy"
+            />
+            <span class="gallery-bar">
+              <span class="gallery-title" data-i18n="galShareTitle"
+                >{{t:galShareTitle}}</span
+              >
+              <span class="gallery-zoom" aria-hidden="true">+</span>
+            </span>
+          </button>
+        </figure>
+        <p data-i18n="gallerySub">{{t:gallerySub}}</p>
+      </div>
     </div>
   </div>
 </section>

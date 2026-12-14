@@ -62,6 +62,7 @@
       updateShotImage(img, img.getAttribute("data-shot-key"));
     });
 
+    document.dispatchEvent(new Event("site-language"));
     try {
       localStorage.setItem("zotracer-site-lang", currentLang);
     } catch (_err) {
@@ -87,6 +88,57 @@
     }
     sync();
     window.addEventListener("scroll", sync, { passive: true });
+  }
+
+  function setupHero(openShot) {
+    var hub = document.getElementById("convergence-hub");
+    var tabs = hub.querySelectorAll("button");
+    var cards = document.querySelectorAll(".hero-card");
+    var desc = document.querySelector(".hero-desc");
+    var current = 0;
+
+    function select(index) {
+      var dict = getDict();
+      var animate =
+        index !== current &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      current = index;
+      hub.setAttribute("aria-label", dict.hubLabel);
+      desc.dataset.i18n = index === 0 ? "sidebarDesc" : "overviewDesc";
+      desc.textContent = dict[desc.dataset.i18n];
+      cards.forEach(function (card, i) {
+        var active = i === index;
+        tabs[i].setAttribute("aria-pressed", String(active));
+        card.classList.toggle("active", active);
+        card.setAttribute(
+          "aria-label",
+          (active ? dict.zoomAction : dict.switchAction) + tabs[i].textContent,
+        );
+        if (animate) {
+          card.animate(
+            [
+              { translate: "0" },
+              { translate: i ? "12%" : "-12%" },
+              { translate: "0" },
+            ],
+            { duration: 600, easing: "ease-in-out" },
+          );
+        }
+      });
+    }
+    cards.forEach(function (card, i) {
+      tabs[i].addEventListener("click", function () {
+        select(i);
+      });
+      card.addEventListener("click", function () {
+        if (i === current) openShot(card.querySelector("img").dataset.shotKey);
+        else select(i);
+      });
+    });
+    select(0);
+    document.addEventListener("site-language", function () {
+      select(current);
+    });
   }
 
   function setupLightbox() {
@@ -115,19 +167,31 @@
         (titleEl && titleEl.textContent) || img.alt || "";
     }
 
+    var opener;
     function closeLightbox() {
       lightbox.hidden = true;
       lightboxImg.src = "";
       document.body.style.overflow = "";
+      if (opener) opener.focus();
     }
 
+    function openAt(idx) {
+      opener = document.activeElement;
+      showAt(idx);
+      lightbox.hidden = false;
+      document.body.style.overflow = "hidden";
+      closeBtn.focus();
+    }
     triggers.forEach(function (trigger, idx) {
       trigger.addEventListener("click", function () {
-        showAt(idx);
-        lightbox.hidden = false;
-        document.body.style.overflow = "hidden";
-        closeBtn.focus();
+        openAt(idx);
       });
+    });
+    setupHero(function (key) {
+      var idx = triggers.findIndex(function (trigger) {
+        return trigger.querySelector("img").dataset.shotKey === key;
+      });
+      if (idx >= 0) openAt(idx);
     });
 
     if (prevBtn) {

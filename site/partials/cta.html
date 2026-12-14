@@ -1,16 +1,9 @@
 <section class="section cta-section" id="install">
   <div class="container">
     <div class="orbital-cta">
-      <div class="orbital-ring" aria-hidden="true"></div>
       <h2 class="cta-title" data-i18n="ctaTitle">{{t:ctaTitle}}</h2>
-      <p class="cta-sub" data-i18n="ctaSub">{{t:ctaSub}}</p>
 
-      <div class="install-steps-inline">
-        <span data-i18n="step1Inline">{{t:step1Inline}}</span>
-        <span data-i18n="step2Inline">{{t:step2Inline}}</span>
-        <span data-i18n="step3Inline">{{t:step3Inline}}</span>
-      </div>
-
+      <p class="cta-sub" data-i18n="heroMeta">{{t:heroMeta}}</p>
       <div class="cta-actions">
         <a
           class="pill-cta pill-cta--lg"
@@ -18,12 +11,17 @@
           target="_blank"
           rel="noopener"
           data-download-link
-          data-i18n="ctaDownload"
-          >{{t:ctaDownload}}</a
+          ><span data-i18n="ctaDownload">{{t:ctaDownload}}</span
+          ><span class="cta-version" id="hero-version">v{{VERSION}}</span></a
         >
+        <ol class="install-steps-inline">
+          <li data-i18n="step1Inline">{{t:step1Inline}}</li>
+          <li data-i18n="step2Inline">{{t:step2Inline}}</li>
+          <li data-i18n="step3Inline">{{t:step3Inline}}</li>
+        </ol>
+
         <div class="hero-secondary-row">
           <a
-            class="glass-pill glass-pill--md"
             href="https://github.com/etShaw-zh/zotracer"
             target="_blank"
             rel="noopener"
@@ -31,7 +29,6 @@
             >{{t:heroGithub}}</a
           >
           <a
-            class="glass-pill glass-pill--md"
             href="https://github.com/etShaw-zh/zotracer/blob/main/doc/dashboard.md"
             target="_blank"
             rel="noopener"
@@ -40,11 +37,10 @@
           >
         </div>
       </div>
-
-      <p class="cta-note" data-i18n="ctaNote">{{t:ctaNote}}</p>
     </div>
 
     <div class="faq-compact" id="faq">
+      <h2 data-i18n="faqTitle">{{t:faqTitle}}</h2>
       <details class="faq-item">
         <summary data-i18n="faq1Q">{{t:faq1Q}}</summary>
         <p data-i18n="faq1A">{{t:faq1A}}</p>

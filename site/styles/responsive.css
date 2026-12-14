@@ -1,10 +1,4 @@
-@media (max-width: 1024px) {
-  .paper-constellation {
-    display: none;
-  }
-}
-
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .main-nav,
   .header-download {
     display: none;
@@ -13,17 +7,48 @@
   .mobile-menu-btn {
     display: inline-flex;
   }
-
-  .gallery-grid,
-  .privacy-pillars {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 960px) {
+  .feature-layout,
+  .privacy-section .container {
+    grid-template-columns: 1fr;
+    gap: 36px;
   }
-
+  .feature-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .feature-options button {
+    text-align: center;
+    border: none;
+    border-bottom: 2px solid var(--hairline);
+    padding: 10px 3px;
+    font-size: 14px;
+  }
+  .feature-options [aria-pressed="true"] small {
+    display: none;
+  }
+  .feature-options [aria-pressed="true"] {
+    background: var(--glass);
+    border-color: var(--emerald);
+  }
   .medallion-shelf {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
+@media (max-width: 820px) {
+  .heat-hint {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+  #heatmap .section-title {
+    margin-bottom: 16px;
+  }
+}
 @media (max-width: 640px) {
   .container {
     padding: 0 18px;
@@ -42,33 +67,53 @@
     display: none;
   }
 
-  .hero {
-    min-height: auto;
-    padding: 102px 0 60px;
-  }
-
-  .hero-meta {
-    margin-bottom: 36px;
-  }
-
   .section,
   .section--gallery {
     padding: 64px 0;
   }
 
-  .gallery-grid,
-  .privacy-pillars {
-    grid-template-columns: 1fr;
+  .feature-options {
+    grid-template-columns: repeat(2, 1fr);
   }
-
-  .orbital-cta {
-    padding: 36px 12px;
-  }
-
-  .orbital-ring {
+  .scale {
     display: none;
   }
-
+  .heat-meta {
+    font-size: 12px;
+  }
+  .award {
+    flex-direction: column;
+    gap: 18px;
+    text-align: center;
+    margin: 30px auto;
+  }
+  .award img {
+    width: 120px;
+  }
+  .tiers > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .award > div {
+    width: 100%;
+  }
+  .medallion-item img {
+    width: 48px;
+  }
+  .install-steps-inline {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    text-align: left;
+    max-width: 300px;
+  }
+  .install-steps-inline li:before {
+    display: inline;
+    margin-right: 14px;
+  }
+  .local-zone {
+    padding: 18px 6px 26px;
+  }
   .lightbox {
     padding: 20px;
   }
@@ -78,13 +123,25 @@
   }
 }
 
+@media (max-width: 440px) {
+  .github-pill {
+    display: none;
+  }
+
+  .header-controls {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 350px) {
+  .brand-name {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  .paper-node {
-    animation: none;
   }
 
   *,

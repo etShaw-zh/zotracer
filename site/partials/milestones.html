@@ -1,138 +1,167 @@
-<section class="section section--tinted" id="milestones">
+<section class="section" id="milestones">
   <div class="container">
-    <header class="section-header section-header--center">
-      <p class="section-eyebrow" data-i18n="mileEyebrow">{{t:mileEyebrow}}</p>
-      <h2 class="section-title" data-i18n="mileTitle">{{t:mileTitle}}</h2>
-      <p class="section-sub" data-i18n="mileSub">{{t:mileSub}}</p>
-    </header>
-
+    <p class="section-eyebrow" data-i18n="mileEyebrow">{{t:mileEyebrow}}</p>
+    <h2 class="section-title" data-i18n="mileTitle">{{t:mileTitle}}</h2>
+    <p class="section-sub" data-i18n="mileSub">{{t:mileSub}}</p>
+    <div class="award" aria-live="polite">
+      <img width="162" height="162" alt="" src="./assets/badges/rhythm.png" />
+      <div>
+        <h3></h3>
+        <p></p>
+        <div class="tiers">
+          <div>
+            <span data-i18n="bronze">{{t:bronze}}</span><strong></strong>
+          </div>
+          <div>
+            <span data-i18n="silver">{{t:silver}}</span><strong></strong>
+          </div>
+          <div><span data-i18n="gold">{{t:gold}}</span><strong></strong></div>
+          <div>
+            <span data-i18n="diamond">{{t:diamond}}</span><strong></strong>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="medallion-shelf">
-      <div
+      <button
+        type="button"
         class="medallion-item"
-        title="{{t:badgeRhythmTip}}"
-        data-i18n-title="badgeRhythmTip"
+        data-badge="rhythm"
+        data-metric="badgeRhythmTip"
+        aria-pressed="true"
       >
         <img
           src="./assets/badges/rhythm.png"
-          width="68"
-          height="68"
-          alt="{{t:badgeRhythmTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgeRhythmTitle">{{t:badgeRhythmTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgeRhythmTitle"
+          >{{t:badgeRhythmTitle}}</span
+        ></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgePapersTip}}"
-        data-i18n-title="badgePapersTip"
+        data-badge="papers"
+        data-metric="badgePapersTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/papers.png"
-          width="68"
-          height="68"
-          alt="{{t:badgePapersTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgePapersTitle">{{t:badgePapersTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgePapersTitle"
+          >{{t:badgePapersTitle}}</span
+        ></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgeReturnTip}}"
-        data-i18n-title="badgeReturnTip"
+        data-badge="return"
+        data-metric="badgeReturnTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/return.png"
-          width="68"
-          height="68"
-          alt="{{t:badgeReturnTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgeReturnTitle">{{t:badgeReturnTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgeReturnTitle"
+          >{{t:badgeReturnTitle}}</span
+        ></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgeReadingTip}}"
-        data-i18n-title="badgeReadingTip"
+        data-badge="reading"
+        data-metric="badgeReadingTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/reading.png"
-          width="68"
-          height="68"
-          alt="{{t:badgeReadingTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgeReadingTitle">{{t:badgeReadingTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgeReadingTitle"
+          >{{t:badgeReadingTitle}}</span
+        ></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgeInkTip}}"
-        data-i18n-title="badgeInkTip"
+        data-badge="ink"
+        data-metric="badgeInkTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/ink.png"
-          width="68"
-          height="68"
-          alt="{{t:badgeInkTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgeInkTitle">{{t:badgeInkTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgeInkTitle">{{t:badgeInkTitle}}</span></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgePracticeTip}}"
-        data-i18n-title="badgePracticeTip"
+        data-badge="practice"
+        data-metric="badgePracticeTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/practice.png"
-          width="68"
-          height="68"
-          alt="{{t:badgePracticeTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgePracticeTitle">{{t:badgePracticeTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgePracticeTitle"
+          >{{t:badgePracticeTitle}}</span
+        ></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgePubsTip}}"
-        data-i18n-title="badgePubsTip"
+        data-badge="publications"
+        data-metric="badgePubsTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/publications.png"
-          width="68"
-          height="68"
-          alt="{{t:badgePubsTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgePubsTitle">{{t:badgePubsTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgePubsTitle">{{t:badgePubsTitle}}</span></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgeFormatsTip}}"
-        data-i18n-title="badgeFormatsTip"
+        data-badge="formats"
+        data-metric="badgeFormatsTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/formats.png"
-          width="68"
-          height="68"
-          alt="{{t:badgeFormatsTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgeFormatsTitle">{{t:badgeFormatsTitle}}</span>
-      </div>
-      <div
+        /><span data-i18n="badgeFormatsTitle"
+          >{{t:badgeFormatsTitle}}</span
+        ></button
+      ><button
+        type="button"
         class="medallion-item"
-        title="{{t:badgeCoauthorsTip}}"
-        data-i18n-title="badgeCoauthorsTip"
+        data-badge="coauthors"
+        data-metric="badgeCoauthorsTip"
+        aria-pressed="false"
       >
         <img
           src="./assets/badges/coauthors.png"
-          width="68"
-          height="68"
-          alt="{{t:badgeCoauthorsTitle}}"
+          width="64"
+          height="64"
+          alt=""
           loading="lazy"
-        />
-        <span data-i18n="badgeCoauthorsTitle">{{t:badgeCoauthorsTitle}}</span>
-      </div>
+        /><span data-i18n="badgeCoauthorsTitle">{{t:badgeCoauthorsTitle}}</span>
+      </button>
     </div>
   </div>
 </section>

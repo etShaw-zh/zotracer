@@ -19,10 +19,9 @@
       reading: "18, 185, 129",
       annotations: "67, 133, 238",
       notes: "136, 116, 220",
-      library: "217, 163, 73",
     };
 
-    var FALLBACK_STARS = 180;
+    var FALLBACK_STARS = 70;
     var stars = [];
     for (var s = 0; s < FALLBACK_STARS; s++) {
       stars.push({
@@ -64,60 +63,27 @@
 
       streams = [];
 
-      var visibleNodes = nodeEls.filter(function (el) {
-        return el.offsetParent !== null;
+      nodeEls.forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        var x = r.left - heroRect.left + r.width / 2;
+        var y = r.bottom - heroRect.top + 8;
+        var dx = endX - x;
+        streams.push({
+          p0: { x: x, y: y },
+          p1: { x: x + dx * 0.12, y: y + 67 },
+          p2: { x: endX - dx * 0.45, y: endY - 35 },
+          p3: { x: endX, y: endY },
+          rgb: COLORS[el.dataset.color],
+        });
       });
 
-      if (visibleNodes.length > 0) {
-        visibleNodes.forEach(function (el, idx) {
-          var r = el.getBoundingClientRect();
-          var fromLeft = r.left - heroRect.left < heroRect.width * 0.5;
-          var startX = r.left - heroRect.left + (fromLeft ? r.width : 0);
-          var startY = r.top - heroRect.top + r.height * 0.5;
-          var dx = endX - startX;
-          var cp1 = { x: startX + dx * 0.48, y: startY + 12 };
-          var cp2 = { x: endX - dx * 0.18, y: endY - 70 };
-          var colorKey = el.getAttribute("data-color") || "reading";
-          streams.push({
-            p0: { x: startX, y: startY },
-            p1: cp1,
-            p2: cp2,
-            p3: { x: endX, y: endY },
-            rgb: COLORS[colorKey] || COLORS.reading,
-            idx: idx,
-          });
-        });
-      } else {
-        var presets = [
-          { x: 0.08, y: 0.2, c: "reading" },
-          { x: 0.05, y: 0.48, c: "annotations" },
-          { x: 0.14, y: 0.72, c: "notes" },
-          { x: 0.92, y: 0.22, c: "reading" },
-          { x: 0.95, y: 0.5, c: "annotations" },
-          { x: 0.86, y: 0.72, c: "library" },
-        ];
-        presets.forEach(function (item, idx) {
-          var sx = width * item.x;
-          var sy = height * item.y;
-          var dx = endX - sx;
-          streams.push({
-            p0: { x: sx, y: sy },
-            p1: { x: sx + dx * 0.48, y: sy + 10 },
-            p2: { x: endX - dx * 0.16, y: endY - 60 },
-            p3: { x: endX, y: endY },
-            rgb: COLORS[item.c],
-            idx: idx,
-          });
-        });
-      }
-
       if (packets.length === 0) {
-        for (var i = 0; i < 36; i++) {
+        for (var i = 0; i < 155; i++) {
           packets.push({
             streamIdx: i % Math.max(1, streams.length),
             offset: Math.random(),
             speed: 0.00014 + Math.random() * 0.00014,
-            size: 1.6 + Math.random() * 1.4,
+            size: 0.45 + Math.random() ** 4 * 1.65,
           });
         }
       }
@@ -152,24 +118,39 @@
 
       for (var i = 0; i < streams.length; i++) {
         var tr = streams[i];
-        var lineAlpha = isLight ? 0.16 : 0.18;
+        var lineAlpha = isLight ? 0.36 : 0.55;
         ctx.strokeStyle = "rgba(" + tr.rgb + "," + lineAlpha + ")";
         ctx.lineWidth = 1.15;
         ctx.beginPath();
         ctx.moveTo(tr.p0.x, tr.p0.y);
         ctx.bezierCurveTo(tr.p1.x, tr.p1.y, tr.p2.x, tr.p2.y, tr.p3.x, tr.p3.y);
         ctx.stroke();
+        ctx.globalAlpha = 0.42;
+        for (var n = -1; n <= 1; n += 2) {
+          ctx.beginPath();
+          ctx.moveTo(tr.p0.x, tr.p0.y);
+          ctx.bezierCurveTo(
+            tr.p1.x,
+            tr.p1.y + n * 24,
+            tr.p2.x,
+            tr.p2.y - n * 15,
+            tr.p3.x,
+            tr.p3.y,
+          );
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
       }
 
       for (var p = 0; p < packets.length; p++) {
         var pk = packets[p];
         var stream = streams[pk.streamIdx % streams.length];
         if (!stream) continue;
-        var t = reducedMotion
-          ? (0.25 + (p % 4) * 0.2) % 1
-          : (pk.offset + time * pk.speed) % 1;
+        var t = reducedMotion ? pk.offset : (pk.offset + time * pk.speed) % 1;
         var pt = cubicPoint(stream.p0, stream.p1, stream.p2, stream.p3, t);
         var edgeFade = Math.sin(t * Math.PI);
+        pt.x += edgeFade * Math.cos(p) * 6;
+        pt.y += edgeFade * Math.sin(p * 78) * Math.cos(p * 15) * 12;
         var alpha = (0.35 + edgeFade * 0.6) * (isLight ? 0.72 : 0.95);
 
         ctx.fillStyle = "rgba(" + stream.rgb + "," + alpha.toFixed(3) + ")";
@@ -195,10 +176,16 @@
     }
 
     resize();
-    window.addEventListener("resize", function () {
+    window.addEventListener("resize", refresh);
+    new ResizeObserver(refresh).observe(hero);
+    new MutationObserver(refresh).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-lang", "data-theme"],
+    });
+    function refresh() {
       resize();
       if (reducedMotion) drawFrame(0);
-    });
+    }
 
     if (!reducedMotion) {
       rafId = window.requestAnimationFrame(loop);
