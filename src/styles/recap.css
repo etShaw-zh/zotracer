@@ -141,6 +141,12 @@
 .rc-cover[data-medal="ink"] {
   --halo: #67343e;
 }
+.rc-cover[data-medal="collector"] {
+  --halo: #60422f;
+}
+.rc-cover[data-medal="curator"] {
+  --halo: #125448;
+}
 .rc-cover[data-medal="explorer"] {
   --halo: #185665;
 }
@@ -320,8 +326,8 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
 }
 .rc-collection {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  max-width: 900px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  max-width: 1040px;
   margin: clamp(12px, 1.6cqw, 21px) auto 0;
   gap: 4px;
 }
@@ -405,6 +411,10 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   }
   .rc-edition img {
     width: min(10cqw, 60px);
+  }
+  .rc-collection {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 4px;
   }
 }
 #recap-actions {
@@ -882,6 +892,41 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   padding-left: 14px;
   border-left: 2px solid var(--rc-gold);
 }
+.rc-totals {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin: 4vh 0 3vh;
+}
+.rc-totals strong {
+  display: block;
+  font: 400 clamp(44px, min(7.2vw, 14vh), 116px) / 1.15 var(--rc-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.04em;
+}
+.rc-totals:has(> :nth-child(2)) strong {
+  font-size: clamp(32px, min(4.6vw, 10vh), 86px);
+}
+.rc-totals span {
+  color: var(--rc-gold);
+  font: 500 clamp(16px, 1.5vw, 23px) / 1.5 var(--rc-serif);
+}
+.rc-ratio {
+  height: 3px;
+  border-radius: 2px;
+  margin: 4vh 0 2vh;
+  background: var(--rc-line);
+}
+.rc-ratio > div {
+  height: 100%;
+  background: linear-gradient(90deg, #bb9257, #ffe1a4);
+  box-shadow: 0 0 10px #efce9354;
+}
+.rc-breakdown > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .rc-interval {
   display: flex;
   align-items: end;
@@ -1316,9 +1361,19 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   .rc-left > :nth-child(n + 4) {
     animation-delay: 0.23s;
   }
-  .rc-time .rc-thread {
+  .rc-time .rc-thread,
+  .rc-ratio > div {
     transform-origin: left center;
     animation: rc-trace 1.3s 0.55s cubic-bezier(0.25, 0.65, 0.2, 1) both;
+  }
+  .rc-breakdown > div {
+    animation: rc-arrive 0.8s 0.35s both;
+  }
+  .rc-breakdown > div:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+  .rc-breakdown > div:nth-child(3) {
+    animation-delay: 0.65s;
   }
   .rc-time .rc-endpoint:last-child,
   .rc-time > .rc-work {
@@ -1383,8 +1438,16 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
     padding: 20px 0;
   }
 }
+@media (max-width: 1350px) {
+  .rc-chapters:not(:lang(zh)):has(.rc-tab:nth-child(10)),
+  .rc-chapters:has(.rc-tab:nth-child(11)) {
+    display: grid;
+    grid-template-columns: repeat(var(--rc-half), minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+}
 @media (max-width: 1140px) {
-  .rc-chapters:not(:lang(zh)):has(.rc-tab:nth-child(8)) {
+  .rc-chapters:has(.rc-tab:nth-child(8)) {
     display: grid;
     grid-template-columns: repeat(var(--rc-half), minmax(0, 1fr));
     gap: 8px 12px;

@@ -158,7 +158,23 @@ function loadTemplate(path, parents = []) {
       ]).trimEnd(),
   );
 }
-const html = loadTemplate(indexTemplatePath);
+// Render every medal in the plugin's award order, keeping the sample winner
+// loaded for the reader and the exported film even before the row is visible.
+const sample = sampleYear();
+const winner = sample.movie.emblem;
+const annualButtons = Object.entries(emblems)
+  .map(([id, art]) => {
+    const selected = id === winner;
+    const name = `{{t:recap-name-${id}}}`;
+    return `<button type="button" data-medal="${id}" aria-pressed="${selected}" title="${name}">
+      <img ${selected ? 'id="year-emblem"' : 'loading="lazy"'} src="./assets/${art}" width="84" height="84" alt="${name}" />
+    </button>`;
+  })
+  .join("\n");
+const html = loadTemplate(indexTemplatePath)
+  .replace("{{ANNUAL_MEDALS}}", annualButtons)
+  .replace("{{SAMPLE_MEDAL_NAME}}", `{{t:recap-name-${winner}}}`)
+  .replace("{{SAMPLE_MEDAL_RULE}}", `{{t:recap-rule-${winner}}}`);
 const guideTemplate = loadTemplate(join(siteSrcDir, "guide.html"));
 
 const DICTS = { en, zh };
@@ -286,7 +302,7 @@ const thresholds = Object.fromEntries(
 );
 const payload = {
   thresholds,
-  sample: sampleYear(),
+  sample,
   version,
   media,
   i18n: { en, zh },

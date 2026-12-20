@@ -196,6 +196,8 @@ Monthly and annual reports replace the old weekly reports. The **Week** filter i
 ### Reading a recap
 
 - **Year in review** follows your reading calendar, authors and journals, a paper you returned to, annotations and milestones. Chapters adapt to the records available. The opening scene starts playback unless your system requests reduced motion. Use **Pause** to linger, **Play** to resume, or the arrow keys and chapter controls to move at your own pace. Press **Esc** to return to the badges.
+- **Library growth** counts distinct new papers and attachments separately. The golden share of the shelf shows how many new papers had a reading, annotation or note record between the day they were added and the end of the report. The share is omitted if only attachments were added.
+- **Curation** counts distinct papers with changes to tags, collection membership or bibliographic details. One paper can appear in several categories and counts once in the total. Recorded metadata changes can include synced edits. Recovered history may lack attachment or curation events. Both chapters use only recorded changes and skip missing categories.
 - In **Calendar**, each book spine represents one month and each gold line marks one active day. Select a spine to open its monthly report. **Back to year in review** returns you to the chapter you left.
 - **Hours** shows the local hour when you were active on the most distinct days. The 24 bars on the dial count days of reading, annotating or taking notes. Repeated activity within an hour on one day counts once. Ties favor the hour with more records, then the earlier hour. The chapter needs at least three dates with timed activity and at least two dates in the same hour. Date-only records and daily Chartero totals have no reliable hour and are skipped here.
 - **Returns** counts papers with activity both this year and in any earlier year. The hourglass highlights the longest gap from a paper’s last recorded visit before January to its first visit in the selected year.
@@ -209,33 +211,37 @@ Monthly and annual reports replace the old weekly reports. The **Week** filter i
 
 ZoTracer rebuilds reports from local history when you open them. Recovered records and edits to metadata or excerpts can change what you see when revisiting a period. A coverage notice shows when local history starts partway through a period. Current periods run through today and compare with the same number of elapsed days in the previous period, up to its end. Completed months and years compare with the full preceding period.
 
-An **active day** is a local date with reading, annotation or note activity. Adding an item to the library alone does not count. A period with only library changes still has a summary in the archive. A standalone note can make a day active without adding an article. An article counts as revisited after activity on at least two dates in a month or three dates in a year. Carryover checks the full previous period. An article absent then may have been read earlier.
+**Recording rhythm** uses the same five categories as Overview. The heatmap shows daily totals, and the stacked bars break them down by reading, annotations, notes, attachments and library activity. A week with only library activity contributes to the recording streak.
+
+An **active day** is a local date with reading, annotation or note activity. Adding an item to the library alone does not count. A year with only additions or curation can still have a year in review and video. Its library days are separate from research activity. A standalone note can make a day active without adding an article. An article counts as revisited after activity on at least two dates in a month or three dates in a year. Carryover checks the full previous period. An article absent then may have been read earlier.
 
 **Articles, authors and journals** cover articles with reading, annotation or note activity during the period. Reports use the same grouping as Top Focus and count all distinct authors and journals before showing the top five of each in the details. When the metadata is missing for an entire category, the recap and video omit that count.
 
 **New annotations** and **new notes** count each identifiable annotation or note once when created. Edits contribute to activity but do not count as new creations. Reading duration appears only when Chartero supplied recorded seconds.
 
-### Your reading style
+### Annual medals
 
 With at least three active days in your personal library in a year, you can earn one commemorative medal for that year. ZoTracer checks the following conditions in order and shows the first match with its supporting count. If none apply, the year has no title.
 
-**Annual collection** starts collapsed and shows how many designs you have collected. Expand it to see all five designs in award order. Select any medal, including a grey one, to see its requirements and every year you earned it. Repeated awards count once toward the five designs. Selecting the large medal opens the collection at that design. Use the left and right arrow keys to switch designs or years. Browsing the collection leaves reports unread.
+**Annual collection** starts collapsed and shows how many designs you have collected. Expand it to see all seven designs in award order. Select any medal, including a grey one, to see its requirements and every year you earned it. Repeated awards of one design count once. Selecting the large medal opens the collection at that design. Use the left and right arrow keys to switch designs or years. Browsing the collection leaves reports unread.
 
 Choose **Save commemorative medal** in the closing scene of a year in review to save a PNG. ZoTracer recalculates the collection from personal records on this device. These medals are separate from the nine all-time milestone badges. Each uses its own 256 × 256 RGBA artwork in `addon/content/badges/annual-*.png`. The cover, closing scene, PNG and video add the [dated bezel](../src/dashboard/recap-art.mjs).
 
-| Reading style        | Evidence within that year                                                      |
+| Annual medal         | Evidence within that year                                                      |
 | -------------------- | ------------------------------------------------------------------------------ |
 | The Close Reader     | One article on at least 7 different days                                       |
 | The Returning Reader | At least 3 articles on at least 3 different days each                          |
 | The Steady Reader    | Activity in at least 9 different months                                        |
 | The Ink Collector    | At least 20 new annotations                                                    |
+| The Curator          | At least 100 distinct papers organized                                         |
+| The Book Collector   | At least 300 distinct papers added, excluding attachments                      |
 | The Explorer         | At least 10 articles, or at least 5 articles covering 5 journals or 20 authors |
 
 The Explorer uses distinct articles, authors and journals. Qualifying through multiple routes still earns a single medal. The closing scene gives the journal count when it qualifies, then considers the author count, then the article count. The ten-article route remains available even if metadata is incomplete.
 
 ### Saving and sharing
 
-- **Save video** creates a vertical 720 × 1280 MP4 of a month or year. The video runs 8–24 seconds. Up to nine scenes change on the beat, skipping any with insufficient data. Annual clips show the report year, aggregate statistics and an annual medal when earned. The clock shows the most active hour and the number of days with activity in that hour. The hourglass shows how many papers you revisited from earlier years and the longest gap. The tree shows the longest reading span and the number of active days for that paper. The annual video omits specific dates. An ongoing monthly video shows the calendar range covered so far. All videos exclude paper titles, names, tags and excerpts.
+- **Save video** creates a vertical 720 × 1280 MP4 of a month or year. The video runs 8–24 seconds. Up to eleven scenes change on the beat, skipping any with insufficient data. Annual clips show the report year, aggregate statistics and an annual medal when earned. The shelf and file cards show library growth and curation totals without file names, tag names or collection names. The clock shows the most active hour and the number of days with activity in that hour. The hourglass shows how many papers you revisited from earlier years and the longest gap. The tree shows the longest reading span and the number of active days for that paper. The annual video omits specific dates. An ongoing monthly video shows the calendar range covered so far. All videos exclude paper titles, names, tags and excerpts.
 - ZoTracer encodes H.264 video at 24 fps with optional AAC music on your device. The target is about 4 MB for a 24-second clip. Actual file sizes vary. The plugin includes an offline encoder for systems without native MP4 recording, so no upload or extra installation is needed.
 - **Video soundtrack** starts with the reader’s current setting. Change it in the preview without changing the reader. A silent export has no audio track. A musical export contains only the bundled score, with a closing phrase for each supported duration. The plugin never records the microphone or system audio. The [score generator](../scripts/render-recap-music.mjs) uses FFmpeg only when a developer regenerates the packaged music.
 - **Share PNG card** lets you save or copy a 1080 × 1540 poster. Collections and tags are hidden unless you opt in. The card is also available if video encoding is unavailable.

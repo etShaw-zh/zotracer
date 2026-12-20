@@ -2328,7 +2328,20 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   view.debug = () => {};
   const requests = [];
   let summaries = 0;
+  let annualQueries = 0;
+  const edits = [
+    {
+      timestamp: "2024-03-01",
+      activityType: "modify_item",
+      articleId: 3,
+      libraryId: 1,
+    },
+  ];
   view.manager = {
+    getAnnualItemUpdates: async () => {
+      annualQueries++;
+      return edits;
+    },
     getDashboardSummary: async () => {
       summaries++;
     },
@@ -2356,13 +2369,19 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   assert.equal(requests.length, 1);
   assert.equal(typeof requests[0], "number");
   assert.ok(requests[0] > 0, "a recent view narrows the SQL range");
+  assert.equal(annualQueries, 0);
 
   view.view = "milestones";
   await view.loadData();
   assert.equal(requests[1], undefined, "milestones need the whole timeline");
+  assert.equal(view.annualItemUpdates, edits);
+  assert.equal(view.workspaceRows().length, 0);
 
   view.view = "reports";
   await view.loadData();
+  assert.equal(annualQueries, 2);
+  assert.equal(view.annualItemUpdates, edits);
+  assert.equal(view.workspaceRows().length, 0);
   assert.equal(
     requests[2],
     undefined,

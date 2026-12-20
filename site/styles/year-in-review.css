@@ -162,6 +162,27 @@
   font-size: clamp(16px, 1.75vw, 22px);
   font-weight: 500;
 }
+.year-details:not(:empty) {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(12px, 2.5vw, 30px);
+  margin-bottom: 16px;
+  color: #d0e5dc;
+  font-size: 13px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.year-details strong {
+  display: block;
+  color: var(--brass);
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.year-details span:only-child strong {
+  display: inline;
+  margin-right: 8px;
+}
 .year-line {
   margin: 0;
   max-width: 25em;
@@ -224,11 +245,22 @@
   text-wrap: balance;
 }
 @media (min-width: 741px) {
-  .year-chapters:lang(en) {
+  .year-chapters {
     grid-auto-columns: auto;
+  }
+  .year-chapters:lang(zh) button {
+    white-space: nowrap;
   }
   .year-chapters:lang(en) button {
     font-size: 12px;
+  }
+}
+@media (min-width: 741px) and (max-width: 840px) {
+  .year-chapters:lang(en) {
+    gap: 4px;
+  }
+  .year-chapters:lang(en) button {
+    font-size: 11px;
   }
 }
 .year-chapters button[aria-pressed="true"],
@@ -342,6 +374,22 @@
     width: min(100%, 48svh);
   }
 }
+@media (max-width: 1080px) {
+  .year-controls {
+    flex-wrap: wrap;
+    border: 0;
+    gap: 8px;
+    padding-top: 0;
+  }
+  .year-chapters {
+    flex: 0 0 100%;
+    order: -1;
+    margin: 0 0 5px;
+  }
+  .year-play {
+    margin-right: auto;
+  }
+}
 @media (max-width: 960px) {
   .year-extras {
     grid-template-columns: 1fr;
@@ -357,20 +405,6 @@
   }
   .year-lead {
     gap: 10px;
-  }
-  .year-controls {
-    flex-wrap: wrap;
-    border: 0;
-    gap: 8px;
-    padding-top: 0;
-  }
-  .year-chapters {
-    flex: 0 0 100%;
-    order: -1;
-    margin: 0 0 5px;
-  }
-  .year-play {
-    margin-right: auto;
   }
 }
 @media (max-width: 740px) {
@@ -401,7 +435,10 @@
   }
   .year-copy {
     padding: 0;
-    min-height: 165px;
+    min-height: 200px;
+    display: grid;
+    align-content: center;
+    justify-items: center;
   }
   .year-kicker {
     justify-content: center;
@@ -416,6 +453,11 @@
   }
   .year-lead strong {
     font-size: 65px;
+  }
+  .year-details:not(:empty) {
+    justify-content: center;
+    font-size: 12px;
+    margin-bottom: 10px;
   }
   .year-stage:is([data-scene="seal"], [data-scene="hours"]) strong {
     font-size: 32px;
@@ -439,6 +481,9 @@
   }
   .year-sound span {
     display: none;
+  }
+  .year-film {
+    white-space: nowrap;
   }
   .year-header .year-sound[aria-pressed="false"] svg {
     opacity: 0.65;

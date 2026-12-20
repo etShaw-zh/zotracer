@@ -137,6 +137,8 @@ export const medalThresholds = Object.freeze({
   returnDays: 3,
   months: 9,
   annotations: 20,
+  curator: 100,
+  collector: 300,
   articles: 10,
   minimum: 5,
   journals: 5,
@@ -149,12 +151,21 @@ function revisitThreshold(kind) {
 
 // Shared by the lightweight covers and full reports. Activity includes edits,
 // but a creation is attributed to one identifiable library item only once.
-function createEngagementStats() {
+function createEngagementStats(kind) {
   return {
     days: new Set(),
     visits: new Map(),
     annotations: new Map(),
     notes: new Map(),
+    added: new Map(),
+    library: kind === "year" && {
+      curationDays: new Set(),
+      attachments: new Map(),
+      curated: new Set(),
+      tagged: new Set(),
+      filed: new Set(),
+      updated: new Set(),
+    },
   };
 }
 
@@ -181,6 +192,82 @@ function recordEngagement(stats, row, key, day) {
   if (!seen || row.timestamp < seen.timestamp) items.set(subject, row);
 }
 
+function recordAddition(items, key, day) {
+  const first = items.get(key);
+  if (!first || day < first) items.set(key, day);
+}
+
+// Child items carry their parent's article key too. Only an explicit creation
+// of an identifiable attachment counts, never a file open or an inferred PDF.
+function recordLibrary(stats, row, key, day, scope) {
+  if (scope === "personal" && row.attribution === "shared-unattributed") return;
+  const { activityType, itemType, attachmentKey, attachmentId } = row;
+  if (["annotation", "note", "feedItem"].includes(itemType)) return;
+  if (["delete", "trash", "restore"].includes(row.event)) return;
+  const { library } = stats;
+  const hasAttachment = attachmentKey || attachmentId != null;
+  if (
+    itemType === "attachment" ||
+    activityType === "attachment_created" ||
+    (!itemType && hasAttachment)
+  ) {
+    if (
+      library &&
+      hasAttachment &&
+      (activityType === "add_item" || activityType === "attachment_created")
+    ) {
+      const subject = `${row.libraryId ?? "legacy"}:${attachmentKey || "id:" + attachmentId}`;
+      recordAddition(library.attachments, subject, day);
+    }
+    return;
+  }
+  if (!key) return;
+  if (activityType === "add_item") return recordAddition(stats.added, key, day);
+  if (!library) return;
+  // Tag and collection membership changes can have an original add/remove
+  // event. Count the affected papers, not the number of changed memberships.
+  if (activityType === "modify_tags") library.tagged.add(key);
+  else if (activityType === "modify_collections") library.filed.add(key);
+  else if (activityType === "modify_item") library.updated.add(key);
+  else return;
+  library.curated.add(key);
+  library.curationDays.add(day);
+}
+
+function libraryDays({ added, library }) {
+  const days = new Set(library.curationDays);
+  for (const day of added.values()) days.add(day);
+  for (const day of library.attachments.values()) days.add(day);
+  return days.size;
+}
+
+function annualLibraryStory({ added, visits, library }) {
+  let engaged = 0;
+  for (const [key, first] of added) {
+    for (const day of visits.get(key) || []) {
+      if (day < first) continue;
+      engaged++;
+      break;
+    }
+  }
+  const attachments = library.attachments.size;
+  const articles = library.curated.size;
+  return {
+    libraryGrowth:
+      added.size || attachments
+        ? { added: added.size, attachments, engaged }
+        : null,
+    curation: articles
+      ? {
+          articles,
+          tagged: library.tagged.size,
+          filed: library.filed.size,
+          updated: library.updated.size,
+        }
+      : null,
+  };
+}
+
 function summarizeEngagement(stats, kind, scope, breadth) {
   let revisitedArticles = 0;
   let maxDays = 0;
@@ -193,6 +280,7 @@ function summarizeEngagement(stats, kind, scope, breadth) {
   const activeDays = stats.days.size;
   const annotations = stats.annotations.size;
   const articles = stats.visits.size;
+  const { library, added } = stats;
   // Give a single, reproducible distinction, paired with its actual evidence.
   // A batch import on one day should never be enough to characterize a year.
   let identity = null;
@@ -209,6 +297,10 @@ function summarizeEngagement(stats, kind, scope, breadth) {
       identity = { id: "steady", count: activeMonths };
     else if (annotations >= limits.annotations)
       identity = { id: "ink", count: annotations };
+    else if (library.curated.size >= limits.curator)
+      identity = { id: "curator", count: library.curated.size };
+    else if (added.size >= limits.collector)
+      identity = { id: "collector", count: added.size };
     else if (articles >= limits.minimum) {
       // A large author list on one paper cannot earn the medal on its own.
       // Keep the original ten-paper route even if metadata is incomplete.
@@ -232,6 +324,7 @@ function summarizeEngagement(stats, kind, scope, breadth) {
   }
   return {
     activeDays,
+    ...(library && { libraryDays: libraryDays(stats) }),
     activeMonths,
     articles,
     annotations,
@@ -241,30 +334,28 @@ function summarizeEngagement(stats, kind, scope, breadth) {
   };
 }
 
-function computeMetrics(model, rows, kind, scope, relations) {
+function computeMetrics(model, rows, kind, scope, relations, updates = []) {
   const summary = model.summarize(rows);
-  const stats = createEngagementStats();
+  const stats = createEngagementStats(kind);
   const engagedRows = [];
-  const addedArticles = new Set();
   let charteroSeconds = 0;
 
   for (const row of rows) {
     const key = model.articleKey(row);
-    if (
-      key &&
-      row.activityType === "add_item" &&
-      row.itemType !== "attachment"
-    ) {
-      addedArticles.add(key);
+    const day = model.dayKey(row.timestamp);
+    if (!isEngagedActivity(row, scope)) {
+      recordLibrary(stats, row, key, day, scope);
+      continue;
     }
-    if (!isEngagedActivity(row, scope)) continue;
     if (row.activityType === "import_reading") {
       const sec = Number(row.readingSeconds);
       if (Number.isFinite(sec) && sec > 0) charteroSeconds += sec;
     }
     engagedRows.push(row);
-    recordEngagement(stats, row, key, model.dayKey(row.timestamp));
+    recordEngagement(stats, row, key, day);
   }
+  for (const row of updates)
+    recordLibrary(stats, row, model.articleKey(row), row.timestamp, scope);
 
   // Only the current period needs rankings. Count all groups before limiting
   // the lists shown in the details to the top five.
@@ -294,7 +385,7 @@ function computeMetrics(model, rows, kind, scope, relations) {
       reading: summary.reading,
       library: summary.categories.find((c) => c.id === "library")?.count || 0,
       positiveArticles: engagement.articles,
-      addedArticles: addedArticles.size,
+      addedArticles: stats.added.size,
       charteroSeconds,
       categories: summary.categories,
     },
@@ -308,7 +399,9 @@ function makeDelta(current, previous) {
 }
 
 function buildYearHeatmap(model, rows, year, now = new Date()) {
-  const byDay = new Map(model.daily(rows).map((d) => [d.date, d.total]));
+  // Match full-period trends, including their cutoff for events later today.
+  const visible = rows.filter((row) => model.dateOf(row.timestamp) <= now);
+  const byDay = new Map(model.daily(visible).map((d) => [d.date, d]));
   const yearStart = new Date(year, 0, 1, 0, 0, 0, 0);
   const yearEnd = new Date(year, 11, 31, 0, 0, 0, 0);
   const today = new Date(now);
@@ -318,8 +411,8 @@ function buildYearHeatmap(model, rows, year, now = new Date()) {
   gridStart.setDate(gridStart.getDate() - gridStart.getDay());
 
   let maxCount = 0;
-  for (const [key, count] of byDay.entries()) {
-    if (key.startsWith(`${year}-`) && count > maxCount) maxCount = count;
+  for (const { date, total } of byDay.values()) {
+    if (date.startsWith(`${year}-`) && total > maxCount) maxCount = total;
   }
   const scaleMax = Math.max(1, maxCount);
 
@@ -340,7 +433,8 @@ function buildYearHeatmap(model, rows, year, now = new Date()) {
     }
     const key = model.dayKey(cursor);
     const future = cursor > today;
-    const count = inYear && !future ? byDay.get(key) || 0 : 0;
+    const stats = inYear && !future ? byDay.get(key) : undefined;
+    const count = stats?.total || 0;
     const level = !inYear
       ? -2
       : future
@@ -353,6 +447,7 @@ function buildYearHeatmap(model, rows, year, now = new Date()) {
       row: cursor.getDay(),
       date: key,
       count,
+      stats,
       level,
       future,
       inYear,
@@ -371,12 +466,11 @@ function buildYearHeatmap(model, rows, year, now = new Date()) {
   };
 }
 
-function computeLongestWeekStreak(model, rows, year) {
+function computeLongestWeekStreak(model, cells) {
   const activeWeeks = new Set();
-  for (const row of rows) {
-    const d = model.dateOf(row.timestamp);
-    if (!Number.isFinite(+d) || d.getFullYear() !== year) continue;
-    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  for (const cell of cells) {
+    if (!cell.count) continue;
+    const mon = model.dateOf(cell.date);
     mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
     activeWeeks.add(model.dayKey(mon));
   }
@@ -457,7 +551,7 @@ function buildRhythm(model, kind, currentRows, range, now) {
       .filter((b) => !b.future && b.total > 0)
       .sort((a, b) => b.total - a.total || a.date.localeCompare(b.date))[0] ||
     null;
-  const longestWeekStreak = computeLongestWeekStreak(model, currentRows, year);
+  const longestWeekStreak = computeLongestWeekStreak(model, heatmap.cells);
   return {
     unit: "month",
     buckets,
@@ -918,6 +1012,21 @@ function reportPool(model, options, scope) {
   );
 }
 
+// Date-only bibliographic changes are annual evidence, separate from the
+// visible activity pool. Apply the same library and group filters to both.
+function annualUpdates(model, options, scope) {
+  if (!options.annualItemUpdates?.length) return [];
+  return reportPool(
+    model,
+    {
+      allRows: options.annualItemUpdates,
+      libraries: options.libraries,
+      groupId: options.groupId,
+    },
+    scope,
+  );
+}
+
 /** Group session-normalized rows in one pass. Only candidate Explorer years
  * need to inspect the dashboard's existing article metadata. */
 function groupedPeriods(options, kinds) {
@@ -926,21 +1035,38 @@ function groupedPeriods(options, kinds) {
   const now = options.now ? model.dateOf(options.now) : new Date();
   const today = model.dayKey(now);
   const groups = new Map(kinds.map((kind) => [kind, new Map()]));
+  function bucketFor(kind, day) {
+    const periods = groups.get(kind);
+    const startKey =
+      kind === "year" ? day.slice(0, 4) + "-01-01" : day.slice(0, 7) + "-01";
+    if (!periods.has(startKey))
+      periods.set(startKey, { total: 0, stats: createEngagementStats(kind) });
+    return periods.get(startKey);
+  }
   for (const row of reportPool(model, options, scope)) {
     const day = model.dayKey(row.timestamp);
     if (!day || day > today) continue;
     const engaged = isEngagedActivity(row, scope);
-    const key = engaged ? model.articleKey(row) : null;
-    for (const [kind, periods] of groups) {
-      const startKey =
-        kind === "year" ? day.slice(0, 4) + "-01-01" : day.slice(0, 7) + "-01";
-      let bucket = periods.get(startKey);
-      if (!bucket) {
-        bucket = { total: 0, stats: createEngagementStats() };
-        periods.set(startKey, bucket);
-      }
+    const key = model.articleKey(row);
+    for (const kind of kinds) {
+      const bucket = bucketFor(kind, day);
       bucket.total++;
       if (engaged) recordEngagement(bucket.stats, row, key, day);
+      else if (kind === "year")
+        recordLibrary(bucket.stats, row, key, day, scope);
+    }
+  }
+  if (groups.has("year")) {
+    for (const row of annualUpdates(model, options, scope)) {
+      const day = model.dayKey(row.timestamp);
+      if (!day || day > today) continue;
+      recordLibrary(
+        bucketFor("year", day).stats,
+        row,
+        model.articleKey(row),
+        day,
+        scope,
+      );
     }
   }
   let countEntities;
@@ -981,16 +1107,38 @@ function listReportPeriods(options = {}) {
   return groupedPeriods(options, [kind])[kind + "s"];
 }
 
-function selectPeriodRows(model, pool, scope, range, previousRange, now) {
+function selectPeriodRows(
+  model,
+  pool,
+  scope,
+  range,
+  previousRange,
+  now,
+  updates,
+) {
   // Select both periods in a single scan without parsing tags or sorting
   // activity outside the requested report.
   const inRange = [];
   const prevRows = [];
+  const currentUpdates = [];
+  const prevUpdates = [];
   const previousArticles = new Set();
   const earlierVisits = range.kind === "year" ? new Map() : null;
   let first = Infinity;
   let last = -Infinity;
   const todayEnd = new Date(now).setHours(23, 59, 59, 999);
+  // Edits extend the yearbook's coverage without entering the visible
+  // timeline, reading rhythm or cross-year visit history.
+  for (const row of updates) {
+    const time = +model.dateOf(row.timestamp);
+    if (!Number.isFinite(time) || time > todayEnd) continue;
+    first = Math.min(first, time);
+    last = Math.max(last, time);
+    if (time >= range.start && time <= range.effectiveEnd)
+      currentUpdates.push(row);
+    else if (time >= previousRange.fullStart && time <= previousRange.end)
+      prevUpdates.push(row);
+  }
   for (const row of pool) {
     const date = model.dateOf(row.timestamp);
     const time = +date;
@@ -1027,7 +1175,15 @@ function selectPeriodRows(model, pool, scope, range, previousRange, now) {
     hasEarlierData: Boolean(firstDate && firstDate < rangeStartKey),
   };
 
-  return { currentRows, prevRows, previousArticles, earlierVisits, coverage };
+  return {
+    currentRows,
+    prevRows,
+    currentUpdates,
+    prevUpdates,
+    previousArticles,
+    earlierVisits,
+    coverage,
+  };
 }
 
 function buildPeriodicReport(options = {}) {
@@ -1050,11 +1206,32 @@ function buildPeriodicReport(options = {}) {
   const range = reportRange(kind, options.anchor || now, now, model);
   const previousRange = previousComparisonRange(kind, range);
 
-  const { currentRows, prevRows, previousArticles, earlierVisits, coverage } =
-    selectPeriodRows(model, pool, scope, range, previousRange, now);
-
-  const current = computeMetrics(model, currentRows, kind, scope, relations);
-  const previous = computeMetrics(model, prevRows, kind, scope);
+  const updates = kind === "year" ? annualUpdates(model, options, scope) : [];
+  const {
+    currentRows,
+    prevRows,
+    currentUpdates,
+    prevUpdates,
+    previousArticles,
+    earlierVisits,
+    coverage,
+  } = selectPeriodRows(model, pool, scope, range, previousRange, now, updates);
+  const current = computeMetrics(
+    model,
+    currentRows,
+    kind,
+    scope,
+    relations,
+    currentUpdates,
+  );
+  const previous = computeMetrics(
+    model,
+    prevRows,
+    kind,
+    scope,
+    undefined,
+    prevUpdates,
+  );
   const currentMetrics = current.metrics;
   const previousMetrics = previous.metrics;
   const deltas = {
@@ -1085,7 +1262,9 @@ function buildPeriodicReport(options = {}) {
     else newArticles++;
   }
 
-  const rhythm = buildRhythm(model, kind, current.engagedRows, range, now);
+  // Rhythm follows the overview. Research days and reading insights keep
+  // their narrower engagement criteria, and private edits stay in curation.
+  const rhythm = buildRhythm(model, kind, currentRows, range, now);
   const { focusedArticles, mostRevisitedArticle } = buildFocusedArticles(
     model,
     current,
@@ -1129,6 +1308,7 @@ function buildPeriodicReport(options = {}) {
     story: {
       ...buildStory(model, current, currentRows, mostRevisitedArticle),
       ...(earlierVisits && {
+        ...annualLibraryStory(current.stats),
         timePreference: timePreference(model, current.engagedRows),
         ...annualHistory(
           model,
@@ -1394,6 +1574,62 @@ function formatReportMarkdown(report, options = {}) {
   return lines.join("\n").trim() + "\n";
 }
 
+// The dashboard and offline report share labels, segment colors and exact
+// counts. Sum the displayed buckets so future slots never enter the legend.
+export function rhythmChart(report, tr, locale) {
+  const buckets = report.rhythm.buckets;
+  const fmt = new Intl.NumberFormat(locale).format;
+  const categories = defaultModel.categoryDefinitions.map(({ id, color }) => ({
+    id,
+    color,
+    label: tr("category-" + id),
+    count: fmt(buckets.reduce((sum, b) => sum + (b[id] || 0), 0)),
+  }));
+  function breakdown(stats) {
+    return categories
+      .filter(({ id }) => stats[id] > 0)
+      .map(({ id, color, label: name }) => {
+        const percent = (stats[id] / stats.total) * 100;
+        const description = tr("breakdown-category", {
+          name,
+          count: fmt(stats[id]),
+          percent: percent.toFixed(1),
+        });
+        return { id, color, percent, description };
+      });
+  }
+  function titleFor({ date, start, end, total }, segments) {
+    const heading =
+      start === end
+        ? tr("heatmap-cell-title", { date, count: fmt(total) })
+        : tr("trend-bar-aria", { start, end, count: fmt(total) });
+    return [heading, ...segments.map((s) => s.description)].join("\n");
+  }
+  function cellTitle({ date, count, stats }) {
+    return titleFor({ date, total: count }, stats ? breakdown(stats) : []);
+  }
+  const maxTotal = Math.max(1, ...buckets.map((b) => b.total));
+  const bars = buckets.map((b, idx) => {
+    const date = defaultModel.dateOf(b.date);
+    const day = date.getDate();
+    const label =
+      report.kind === "year"
+        ? date.toLocaleDateString(locale, { month: "short" })
+        : day === 1 || day % 5 === 0 || idx === buckets.length - 1
+          ? String(day)
+          : "";
+    const segments = breakdown(b);
+    return {
+      label,
+      future: b.future,
+      height: b.total ? Math.max(6, (b.total / maxTotal) * 100) : 0,
+      segments,
+      title: b.future ? "" : titleFor(b, segments),
+    };
+  });
+  return { bars, categories, cellTitle };
+}
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -1517,40 +1753,26 @@ function formatReportHTML(report, options = {}) {
     }
   }
 
-  const buckets = report.rhythm.buckets || [];
-  const maxBucket = Math.max(1, ...buckets.map((b) => b.total || 0));
-  const barsHtml = buckets
-    .map((b, idx) => {
-      const heightPct =
-        b.total > 0 ? Math.max(6, (b.total / maxBucket) * 100) : 0;
-      const segs =
-        b.total > 0
-          ? ["reading", "annotations", "notes", "attachments", "library"]
-              .filter((cat) => b[cat] > 0)
-              .map(
-                (cat) =>
-                  `<span class="bar-seg cat-${cat}" style="height:${(b[cat] / b.total) * 100}%"></span>`,
-              )
-              .join("")
-          : "";
-      let label;
-      if (report.kind === "year") {
-        label = model
-          .dateOf(b.date)
-          .toLocaleDateString(locale, { month: "short" });
-      } else {
-        const dayNum = model.dateOf(b.date).getDate();
-        label =
-          dayNum === 1 || dayNum % 5 === 0 || idx === buckets.length - 1
-            ? String(dayNum)
-            : "";
-      }
-      const tip =
-        b.total > 0
-          ? ` title="${escapeHtml(`${b.date}: ${fmt(b.total)}`)}"`
-          : "";
-      return `<div class="bar-col${b.future ? " is-future" : ""}"><div class="bar-track"${tip}><div class="bar-stack" style="height:${heightPct}%">${segs}</div></div><span class="bar-label">${escapeHtml(label)}</span></div>`;
+  const { bars, categories, cellTitle } = rhythmChart(report, tr, locale);
+  const barsHtml = bars
+    .map(({ height, segments, label, title, future }) => {
+      const segs = segments
+        .map(
+          ({ id, color, percent }) =>
+            `<span class="bar-seg cat-${id}" style="background:${color};height:${percent}%"></span>`,
+        )
+        .join("");
+      const tip = title
+        ? ` title="${escapeHtml(title)}" role="img" aria-label="${escapeHtml(title)}"`
+        : "";
+      return `<div class="bar-col${future ? " is-future" : ""}"><div class="bar-track"${tip}><div class="bar-stack" style="height:${height}%">${segs}</div></div><span class="bar-label">${escapeHtml(label)}</span></div>`;
     })
+    .join("");
+  const legendHtml = categories
+    .map(
+      ({ color, label, count }) =>
+        `<span><i style="background:${color}"></i>${escapeHtml(label)} <strong>${escapeHtml(count)}</strong></span>`,
+    )
     .join("");
 
   let weekdayHtml = "";
@@ -1585,14 +1807,17 @@ function formatReportHTML(report, options = {}) {
       .map((c) => {
         const lvl = c.level < 0 ? "empty" : String(c.level);
         const cls = `hm-cell level-${lvl}${!c.inYear ? " is-outside" : c.future ? " is-future" : ""}`;
-        const tip =
-          c.inYear && !c.future
-            ? ` title="${escapeHtml(`${c.date}: ${fmt(c.count)}`)}"`
-            : "";
+        const title = c.inYear && !c.future ? escapeHtml(cellTitle(c)) : "";
+        const tip = title
+          ? ` title="${title}" role="img" aria-label="${title}"`
+          : "";
         return `<span class="${cls}" style="grid-column-start:${c.col + 1};grid-row-start:${c.row + 1}"${tip}></span>`;
       })
       .join("");
-    heatmapHtml = `<div class="heatmap"><div class="hm-months" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${monthHeaders}</div><div class="hm-grid" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${hmCells}</div></div>`;
+    const scale = [0, 1, 2, 3, 4]
+      .map((level) => `<i class="hm-cell level-${level}"></i>`)
+      .join("");
+    heatmapHtml = `<div class="heatmap"><div class="hm-months" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${monthHeaders}</div><div class="hm-grid" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${hmCells}</div><div class="hm-legend">${escapeHtml(tr("heatmap-less"))}${scale}${escapeHtml(tr("heatmap-more"))}</div></div>`;
   }
 
   function articleTitleHtml(article) {
@@ -1726,8 +1951,8 @@ function formatReportHTML(report, options = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(title)} — ${escapeHtml(periodLabel)}</title>
 <style>
-:root{--bg:#f6f8f6;--surface:#fff;--ink:#1d2321;--muted:#6d7671;--line:#e3e7e3;--soft:#f2f5f2;--green:#078866;--reading:#12b981;--annotations:#4385ee;--notes:#8874dc;--attachments:#4f9f95;--library:#d9a349}
-:root[data-theme="dark"]{--bg:#141c18;--surface:#1b2420;--ink:#e5eee8;--muted:#a5b5ab;--line:#35453b;--soft:#24342b;--green:#51c99b}
+:root{--bg:#f6f8f6;--surface:#fff;--ink:#1d2321;--muted:#6d7671;--line:#e3e7e3;--soft:#f2f5f2;--green:#078866;--empty:#edf1ed}
+:root[data-theme="dark"]{--bg:#141c18;--surface:#1b2420;--ink:#e5eee8;--muted:#a5b5ab;--line:#35453b;--soft:#24342b;--green:#51c99b;--empty:var(--soft)}
 *{box-sizing:border-box}
 body{margin:0;padding:32px 20px 48px;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 .page{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
@@ -1765,7 +1990,10 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .bar-track{width:100%;flex:1 1 auto;display:flex;align-items:flex-end;justify-content:center}
 .bar-stack{width:min(100%,22px);border-radius:4px 4px 2px 2px;overflow:hidden;display:flex;flex-direction:column-reverse}
 .bar-seg{display:block;width:100%}
-.cat-reading{background:var(--reading)}.cat-annotations{background:var(--annotations)}.cat-notes{background:var(--notes)}.cat-attachments{background:var(--attachments)}.cat-library{background:var(--library)}
+.bar-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.bar-legend span{display:inline-flex;gap:6px;align-items:center}
+.bar-legend i{width:7px;height:7px;border-radius:50%}
+.bar-legend strong{color:var(--ink)}
 .bar-label{font-size:11px;color:var(--muted);height:14px;line-height:14px}
 .weekday-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .weekday-cell{display:flex;flex-direction:column;gap:4px;font-size:12px}
@@ -1775,9 +2003,11 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .hm-months,.hm-grid{display:grid;gap:3px}
 .hm-month{font-size:11px;color:var(--muted);white-space:nowrap}
 .hm-grid{grid-template-rows:repeat(7,11px)}
-.hm-cell{width:11px;height:11px;border-radius:2px;background:var(--soft)}
+.hm-cell{height:11px;min-width:0;border-radius:2px;background:var(--empty)}
 .hm-cell.is-outside{visibility:hidden}.hm-cell.is-future{opacity:.35}
-.hm-cell.level-1{background:rgba(7,136,102,.25)}.hm-cell.level-2{background:rgba(7,136,102,.48)}.hm-cell.level-3{background:rgba(7,136,102,.72)}.hm-cell.level-4{background:var(--green)}
+.hm-cell.level-1{background:#c1ecd8}.hm-cell.level-2{background:#83d9b6}.hm-cell.level-3{background:#43c69a}.hm-cell.level-4{background:#10ad7e}
+.hm-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:4px;color:var(--muted);font-size:11px}
+.hm-legend i{width:9px;height:9px}
 .article-item{padding:12px 0;border-bottom:1px solid var(--line);break-inside:avoid}
 .article-item:last-child{padding-bottom:0;border-bottom:0}
 .article-link,.article-title{font-size:15px;font-weight:650;color:var(--ink);text-decoration:none}
@@ -1808,7 +2038,7 @@ blockquote{margin:0;font-size:13px;color:var(--ink)}
 ${banners}
 <section class="kpi-grid">${kpiCards}</section>
 <div class="meta-strip">${metaPills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join("")}</div>
-<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div>${weekdayHtml}${insightsHtml ? `<div class="insights">${insightsHtml}</div>` : ""}</section>
+<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div><div class="bar-legend">${legendHtml}</div>${weekdayHtml}${insightsHtml ? `<div class="insights">${insightsHtml}</div>` : ""}</section>
 <section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-articles"))}</h2>${mostRevisitedHtml}</div>${articlesHtml}</section>
 <section class="focus-grid"><div class="card"><h2>${escapeHtml(tr("report-focus-collections"))}</h2>${collectionsHtml}</div><div class="card"><h2>${escapeHtml(tr("report-focus-tags"))}</h2>${tagsHtml}</div>${extraFocusCards}</section>
 ${milestonesHtml}

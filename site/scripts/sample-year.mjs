@@ -26,6 +26,8 @@ export function sampleYear() {
     month: 0,
     months,
     days: months.reduce((sum, count) => sum + count, 0),
+    libraryGrowth: { added: 326, attachments: 248, engaged: 89 },
+    curation: { articles: 174, tagged: 96, filed: 128, updated: 42 },
     articles: 128,
     authors: 362,
     journals: 47,

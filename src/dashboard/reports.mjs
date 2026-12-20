@@ -1,6 +1,6 @@
 /* global Zotero, PathUtils */
 import L10n from "./l10n.mjs";
-import ReportModel from "./report-model.mjs";
+import ReportModel, { rhythmChart } from "./report-model.mjs";
 import { createRecaps } from "./recaps.mjs";
 import { annualInsights } from "./recap-insights.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
@@ -320,7 +320,8 @@ function attach(ui, zotero, win) {
     openHtmlBtn.title = tr("report-open-html");
     openHtmlBtn.setAttribute("aria-label", tr("report-open-html"));
     openHtmlBtn.hidden = Boolean(ui.reportArchive);
-    openHtmlBtn.disabled = !report?.metrics.total;
+    openHtmlBtn.disabled =
+      !report?.metrics.total && !report?.metrics.libraryDays;
     openHtmlBtn.append(ui.icon("share"));
     openHtmlBtn.addEventListener("click", handleOpenHTML);
 
@@ -328,50 +329,42 @@ function attach(ui, zotero, win) {
     toolbar.append(modeControl, kindControl, datesWrap, right);
   }
 
-  function renderStackedBars(buckets, kind) {
+  function renderStackedBars({ bars, categories }) {
     const wrap = el(doc, "div", "report-bars");
-    const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
-    const locale = appLocale();
-    buckets.forEach((b, idx) => {
+    for (const { future, height, segments, label, title } of bars) {
       const col = el(doc, "div", "report-bar-col");
-      if (b.future) col.classList.add("is-future");
-      const barTrack = el(doc, "div", "report-bar-track");
-      const heightPct =
-        b.total > 0 ? Math.max(6, (b.total / maxTotal) * 100) : 0;
+      if (future) col.classList.add("is-future");
+      const track = el(doc, "div", "report-bar-track");
+      if (title) {
+        track.title = title;
+        track.setAttribute("role", "img");
+        track.setAttribute("aria-label", title);
+      }
       const bar = el(doc, "div", "report-bar-stack");
-      bar.style.height = `${heightPct}%`;
-      if (b.total > 0) {
-        for (const cat of [
-          "reading",
-          "annotations",
-          "notes",
-          "attachments",
-          "library",
-        ]) {
-          if (!b[cat]) continue;
-          const seg = el(doc, "span", `report-bar-seg cat-${cat}`);
-          seg.style.height = `${(b[cat] / b.total) * 100}%`;
-          bar.append(seg);
-        }
-        barTrack.title = `${b.date}: ${ui.compact(b.total)}`;
+      bar.style.height = `${height}%`;
+      for (const { id, color, percent } of segments) {
+        const seg = el(doc, "span", `report-bar-seg cat-${id}`);
+        seg.style.backgroundColor = color;
+        seg.style.height = `${percent}%`;
+        bar.append(seg);
       }
-      barTrack.append(bar);
-      let label;
-      if (kind === "year") {
-        label = ui.model
-          .dateOf(b.date)
-          .toLocaleDateString(locale, { month: "short" });
-      } else {
-        const dayNum = ui.model.dateOf(b.date).getDate();
-        label =
-          dayNum === 1 || dayNum % 5 === 0 || idx === buckets.length - 1
-            ? String(dayNum)
-            : "";
-      }
-      col.append(barTrack, el(doc, "span", "report-bar-label", label));
+      track.append(bar);
+      col.append(track, el(doc, "span", "report-bar-label", label));
       wrap.append(col);
-    });
-    return wrap;
+    }
+    const legend = el(doc, "div", "report-bar-legend");
+    for (const { color, label, count } of categories) {
+      const item = el(doc, "span");
+      const dot = el(doc, "i", "category-dot");
+      dot.style.backgroundColor = color;
+      item.append(
+        dot,
+        el(doc, "span", "", label),
+        el(doc, "strong", "", count),
+      );
+      legend.append(item);
+    }
+    return [wrap, legend];
   }
 
   function renderWeekdayStrip(weekdayBuckets) {
@@ -399,7 +392,7 @@ function attach(ui, zotero, win) {
     return strip;
   }
 
-  function renderYearHeatmap(heatmap) {
+  function renderYearHeatmap(heatmap, cellTitle) {
     const container = el(doc, "div", "report-year-heatmap");
     const locale = appLocale();
     const monthRow = el(doc, "div", "report-heatmap-months");
@@ -417,21 +410,28 @@ function attach(ui, zotero, win) {
     const grid = el(doc, "div", "report-heatmap-grid");
     grid.style.gridTemplateColumns = `repeat(${heatmap.columns}, minmax(0, 1fr))`;
     for (const cell of heatmap.cells) {
-      const box = el(
-        doc,
-        "span",
-        `report-heatmap-cell level-${cell.level < 0 ? "empty" : cell.level}`,
-      );
+      const box = el(doc, "span", "heatmap-cell report-heatmap-cell");
       if (!cell.inYear) box.classList.add("is-outside");
       else if (cell.future) box.classList.add("is-future");
       box.style.gridColumnStart = String(cell.col + 1);
       box.style.gridRowStart = String(cell.row + 1);
       if (cell.inYear && !cell.future) {
-        box.title = `${cell.date}: ${ui.compact(cell.count)}`;
+        box.dataset.level = String(cell.level);
+        box.title = cellTitle(cell);
+        box.setAttribute("role", "img");
+        box.setAttribute("aria-label", box.title);
       }
       grid.append(box);
     }
-    container.append(monthRow, grid);
+    const legend = el(doc, "div", "heatmap-legend");
+    legend.append(el(doc, "span", "", tr("heatmap-less")));
+    for (let level = 0; level <= 4; level++) {
+      const swatch = el(doc, "i");
+      swatch.dataset.level = String(level);
+      legend.append(swatch);
+    }
+    legend.append(el(doc, "span", "", tr("heatmap-more")));
+    container.append(monthRow, grid, legend);
     return container;
   }
 
@@ -506,10 +506,11 @@ function attach(ui, zotero, win) {
     }
     card.append(head);
 
+    const chart = rhythmChart(report, tr, locale);
     if (report.kind === "year" && report.rhythm.heatmap) {
-      card.append(renderYearHeatmap(report.rhythm.heatmap));
+      card.append(renderYearHeatmap(report.rhythm.heatmap, chart.cellTitle));
     }
-    card.append(renderStackedBars(report.rhythm.buckets || [], report.kind));
+    card.append(...renderStackedBars(chart));
     if (report.kind === "month" && report.rhythm.weekdayBuckets) {
       card.append(
         el(doc, "h3", "report-subheading", tr("report-weekday-distribution")),
@@ -806,6 +807,7 @@ function attach(ui, zotero, win) {
     const host = ui.byId("reports-view");
     if (!host) return;
     const periods = reportModel.listReportPeriods({
+      annualItemUpdates: ui.annualItemUpdates,
       model: ui.model,
       relations: ui.relations || [],
       kind: ui.reportKind,
@@ -868,11 +870,15 @@ function attach(ui, zotero, win) {
           doc,
           "span",
           "report-archive-summary",
-          tr("report-archive-summary", {
-            count: ui.compact(period.total),
-            days: ui.compact(period.activeDays),
-            articles: ui.compact(period.articles),
-          }),
+          !period.activeDays && period.libraryDays
+            ? tr("recap-library-days", {
+                count: ui.compact(period.libraryDays),
+              })
+            : tr("report-archive-summary", {
+                count: ui.compact(period.total),
+                days: ui.compact(period.activeDays),
+                articles: ui.compact(period.articles),
+              }),
         ),
       );
       if (period.current) {
@@ -936,6 +942,7 @@ function attach(ui, zotero, win) {
       return;
     }
     const report = reportModel.buildPeriodicReport({
+      annualItemUpdates: ui.annualItemUpdates,
       model: ui.model,
       kind: ui.reportKind,
       anchor: ui.reportAnchor || new Date(),
@@ -962,7 +969,7 @@ function attach(ui, zotero, win) {
       host.append(banner);
     }
 
-    if (!report.metrics.total) {
+    if (!report.metrics.total && !report.metrics.libraryDays) {
       const empty = el(doc, "section", "card report-empty");
       empty.append(
         el(doc, "h2", "", tr("report-empty-title")),

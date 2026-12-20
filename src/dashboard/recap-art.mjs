@@ -17,9 +17,11 @@ const mix = (a, b, t) => a + (b - a) * t;
 export const emblems = Object.freeze({
   deep: "badges/annual-deep.png",
   return: "badges/annual-return.png",
-  explorer: "badges/annual-explorer.png",
-  ink: "badges/annual-ink.png",
   steady: "badges/annual-steady.png",
+  ink: "badges/annual-ink.png",
+  curator: "badges/annual-curator.png",
+  collector: "badges/annual-collector.png",
+  explorer: "badges/annual-explorer.png",
 });
 export function loadArt(ui, doc, id) {
   if (!Object.hasOwn(emblems, id)) return null;

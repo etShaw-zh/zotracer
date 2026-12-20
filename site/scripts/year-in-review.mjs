@@ -4,7 +4,11 @@ import {
   drawSeal,
   ease,
 } from "../../src/dashboard/recap-art.mjs";
-import { hourRange } from "../../src/dashboard/recap-insights.mjs";
+import {
+  hourRange,
+  libraryInsights,
+} from "../../src/dashboard/recap-insights.mjs";
+import { libraryScenes } from "../../src/dashboard/recap-library-art.mjs";
 import { timeScenes } from "../../src/dashboard/recap-time-art.mjs";
 import { movieFor } from "../../src/dashboard/recap-movie.mjs";
 import { createRecapSound } from "../../src/dashboard/recap-sound.mjs";
@@ -25,35 +29,42 @@ function tr(key, params = {}) {
 }
 
 const chapters = [
-  ["intro", data.days, "yearActive", tr("recap-light")],
+  ["intro", data.days, tr("yearActive"), tr("recap-light")],
+  ...libraryInsights(data, tr, locale).map(({ id, main, copy, breakdown }) => [
+    id,
+    main[0].total,
+    main[0].label,
+    breakdown ? tr("recap-curation-copy") : copy,
+    breakdown ?? main.slice(1),
+  ]),
   [
     "calendar",
     data.months.filter(Boolean).length,
-    "yearAllMonths",
+    tr("yearAllMonths"),
     tr("yearCalendar"),
   ],
   [
     "hours",
     hourRange(data.timePreference.hour),
-    "recap-hours-label",
+    tr("recap-hours-label"),
     tr("recap-hours-copy", { count: data.timePreference.days }),
   ],
-  ["network", data.articles, "yearBooks", tr("yearNetwork", data)],
-  ["revisit", data.revisits, "yearReread", tr("yearRevisit")],
+  ["network", data.articles, tr("yearBooks"), tr("yearNetwork", data)],
+  ["revisit", data.revisits, tr("yearReread"), tr("yearRevisit")],
   [
     "cross-year",
     data.crossYear.spanDays,
-    "yearGapDays",
+    tr("yearGapDays"),
     tr("yearCrossYear", { count: data.crossYear.count }),
   ],
   [
     "companion",
     data.companion.spanDays,
-    "yearCompanionDays",
+    tr("yearCompanionDays"),
     tr("recap-companion-copy", { count: data.companion.activeDays }),
   ],
-  ["ink", data.annotations, "yearHighlights", tr("yearInk")],
-  ["growth", data.notes, "yearWriting", tr("yearGrowth")],
+  ["ink", data.annotations, tr("yearHighlights"), tr("yearInk")],
+  ["growth", data.notes, tr("yearWriting"), tr("yearGrowth")],
   [
     "seal",
     tr("recap-name-" + data.emblem),
@@ -86,6 +97,8 @@ function setupReader() {
   const play = find(".year-play");
   const music = find(".year-sound");
   const number = find(".year-lead strong");
+  const details = find(".year-details");
+  const counters = [];
   const status = find(".year-status");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const ctx = find(".year-art").getContext("2d");
@@ -117,22 +130,20 @@ function setupReader() {
   });
 
   function draw(redraw = false) {
-    const [id, count] = chapters[current];
+    const [id] = chapters[current];
     const progress = reduced.matches
       ? 1
       : Math.min(1, transition / transitionMs);
-    const text =
-      typeof count === "number"
-        ? String(Math.round(count * ease(progress)))
-        : count;
-    if (number.textContent !== text) number.textContent = text;
+    for (const [el, count] of counters) {
+      const text = String(Math.round(count * ease(progress)));
+      if (el.textContent !== text) el.textContent = text;
+    }
     buttons[current].style.setProperty("--progress", String(elapsed / sceneMs));
     if (reduced.matches && !redraw) return;
-    art ??= createSculpture(
-      data,
-      window.innerWidth < 680 ? 3000 : 5100,
-      timeScenes(data),
-    );
+    art ??= createSculpture(data, window.innerWidth < 680 ? 3000 : 5100, {
+      ...libraryScenes(data),
+      ...timeScenes(data),
+    });
     ctx.clearRect(-300, -300, 600, 600);
     art(ctx, { id, previous, progress, time });
     if (id === "calendar") drawBooks(ctx, progress);
@@ -151,12 +162,23 @@ function setupReader() {
     previous = chapters[current][0];
     current = (index + chapters.length) % chapters.length;
     transition = elapsed = 0;
-    const [id, count, label, line] = chapters[current];
+    const [id, count, label, line, figures = []] = chapters[current];
     stage.dataset.scene = id;
     const title = buttons[current].textContent;
     find(".year-kicker").textContent =
       String(current + 1).padStart(2, "0") + "  /  " + title;
-    find(".year-lead span").textContent = label ? tr(label) : "";
+    counters.length = 0;
+    if (typeof count === "number") counters.push([number, count]);
+    else number.textContent = count;
+    find(".year-lead span").textContent = label ?? "";
+    details.replaceChildren();
+    for (const figure of figures) {
+      const item = document.createElement("span");
+      const value = document.createElement("strong");
+      counters.push([value, figure.total]);
+      item.append(value, " " + figure.label);
+      details.append(item);
+    }
     find(".year-line").textContent = line;
     if (visible && !reduced.matches) {
       find(".year-copy").animate(
@@ -167,7 +189,13 @@ function setupReader() {
         { duration: 460, easing: "ease-out" },
       );
     }
-    status.textContent = [title, count, label && tr(label), line]
+    status.textContent = [
+      title,
+      count,
+      label,
+      ...figures.map((item) => item.total + " " + item.label),
+      line,
+    ]
       .filter(Boolean)
       .join(" · ");
     buttons.forEach((button, i) => {

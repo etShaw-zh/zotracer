@@ -40,6 +40,8 @@ Select a date on the left and click a linked title to open the paper in your bro
 
 In **Milestones**, choose a year and select **Open year in review**. Click a book spine in **Calendar** for a monthly recap or browse **Past recaps**. Expand **Annual collection** and select a medal to see how to earn it and the years you earned it.
 
+- **Library growth** shows new papers and attachments. Gold spines show the share of new papers you read, annotated or took notes on that year.
+- **Curation** counts papers with changes to tags, collections or item details. Each paper counts once in the total.
 - To **save a video**, open a recap, select **Save video**, choose the soundtrack setting and click **Create and save**. Videos are made on your device and omit titles, names, tags and excerpts. Annual clips also omit specific dates.
 - To **share an image**, select **Share PNG card** in the report toolbar. During annual playback, open **Report details** first. To share your heatmap and badges, use the share icon at the bottom left of the dashboard.
 

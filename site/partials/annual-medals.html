@@ -6,79 +6,10 @@
     role="group"
     aria-labelledby="annual-medals-title"
   >
-    <button
-      type="button"
-      data-medal="deep"
-      aria-pressed="false"
-      title="{{t:recap-name-deep}}"
-    >
-      <img
-        src="./assets/badges/annual-deep.png"
-        width="84"
-        height="84"
-        alt="{{t:recap-name-deep}}"
-        loading="lazy"
-      />
-    </button>
-    <button
-      type="button"
-      data-medal="return"
-      aria-pressed="true"
-      title="{{t:recap-name-return}}"
-    >
-      <img
-        id="year-emblem"
-        src="./assets/badges/annual-return.png"
-        width="84"
-        height="84"
-        alt="{{t:recap-name-return}}"
-      />
-    </button>
-    <button
-      type="button"
-      data-medal="steady"
-      aria-pressed="false"
-      title="{{t:recap-name-steady}}"
-    >
-      <img
-        src="./assets/badges/annual-steady.png"
-        width="84"
-        height="84"
-        alt="{{t:recap-name-steady}}"
-        loading="lazy"
-      />
-    </button>
-    <button
-      type="button"
-      data-medal="ink"
-      aria-pressed="false"
-      title="{{t:recap-name-ink}}"
-    >
-      <img
-        src="./assets/badges/annual-ink.png"
-        width="84"
-        height="84"
-        alt="{{t:recap-name-ink}}"
-        loading="lazy"
-      />
-    </button>
-    <button
-      type="button"
-      data-medal="explorer"
-      aria-pressed="false"
-      title="{{t:recap-name-explorer}}"
-    >
-      <img
-        src="./assets/badges/annual-explorer.png"
-        width="84"
-        height="84"
-        alt="{{t:recap-name-explorer}}"
-        loading="lazy"
-      />
-    </button>
+    {{ANNUAL_MEDALS}}
   </div>
   <p class="annual-medals__rule" aria-live="polite" aria-atomic="true">
-    <strong>{{t:recap-name-return}}</strong>
-    <span>{{t:recap-rule-return}}</span>
+    <strong>{{SAMPLE_MEDAL_NAME}}</strong>
+    <span>{{SAMPLE_MEDAL_RULE}}</span>
   </p>
 </section>

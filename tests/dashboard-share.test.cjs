@@ -517,6 +517,25 @@ function reportPosterText(data, tr) {
   return texts;
 }
 
+test("a streak of attachment-only weeks is a recording streak with no research days", () => {
+  const report = reportModel.buildPeriodicReport({
+    kind: "year",
+    now: new Date(2025, 2, 1),
+    allRows: [3, 10, 17, 24].map((day) => ({
+      timestamp: new Date(2025, 1, day, 12),
+      activityType: "add_item",
+      itemType: "attachment",
+      articleId: day,
+    })),
+  });
+  const tr = (id, args) => l10n.t(id, args);
+  const data = share.buildReportShareData({ report, tr });
+  assert.equal(data.metrics.activeDays, 0);
+  assert.equal(data.rhythm.longestWeekStreak, 4);
+  assert.equal(data.quote, tr("share-report-quote-streak", { weeks: 4 }));
+  assert.doesNotMatch(data.quote, /reading days|\$days/);
+});
+
 test("report posters share only available totals, never the names or sizes of ranked lists", () => {
   const tr = (id, args) => l10n.t(id, args);
   const base = reportModel.buildPeriodicReport({
@@ -622,6 +641,8 @@ test("renderReportShareCard renders annual and monthly reports across all locale
         });
         const texts = reportPosterText(data, tr);
         const joined = texts.join("\n");
+        assert.equal(texts.includes(tr("heatmap-less")), kind === "year");
+        assert.equal(texts.includes(tr("heatmap-more")), kind === "year");
         assert.ok(texts.includes(tr("ranking-dimension-authors")));
         assert.ok(texts.includes(tr("ranking-dimension-journals")));
         assert.equal(data.metrics.authors, 27);

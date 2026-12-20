@@ -57,6 +57,16 @@
   margin-bottom: 2px;
 }
 @media (max-width: 450px) {
+  .annual-medals__row {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: 360px;
+    margin-inline: auto;
+  }
+  .annual-medals__row button {
+    flex-basis: calc((100% - 24px) / 4);
+  }
   .annual-medals__rule {
     min-height: 6.65em;
   }

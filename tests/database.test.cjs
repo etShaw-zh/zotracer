@@ -706,6 +706,110 @@ test("dashboard reads compact visible rows and fetches full content only for sel
   );
 });
 
+test("annual updates recover distinct changes when item notifications arrive first, without exposing content or changing the timeline", async () => {
+  const { db, repo } = await setup();
+  const article = paper();
+  const write = (day, event = "modify") =>
+    repo.record({
+      ...change(article, event),
+      article,
+      timestamp: +new Date(`2024-${day}T12:00:00`),
+    });
+  await write("02-27", "add");
+  article.title = "Private first edit";
+  await write("02-28");
+  article.title = "Private second edit";
+  await write("02-28");
+  article.article.doi = "10.1/private";
+  await write("02-29");
+  article.tags = [{ tag: "topic" }];
+  await write("03-01");
+  await repo.record({
+    ...change(article),
+    article,
+    sourceType: "item-tag",
+    sourceEvent: "add",
+  });
+  article.collectionIDs = [5];
+  await write("03-02");
+  await repo.record({
+    ...change(article),
+    article,
+    sourceType: "collection-item",
+    sourceEvent: "add",
+  });
+  await db.queryAsync("PRAGMA query_only=ON");
+  const rows = await repo.getAnnualItemUpdates();
+  assert.deepEqual(
+    Array.from(rows, (r) => ({ ...r })),
+    [
+      ["2024-03-02", "modify_collections"],
+      ["2024-03-01", "modify_tags"],
+      ["2024-02-29", "modify_item"],
+      ["2024-02-28", "modify_item"],
+    ].map(([timestamp, activityType]) => ({
+      timestamp,
+      libraryId: 1,
+      articleKey: "PAPER001",
+      articleId: 10,
+      activityType,
+    })),
+  );
+  assert.equal(await repo.countActivities(false, { visibleOnly: true }), 1);
+  assert.equal(await repo.countActivities(), 6);
+});
+
+test("annual metadata excludes plugin data, unrelated hidden activities and current collection exclusions", async () => {
+  const { db, repo } = await setup();
+  const edit = (article) => repo.record({ ...change(article), article });
+  const snapshot = { ...paper(), trashed: false, deleted: false };
+  const group = { ...snapshot, libraryID: 2, localID: 20 };
+  await edit(snapshot);
+  await edit(group);
+  assert.equal((await repo.getAnnualItemUpdates()).length, 0);
+  await edit({ ...snapshot, title: "New title" });
+  await edit({ ...group, title: "New title" });
+  const plugin = { ...paper("PLUGIN01"), itemType: "computerProgram" };
+  await edit(plugin);
+  await repo.ignorePluginData(plugin);
+  await edit(paper("BLOCKED1"));
+  await db.queryAsync(
+    "UPDATE activities SET details_json=json_set(details_json,'$.excludedReason','other') WHERE article_id=(SELECT id FROM items WHERE zotero_key='BLOCKED1')",
+  );
+  await edit({ ...paper("CHILD001"), parentKey: "PAPER001" });
+  await edit({ ...paper("FEED0001"), itemType: "feedItem" });
+  await repo.record({ ...change(), timestamp: +new Date(2025, 0, 2) });
+  const other = paper("OTHER001");
+  await repo.record({ ...change(other, "add"), article: other });
+  other.title = "Changed during another event";
+  await repo.record({
+    ...change(other),
+    article: other,
+    sourceType: "item-tag",
+  });
+  await db.queryAsync(
+    "UPDATE activities SET visible=0 WHERE subject_item_id<>article_id OR article_id=(SELECT id FROM items WHERE zotero_key='OTHER001')",
+  );
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    __imports: {
+      "./collectionScope": {
+        excludedItemKeys: async () => '["library:1:key:PAPER001"]',
+      },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  manager.run = (operation) => operation();
+  manager.repository = repo;
+  assert.deepEqual(
+    Array.from(await repo.getAnnualItemUpdates(), (r) => r.libraryId),
+    [1, 2],
+  );
+  assert.deepEqual(
+    Array.from(await manager.getAnnualItemUpdates(), (r) => r.libraryId),
+    [2],
+  );
+});
+
 test("dashboard relation lookup exposes tracked authors, journals and current article tags", async () => {
   const { repo } = await setup();
   await repo.syncItem(paper());

@@ -28,6 +28,16 @@ test("the site's calendar produces the same monthly and annual totals as the sha
     story: {
       dayKeys,
       identity: { id: movie.emblem },
+      libraryGrowth: {
+        ...movie.libraryGrowth,
+        titles: ["Private paper"],
+        filenames: ["Private attachment.pdf"],
+      },
+      curation: {
+        ...movie.curation,
+        tags: ["Private tag"],
+        collections: ["Private collection"],
+      },
       timePreference: movie.timePreference,
       crossYear: {
         ...movie.crossYear,
@@ -55,6 +65,19 @@ test("the site's calendar produces the same monthly and annual totals as the sha
     },
   });
   assert.deepEqual({ through: null, partialCoverage: false, ...movie }, shared);
+});
+
+test("the sample library counts respect distinct papers and overlapping edits", () => {
+  const { libraryGrowth, curation, articles } = sampleYear().movie;
+  for (const count of [
+    ...Object.values(libraryGrowth),
+    ...Object.values(curation),
+  ])
+    assert.ok(Number.isSafeInteger(count) && count > 0);
+  assert.ok(libraryGrowth.engaged <= Math.min(libraryGrowth.added, articles));
+  const edits = [curation.tagged, curation.filed, curation.updated];
+  assert.ok(curation.articles >= Math.max(...edits));
+  assert.ok(curation.articles <= edits.reduce((sum, n) => sum + n, 0));
 });
 
 test("the sample dial and both reading spans agree with the annual totals", () => {

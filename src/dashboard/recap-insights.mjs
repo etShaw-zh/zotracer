@@ -3,15 +3,67 @@ export function hourRange(hour) {
   return label(hour) + "–" + label(hour + 1);
 }
 
-// Private to the reader and its detailed reports. The movie only uses the
-// hour range formatter, never the titles, dates or article references here.
+// These two chapters need only totals, including when rendered from the
+// movie's public data. A missing breakdown is not evidence of zero activity.
+export function libraryInsights({ libraryGrowth, curation }, tr, locale) {
+  const nf = new Intl.NumberFormat(locale);
+  const rows = [];
+  const figures = (id, data, keys) =>
+    keys
+      .filter((key) => data[key] > 0)
+      .map((key) => ({
+        label: tr(`recap-${id}-${key}`),
+        total: data[key],
+      }));
+  const line = (items) =>
+    items.map(({ label, total }) => label + " " + nf.format(total)).join(" · ");
+  if (libraryGrowth) {
+    const { added, engaged } = libraryGrowth;
+    const main = figures("library", libraryGrowth, ["added", "attachments"]);
+    const percent = added
+      ? new Intl.NumberFormat(locale, {
+          style: "percent",
+          maximumFractionDigits: 1,
+        }).format(engaged / added)
+      : null;
+    rows.push({
+      id: "library",
+      label: tr("recap-library"),
+      main,
+      headline: line(main),
+      copy: percent
+        ? tr("recap-library-copy", { count: nf.format(engaged), percent })
+        : tr("recap-library-files"),
+      percent,
+    });
+  }
+  if (curation) {
+    const main = figures("curation", curation, ["articles"]);
+    const breakdown = figures("curation", curation, [
+      "tagged",
+      "filed",
+      "updated",
+    ]);
+    rows.push({
+      id: "curation",
+      label: tr("recap-curation"),
+      main,
+      headline: line(main),
+      copy: line(breakdown),
+      breakdown,
+    });
+  }
+  return rows;
+}
+
+// The rest of the reader's insights may include private article references.
 export function annualInsights(report, tr, locale) {
   if (report.kind !== "year" || !report.story) return [];
   const { timePreference, crossYear, companion } = report.story;
   const nf = new Intl.NumberFormat(locale);
   const counted = (key, count) =>
     tr(count === 1 ? key + "-one" : key, { count: nf.format(count) });
-  const rows = [];
+  const rows = libraryInsights(report.story, tr, locale);
   if (timePreference) {
     const { hour, days } = timePreference;
     rows.push({

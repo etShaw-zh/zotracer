@@ -7,12 +7,14 @@ import {
 import {
   drawCover,
   drawSeal,
+  emblems,
   loadArt,
   createSculpture,
   ease,
 } from "./recap-art.mjs";
 import { annualInsights } from "./recap-insights.mjs";
 import { timeScenes } from "./recap-time-art.mjs";
+import { libraryScenes } from "./recap-library-art.mjs";
 import { movieFor, publicRecap } from "./recap-movie.mjs";
 import { exportRecapVideo, recapVideoFormat } from "./recap-video.mjs";
 import { createRecapSound } from "./recap-sound.mjs";
@@ -29,9 +31,12 @@ const pad = (n) => String(n).padStart(2, "0");
 const issueLabel = (p) =>
   tr("recap-month", { month: monthName(p.start, true) });
 const titleFor = (identity) => tr("recap-name-" + identity.id);
+const hasActivity = (period) => period.activeDays || period.libraryDays;
+const libraryDays = (period) =>
+  tr("recap-library-days", { count: period.libraryDays });
 
 export function chooseCovers({ years, months }, now) {
-  const available = years.filter((y) => y.activeDays);
+  const available = years.filter(hasActivity);
   const year =
     (now.getMonth() === 0 &&
       available.find((y) => y.start.getFullYear() === now.getFullYear() - 1)) ||
@@ -49,8 +54,13 @@ export function chooseCovers({ years, months }, now) {
 
 export function chapters(report) {
   const { story, periodMilestones, periodPublications, metrics } = report;
-  if (!metrics.activeDays) return [];
-  const pages = ["intro", "calendar"];
+  const pages = metrics.activeDays ? ["intro"] : [];
+  if (report.kind === "year") {
+    if (story.libraryGrowth) pages.push("library");
+    if (story.curation) pages.push("curation");
+  }
+  if (!metrics.activeDays) return pages.length ? [...pages, "seal"] : [];
+  pages.push("calendar");
   if (story.timePreference) pages.push("hours");
   if (metrics.positiveArticles) pages.push("network");
   if (story.revisit) pages.push("revisit");
@@ -153,7 +163,7 @@ export function createRecaps(ui, win, zotero) {
     return canvas;
   }
 
-  const medalOrder = ["deep", "return", "steady", "ink", "explorer"];
+  const medalOrder = Object.keys(emblems);
   const coverSelection = { open: false };
   // Use one tab stop per row. Changing a selection never opens a report or
   // marks a notification as read.
@@ -202,17 +212,20 @@ export function createRecaps(ui, win, zotero) {
       rows = ui.workspaceRows();
     if (
       cached?.rows !== rows ||
+      cached?.annualItemUpdates !== ui.annualItemUpdates ||
       cached?.relations !== ui.relations ||
       cached?.day !== day ||
       cached?.libraries !== ui.libraries
     ) {
       cached = {
         rows,
+        annualItemUpdates: ui.annualItemUpdates,
         day,
         relations: ui.relations,
         libraries: ui.libraries,
         ...reportCovers({
           allRows: rows,
+          annualItemUpdates: ui.annualItemUpdates,
           libraries: ui.libraries,
           relations: ui.relations || [],
           now,
@@ -220,7 +233,7 @@ export function createRecaps(ui, win, zotero) {
       };
     }
     const preferred = chooseCovers(cached, now);
-    const years = cached.years.filter((p) => p.activeDays);
+    const years = cached.years.filter(hasActivity);
     const selected =
       years.find((p) => yearOf(p) === coverSelection.year) || preferred.year;
     const gallery = node("details", "rc-gallery");
@@ -355,11 +368,13 @@ export function createRecaps(ui, win, zotero) {
         para(
           identity
             ? identityReason(identity, tr, L10n.locale())
-            : year
-              ? [dayLabel(year.activeDays), articleLabel(year.articles)].join(
-                  " · ",
-                )
-              : tr("recap-empty"),
+            : !year
+              ? tr("recap-empty")
+              : year.activeDays
+                ? [dayLabel(year.activeDays), articleLabel(year.articles)].join(
+                    " · ",
+                  )
+                : libraryDays(year),
         ),
       );
       const actions = div("rc-actions");
@@ -855,7 +870,10 @@ export function createRecaps(ui, win, zotero) {
         entry,
       ]),
     );
-    const art = createSculpture(publicData, undefined, timeScenes(publicData));
+    const art = createSculpture(publicData, undefined, {
+      ...timeScenes(publicData),
+      ...libraryScenes(publicData),
+    });
     const root = div("rc-skin rc-film");
     const app = ui.byId("dashboard-app");
     const opener = doc.activeElement;
@@ -876,7 +894,7 @@ export function createRecaps(ui, win, zotero) {
       raf,
       last = 0,
       playing = false,
-      counter,
+      counters = [],
       focus = initial.index || 0,
       tilt = 0,
       targetTilt = 0;
@@ -1120,6 +1138,37 @@ export function createRecaps(ui, win, zotero) {
           left.append(node("p", "rc-pub", p.title));
       }
     }
+    function libraryChapter(left, entry) {
+      const figures = (items, cls) => {
+        const row = div(cls);
+        for (const { label, total } of items) {
+          const value = node("strong", "", ui.number(total));
+          if (!reduced?.matches) {
+            value.setAttribute("aria-label", value.textContent);
+            value.textContent = ui.number(0);
+            counters.push({ value, total });
+          }
+          row.append(div("", value, node("span", "", label)));
+        }
+        return row;
+      };
+      left.append(figures(entry.main, "rc-totals"));
+      if (entry.breakdown) {
+        left.append(
+          figures(entry.breakdown, "rc-counts rc-breakdown"),
+          node("p", "rc-dial-note", tr("recap-curation-copy")),
+        );
+      } else {
+        if (entry.percent) {
+          const bar = div("rc-ratio", div(""));
+          const { added, engaged } = story.libraryGrowth;
+          bar.firstChild.style.width = (100 * engaged) / added + "%";
+          bar.setAttribute("aria-hidden", "true");
+          left.append(bar);
+        }
+        left.append(para(entry.copy));
+      }
+    }
     function timeChapter(left, entry) {
       const { id, label, headline, copy, article, firstDate, lastDate } = entry;
       left.classList.add("rc-time");
@@ -1139,7 +1188,7 @@ export function createRecaps(ui, win, zotero) {
           value,
           headline.slice(start + span.length),
         );
-        counter = { value, total: entry.spanDays };
+        counters.push({ value, total: entry.spanDays });
         value.textContent = ui.number(0);
       }
       const dates =
@@ -1181,7 +1230,7 @@ export function createRecaps(ui, win, zotero) {
         contents.contains(doc.activeElement) ||
         tabs.includes(doc.activeElement) ||
         (doc.activeElement === prev && !index);
-      counter = null;
+      counters = [];
       const id = pages[index],
         left = div("rc-left"),
         right = div("rc-right");
@@ -1191,7 +1240,7 @@ export function createRecaps(ui, win, zotero) {
         if (!reduced?.matches) {
           num.setAttribute("aria-label", num.textContent);
           num.textContent = ui.number(0);
-          counter = { value: num, total: metrics.activeDays };
+          counters.push({ value: num, total: metrics.activeDays });
         }
         left.append(
           div("rc-hero", num, node("span", "", tr("report-kpi-active-days"))),
@@ -1199,6 +1248,8 @@ export function createRecaps(ui, win, zotero) {
           counts(report),
         );
       } else if (id === "calendar") shelves(left, right);
+      else if (id === "library" || id === "curation")
+        libraryChapter(left, insights.get(id));
       else if (insights.has(id)) timeChapter(left, insights.get(id));
       else if (id === "network") network(left, right);
       else if (id === "revisit") {
@@ -1256,8 +1307,12 @@ export function createRecaps(ui, win, zotero) {
         } else
           left.append(
             title(annual(y)),
-            para(dayLabel(metrics.activeDays)),
-            counts(report),
+            para(
+              metrics.activeDays
+                ? dayLabel(metrics.activeDays)
+                : libraryDays(metrics),
+            ),
+            ...(metrics.activeDays ? [counts(report)] : []),
             btn(
               tr("recap-video") + "  ↗",
               () => openVideo(report),
@@ -1345,16 +1400,17 @@ export function createRecaps(ui, win, zotero) {
           tabs[index].style.setProperty("--rc-progress", elapsed / duration());
       }
       const still = reduced?.matches;
-      if ((still || !playing) && transition === 1 && !counter) return;
+      if ((still || !playing) && transition === 1 && !counters.length) return;
       if (!still) time += delta;
       const sweep = insights.has(pages[index]) ? 2.15 : 1.24;
       transition = still ? 1 : Math.min(1, transition + delta / sweep);
-      if (counter) {
-        counter.value.textContent = ui.number(
-          Math.round(ease(transition) * counter.total),
+      counters.forEach(({ value, total }, i) => {
+        const delay = i * 0.1;
+        value.textContent = ui.number(
+          Math.round(ease((transition - delay) / (1 - delay)) * total),
         );
-        if (transition === 1) counter = null;
-      }
+      });
+      if (transition === 1) counters = [];
       tilt += (targetTilt - tilt) * 0.05;
       ctx.setTransform(1.8, 0, 0, 1.8, 540, 540);
       ctx.clearRect(-300, -300, 600, 600);
@@ -1433,7 +1489,7 @@ export function createRecaps(ui, win, zotero) {
       }
     },
     show(host, report) {
-      const active = Boolean(report.metrics.activeDays);
+      const active = hasActivity(report.metrics);
       const nav = ui.byId("recap-actions");
       if (nav && active && report.kind === "month") {
         const music = readerMusic(false);

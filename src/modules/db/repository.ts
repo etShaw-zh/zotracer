@@ -312,6 +312,42 @@ export class ActivityRepository extends EntityStore {
     return new Set(rows.map((row) => String(row.article_key)));
   }
 
+  /**
+   * Zotero may notify item/modify before the matching tag or collection
+   * event. In that case the unchanged second snapshot isn't recorded.
+   * Recover just the categories from the hidden edit. Skip initial snapshots
+   * (which initialize both deletion flags) and trash/restore transitions.
+   */
+  async getAnnualItemUpdates(excludedItems?: string) {
+    const params: unknown[] = [];
+    const rows = await this.db.queryAsync(
+      `SELECT DISTINCT substr(a.timestamp,1,10) AS day, i.library_id, i.zotero_key, i.local_item_id,
+        CASE f.value WHEN 'tags' THEN 'modify_tags'
+          WHEN 'collectionIDs' THEN 'modify_collections' ELSE 'modify_item' END AS activity_type
+      FROM activities a JOIN items i ON i.id=a.article_id
+      JOIN json_each(a.details_json,'$.changedFields') f
+      WHERE a.visible=0 AND a.source_type='item' AND a.source_event='modify'
+        AND a.subject_item_id=a.article_id AND a.attachment_id IS NULL
+        AND i.parent_item_id IS NULL AND i.library_id IS NOT NULL
+        AND i.item_type NOT IN ('note','annotation','attachment','feedItem')
+        AND json_type(a.details_json,'$.excludedReason') IS NULL
+        AND coalesce(json_extract(a.details_json,'$.attribution'),'personal')='personal'
+        AND json_type(a.details_json,'$.changedFields')='array'
+        AND f.value IN ('title','article','tags','collectionIDs')
+        AND NOT EXISTS (SELECT 1 FROM json_each(a.details_json,'$.changedFields')
+                        WHERE value IN ('deleted','trashed'))${collectionClause(excludedItems, params)}
+      ORDER BY day DESC,i.library_id,i.zotero_key,activity_type`,
+      params,
+    );
+    return rows.map((row) => ({
+      timestamp: row.day,
+      libraryId: row.library_id,
+      articleKey: row.zotero_key,
+      articleId: row.local_item_id,
+      activityType: row.activity_type,
+    }));
+  }
+
   async getActivities(
     limit?: number,
     offset = 0,

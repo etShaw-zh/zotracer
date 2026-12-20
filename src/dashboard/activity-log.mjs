@@ -591,20 +591,26 @@ const ZoTracerActivityLog = {
       if (requestId !== this.loadRequestId) return;
       const titleRevision = this.manager.annotationTitleRevision;
       const pubRequestId = ++this.publicationsRequestId;
-      const [rows, relations, publications] = await Promise.all([
-        paged
-          ? this.manager.getDashboardActivitiesPage({
-              from:
-                from === undefined
-                  ? undefined
-                  : from - this.model.READING_SESSION_GAP_MS,
-            })
-          : this.manager.getDashboardActivities(),
-        this.manager.getDashboardRelations(),
-        this.manager.getDashboardPublications
-          ? this.manager.getDashboardPublications().catch(() => [])
-          : Promise.resolve([]),
-      ]);
+      const [rows, relations, publications, annualItemUpdates] =
+        await Promise.all([
+          paged
+            ? this.manager.getDashboardActivitiesPage({
+                from:
+                  from === undefined
+                    ? undefined
+                    : from - this.model.READING_SESSION_GAP_MS,
+              })
+            : this.manager.getDashboardActivities(),
+          this.manager.getDashboardRelations(),
+          this.manager.getDashboardPublications
+            ? this.manager.getDashboardPublications().catch(() => [])
+            : Promise.resolve([]),
+          // Only full-history views need bibliographic edits. Keep them out
+          // of the timeline, rankings, recommendations and reading sessions.
+          (!paged || !from) && this.manager.getAnnualItemUpdates
+            ? this.manager.getAnnualItemUpdates().catch(() => [])
+            : [],
+        ]);
       if (requestId !== this.loadRequestId) return;
       const collectionData =
         await this.manager.getDashboardCollections(relations);
@@ -626,6 +632,7 @@ const ZoTracerActivityLog = {
       // Commit the window and its rows together. A report must not observe
       // full coverage while the previous (windowed) rows are still in use.
       this.activities = activities;
+      this.annualItemUpdates = annualItemUpdates;
       this.loadedFrom = paged ? (from ?? null) : null;
       this.titleRevision = titleRevision;
       if (pubRequestId === this.publicationsRequestId)

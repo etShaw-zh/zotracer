@@ -295,7 +295,6 @@ function pickReportHighlightQuote(report, tr, formatNumber) {
   if (report?.kind === "year" && streak >= 4) {
     return tr("share-report-quote-streak", {
       weeks: formatNumber(streak),
-      days: formatNumber(metrics.activeDays || 0),
     });
   }
   if ((metrics.revisitedArticles || 0) >= 5) {
@@ -1586,20 +1585,34 @@ function renderReportShareCard(canvas, data, options = {}) {
       ctx.restore();
     }
 
-    // Divider before 12-month stacked bars
-    const divY = y + 198;
+    // Match the calendar's theme, including the zero-activity swatch.
+    const divY = y + 202;
+    const less = tr("heatmap-less");
+    const more = tr("heatmap-more");
+    ctx.font = `500 11px ${sans}`;
+    ctx.fillStyle = pal.muted;
+    const moreX = gridX + actualGridW - ctx.measureText(more).width;
+    const scaleX = moreX - pal.heat.length * 13 - 3;
+    const lessX = scaleX - ctx.measureText(less).width - 6;
+    ctx.fillText(less, lessX, divY - 6);
+    ctx.fillText(more, moreX, divY - 6);
+    pal.heat.forEach((color, index) => {
+      roundRectPath(ctx, scaleX + index * 13, divY - 5, 10, 10, 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    });
     ctx.strokeStyle = pal.divider;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(pad + innerPad, divY);
-    ctx.lineTo(pad + contentW - innerPad, divY);
+    ctx.lineTo(lessX - 14, divY);
     ctx.stroke();
 
     // Bottom half: 12-month trend bars
     const buckets = data.rhythm?.buckets || [];
     const barCount = Math.max(1, buckets.length);
-    const barAreaTop = y + 218;
-    const maxBarH = 112;
+    const barAreaTop = y + 232;
+    const maxBarH = 98;
     const slotW = gridW / barCount;
     const barW = Math.min(34, slotW * 0.56);
     const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
@@ -1621,11 +1634,7 @@ function renderReportShareCard(canvas, data, options = {}) {
         );
         ctx.fillStyle = pal.muted;
         ctx.font = `600 11px ${sans}`;
-        ctx.fillText(
-          fmt(b.total),
-          cx,
-          Math.max(y + 204, barAreaTop + maxBarH - h - 16),
-        );
+        ctx.fillText(fmt(b.total), cx, barAreaTop + maxBarH - h - 16);
       } else {
         ctx.fillStyle = pal.heat[0];
         roundRectPath(ctx, bx, barAreaTop + maxBarH - 3, barW, 3, 1.5);

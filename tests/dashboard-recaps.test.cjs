@@ -55,14 +55,21 @@ test("the milestone cover promotes the latest completed active month except duri
   assert.equal(march.year.startKey, "2024-01-01");
   assert.equal(march.month.startKey, "2024-01-01");
   assert.equal(choose(new Date(2024, 2, 15), [rows[4]]).month.current, true);
-  const empty = choose(new Date(2024, 2, 15), [rows[3]]);
+  const growth = choose(new Date(2024, 2, 15), [rows[3]]);
+  assert.equal(growth.year.startKey, "2024-01-01");
+  assert.equal(growth.month, undefined);
+  assert.equal(growth.primary, "year");
+  const empty = choose(new Date(2024, 2, 15), []);
   assert.equal(empty.year, undefined);
   assert.equal(empty.month, undefined);
 });
 
 test("yearbook chapters follow evidence, including a standalone note and an edited excerpt without a new annotation", () => {
   const pages = (...rows) => recaps.chapters(annual(rows));
-  assert.deepEqual(pages(read("2024-01-10", { activityType: "add_item" })), []);
+  assert.deepEqual(pages(read("2024-01-10", { activityType: "add_item" })), [
+    "library",
+    "seal",
+  ]);
   assert.deepEqual(
     pages(
       read("2024-01-10", {
@@ -340,6 +347,79 @@ function renderMovie(data) {
   return { texts, durationMs, medalDrawn: images.length > 0 };
 }
 
+test("annual library chapters share only aggregate numbers and stay out of monthly movies", () => {
+  const rows = [
+    read("2024-10-10", { activityType: "add_item" }),
+    read("2024-10-11", {
+      activityType: "add_item",
+      itemType: "attachment",
+      attachmentKey: "PRIVATE-FILE",
+    }),
+    read("2024-10-12", {
+      activityType: "modify_tags",
+      topicTags: ["PRIVATE-TAG"],
+    }),
+    read("2024-10-13", {
+      activityType: "modify_collections",
+      collectionIds: [42],
+    }),
+    read("2024-10-14"),
+  ];
+  const report = annual(rows);
+  assert.deepEqual(recaps.chapters(report), [
+    "intro",
+    "library",
+    "curation",
+    "calendar",
+    "network",
+    "seal",
+  ]);
+  report.story.libraryGrowth.filename = "PRIVATE-file.pdf";
+  report.story.curation.collection = "PRIVATE-collection";
+  const data = movie.publicRecap(report);
+  assert.deepEqual(data.libraryGrowth, {
+    added: 1,
+    engaged: 1,
+    attachments: 1,
+  });
+  assert.deepEqual(data.curation, {
+    articles: 1,
+    tagged: 1,
+    filed: 1,
+    updated: 0,
+  });
+  assert.doesNotMatch(JSON.stringify(data), /PRIVATE|2024-10/);
+  const { texts } = renderMovie(data);
+  assert.ok(texts.includes(tr("recap-library")));
+  assert.ok(texts.some((s) => s.includes("100%")));
+  assert.ok(!texts.includes(tr("recap-curation-updated")));
+  const month = { ...report, kind: "month" };
+  assert.ok(!recaps.chapters(month).includes("library"));
+  assert.ok(!recaps.chapters(month).includes("curation"));
+  const monthly = movie.publicRecap(month);
+  assert.ok(!("libraryGrowth" in monthly || "curation" in monthly));
+  assert.ok(
+    !renderMovie({ ...data, month: 10 }).texts.includes(tr("recap-library")),
+  );
+});
+
+test("a file alone produces an eight-second recap without a reading count or percentage", () => {
+  const report = annual([
+    read("2024-07-01", {
+      activityType: "add_item",
+      itemType: "attachment",
+      attachmentId: 127,
+    }),
+  ]);
+  assert.deepEqual(recaps.chapters(report), ["library", "seal"]);
+  const { texts, durationMs } = renderMovie(movie.publicRecap(report));
+  assert.equal(durationMs, 8000);
+  assert.ok(texts.includes(tr("recap-library-attachments")));
+  assert.ok(texts.includes(tr("recap-library-days", { count: 1 })));
+  assert.ok(!texts.includes(tr("report-kpi-active-days")));
+  assert.doesNotMatch(texts.join(" "), /%|NaN|undefined/);
+});
+
 test("rendered annual scenes expose no private strings, daily dates, item links or screenshots", () => {
   const data = movie.publicRecap(privateReport(7));
   const { texts, durationMs, medalDrawn } = renderMovie(data);
@@ -359,9 +439,11 @@ test("rendered annual scenes expose no private strings, daily dates, item links 
   );
 });
 
-test("all nine shots fit the existing music, include both spans and avoid private dates", () => {
+test("all eleven shots fit the existing music, include both spans and avoid private dates", () => {
   const data = movie.publicRecap(privateReport(7));
   data.articles = 12;
+  data.libraryGrowth = { added: 36, engaged: 9, attachments: 27 };
+  data.curation = { articles: 118, tagged: 68, filed: 76, updated: 33 };
   data.crossYear = { count: 12, spanDays: 683 };
   data.companion = { spanDays: 1286, activeDays: 18, yearCount: 4 };
   const { texts, durationMs, medalDrawn } = renderMovie(data);
@@ -369,6 +451,16 @@ test("all nine shots fit the existing music, include both spans and avoid privat
   assert.ok(medalDrawn);
   const words = texts.join("\n");
   for (const value of [
+    tr("recap-library"),
+    tr("recap-library-added"),
+    tr("recap-library-attachments"),
+    tr("recap-library-engaged"),
+    "25%",
+    tr("recap-curation"),
+    tr("recap-curation-articles"),
+    tr("recap-curation-tagged"),
+    tr("recap-curation-filed"),
+    tr("recap-curation-updated"),
     "00:00–01:00",
     tr("recap-days", { count: 7 }),
     tr("recap-film-returns", { count: 12 }),
@@ -526,7 +618,15 @@ function medalHistory() {
   ];
 }
 
-const medalIds = ["deep", "return", "steady", "ink", "explorer"];
+const medalIds = [
+  "deep",
+  "return",
+  "steady",
+  "ink",
+  "curator",
+  "collector",
+  "explorer",
+];
 const rule = (id) => tr("recap-rule-" + id, reports.medalThresholds);
 const pressed = (buttons) =>
   buttons.filter((b) => b["aria-pressed"] === "true");
@@ -539,16 +639,18 @@ function toggleCollection(cover) {
 
 test("the collection starts collapsed with its count visible and switches every rule in place", () => {
   const { ui, cover } = annualCover(medalHistory());
+  // The most recent year has only a new paper. Inspect an awarded year.
+  cover.find("rc-years").children[1].click();
   const gallery = cover.find("rc-gallery");
   assert.equal(gallery.open, false);
-  assert.match(cover.find("rc-gallery-label").textContent, /2\s*\/\s*5/);
+  assert.match(cover.find("rc-gallery-label").textContent, /2\s*\/\s*7/);
   toggleCollection(cover);
   assert.match(cover.find("rc-album-hint").textContent, /3/);
   const medals = cover.find("rc-collection").children;
-  assert.equal(medals.length, 5);
+  assert.equal(medals.length, medalIds.length);
   assert.deepEqual(
     medals.map((b) => b["data-earned"]),
-    ["true", "false", "false", "false", "true"],
+    ["true", "false", "false", "false", "false", "false", "true"],
   );
   assert.deepEqual(pressed(medals), [medals[0]]);
   assert.deepEqual(cover.find("rc-earned").textContent.match(/\d{4}/g), [
@@ -594,16 +696,21 @@ test("default year and medal follow newly loaded activity until a selection is m
   assert.equal(year(), "2020");
   assert.equal(cover.find("rc-rule").textContent, rule("explorer"));
 
-  ui.workspaceRows = () => rows;
+  ui.workspaceRows = () =>
+    rows.filter((row) => model.dayKey(row.timestamp) < "2022-01-01");
   ui.renderRecapCover();
   assert.equal(year(), "2021");
   assert.equal(cover.find("rc-title").textContent, tr("recap-name-deep"));
   assert.equal(cover.find("rc-rule").textContent, rule("deep"));
+  ui.workspaceRows = () => rows;
+  ui.renderRecapCover();
+  assert.equal(year(), "2023");
+  assert.ok(cover.textContent.includes(tr("recap-library-days", { count: 1 })));
 });
 
 test("a redraw preserves an explicitly selected year and the separate medal under inspection", () => {
   const { ui, cover } = annualCover(medalHistory());
-  cover.find("rc-years").children[1].click();
+  cover.find("rc-years").children[2].click();
   assert.equal(cover.find("rc-gallery").open, false);
   toggleCollection(cover);
   cover.find("rc-collection").children[3].click();
@@ -628,10 +735,10 @@ test("switching award years only changes the cover until a report action is used
     const years = cover.find("rc-years").children;
     assert.deepEqual(
       years.map((b) => b.textContent),
-      ["2021", "2020", "2019"],
+      ["2023", "2021", "2020", "2019"],
     );
     assert.deepEqual(pressed(years), [years[0]]);
-    years[1].click();
+    years[2].click();
     assert.deepEqual(
       pressed(cover.find("rc-years").children).map((b) => b.textContent),
       ["2020"],
@@ -685,22 +792,24 @@ test("keyboard navigation follows the selected medal and year without leaving mi
     assert.equal(doc.activeElement, buttons[target]);
     assert.equal(ui.view, "milestones");
   }
-  move("rc-collection", "ArrowLeft", 4);
+  move("rc-collection", "ArrowLeft", medalIds.length - 1);
   assert.equal(cover.find("rc-rule").textContent, rule("explorer"));
   move("rc-collection", "ArrowRight", 0);
-  move("rc-years", "End", 2);
+  move("rc-years", "End", 3);
   move("rc-years", "Home", 0);
   move("rc-years", "ArrowRight", 1);
+  assert.equal(cover.find("rc-rule").textContent, rule("deep"));
+  move("rc-years", "ArrowRight", 2);
   assert.equal(cover.find("rc-rule").textContent, rule("explorer"));
 });
 
-test("before the first award, all five rules are still available without opening reports", () => {
+test("before the first award, all seven rules are still available without opening reports", () => {
   for (const rows of [[], [read("2021-06-01")]]) {
     const { ui, cover } = annualCover(rows);
-    assert.match(cover.find("rc-collected").textContent, /0\s*\/\s*5/);
+    assert.match(cover.find("rc-collected").textContent, /0\s*\/\s*7/);
     toggleCollection(cover);
     const medals = cover.find("rc-collection").children;
-    assert.equal(medals.length, 5);
+    assert.equal(medals.length, medalIds.length);
     for (const [index, medal] of medals.entries()) {
       assert.equal(medal["data-earned"], "false");
       medal.click();

@@ -298,6 +298,12 @@ export class DatabaseManager {
     );
   }
 
+  public getAnnualItemUpdates() {
+    return this.run(async () =>
+      this.repository.getAnnualItemUpdates(await excludedItemKeys()),
+    );
+  }
+
   /** One page of visible dashboard activities with the range pushed to SQL. */
   public getDashboardActivitiesPage(
     options: {

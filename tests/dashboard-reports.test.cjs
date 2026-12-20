@@ -492,6 +492,9 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
   assert.ok(html.includes("Quote &amp; 2 &lt; 3"));
   assert.ok(html.includes("AI · Limits &lt;evidence&gt;"));
   assert.ok(html.includes("hm-grid"));
+  assert.ok(html.includes(`class="hm-legend">${tr("heatmap-less")}`));
+  assert.ok(html.includes(`${tr("heatmap-more")}</div>`));
+  assert.equal(html.match(/<i class="hm-cell level-[0-4]"/g).length, 5);
 
   const htmlNoExcerpts = reportModel.formatReportHTML(report, {
     model,
@@ -792,14 +795,50 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   let opened;
   ui.openArticle = (article) => (opened = article);
   ui.reportKind = "year";
-  ui.workspaceRows = () =>
-    ["2019-10-10", "2020-01-08", "2020-04-10", "2020-12-08"].map((day) =>
+  ui.workspaceRows = () => [
+    ...["2019-10-10", "2020-01-08", "2020-04-10", "2020-12-08"].map((day) =>
       row({ timestamp: day + " 08:15:00", libraryId: 2 }),
-    );
+    ),
+    row({
+      timestamp: "2020-05-06 10:30:00",
+      libraryId: 2,
+      activityType: "add_item",
+      itemType: "attachment",
+    }),
+  ];
   await ui.renderReports();
-  const strip = view.children
-    .flatMap((item) => item.children)
-    .find((item) => item.className === "report-insights");
+  const parts = view.children.flatMap((item) => item.children);
+  const byClass = (name) => parts.find((item) => item.className === name);
+  const legend = byClass("report-bar-legend");
+  assert.deepEqual(
+    legend.children.map(({ children: [dot, label, count] }) => [
+      dot.style.backgroundColor,
+      label.textContent,
+      count.textContent,
+    ]),
+    model.categoryDefinitions.map(({ color, id }, i) => [
+      color,
+      l10n.t("category-" + id),
+      ["0", "3", "0", "1", "0"][i],
+    ]),
+  );
+  const may = byClass("report-bars").children[4].firstChild;
+  assert.equal(
+    may.firstChild.firstChild.style.backgroundColor,
+    legend.children[3].firstChild.style.backgroundColor,
+  );
+  assert.ok(
+    may.getAttribute("aria-label").includes(l10n.t("category-attachments")),
+  );
+  const [, grid, scale] = byClass("report-year-heatmap").children;
+  assert.deepEqual(
+    scale.children.slice(1, -1).map((item) => item.dataset.level),
+    ["0", "1", "2", "3", "4"],
+  );
+  const day = grid.children.find((item) => item.title?.includes("2020-05-06"));
+  assert.equal(day.dataset.level, "4");
+  assert.ok(day.title.includes(l10n.t("category-attachments")));
+  const strip = byClass("report-insights");
   assert.equal(strip.children.length, 3);
   const [hours, crossYear, companion] = strip.children;
   assert.ok(hours.children.some((item) => item.textContent === "08:00–09:00"));
@@ -826,7 +865,7 @@ test("report archive counts distinct article keys without local IDs", () => {
   assert.equal(periods[0].articles, 2);
 });
 
-test("report rhythm and activity count engagement, while new marks and notes count distinct creations", () => {
+test("report rhythm counts visible activity, while research days and distinct creations stay separate", () => {
   const now = new Date(2026, 2, 31, 12);
   const record = (date, activityType, extra = {}) =>
     row({ timestamp: "2026-03-" + date, activityType, ...extra });
@@ -865,7 +904,7 @@ test("report rhythm and activity count engagement, while new marks and notes cou
       annotationKey: "A",
       attribution: "shared-unattributed",
     }),
-    record("09", "close_file"),
+    record("09", "close_file", { type: "file", event: "close" }),
     row({ timestamp: "2026-02-28", activityType: "select_tab" }),
   ];
   const options = { allRows: rows, libraries, now };
@@ -895,7 +934,7 @@ test("report rhythm and activity count engagement, while new marks and notes cou
   assert.equal(month.story.noteDays, 1);
   assert.equal(month.story.identity, null);
   assert.equal(month.rhythm.peakDay.date, "2026-03-06");
-  assert.equal(month.rhythm.buckets.filter((b) => b.total).length, 3);
+  assert.equal(month.rhythm.buckets.filter((b) => b.total).length, 7);
   const review = month.story.revisit;
   assert.equal(review.spanDays, 2);
   assert.deepEqual(
@@ -920,12 +959,94 @@ test("report rhythm and activity count engagement, while new marks and notes cou
   const annual = reportModel.buildPeriodicReport({ ...options, kind: "year" });
   assert.equal(
     annual.rhythm.heatmap.cells.find((c) => c.date === "2026-03-01").count,
-    0,
+    1,
   );
   assert.equal(annual.rhythm.peakMonth.date, "2026-03-01");
+  assert.equal(annual.rhythm.longestWeekStreak, 2); // The close on March 9 starts no new session.
   assert.equal(annual.story.activeMonths, 2);
   assert.equal(annual.story.firstDate, "2026-02-28");
   assert.equal(annual.story.lastDate, "2026-03-07");
+});
+
+test("annual and monthly rhythm match overview activity, including weeks with only library work", () => {
+  const research = ["open_file", "highlight_annotation", "add_note"].map(
+    (activityType, i) =>
+      row({ activityType, timestamp: `2026-02-${24 + i} 20:00:00` }),
+  );
+  const work = (day, activityType, itemType = "journalArticle") =>
+    row({
+      articleId: 2,
+      timestamp: `2026-03-${day} 09:00:00`,
+      activityType,
+      itemType,
+    });
+  const march = [
+    work("02", "add_item"),
+    work("02", "add_item", "attachment"),
+    work("02", "modify_tags"),
+    work("09", "add_item", "attachment"),
+    work("16", "modify_collections"),
+  ];
+  const visible = [...research, ...march];
+  const options = {
+    libraries,
+    now: new Date(2026, 2, 24),
+    allRows: [
+      ...visible,
+      { ...work("23", "add_item"), libraryId: 2 },
+      work("24", "add_item", "attachment"), // Later today, beyond the overview cutoff.
+      work("30", "add_item"),
+    ],
+  };
+  const annual = reportModel.buildPeriodicReport({ ...options, kind: "year" });
+  const month = reportModel.buildPeriodicReport({ ...options, kind: "month" });
+  for (const [report, rows] of [
+    [annual, visible],
+    [month, march],
+  ]) {
+    const overview = model.summarize(rows);
+    const sum = (field) =>
+      report.rhythm.buckets.reduce((n, b) => n + b[field], 0);
+    assert.equal(sum("total"), overview.total);
+    const html = reportModel.formatReportHTML(report, { tr: l10n.t });
+    const legend = html.split('<div class="bar-legend">')[1].split("</div>")[0];
+    for (const { id, count, color } of overview.categories) {
+      assert.equal(sum(id), count, id);
+      assert.ok(
+        legend.includes(
+          `background:${color}"></i>${l10n.t("category-" + id)} <strong>${count}</strong>`,
+        ),
+      );
+      assert.equal(
+        html.includes(`class="bar-seg cat-${id}" style="background:${color};`),
+        count > 0,
+      );
+    }
+    assert.equal(html.includes('class="hm-legend"'), report.kind === "year");
+  }
+  assert.deepEqual(
+    annual.rhythm.heatmap.cells
+      .filter((c) => c.count)
+      .map((c) => [c.date, c.count]),
+    model
+      .daily(visible)
+      .reverse()
+      .map((d) => [d.date, d.total]),
+  );
+  assert.equal(annual.rhythm.peakMonth.date, "2026-03-01");
+  assert.equal(annual.rhythm.peakMonth.total, 5);
+  assert.equal(annual.rhythm.longestWeekStreak, 4);
+  assert.equal(month.rhythm.peakDay.date, "2026-03-02");
+  assert.equal(month.rhythm.peakDay.total, 3);
+  assert.equal(month.rhythm.peakWeekday.weekday, 0);
+  assert.equal(month.rhythm.peakWeekday.total, 5);
+  assert.equal(month.rhythm.peakWeekday.attachments, 2);
+  assert.equal(month.rhythm.peakWeekday.library, 3);
+  assert.equal(month.metrics.activeDays, 0);
+  assert.equal(annual.metrics.activeDays, 3);
+  assert.equal(annual.metrics.positiveArticles, 1);
+  assert.equal(annual.story.timePreference.hour, 20);
+  assert.equal(annual.story.timePreference.daysByHour[9], 0);
 });
 
 test("revisit thresholds and diary moments use distinct local dates and retain note targets", () => {
@@ -1122,6 +1243,295 @@ test("history respects library identity and date boundaries even for key-only wo
   assert.equal(all.companion.firstDate, "2022-01-01");
 });
 
+test("annual growth counts identifiable papers and attachments, matching engagement only on or after the first addition day", () => {
+  const record = (timestamp, articleId, activityType, extra) =>
+    row({ timestamp, articleId, activityType, ...extra });
+  const options = {
+    kind: "year",
+    now: new Date(2026, 2, 31),
+    libraries,
+    milestones: [],
+    allRows: [
+      record("2026-03-09", 1, "add_item"),
+      record("2026-03-02", 1, "add_item", { origin: "zotero-date-added" }),
+      record("2026-03-03", 1, "open_file"),
+      record("2026-03-04", 1, "modify_note"),
+      record("2026-03-02 20:00", 2, "add_item"),
+      record("2026-03-02 10:00", 2, "add_note"),
+      record("2026-03-02", 3, "add_item"),
+      record("2026-03-01", 3, "open_file"),
+      record("2026-03-02", null, "add_item", { articleKey: "A" }),
+      record("2026-03-05", null, "highlight_annotation", { articleKey: "A" }),
+      record("2026-03-02", 1, "add_item", {
+        itemType: "attachment",
+        attachmentKey: "PDF",
+      }),
+      record("2026-03-03", 1, "attachment_created", {
+        itemType: "attachment",
+        attachmentKey: "PDF",
+      }),
+      record("2026-03-04", 1, "add_item", {
+        itemType: "attachment",
+        attachmentId: 55,
+      }),
+      record("2026-03-05", null, "add_item", {
+        articleKey: null,
+        itemType: "attachment",
+        attachmentId: 56,
+      }),
+      record("2026-03-06", 4, "add_item", { itemType: "attachment" }),
+      record("2026-03-06", 4, "modify_item", {
+        itemType: "attachment",
+        attachmentId: 57,
+      }),
+      record("2026-03-07", 5, "add_item", { itemType: "note" }),
+      record("2026-03-07", 5, "add_item", { itemType: "annotation" }),
+      record("2026-03-07", 5, "add_item", { itemType: "feedItem" }),
+      record("2026-03-07", null, "add_item", { articleKey: null }),
+      record("2026-03-07", 5, "add_item", { libraryId: 2 }),
+      record("2026-03-07", 3, "open_file", { libraryId: 2 }),
+      record("2026-03-07", 6, "add_item", {
+        attribution: "shared-unattributed",
+      }),
+      record("2025-12-31", 7, "add_item"),
+      record("2026-04-01", 8, "add_item"),
+    ],
+  };
+  const report = reportModel.buildPeriodicReport(options);
+  assert.deepEqual(report.story.libraryGrowth, {
+    added: 4,
+    attachments: 3,
+    engaged: 3,
+  });
+  assert.equal(report.story.curation, null);
+  assert.equal(report.metrics.addedArticles, 4);
+  assert.equal(report.metrics.libraryDays, 3);
+  assert.equal(report.metrics.activeDays, 5);
+  assert.equal(reportModel.reportCovers(options).years[0].libraryDays, 3);
+  const month = reportModel.buildPeriodicReport({ ...options, kind: "month" });
+  assert.equal(month.metrics.addedArticles, 4);
+  assert.equal("libraryGrowth" in month.story, false);
+  assert.equal("curation" in month.story, false);
+});
+
+test("attachment-only years retain their own dates and do not create paper or reading counts", () => {
+  const allRows = [1, 1, 2].map((libraryId) =>
+    row({
+      libraryId,
+      timestamp: "2026-02-02",
+      activityType: "add_item",
+      itemType: "attachment",
+      attachmentKey: "A",
+    }),
+  );
+  const options = {
+    kind: "year",
+    libraries,
+    now: new Date(2026, 2, 31),
+    allRows,
+    milestones: [],
+  };
+  const report = reportModel.buildPeriodicReport(options);
+  assert.deepEqual(report.story.libraryGrowth, {
+    added: 0,
+    attachments: 1,
+    engaged: 0,
+  });
+  assert.equal(report.story.curation, null);
+  const cover = reportModel.reportCovers(options).years[0];
+  assert.equal(cover.libraryDays, 1);
+  assert.equal(cover.activeDays, 0);
+  assert.equal(
+    reportModel.buildPeriodicReport({ ...options, scope: "all" }).story
+      .libraryGrowth.attachments,
+    2,
+  );
+});
+
+test("curation deduplicates papers across visible actions and stays separate from active days", () => {
+  const edit = (articleId, activityType, extra) =>
+    row({ articleId, activityType, timestamp: "2026-03-02", ...extra });
+  const options = {
+    kind: "year",
+    libraries,
+    now: new Date(2026, 2, 31),
+    milestones: [],
+    allRows: [
+      edit(1, "modify_tags", { type: "item-tag", event: "add" }),
+      edit(1, "modify_tags", { type: "item-tag", event: "remove" }),
+      edit(1, "modify_collections", { type: "collection-item", event: "add" }),
+      edit(2, "modify_collections", {
+        event: "remove",
+        timestamp: "2026-03-03",
+      }),
+      edit(2, "modify_item"),
+      edit(3, "modify_item"),
+      edit(4, "modify_tags", { itemType: "attachment" }),
+      edit(4, "modify_collections", { itemType: "note" }),
+      edit(4, "modify_tags", { itemType: "annotation" }),
+      edit(4, "delete_item", { timestamp: "2026-03-04" }),
+      edit(4, "trash_item"),
+      edit(4, "restore_item"),
+      edit(null, "modify_item", { articleKey: null }),
+      edit(1, "modify_tags", { libraryId: 2 }),
+    ],
+  };
+  const report = reportModel.buildPeriodicReport(options);
+  assert.deepEqual(report.story.curation, {
+    articles: 3,
+    tagged: 1,
+    filed: 2,
+    updated: 2,
+  });
+  assert.equal(report.story.libraryGrowth, null);
+  assert.equal(report.metrics.libraryDays, 2);
+  assert.equal(report.metrics.activeDays, 0);
+  assert.equal(report.metrics.articles, 0);
+  assert.equal(report.story.identity, null);
+  assert.deepEqual(report.story.dayKeys, []);
+  assert.equal(reportModel.reportCovers(options).years[0].libraryDays, 2);
+  const all = reportModel.buildPeriodicReport({ ...options, scope: "all" });
+  assert.equal(all.story.curation.articles, 4);
+  assert.equal(all.story.curation.tagged, 2);
+});
+
+test("annual-only metadata edits are scoped by library and never change monthly or research totals", () => {
+  const edit = (articleId, timestamp, libraryId = 1) =>
+    row({ articleId, timestamp, libraryId, activityType: "modify_item" });
+  const options = {
+    kind: "year",
+    now: new Date(2026, 3, 1),
+    libraries: [
+      ...libraries,
+      { id: 3, type: "feed" },
+      { id: 4, type: "group" },
+    ],
+    milestones: [],
+    allRows: [],
+    annualItemUpdates: [
+      edit(1, "2026-02-01"),
+      edit(1, "2026-03-13"),
+      edit(2, "2026-01-07", 2),
+      edit(3, "2026-02-04", 3),
+      edit(4, "2026-02-01", 4),
+      edit(5, "2026-11-30"),
+      edit(6, "2025-03-15"),
+    ],
+  };
+  const report = reportModel.buildPeriodicReport(options);
+  assert.equal(report.metrics.total, 0);
+  assert.equal(report.metrics.activeDays, 0);
+  assert.equal(report.metrics.libraryDays, 2);
+  assert.equal(report.rhythm.heatmap.maxCount, 0);
+  assert.equal(report.rhythm.peakMonth, null);
+  assert.equal(report.rhythm.longestWeekStreak, 0);
+  assert.equal(report.previousMetrics.libraryDays, 1);
+  assert.equal(report.coverage.firstDate, "2025-03-15");
+  assert.equal(report.coverage.lastDate, "2026-03-13");
+  assert.equal(report.coverage.hasEarlierData, true);
+  const prior = reportModel.buildPeriodicReport({
+    ...options,
+    anchor: new Date(2025, 2, 1),
+    allRows: [row({ timestamp: "2026-01-02" })],
+  });
+  assert.equal(prior.coverage.firstDate, "2025-03-15");
+  assert.equal(prior.metrics.activeDays, 0);
+  assert.deepEqual(report.story.curation, {
+    articles: 1,
+    tagged: 0,
+    filed: 0,
+    updated: 1,
+  });
+  assert.equal(report.story.identity, null);
+  const covers = reportModel.reportCovers(options);
+  assert.deepEqual(covers.months, []);
+  assert.deepEqual(
+    covers.years.map((y) => [y.startKey, y.libraryDays, y.total]),
+    [
+      ["2026-01-01", 2, 0],
+      ["2025-01-01", 1, 0],
+    ],
+  );
+  for (const [scope, groupId, expected] of [
+    ["all", null, 3],
+    ["collaborative", null, 2],
+    ["collaborative", 2, 1],
+  ]) {
+    const group = reportModel.buildPeriodicReport({
+      ...options,
+      scope,
+      groupId,
+    });
+    assert.equal(group.story.curation.updated, expected);
+  }
+  const month = reportModel.buildPeriodicReport({
+    ...options,
+    kind: "month",
+    anchor: new Date(2026, 1, 1),
+  });
+  assert.equal(month.metrics.total, 0);
+  assert.equal(month.story.curation, undefined);
+  for (const render of [
+    reportModel.formatReportHTML,
+    reportModel.formatReportMarkdown,
+  ]) {
+    const output = render(report, { locale: "en-US", tr: l10n.t });
+    assert.ok(output.includes(l10n.t("recap-curation")));
+    assert.ok(output.includes(l10n.t("recap-curation-updated")));
+    assert.ok(!output.includes(l10n.t("recap-library-attachments")));
+  }
+});
+
+test("annual library medals require personal engagement and respect reading, curation, collection and breadth priority", () => {
+  const rows = (length, activityType) =>
+    Array.from({ length }, (_, i) =>
+      row({
+        timestamp: new Date(2026, 1, 1 + (i % 3)),
+        activityType,
+        articleId: i + 1,
+      }),
+    );
+  const added = rows(300, "add_item");
+  const filed = rows(100, "modify_collections");
+  const read = rows(10, "open_file");
+  const check = (allRows, expected, scope = "personal") => {
+    const options = {
+      kind: "year",
+      now: new Date(2026, 2, 31),
+      libraries,
+      milestones: [],
+      allRows,
+      scope,
+    };
+    const report = reportModel.buildPeriodicReport(options);
+    const cover = reportModel.reportCovers(options).years[0];
+    assert.deepEqual(report.story.identity, expected);
+    assert.deepEqual(cover.identity, expected);
+    assert.equal(cover.libraryDays, report.metrics.libraryDays);
+    return report;
+  };
+  const onlyLibrary = check([...added, ...filed], null);
+  assert.equal(onlyLibrary.metrics.libraryDays, 3);
+  assert.equal(onlyLibrary.metrics.activeDays, 0);
+  assert.equal(onlyLibrary.story.libraryGrowth.engaged, 0);
+  check([...added, ...filed, ...read.slice(0, 2)], null);
+  check([...added, ...filed, ...read], null, "all");
+  check([...added.slice(1), added[1], ...filed.slice(1), filed[1], ...read], {
+    id: "explorer",
+    count: 10,
+  });
+  check([...added, ...filed.slice(1), ...read], {
+    id: "collector",
+    count: 300,
+  });
+  check([...added, ...filed, ...read], { id: "curator", count: 100 });
+  const ink = rows(20, "highlight_annotation").map((r, i) => ({
+    ...r,
+    annotationKey: "K" + i,
+  }));
+  check([...added, ...filed, ...ink], { id: "ink", count: 20 });
+});
+
 test("cover summaries match the full report for every year and month, including sparse records and group scopes", () => {
   const now = new Date(2026, 11, 9, 12);
   const rows = [
@@ -1169,6 +1579,7 @@ test("cover summaries match the full report for every year and month, including 
         for (const field of [
           "total",
           "activeDays",
+          "libraryDays",
           "annotations",
           "articles",
           "notes",

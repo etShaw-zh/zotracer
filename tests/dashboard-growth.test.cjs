@@ -259,7 +259,7 @@ test("every milestone maps to an existing 256px transparent PNG medallion", () =
     assert.ok(png[25] === 6 || png.includes(Buffer.from("tRNS")));
   }
 });
-test("five dated annual medals have independent artwork and do not extend the nine milestone tiers", async () => {
+test("seven dated annual medals have independent artwork and do not extend the nine milestone tiers", async () => {
   const { emblems, loadArt } = await import("../src/dashboard/recap-art.mjs");
   const badges = model.milestones([]);
   const catalog = badges.map((badge) =>
@@ -267,6 +267,8 @@ test("five dated annual medals have independent artwork and do not extend the ni
   );
   assert.equal(badges.length, 9);
   assert.deepEqual(Object.keys(emblems).sort(), [
+    "collector",
+    "curator",
     "deep",
     "explorer",
     "ink",

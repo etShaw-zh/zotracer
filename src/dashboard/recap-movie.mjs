@@ -10,13 +10,28 @@ import {
   serif,
   sans,
 } from "./recap-art.mjs";
-import { hourRange } from "./recap-insights.mjs";
+import { hourRange, libraryInsights } from "./recap-insights.mjs";
+import { libraryScenes } from "./recap-library-art.mjs";
 import { timeScenes } from "./recap-time-art.mjs";
 
 // Project each result independently. The reader's history also has source
 // articles, dates and a list of years, none of which belong in a movie.
-function annualStats({ timePreference, crossYear, companion }) {
+function annualStats({
+  libraryGrowth,
+  curation,
+  timePreference,
+  crossYear,
+  companion,
+}) {
   const stats = {};
+  if (libraryGrowth) {
+    const { added, attachments, engaged } = libraryGrowth;
+    stats.libraryGrowth = { added, attachments, engaged };
+  }
+  if (curation) {
+    const { articles, tagged, filed, updated } = curation;
+    stats.curation = { articles, tagged, filed, updated };
+  }
   if (timePreference) {
     const { hour, days, daysByHour } = timePreference;
     stats.timePreference = { hour, days, daysByHour: daysByHour.slice(0, 24) };
@@ -57,6 +72,9 @@ export function publicRecap(report) {
     notes: m.notes,
     revisits: m.revisitedArticles,
     ...(report.kind === "year" && annualStats(story)),
+    ...(report.kind === "year" && !m.activeDays && m.libraryDays
+      ? { libraryDays: m.libraryDays }
+      : {}),
     emblem:
       report.scope === "personal" &&
       identity &&
@@ -95,8 +113,23 @@ export function movieFor(data, canvas, image, tr, locale) {
   const activeDays = (n) => tr("recap-days", { count: nf.format(n) });
   const counted = (key, n) =>
     tr(n === 1 ? key + "-one" : key, { count: nf.format(n) });
+  const library = data.month ? [] : libraryInsights(data, tr, locale);
   const shots = [
     ["intro", tr("report-kpi-active-days"), data.days],
+    ...library.map(({ id, label, main, breakdown, headline, percent }) => {
+      const columns = breakdown || [...main];
+      if (percent)
+        columns.push({
+          label: tr("recap-library-engaged") + " · " + percent,
+          total: data.libraryGrowth.engaged,
+        });
+      return [
+        id,
+        breakdown ? label + " · " + headline : label,
+        main[0].total,
+        columns,
+      ];
+    }),
     [
       "hours",
       timePreference &&
@@ -126,14 +159,29 @@ export function movieFor(data, canvas, image, tr, locale) {
     ? tr("recap-name-" + data.emblem)
     : tr("recap-summary");
   shots.push(["seal", yearEnd, null]);
-  const art = createSculpture(data, 3200, data.month ? {} : timeScenes(data));
-  // Keep the existing 90 bpm score and finish on its cadence. For seven
-  // to nine shots, distribute the 36 beats of the longest cut across them.
+  const art = createSculpture(
+    data,
+    3200,
+    data.month
+      ? {}
+      : {
+          ...timeScenes(data),
+          ...libraryScenes(data),
+        },
+  );
+  // Keep the 90 bpm score and 24 s cap. Reserve four beats for each
+  // library breakdown even on the longest cut with eleven scenes.
   const durationMs = Math.min(shots.length, 6) * 4000;
   const beats = (durationMs * 90) / 60000;
-  const cuts = Array.from({ length: shots.length + 1 }, (_, i) =>
-    Math.round((i * beats) / shots.length),
-  );
+  const detailBeats = Math.max(4, Math.round(beats / shots.length));
+  const otherBeats =
+    (beats - library.length * detailBeats) / (shots.length - library.length);
+  const cuts = [0];
+  let at = 0;
+  for (const shot of shots) {
+    at += shot[3] ? detailBeats : otherBeats;
+    cuts.push(Math.round(at));
+  }
   const caption = [];
   if (data.month && data.through) {
     const calendar = new Intl.DateTimeFormat(locale, {
@@ -156,7 +204,7 @@ export function movieFor(data, canvas, image, tr, locale) {
     );
     const local = (beat - cuts[i]) / (cuts[i + 1] - cuts[i]);
     const playhead = i + local;
-    const [id, label, value] = shots[i];
+    const [id, label, value, breakdown] = shots[i];
     const last = i === shots.length - 1;
     const enter = i === 0 ? 1 : ease(local * 4.5);
     const show = enter * (last ? 1 : ease((1 - local) * 5));
@@ -184,7 +232,7 @@ export function movieFor(data, canvas, image, tr, locale) {
     art(ctx, {
       id,
       previous: i ? shots[i - 1][0] : "intro",
-      progress: ease(local * 3.1),
+      progress: breakdown ? clamp(local * 1.65) : ease(local * 3.1),
       time,
     });
     if (last && data.emblem) {
@@ -199,9 +247,11 @@ export function movieFor(data, canvas, image, tr, locale) {
       text(ctx, label, 360, 980, 68, serif, 624);
       text(
         ctx,
-        tr("recap-days", { count: nf.format(data.days) }) +
-          "    ·    " +
-          tr("recap-articles", { count: nf.format(data.articles) }),
+        data.libraryDays
+          ? tr("recap-library-days", { count: nf.format(data.libraryDays) })
+          : tr("recap-days", { count: nf.format(data.days) }) +
+              "    ·    " +
+              tr("recap-articles", { count: nf.format(data.articles) }),
         360,
         1053,
         27,
@@ -219,9 +269,11 @@ export function movieFor(data, canvas, image, tr, locale) {
             );
       text(ctx, headline, 360, 994, id === "hours" ? 96 : 112, serif, 624);
       text(ctx, label, 360, 1064, 34, sans, 624, gold);
-    } else if (id === "network" && dimensions.length > 1) {
-      const width = 640 / dimensions.length;
-      dimensions.forEach(({ label, total }, n) => {
+    } else if (breakdown || (id === "network" && dimensions.length > 1)) {
+      const columns = breakdown || dimensions;
+      if (breakdown) text(ctx, label, 360, 897, 40, serif, 624, gold);
+      const width = 640 / columns.length;
+      columns.forEach(({ label, total }, n) => {
         const x = 40 + width * (n + 0.5);
         const growth = ease((local - n * 0.045) * 3.1);
         ctx.globalAlpha = show * ease((local - n * 0.045) * 6);
