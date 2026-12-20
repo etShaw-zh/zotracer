@@ -168,6 +168,7 @@ const PAGES = [
     lang: "en",
     htmlLang: "en",
     ogLocale: "en_US",
+    socialImage: "social-preview.jpg",
     file: "index.html",
     path: "/",
   },
@@ -175,6 +176,7 @@ const PAGES = [
     lang: "zh",
     htmlLang: "zh-CN",
     ogLocale: "zh_CN",
+    socialImage: "social-preview-zhCN.jpg",
     file: "zh.html",
     path: "/zh.html",
   },
@@ -216,6 +218,10 @@ function renderPage(page) {
   out = out.replaceAll("{{LANG}}", page.lang);
   out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
   out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
+  out = out.replaceAll(
+    "{{SOCIAL_IMAGE}}",
+    SITE_ORIGIN + "/assets/" + page.socialImage,
+  );
   out = out.replaceAll("{{CANONICAL}}", SITE_ORIGIN + page.path);
   out = out.replaceAll("{{STYLES_VERSION}}", assetVersions.styles);
   out = out.replaceAll("{{APP_VERSION}}", assetVersions.app);
@@ -300,10 +306,12 @@ copyChecked(
   join(rootDir, "addon", "content", "icons", "zotracer-mark.svg"),
   join(outDir, "assets", "zotracer-mark.svg"),
 );
-await copyImage(
-  join(rootDir, "doc", "imgs", "social-preview.jpg"),
-  join(outDir, "assets", "social-preview.jpg"),
-);
+for (const { socialImage } of PAGES) {
+  await copyImage(
+    join(rootDir, "doc", "imgs", socialImage),
+    join(outDir, "assets", socialImage),
+  );
+}
 
 for (const key of Object.keys(media.shots || {})) {
   for (const file of [`${key}.png`, `${key}-zhCN.png`]) {

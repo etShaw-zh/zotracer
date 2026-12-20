@@ -149,7 +149,7 @@
   font-weight: 400;
   letter-spacing: -0.045em;
 }
-.year-stage[data-scene="seal"] strong {
+.year-stage:is([data-scene="seal"], [data-scene="hours"]) strong {
   font-size: clamp(38px, 4.7vw, 60px);
   line-height: 1.18;
   letter-spacing: -0.025em;
@@ -210,7 +210,8 @@
 .year-chapters {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0 2%;
 }
@@ -219,7 +220,16 @@
   height: 40px;
   color: #b7cec6;
   padding-bottom: 10px;
-  white-space: nowrap;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+@media (min-width: 741px) {
+  .year-chapters:lang(en) {
+    grid-auto-columns: auto;
+  }
+  .year-chapters:lang(en) button {
+    font-size: 12px;
+  }
 }
 .year-chapters button[aria-pressed="true"],
 .year-chapters button:hover {
@@ -407,7 +417,7 @@
   .year-lead strong {
     font-size: 65px;
   }
-  .year-stage[data-scene="seal"] strong {
+  .year-stage:is([data-scene="seal"], [data-scene="hours"]) strong {
     font-size: 32px;
   }
   .year-line {

@@ -4,6 +4,8 @@ import {
   drawSeal,
   ease,
 } from "../../src/dashboard/recap-art.mjs";
+import { hourRange } from "../../src/dashboard/recap-insights.mjs";
+import { timeScenes } from "../../src/dashboard/recap-time-art.mjs";
 import { movieFor } from "../../src/dashboard/recap-movie.mjs";
 import { createRecapSound } from "../../src/dashboard/recap-sound.mjs";
 import { setupAnnualMedals } from "./annual-medals.mjs";
@@ -30,8 +32,26 @@ const chapters = [
     "yearAllMonths",
     tr("yearCalendar"),
   ],
+  [
+    "hours",
+    hourRange(data.timePreference.hour),
+    "recap-hours-label",
+    tr("recap-hours-copy", { count: data.timePreference.days }),
+  ],
   ["network", data.articles, "yearBooks", tr("yearNetwork", data)],
   ["revisit", data.revisits, "yearReread", tr("yearRevisit")],
+  [
+    "cross-year",
+    data.crossYear.spanDays,
+    "yearGapDays",
+    tr("yearCrossYear", { count: data.crossYear.count }),
+  ],
+  [
+    "companion",
+    data.companion.spanDays,
+    "yearCompanionDays",
+    tr("recap-companion-copy", { count: data.companion.activeDays }),
+  ],
   ["ink", data.annotations, "yearHighlights", tr("yearInk")],
   ["growth", data.notes, "yearWriting", tr("yearGrowth")],
   [
@@ -108,7 +128,11 @@ function setupReader() {
     if (number.textContent !== text) number.textContent = text;
     buttons[current].style.setProperty("--progress", String(elapsed / sceneMs));
     if (reduced.matches && !redraw) return;
-    art ??= createSculpture(data, window.innerWidth < 680 ? 3000 : 5100);
+    art ??= createSculpture(
+      data,
+      window.innerWidth < 680 ? 3000 : 5100,
+      timeScenes(data),
+    );
     ctx.clearRect(-300, -300, 600, 600);
     art(ctx, { id, previous, progress, time });
     if (id === "calendar") drawBooks(ctx, progress);
@@ -130,7 +154,8 @@ function setupReader() {
     const [id, count, label, line] = chapters[current];
     stage.dataset.scene = id;
     const title = buttons[current].textContent;
-    find(".year-kicker").textContent = "0" + (current + 1) + "  /  " + title;
+    find(".year-kicker").textContent =
+      String(current + 1).padStart(2, "0") + "  /  " + title;
     find(".year-lead span").textContent = label ? tr(label) : "";
     find(".year-line").textContent = line;
     if (visible && !reduced.matches) {

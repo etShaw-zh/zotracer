@@ -51,7 +51,7 @@
   display: block;
   text-align: left;
   width: 100%;
-  padding: 12px 18px;
+  padding: 9px 18px;
   border-left: 2px solid var(--hairline);
   color: var(--muted);
 }
@@ -96,6 +96,10 @@
   border-radius: 16px;
   box-shadow: var(--shadow-frame);
   background: var(--bg-elevated);
+  transition: border-color 0.2s;
+}
+.gallery-card:hover {
+  border-color: var(--emerald);
 }
 .gallery-card[hidden] {
   display: block;
@@ -110,10 +114,6 @@
 .gallery-trigger img {
   width: 100%;
   height: auto;
-  transition: transform 0.5s;
-}
-.gallery-trigger:hover img {
-  transform: scale(1.045);
 }
 .gallery-trigger:focus-visible {
   outline-offset: -4px;

@@ -7,40 +7,77 @@ English | [简体中文](README-zhCN.md)
 [![Zotero 7+](https://img.shields.io/badge/Zotero-7%2B-green)](https://www.zotero.org)
 
 <p align="center">
-  <img src="doc/imgs/social-preview.jpg" width="880" alt="ZoTracer dashboard with an activity heatmap and trends alongside the Zotero reader, where the status bar opens a sidebar linking AI-generated titles to highlighted passages">
+  <img src="doc/imgs/social-preview.jpg" width="880" alt="ZoTracer research overview and a daily reading list from Literature Radar">
 </p>
 
-ZoTracer is an open-source Zotero plugin that tracks your reading, annotations, and notes. Review your progress over time or jump back to a passage you highlighted.
+ZoTracer is an open-source Zotero plugin that tracks your reading, annotations and notes. Find a passage you highlighted, pick your next paper from your RSS feeds or look back on a year of research.
 
-**[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Installation](#install-and-get-started) · [User guide](doc/dashboard.md)
+**[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Installation](#install-and-get-started) · [Website](https://zotracer.xiaojianjun.cn/) · [User guide](doc/dashboard.md)
+
+> This guide follows the `main` branch and uses sample data. Literature Radar, the new annual chapters and the built-in MP4 encoder were added after [v2.2.0](https://github.com/etShaw-zh/zotracer/releases/tag/v2.2.0).
+
+## Find your next paper with Literature Radar
+
+[**Literature Radar**](doc/dashboard.md#literature-radar) turns your Zotero RSS feeds into one digest per day. With your approval, AI screens new titles against your research profile, then reviews shortlisted abstracts and related titles from your library. Each key paper comes with a reason to read it, a key point and a way to use it in your research.
+
+<img src="doc/imgs/readme/radar.png" width="840" alt="Literature Radar with dates and unread indicators on the left and the daily overview and key papers on the right">
+
+1. Subscribe to feeds in Zotero. Open **Literature Radar → Research profile** to review your topics, methods and representative papers.
+2. Configure a model in **Settings → AI**, then return to Radar and select **Generate digest**. Review the data before sending it. For offline screening, select **Schedule → Local only**.
+3. Pick a date to read the issue. Expand an abstract or check a related paper in Zotero. Click a linked title to open the article in your browser.
+
+<details>
+<summary>Edit your profile and schedule daily scans</summary>
+
+ZoTracer suggests topics locally from the past year of library activity. Suggestions refresh weekly. Fields you edit stay as you left them until you restore automatic updates. Pin topics or exclude terms to refine future picks.
+
+<img src="doc/imgs/readme/profile.png" width="840" alt="Research profile with editable topics, recent focus, methods, emerging interests and representative papers">
+
+Daily scans start when you generate your first digest or save your Radar settings. Zotero must be running. Change the default time of 08:30 local time in **Schedule**. When a scheduled issue has recommendations, open it from **Updates** in the upper-right corner of Zotero. Running the scan again that day updates the same issue.
+
+</details>
 
 ## Jump back to a passage
 
-The status bar in the upper right shows today’s activity and your current streak. Click it to browse annotations grouped by document. The sidebar stays open as you switch tabs.
+The ZoTracer status bar in the upper-right corner of Zotero can show today’s activity and your current streak. Click it to browse annotations by document. Expand a highlight to preview the passage and your comment. Click its title to jump to the original page. The sidebar stays open as you switch tabs.
 
 <img src="doc/imgs/readme/status-widget.png" width="840" alt="ZoTracer in the Zotero reader with Building shared knowledge selected in the sidebar and the matching passage highlighted in yellow">
 
-Expand an annotation to preview the passage and your comment. Click its title to jump to the highlight.
+An optional AI model can give new and existing highlights short, searchable titles and suggest a brief note when a comment is missing. Your original annotations stay intact.
 
-An optional AI model can give new and existing annotations short, searchable titles. It can also suggest a brief note when a comment is missing. Your original annotations stay intact.
+## Revisit your work
 
-## Review your research in the dashboard
+Use **Records** to find an annotation by date, tag or color. Open **Review** for papers you’ve returned to, or **Wander** to rediscover a note or highlight.
 
-- **Track reading habits** — explore the activity heatmap, then open [**Milestones**](doc/dashboard.md#periodic-reports) to play your year in review or pick a month from the bookshelf.
-- **Find past work** — filter by date, tag, or highlight color and see which papers you revisit.
-- **Find new papers with [Literature Radar](doc/dashboard.md#literature-radar)** — edit your research profile to highlight current questions, methods and representative papers. With your approval, AI selects papers from your Zotero RSS feeds and explains how each relates to your work, what it found and how you could use it. Click a title to open the article in your browser.
-- **Read your daily digest** — select **Generate digest** to see today's picks. Choose a date in the left column to read the report on the right. Generating it again updates the same issue. Daily scans default to 08:30 local time after setup. Open scheduled reports with recommendations from **Updates** in the upper-right corner of Zotero.
-- **Reconnect with ideas** — use Review to find papers you've returned to or Wander to revisit notes and highlights.
-- **Share your progress** — save a PNG card or a short MP4 video of your month or year. Music is optional for both playback and export. Annual videos can show your most active hour, papers revisited from earlier years and longest reading span without revealing specific dates. ZoTracer compresses the video on your device and leaves out paper titles, names, tags and excerpts.
-
-<img src="doc/imgs/readme/activity.png" width="840" alt="Activity grouped by article with type, color, and tag filters">
+<img src="doc/imgs/readme/activity.png" width="840" alt="Zotero activity grouped by article with filters for activity type, annotation color and tags">
 
 <details>
-<summary>See milestones and a share card</summary>
+<summary>Explore reading trends and Top Focus</summary>
 
-<img src="doc/imgs/readme/milestones.png" width="840" alt="Milestone badges with tier progress">
+Use **Overview** to see how your activity changed over time. In **Top Focus**, switch between papers, authors and journals to see which ones you return to most.
 
-<img src="doc/imgs/readme/share.png" width="760" alt="Share card with activity stats, heatmap, and badges">
+<img src="doc/imgs/readme/overview.png" width="840" alt="Research overview with an activity heatmap, trends and frequently visited papers">
+
+<img src="doc/imgs/readme/rankings.png" width="840" alt="Top Focus ranking papers by activity with tabs for authors and journals">
+
+</details>
+
+## Look back on a month or year
+
+Open [**Milestones**](doc/dashboard.md#periodic-reports) and choose a year. See your most active hour, which papers you revisited from earlier years and which one you kept returning to over the longest span. Pick a book spine in the calendar to open that month’s report.
+
+<img src="doc/imgs/readme/milestones.png" width="840" alt="Milestones with an annual medal, links to monthly and annual reports, and all-time badges">
+
+[**Try the interactive year in review**](https://zotracer.xiaojianjun.cn/#year-in-review) with sample data. Expand **Annual collection** in the plugin and select any of the five medals to see its requirements and the years you earned it.
+
+Save a monthly or annual recap as a PNG card or a vertical MP4. You can switch music on or off separately for playback and export. ZoTracer compresses clips on your device and leaves out titles, names, tags and excerpts. Annual clips also omit specific dates.
+
+<details>
+<summary>See the dashboard share card</summary>
+
+Use the share icon in the lower-left corner of the dashboard to combine your heatmap and selected badges on a single card.
+
+<img src="doc/imgs/readme/share.png" width="760" alt="Share card with activity stats, heatmap and badges">
 
 </details>
 
@@ -55,10 +92,7 @@ Open the dashboard from **Reading History** below **Recently Read**, or from the
 
 Reading history stays on your device. Anonymous usage statistics are off by default.
 
-Literature Radar asks for confirmation per issue by default. The model receives your research profile (including representative titles and pinned and excluded terms), candidate titles and journals, plus abstract excerpts and related library titles for shortlisted papers. Notes, annotations and full texts stay on your device. An issue can involve multiple paid requests.
-
-In **Schedule**, you can authorize automatic AI recommendations for both scheduled and on-demand scans. Choose **Local only** to use Radar without a model.
-
-Automatic annotation titles are a separate feature. Once configured, ZoTracer automatically sends highlights and comments to your model for short titles. It may include nearby highlights on the same page. Turn off automatic generation in **Settings → AI**.
+- **Literature Radar** asks for confirmation per issue by default. The model receives your profile, including representative titles and pinned and excluded terms, plus candidate titles and journals. For shortlisted papers it also receives abstract excerpts and related library titles. Radar keeps notes, annotations and PDFs local. Each issue can involve several paid requests. You can authorize automatic sending for scheduled and on-demand scans in **Schedule**.
+- **Annotation titles** run separately. Once you configure a model, ZoTracer sends highlights and comments automatically and may include nearby highlights on the same page. Disable automatic generation in **Settings → AI**.
 
 [User guide](doc/dashboard.md) · [Report an issue](https://github.com/etShaw-zh/zotracer/issues) · [Email](mailto:et_shaw@126.com) · [Contribute](CONTRIBUTING.md) · [AGPL-3.0-or-later](LICENSE)

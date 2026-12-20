@@ -10,31 +10,37 @@
         </h2>
         <div class="feature-options">
           <button type="button" aria-pressed="true">
+            <strong data-i18n="galRadarTitle">{{t:galRadarTitle}}</strong
+            ><small data-i18n="galRadarDesc">{{t:galRadarDesc}}</small>
+          </button>
+          <button type="button" aria-pressed="false">
+            <strong data-i18n="galProfileTitle">{{t:galProfileTitle}}</strong
+            ><small data-i18n="galProfileDesc">{{t:galProfileDesc}}</small>
+          </button>
+          <button type="button" aria-pressed="false">
             <strong data-i18n="galOverviewTitle">{{t:galOverviewTitle}}</strong
-            ><small data-i18n="galOverviewDesc"
-              >{{t:galOverviewDesc}}</small
-            ></button
-          ><button type="button" aria-pressed="false">
-            <strong data-i18n="galSidebarTitle">{{t:galSidebarTitle}}</strong
-            ><small data-i18n="galSidebarDesc"
-              >{{t:galSidebarDesc}}</small
-            ></button
-          ><button type="button" aria-pressed="false">
+            ><small data-i18n="galOverviewDesc">{{t:galOverviewDesc}}</small>
+          </button>
+          <button type="button" aria-pressed="false">
             <strong data-i18n="galActivityTitle">{{t:galActivityTitle}}</strong
-            ><small data-i18n="galActivityDesc"
-              >{{t:galActivityDesc}}</small
-            ></button
-          ><button type="button" aria-pressed="false">
+            ><small data-i18n="galActivityDesc">{{t:galActivityDesc}}</small>
+          </button>
+          <button type="button" aria-pressed="false">
             <strong data-i18n="galRankingsTitle">{{t:galRankingsTitle}}</strong
-            ><small data-i18n="galRankingsDesc"
-              >{{t:galRankingsDesc}}</small
-            ></button
-          ><button type="button" aria-pressed="false">
-            <strong data-i18n="galInsightsTitle">{{t:galInsightsTitle}}</strong
-            ><small data-i18n="galInsightsDesc"
-              >{{t:galInsightsDesc}}</small
-            ></button
-          ><button type="button" aria-pressed="false">
+            ><small data-i18n="galRankingsDesc">{{t:galRankingsDesc}}</small>
+          </button>
+          <button type="button" aria-pressed="false">
+            <strong data-i18n="galSidebarTitle">{{t:galSidebarTitle}}</strong
+            ><small data-i18n="galSidebarDesc">{{t:galSidebarDesc}}</small>
+          </button>
+          <button type="button" aria-pressed="false">
+            <strong data-i18n="galMilestonesTitle"
+              >{{t:galMilestonesTitle}}</strong
+            ><small data-i18n="galMilestonesDesc"
+              >{{t:galMilestonesDesc}}</small
+            >
+          </button>
+          <button type="button" aria-pressed="false">
             <strong data-i18n="galShareTitle">{{t:galShareTitle}}</strong
             ><small data-i18n="galShareDesc">{{t:galShareDesc}}</small>
           </button>
@@ -45,12 +51,45 @@
         <figure class="gallery-card">
           <button type="button" class="gallery-trigger" data-zoom-index="0">
             <img
+              id="gal-radar"
+              data-shot-key="radar"
+              src="{{shot:radar}}"
+              width="1440"
+              height="1000"
+              alt="{{t:shotAltRadar}}"
+              loading="lazy"
+            />
+            <span class="gallery-title" data-i18n="galRadarTitle" hidden
+              >{{t:galRadarTitle}}</span
+            >
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="1">
+            <img
+              id="gal-profile"
+              data-shot-key="profile"
+              src="{{shot:profile}}"
+              width="1440"
+              height="1000"
+              alt="{{t:shotAltProfile}}"
+              loading="lazy"
+            />
+            <span class="gallery-title" data-i18n="galProfileTitle" hidden
+              >{{t:galProfileTitle}}</span
+            >
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="2">
+            <img
               id="gal-overview"
               data-shot-key="overview"
               src="{{shot:overview}}"
               width="1440"
               height="1000"
               alt="{{t:shotAltOverview}}"
+              loading="lazy"
             />
             <span class="gallery-title" data-i18n="galOverviewTitle" hidden
               >{{t:galOverviewTitle}}</span
@@ -58,22 +97,7 @@
           </button>
         </figure>
         <figure hidden class="gallery-card">
-          <button type="button" class="gallery-trigger" data-zoom-index="1">
-            <img
-              id="gal-sidebar"
-              data-shot-key="status-widget"
-              src="{{shot:status-widget}}"
-              width="1710"
-              height="1101"
-              alt="{{t:shotAltSidebar}}"
-            />
-            <span class="gallery-title" data-i18n="galSidebarTitle" hidden
-              >{{t:galSidebarTitle}}</span
-            >
-          </button>
-        </figure>
-        <figure hidden class="gallery-card">
-          <button type="button" class="gallery-trigger" data-zoom-index="2">
+          <button type="button" class="gallery-trigger" data-zoom-index="3">
             <img
               id="gal-activity"
               data-shot-key="activity"
@@ -89,7 +113,7 @@
           </button>
         </figure>
         <figure hidden class="gallery-card">
-          <button type="button" class="gallery-trigger" data-zoom-index="3">
+          <button type="button" class="gallery-trigger" data-zoom-index="4">
             <img
               id="gal-rankings"
               data-shot-key="rankings"
@@ -105,23 +129,39 @@
           </button>
         </figure>
         <figure hidden class="gallery-card">
-          <button type="button" class="gallery-trigger" data-zoom-index="4">
+          <button type="button" class="gallery-trigger" data-zoom-index="5">
             <img
-              id="gal-insights"
-              data-shot-key="insights"
-              src="{{shot:insights}}"
-              width="1440"
-              height="1000"
-              alt="{{t:shotAltInsights}}"
+              id="gal-sidebar"
+              data-shot-key="status-widget"
+              src="{{shot:status-widget}}"
+              width="1710"
+              height="1101"
+              alt="{{t:shotAltSidebar}}"
               loading="lazy"
             />
-            <span class="gallery-title" data-i18n="galInsightsTitle" hidden
-              >{{t:galInsightsTitle}}</span
+            <span class="gallery-title" data-i18n="galSidebarTitle" hidden
+              >{{t:galSidebarTitle}}</span
             >
           </button>
         </figure>
         <figure hidden class="gallery-card">
-          <button type="button" class="gallery-trigger" data-zoom-index="5">
+          <button type="button" class="gallery-trigger" data-zoom-index="6">
+            <img
+              id="gal-milestones"
+              data-shot-key="milestones"
+              src="{{shot:milestones}}"
+              width="1440"
+              height="1000"
+              alt="{{t:shotAltMilestones}}"
+              loading="lazy"
+            />
+            <span class="gallery-title" data-i18n="galMilestonesTitle" hidden
+              >{{t:galMilestonesTitle}}</span
+            >
+          </button>
+        </figure>
+        <figure hidden class="gallery-card">
+          <button type="button" class="gallery-trigger" data-zoom-index="7">
             <img
               id="gal-share"
               data-shot-key="share"
