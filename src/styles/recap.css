@@ -763,18 +763,26 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
 }
 .rc-chapters {
   flex: 1;
+  min-width: 0;
   gap: 7px;
 }
 .rc-film .rc-tab {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  min-width: 0;
   flex-direction: column;
   font-size: 12px;
   color: var(--rc-muted);
   padding: 0;
   gap: 9px;
 }
-.rc-tab:hover,
-.rc-tab[aria-current="step"] {
+.rc-tab-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rc-film .rc-tab:hover,
+.rc-film .rc-tab[aria-current="step"] {
   color: var(--rc-gold);
 }
 .rc-track {
@@ -850,6 +858,98 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
 }
 .rc-film .rc-left > .rc-primary {
   margin-top: 32px;
+}
+.rc-time {
+  min-width: 0;
+}
+.rc-time .rc-kicker {
+  margin-top: clamp(18px, 4.4vh, 48px);
+  color: var(--rc-muted);
+  font: 500 clamp(15px, 1.5vw, 23px) / 1.4 var(--rc-serif);
+}
+.rc-time .rc-title {
+  font-variant-numeric: lining-nums tabular-nums;
+  margin: 10px 0 18px;
+}
+.rc-time .rc-lead {
+  font-size: clamp(16px, 1.55vw, 24px);
+  text-wrap: balance;
+}
+.rc-dial-note {
+  color: var(--rc-muted);
+  font-size: clamp(12px, 1vw, 16px);
+  margin-top: 4vh;
+  padding-left: 14px;
+  border-left: 2px solid var(--rc-gold);
+}
+.rc-interval {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  margin: clamp(16px, 4vh, 40px) 0 15px;
+  color: var(--rc-gold);
+  font: clamp(12px, 1.22vw, 18px) / 1.5 var(--rc-mono);
+}
+.rc-endpoint {
+  display: grid;
+  gap: 5px;
+}
+.rc-endpoint:last-child {
+  text-align: right;
+}
+.rc-endpoint small {
+  color: var(--rc-muted);
+  font:
+    12px / 1.5 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+.rc-endpoint time {
+  white-space: nowrap;
+}
+.rc-thread {
+  position: relative;
+  bottom: 0.75em;
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #82ceba87, var(--rc-gold));
+}
+.rc-thread::before,
+.rc-thread::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #99dfc8;
+}
+.rc-thread::after {
+  right: 0;
+  background: var(--rc-gold);
+  box-shadow: 0 0 10px 2px #ffcb70a1;
+}
+.rc-film .rc-work {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  padding: 15px 0 0;
+  border-top: 1px solid var(--rc-line);
+  font: 500 clamp(17px, 1.58vw, 26px) / 1.45 var(--rc-serif);
+  text-align: left;
+}
+.rc-work span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.rc-work span + span,
+.rc-film button.rc-work:hover {
+  color: var(--rc-gold);
 }
 .rc-hero {
   gap: 16px;
@@ -1148,6 +1248,14 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
     filter: none;
   }
 }
+@keyframes rc-trace {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
 @keyframes rc-page {
   from {
     opacity: 0;
@@ -1208,6 +1316,14 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   .rc-left > :nth-child(n + 4) {
     animation-delay: 0.23s;
   }
+  .rc-time .rc-thread {
+    transform-origin: left center;
+    animation: rc-trace 1.3s 0.55s cubic-bezier(0.25, 0.65, 0.2, 1) both;
+  }
+  .rc-time .rc-endpoint:last-child,
+  .rc-time > .rc-work {
+    animation: rc-arrive 0.8s 1.05s both;
+  }
   .rc-sheet {
     animation: rc-page 0.72s cubic-bezier(0.21, 0.7, 0.19, 1) both;
     transform-origin: left center;
@@ -1253,8 +1369,29 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   .rc-film .rc-lead {
     font-size: 18px;
   }
+  .rc-time .rc-kicker,
+  .rc-time .rc-interval {
+    margin-top: 14px;
+  }
+  .rc-time .rc-lead {
+    font-size: 16px;
+  }
+  .rc-work span:first-child {
+    -webkit-line-clamp: 2;
+  }
   .rc-scene {
     padding: 20px 0;
+  }
+}
+@media (max-width: 1140px) {
+  .rc-chapters:not(:lang(zh)):has(.rc-tab:nth-child(8)) {
+    display: grid;
+    grid-template-columns: repeat(var(--rc-half), minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  .rc-film .rc-tab {
+    min-height: 28px;
+    gap: 4px;
   }
 }
 @media (max-width: 1020px) {

@@ -10,6 +10,8 @@ on:
       - "doc/imgs/**"
       - "addon/content/badges/**"
       - "addon/content/audio/recap-24.ogg"
+      - "addon/content/audio/recap-24.aac"
+      - "addon/content/lib/recap-encoder.wasm"
       - "src/dashboard/recap-*.mjs"
       - "src/dashboard/report-model.mjs"
       - "src/dashboard/l10n.mjs"

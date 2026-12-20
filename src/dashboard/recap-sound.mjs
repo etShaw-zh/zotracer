@@ -1,31 +1,5 @@
-// The only audio input is a score bundled in the add-on. Both the preview
-// and the file encoder read the same cut, including its closing cadence.
-export function loadScore(win, durationMs) {
-  if (![8000, 12000, 16000, 20000, 24000].includes(durationMs))
-    return Promise.reject(new RangeError("Unknown score length"));
-  return new Promise((resolve, reject) => {
-    const request = new win.XMLHttpRequest();
-    const path = "audio/recap-" + durationMs / 1000 + ".ogg";
-    const url =
-      win.location.protocol === "chrome:"
-        ? "chrome://zotracer/content/" + path
-        : path;
-    request.open("GET", url, true);
-    request.responseType = "arraybuffer";
-    const failed = () => reject(new Error("Unable to load the local score"));
-    request.onerror = request.onabort = failed;
-    request.onload = () => {
-      // Packaged chrome: URLs can return status 0.
-      if (
-        (request.status === 200 || request.status === 0) &&
-        request.response?.byteLength
-      )
-        resolve(request.response);
-      else failed();
-    };
-    request.send();
-  });
-}
+import { loadScore } from "./recap-assets.mjs";
+export { loadScore };
 
 // Each visible reader or video dialog owns a single player. Its clock is
 // also the preview clock, so dropping a frame doesn't delay the next scene.

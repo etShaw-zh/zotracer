@@ -9,7 +9,7 @@ const labels = {
   "zh-CN": {
     title: "分享年度短片",
     intro:
-      "用示例数据预览分享效果。视频在本机生成，只展示统计数据和纪念章，隐去文献标题、姓名和摘录。",
+      "用示例数据预览分享效果。短片在本机生成，展示活跃时段等统计数据和纪念章，隐去具体日期、文献标题、姓名和摘录。",
     play: "播放",
     pause: "暂停",
     replay: "重播",
@@ -26,7 +26,7 @@ const labels = {
   "en-US": {
     title: "Share your year",
     intro:
-      "Try it with sample data. ZoTracer creates the video on your device using only statistics and a medal. Titles, names and excerpts stay private.",
+      "Try it with sample data. Your video is made on this device and shows your most active hour, other statistics and a medal. Dates, titles, names and excerpts stay private.",
     play: "Play",
     pause: "Pause",
     replay: "Replay",
@@ -214,14 +214,13 @@ export function openVideo({ data, image, tr, locale, onClose }) {
     pause();
     status.textContent = "";
     try {
-      const audio = music ? await sound.bytes() : undefined;
       const blob = await encodeRecapVideo({
         canvas,
         draw,
         durationMs,
         signal,
         format,
-        audio,
+        withMusic: music,
         onProgress(p) {
           elapsed = p * durationMs;
           clock();

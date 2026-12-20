@@ -79,6 +79,7 @@ test("yearbook chapters follow evidence, including a standalone note and an edit
     "intro",
     "calendar",
     "network",
+    "companion",
     "seal",
   ]);
   const edit = read("2024-04-01", {
@@ -94,10 +95,132 @@ test("yearbook chapters follow evidence, including a standalone note and an edit
     "calendar",
     "network",
     "revisit",
+    "companion",
     "ink",
     "growth",
     "seal",
   ]);
+});
+
+test("annual movies receive only numeric summaries for each available time chapter", () => {
+  const rows = [
+    read("2020-02-29"),
+    read("2024-01-02 21:30:00"),
+    read("2024-01-03 21:15:00"),
+    read("2024-02-04 16:45:00"),
+  ].map((row) => ({ ...row, articleTitle: "Private manuscript" }));
+  const report = annual(rows);
+  assert.deepEqual(recaps.chapters(report), [
+    "intro",
+    "calendar",
+    "hours",
+    "network",
+    "revisit",
+    "cross-year",
+    "companion",
+    "seal",
+  ]);
+  assert.equal(
+    recaps.chapters(annual(rows.slice(1))).includes("cross-year"),
+    false,
+  );
+  assert.deepEqual(recaps.chapters(annual([read("2024-01-02")])), [
+    "intro",
+    "calendar",
+    "network",
+    "seal",
+  ]);
+  const alternate = annual(
+    rows.map((row, i) => ({
+      ...row,
+      articleTitle: "Another title",
+      timestamp: i ? row.timestamp.replace("21:", "11:") : "2017-01-01",
+    })),
+  );
+  assert.notEqual(
+    report.story.timePreference.hour,
+    alternate.story.timePreference.hour,
+  );
+  assert.notEqual(
+    report.story.crossYear.spanDays,
+    alternate.story.crossYear.spanDays,
+  );
+  const data = movie.publicRecap(report);
+  assert.equal(data.timePreference.hour, 21);
+  assert.equal(data.timePreference.days, 2);
+  assert.equal(data.timePreference.daysByHour.length, 24);
+  assert.equal(data.timePreference.daysByHour[16], 1);
+  assert.equal(data.companion.yearCount, 2);
+  assert.equal(data.companion.activeDays, 4);
+  assert.equal(data.crossYear.count, 1);
+  assert.notEqual(
+    data.crossYear.spanDays,
+    movie.publicRecap(alternate).crossYear.spanDays,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(data),
+    /manuscript|2020|firstDate|lastDate|articleId|years|21:30|\d{4}-\d\d-\d\d/i,
+  );
+  const other = annual(rows);
+  for (const item of [other.story.crossYear, other.story.companion]) {
+    item.article.title = "PRIVATE TITLE";
+    item.firstDate = "2018-09-23";
+    item.lastDate = "2024-01-12";
+  }
+  other.story.companion.years = [2018, 2024];
+  other.story.timePreference.privateLog = "PRIVATE";
+  assert.deepEqual(data, movie.publicRecap(other));
+  const sparse = movie.publicRecap(annual([read("2024-02-01")]));
+  const month = movie.publicRecap({ ...report, kind: "month" });
+  for (const key of ["timePreference", "crossYear", "companion"]) {
+    assert.ok(!(key in sparse));
+    assert.ok(!(key in month));
+  }
+});
+
+test("the clock, hourglass and tree draw in both directions and at rest", async () => {
+  const { createSculpture } = await import("../src/dashboard/recap-art.mjs");
+  const { timeScenes } = await import("../src/dashboard/recap-time-art.mjs");
+  const numeric = (...args) => assert.ok(args.every(Number.isFinite));
+  const gradient = () => ({ addColorStop() {} });
+  const labels = [];
+  const ctx = new Proxy(
+    {
+      globalAlpha: 1,
+      arc: (x, y, r, start, end) => numeric(x, y, r, start, end),
+      ellipse: numeric,
+      moveTo: numeric,
+      lineTo: numeric,
+      bezierCurveTo: numeric,
+      quadraticCurveTo: numeric,
+      fillRect: numeric,
+      createLinearGradient: gradient,
+      createRadialGradient: gradient,
+      fillText: (label) => labels.push(label),
+    },
+    { get: (target, key) => target[key] ?? numeric },
+  );
+  for (const hour of [0, 10, 23]) {
+    const stamp = (day) => day + " " + String(hour).padStart(2, "0") + ":12";
+    const report = annual(
+      ["2023-08-03", "2024-01-02", "2024-03-04", "2024-06-07"].map((day) =>
+        read(stamp(day)),
+      ),
+    );
+    const data = movie.publicRecap(report);
+    const draw = createSculpture(data, 48, timeScenes(data));
+    const route = ["calendar", "hours", "cross-year", "companion", "seal"];
+    for (const [i, id] of route.entries()) {
+      if (!i) continue;
+      const previous = route[i - 1];
+      for (const progress of [0, 0.45, 0.85, 1]) {
+        draw(ctx, { id, previous, progress, time: progress * 2 });
+        draw(ctx, { id: previous, previous: id, progress });
+      }
+    }
+    assert.ok(labels.includes(String(hour).padStart(2, "0")));
+    labels.length = 0;
+  }
 });
 
 // Two libraries can have the same totals yet completely different excerpts,
@@ -152,7 +275,7 @@ test("publicRecap explicitly limits movie input to aggregates, coverage flags an
   assert.deepEqual(data, {
     year: 2024,
     month: 0,
-    through: [11, 30],
+    through: null,
     partialCoverage: true,
     months: [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
     days: 7,
@@ -162,6 +285,8 @@ test("publicRecap explicitly limits movie input to aggregates, coverage flags an
     annotations: 1,
     notes: 1,
     revisits: 1,
+    timePreference: { hour: 0, days: 7, daysByHour: [7, ...Array(23).fill(0)] },
+    companion: { spanDays: 182, activeDays: 7, yearCount: 1 },
     emblem: "deep",
   });
   assert.deepEqual(data, movie.publicRecap(privateReport(19)));
@@ -194,7 +319,7 @@ function renderMovie(data) {
     {
       globalAlpha: 1,
       lineTo: checkCoords,
-      arc: checkCoords,
+      arc: (x, y, r, start, end) => checkCoords(x, y, r, start, end),
       fillRect: checkCoords,
       createRadialGradient: gradient,
       createLinearGradient: gradient,
@@ -209,7 +334,7 @@ function renderMovie(data) {
   const medal = { naturalWidth: 256 };
   const { draw, durationMs } = movie.movieFor(data, canvas, medal, tr, "en-US");
   draw(0);
-  for (let ms = 2000; ms < durationMs; ms += 4000) draw(ms / durationMs);
+  for (let ms = 500; ms < durationMs; ms += 1000) draw(ms / durationMs);
   draw(1);
   assert.ok(images.every((image) => image === medal));
   return { texts, durationMs, medalDrawn: images.length > 0 };
@@ -226,12 +351,73 @@ test("rendered annual scenes expose no private strings, daily dates, item links 
     assert.ok(texts.includes(tr("report-kpi-" + key)));
   assert.ok(texts.includes(tr("recap-name-deep")));
   assert.ok(texts.some((text) => text.includes(tr("recap-partial"))));
-  assert.ok(texts.some((text) => /Jan.*Nov/.test(text)));
+  assert.ok(!texts.some((text) => /Jan.*Nov/.test(text)));
   assert.ok(texts.every((text) => !text.includes(tr("report-to-date"))));
   assert.doesNotMatch(
     texts.join("\n"),
     /PRIVATE|zotero:\/\/|https?:\/\/|\d{4}-\d{2}-\d{2}/i,
   );
+});
+
+test("all nine shots fit the existing music, include both spans and avoid private dates", () => {
+  const data = movie.publicRecap(privateReport(7));
+  data.articles = 12;
+  data.crossYear = { count: 12, spanDays: 683 };
+  data.companion = { spanDays: 1286, activeDays: 18, yearCount: 4 };
+  const { texts, durationMs, medalDrawn } = renderMovie(data);
+  assert.equal(durationMs, 24000);
+  assert.ok(medalDrawn);
+  const words = texts.join("\n");
+  for (const value of [
+    "00:00–01:00",
+    tr("recap-days", { count: 7 }),
+    tr("recap-film-returns", { count: 12 }),
+    tr("recap-film-span", { count: 683 }),
+    tr("recap-film-span", { count: "1,286" }),
+    tr("recap-days", { count: 18 }),
+    tr("recap-film-return-gap"),
+    tr("recap-film-companion"),
+    tr("report-kpi-notes"),
+    tr("recap-name-deep"),
+  ])
+    assert.ok(words.includes(value), value);
+  assert.doesNotMatch(words, /\d{4}-\d\d-\d\d|PRIVATE|zotero:|recap-/i);
+});
+
+test("a year with seven shots handles midnight, a one-day return and a missing medal", () => {
+  const report = annual(
+    [
+      read("2023-12-31 23:45:00"),
+      read("2024-01-01 23:30:00"),
+      read("2024-01-02 23:55:00"),
+      read("2024-01-03 04:20:00"),
+    ],
+    { scope: "all" },
+  );
+  const { texts, durationMs, medalDrawn } = renderMovie(
+    movie.publicRecap(report),
+  );
+  assert.equal(durationMs, 24000);
+  assert.equal(medalDrawn, false);
+  assert.ok(texts.includes("23:00–00:00"));
+  assert.ok(
+    texts.some((text) =>
+      text.includes(tr("recap-film-returns-one", { count: 1 })),
+    ),
+  );
+  assert.ok(texts.includes(tr("recap-film-span-one", { count: 1 })));
+  assert.ok(texts.includes(tr("recap-film-span", { count: 3 })));
+  assert.ok(texts.includes(tr("recap-summary")));
+  assert.doesNotMatch(texts.join("\n"), /2023|23:45|23:30|23:55|04:20|Jan|Dec/);
+});
+
+test("a single active date skips all three time chapters", () => {
+  const data = movie.publicRecap(annual([read("2024-02-29 21:15:00")]));
+  const { texts, durationMs } = renderMovie(data);
+  assert.equal(durationMs, 12000);
+  assert.ok(texts.includes(tr("recap-summary")));
+  for (const key of ["hours-label", "film-return-gap", "film-companion"])
+    assert.ok(!texts.some((word) => word.includes(tr("recap-" + key))));
 });
 
 test("a sparse month skips zero-count scenes and still ends with the summary", () => {

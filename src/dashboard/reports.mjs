@@ -2,6 +2,7 @@
 import L10n from "./l10n.mjs";
 import ReportModel from "./report-model.mjs";
 import { createRecaps } from "./recaps.mjs";
+import { annualInsights } from "./recap-insights.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const appLocale = () => (L10n ? L10n.locale() : "en-US");
 
@@ -434,6 +435,26 @@ function attach(ui, zotero, win) {
     return container;
   }
 
+  function articleLink(article) {
+    const button = el(
+      doc,
+      "button",
+      "article-link report-article-title",
+      article.title,
+    );
+    button.type = "button";
+    button.disabled = !article.articleId;
+    button.title = article.title;
+    button.addEventListener("click", () =>
+      ui.openArticle({
+        articleId: article.articleId,
+        articleKey: article.articleKey,
+        libraryId: article.libraryId,
+      }),
+    );
+    return button;
+  }
+
   function renderRhythmCard(report) {
     const card = el(doc, "section", "card report-card");
     const head = el(doc, "div", "card-heading");
@@ -495,6 +516,25 @@ function attach(ui, zotero, win) {
         renderWeekdayStrip(report.rhythm.weekdayBuckets),
       );
     }
+    const insights = annualInsights(report, tr, locale);
+    if (insights.length) {
+      const strip = el(doc, "div", "report-insights");
+      for (const { label, headline, copy, article, dates } of insights) {
+        const item = el(doc, "section");
+        item.append(
+          el(doc, "h3", "report-subheading", label),
+          el(doc, "strong", "", headline),
+          el(doc, "p", "report-article-meta", copy),
+        );
+        if (article)
+          item.append(
+            articleLink(article),
+            el(doc, "span", "report-article-meta", dates),
+          );
+        strip.append(item);
+      }
+      card.append(strip);
+    }
     return card;
   }
 
@@ -541,21 +581,6 @@ function attach(ui, zotero, win) {
     const list = el(doc, "div", "report-article-list");
     for (const article of report.focusedArticles) {
       const row = el(doc, "article", "report-article-item");
-      const titleBtn = el(
-        doc,
-        "button",
-        "article-link report-article-title",
-        article.title,
-      );
-      titleBtn.type = "button";
-      titleBtn.disabled = !article.articleId;
-      titleBtn.addEventListener("click", () =>
-        ui.openArticle({
-          articleId: article.articleId,
-          articleKey: article.articleKey,
-          libraryId: article.libraryId,
-        }),
-      );
       const subMeta = [];
       if (article.authors.length) {
         subMeta.push(article.authors.slice(0, 2).join(", "));
@@ -569,7 +594,7 @@ function attach(ui, zotero, win) {
         }),
       );
       row.append(
-        titleBtn,
+        articleLink(article),
         el(doc, "p", "report-article-meta", subMeta.join(" · ")),
       );
 

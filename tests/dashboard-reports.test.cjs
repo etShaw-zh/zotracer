@@ -505,6 +505,46 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
   assert.equal(htmlNoExcerpts.includes("Limits"), false);
 });
 
+test("annual exports share the reading hour and dated article spans, respecting link and escaping settings", () => {
+  const report = reportModel.buildPeriodicReport({
+    kind: "year",
+    now: new Date(2024, 2, 1),
+    allRows: ["2023-12-31", "2024-01-01", "2024-01-02", "2024-01-03"].map(
+      (date, i) =>
+        row({
+          timestamp: date + " 23:45:00",
+          activityType: "open_file",
+          articleId: Math.max(1, i),
+          articleTitle: "<b>[Paper]</b>",
+        }),
+    ),
+  });
+  const tr = l10n.t;
+  for (const format of [
+    reportModel.formatReportMarkdown,
+    reportModel.formatReportHTML,
+  ]) {
+    const text = format(report, { tr });
+    for (const value of [
+      "23:00–00:00",
+      tr("recap-cross-year-span-one", { count: 1 }),
+      tr("recap-cross-year-copy-one", { count: 1 }),
+      tr("recap-companion-span-one", { count: 1 }),
+      "2023-12-31 → 2024-01-01",
+      "zotero://select/library/items/ART1",
+    ])
+      assert.ok(text.includes(value), value);
+    assert.doesNotMatch(text, /<b>\[Paper\]<\/b>/);
+    const plain = format(report, { tr, includeZoteroLinks: false });
+    assert.ok(plain.includes("Paper"));
+    assert.doesNotMatch(plain, /zotero:\/\//);
+    const sparse = format({ ...report, story: {} }, { tr });
+    assert.ok(!sparse.includes(tr("recap-hours-label")));
+    assert.ok(!sparse.includes(tr("recap-cross-year-label")));
+    assert.ok(!sparse.includes(tr("recap-companion-label")));
+  }
+});
+
 test("openReportHTML writes a temp HTML file and launches it in the default browser", async () => {
   const tr = (id, args) => l10n.t(id, args);
   const now = new Date(2026, 11, 9, 12, 0, 0);
@@ -748,6 +788,30 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   assert.equal(ui.reportArchive, false);
   assert.equal(ui.reportAnchor.getDate(), 1);
   assert.equal(ui.reportAnchor.getMonth(), 11);
+
+  let opened;
+  ui.openArticle = (article) => (opened = article);
+  ui.reportKind = "year";
+  ui.workspaceRows = () =>
+    ["2019-10-10", "2020-01-08", "2020-04-10", "2020-12-08"].map((day) =>
+      row({ timestamp: day + " 08:15:00", libraryId: 2 }),
+    );
+  await ui.renderReports();
+  const strip = view.children
+    .flatMap((item) => item.children)
+    .find((item) => item.className === "report-insights");
+  assert.equal(strip.children.length, 3);
+  const [hours, crossYear, companion] = strip.children;
+  assert.ok(hours.children.some((item) => item.textContent === "08:00–09:00"));
+  for (const insight of [crossYear, companion]) {
+    opened = null;
+    insight.children.find((item) => item.tag === "button").listeners.click();
+    assert.deepEqual(opened, {
+      articleId: 1,
+      articleKey: "ART1",
+      libraryId: 2,
+    });
+  }
 });
 
 test("report archive counts distinct article keys without local IDs", () => {
@@ -899,6 +963,163 @@ test("revisit thresholds and diary moments use distinct local dates and retain n
   assert.equal(annual.mostRevisitedArticle, null);
   assert.equal(annual.story.revisit, null);
   assert.equal(annual.story.identity, null);
+});
+
+test("time preference weighs distinct local days, ignoring unrecorded hours and day-level imports", () => {
+  const preference = (rows) =>
+    reportModel.buildPeriodicReport({
+      kind: "year",
+      now: new Date(2024, 3, 30),
+      libraries,
+      allRows: rows.map(([timestamp, extra]) => row({ timestamp, ...extra })),
+      milestones: [],
+    }).story.timePreference;
+  const dates = [
+    ["2024-02-29 07:15:00", { activityType: "open_file" }],
+    ["2024-03-01 07:05:00"],
+    ["2024-03-01 22:01:00"],
+    ["2024-03-01T22:15:00", { activityType: "modify_note" }],
+    ["invalid"],
+    ["2024-03-02"],
+    [
+      "2024-03-03 07:30:00",
+      { activityType: "import_reading", attribution: "personal" },
+    ],
+    ["2024-03-04 07:30:00", { activityType: "add_item" }],
+    ["2024-03-05 07:30:00", { libraryId: 2 }],
+    ["2024-05-01 07:30:00"],
+    ["2023-12-31 07:30:00"],
+  ];
+  assert.equal(preference(dates), null);
+  assert.equal(
+    preference([
+      ["2024-01-01 00:01"],
+      ["2024-01-02 12:01"],
+      ["2024-01-03 18:01"],
+    ]),
+    null,
+  );
+  dates.push([
+    new Date(2024, 2, 2, 22, 5),
+    { activityType: "add_note", articleId: null, articleKey: null },
+  ]);
+  const daysByHour = Array(24).fill(0);
+  daysByHour[7] = daysByHour[22] = 2;
+  assert.deepEqual(preference(dates), { hour: 22, days: 2, daysByHour });
+  // A tie in both days and events goes to the earlier hour, even after shuffling.
+  dates.push(["2024-03-01 07:10:00"]);
+  assert.equal(preference(dates.reverse()).hour, 7);
+});
+
+test("annual history distinguishes the longest gap from lifetime span beyond the five focused papers", () => {
+  const visit = (articleId, timestamp, extra) =>
+    row({
+      articleId,
+      timestamp,
+      activityType: "open_file",
+      ...extra,
+    });
+  const options = {
+    now: new Date(2026, 5, 8),
+    anchor: new Date(2024, 2, 31),
+    libraries,
+    milestones: [],
+    relations: [
+      {
+        libraryId: 1,
+        articleId: 11,
+        articleKey: "ART11",
+        title: "From metadata",
+      },
+    ],
+    allRows: [
+      ...Array.from({ length: 5 }, (_, n) =>
+        [1, 2, 3, 4, 5].map((day) => visit(n + 1, new Date(2024, 6, day))),
+      ).flat(),
+      visit(10, "2024-04-01 00:02", {
+        activityType: "modify_annotation",
+        annotationText: "private",
+      }),
+      visit(10, "2020-02-29 23:57"),
+      visit(10, "2020-02-29 23:58"),
+      visit(10, "2024-01-01"),
+      visit(10, "2023-12-31"),
+      visit(10, "2025-01-01"),
+      visit(11, "2021-12-31"),
+      visit(11, "2022-01-01"),
+      visit(11, "2023-12-31", { activityType: "add_item" }),
+      visit(11, "2024-03-01", { articleTitle: "" }),
+      visit(11, "2024-03-18", { articleTitle: "" }),
+      visit(12, "2015-01-01"),
+      visit(12, "2024-01-01", { activityType: "close_file" }),
+    ],
+  };
+  const year = reportModel.buildPeriodicReport({ ...options, kind: "year" });
+  assert.deepEqual(
+    year.focusedArticles.map((a) => a.articleId),
+    [1, 2, 3, 4, 5],
+  );
+  assert.equal(year.carryover.continuedArticles, 1);
+  const { crossYear, companion } = year.story;
+  assert.equal(crossYear.count, 2);
+  assert.equal(crossYear.article.title, "From metadata");
+  assert.equal(crossYear.article.articleId, 11);
+  assert.equal(crossYear.firstDate, "2022-01-01");
+  assert.equal(crossYear.lastDate, "2024-03-01");
+  assert.equal(crossYear.spanDays, 790);
+  assert.equal(companion.article.articleId, 10);
+  assert.equal(
+    companion.article.zoteroUri,
+    "zotero://select/library/items/ART10",
+  );
+  assert.ok(!JSON.stringify(companion).includes("private"));
+  assert.equal(companion.firstDate, "2020-02-29");
+  assert.equal(companion.lastDate, "2024-04-01");
+  assert.equal(companion.spanDays, 1493);
+  assert.equal(companion.activeDays, 4);
+  assert.deepEqual(companion.years, [2020, 2023, 2024]);
+  const month = reportModel.buildPeriodicReport({ ...options, kind: "month" });
+  for (const key of ["timePreference", "crossYear", "companion"])
+    assert.equal(month.story[key], undefined);
+});
+
+test("history respects library identity and date boundaries even for key-only works", () => {
+  const visit = (timestamp, extra) =>
+    row({
+      articleId: null,
+      articleKey: "SAME",
+      timestamp,
+      ...extra,
+    });
+  const report = (scope) =>
+    reportModel.buildPeriodicReport({
+      scope,
+      kind: "year",
+      now: new Date(2024, 2, 10),
+      libraries,
+      milestones: [],
+      allRows: [
+        visit("2021-01-01", {
+          attribution: "shared-unattributed",
+          libraryId: 2,
+        }),
+        visit("2022-01-01", { attribution: "shared-unattributed" }),
+        visit("2024-03-09 23:59:00"),
+        visit("2024-03-10 00:01:00"),
+        visit("2024-03-11", { libraryId: 2 }),
+      ],
+    }).story;
+  const personal = report("personal");
+  assert.equal(personal.crossYear, null);
+  assert.equal(personal.companion.spanDays, 1);
+  assert.equal(personal.companion.activeDays, 2);
+  assert.deepEqual(personal.companion.years, [2024]);
+  const group = report("collaborative");
+  assert.equal(group.companion, null);
+  assert.equal(group.crossYear, null);
+  const all = report("all");
+  assert.equal(all.crossYear.count, 1);
+  assert.equal(all.companion.firstDate, "2022-01-01");
 });
 
 test("cover summaries match the full report for every year and month, including sparse records and group scopes", () => {

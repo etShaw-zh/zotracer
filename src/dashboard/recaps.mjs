@@ -11,6 +11,8 @@ import {
   createSculpture,
   ease,
 } from "./recap-art.mjs";
+import { annualInsights } from "./recap-insights.mjs";
+import { timeScenes } from "./recap-time-art.mjs";
 import { movieFor, publicRecap } from "./recap-movie.mjs";
 import { exportRecapVideo, recapVideoFormat } from "./recap-video.mjs";
 import { createRecapSound } from "./recap-sound.mjs";
@@ -49,8 +51,11 @@ export function chapters(report) {
   const { story, periodMilestones, periodPublications, metrics } = report;
   if (!metrics.activeDays) return [];
   const pages = ["intro", "calendar"];
+  if (story.timePreference) pages.push("hours");
   if (metrics.positiveArticles) pages.push("network");
   if (story.revisit) pages.push("revisit");
+  if (story.crossYear) pages.push("cross-year");
+  if (story.companion) pages.push("companion");
   if (
     metrics.annotations ||
     metrics.notes ||
@@ -757,12 +762,10 @@ export function createRecaps(ui, win, zotero) {
         sound.pause(true);
         message.textContent = "";
         try {
-          const audio = withMusic ? await sound.bytes() : undefined;
-          if (stop.signal.aborted) return;
           const saved = await exportRecapVideo({
             canvas,
             draw,
-            audio,
+            withMusic,
             durationMs,
             format,
             zotero,
@@ -850,7 +853,13 @@ export function createRecaps(ui, win, zotero) {
     if (!pages.length) return;
     const y = yearOf(range);
     const publicData = publicRecap(report);
-    const art = createSculpture(publicData);
+    const insights = new Map(
+      annualInsights(report, tr, L10n.locale()).map((entry) => [
+        entry.id,
+        entry,
+      ]),
+    );
+    const art = createSculpture(publicData, undefined, timeScenes(publicData));
     const root = div("rc-skin rc-film");
     const app = ui.byId("dashboard-app");
     const opener = doc.activeElement;
@@ -878,7 +887,9 @@ export function createRecaps(ui, win, zotero) {
     const closing = () => index === pages.length - 1;
     const music = readerMusic(true);
     const duration = () =>
-      ["ink", "revisit"].includes(pages[index]) ? 9 : 6.5;
+      insights.has(pages[index]) || ["ink", "revisit"].includes(pages[index])
+        ? 9
+        : 6.5;
     function close() {
       win.cancelAnimationFrame(raf);
       music.sound.dispose();
@@ -930,11 +941,13 @@ export function createRecaps(ui, win, zotero) {
     }
     const position = node("span", "rc-position");
     const nav = div("rc-chapters");
+    nav.style.setProperty("--rc-half", Math.ceil(pages.length / 2));
     nav.setAttribute("role", "navigation");
     nav.setAttribute("aria-label", tr("recap-chapters"));
     const tabs = pages.map((id, n) => {
-      const b = btn(tr("recap-" + id), () => change(n), "rc-tab");
-      b.append(node("span", "rc-track"));
+      const name = tr("recap-" + id);
+      const b = btn("", () => change(n), "rc-tab", name);
+      b.append(node("span", "rc-tab-name", name), node("span", "rc-track"));
       nav.append(b);
       return b;
     });
@@ -1111,7 +1124,63 @@ export function createRecaps(ui, win, zotero) {
           left.append(node("p", "rc-pub", p.title));
       }
     }
-    function showScene() {
+    function timeChapter(left, entry) {
+      const { id, label, headline, copy, article, firstDate, lastDate } = entry;
+      left.classList.add("rc-time");
+      const heading = title(headline);
+      left.append(node("p", "rc-kicker", label), heading, para(copy));
+      if (id === "hours") {
+        left.append(node("p", "rc-dial-note", tr("recap-hours-hint")));
+        return;
+      }
+      const span = ui.number(entry.spanDays);
+      const start = headline.indexOf(span);
+      if (start >= 0 && !reduced?.matches) {
+        const value = node("span", "", span);
+        heading.setAttribute("aria-label", headline);
+        heading.replaceChildren(
+          headline.slice(0, start),
+          value,
+          headline.slice(start + span.length),
+        );
+        counter = { value, total: entry.spanDays };
+        value.textContent = ui.number(0);
+      }
+      const dates =
+        id === "cross-year"
+          ? ["before-year", "year-return"]
+          : ["first-seen", "last-seen"];
+      const endpoint = (key, date) =>
+        div(
+          "rc-endpoint",
+          node("small", "", tr("recap-" + key)),
+          node("time", "", date),
+        );
+      const name = article.title;
+      const source = article.articleId
+        ? btn(
+            "",
+            () => {
+              setPlaying(false);
+              ui.openArticle(article);
+            },
+            "rc-work",
+            tr("recap-source") + " · " + name,
+          )
+        : div("rc-work");
+      source.append(node("span", "", name));
+      if (article.articleId) source.append(node("span", "", "↗"));
+      left.append(
+        div(
+          "rc-interval",
+          endpoint(dates[0], firstDate),
+          div("rc-thread"),
+          endpoint(dates[1], lastDate),
+        ),
+        source,
+      );
+    }
+    function showScene(backwards = false) {
       const restoreFocus =
         contents.contains(doc.activeElement) ||
         tabs.includes(doc.activeElement) ||
@@ -1126,7 +1195,7 @@ export function createRecaps(ui, win, zotero) {
         if (!reduced?.matches) {
           num.setAttribute("aria-label", num.textContent);
           num.textContent = ui.number(0);
-          counter = num;
+          counter = { value: num, total: metrics.activeDays };
         }
         left.append(
           div("rc-hero", num, node("span", "", tr("report-kpi-active-days"))),
@@ -1134,6 +1203,7 @@ export function createRecaps(ui, win, zotero) {
           counts(report),
         );
       } else if (id === "calendar") shelves(left, right);
+      else if (insights.has(id)) timeChapter(left, insights.get(id));
       else if (id === "network") network(left, right);
       else if (id === "revisit") {
         const a = story.revisit;
@@ -1200,22 +1270,40 @@ export function createRecaps(ui, win, zotero) {
           );
       }
       root.dataset.scene = id;
+      const turning = insights.has(id) || insights.has(previous);
       if (contents.firstChild && !reduced?.matches && contents.animate) {
+        stage.querySelector(".rc-out")?.remove();
         const outgoing = div("rc-scene rc-out", ...contents.children);
         outgoing.setAttribute("inert", "");
         stage.append(outgoing);
         const exit = outgoing.animate(
           [
             { opacity: 0.96, transform: "translateY(0)" },
-            { opacity: 0, transform: "translateY(-20px)" },
+            {
+              opacity: 0,
+              transform: turning
+                ? "translateX(" + (backwards ? 32 : -32) + "px)"
+                : "translateY(-20px)",
+            },
           ],
           { duration: 260, easing: "ease-out", fill: "forwards" },
         );
         exit.onfinish = () => outgoing.remove();
-        contents.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 500,
-          easing: "ease-out",
-        });
+        contents.animate(
+          [
+            {
+              opacity: 0,
+              transform: turning
+                ? "translateX(" + (backwards ? -32 : 32) + "px)"
+                : "none",
+            },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: turning ? 780 : 500,
+            easing: "ease-out",
+          },
+        );
       }
       contents.replaceChildren(left, right);
       canvas.classList.toggle("rc-foreground", !right.firstChild);
@@ -1233,13 +1321,14 @@ export function createRecaps(ui, win, zotero) {
       if (restoreFocus) tabs[index].focus({ preventScroll: true });
     }
     function change(n) {
-      if (n < 0 || n >= pages.length) return;
+      if (n < 0 || n >= pages.length || n === index) return;
+      const backwards = n < index;
       previous = pages[index];
       index = n;
       focus = 0;
       elapsed = 0;
       transition = 0;
-      showScene();
+      showScene(backwards);
       setPlaying(playing);
       music.sound.cue(index);
     }
@@ -1260,12 +1349,13 @@ export function createRecaps(ui, win, zotero) {
           tabs[index].style.setProperty("--rc-progress", elapsed / duration());
       }
       const still = reduced?.matches;
-      if (still && transition === 1) return;
+      if ((still || !playing) && transition === 1 && !counter) return;
       if (!still) time += delta;
-      transition = still ? 1 : Math.min(1, transition + delta / 1.24);
+      const sweep = insights.has(pages[index]) ? 2.15 : 1.24;
+      transition = still ? 1 : Math.min(1, transition + delta / sweep);
       if (counter) {
-        counter.textContent = ui.number(
-          Math.round(ease(transition) * metrics.activeDays),
+        counter.value.textContent = ui.number(
+          Math.round(ease(transition) * counter.total),
         );
         if (transition === 1) counter = null;
       }

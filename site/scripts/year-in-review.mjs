@@ -275,4 +275,5 @@ function setupReader() {
 setupAnnualMedals(tr);
 setupReader();
 const poster = document.querySelector(".year-poster canvas");
-movieFor(data, poster, image, tr, locale).draw(0.105);
+const preview = movieFor(data, poster, image, tr, locale);
+preview.draw(1500 / preview.durationMs);

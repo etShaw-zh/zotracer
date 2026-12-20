@@ -184,7 +184,7 @@ function shape(id, u, v, layer, strength) {
   return [cos(a) * r, sin(a) * r, 78 * sin(a * 4 + v * 0.7) + f * 38];
 }
 
-export function createSculpture(data, count = 5400) {
+export function createSculpture(data, count = 5400, scenes = {}) {
   const { year, months, days } = data;
   const rand = random(year * 397 + days);
   const points = Array.from({ length: count }, (_, i) => {
@@ -205,7 +205,9 @@ export function createSculpture(data, count = 5400) {
       fields.set(
         name,
         points.map(({ u, v, layer }) =>
-          shape(name, u, v, layer, months[layer] / 31),
+          scenes[name]
+            ? scenes[name].point(u, v, layer)
+            : shape(name, u, v, layer, months[layer] / 31),
         ),
       );
     return fields.get(name);
@@ -244,6 +246,10 @@ export function createSculpture(data, count = 5400) {
     ctx.arc(246 * cos(theta), 246 * sin(theta), 2.4, 0, tau);
     ctx.fill();
     ctx.globalCompositeOperation = "lighter";
+    // The dial is a quantitative chart. Settle its dust onto the same
+    // plane as the labels so tilting the book never moves it to another hour.
+    const fromDial = scenes[previous]?.planar;
+    const toDial = scenes[id]?.planar;
     for (let i = 0; i < count; i++) {
       const { u, seed, size, layer } = points[i];
       const k = progress >= 1 ? 1 : ease(progress * 1.32 - seed * 0.32);
@@ -262,17 +268,22 @@ export function createSculpture(data, count = 5400) {
         (0.21 + 0.28 * seed + (i % 19 ? 0 : 0.2)) *
         (0.76 + 0.24 * sin(time * 1.6 + u * 9 + layer));
       ctx.fillStyle = layer < 6 ? "#70dcbf" : "#ffd08a";
-      ctx.fillRect(
-        (c * x + s * z) * scale,
-        (y * cx - depth * sx) * scale,
-        w,
-        w,
-      );
+      let px = (c * x + s * z) * scale;
+      let py = (y * cx - depth * sx) * scale;
+      if (fromDial || toDial) {
+        const dial = toDial ? b[i] : a[i];
+        const flat = toDial ? k : 1 - k;
+        px = mix(px, dial[0], flat);
+        py = mix(py, dial[1], flat);
+        ctx.globalAlpha *= mix(1, dial[3], flat);
+      }
+      ctx.fillRect(px, py, w, w);
     }
     // Trace contours with the same projection as the moving dust. The fine
     // lines stay legible after a social app downsizes the video.
     function contours(name, fade) {
-      if (!fade || name === "calendar" || name === "seal") return;
+      if (!fade || scenes[name] || name === "calendar" || name === "seal")
+        return;
       const book = name === "intro";
       const lines = book ? 24 : name === "growth" ? 7 : 9;
       for (let line = 0; line < lines; line++) {
@@ -329,5 +340,15 @@ export function createSculpture(data, count = 5400) {
       }
     }
     ctx.restore();
+    // Keep text and fine data marks level while the cloud changes perspective.
+    function overlay(name, opacity, reveal) {
+      if (!scenes[name] || !opacity) return;
+      ctx.save();
+      ctx.globalAlpha *= opacity;
+      scenes[name].paint(ctx, reveal, time);
+      ctx.restore();
+    }
+    if (previous !== id) overlay(previous, 1 - ease(progress * 2), 1);
+    overlay(id, ease(progress * 2.6), progress);
   };
 }

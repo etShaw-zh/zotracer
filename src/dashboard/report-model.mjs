@@ -1,4 +1,5 @@
 import defaultModel from "./model.mjs";
+import { annualInsights } from "./recap-insights.mjs";
 
 // Pure dashboard logic, bundled as an ES module.
 const PERIOD_KINDS = ["month", "year"];
@@ -157,12 +158,14 @@ function createEngagementStats() {
   };
 }
 
+function recordVisit(visits, key, day) {
+  if (!visits.has(key)) visits.set(key, new Set());
+  visits.get(key).add(day);
+}
+
 function recordEngagement(stats, row, key, day) {
   stats.days.add(day);
-  if (key) {
-    if (!stats.visits.has(key)) stats.visits.set(key, new Set());
-    stats.visits.get(key).add(day);
-  }
+  if (key) recordVisit(stats.visits, key, day);
   if (row.event && row.event !== "add") return;
   const annotation =
     /^(add|highlight|image|underline|note|text|ink)_annotation$/.test(
@@ -554,6 +557,98 @@ function buildRevisit(model, article, rows) {
   };
 }
 
+// A busy annotation session only accounts for one date in its hour.
+// Chartero records represent whole days, even when stored with a time.
+function timePreference(model, engagedRows) {
+  const dates = new Set();
+  const byHour = Array.from({ length: 24 }, () => new Set());
+  const records = Array(24).fill(0);
+  for (const { activityType, timestamp } of engagedRows) {
+    if (
+      activityType === "import_reading" ||
+      (typeof timestamp === "string" && !/[T ]\d{2}:\d{2}/.test(timestamp))
+    )
+      continue;
+    const date = model.dateOf(timestamp);
+    const day = model.dayKey(date);
+    const hour = date.getHours();
+    dates.add(day);
+    byHour[hour].add(day);
+    records[hour]++;
+  }
+  if (dates.size < 3) return null;
+  const daysByHour = byHour.map((days) => days.size);
+  const days = Math.max(...daysByHour);
+  if (days < 2) return null;
+  let hour = daysByHour.indexOf(days);
+  for (let h = hour + 1; h < 24; h++) {
+    if (daysByHour[h] === days && records[h] > records[hour]) hour = h;
+  }
+  return { hour, days, daysByHour };
+}
+
+function visitBounds(days) {
+  let first, last;
+  for (const day of days) {
+    if (!first || day < first) first = day;
+    if (!last || day > last) last = day;
+  }
+  return { first, last };
+}
+
+// Iterate the full focus ranking. Equal spans favor the more focused work.
+// Only article references are needed here, never notes or excerpts.
+function annualHistory(model, articles, visits, earlierVisits) {
+  function longest(best, source, firstDate, lastDate) {
+    const spanDays =
+      utcDayNumber(model.dateOf(lastDate)) -
+      utcDayNumber(model.dateOf(firstDate));
+    if (spanDays <= (best?.spanDays ?? 0)) return best;
+    const { id, title, untitled, libraryId, articleId, articleKey, zoteroUri } =
+      source;
+    return {
+      article: {
+        id,
+        title,
+        untitled,
+        libraryId,
+        articleId,
+        articleKey,
+        zoteroUri,
+      },
+      firstDate,
+      lastDate,
+      spanDays,
+    };
+  }
+
+  let count = 0,
+    crossYear = null,
+    companion = null;
+  for (const article of articles) {
+    const days = visits.get(article.id);
+    const before = earlierVisits.get(article.id);
+    if (!before && days.size < 2) continue;
+    const { first, last } = visitBounds(days);
+    const prior = before && visitBounds(before);
+    if (prior) {
+      count++;
+      crossYear = longest(crossYear, article, prior.last, first);
+    }
+    companion = longest(companion, article, prior?.first ?? first, last);
+  }
+  if (crossYear) crossYear.count = count;
+  if (companion) {
+    const key = companion.article.id;
+    const days = [...(earlierVisits.get(key) || []), ...visits.get(key)];
+    companion.activeDays = days.length;
+    companion.years = [...new Set(days.map((d) => Number(d.slice(0, 4))))].sort(
+      (a, b) => a - b,
+    );
+  }
+  return { crossYear, companion };
+}
+
 function buildStory(model, current, rows, revisit) {
   const dayKeys = [...current.stats.days].sort();
   const colorCounts = new Map();
@@ -674,7 +769,7 @@ function buildFocusedArticles(model, current, relations, libraries, kind) {
         a.title.localeCompare(b.title),
     )[0];
   return {
-    focusedArticles: sorted.slice(0, 5),
+    focusedArticles: sorted,
     mostRevisitedArticle: revisited
       ? buildRevisit(model, revisited, groups.get(revisited.id).rows)
       : null,
@@ -892,27 +987,29 @@ function selectPeriodRows(model, pool, scope, range, previousRange, now) {
   const inRange = [];
   const prevRows = [];
   const previousArticles = new Set();
+  const earlierVisits = range.kind === "year" ? new Map() : null;
   let first = Infinity;
   let last = -Infinity;
   const todayEnd = new Date(now).setHours(23, 59, 59, 999);
   for (const row of pool) {
-    const time = +model.dateOf(row.timestamp);
+    const date = model.dateOf(row.timestamp);
+    const time = +date;
     if (!Number.isFinite(time) || time > todayEnd) continue;
     first = Math.min(first, time);
     last = Math.max(last, time);
     if (time >= range.start && time <= range.effectiveEnd) {
       inRange.push({ time, row });
-    } else if (
-      time >= previousRange.fullStart &&
-      time <= previousRange.fullEnd
-    ) {
+    } else if (time < range.start) {
       // Carryover always checks the whole previous period, even when the
       // comparison below only covers the same number of elapsed days.
-      if (time <= previousRange.end) prevRows.push(row);
-      if (isEngagedActivity(row, scope)) {
-        const key = model.articleKey(row);
-        if (key) previousArticles.add(key);
-      }
+      const previous = time >= previousRange.fullStart;
+      if (previous && time <= previousRange.end) prevRows.push(row);
+      if (!(previous || earlierVisits) || !isEngagedActivity(row, scope))
+        continue;
+      const key = model.articleKey(row);
+      if (!key) continue;
+      if (previous) previousArticles.add(key);
+      if (earlierVisits) recordVisit(earlierVisits, key, model.dayKey(date));
     }
   }
   const currentRows = inRange
@@ -930,7 +1027,7 @@ function selectPeriodRows(model, pool, scope, range, previousRange, now) {
     hasEarlierData: Boolean(firstDate && firstDate < rangeStartKey),
   };
 
-  return { currentRows, prevRows, previousArticles, coverage };
+  return { currentRows, prevRows, previousArticles, earlierVisits, coverage };
 }
 
 function buildPeriodicReport(options = {}) {
@@ -953,7 +1050,7 @@ function buildPeriodicReport(options = {}) {
   const range = reportRange(kind, options.anchor || now, now, model);
   const previousRange = previousComparisonRange(kind, range);
 
-  const { currentRows, prevRows, previousArticles, coverage } =
+  const { currentRows, prevRows, previousArticles, earlierVisits, coverage } =
     selectPeriodRows(model, pool, scope, range, previousRange, now);
 
   const current = computeMetrics(model, currentRows, kind, scope, relations);
@@ -1029,14 +1126,25 @@ function buildPeriodicReport(options = {}) {
       journals: current.journals.length,
     },
     previousMetrics,
-    story: buildStory(model, current, currentRows, mostRevisitedArticle),
+    story: {
+      ...buildStory(model, current, currentRows, mostRevisitedArticle),
+      ...(earlierVisits && {
+        timePreference: timePreference(model, current.engagedRows),
+        ...annualHistory(
+          model,
+          focusedArticles,
+          current.stats.visits,
+          earlierVisits,
+        ),
+      }),
+    },
     deltas,
     carryover: {
       continuedArticles,
       newArticles,
     },
     rhythm,
-    focusedArticles,
+    focusedArticles: focusedArticles.slice(0, 5),
     mostRevisitedArticle,
     focus: {
       ...focus,
@@ -1188,13 +1296,29 @@ function formatReportMarkdown(report, options = {}) {
   }
   lines.push("");
 
+  function articleMarkdown(article) {
+    const title = escapeMarkdownLinkText(
+      String(article.title)
+        .replace(/[\r\n]+/g, " ")
+        .replace(/[\\<>*_]/g, "\\$&"),
+    );
+    const uri = article.zoteroUri;
+    return includeZoteroLinks && safeHref(uri) && !/[()\s]/.test(uri)
+      ? `[${title}](${uri})`
+      : title;
+  }
+
+  const insights = annualInsights(report, tr, locale);
+  for (const { label, headline, copy, article, dates } of insights) {
+    const source = article ? ` · ${articleMarkdown(article)} · ${dates}` : "";
+    lines.push(`- **${label} · ${headline}** — ${copy}${source}`);
+  }
+  if (insights.length) lines.push("");
+
   if (report.focusedArticles.length) {
     lines.push(`## ${tr("report-section-articles")}`, "");
     for (const article of report.focusedArticles) {
-      const titlePart =
-        includeZoteroLinks && article.zoteroUri
-          ? `[${escapeMarkdownLinkText(article.title)}](${article.zoteroUri})`
-          : article.title;
+      const titlePart = articleMarkdown(article);
       lines.push(
         `- **${titlePart}** — ${tr("report-article-meta", {
           annotations: fmt(article.annotations),
@@ -1471,13 +1595,26 @@ function formatReportHTML(report, options = {}) {
     heatmapHtml = `<div class="heatmap"><div class="hm-months" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${monthHeaders}</div><div class="hm-grid" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${hmCells}</div></div>`;
   }
 
+  function articleTitleHtml(article) {
+    const uri = includeZoteroLinks ? safeHref(article.zoteroUri) : "";
+    return uri
+      ? `<a class="article-link" href="${uri}">${escapeHtml(article.title)}</a>`
+      : `<span class="article-title">${escapeHtml(article.title)}</span>`;
+  }
+
+  const insightsHtml = annualInsights(report, tr, locale)
+    .map(({ label, headline, copy, article, dates }) => {
+      const source = article
+        ? `${articleTitleHtml(article)}<span class="muted">${escapeHtml(dates)}</span>`
+        : "";
+      return `<section><h3 class="muted">${escapeHtml(label)}</h3><strong>${escapeHtml(headline)}</strong><span class="muted">${escapeHtml(copy)}</span>${source}</section>`;
+    })
+    .join("");
+
   const articlesHtml = report.focusedArticles.length
     ? report.focusedArticles
         .map((article) => {
-          const uri = includeZoteroLinks ? safeHref(article.zoteroUri) : "";
-          const titleNode = uri
-            ? `<a class="article-link" href="${uri}">${escapeHtml(article.title)}</a>`
-            : `<span class="article-title">${escapeHtml(article.title)}</span>`;
+          const titleNode = articleTitleHtml(article);
           const metaParts = [];
           if (article.authors.length)
             metaParts.push(article.authors.slice(0, 2).join(", "));
@@ -1617,6 +1754,11 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .card-head h2{margin:0}
 .subheading{margin:14px 0 8px;font-size:12.5px;color:var(--muted)}
 .muted,.empty{color:var(--muted);font-size:12.5px}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,192px),1fr));gap:16px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.insights section{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.insights h3{margin:0}
+.insights strong{color:var(--green);font-size:18px}
+.insights :is(.article-link,.article-title){font-size:13px}
 .bars{display:flex;align-items:flex-end;gap:5px;height:124px;padding-top:8px}
 .bar-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
 .bar-col.is-future{opacity:.35}
@@ -1666,7 +1808,7 @@ blockquote{margin:0;font-size:13px;color:var(--ink)}
 ${banners}
 <section class="kpi-grid">${kpiCards}</section>
 <div class="meta-strip">${metaPills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join("")}</div>
-<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div>${weekdayHtml}</section>
+<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div>${weekdayHtml}${insightsHtml ? `<div class="insights">${insightsHtml}</div>` : ""}</section>
 <section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-articles"))}</h2>${mostRevisitedHtml}</div>${articlesHtml}</section>
 <section class="focus-grid"><div class="card"><h2>${escapeHtml(tr("report-focus-collections"))}</h2>${collectionsHtml}</div><div class="card"><h2>${escapeHtml(tr("report-focus-tags"))}</h2>${tagsHtml}</div>${extraFocusCards}</section>
 ${milestonesHtml}

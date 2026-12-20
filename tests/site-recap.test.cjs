@@ -25,7 +25,25 @@ test("the site's calendar produces the same monthly and annual totals as the sha
     scope: "personal",
     range: { start: new Date(movie.year, 0, 1) },
     coverage: {},
-    story: { dayKeys, identity: { id: movie.emblem } },
+    story: {
+      dayKeys,
+      identity: { id: movie.emblem },
+      timePreference: movie.timePreference,
+      crossYear: {
+        ...movie.crossYear,
+        article: { title: "Private return" },
+        firstDate: "2023-09-07",
+        lastDate: "2025-07-21",
+      },
+      companion: {
+        spanDays: movie.companion.spanDays,
+        activeDays: movie.companion.activeDays,
+        years: [2022, 2023, 2024, 2025],
+        article: { title: "Private companion" },
+        firstDate: "2022-06-04",
+        lastDate: "2025-12-11",
+      },
+    },
     metrics: {
       activeDays: dayKeys.length,
       positiveArticles: movie.articles,
@@ -37,6 +55,22 @@ test("the site's calendar produces the same monthly and annual totals as the sha
     },
   });
   assert.deepEqual({ through: null, partialCoverage: false, ...movie }, shared);
+});
+
+test("the sample dial and both reading spans agree with the annual totals", () => {
+  const { movie } = sampleYear();
+  const { timePreference, crossYear, companion } = movie;
+  const { hour, days, daysByHour } = timePreference;
+  assert.equal(daysByHour.length, 24);
+  for (const n of daysByHour)
+    assert.ok(Number.isSafeInteger(n) && n >= 0 && n <= movie.days);
+  assert.equal(days, Math.max(...daysByHour));
+  assert.equal(daysByHour[hour], days);
+  assert.ok(crossYear.count > 0 && crossYear.count <= movie.articles);
+  assert.ok(crossYear.spanDays > 0 && crossYear.spanDays <= companion.spanDays);
+  assert.ok(
+    companion.yearCount > 1 && companion.yearCount <= companion.activeDays,
+  );
 });
 
 test("sample counts support the return medal under the plugin's annual rules", () => {

@@ -562,6 +562,32 @@
   color: var(--muted);
   margin-top: 4px;
 }
+.report-insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.report-insights section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.report-insights strong {
+  color: var(--green);
+  font-size: 18px;
+}
+.report-insights .article-link {
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .report-bars {
   display: flex;
   align-items: flex-end;

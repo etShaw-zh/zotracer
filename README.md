@@ -29,7 +29,7 @@ An optional AI model can give new and existing annotations short, searchable tit
 - **Track reading habits** — explore the activity heatmap, then open [**Milestones**](doc/dashboard.md#periodic-reports) to play your year in review or pick a month from the bookshelf.
 - **Find past work** — filter by date, tag, or highlight color and see which papers you revisit.
 - **Reconnect with ideas** — use Wander to revisit notes and highlights, or select material for AI insights.
-- **Share your progress** — save a PNG card or a short video of your month or year. Music is optional both while reading and when saving the video. ZoTracer creates the video on your device without paper titles, names, tags or excerpts.
+- **Share your progress** — save a PNG card or a short MP4 video of your month or year. Music is optional for both playback and export. Annual videos can show your most active hour, papers revisited from earlier years and longest reading span without revealing specific dates. ZoTracer compresses the video on your device and leaves out paper titles, names, tags and excerpts.
 
 <img src="doc/imgs/readme/activity.png" width="840" alt="Activity grouped by article with type, color, and tag filters">
 

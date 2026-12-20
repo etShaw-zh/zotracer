@@ -1,9 +1,10 @@
 // Original score for ZoTracer. Only needed when changing the music.
-// Run with Node 24 and FFmpeg (libopus). No synthesizer, samples, or
+// Run with Node 24 and FFmpeg (libopus and AAC). No synthesizer, samples, or
 // third-party music are used. Each movie length gets a complete cadence.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { env } from "node:process";
+import { fileURLToPath, URL } from "node:url";
 
 const rate = 48000;
 const dir = fileURLToPath(new URL("../addon/content/audio/", import.meta.url));
@@ -11,7 +12,7 @@ mkdirSync(dir, { recursive: true });
 const tau = Math.PI * 2;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
-// Two bars of 3/4 per scene at 90 bpm. Bass, strings, and a pentatonic
+// Two bars of 3/4 per four-second phrase at 90 bpm. Bass, strings, and a pentatonic
 // melody on a soft struck tine. The last pair resolves to D in every cut.
 const score = [
   [
@@ -157,13 +158,15 @@ function render(length) {
   return pcm;
 }
 
+const ffmpeg = env.FFMPEG || "ffmpeg";
+const quiet = ["-hide_banner", "-loglevel", "error"];
+const bitexact = ["-fflags", "+bitexact", "-flags:a", "+bitexact"];
 for (const length of [8, 12, 16, 20, 24]) {
+  const base = dir + "recap-" + length;
   execFileSync(
-    process.env.FFMPEG || "ffmpeg",
+    ffmpeg,
     [
-      "-hide_banner",
-      "-loglevel",
-      "error",
+      ...quiet,
       "-f",
       "f32le",
       "-ar",
@@ -178,13 +181,35 @@ for (const length of [8, 12, 16, 20, 24]) {
       "56k",
       "-frame_duration",
       "20",
-      "-fflags",
-      "+bitexact",
-      "-flags:a",
-      "+bitexact",
+      ...bitexact,
       "-y",
-      dir + "recap-" + length + ".ogg",
+      base + ".ogg",
     ],
     { input: render(length) },
   );
+
+  // Use the exact preview cut for the MP4 track. The muxer accounts for
+  // the native AAC encoder's 1024 priming samples and final frame padding.
+  execFileSync(ffmpeg, [
+    ...quiet,
+    "-i",
+    base + ".ogg",
+    "-map",
+    "0:a:0",
+    "-c:a",
+    "aac",
+    "-profile:a",
+    "aac_low",
+    "-ar",
+    String(rate),
+    "-ac",
+    "1",
+    "-b:a",
+    "96k",
+    ...bitexact,
+    "-f",
+    "adts",
+    "-y",
+    base + ".aac",
+  ]);
 }

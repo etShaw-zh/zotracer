@@ -14,6 +14,13 @@ export function sampleYear() {
     if (count) months[date.getMonth()]++;
     return count;
   });
+  // A date can contribute to several hours. The dial and its caption use
+  // the same 24 counts, with no individual visit times in the site payload.
+  const daysByHour = [
+    14, 6, 2, 1, 1, 4, 8, 18, 39, 57, 65, 46, 23, 38, 61, 73, 62, 51, 26, 39,
+    67, 98, 76, 43,
+  ];
+  const peak = Math.max(...daysByHour);
   const movie = {
     year,
     month: 0,
@@ -25,6 +32,9 @@ export function sampleYear() {
     revisits: 19,
     annotations: 486,
     notes: 83,
+    timePreference: { hour: daysByHour.indexOf(peak), days: peak, daysByHour },
+    crossYear: { count: 12, spanDays: 683 },
+    companion: { spanDays: 1286, activeDays: 18, yearCount: 4 },
     emblem: "return",
   };
   return { values, movie };

@@ -288,10 +288,13 @@ for (const art of Object.values(emblems)) {
     join(outDir, "assets", art),
   );
 }
-copyChecked(
-  join(rootDir, "addon", "content", "audio", "recap-24.ogg"),
-  join(outDir, "audio", "recap-24.ogg"),
-);
+for (const asset of [
+  "audio/recap-24.ogg",
+  "audio/recap-24.aac",
+  "lib/recap-encoder.wasm",
+]) {
+  copyChecked(join(rootDir, "addon", "content", asset), join(outDir, asset));
+}
 
 copyChecked(
   join(rootDir, "addon", "content", "icons", "zotracer-mark.svg"),

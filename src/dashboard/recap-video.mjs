@@ -1,8 +1,11 @@
 /* global Blob */
+import { loadRecapAsset, loadScore } from "./recap-assets.mjs";
 
 // Input is a dedicated, opaque share canvas. Never capture the dashboard,
 // microphone, or screen. No external encoders or network access are required.
-const FPS = 30;
+const FPS = 24;
+const VIDEO_BITRATE = 1_200_000;
+const AUDIO_BITRATE = 96_000;
 const XHTML = "http://www.w3.org/1999/xhtml";
 
 function unsupported() {
@@ -11,7 +14,7 @@ function unsupported() {
   });
 }
 
-function recordingType(canvas, withAudio, format) {
+function recordingType(canvas, withAudio) {
   const win = canvas?.ownerDocument?.defaultView;
   const recorder = win?.MediaRecorder;
   if (
@@ -22,297 +25,119 @@ function recordingType(canvas, withAudio, format) {
         "function")
   )
     return null;
-  // A video-only MP4 codec may be available even when AAC is not.
-  const types = withAudio
-    ? ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/webm;codecs=vp8,opus"]
-    : ["video/mp4;codecs=avc1.42E01F", "video/mp4", "video/webm;codecs=vp8"];
-  return types.find(
-    (type) =>
-      (!format || type.startsWith("video/" + format)) &&
-      recorder.isTypeSupported(type),
-  );
+  // Ask explicitly for the codecs needed by common sharing apps.
+  const mime = withAudio
+    ? "video/mp4;codecs=avc1.42E01F,mp4a.40.2"
+    : "video/mp4;codecs=avc1.42E01F";
+  return recorder.isTypeSupported(mime) ? mime : null;
 }
 
-function canEncodeWebP(canvas) {
-  if (typeof canvas?.toBlob !== "function") return false;
-  // An unsupported MIME type silently produces PNG. Probe a tiny fresh canvas
-  // rather than reading private artwork or encoding the entire movie frame.
-  const probe = canvas.ownerDocument?.createElementNS?.(XHTML, "canvas");
-  if (!probe?.toDataURL) return true; // Non-DOM canvas. Validate its first frame below.
-  probe.width = probe.height = 2;
-  try {
-    return probe.toDataURL("image/webp", 0.84).startsWith("data:image/webp;");
-  } catch {
-    return false;
-  }
+function canEncodeOffline(canvas) {
+  const win = canvas?.ownerDocument?.defaultView;
+  return (
+    typeof win?.WebAssembly?.instantiate === "function" &&
+    typeof win.XMLHttpRequest === "function" &&
+    typeof canvas.getContext === "function"
+  );
 }
 
 export function recapVideoFormat(canvas, withAudio = false) {
-  const mime = recordingType(canvas, withAudio);
-  if (mime?.startsWith("video/mp4")) return "mp4";
-  if (mime || canEncodeWebP(canvas)) return "webm";
-  return null;
+  return recordingType(canvas, withAudio) || canEncodeOffline(canvas)
+    ? "mp4"
+    : null;
 }
 
-// Zotero can disable the native WebM encoder. Its image encoder still emits
-// lossy WebP, which contains one complete VP8 keyframe inside a RIFF chunk.
-// Pull out only that chunk, skipping padding, metadata and any alpha plane.
-// https://developers.google.com/speed/webp/docs/riff_container
-async function vp8Frame(canvas) {
-  const blob = await new Promise((resolve) =>
-    canvas.toBlob(resolve, "image/webp", 0.84),
-  );
-  if (blob?.type !== "image/webp") throw unsupported();
-  const bytes = new DataView(await blob.arrayBuffer());
-  if (
-    bytes.byteLength >= 12 &&
-    bytes.getUint32(0) === 0x52494646 &&
-    bytes.getUint32(8) === 0x57454250
-  ) {
-    const end = bytes.getUint32(4, true) + 8;
-    if (end > bytes.byteLength) throw new Error("Truncated WebP video frame");
-    for (let p = 12; p + 8 <= end; ) {
-      const length = bytes.getUint32(p + 4, true);
-      const start = p + 8;
-      if (start + length > end) break;
-      if (bytes.getUint32(p) === 0x56503820) {
-        if (
-          length < 10 ||
-          bytes.getUint8(start) & 1 ||
-          bytes.getUint16(start + 3) !== 0x9d01 ||
-          bytes.getUint8(start + 5) !== 0x2a ||
-          (bytes.getUint16(start + 6, true) & 0x3fff) !== canvas.width ||
-          (bytes.getUint16(start + 8, true) & 0x3fff) !== canvas.height
-        )
-          break;
-        return blob.slice(start, start + length);
-      }
-      p = start + length + (length % 2);
-    }
-  }
-  throw new Error("Invalid WebP video frame");
-}
-
-// EBML uses big-endian unsigned integers and length-prefixed variable sizes.
-// https://www.webmproject.org/docs/container/
-function uint(value, width = Math.max(1, Math.ceil(Math.log2(value + 1) / 8))) {
-  const bytes = new Uint8Array(width);
-  for (let i = width - 1; i >= 0; i--) {
-    bytes[i] = value % 256;
-    value = Math.floor(value / 256);
-  }
-  if (value) throw new RangeError("Recap video exceeds container limits");
-  return bytes;
-}
-
-function element(id, ...parts) {
-  const data = new Blob(
-    parts.map((part) => (typeof part === "number" ? uint(part) : part)),
-  );
-  let width = 1;
-  // All ones would denote an unknown length.
-  while (data.size >= 2 ** (7 * width) - 1) width++;
-  return new Blob([uint(id), uint(data.size + 2 ** (7 * width), width), data]);
-}
-
-// Remux only the bundled mono Ogg Opus scores (20 ms packets at 48 kHz).
-// Ogg pages divide packets into segments of up to 255 bytes. Packet endings
-// are marked by a shorter segment and need not coincide with page endings.
-function opusScore(buffer, durationMs) {
-  const samplesPerMs = 48;
-  const packetMs = 20;
-  const packetSamples = packetMs * samplesPerMs;
+// Read only the bundled AAC-LC ADTS cuts (mono, 48 kHz, no CRC). The first
+// packet primes the encoder. Trim the last packet to the exact scene boundary.
+function scorePackets(buffer, durationMs) {
   const bytes = new Uint8Array(buffer);
-  const view = new DataView(bytes.buffer);
-  const data = new Uint8Array(bytes.length);
   const packets = [];
-  let offset = 0,
-    start = 0,
-    granule = 0;
-  for (let page = 0; page < bytes.length; ) {
-    if (page + 27 > bytes.length || view.getUint32(page) !== 0x4f676753)
-      throw new Error("Invalid Ogg page");
-    const table = page + 27;
-    const end = table + bytes[page + 26];
-    if (end > bytes.length) throw new Error("Truncated Ogg page");
-    granule = Number(view.getBigUint64(page + 6, true));
-    page = end;
-    for (let i = table; i < end; i++) {
-      const size = bytes[i];
-      if (page + size > bytes.length) throw new Error("Truncated Ogg segment");
-      data.set(bytes.subarray(page, page + size), offset);
-      page += size;
-      offset += size;
-      if (size < 255) {
-        packets.push(data.subarray(start, offset));
-        start = offset;
-      }
+  let remaining = durationMs * 48;
+  for (let i = 0; i < bytes.length; ) {
+    const length =
+      ((bytes[i + 3] & 3) << 11) | (bytes[i + 4] << 3) | (bytes[i + 5] >> 5);
+    if (
+      i + 7 > bytes.length ||
+      bytes[i] !== 0xff ||
+      bytes[i + 1] !== 0xf1 ||
+      bytes[i + 2] !== 0x4c ||
+      bytes[i + 3] >> 6 !== 1 ||
+      bytes[i + 6] & 3 ||
+      length <= 7 ||
+      i + length > bytes.length ||
+      remaining <= 0
+    )
+      throw new Error("Invalid AAC soundtrack");
+    if (i !== 0) {
+      const samples = Math.min(1024, remaining);
+      packets.push({ data: bytes.subarray(i + 7, i + length), samples });
+      remaining -= samples;
     }
+    i += length;
   }
-  const [head, tags, ...frames] = packets;
-  if (
-    start !== offset ||
-    head?.length !== 19 ||
-    String.fromCharCode(...head.subarray(0, 8)) !== "OpusHead" ||
-    head[8] !== 1 ||
-    head[9] !== 1 ||
-    head[18] !== 0 ||
-    !tags ||
-    String.fromCharCode(...tags.subarray(0, 8)) !== "OpusTags"
-  )
-    throw new Error("Invalid Opus soundtrack");
-  const skip = head[10] + head[11] * 256;
-  const padding = frames.length * packetSamples - granule;
-  if (
-    granule - skip !== durationMs * samplesPerMs ||
-    padding < 0 ||
-    padding >= packetSamples
-  )
-    throw new Error("Opus soundtrack length does not match the movie");
-
-  const ns = (samples) => Math.round((samples * 1e6) / samplesPerMs);
-  const rate = new ArrayBuffer(4);
-  new DataView(rate).setFloat32(0, samplesPerMs * 1000);
-  const track = element(
-    0xae,
-    element(0xd7, 2),
-    element(0x73c5, 2),
-    element(0x83, 2),
-    element(0x9c, 0),
-    element(0x86, "A_OPUS"),
-    element(0x63a2, head),
-    element(0x56aa, ns(skip)), // CodecDelay
-    element(0x56bb, 80000000), // SeekPreRoll, 80 ms
-    element(0xe1, element(0xb5, rate), element(0x9f, 1)),
-  );
-  let next = 0;
-  function blocks(time, until) {
-    const result = [];
-    while (next < frames.length && next * packetMs < until) {
-      const delta = next * packetMs - time;
-      const frame = frames[next++];
-      if (next === frames.length && padding) {
-        // DiscardPadding is signed, so use four bytes even for small values.
-        result.push(
-          element(
-            0xa0,
-            element(0xa1, Uint8Array.of(0x82, 0, delta, 0), frame),
-            element(0x75a2, uint(ns(padding), 4)),
-          ),
-        );
-      } else {
-        result.push(element(0xa3, Uint8Array.of(0x82, 0, delta, 0x80), frame));
-      }
-    }
-    return result;
-  }
-  return { track, blocks };
+  if (remaining) throw new Error("Soundtrack length does not match the movie");
+  return packets;
 }
 
-function webm(canvas, durationMs, clusters, score) {
-  const header = element(
-    0x1a45dfa3,
-    element(0x4286, 1),
-    element(0x42f7, 1),
-    element(0x42f2, 4),
-    element(0x42f3, 8),
-    element(0x4282, "webm"),
-    element(0x4287, score ? 4 : 2),
-    element(0x4285, 2),
-  );
-  const duration = new ArrayBuffer(8);
-  new DataView(duration).setFloat64(0, durationMs);
-  const info = element(
-    0x1549a966,
-    element(0x2ad7b1, 1000000), // millisecond timecodes
-    element(0x4489, duration),
-    element(0x4d80, "ZoTracer"),
-    element(0x5741, "ZoTracer"),
-  );
-  const tracks = element(
-    0x1654ae6b,
-    element(
-      0xae,
-      element(0xd7, 1),
-      element(0x73c5, 1),
-      element(0x83, 1),
-      element(0x9c, 0),
-      element(0x86, "V_VP8"),
-      element(0x23e383, Math.round((durationMs * 1e6) / clusters.length)),
-      element(0xe0, element(0xb0, canvas.width), element(0xba, canvas.height)),
-    ),
-    ...(score ? [score.track] : []),
-  );
-
-  // Fixed-width positions let us measure the index before filling in offsets.
-  // All positions are relative to the start of the Segment payload.
-  const seek = (offset) =>
-    element(
-      0x114d9b74,
-      element(
-        0x4dbb,
-        element(0x53ab, 0x1c53bb6b),
-        element(0x53ac, uint(offset, 4)),
-      ),
-    );
-  const cues = (start) =>
-    element(
-      0x1c53bb6b,
-      ...clusters.map(({ time, block }) => {
-        const position = uint(start, 4);
-        start += block.size;
-        return element(
-          0xbb,
-          element(0xb3, time),
-          element(0xb7, element(0xf7, 1), element(0xf1, position)),
+async function encodeOffline(
+  { canvas, draw, durationMs, signal, onProgress },
+  music,
+) {
+  const win = canvas.ownerDocument.defaultView;
+  const { width, height } = canvas;
+  const ctx = canvas.getContext("2d");
+  if (!ctx?.getImageData) throw unsupported();
+  const [wasm, score] = await Promise.all([
+    loadRecapAsset(win, "lib/recap-encoder.wasm"),
+    music ? loadScore(win, durationMs, true) : null,
+  ]);
+  if (signal?.aborted) return null;
+  const packets = score ? scorePackets(score, durationMs) : [];
+  // The standalone module has no I/O. Its C runtime uses four random bytes
+  // during _initialize. All allocations belong to this one export.
+  const { instance } = await win.WebAssembly.instantiate(wasm, {
+    wasi_snapshot_preview1: {
+      random_get(ptr, length) {
+        globalThis.crypto.getRandomValues(
+          new Uint8Array(instance.exports.memory.buffer, ptr, length),
         );
-      }),
-    );
-  const cueStart = seek(0).size + info.size + tracks.size;
-  const index = cues(cueStart + cues(0).size);
-  const segment = element(
-    0x18538067,
-    seek(cueStart),
-    info,
-    tracks,
-    index,
-    ...clusters.map((c) => c.block),
-  );
-  return new Blob([header, segment], { type: "video/webm" });
-}
-
-async function encodeWebM({
-  canvas,
-  draw,
-  durationMs,
-  signal,
-  onProgress,
-  audio,
-}) {
-  const count = Math.max(2, Math.round((durationMs * FPS) / 1000));
-  const score = audio && opusScore(audio, durationMs);
-  const clusters = [];
-  const timestamp = (i) => Math.round((i * durationMs) / count);
-  // One cluster per keyframe. Encoding speed is independent of playback time.
-  const flags = Uint8Array.of(0x81, 0, 0, 0x80); // track 1, relative time 0, keyframe
-  for (let i = 0; i < count; i++) {
-    if (signal?.aborted) return null;
-    draw(i / (count - 1));
-    const frame = await vp8Frame(canvas);
-    if (signal?.aborted) return null;
-    const time = timestamp(i);
-    // The last audio packet can start exactly at durationMs due to pre-skip.
-    const until = i + 1 === count ? Infinity : timestamp(i + 1);
-    const block = element(
-      0x1f43b675,
-      element(0xe7, time),
-      element(0xa3, flags, frame),
-      ...(score ? score.blocks(time, until) : []),
-    );
-    clusters.push({ time, block });
-    onProgress?.((i + 1) / count);
+        return 0;
+      },
+    },
+  });
+  const api = instance.exports;
+  api._initialize();
+  const ptr = api.init(width, height, FPS, VIDEO_BITRATE, music ? 1 : 0);
+  if (!ptr) throw unsupported();
+  const frames = Math.max(2, Math.round((durationMs * FPS) / 1000));
+  let nextPacket = 0,
+    samples = 0;
+  // A fresh view is needed after calls which can grow WebAssembly memory.
+  function copy(bytes) {
+    new Uint8Array(api.memory.buffer, ptr, bytes.byteLength).set(bytes);
   }
-  return signal?.aborted ? null : webm(canvas, durationMs, clusters, score);
+  for (let i = 0; i < frames; i++) {
+    if (signal?.aborted) return null;
+    draw(i / (frames - 1));
+    copy(ctx.getImageData(0, 0, width, height).data);
+    if (api.video()) throw new Error("H.264 encoding failed");
+    while (nextPacket < packets.length && samples * FPS < (i + 1) * 48000) {
+      const packet = packets[nextPacket++];
+      copy(packet.data);
+      if (api.audio(packet.data.length, packet.samples))
+        throw new Error("AAC muxing failed");
+      samples += packet.samples;
+    }
+    onProgress?.((i + 1) / frames);
+    // Let Zotero redraw the progress message and process cancellation.
+    if (i + 1 < frames)
+      await new Promise((resolve) => win.setTimeout(resolve, 0));
+  }
+  if (signal?.aborted) return null;
+  const size = api.finish();
+  if (!size) throw new Error("MP4 finalization failed");
+  const bytes = new Uint8Array(api.memory.buffer, api.output(), size);
+  return new Blob([bytes], { type: "video/mp4" });
 }
 
 async function record(
@@ -351,7 +176,8 @@ async function record(
     }
     recorder = new win.MediaRecorder(stream, {
       mimeType,
-      videoBitsPerSecond: 5500000,
+      videoBitsPerSecond: VIDEO_BITRATE,
+      ...(audio ? { audioBitsPerSecond: AUDIO_BITRATE } : {}),
     });
     const chunks = [];
     const recording = new Promise((resolve, reject) => {
@@ -407,22 +233,28 @@ async function record(
   }
 }
 
-/** Render a video with optional bundled Ogg Opus audio (ArrayBuffer). */
+/** Render an H.264 MP4. The optional soundtrack is always a bundled cut. */
 export async function encodeRecapVideo(options) {
-  const {
-    canvas,
-    durationMs,
-    signal,
-    format = recapVideoFormat(canvas, !!options.audio),
-  } = options;
+  const { canvas, durationMs, signal, format = "mp4" } = options;
   if (signal?.aborted) return null;
-  if (!Number.isFinite(durationMs) || durationMs < 2) {
+  if (!Number.isFinite(durationMs) || durationMs < 2)
     throw new RangeError("Invalid recap video duration");
+  if (format !== "mp4") throw unsupported();
+  const music = !!(options.withMusic || options.audio);
+  const mime = recordingType(canvas, music);
+  if (mime) {
+    if (music && !options.audio) {
+      const audio = await loadScore(
+        canvas.ownerDocument.defaultView,
+        durationMs,
+      );
+      if (signal?.aborted) return null;
+      return record({ ...options, audio }, mime);
+    }
+    return record(options, mime);
   }
-  if (format === "webm" && canEncodeWebP(canvas)) return encodeWebM(options);
-  const mime = recordingType(canvas, !!options.audio, format);
-  if (!mime) throw unsupported();
-  return record(options, mime);
+  if (canEncodeOffline(canvas)) return encodeOffline(options, music);
+  throw unsupported();
 }
 
 async function pickPath(zotero, win, title, name, format) {
@@ -449,10 +281,10 @@ export async function exportRecapVideo(options) {
     signal,
     pickerTitle,
     filename,
-    format = recapVideoFormat(canvas, !!options.audio),
+    format = recapVideoFormat(canvas, !!(options.audio || options.withMusic)),
   } = options;
   if (signal?.aborted) return false;
-  if (!format) throw unsupported();
+  if (format !== "mp4") throw unsupported();
   const doc = canvas.ownerDocument;
   const win = doc.defaultView;
   const name = filename.replace(/\.(webm|mp4)$/i, "") + "." + format;
