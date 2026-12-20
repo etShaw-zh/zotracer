@@ -23,7 +23,7 @@ Missing older records? In **Settings → Data → History recovery**, recheck yo
 
 ## Generate a daily digest
 
-> Literature Radar was added after v2.2.0. Skip this section if you use v2.2.0 or earlier.
+> Literature Radar replaces Insights in v2.3.0. Earlier AI analyses remain in your local database. The dashboard no longer opens or creates them.
 
 1. Add or refresh RSS feeds in Zotero. The first scan covers items added to your feeds in the past seven days.
 2. Open **Literature Radar → Research profile**. Review your topics, methods and representative papers. Select **Save changes** after editing. Weekly updates run locally and preserve fields you edit.

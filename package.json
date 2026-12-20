@@ -1,6 +1,6 @@
 {
   "name": "zotracer",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Your research journey, at a glance: a local research history and dashboard for Zotero.",
   "config": {
     "addonName": "ZoTracer",

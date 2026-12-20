@@ -6,6 +6,50 @@ const syncIssue = {
 };
 
 export const RELEASE_NOTES = {
+  "2.3.0": {
+    "zh-CN": {
+      items: [
+        note("文献雷达", "从 Zotero 的 RSS 订阅中精选论文，定时生成文献日报。"),
+        note("研究画像", "编辑研究方向和代表文献，让 AI 推荐更贴近你的课题。"),
+        note(
+          "推荐方式",
+          "AI 推荐默认逐期确认，也可授权自动推荐或仅在本机筛选。",
+        ),
+        note(
+          "年报新篇",
+          "查看最活跃的时段、跨年重读的论文和陪伴你最久的文献。",
+        ),
+        note(
+          "MP4 分享",
+          "月报和年报视频在本机压缩，年报短片也加入了三个新章节。",
+        ),
+      ],
+    },
+    "en-US": {
+      items: [
+        note(
+          "Literature Radar",
+          "Get a daily digest of selected papers from your Zotero RSS feeds.",
+        ),
+        note(
+          "Research profile",
+          "Edit topics and representative papers to fine-tune AI picks.",
+        ),
+        note(
+          "Screening options",
+          "Confirm each digest by default, allow automatic AI picks or screen locally.",
+        ),
+        note(
+          "Year in review",
+          "See your peak hour, papers reread across years and longest span with one paper.",
+        ),
+        note(
+          "MP4 export",
+          "Compress recap videos locally. Annual clips include the three new chapters.",
+        ),
+      ],
+    },
+  },
   "2.2.0": {
     "zh-CN": {
       items: [

@@ -14,7 +14,7 @@ ZoTracer is an open-source Zotero plugin that tracks your reading, annotations a
 
 **[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Installation](#install-and-get-started) · [Website](https://zotracer.xiaojianjun.cn/) · [User guide](doc/guide.md)
 
-> Screenshots use sample data from the `main` branch. Literature Radar, the new annual chapters and the built-in MP4 encoder were added after [v2.2.0](https://github.com/etShaw-zh/zotracer/releases/tag/v2.2.0).
+> ZoTracer v2.3.0 adds Literature Radar, three new chapters in the year in review and a built-in MP4 encoder. Screenshots use sample data.
 
 ## Features at a glance
 
@@ -22,39 +22,43 @@ Select a screenshot to enlarge it or a feature name to see how it works.
 
 <table>
   <tr>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/status-widget.png"><img src="doc/imgs/readme/status-widget.png" width="220" alt="ZoTracer in the Zotero reader with Building shared knowledge selected in the sidebar and the matching passage highlighted in yellow"></a><br>
-      <a href="doc/guide.md#find-a-highlight"><small><strong>Sidebar</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/status-widget.png"><img src="doc/imgs/readme/status-widget.png" width="100%" alt="ZoTracer in the Zotero reader with Building shared knowledge selected in the sidebar and the matching passage highlighted in yellow"></a><br>
+      <a href="doc/guide.md#find-a-highlight"><strong>Annotations</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/activity.png"><img src="doc/imgs/readme/activity.png" width="220" alt="Zotero activity grouped by article with filters for activity type, annotation color and tags"></a><br>
-      <a href="doc/guide.md#explore-your-reading-history"><small><strong>Records</strong></small></a>
-    </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/overview.png"><img src="doc/imgs/readme/overview.png" width="220" alt="Research overview with an activity heatmap, trends and frequently visited papers"></a><br>
-      <a href="doc/guide.md#explore-your-reading-history"><small><strong>Trends</strong></small></a>
-    </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/rankings.png"><img src="doc/imgs/readme/rankings.png" width="220" alt="Top Focus ranking papers by activity with tabs for authors and journals"></a><br>
-      <a href="doc/guide.md#explore-your-reading-history"><small><strong>Rankings</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/activity.png"><img src="doc/imgs/readme/activity.png" width="100%" alt="Zotero activity grouped by article with filters for activity type, annotation color and tags"></a><br>
+      <a href="doc/guide.md#explore-your-reading-history"><strong>Records</strong></a>
     </td>
   </tr>
   <tr>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/radar.png"><img src="doc/imgs/readme/radar.png" width="220" alt="Literature Radar with dates and unread indicators on the left and the daily overview and key papers on the right"></a><br>
-      <a href="doc/guide.md#generate-a-daily-digest"><small><strong>Radar</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/overview.png"><img src="doc/imgs/readme/overview.png" width="100%" alt="Research overview with an activity heatmap, trends and frequently visited papers"></a><br>
+      <a href="doc/guide.md#explore-your-reading-history"><strong>Overview</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/profile.png"><img src="doc/imgs/readme/profile.png" width="220" alt="Research profile with editable topics, recent focus, methods, emerging interests and representative papers"></a><br>
-      <a href="doc/guide.md#generate-a-daily-digest"><small><strong>Profile</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/rankings.png"><img src="doc/imgs/readme/rankings.png" width="100%" alt="Top Focus ranking papers by activity with tabs for authors and journals"></a><br>
+      <a href="doc/guide.md#explore-your-reading-history"><strong>Top Focus</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/milestones.png"><img src="doc/imgs/readme/milestones.png" width="220" alt="Milestones with an annual medal, links to monthly and annual reports, and all-time badges"></a><br>
-      <a href="doc/guide.md#view-and-share-recaps"><small><strong>Medals</strong></small></a>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/radar.png"><img src="doc/imgs/readme/radar.png" width="100%" alt="Literature Radar with dates and unread indicators on the left and the daily overview and key papers on the right"></a><br>
+      <a href="doc/guide.md#generate-a-daily-digest"><strong>Literature Radar</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/share.png"><img src="doc/imgs/readme/share.png" width="220" alt="Share card with activity stats, heatmap and badges"></a><br>
-      <a href="doc/guide.md#view-and-share-recaps"><small><strong>Share</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/profile.png"><img src="doc/imgs/readme/profile.png" width="100%" alt="Research profile with editable topics, recent focus, methods, emerging interests and representative papers"></a><br>
+      <a href="doc/guide.md#generate-a-daily-digest"><strong>Research profile</strong></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/milestones.png"><img src="doc/imgs/readme/milestones.png" width="100%" alt="Milestones with an annual medal, links to monthly and annual reports, and all-time badges"></a><br>
+      <a href="doc/guide.md#view-and-share-recaps"><strong>Milestones</strong></a>
+    </td>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/share.png"><img src="doc/imgs/readme/share.png" width="100%" alt="Share card with activity stats, heatmap and badges"></a><br>
+      <a href="doc/guide.md#view-and-share-recaps"><strong>Share cards</strong></a>
     </td>
   </tr>
 </table>

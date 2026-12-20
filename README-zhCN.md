@@ -14,7 +14,7 @@ ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。
 
 **[下载插件](https://github.com/etShaw-zh/zotracer/releases)** · [安装说明](#安装与使用) · [官网](https://zotracer.xiaojianjun.cn/zh.html) · [使用指南](doc/guide-zhCN.md)
 
-> 截图使用 `main` 分支和示例数据。文献雷达、年报新章节和内置 MP4 编码器均在 [v2.2.0](https://github.com/etShaw-zh/zotracer/releases/tag/v2.2.0) 发布后加入。
+> ZoTracer v2.3.0 新增文献雷达、三个年报章节和内置 MP4 编码器。截图使用示例数据。
 
 ## 功能一览
 
@@ -22,39 +22,43 @@ ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。
 
 <table>
   <tr>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/status-widget-zhCN.png"><img src="doc/imgs/readme/status-widget-zhCN.png" width="220" alt="Zotero 阅读器右侧的批注导航，选中的「对话中的知识共建」对应左侧黄色高亮"></a><br>
-      <a href="doc/guide-zhCN.md#找回一条批注"><small><strong>批注导航</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/status-widget-zhCN.png"><img src="doc/imgs/readme/status-widget-zhCN.png" width="100%" alt="Zotero 阅读器右侧的批注导航，选中的「对话中的知识共建」对应左侧黄色高亮"></a><br>
+      <a href="doc/guide-zhCN.md#找回一条批注"><strong>批注导航</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/activity-zhCN.png"><img src="doc/imgs/readme/activity-zhCN.png" width="220" alt="按文献分组的活动记录，以及活动类型、批注颜色和标签筛选"></a><br>
-      <a href="doc/guide-zhCN.md#查看阅读记录"><small><strong>活动记录</strong></small></a>
-    </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/overview-zhCN.png"><img src="doc/imgs/readme/overview-zhCN.png" width="220" alt="研究概览中的活动热力图、趋势图和常读文献"></a><br>
-      <a href="doc/guide-zhCN.md#查看阅读记录"><small><strong>研究概览</strong></small></a>
-    </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/rankings-zhCN.png"><img src="doc/imgs/readme/rankings-zhCN.png" width="220" alt="高频关注中的文献排行，以及切换到作者和期刊的选项"></a><br>
-      <a href="doc/guide-zhCN.md#查看阅读记录"><small><strong>高频关注</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/activity-zhCN.png"><img src="doc/imgs/readme/activity-zhCN.png" width="100%" alt="按文献分组的活动记录，以及活动类型、批注颜色和标签筛选"></a><br>
+      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>活动记录</strong></a>
     </td>
   </tr>
   <tr>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/radar-zhCN.png"><img src="doc/imgs/readme/radar-zhCN.png" width="220" alt="文献雷达左栏按日期显示日报和已读状态，右栏展示今日概览和重点文献"></a><br>
-      <a href="doc/guide-zhCN.md#生成文献日报"><small><strong>文献雷达</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/overview-zhCN.png"><img src="doc/imgs/readme/overview-zhCN.png" width="100%" alt="研究概览中的活动热力图、趋势图和常读文献"></a><br>
+      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>研究概览</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/profile-zhCN.png"><img src="doc/imgs/readme/profile-zhCN.png" width="220" alt="可编辑的研究画像，包括长期方向、近期重点、研究方法、新兴趣和代表性文献"></a><br>
-      <a href="doc/guide-zhCN.md#生成文献日报"><small><strong>研究画像</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/rankings-zhCN.png"><img src="doc/imgs/readme/rankings-zhCN.png" width="100%" alt="高频关注中的文献排行，以及切换到作者和期刊的选项"></a><br>
+      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>高频关注</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/milestones-zhCN.png"><img src="doc/imgs/readme/milestones-zhCN.png" width="220" alt="里程碑页面中的年度纪念章、月报与年报入口以及累计解锁的徽章"></a><br>
-      <a href="doc/guide-zhCN.md#回顾与分享"><small><strong>里程碑</strong></small></a>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/radar-zhCN.png"><img src="doc/imgs/readme/radar-zhCN.png" width="100%" alt="文献雷达左栏按日期显示日报和已读状态，右栏展示今日概览和重点文献"></a><br>
+      <a href="doc/guide-zhCN.md#生成文献日报"><strong>文献雷达</strong></a>
     </td>
-    <td width="25%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/share-zhCN.png"><img src="doc/imgs/readme/share-zhCN.png" width="220" alt="包含活动统计、热力图和徽章的分享卡片"></a><br>
-      <a href="doc/guide-zhCN.md#回顾与分享"><small><strong>分享卡片</strong></small></a>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/profile-zhCN.png"><img src="doc/imgs/readme/profile-zhCN.png" width="100%" alt="可编辑的研究画像，包括长期方向、近期重点、研究方法、新兴趣和代表性文献"></a><br>
+      <a href="doc/guide-zhCN.md#生成文献日报"><strong>研究画像</strong></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/milestones-zhCN.png"><img src="doc/imgs/readme/milestones-zhCN.png" width="100%" alt="里程碑页面中的年度纪念章、月报与年报入口以及累计解锁的徽章"></a><br>
+      <a href="doc/guide-zhCN.md#回顾与分享"><strong>里程碑</strong></a>
+    </td>
+    <td width="50%" align="center" valign="bottom">
+      <a href="doc/imgs/readme/share-zhCN.png"><img src="doc/imgs/readme/share-zhCN.png" width="100%" alt="包含活动统计、热力图和徽章的分享卡片"></a><br>
+      <a href="doc/guide-zhCN.md#回顾与分享"><strong>分享卡片</strong></a>
     </td>
   </tr>
 </table>
