@@ -22,6 +22,12 @@ class Element {
     this.scrollTop = 0;
   }
   append(...nodes) {
+    for (const node of nodes)
+      if (node instanceof Element)
+        Object.defineProperty(node, "parentElement", {
+          value: this,
+          configurable: true,
+        });
     this.children.push(...nodes);
   }
   replaceChildren(...nodes) {
@@ -683,9 +689,13 @@ test("radar requires explicit approval for the current model before saving autom
           el.children.some((child) => child.textContent === l10n.t(key)),
       )
       .children.find((el) => el.tag === "select" || el.tag === "input");
-  const mode = control("radar-mode");
-  mode.value = "auto";
-  mode.listeners.change();
+  const selectMode = (key) => {
+    const radio = control("radar-" + key);
+    assert.equal(radio.type, "radio");
+    radio.checked = true;
+    radio.listeners.change();
+  };
+  selectMode("auto");
   const consent = control("radar-auto-accept");
   assert.equal(consent.checked, false);
   await f.button("radar-save").listeners.click();
@@ -694,7 +704,59 @@ test("radar requires explicit approval for the current model before saving autom
   consent.checked = true;
   await f.button("radar-save").listeners.click();
   assert.deepEqual(changes, [["auto", target]]);
+  selectMode("local");
+  assert.equal(consent.checked, false);
+  assert.equal(control("radar-ai-limit").parentElement.hidden, true);
+  await f.button("radar-save").listeners.click();
+  assert.deepEqual(changes.at(-1), ["local", null]);
+  selectMode("auto");
+  assert.equal(control("radar-ai-limit").parentElement.hidden, false);
+  await f.button("radar-save").listeners.click();
+  assert.equal(changes.length, 2, "returning to auto requires fresh consent");
   assert.equal(f.requests.length, 0);
+});
+
+test("Radar counts all chosen feeds while bulk actions affect only search results", async () => {
+  const f = radarFixture();
+  const radar = f.ui.manager.radar;
+  const overview = radar.overview;
+  radar.overview = async () => ({
+    ...(await overview()),
+    sources: [
+      { libraryId: 21, name: "Learning feed" },
+      { libraryId: 22, name: "Network science" },
+    ],
+  });
+  let saved;
+  radar.configure = async (settings) => (saved = settings);
+  await f.ui.renderDiscovery();
+  await f.button("radar-settings").listeners.click();
+  const host = f.hosts.get("discovery-insights");
+  const picker = host.querySelector(".radar-picker");
+  const toggle = picker.parentElement.querySelector(".radar-check").children[0];
+  const count = host.querySelector(".radar-source-count");
+  assert.equal(picker.hidden, true);
+  assert.equal(
+    count.textContent,
+    l10n.t("discovery-selected-sources", { count: 2 }),
+  );
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.equal(picker.hidden, false);
+  const search = picker.all().find((el) => el.type === "search");
+  search.value = "network";
+  search.listeners.input();
+  await f.button("radar-clear").listeners.click();
+  assert.equal(
+    count.textContent,
+    l10n.t("discovery-selected-sources", { count: 1 }),
+  );
+  await f.button("radar-save").listeners.click();
+  assert.deepEqual(saved.feedIds, [21]);
+  toggle.checked = true;
+  toggle.listeners.change();
+  await f.button("radar-save").listeners.click();
+  assert.equal(saved.feedIds, null);
 });
 
 test("radar is the only insights route, even if the previous generation API remains in storage", async () => {
@@ -718,10 +780,12 @@ test("radar is the only insights route, even if the previous generation API rema
     assert.equal(find(f, "insights-composer"), undefined);
     assert.equal(find(f, "insights-current-result"), undefined);
     const toolbar = f.hosts.get("discovery-toolbar");
+    const buttons = toolbar.all().filter((el) => el.tag === "button");
+    assert.equal(buttons.length, 4);
     assert.equal(
-      toolbar.all().filter((el) => el.tag === "button").length,
-      key === "radar-latest" ? 4 : 3,
-      "toolbar contains only three tabs and the daily scan action",
+      buttons.at(-1),
+      f.button(key === "radar-latest" ? "radar-run" : "radar-save"),
+      "the active tab has one primary action",
     );
   }
   assert.ok(f.story());

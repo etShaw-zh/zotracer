@@ -95,7 +95,7 @@ export function createRadar(ui, zotero, win) {
     });
     return el;
   }
-  function buildToolbar() {
+  function buildToolbar(actions) {
     const tools = div("radar-tools");
     const tabs = div("radar-tabs");
     for (const key of ["latest", "profile", "settings"]) {
@@ -109,6 +109,7 @@ export function createRadar(ui, zotero, win) {
       tabs.append(tab);
     }
     tools.append(tabs);
+    if (actions) tools.append(actions);
     if (
       panel === "latest" &&
       !reader?.querySelector(".radar-preview") &&
@@ -127,9 +128,9 @@ export function createRadar(ui, zotero, win) {
     toolbar().hidden = false;
     toolbar().replaceChildren(tools);
   }
-  function shell() {
+  function shell(actions) {
     list = reader = null;
-    buildToolbar();
+    buildToolbar(actions);
     const container = node("section", "discovery-content-shell radar-shell");
     status = div("radar-notice");
     status.hidden = true;
@@ -186,7 +187,8 @@ export function createRadar(ui, zotero, win) {
     if (!active() || ticket !== sequence) return;
     data = info;
     panel = key;
-    const container = shell();
+    const controls = div("radar-option-actions");
+    const container = shell(controls);
     renderRadarOptions(
       {
         ui,
@@ -195,6 +197,7 @@ export function createRadar(ui, zotero, win) {
         button,
         data,
         panel,
+        controls,
         profile,
         refreshProfile: () => navigate("profile", true),
         save: async (settings, approval) => {

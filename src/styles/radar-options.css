@@ -1,89 +1,291 @@
-/* Lock the whole form while a save or a profile refresh is in flight. */
+/* Profile and schedule use one scroll area with a shared toolbar action. */
+.radar-option-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+.radar-option-actions .radar-hint {
+  color: var(--ink);
+}
+.radar-options {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  --option-pad: clamp(20px, 3cqi, 40px);
+}
 fieldset.radar-option-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(304px, 1fr);
   min-inline-size: 0;
-  margin-block: 0;
+  margin: 0;
+  padding: 0;
   border: 0;
 }
-.radar-block > .radar-row:first-child {
-  margin-block-end: 6px;
+.radar-options-settings .radar-option-page {
+  grid-template-columns: minmax(0, 1.3fr) minmax(316px, 1fr);
+}
+.radar-option-main,
+.radar-option-side {
+  min-width: 0;
+  padding: clamp(20px, 2.5cqi, 32px) var(--option-pad);
+}
+.radar-option-main {
+  container-type: inline-size;
+}
+.radar-option-side {
+  border-inline-start: 1px solid var(--line);
+  background: color-mix(in srgb, var(--soft) 65%, transparent);
+}
+.radar-block {
+  max-width: 780px;
+  margin-inline: auto;
+}
+.radar-option-side .radar-block {
+  max-width: 500px;
+}
+.radar-block + .radar-block {
+  margin-block-start: 26px;
+  padding-block-start: 24px;
+  border-block-start: 1px solid var(--line);
+}
+.radar-block-heading {
+  margin-block-end: 14px;
 }
 .radar-block h3 {
+  display: flex;
+  align-items: center;
   margin: 0;
+  gap: 9px;
+  line-height: 1.45;
+  font-size: 17px;
+  font-weight: 650;
+}
+.radar-block h3 svg {
+  color: var(--green);
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+.radar-block .radar-link {
+  color: var(--green);
+  padding: 2px 0;
+}
+.radar-block .radar-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.radar-block .radar-hint {
+  line-height: 1.75;
+}
+.radar-block > :not(.radar-block-heading) + p.radar-hint {
+  margin-block-start: 12px;
+}
+.radar-field,
+.radar-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 16px;
+}
+.radar-field {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.radar-field > span,
+.radar-profile-cell label {
+  font-weight: 570;
+  font-size: 13.5px;
+}
+.radar-field-pinned,
+.radar-field-muted {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.radar-check {
+  cursor: pointer;
+  font-size: 13px;
+  align-items: baseline;
+}
+.radar-check input {
+  margin: 0;
+  accent-color: var(--green);
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: 4px;
+}
+.radar-options input:not([type="checkbox"], [type="radio"]),
+.radar-options select,
+.radar-profile-cell textarea {
+  max-width: 100%;
+  min-height: 36px;
+  min-width: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface, var(--tone-ffffff, #fff));
+  font: inherit;
+  line-height: 1.5;
+}
+.radar-options input[type="text"],
+.radar-options input[type="search"] {
+  width: 100%;
+}
+.radar-options select,
+.radar-options input[type="time"] {
+  min-inline-size: min(128px, 100%);
+  font-variant-numeric: tabular-nums;
+}
+.radar-options select {
+  cursor: pointer;
+}
+.radar-options
+  :is(
+    select,
+    input:not([type="checkbox"], [type="radio"]),
+    textarea
+  ):focus-visible {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--radar-wash);
+}
+.radar-options :disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 .radar-profile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 13px 20px;
-  margin-block-start: 18px;
+  gap: 19px 20px;
+  margin-block-start: 22px;
 }
 .radar-profile-cell:last-child {
   grid-column: 1 / -1;
 }
 .radar-profile-cell .radar-row {
-  min-height: 25px;
-  margin-block-end: 5px;
+  min-height: 24px;
+  gap: 2px 8px;
+  margin-block-end: 6px;
 }
-.radar-profile-cell label {
-  font-weight: 600;
+.radar-auto {
+  color: var(--radar-muted);
+  font-size: 11.5px;
 }
 .radar-profile-cell textarea {
   display: block;
   width: 100%;
-  min-height: 60px;
+  padding: 10px 13px;
   resize: vertical;
   scrollbar-width: thin;
+  line-height: 1.85;
+  background: color-mix(in srgb, var(--soft) 64%, transparent);
+}
+.radar-profile-cell textarea[data-edited="true"] {
+  border-color: color-mix(in srgb, var(--green) 38%, var(--line));
+  background: color-mix(in srgb, var(--green) 4%, transparent);
+}
+.radar-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 18px 22px;
+}
+.radar-mode-option {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+.radar-mode-option input {
+  position: absolute;
+  margin: 0;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.radar-mode-option span {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 11px 10px;
+  padding-inline-start: 33px;
+  line-height: 1.45;
+  font-weight: 520;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 9px 11px;
-  font: inherit;
-  line-height: 1.65;
-  color: var(--ink);
+  border-radius: 9px;
+}
+.radar-mode-option:hover span {
   background: var(--soft);
 }
-.radar-profile-cell textarea:focus-visible {
+.radar-mode-option input:checked + span {
+  color: var(--green);
+  background: var(--radar-wash);
+  border-color: color-mix(in srgb, var(--green) 60%, var(--line));
+}
+.radar-mode-option input:focus-visible + span {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
-.radar-profile-cell textarea[data-edited="true"] {
-  border-color: color-mix(in srgb, var(--green) 50%, var(--line));
+.radar-options input[type="number"] {
+  width: 104px;
+  font-variant-numeric: tabular-nums;
+}
+.radar-source-count {
+  font-variant-numeric: tabular-nums;
+}
+.radar-destination {
+  display: grid;
+  gap: 1px;
+  padding: 11px 14px;
+  border-radius: 9px;
   background: var(--radar-wash);
 }
-.radar-profile-cell .radar-restore,
-.radar-block .radar-row .radar-link {
-  color: var(--green);
-  padding-block: 2px;
-}
-.radar-model-guide {
-  margin-block-start: 10px;
-}
-.radar-scope {
-  margin-block-start: 15px;
-  border-radius: 10px;
-  background: var(--soft);
-  padding: 14px 16px;
-}
-.radar-scope .radar-destination {
-  margin: 0 0 8px;
-}
 .radar-destination strong {
-  flex: 1 0 min(100%, 240px);
-  font-weight: 550;
+  font-weight: 600;
 }
-.radar-destination .radar-link {
-  color: var(--green);
-}
-.radar-approval {
-  margin-block-start: 12px;
+.radar-approval:not([hidden]) {
+  margin-block-start: 14px;
+  padding-block-start: 14px;
   border-block-start: 1px solid var(--line);
 }
 .radar-approval .radar-check {
   font-weight: 550;
-  margin-block-start: 11px;
+  margin: 0;
 }
-.radar-option-footer .radar-hint {
-  margin-inline-end: auto;
+.radar-picker {
+  margin-block-start: 14px;
 }
-@container (max-width: 560px) {
+.radar-picker .radar-row {
+  justify-content: flex-end;
+}
+.radar-picker input[type="search"] {
+  flex: 1 1 130px;
+}
+.radar-sources {
+  max-height: 224px;
+  overflow: auto;
+  margin-block-start: 10px;
+  scrollbar-width: thin;
+}
+.radar-sources .radar-check {
+  margin: 0;
+  padding-block: 6px;
+}
+@container (max-width: 820px) {
+  .radar-options .radar-option-page {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .radar-option-side {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .radar-option-side .radar-block {
+    max-width: none;
+  }
+}
+@container (max-width: 500px) {
+  .radar-modes,
   .radar-profile-grid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -11,14 +11,27 @@ const split = (value, separator = /[,，;\n；]/u) => [
 ];
 
 export function renderRadarOptions(
-  { ui, div, node, button, data, panel, profile, refreshProfile, save },
+  {
+    ui,
+    div,
+    node,
+    button,
+    data,
+    panel,
+    controls,
+    profile,
+    refreshProfile,
+    save,
+  },
   container,
 ) {
   const settings = data.settings;
-  const scroll = div("radar-options");
+  const scroll = div("radar-options radar-options-" + panel);
   const page = node("fieldset", "radar-option-page");
+  const primary = div("radar-option-main");
+  const secondary = div("radar-option-side");
+  page.append(primary, secondary);
   let onSave;
-  const controls = div("radar-option-footer");
   const commit = button(
     label("save"),
     async (el) => {
@@ -35,20 +48,21 @@ export function renderRadarOptions(
     "check",
   );
   scroll.append(page);
-  container.append(scroll, controls);
-  function group(title, description, aside) {
+  container.append(scroll);
+  function group(parent, icon, title, aside) {
     const section = node("section", "radar-block");
-    const heading = div("radar-row");
-    heading.append(node("h3", "", label(title)));
+    const heading = div("radar-row radar-block-heading");
+    const caption = node("h3", "");
+    caption.append(ui.icon(icon), node("span", "", label(title)));
+    heading.append(caption);
     if (aside) heading.append(aside);
     section.append(heading);
-    if (description)
-      section.append(node("p", "radar-hint", label(description)));
-    page.append(section);
+    parent.append(section);
     return section;
   }
+  const hint = (key) => node("p", "radar-hint", label(key));
   function field(parent, title, el) {
-    const row = node("label", "radar-field");
+    const row = node("label", "radar-field radar-field-" + title);
     row.append(node("span", "", label(title)), el);
     parent.append(row);
     return el;
@@ -84,16 +98,11 @@ export function renderRadarOptions(
     return el;
   }
 
-  const destination = () => {
-    const provider = div("radar-destination");
-    provider.append(
-      node(
-        "strong",
-        "",
-        data.target
-          ? data.target.model + " · " + data.target.endpoint
-          : l10n.t("ai-not-configured"),
-      ),
+  function destination(parent) {
+    const section = group(
+      parent,
+      "sparkles",
+      "guide",
       button(
         l10n.t("ai-settings-title"),
         () => ui.openAISettings?.(),
@@ -101,8 +110,18 @@ export function renderRadarOptions(
         "settings",
       ),
     );
-    return provider;
-  };
+    const provider = div("radar-destination");
+    if (data.target) {
+      provider.append(
+        node("strong", "", data.target.model),
+        node("span", "radar-hint", data.target.endpoint),
+      );
+    } else {
+      provider.append(node("span", "", l10n.t("ai-not-configured")));
+    }
+    section.append(provider, hint("ai-data"));
+    return section;
+  }
 
   let read;
   if (panel === "profile") {
@@ -131,19 +150,8 @@ export function renderRadarOptions(
       "refresh",
     );
     tools.append(refresh);
-    const interest = group("profile", "profile-info", tools);
-    interest.append(node("p", "radar-hint", label("language")));
-    const days = field(
-      interest,
-      "days",
-      dropdown(
-        [7, 14, 30, 60, 90].map((days) => [
-          days,
-          l10n.t("discovery-last-days", { days }),
-        ]),
-        settings.days,
-      ),
-    );
+    const interest = group(primary, "insights", "profile", tools);
+    interest.append(hint("profile-info"));
     const grid = div("radar-profile-grid");
     interest.append(grid);
     const editors = [];
@@ -168,7 +176,7 @@ export function renderRadarOptions(
         label(titles || kind === "methods" ? "profile-" + kind : kind),
       );
       title.setAttribute("for", area.id);
-      const automatic = node("span", "radar-hint", label("profile-auto"));
+      const automatic = node("span", "radar-auto", label("profile-auto"));
       const restore = button(
         label("restore"),
         () => {
@@ -203,7 +211,19 @@ export function renderRadarOptions(
       editors.push({ kind, area, values, restore, titles });
     }
 
-    const topics = group("filter", "terms");
+    interest.append(hint("language"));
+    const topics = group(secondary, "filter", "filter");
+    const days = field(
+      topics,
+      "days",
+      dropdown(
+        [7, 14, 30, 60, 90].map((days) => [
+          days,
+          l10n.t("discovery-last-days", { days }),
+        ]),
+        settings.days,
+      ),
+    );
     const pinned = field(
       topics,
       "pinned",
@@ -216,10 +236,11 @@ export function renderRadarOptions(
     );
     pinned.className = "radar-pinned";
     muted.className = "radar-muted";
+    topics.append(hint("terms"));
     if (settings.mode !== "local") {
-      topics.append(destination(), node("p", "radar-hint", label("ai-data")));
+      const scope = destination(secondary);
       if (data.approvalNeeded)
-        topics.append(node("p", "radar-warning", label("ai-change")));
+        scope.append(node("p", "radar-warning", label("ai-change")));
     }
     const pending = node("span", "radar-hint", label("save-first"));
     pending.setAttribute("role", "status");
@@ -272,21 +293,16 @@ export function renderRadarOptions(
   }
 
   controls.append(commit);
-  const model = group("settings");
-  const mode = field(
-    model,
-    "mode",
-    dropdown(
-      ["confirm", "auto", "local"].map((key) => [key, label(key)]),
-      settings.mode,
-    ),
-  );
+  const model = group(primary, "reports", "mode");
+  const modes = div("radar-modes");
+  modes.setAttribute("role", "radiogroup");
+  modes.setAttribute("aria-label", label("mode"));
+  model.append(modes);
   const limit = field(model, "limit", number(settings.limit, 1, 5));
-  const details = div("radar-model");
-  const aiLimit = field(details, "ai-limit", number(settings.aiLimit, 20, 40));
-  details.append(node("p", "radar-hint radar-model-guide", label("ai-guide")));
-  const scope = div("radar-scope");
-  scope.append(destination(), node("p", "radar-hint", label("ai-data")));
+  const aiLimit = field(model, "ai-limit", number(settings.aiLimit, 20, 40));
+  const guide = hint("ai-guide");
+  model.append(guide);
+  const scope = destination(primary);
   const approval = div("radar-approval");
   const accept = check(
     approval,
@@ -302,17 +318,30 @@ export function renderRadarOptions(
     };
   }
   scope.append(approval);
-  details.append(scope);
-  model.append(details);
-  const syncMode = () => {
-    details.hidden = mode.value === "local";
-    approval.hidden = mode.value !== "auto";
+  let mode = settings.mode;
+  function selectMode(key) {
+    mode = key;
+    scope.hidden =
+      guide.hidden =
+      aiLimit.parentElement.hidden =
+        mode === "local";
+    approval.hidden = mode !== "auto";
     if (approval.hidden) accept.checked = false;
-  };
-  mode.addEventListener("change", syncMode);
-  syncMode();
+  }
+  for (const key of ["confirm", "auto", "local"]) {
+    const item = node("label", "radar-mode-option");
+    const radio = input("radio", key);
+    radio.name = "radar-mode";
+    radio.checked = mode === key;
+    radio.addEventListener("change", () => {
+      if (radio.checked) selectMode(key);
+    });
+    item.append(radio, node("span", "", label(key)));
+    modes.append(item);
+  }
+  selectMode(mode);
 
-  const schedule = group("timing", "catchup");
+  const schedule = group(secondary, "calendar", "timing");
   const frequency = field(
     schedule,
     "frequency",
@@ -327,13 +356,16 @@ export function renderRadarOptions(
   );
   const time = field(schedule, "time", input("time", settings.time));
   const notify = check(schedule, label("alert"), settings.notify);
+  schedule.append(hint("catchup"));
   const syncSchedule = () => {
     time.disabled = notify.disabled = frequency.value === "manual";
   };
   frequency.addEventListener("change", syncSchedule);
   syncSchedule();
 
-  const feeds = group("source");
+  const count = node("span", "radar-hint radar-source-count");
+  count.setAttribute("aria-live", "polite");
+  const feeds = group(secondary, "rss", "source", count);
   const all = check(
     feeds,
     l10n.t("discovery-all-feeds"),
@@ -353,9 +385,18 @@ export function renderRadarOptions(
       settings.feedIds === null || settings.feedIds.includes(source.libraryId),
     ),
   ]);
+  const syncSources = () => {
+    picker.hidden = all.checked || !boxes.length;
+    count.textContent = l10n.t("discovery-selected-sources", {
+      count: all.checked
+        ? boxes.length
+        : boxes.filter(([, box]) => box.checked).length,
+    });
+  };
   const toggle = (value) => {
     for (const [, box] of boxes)
       if (!box.parentElement.hidden) box.checked = value;
+    syncSources();
   };
   filters.append(
     query,
@@ -368,15 +409,14 @@ export function renderRadarOptions(
         .toLowerCase()
         .includes(query.value.trim().toLowerCase());
   });
-  all.addEventListener("change", () => {
-    picker.hidden = all.checked;
-  });
-  picker.hidden = all.checked;
+  all.addEventListener("change", syncSources);
+  for (const [, box] of boxes) box.addEventListener("change", syncSources);
+  syncSources();
   picker.append(filters, choices);
   feeds.append(picker);
   if (!boxes.length) feeds.append(node("p", "radar-hint", label("feeds-tip")));
   read = () => {
-    if (mode.value === "auto" && (!accept.checked || !data.target))
+    if (mode === "auto" && (!accept.checked || !data.target))
       throw new Error("approval");
     return [
       {
@@ -390,13 +430,11 @@ export function renderRadarOptions(
               .filter(([, box]) => box.checked)
               .map(([source]) => source.libraryId),
         limit: Number(limit.value),
-        mode: mode.value,
+        mode,
         aiLimit:
-          mode.value === "local"
-            ? data.settings.aiLimit
-            : Number(aiLimit.value),
+          mode === "local" ? data.settings.aiLimit : Number(aiLimit.value),
       },
-      mode.value === "auto" ? data.target : null,
+      mode === "auto" ? data.target : null,
     ];
   };
 }
