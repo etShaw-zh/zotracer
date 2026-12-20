@@ -994,9 +994,7 @@ test("a ranked review card explains why it was suggested", async () => {
         (node) =>
           node.className === "discovery-why" &&
           node.textContent ===
-            l10n.t("discovery-why-annotations", { count: 2, days: 2 }) +
-              " · " +
-              l10n.t("discovery-why-last-read", { days: 120 }),
+            l10n.t("discovery-why-annotations", { count: 2, days: 2 }),
       ),
   );
 });
@@ -1063,7 +1061,7 @@ test("an inbox link leaves a cached subscription view and displays older persona
     target
       .querySelector(".discovery-why")
       .textContent.includes(
-        l10n.t("discovery-why-notes", { count: 2, days: 2 }),
+        l10n.t("discovery-why-notes", { count: 1, days: 1 }),
       ),
   );
   target.querySelector(".discovery-link").listeners.click();

@@ -16,8 +16,9 @@ export function badgeStates(
   rows: unknown[],
   publications: unknown[],
   progress = createMilestoneProgress(),
+  now = new Date(),
 ): BadgeState[] {
-  const list = milestones(rows, { publications, progress }) as Array<{
+  const list = milestones(rows, { publications, progress, now }) as Array<{
     id: string;
     tier: number;
     title?: string;
@@ -39,6 +40,8 @@ export class BadgeProgressCache {
   private progress?: ReturnType<typeof createMilestoneProgress>;
   private scope = "";
   private latest = "";
+  private next = "";
+  private asOf = "";
   private from?: number;
   invalidate(append?: Date) {
     if (
@@ -57,21 +60,33 @@ export class BadgeProgressCache {
     excluded: number[],
     publications: unknown[],
     excludedItems = "",
+    now = new Date(),
   ) {
     const scope = [...excluded].sort().join(",") + ":" + excludedItems;
-    if (this.scope !== scope) this.invalidate();
+    const cutoff = timestampText(+now);
+    if (
+      this.scope !== scope ||
+      cutoff < this.asOf ||
+      (this.next && cutoff >= this.next)
+    )
+      this.invalidate();
     if (this.progress && this.from === undefined)
-      return badgeStates([], publications, this.progress);
+      return badgeStates([], publications, this.progress, now);
     const rows = await readMetricRows(
       db,
-      { from: this.from, excludedItems },
+      { from: this.from, to: +now, excludedItems },
       excluded,
     );
     const [last] = await db.queryAsync(
-      "SELECT MAX(timestamp) AS latest FROM activities WHERE visible=1",
+      `SELECT MAX(timestamp) AS latest,
+         (SELECT MIN(timestamp) FROM activities WHERE visible=1 AND timestamp>?) AS pending
+         FROM activities WHERE visible=1`,
+      [cutoff],
     );
     const progress = this.progress ?? createMilestoneProgress();
-    const badges = badgeStates(rows, publications, progress);
+    const badges = badgeStates(rows, publications, progress, now);
+    this.asOf = cutoff;
+    this.next = last.pending ?? "";
     this.latest = last.latest ?? "";
     this.scope = scope;
     this.progress = progress;

@@ -22,13 +22,13 @@ export function doiValue(value: string) {
   return /^10\.\d{4,9}\/[^\s<>]{1,500}$/.test(doi) ? doi : "";
 }
 
-function doiOf(paper: RadarPaper) {
+function doiOf(paper: Pick<RadarPaper, "doi">) {
   const value = doiValue(paper.doi);
   return value && "doi:" + value;
 }
 
 // Prefer retaining two possible editions over fusing short generic titles.
-function titleKey(paper: RadarPaper) {
+function titleKey(paper: Pick<RadarPaper, "title" | "authors" | "date">) {
   const title = fold(paper.title);
   if (title.length < (/[\u3400-\u9fff]/.test(title) ? 4 : 8)) return "";
   const first = fold((paper.authors[0] || "").split(",")[0])
@@ -37,6 +37,15 @@ function titleKey(paper: RadarPaper) {
   if (first) return "title:" + title + ":" + first;
   const year = paper.date.match(/\b(?:19|20)\d{2}\b/)?.[0];
   return year && title.length >= 16 ? "year:" + title + ":" + year : "";
+}
+
+// A secondary match is valid for a later copy without a DOI only.
+// Keep this namespace separate from primary title-only identities.
+export function radarTitleAlias(
+  paper: Pick<RadarPaper, "doi" | "title" | "authors" | "date">,
+): string {
+  const title = doiOf(paper) && titleKey(paper);
+  return title ? "fallback:" + title : "";
 }
 
 export function radarIdentity(paper: RadarPaper): string {
@@ -75,7 +84,8 @@ function eligiblePapers(
     if (
       excluded.has(id) ||
       excluded.has(title) ||
-      (!id.startsWith("doi:") && libraryTitles.has(title))
+      (!id.startsWith("doi:") &&
+        (libraryTitles.has(title) || excluded.has("fallback:" + title)))
     ) {
       blocked.add(id);
       continue;

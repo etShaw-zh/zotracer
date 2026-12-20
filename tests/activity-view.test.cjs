@@ -85,6 +85,7 @@ test("an invalid custom range clears export selection instead of exporting stale
   view.byId = byId;
   view.notice = () => {};
   view.renderActivity = () => {};
+  view.renderHeatmap = () => {};
   let collectionRenders = 0;
   view.renderCollections = () => {
     collectionRenders++;

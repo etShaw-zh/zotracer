@@ -1,6 +1,7 @@
 import { copyTextToClipboard } from "./clipboard.mjs";
 /* global Zotero, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
 import L10n from "./l10n.mjs";
+import { createMilestoneProgress } from "./model.mjs";
 const PREF_PREFIX = "extensions.zotero.zotracer.dashboard.";
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1540;
@@ -9,7 +10,12 @@ const BADGE_CARD_HEIGHT = 1350;
 
 // Build 26-week heatmap matrix aligned to Sunday..Saturday columns.
 function buildHeatmap(model, rows, endDate = new Date(), weeks = 26) {
-  const byDay = new Map(model.daily(rows).map((d) => [d.date, d.total]));
+  const end = model.localCutoff(endDate);
+  const visible = rows.filter((row) => model.dateOf(row.timestamp) <= end);
+  return buildDailyHeatmap(model, model.daily(visible), end, weeks);
+}
+
+function buildDailyHeatmap(model, daily, endDate, weeks) {
   const end = new Date(endDate);
   end.setHours(0, 0, 0, 0);
   const start = new Date(end);
@@ -17,6 +23,13 @@ function buildHeatmap(model, rows, endDate = new Date(), weeks = 26) {
   start.setDate(start.getDate() - start.getDay());
 
   const cells = [];
+  const first = model.dayKey(start);
+  const last = model.dayKey(end);
+  const byDay = new Map(
+    daily
+      .filter(({ date }) => date >= first && date <= last)
+      .map((d) => [d.date, d.total]),
+  );
   const maxCount = Math.max(1, ...byDay.values());
   let cursor = new Date(start);
   let col = 0;
@@ -59,17 +72,22 @@ function buildHeatmap(model, rows, endDate = new Date(), weeks = 26) {
   };
 }
 
-function pickHighlightQuote(stats, milestones, tr, formatNumber) {
+function pickHighlightQuote(model, rows, stats, revisited, tr, formatNumber) {
   if (!stats.total) return tr("share-quote-empty");
-  const revisited = milestones.find((m) => m.id === "return")?.metric || 0;
   if (revisited >= 10) {
     return tr("share-quote-revisited", { count: formatNumber(revisited) });
   }
   if (stats.annotations >= 25) {
-    return tr("share-quote-annotations", {
-      annotations: formatNumber(stats.annotations),
-      articles: formatNumber(stats.articles),
-    });
+    const articles = new Set();
+    for (const row of rows)
+      if (model.category(row) === "annotations")
+        articles.add(model.articleKey(row));
+    if (!articles.has(null)) {
+      return tr("share-quote-annotations", {
+        annotations: formatNumber(stats.annotations),
+        articles: formatNumber(articles.size),
+      });
+    }
   }
   if (stats.activeDays >= 14) {
     return tr("share-quote-rhythm", {
@@ -123,10 +141,13 @@ function buildShareCardData({
   tr = (id) => id,
   now = new Date(),
 }) {
-  const rows = rangeMode === "current" ? currentRows : allRows;
+  const cutoff = model.localCutoff(now);
+  const recorded = (row) => model.dateOf(row.timestamp) <= cutoff;
+  const history = allRows.filter(recorded);
+  const rows = rangeMode === "current" ? currentRows.filter(recorded) : history;
   const stats = model.summarize(rows);
   const allMilestones = model.sortMilestones(
-    model.milestones(allRows, { publications }),
+    model.milestones(history, { publications, now }),
   );
   const showcaseMilestones = selectShareMilestones(
     allMilestones,
@@ -182,8 +203,16 @@ function buildShareCardData({
     const staleDays = (now.getTime() - latest.getTime()) / 86400000;
     if (rangeMode === "current" || staleDays > 180) heatmapEnd = latest;
   }
-  const heatmap = buildHeatmap(model, rows, heatmapEnd, 26);
-  const quote = pickHighlightQuote(stats, allMilestones, tr, fmtNum);
+  const heatmap = buildDailyHeatmap(model, dailyList, heatmapEnd, 26);
+  // Badges span the workspace. For the quote, count returns in the selection
+  // without also sorting those rows and collecting every badge's evidence.
+  let revisited = allMilestones.find((m) => m.id === "return")?.metric || 0;
+  if (rangeMode === "current") {
+    const progress = createMilestoneProgress();
+    model.milestones(rows, { now, progress });
+    revisited = progress.returns.size;
+  }
+  const quote = pickHighlightQuote(model, rows, stats, revisited, tr, fmtNum);
 
   return {
     theme: theme === "forest" ? "forest" : "editorial",
@@ -302,15 +331,15 @@ function pickReportHighlightQuote(report, tr, formatNumber) {
       count: formatNumber(metrics.revisitedArticles),
     });
   }
-  if ((metrics.annotations || 0) >= 15) {
-    return tr("share-quote-annotations", {
+  if (metrics.annotations >= 15 && metrics.newlyAnnotatedArticles > 0) {
+    return tr("share-report-quote-annotations", {
       annotations: formatNumber(metrics.annotations),
-      articles: formatNumber(metrics.positiveArticles || 0),
+      articles: formatNumber(metrics.newlyAnnotatedArticles),
     });
   }
-  if ((metrics.activeDays || 0) >= 10) {
+  if (metrics.recordedDays >= 10) {
     return tr("share-quote-rhythm", {
-      days: formatNumber(metrics.activeDays),
+      days: formatNumber(metrics.recordedDays),
     });
   }
   return tr("share-quote-steady", {
@@ -333,11 +362,13 @@ function buildReportShareData({
   const metrics = {
     total: Number(m.total || 0),
     activeDays: Number(m.activeDays || 0),
+    recordedDays: Number(m.recordedDays || 0),
     positiveArticles: Number(m.positiveArticles ?? m.articles ?? 0),
     // Ranked lists contain names and only the first five results.
     authors: Number.isSafeInteger(m.authors) ? m.authors : 0,
     journals: Number.isSafeInteger(m.journals) ? m.journals : 0,
     annotations: Number(m.annotations || 0),
+    newlyAnnotatedArticles: Number(report?.story?.newlyAnnotatedArticles || 0),
     notes: Number(m.notes || 0),
     reading: Number(m.reading || 0),
     library: Number(m.library || 0),
@@ -378,6 +409,7 @@ function buildReportShareData({
       newArticles: 0,
     },
     rhythm: report?.rhythm || {},
+    milestoneCount: report?.periodMilestones?.length || 0,
     milestones: (report?.periodMilestones || []).slice(0, 3),
     publicationsCount: (report?.periodPublications || []).length,
     includeFocusDetails: optInFocus,
@@ -403,10 +435,10 @@ function buildReportShareText(data, tr) {
       days: fmt(data.metrics.activeDays),
     }),
   ];
-  if (data.milestones?.length) {
+  if (data.milestoneCount) {
     lines.push(
       tr("share-report-text-milestones", {
-        count: fmt(data.milestones.length),
+        count: fmt(data.milestoneCount),
       }),
     );
   }
@@ -1334,7 +1366,7 @@ function renderReportShareCard(canvas, data, options = {}) {
   ctx.fillStyle = pal.inkSoft;
   ctx.font = `500 22px ${sans}`;
   ctx.fillText(
-    tr("share-card-hero-sub", {
+    tr("share-report-card-hero-sub", {
       articles: fmt(data.metrics.positiveArticles),
       days: fmt(data.metrics.activeDays),
     }),
@@ -1792,7 +1824,7 @@ function renderReportShareCard(canvas, data, options = {}) {
   const card5Title = hasFocusMode
     ? tr("report-section-focus")
     : hasMilestoneMode
-      ? tr("report-section-milestones")
+      ? tr("share-report-text-milestones", { count: fmt(data.milestoneCount) })
       : tr("share-report-highlights");
 
   ctx.fillStyle = pal.ink;
@@ -1913,6 +1945,9 @@ function renderReportShareCard(canvas, data, options = {}) {
     );
   } else if (hasMilestoneMode) {
     // Mode B: In-period milestones medallions (up to 3) + bottom summary strip
+    ctx.fillStyle = pal.muted;
+    ctx.font = `500 13px ${sans}`;
+    ctx.fillText(tr("report-milestone-scope"), pad + innerPad, y + 48, gridW);
     const count = data.milestones.length;
     const slotW = gridW / Math.max(1, count);
     const medalR = 44;
@@ -2004,13 +2039,10 @@ function renderReportShareCard(canvas, data, options = {}) {
       },
       {
         label: tr("share-report-avg-per-day"),
-        value: data.metrics.activeDays
-          ? (data.metrics.total / data.metrics.activeDays).toFixed(1)
+        value: data.metrics.recordedDays
+          ? (data.metrics.total / data.metrics.recordedDays).toFixed(1)
           : "0",
-        sub: tr("share-card-hero-sub", {
-          articles: fmt(data.metrics.positiveArticles),
-          days: fmt(data.metrics.activeDays),
-        }),
+        sub: `${tr("share-stat-days")} · ${fmt(data.metrics.recordedDays)}`,
         color: "#12b981",
       },
     ];
@@ -2488,20 +2520,6 @@ function attach(ui, zotero, win) {
     return badgeCache;
   }
 
-  function currentPeriodLabel() {
-    if (ui.period === "all") return tr("period-caption-all");
-    const selected = ui.byId("selected-period")?.textContent?.trim();
-    if (selected && ["today", "week", "month", "year"].includes(ui.period)) {
-      return selected;
-    }
-    if (ui.period === "custom") {
-      const from = ui.byId("date-from")?.value;
-      const to = ui.byId("date-to")?.value;
-      if (from && to) return `${from} — ${to}`;
-    }
-    return tr("period-caption-" + (ui.period || "all"));
-  }
-
   function closeShareDialog() {
     if (!modal) return;
     modal.remove();
@@ -2546,6 +2564,7 @@ function attach(ui, zotero, win) {
     const state = {
       theme: activeTheme,
       rangeMode: "all",
+      selection: showDashboardControls ? ui.currentShareSelection() : null,
       displayName: String(readPref(zotero, "shareName", "") || ""),
       includeTopCollection: false,
       includeFocusDetails: false,
@@ -2626,6 +2645,7 @@ function attach(ui, zotero, win) {
         const btn = make("button", "", tr(labelId));
         btn.type = "button";
         btn.dataset.shareScope = value;
+        if (value === "current") btn.disabled = !state.selection.valid;
         btn.addEventListener("click", () => {
           state.rangeMode = value;
           syncControls();
@@ -2950,17 +2970,16 @@ function attach(ui, zotero, win) {
         const allRows = ui.workspaceRows
           ? ui.workspaceRows()
           : ui.activities || [];
-        const currentRows = Array.isArray(ui.filtered) ? ui.filtered : allRows;
         const data = buildShareCardData({
           model: ui.model,
           allRows,
-          currentRows,
+          currentRows: state.selection.rows,
           relations: ui.relations || [],
           collections: ui.collections || [],
           publications: ui.publications || [],
           selectedBadgeIds: state.selectedBadgeIds,
           rangeMode: state.rangeMode,
-          periodLabel: currentPeriodLabel(),
+          periodLabel: state.selection.periodLabel,
           displayName: state.displayName,
           includeTopCollection: state.includeTopCollection,
           theme: state.theme,

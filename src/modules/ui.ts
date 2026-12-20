@@ -88,10 +88,12 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "Review",
     "updates-kind-system": "System",
     "updates-batch-title": "New milestones",
-    "updates-batch-summary": "{ $count } new tiers unlocked",
+    "updates-batch-summary": "{ $count } badges advanced",
     "updates-report-monthly": "Monthly report",
     "updates-report-annual": "Annual review",
-    "updates-report-summary": "{ $period } · { $count } activities",
+    "updates-report-summary":
+      "{ $period } · { $count } activities when generated",
+    "updates-report-library-only": "{ $period } · Library curation recorded",
     "updates-intro-title": "Research updates",
     "updates-intro-summary":
       "Badges, reports and reviews will appear here. Open Settings → Status bar to choose what you receive.",
@@ -99,7 +101,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-annotations": "{ $count } highlights across { $days } days.",
     "updates-why-notes": "{ $count } notes across { $days } days.",
     "updates-why-fallback": "From your annotations and notes.",
-    "updates-why-last-read": "last read { $days } days ago",
+    "updates-why-recorded": "Excerpt recorded on { $date }",
     "badge-name-rhythm": "Research Rhythm",
     "badge-name-papers": "Paper Trail",
     "badge-name-return": "Return to Ideas",
@@ -164,10 +166,11 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "回顾",
     "updates-kind-system": "系统",
     "updates-batch-title": "新的里程碑",
-    "updates-batch-summary": "解锁了 { $count } 个新等级",
+    "updates-batch-summary": "{ $count } 枚徽章升级",
     "updates-report-monthly": "每月回顾",
     "updates-report-annual": "年度回顾",
-    "updates-report-summary": "{ $period } · { $count } 条活动",
+    "updates-report-summary": "{ $period } · 生成时记录了 { $count } 条活动",
+    "updates-report-library-only": "{ $period } · 本期有文库整理记录",
     "updates-intro-title": "研究动态",
     "updates-intro-summary":
       "徽章、报告和研究回顾会显示在这里。可在“设置 → 状态栏”中选择接收哪些内容。",
@@ -175,7 +178,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-annotations": "{ $count } 处标记，分布在 { $days } 天里。",
     "updates-why-notes": "{ $count } 条笔记，分布在 { $days } 天里。",
     "updates-why-fallback": "来自你的批注和笔记。",
-    "updates-why-last-read": "上次阅读 { $days } 天前",
+    "updates-why-recorded": "片段记录于 { $date }",
     "badge-name-rhythm": "研究节律",
     "badge-name-papers": "文献足迹",
     "badge-name-return": "重回想法",
@@ -238,8 +241,11 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "Rückblick",
     "updates-kind-system": "System",
     "updates-batch-title": "Neue Meilensteine",
-    "updates-batch-summary": "{ $count } neue Stufen erreicht",
-    "updates-report-summary": "{ $period } · { $count } Aktivitäten",
+    "updates-batch-summary": "{ $count } Abzeichen sind aufgestiegen",
+    "updates-report-summary":
+      "{ $period } · { $count } Aktivitäten bei der Erstellung",
+    "updates-report-library-only":
+      "{ $period } · Bibliotheksverwaltung erfasst",
     "badge-name-rhythm": "Forschungsrhythmus",
     "badge-name-papers": "Papierspur",
     "badge-name-return": "Rückkehr zu Ideen",
@@ -264,7 +270,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-annotations": "{ $count } Markierungen an { $days } Tagen.",
     "updates-why-notes": "{ $count } Notizen an { $days } Tagen.",
     "updates-why-fallback": "Aus deinen Markierungen und Notizen.",
-    "updates-why-last-read": "zuletzt gelesen vor { $days } Tagen",
+    "updates-why-recorded": "Auszug vom { $date }",
   },
   "es-ES": {
     "updates-release": "Notas de la versión",
@@ -314,8 +320,11 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "Revisión",
     "updates-kind-system": "Sistema",
     "updates-batch-title": "Nuevos hitos",
-    "updates-batch-summary": "{ $count } niveles nuevos",
-    "updates-report-summary": "{ $period } · { $count } actividades",
+    "updates-batch-summary": "{ $count } insignias subieron de nivel",
+    "updates-report-summary":
+      "{ $period } · { $count } actividades al generar el informe",
+    "updates-report-library-only":
+      "{ $period } · Se registraron cambios de organización en la biblioteca",
     "badge-name-rhythm": "Ritmo de investigación",
     "badge-name-papers": "Rastro de artículos",
     "badge-name-return": "Volver a las ideas",
@@ -340,7 +349,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-annotations": "{ $count } subrayados en { $days } días.",
     "updates-why-notes": "{ $count } notas en { $days } días.",
     "updates-why-fallback": "De tus subrayados y notas.",
-    "updates-why-last-read": "última lectura hace { $days } días",
+    "updates-why-recorded": "Fragmento del { $date }",
   },
   "fr-FR": {
     "updates-release": "Notes de version",
@@ -392,8 +401,11 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "Relecture",
     "updates-kind-system": "Système",
     "updates-batch-title": "Nouveaux jalons",
-    "updates-batch-summary": "{ $count } nouveaux niveaux",
-    "updates-report-summary": "{ $period } · { $count } activités",
+    "updates-batch-summary": "{ $count } badges ont progressé",
+    "updates-report-summary":
+      "{ $period } · { $count } activités à la création du bilan",
+    "updates-report-library-only":
+      "{ $period } · Des modifications de la bibliothèque ont été enregistrées",
     "badge-name-rhythm": "Rythme de recherche",
     "badge-name-papers": "Traces de lecture",
     "badge-name-return": "Retour aux idées",
@@ -418,7 +430,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-annotations": "{ $count } annotations sur { $days } jours.",
     "updates-why-notes": "{ $count } notes sur { $days } jours.",
     "updates-why-fallback": "D'après vos annotations et notes.",
-    "updates-why-last-read": "dernière lecture il y a { $days } jours",
+    "updates-why-recorded": "Extrait du { $date }",
   },
   "ja-JP": {
     "updates-release": "プラグインの更新情報",
@@ -469,8 +481,11 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "振り返り",
     "updates-kind-system": "システム",
     "updates-batch-title": "新しいマイルストーン",
-    "updates-batch-summary": "{ $count } 個の新しいレベル",
-    "updates-report-summary": "{ $period } · { $count } 件のアクティビティ",
+    "updates-batch-summary": "バッジ { $count } 個のレベルが上がりました",
+    "updates-report-summary":
+      "{ $period } · 作成時点で { $count } 件のアクティビティ",
+    "updates-report-library-only":
+      "{ $period } · ライブラリの整理記録があります",
     "badge-name-rhythm": "研究リズム",
     "badge-name-papers": "論文の軌跡",
     "badge-name-return": "アイデアへの回帰",
@@ -496,7 +511,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
       "{ $days } 日間に { $count } 件のハイライトがあります。",
     "updates-why-notes": "{ $days } 日間に { $count } 件のノートがあります。",
     "updates-why-fallback": "あなたのハイライトとノートから。",
-    "updates-why-last-read": "最後に読んだのは { $days } 日前",
+    "updates-why-recorded": "抜粋の記録日 { $date }",
   },
   "ko-KR": {
     "updates-release": "플러그인 업데이트 내역",
@@ -547,8 +562,10 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "다시 보기",
     "updates-kind-system": "시스템",
     "updates-batch-title": "새로운 마일스톤",
-    "updates-batch-summary": "{ $count }개의 새 단계",
-    "updates-report-summary": "{ $period } · { $count }개 활동",
+    "updates-batch-summary": "배지 { $count }개의 등급이 올랐습니다",
+    "updates-report-summary": "{ $period } · 생성 시점의 활동 { $count }개",
+    "updates-report-library-only":
+      "{ $period } · 라이브러리 정리 기록이 있습니다",
     "badge-name-rhythm": "연구 리듬",
     "badge-name-papers": "논문 흔적",
     "badge-name-return": "아이디어로 되돌아가기",
@@ -574,7 +591,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
       "{ $days }일 동안 { $count }개의 하이라이트가 있습니다.",
     "updates-why-notes": "{ $days }일 동안 { $count }개의 노트가 있습니다.",
     "updates-why-fallback": "내 하이라이트와 노트에서.",
-    "updates-why-last-read": "마지막으로 읽은 지 { $days }일 전",
+    "updates-why-recorded": "발췌 기록일 { $date }",
   },
   "pt-BR": {
     "updates-release": "Notas da versão",
@@ -624,8 +641,11 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-rediscover": "Revisão",
     "updates-kind-system": "Sistema",
     "updates-batch-title": "Novos marcos",
-    "updates-batch-summary": "{ $count } novos níveis",
-    "updates-report-summary": "{ $period } · { $count } atividades",
+    "updates-batch-summary": "{ $count } selos subiram de nível",
+    "updates-report-summary":
+      "{ $period } · { $count } atividades ao gerar o relatório",
+    "updates-report-library-only":
+      "{ $period } · Há registros de organização da biblioteca",
     "badge-name-rhythm": "Ritmo de pesquisa",
     "badge-name-papers": "Trilha de artigos",
     "badge-name-return": "Retorno às ideias",
@@ -650,7 +670,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-why-annotations": "{ $count } destaques em { $days } dias.",
     "updates-why-notes": "{ $count } notas em { $days } dias.",
     "updates-why-fallback": "Das suas anotações e notas.",
-    "updates-why-last-read": "última leitura há { $days } dias",
+    "updates-why-recorded": "Trecho registrado em { $date }",
   },
 };
 
@@ -703,6 +723,14 @@ function rediscoverWhy(
   );
   if (kind === "comment")
     return localizedString("updates-why-comment", "You wrote a comment here.");
+  // Earlier snapshots combined note and annotation dates. The number of
+  // days for just one type cannot be recovered from that total.
+  if (
+    !value.recordedDate &&
+    Number(value.notes) > 0 &&
+    Number(value.annotations) > 0
+  )
+    return null;
   if (kind === "annotations" || kind === "notes") {
     const key =
       kind === "annotations" ? "updates-why-annotations" : "updates-why-notes";
@@ -717,18 +745,17 @@ function rediscoverWhy(
   return null;
 }
 
-function rediscoverLastRead(payload: Record<string, unknown>): string {
+function rediscoverRecordedDate(payload: Record<string, unknown>): string {
   const reason = payload.reason;
   if (!reason || typeof reason !== "object") return "";
-  const days = Math.max(
-    1,
-    Number((reason as Record<string, unknown>).lastDays) || 0,
-  );
-  if (!days) return "";
+  // Older issues only store the age of the latest activity in the group.
+  // It may be unrelated to the featured excerpt, so don't infer its date.
+  const date = (reason as Record<string, unknown>).recordedDate;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
   return localizedString(
-    "updates-why-last-read",
-    "last read { $days } days ago",
-  ).replace(/\{\s*\$?days\s*\}/g, String(days));
+    "updates-why-recorded",
+    "Excerpt recorded on { $date }",
+  ).replace(/\{\s*\$?date\s*\}/g, date);
 }
 
 function updateFromRecord(
@@ -747,7 +774,7 @@ function updateFromRecord(
         title = localizedString("updates-batch-title", "New milestones");
         summary = localizedString(
           "updates-batch-summary",
-          "{ $count } new tiers",
+          "{ $count } badges advanced",
         ).replace(
           /\{\s*\$?count\s*\}/g,
           compactNumber(Number(payload.count) || 0, locale),
@@ -776,10 +803,17 @@ function updateFromRecord(
         row.periodStart && row.periodEnd
           ? `${row.periodStart} – ${row.periodEnd}`
           : "";
-      summary = localizedString(
-        "updates-report-summary",
-        "{ $period } · { $count } activities",
-      )
+      const message =
+        reportKind === "year" && payload.count === 0
+          ? localizedString(
+              "updates-report-library-only",
+              "{ $period } · Library curation recorded",
+            )
+          : localizedString(
+              "updates-report-summary",
+              "{ $period } · { $count } activities when generated",
+            );
+      summary = message
         .replace(/\{\s*\$?period\s*\}/g, period)
         .replace(
           /\{\s*\$?count\s*\}/g,
@@ -803,7 +837,7 @@ function updateFromRecord(
         localizedString("updates-kind-rediscover", "From your reading history"),
       );
       summary =
-        [rediscoverWhy(payload, locale), rediscoverLastRead(payload)]
+        [rediscoverWhy(payload, locale), rediscoverRecordedDate(payload)]
           .filter(Boolean)
           .join(" · ") ||
         localizedString(

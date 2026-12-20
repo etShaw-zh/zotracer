@@ -15,18 +15,24 @@ const row = (id, text, extra = {}) => ({
   timestamp: "2025-01-01 12:00:00",
   ...extra,
 });
-test("normalizes inert HTML/entities and deduplicates newest per article", () => {
+test("keeps distinct items with identical passages and collapses duplicate snapshots of each", () => {
   assert.equal(
     m.normalizeText("<p>Hello&nbsp;&amp; &#65;</p><script>bad()</script>"),
     "Hello & A",
   );
   const e = m.buildEvidence([
-    row(1, "<p>Hello</p>"),
+    row(1, "<p>Hello</p>", { noteKey: "N2" }),
     row(2, "Hello", { timestamp: "2026-01-01 12:00:00" }),
     row(3, "", { annotationText: null }),
+    row(4, "<p>Hello</p>"),
   ]);
-  assert.equal(e.length, 1);
-  assert.equal(e[0].id, "2");
+  assert.deepEqual(
+    e.map(({ id, text }) => [id, text]),
+    [
+      ["2", "Hello"],
+      ["4", "Hello"],
+    ],
+  );
   assert.equal(
     m.buildEvidence([
       row(1, "same", { articleKey: null }),
@@ -204,7 +210,7 @@ test("subscription evidence keeps title-only provenance and actual item identity
   assert.equal(e.itemID, 20);
   assert.equal(e.articleId, 20);
   assert.deepEqual(e.sourceNames, ["Feed A", "Feed B"]);
-  assert.equal(e.timestamp, "2025-01-02T03:04:05.000Z");
+  assert.equal(e.timestamp, new Date(2025, 0, 2, 3, 4, 5).toISOString());
   assert.equal(e.publicationDate, "1999-01-01");
   assert.equal(
     m.buildSubscriptionEvidence(rssData(), { sourceId: "9" }).length,
@@ -222,6 +228,23 @@ test("subscription evidence keeps title-only provenance and actual item identity
     m.dailyPicks([e], new Date(2025, 0, 2))[0].reason,
     "recorded-article",
   );
+});
+test("late local subscription times stay on the recorded day and zoned instants keep their offset", () => {
+  const data = rssData();
+  data.articles = [
+    "2026-12-19 21:05:06",
+    "2026-12-19T21:05:06+09:00",
+    "2026-12-19T21:05:06Z",
+  ].map((firstSeenAt, id) => ({ ...data.articles[0], id, firstSeenAt }));
+  const byId = new Map(
+    m.buildSubscriptionEvidence(data).map((e) => [e.id, e.timestamp]),
+  );
+  assert.equal(
+    byId.get("rss:0"),
+    new Date(2026, 11, 19, 21, 5, 6).toISOString(),
+  );
+  assert.equal(byId.get("rss:1"), "2026-12-19T12:05:06.000Z");
+  assert.equal(byId.get("rss:2"), "2026-12-19T21:05:06.000Z");
 });
 test("subscription dates remain recorded dates and unknown dates are never invented", () => {
   const data = rssData();

@@ -117,6 +117,144 @@ test("buildShareCardData aggregates stats, respects privacy defaults, and toggle
   assert.equal(currentWithCol.unlockedCount, allData.unlockedCount);
 });
 
+test("share heatmap colors use the peak within its visible weeks", () => {
+  const rows = [
+    ...makeSampleRows().map((r) => ({ ...r, timestamp: "2023-01-10" })),
+    { timestamp: "2025-03-02", activityType: "open_file" },
+    { timestamp: "2025-03-20 18:00:00", activityType: "open_file" },
+    { timestamp: "2025-04-01", activityType: "open_file" },
+    { timestamp: "2025-04-01", activityType: "open_file" },
+  ];
+  const heatmap = share.buildHeatmap(model, rows, new Date(2025, 2, 20, 12));
+  assert.equal(heatmap.maxCount, 1);
+  assert.equal(heatmap.cells.filter((cell) => cell.count).length, 1);
+  assert.equal(heatmap.cells.find((cell) => cell.count).level, 4);
+});
+
+test("current share highlights stay in range while badges retain workspace history", () => {
+  const now = new Date(2025, 4, 4, 12);
+  const history = [1, 2, 3].flatMap((day) =>
+    Array.from({ length: 10 }, (_, articleId) => ({
+      timestamp: new Date(2025, 4, day),
+      articleId,
+      activityType: "open_file",
+    })),
+  );
+  const currentRows = [
+    { timestamp: now, activityType: "open_file", articleId: 30 },
+  ];
+  const args = {
+    model,
+    now,
+    allRows: [...history, ...currentRows],
+    currentRows,
+    tr: l10n.t,
+  };
+  const current = share.buildShareCardData({ ...args, rangeMode: "current" });
+  assert.equal(current.quote, l10n.t("share-quote-steady", { count: 1 }));
+  assert.equal(current.milestones.find((m) => m.id === "return").metric, 10);
+  assert.equal(
+    share.buildShareCardData(args).quote,
+    l10n.t("share-quote-revisited", { count: 10 }),
+  );
+  const selected = share.buildShareCardData({
+    ...args,
+    rangeMode: "current",
+    currentRows: history,
+    allRows: [...history, ...history.map((row) => ({ ...row, articleId: 11 }))],
+  });
+  assert.equal(selected.quote, l10n.t("share-quote-revisited", { count: 10 }));
+});
+
+test("future events are absent from all-time and selected share cards", () => {
+  const now = new Date(2025, 4, 7, 12);
+  const rows = Array.from({ length: 7 }, (_, i) => ({
+    timestamp: new Date(2025, 4, i + 1, 18),
+    articleId: 1,
+    activityType: "open_file",
+  }));
+  for (const rangeMode of ["all", "current"]) {
+    const data = share.buildShareCardData({
+      model,
+      now,
+      allRows: rows,
+      currentRows: rows,
+      rangeMode,
+    });
+    assert.equal(data.stats.total, 6);
+    assert.equal(data.milestones.find((m) => m.id === "rhythm").tier, 0);
+    assert.equal(data.lastDate, "2025-05-06");
+    assert.equal(
+      data.heatmap.cells.reduce((n, c) => n + c.count, 0),
+      6,
+    );
+  }
+});
+
+test("annotation highlights count papers with matching annotation evidence", () => {
+  const now = new Date(2025, 4, 8);
+  const created = Array.from({ length: 25 }, (_, i) => ({
+    timestamp: "2025-05-01",
+    articleId: 1,
+    activityType: "highlight_annotation",
+    event: "add",
+    annotationKey: "A" + i,
+    libraryId: 1,
+  }));
+  const allRows = [
+    ...created,
+    {
+      ...created[0],
+      articleId: 2,
+      event: "modify",
+      activityType: "modify_annotation",
+      annotationKey: "OLD",
+    },
+    {
+      timestamp: "2025-05-02",
+      articleId: 3,
+      activityType: "open_file",
+      libraryId: 1,
+    },
+    {
+      timestamp: "2025-05-03",
+      articleId: 4,
+      activityType: "add_item",
+      libraryId: 1,
+    },
+  ];
+  const tr = l10n.t;
+  const card = share.buildShareCardData({ model, allRows, tr, now });
+  assert.equal(
+    card.quote,
+    tr("share-quote-annotations", { annotations: 26, articles: 2 }),
+  );
+  const report = reportModel.buildPeriodicReport({
+    now,
+    kind: "month",
+    allRows,
+  });
+  const poster = share.buildReportShareData({ report, tr });
+  assert.equal(
+    poster.quote,
+    tr("share-report-quote-annotations", { annotations: 25, articles: 1 }),
+  );
+  assert.equal(report.story.annotatedArticles, 2);
+  assert.equal(report.metrics.positiveArticles, 3);
+  const standalone = created.map((row) => ({ ...row, articleId: null }));
+  const standalones = reportModel.buildPeriodicReport({
+    now,
+    kind: "month",
+    allRows: standalone,
+  });
+  assert.equal(standalones.metrics.annotations, 25);
+  for (const { quote } of [
+    share.buildShareCardData({ model, now, allRows: standalone, tr }),
+    share.buildReportShareData({ report: standalones, tr }),
+  ])
+    assert.equal(quote, tr("share-quote-steady", { count: 25 }));
+});
+
 test("buildShareText produces a localized caption without links", () => {
   const allRows = makeSampleRows();
   const tr = (id, args) => l10n.t(id, args);
@@ -497,7 +635,7 @@ test("report posters count creations in the headline but all activities in the c
   );
 });
 
-function reportPosterText(data, tr) {
+function captureCanvas() {
   const texts = [];
   const canvas = {
     getContext: () =>
@@ -511,6 +649,61 @@ function reportPosterText(data, tr) {
         { get: (target, key) => target[key] ?? (() => {}) },
       ),
   };
+  return { canvas, texts };
+}
+
+test("the current share toggle takes its label and rows from one selection", async () => {
+  for (const valid of [true, false]) {
+    const { canvas, texts } = captureCanvas();
+    const nodes = [];
+    const node = (tag) => {
+      const element = {
+        dataset: {},
+        classList: { toggle() {} },
+        append() {},
+        setAttribute() {},
+        focus() {},
+        addEventListener(event, fn) {
+          this[event] = fn;
+        },
+        ...(tag === "canvas" ? canvas : {}),
+      };
+      nodes.push(element);
+      return element;
+    };
+    const allRows = makeSampleRows();
+    const ui = {
+      model,
+      node,
+      icon: node,
+      byId: () => null,
+      workspaceRows: () => allRows,
+      filtered: allRows.slice(0, 2),
+      currentShareSelection: () => ({
+        rows: allRows.slice(0, 7),
+        periodLabel: "Ranking period",
+        valid,
+      }),
+    };
+    share.attach(
+      ui,
+      {},
+      { document: { documentElement: node(), querySelector: () => null } },
+    );
+    await ui.openShareDialog();
+    const toggle = nodes.find((el) => el.dataset.shareScope === "current");
+    assert.equal(Boolean(toggle.disabled), !valid);
+    if (valid) {
+      texts.length = 0;
+      toggle.click();
+      assert.ok(texts.includes("Ranking period"));
+      assert.ok(texts.includes(l10n.t("share-quote-steady", { count: 7 })));
+    }
+  }
+});
+
+function reportPosterText(data, tr) {
+  const { canvas, texts } = captureCanvas();
   share.renderReportShareCard(canvas, data, { tr });
   assert.equal(canvas.width, share.CARD_WIDTH);
   assert.equal(canvas.height, share.CARD_HEIGHT);
@@ -534,6 +727,87 @@ test("a streak of attachment-only weeks is a recording streak with no research d
   assert.equal(data.rhythm.longestWeekStreak, 4);
   assert.equal(data.quote, tr("share-report-quote-streak", { weeks: 4 }));
   assert.doesNotMatch(data.quote, /reading days|\$days/);
+});
+
+test("report poster daily average counts every recorded date including library-only days", () => {
+  const added = {
+    timestamp: "2025-05-01",
+    articleId: 1,
+    activityType: "add_item",
+  };
+  const read = {
+    timestamp: "2025-05-02",
+    articleId: 1,
+    activityType: "open_file",
+  };
+  const tr = l10n.t;
+  for (const kind of ["month", "year"]) {
+    for (const allRows of [[added], [added, read]]) {
+      const report = reportModel.buildPeriodicReport({
+        kind,
+        allRows,
+        now: new Date(2025, 4, 20),
+      });
+      const data = share.buildReportShareData({ report, tr });
+      const texts = reportPosterText(data, tr);
+      const index = texts.indexOf(tr("share-report-avg-per-day"));
+      assert.notEqual(index, -1);
+      assert.equal(texts[index + 1], "1.0");
+      assert.equal(data.metrics.activeDays, allRows.length - 1);
+      assert.equal(data.metrics.recordedDays, allRows.length);
+      assert.ok(
+        texts.includes(
+          tr("share-report-card-hero-sub", {
+            articles: data.metrics.positiveArticles,
+            days: data.metrics.activeDays,
+          }),
+        ),
+      );
+    }
+  }
+});
+
+test("report caption counts all reached levels even when the poster displays three", () => {
+  const allRows = Array.from({ length: 14 }, (_, i) => ({
+    timestamp: new Date(2026, 2, i + 1),
+    activityType: "highlight_annotation",
+    articleId: i + 1,
+    annotationId: i + 1,
+  }));
+  const report = reportModel.buildPeriodicReport({
+    kind: "month",
+    allRows,
+    now: new Date(2026, 2, 20),
+  });
+  const data = share.buildReportShareData({ report, tr: l10n.t });
+  assert.equal(report.periodMilestones.length, 4);
+  assert.equal(data.milestones.length, 3);
+  const caption = l10n.t("share-report-text-milestones", { count: 4 });
+  assert.ok(share.buildReportShareText(data, l10n.t).includes(caption));
+  const poster = reportPosterText(data, l10n.t);
+  assert.ok(poster.includes(caption));
+  assert.ok(poster.includes(l10n.t("report-milestone-scope")));
+});
+
+test("the recording rhythm quote uses all recorded dates", () => {
+  const allRows = Array.from({ length: 14 }, (_, i) => ({
+    timestamp: new Date(2026, 2, i + 1),
+    activityType: i >= 10 ? "add_item" : "open_file",
+    articleId: i + 1,
+  }));
+  const now = new Date(2026, 2, 20);
+  const report = reportModel.buildPeriodicReport({
+    kind: "month",
+    now,
+    allRows,
+  });
+  assert.equal(report.metrics.activeDays, 10);
+  const tr = l10n.t;
+  for (const { quote } of [
+    share.buildShareCardData({ model, now, allRows, tr }),
+    share.buildReportShareData({ report, tr }),
+  ])
+    assert.equal(quote, tr("share-quote-rhythm", { days: 14 }));
 });
 
 test("report posters share only available totals, never the names or sizes of ranked lists", () => {

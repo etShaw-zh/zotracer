@@ -1,3 +1,4 @@
+import { timestampText } from "./db/model";
 import { collectionClause } from "./collectionScope";
 /**
  * Compact activity totals for the title-bar status widget.
@@ -156,10 +157,15 @@ export async function readEffectiveActivitySummary(
   now: Date = new Date(),
   excludedLibraryIDs: number[] = [],
 ): Promise<ActivitySummary> {
-  return summarizeDays(await readEffectiveDays(db, excludedLibraryIDs), now);
+  return summarizeDays(
+    (await readEffectiveDays(db, now, excludedLibraryIDs)).days,
+    now,
+  );
 }
 
 export class ActivitySummaryCache {
+  private next = "";
+  private asOf = "";
   private days?: DayCount[];
   private scope = "";
   private dirtyFrom?: string;
@@ -173,43 +179,93 @@ export class ActivitySummaryCache {
     this.days = undefined;
   }
   async read(db: Queryable, now: Date, excluded: number[], excludedItems = "") {
+    return summarizeDays(
+      await this.workspaceDays(db, now, excluded, excludedItems),
+      now,
+    );
+  }
+
+  /** Use the widget cache for All. A scoped footer must not evict it. */
+  async history(
+    db: Queryable,
+    now: Date,
+    excluded: number[],
+    excludedItems = "",
+    included?: number[],
+  ) {
+    const days = included
+      ? (
+          await readEffectiveDays(
+            db,
+            now,
+            excluded,
+            undefined,
+            excludedItems,
+            included,
+          )
+        ).days
+      : await this.workspaceDays(db, now, excluded, excludedItems);
+    let first: string | null = null;
+    for (const { day } of days) if (first === null || day < first) first = day;
+    return { first, activeDays: days.length };
+  }
+
+  private async workspaceDays(
+    db: Queryable,
+    now: Date,
+    excluded: number[],
+    excludedItems: string,
+  ) {
     const scope = [...excluded].sort().join(",") + ":" + excludedItems;
-    if (!this.days || scope !== this.scope) {
-      this.days = await readEffectiveDays(
-        db,
-        excluded,
-        undefined,
-        excludedItems,
-      );
-      this.scope = scope;
-      this.dirtyFrom = undefined;
-    } else if (this.dirtyFrom) {
+    const cutoff = timestampText(+now);
+    if (scope !== this.scope || cutoff < this.asOf) this.invalidate();
+    if (this.next && cutoff >= this.next)
+      this.invalidate(new Date(this.next.replace(" ", "T")));
+    if (!this.days || this.dirtyFrom) {
       const start = this.dirtyFrom;
-      const recent = await readEffectiveDays(
+      const { days, next } = await readEffectiveDays(
         db,
+        now,
         excluded,
         start,
         excludedItems,
       );
-      this.days = this.days.filter((entry) => entry.day < start).concat(recent);
+      this.days =
+        start && this.days
+          ? this.days.filter((entry) => entry.day < start).concat(days)
+          : days;
+      if (!start || !this.next || this.next >= start) this.next = next;
+      this.scope = scope;
       this.dirtyFrom = undefined;
     }
-    return summarizeDays(this.days, now);
+    this.asOf = cutoff;
+    return this.days;
   }
 }
 
 async function readEffectiveDays(
   db: Queryable,
+  now: Date,
   excludedLibraryIDs: number[],
   start?: string,
   excludedItems = "",
+  included?: number[],
 ) {
+  if (included?.length === 0) return { days: [], next: "" };
+  const cutoff = timestampText(+now);
   // Include the prior day for sessions continuing across local midnight.
   const since = start ? " AND a.timestamp>=?" : "";
   const prior = start
     ? dayKey(shiftDay(new Date(start + "T12:00:00"), -1))
     : "";
   const filter = feedFilter(excludedLibraryIDs);
+  if (included) {
+    filter.sql +=
+      " AND COALESCE(p.library_id,s.library_id) IN (" +
+      included.map(() => "?").join(",") +
+      ")";
+    filter.params.push(...included);
+  }
   const params: unknown[] = [...filter.params];
   const collections = collectionClause(excludedItems, params);
   const joins = !filter.sql
@@ -217,11 +273,13 @@ async function readEffectiveDays(
     : `LEFT JOIN items s ON s.id=a.subject_item_id
     LEFT JOIN items p ON p.id=a.article_id`;
   const nonReading = await db.queryAsync(
-    `SELECT substr(a.timestamp, 1, 10) AS day, COUNT(*) AS count
+    `SELECT substr(a.timestamp, 1, 10) AS day,
+        COUNT(CASE WHEN a.timestamp<=? THEN 1 END) AS count,
+        MIN(CASE WHEN a.timestamp>? THEN a.timestamp END) AS pending
       FROM activities a ${joins}
       WHERE a.visible = 1 AND NOT ${READING_SQL}${filter.sql}${collections}${since}
       GROUP BY day ORDER BY day DESC`,
-    [...params, ...(start ? [start] : [])],
+    [cutoff, cutoff, ...params, ...(start ? [start] : [])],
   );
   const reading = await db.queryAsync(
     `SELECT json_object(${SESSION_FIELDS_SQL}) AS packed
@@ -231,65 +289,42 @@ async function readEffectiveDays(
     [...params, ...(start ? [prior] : [])],
   );
   const byDay = new Map<string, number>();
+  // Keep the first future timestamp so an idle cache becomes current
+  // even without a database write or a date change.
+  let next = "";
   for (const row of nonReading) {
+    if (typeof row.pending === "string" && (!next || row.pending < next))
+      next = row.pending;
     const day = String(row.day || "");
-    if (day) byDay.set(day, (byDay.get(day) || 0) + (Number(row.count) || 0));
+    if (DAY_PATTERN.test(day) && Number(row.count) > 0)
+      byDay.set(day, Number(row.count));
   }
   for (const row of effectiveOrderedReadingRows(unpackSessions(reading))) {
+    if (row.timestamp > cutoff) {
+      if (!next || row.timestamp < next) next = row.timestamp;
+      break;
+    }
     const day = String(row.timestamp || "").slice(0, 10);
-    if (day && (!start || day >= start))
+    if (DAY_PATTERN.test(day) && (!start || day >= start))
       byDay.set(day, (byDay.get(day) || 0) + 1);
   }
-  return [...byDay].map(([day, count]) => ({ day, count }));
+  return { days: [...byDay].map(([day, count]) => ({ day, count })), next };
 }
 
 export { summarizeDays };
 
-/** Day-level totals for the whole recorded history, newest first. */
+/** Limit by effective days only after collapsing reading sessions. */
 export async function readDayCounts(
   db: Queryable,
   limit = MAX_STREAK_DAYS,
   excludedLibraryIDs: number[] = [],
+  now = new Date(),
 ): Promise<DayCount[]> {
-  const excluded = [
-    ...new Set(
-      excludedLibraryIDs.filter((id) => Number.isSafeInteger(id) && id > 0),
-    ),
-  ];
-  const rows = excluded.length
-    ? await db.queryAsync(
-        `SELECT substr(a.timestamp, 1, 10) AS day, COUNT(*) AS count
-          FROM activities a
-          LEFT JOIN items s ON s.id=a.subject_item_id
-          LEFT JOIN items p ON p.id=a.article_id
-          WHERE a.visible = 1
-            AND (
-              COALESCE(p.library_id, s.library_id) IS NULL
-              OR COALESCE(p.library_id, s.library_id) NOT IN (${excluded.map(() => "?").join(",")})
-            )
-          GROUP BY day ORDER BY day DESC LIMIT ?`,
-        [...excluded, limit],
-      )
-    : await db.queryAsync(
-        "SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS count FROM activities WHERE visible = 1 GROUP BY day ORDER BY day DESC LIMIT ?",
-        [limit],
-      );
-  return (rows || []).map((row) => ({
-    day: String(row?.day ?? ""),
-    count: Number(row?.count) || 0,
-  }));
+  const { days } = await readEffectiveDays(db, now, excludedLibraryIDs);
+  return days.sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit);
 }
 
-export async function readActivitySummary(
-  db: Queryable,
-  now: Date = new Date(),
-  excludedLibraryIDs: number[] = [],
-): Promise<ActivitySummary> {
-  return summarizeDays(
-    await readDayCounts(db, MAX_STREAK_DAYS, excludedLibraryIDs),
-    now,
-  );
-}
+export { readEffectiveActivitySummary as readActivitySummary };
 
 /** Heat level 0-4 for a day bucket, scaled against the busiest day shown. */
 export function heatLevel(count: number, max: number) {

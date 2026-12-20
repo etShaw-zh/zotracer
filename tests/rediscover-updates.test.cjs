@@ -82,8 +82,63 @@ test("a candidate carries the signals that explain its recommendation", () => {
       days: 3,
       months: 9,
       lastDays: 285,
+      recordedDate: "2026-02-05",
     },
   );
+});
+
+test("an inbox review and its linked card use the same item keys, dates and featured fragment", async () => {
+  const discovery = await import("../src/dashboard/discovery-model.mjs");
+  const now = new Date(2026, 11, 20);
+  const events = [
+    annotation("PAPER", "2026-06-15", { id: 1, annotationKey: "A1" }),
+    annotation("PAPER", "2026-06-16", {
+      id: 2,
+      annotationKey: "A2",
+      annotationText: "old version",
+    }),
+    annotation("PAPER", "2026-06-17", {
+      id: 3,
+      annotationKey: "A2",
+      activityType: "modify_annotation",
+    }),
+    {
+      id: 4,
+      articleKey: "PAPER",
+      libraryId: 1,
+      noteKey: "N1",
+      noteText: "First note",
+      activityType: "add_note",
+      timestamp: "2026-06-19 09:00:00",
+    },
+  ];
+  function check(expectedKind, expectedDays, date) {
+    const notification = selectRediscover(events, new Set(), {
+      now: +now,
+      from: 0,
+      to: +now,
+    });
+    const [card] = discovery.reviewPicks(
+      discovery.buildEvidence(events).reverse(),
+      now,
+      1,
+      { includeAllDates: true },
+    );
+    for (const reason of [notification.reason, card.reason]) {
+      assert.equal(reason.kind, expectedKind);
+      assert.equal(reason.annotations, 2);
+      assert.equal(reason.notes, events.length - 3);
+      assert.equal(reason.days, expectedDays);
+    }
+    assert.equal(notification.reason.recordedDate, date);
+    assert.equal(card.evidence[0].timestamp.slice(0, 10), date);
+  }
+  check("annotations", 2, "2026-06-17");
+  events.push(
+    { ...events[3], id: 5, noteKey: "N2" },
+    { ...events[3], id: 6, noteKey: "N3" },
+  );
+  check("notes", 1, "2026-06-19");
 });
 
 test("the weekly message and Rediscover rank the same article", async () => {

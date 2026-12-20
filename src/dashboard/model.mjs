@@ -16,6 +16,20 @@ function dateOf(value) {
     );
   return new Date(value ?? NaN);
 }
+// Activity timestamps store local calendar time without an offset. During
+// the repeated DST hour use the same occurrence as dateOf(timestamp) and SQL.
+function localCutoff(value = new Date()) {
+  const d = dateOf(value);
+  return new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    d.getHours(),
+    d.getMinutes(),
+    d.getSeconds(),
+    d.getMilliseconds(),
+  );
+}
 function dayKey(value) {
   const d = dateOf(value),
     pad = (n) => String(n).padStart(2, "0");
@@ -72,9 +86,18 @@ function groupActivities(rows, sourceRows = rows) {
       groups.push(group);
     }
     group.rows.push(row);
-    const type = group.types.find((type) => type.type === row.activityType);
+    const type = group.types.find(
+      (type) =>
+        type.type === row.activityType &&
+        type.itemType === (row.itemType || undefined),
+    );
     if (type) type.count++;
-    else group.types.push({ type: row.activityType, count: 1 });
+    else
+      group.types.push({
+        type: row.activityType,
+        ...(row.itemType ? { itemType: row.itemType } : {}),
+        count: 1,
+      });
     if (time < dateOf(group.start).getTime()) group.start = row.timestamp;
     if (time > dateOf(group.end).getTime()) group.end = row.timestamp;
     previous = row;
@@ -122,6 +145,7 @@ function filterActivities(rows, options = {}) {
   const {
     start,
     end,
+    hour = null,
     type = "all",
     tags = [],
     colors = [],
@@ -135,7 +159,9 @@ function filterActivities(rows, options = {}) {
       if (
         !Number.isFinite(date.getTime()) ||
         (start && date < start) ||
-        (end && date > end)
+        (end && date > end) ||
+        // Match trendBuckets even when daylight saving skips or repeats an hour.
+        (hour != null && date.getHours() !== hour)
       )
         return false;
       if (type !== "all" && category(row) !== type && row.activityType !== type)
@@ -333,8 +359,23 @@ function entityIndex(relations) {
     return name.replace(/([\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, "$1");
   };
   const authorName = (entity) => displayAuthorName(entity).toLowerCase();
+  // The repository keeps unverified observations separate. Resolve titles
+  // only for display, using the aliases of journals with validated identifiers.
+  const journalName = (value) => cleanName(value).toLowerCase();
+  const identified = (j) =>
+    j?.id != null && (!j.identityStatus || j.identityStatus === "identified");
+  const knownJournals = new Map();
   const knownOrcids = new Map();
   for (const relation of relations) {
+    const journal = relation.journal;
+    if (identified(journal)) {
+      for (const alias of [journal.name, journal.sourceName]) {
+        const name = journalName(alias);
+        if (!name) continue;
+        if (!knownJournals.has(name)) knownJournals.set(name, new Map());
+        knownJournals.get(name).set(journal.id, journal);
+      }
+    }
     for (const author of relation.authors || []) {
       if ((author.role && author.role !== "author") || !author.orcid) continue;
       const name = authorName(author);
@@ -358,7 +399,19 @@ function entityIndex(relations) {
         if (!author.role || author.role === "author")
           result.set(authorKey(author), author);
     } else if (related?.journal) {
-      result.set(related.journal.id, related.journal);
+      const journal = related.journal;
+      const name = journalName(journal.name);
+      const matches = knownJournals.get(name);
+      const conflict = journal.identityStatus === "conflict";
+      if (identified(journal)) result.set(journal.id, journal);
+      else if (!conflict && matches?.size === 1) {
+        const match = matches.values().next().value;
+        result.set(match.id, match);
+      } else if (name) {
+        const unresolved = conflict || matches?.size > 1;
+        const id = (unresolved ? "ambiguous:" : "name:") + name;
+        result.set(id, { id, name: cleanName(journal.name), unresolved });
+      }
     }
     return result;
   }
@@ -374,10 +427,18 @@ function createEntityCounter(relations) {
     const journals = new Set();
     for (const id of articleKeys) {
       for (const key of entities(id, "authors").keys()) authors.add(key);
-      for (const key of entities(id, "journals").keys()) journals.add(key);
+      for (const [key, journal] of entities(id, "journals"))
+        if (!journal.unresolved) journals.add(key);
     }
     return { authors: authors.size, journals: journals.size };
   };
+}
+
+function countRankedEntities(ranks) {
+  return ranks.reduce(
+    (count, group) => (group.unresolved ? count : count + 1),
+    0,
+  );
 }
 
 function rankEntities(rows, relations, kind) {
@@ -389,6 +450,7 @@ function rankEntities(rows, relations, kind) {
       if (!group) {
         group = {
           id: entity.id,
+          ...(entity.unresolved ? { unresolved: true } : {}),
           title: kind === "authors" ? displayAuthorName(entity) : entity.name,
           count: 0,
           articles: 0,
@@ -415,14 +477,13 @@ function rankEntities(rows, relations, kind) {
   );
 }
 function libraryStats(relations, libraries = []) {
+  const countEntities = createEntityCounter(relations);
   const groups = new Map(
     libraries.map((library) => [
       library.id,
       {
         ...library,
         articleIDs: new Set(),
-        authorIDs: new Set(),
-        journalIDs: new Set(),
       },
     ]),
   );
@@ -435,26 +496,16 @@ function libraryStats(relations, libraries = []) {
         type: "unavailable",
         available: false,
         articleIDs: new Set(),
-        authorIDs: new Set(),
-        journalIDs: new Set(),
       });
     const group = groups.get(id),
       article = articleKey(relation);
     if (article) group.articleIDs.add(article);
-    for (const author of relation.authors || []) {
-      if (author.role && author.role !== "author") continue;
-      const key = author.id ?? author.name;
-      if (key != null && key !== "") group.authorIDs.add(key);
-    }
-    const journal = relation.journal?.id ?? relation.journal?.name;
-    if (journal != null && journal !== "") group.journalIDs.add(journal);
   }
   return [...groups.values()]
-    .map(({ articleIDs, authorIDs, journalIDs, ...group }) => ({
+    .map(({ articleIDs, ...group }) => ({
       ...group,
       articles: articleIDs.size,
-      authors: authorIDs.size,
-      journals: journalIDs.size,
+      ...countEntities(articleIDs),
     }))
     .sort(
       (a, b) =>
@@ -735,10 +786,12 @@ function sortMilestones(list) {
     );
   });
 }
-function positiveActivity(row) {
-  if (row.attribution === "shared-unattributed") return false;
+function isEngagedActivity(row, scope) {
+  if (!row) return false;
+  if (scope === "personal" && row.attribution === "shared-unattributed")
+    return false;
   if (row.activityType === "import_reading")
-    return row.attribution === "personal";
+    return scope !== "personal" || row.attribution === "personal";
   return (
     /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
     /^(add|modify|highlight|image|underline|note|text|ink)_annotation$/.test(
@@ -746,6 +799,10 @@ function positiveActivity(row) {
     ) ||
     /^(add|modify)_note$/.test(row.activityType)
   );
+}
+
+function positiveActivity(row) {
+  return isEngagedActivity(row, "personal");
 }
 function weekKey(value) {
   const date = new Date(dateOf(value));
@@ -830,12 +887,15 @@ export function createMilestoneProgress() {
 function milestones(rows, options = {}) {
   // Background checks need only distinct counts, not dates or evidence IDs.
   const tiersOnly = !!options.progress;
+  const cutoff = +localCutoff(options.now ?? new Date());
   const ordered = (rows || []).filter(
-    (row) => positiveActivity(row) && Number.isFinite(+dateOf(row.timestamp)),
+    (row) => positiveActivity(row) && +dateOf(row.timestamp) <= cutoff,
   );
   if (!tiersOnly)
     ordered.sort((a, b) => dateOf(a.timestamp) - dateOf(b.timestamp));
-  const pubs = normalizePublications(options?.publications);
+  const pubs = normalizePublications(options?.publications).filter(
+    (pub) => pub._time === null || pub._time <= cutoff,
+  );
   const {
     days,
     papers,
@@ -1053,7 +1113,13 @@ function periodRange(
   } else if (period === "custom") {
     const a = dateOf(from + "T00:00:00"),
       b = dateOf(to + "T23:59:59.999");
-    if (!Number.isFinite(+a) || !Number.isFinite(+b) || a > b)
+    if (
+      !Number.isFinite(+a) ||
+      !Number.isFinite(+b) ||
+      dayKey(a) !== from ||
+      dayKey(b) !== to ||
+      a > b
+    )
       throw new Error("Choose a valid start and end date.");
     return { start: a, end: b };
   }
@@ -1169,7 +1235,8 @@ function trendStart(selectedStart, { contextDays, contextMonths }) {
   return start;
 }
 function trendBuckets(rows, range, unit = "day", options = {}) {
-  const { fullPeriod = false, now = new Date() } = options;
+  const { fullPeriod = false } = options;
+  const now = localCutoff(options.now);
   if (!rows.length && +dateOf(range.start) === 0) return [];
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
@@ -1202,7 +1269,8 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
     }));
     for (const row of rows) {
       const d = dateOf(row.timestamp);
-      if (!Number.isFinite(d.getTime()) || dayKey(d) !== day) continue;
+      if (!Number.isFinite(d.getTime()) || d > now || dayKey(d) !== day)
+        continue;
       const bucket = buckets[d.getHours()];
       bucket.total++;
       bucket[category(row)]++;
@@ -1211,9 +1279,7 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
   }
   // Comparison rows bypass the period filter. Keep future slots on the axis
   // without counting future events, including those later today.
-  const days = daily(
-      fullPeriod ? rows.filter((row) => dateOf(row.timestamp) <= now) : rows,
-    ),
+  const days = daily(rows.filter((row) => dateOf(row.timestamp) <= now)),
     groups = new Map();
   const selectedStart = new Date(
     +dateOf(range.start) === 0 && days.length
@@ -1317,6 +1383,7 @@ const api = {
   collectionBreakdown,
   tierNames,
   sortMilestones,
+  isEngagedActivity,
   positiveActivity,
   shiftPeriod,
   milestoneEvidence,
@@ -1327,6 +1394,7 @@ const api = {
   READING_SESSION_GAP_MS,
   categoryDefinitions,
   dateOf,
+  localCutoff,
   dayKey,
   articleKey,
   category,
@@ -1337,6 +1405,7 @@ const api = {
   summarize,
   daily,
   createEntityCounter,
+  countRankedEntities,
   rankEntities,
   milestones,
   periodRange,
@@ -1353,6 +1422,7 @@ export {
   collectionBreakdown,
   tierNames,
   sortMilestones,
+  isEngagedActivity,
   positiveActivity,
   shiftPeriod,
   milestoneEvidence,
@@ -1362,6 +1432,7 @@ export {
   trendBuckets,
   categoryDefinitions,
   dateOf,
+  localCutoff,
   dayKey,
   articleKey,
   category,
@@ -1372,6 +1443,7 @@ export {
   summarize,
   daily,
   createEntityCounter,
+  countRankedEntities,
   rankEntities,
   milestones,
   periodRange,

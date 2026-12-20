@@ -7,7 +7,7 @@ import {
   READING_SESSION_GAP_MS,
 } from "../readingSessions";
 // @ts-ignore - shared dashboard ESM
-import { category } from "../../dashboard/model.mjs";
+import { category, positiveActivity } from "../../dashboard/model.mjs";
 import type { Connection } from "./types";
 import { activityTypeFor, timestampText } from "./model";
 
@@ -125,12 +125,36 @@ export async function readMetricRows(
     });
 }
 
+/** Personal report snapshots distinguish all visible events from research engagement. */
+export async function readPersonalReportSummary(
+  db: Connection,
+  range: DashboardRange & { libraryId: number },
+) {
+  const rows = await readMetricRows(db, range);
+  let total = 0;
+  const days = new Set<string>();
+  const articles = new Set<number>();
+  for (const row of rows) {
+    if (row.attribution === "shared-unattributed") continue;
+    total++;
+    if (!positiveActivity(row)) continue;
+    days.add(row.timestamp.slice(0, 10));
+    if (row.articleId != null) articles.add(row.articleId);
+  }
+  return { total, activeDays: days.size, articles: articles.size };
+}
+
 export async function readDashboardSummary(
   db: Connection,
   range: DashboardRange = {},
   excludedLibraryIDs: number[] = [],
 ): Promise<DashboardSummary> {
-  const rows = await readMetricRows(db, range, excludedLibraryIDs);
+  const now = Date.now();
+  const to =
+    range.to === undefined || (Number.isFinite(range.to) && range.to > now)
+      ? now
+      : range.to;
+  const rows = await readMetricRows(db, { ...range, to }, excludedLibraryIDs);
   const empty = () => ({
     reading: 0,
     annotations: 0,

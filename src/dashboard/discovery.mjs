@@ -392,13 +392,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       nodeCard.append(top);
       content(nodeCard, e, group.title);
       const explanation = why(group);
-      const lastRead = group.reason?.lastDays
-        ? tr("discovery-why-last-read", {
-            days: compact(group.reason.lastDays),
-          })
-        : "";
-      const whyText = [explanation, lastRead].filter(Boolean).join(" · ");
-      if (whyText) nodeCard.append(node("p", "discovery-why", whyText));
+      if (explanation) nodeCard.append(node("p", "discovery-why", explanation));
       const source = openSource(e);
       if (source) nodeCard.append(source);
       nodeCard.append(context(e, isFocused ? group.evidence : undefined));

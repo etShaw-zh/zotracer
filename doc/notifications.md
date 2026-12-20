@@ -71,13 +71,13 @@ Literature Radar has its own optional schedule. For other updates, ZoTracer chec
 
 ### Badge events
 
-Badges are calculated from the same all-time data as Milestones. The first run records the current tiers as a baseline and does not notify historical unlocks. A later tier increase inserts one message. If an import or history recovery unlocks several badges at once, one batch message replaces the individual flood.
+Badges are calculated from the same all-time data as Milestones. The first run records the current tiers as a baseline and does not notify historical unlocks. A later tier increase inserts one message. If an import or history recovery unlocks several badges at once, a single message gives the number of badges that advanced. Each badge counts once even if it skipped several levels.
 
 ### Periodic reports
 
 The scheduler checks the personal library for activity during the previous complete local calendar month and year. It skips empty periods. Switching a review on also checks the last completed period. A stable ID prevents repeat messages, even after a restart.
 
-The notification stores dates and counts. Opening an annual notification takes you to the year in review. A monthly notification opens that month. A period with only library changes has a summary. **Milestones → Past recaps** rebuilds [earlier reports](dashboard.md#periodic-reports) from local activity, so they remain available after a message expires or if notifications are off.
+The notification shows the number of visible activities when it was generated. A later import can change the rebuilt report. A year with only eligible bibliographic edits receives a library curation reminder even when its visible activity count is zero. Opening an annual notification takes you to the year in review. A monthly notification opens that month. A period with only library changes has a summary. **Milestones → Past recaps** rebuilds [earlier reports](dashboard.md#periodic-reports) from local activity, so they remain available after a message expires or if notifications are off.
 
 ZoTracer no longer schedules weekly reports and ignores the old `updates.weeklyReview` preference. The inbox filters existing `report:week:` rows before applying its limit, counting unread messages or checking the daily delivery allowance. This change requires no database migration.
 
@@ -93,7 +93,7 @@ With digest alerts off, scheduled reports with picks still appear as unread in t
 
 ### Research review
 
-ZoTracer groups personal annotations and notes by article. It skips articles active in the last 30 days, recent suggestions, dismissed articles and excluded or removed material. The message opens the matching article in the personal Rediscover view, even if a group or feed was previously selected. If the article falls outside the latest 2,000 candidates, ZoTracer looks it up by library and article key using the same visibility checks. The reader can then open the source from that card.
+ZoTracer groups personal annotations and notes by article. It skips articles active in the last 30 days, recent suggestions, dismissed articles and excluded or removed material. The message opens the matching article in the personal Rediscover view, even if a group or feed was previously selected. If the article falls outside the latest 2,000 candidates, ZoTracer looks it up by library and article key using the same visibility checks. The reader can then open the source from that card. The notification and card use the same item keys and evidence dates. Dismissing an article removes all its reminders from the inbox and unread count.
 
 ## Deep-link contract
 

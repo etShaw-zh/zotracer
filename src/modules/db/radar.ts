@@ -1,3 +1,11 @@
+import { radarTitleAlias } from "../radarEngine";
+import {
+  effectiveOrderedReadingRows,
+  READING_SESSION_GAP_MS,
+  SESSION_FIELDS_SQL,
+  unpackSessions,
+  type ReadingSessionRow,
+} from "../readingSessions";
 import { collectionClause } from "../collectionScope";
 import {
   radarDefaults,
@@ -69,8 +77,8 @@ export class RadarRepository {
     return row?.last_scheduled ?? "";
   }
 
-  /** Aggregate engagement by article in local calendar time. A tab/page burst
-   * counts once per day. Revisions count once per subject, with a comment
+  /** Aggregate engagement by article in local calendar time. Reading days
+   * use session starts, including sessions that cross local midnight. Revisions count once per subject, with a comment
    * taking precedence over a plain highlight. No note or comment text leaves SQL. */
   async signals(
     libraryId: number,
@@ -84,20 +92,15 @@ export class RadarRepository {
     first.setDate(first.getDate() - 364);
     const params: unknown[] = [
       libraryId,
-      timestampText(+first),
+      timestampText(+first - READING_SESSION_GAP_MS),
       timestampText(now),
     ];
     const blocked = collectionClause(excluded, params);
     const rows = await this.db.queryAsync(
-      `SELECT p.zotero_key, MAX(a.timestamp) latest,
-        COUNT(DISTINCT substr(a.timestamp,1,10)) days,
-        COUNT(DISTINCT CASE WHEN s.item_type='note' THEN s.id END) notes,
-        COUNT(DISTINCT CASE WHEN s.item_type='annotation' THEN s.id END) annotations,
-        COUNT(DISTINCT CASE WHEN s.item_type='annotation' AND trim(c.body)<>''
-                            THEN s.id END) comments,
-        COUNT(DISTINCT CASE WHEN a.source_type IN ('file','tab','chartero')
-          OR a.event_type IN ('open_file','select_tab','pageChange_file')
-          THEN substr(a.timestamp,1,10) END) opens
+      `SELECT json_object(${SESSION_FIELDS_SQL},'key',p.zotero_key,
+        'subject',s.id,'kind',s.item_type,'comment',trim(c.body)<>'',
+        'reading',a.source_type IN ('file','tab','chartero') OR
+          a.event_type IN ('open_file','select_tab','pageChange_file')) AS packed
       FROM activities a JOIN items p ON p.id=a.article_id
       JOIN items s ON s.id=a.subject_item_id
       LEFT JOIN contents c ON c.id=a.comment_content_id
@@ -108,8 +111,8 @@ export class RadarRepository {
         AND json_extract(a.details_json,'$.excludedReason') IS NULL
         AND coalesce(json_extract(a.details_json,'$.attribution'),'personal')='personal'
         AND (
-          (a.source_type='file' AND a.source_event IN ('open','pageChange'))
-          OR (a.source_type='tab' AND a.source_event='select')
+          (a.source_type='file' AND a.source_event IN ('open','pageChange','close'))
+          OR (a.source_type='tab' AND a.source_event IN ('select','close'))
           OR (a.source_type='chartero' AND json_extract(a.details_json,'$.attribution')='personal')
           OR (a.source_type='item' AND s.item_type IN ('note','annotation')
             AND (a.source_event='add' OR (a.source_event='modify'
@@ -123,21 +126,65 @@ export class RadarRepository {
           SELECT 1 FROM items f WHERE f.id IN (s.parent_item_id,a.attachment_id)
           AND (f.deleted_at IS NOT NULL OR f.trashed_at IS NOT NULL OR f.library_id IS NOT p.library_id)
         )
-      GROUP BY a.article_id ORDER BY latest DESC, p.zotero_key`,
+      ORDER BY a.timestamp,a.id`,
       params,
     );
-    return rows
-      .map((r) => ({
+    type Observation = ReadingSessionRow & {
+      key: string;
+      subject: number;
+      kind: string;
+      comment: number;
+      reading: number;
+    };
+    const groups = new Map<
+      string,
+      {
+        days: Set<string>;
+        opens: Set<string>;
+        notes: Set<number>;
+        annotations: Set<number>;
+        comments: Set<number>;
+        lastAt: number;
+      }
+    >();
+    const lower = timestampText(+first);
+    for (const row of effectiveOrderedReadingRows(
+      unpackSessions<Observation>(rows),
+    )) {
+      if (row.timestamp < lower) continue;
+      const lastAt = Date.parse(row.timestamp.replace(" ", "T"));
+      if (!Number.isFinite(lastAt)) continue;
+      const day = row.timestamp.slice(0, 10);
+      const group = groups.get(row.key) ?? {
+        days: new Set<string>(),
+        opens: new Set<string>(),
+        notes: new Set<number>(),
+        annotations: new Set<number>(),
+        comments: new Set<number>(),
+        lastAt,
+      };
+      group.days.add(day);
+      group.lastAt = lastAt;
+      if (row.reading) group.opens.add(day);
+      if (row.kind === "note") group.notes.add(row.subject);
+      if (row.kind === "annotation") {
+        group.annotations.add(row.subject);
+        if (row.comment) group.comments.add(row.subject);
+      }
+      groups.set(row.key, group);
+    }
+    return [...groups]
+      .map(([key, g]) => ({
         libraryId,
-        key: r.zotero_key,
-        lastAt: Date.parse(r.latest.replace(" ", "T")),
-        days: r.days,
-        notes: r.notes,
-        comments: r.comments,
-        highlights: r.annotations - r.comments,
-        opens: r.opens,
+        key,
+        lastAt: g.lastAt,
+        days: g.days.size,
+        notes: g.notes.size,
+        comments: g.comments.size,
+        highlights: g.annotations.size - g.comments.size,
+        opens: g.opens.size,
       }))
-      .filter((row) => Number.isFinite(row.lastAt));
+      .sort((a, b) => b.lastAt - a.lastAt || a.key.localeCompare(b.key));
   }
 
   async feedbackMap(): Promise<Record<string, RadarFeedback>> {
@@ -156,14 +203,38 @@ export class RadarRepository {
     );
     const feedback = await this.feedbackMap();
     const seen = await this.db.queryAsync(
-      "SELECT entry_id FROM radar_recommendations UNION SELECT entry_id FROM radar_feedback",
+      `SELECT entry_id FROM radar_recommendations UNION SELECT entry_id FROM radar_feedback
+        UNION SELECT json_extract(paper_json,'$.titleAlias') FROM radar_feedback
+          WHERE value='dismiss' AND json_type(paper_json,'$.titleAlias')='text'`,
     );
+    const identities = new Set<string>(seen.map((row) => row.entry_id));
+    // Earlier versions stored just the DOI. Recover a fallback from retained
+    // issues without transferring their abstracts, profiles or full snapshots.
+    const legacy = await this.db.queryAsync(
+      `SELECT json_extract(item.value,'$.paper.title') AS title,
+        json_extract(item.value,'$.paper.doi') AS doi,
+        json_extract(item.value,'$.paper.authors[0]') AS author,
+        json_extract(item.value,'$.paper.date') AS date
+      FROM radar_runs r, json_each(r.snapshot_json,'$.items') item
+      WHERE EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'doi:*')
+        AND NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'fallback:*')
+        AND json_extract(item.value,'$.id') GLOB 'doi:*'`,
+    );
+    for (const row of legacy) {
+      const alias = radarTitleAlias({
+        title: row.title || "",
+        authors: [row.author || ""],
+        doi: row.doi,
+        date: row.date || "",
+      });
+      if (alias) identities.add(alias);
+    }
     const useful = await this.db.queryAsync(
       "SELECT paper_json FROM radar_feedback WHERE value='useful' ORDER BY updated_at DESC LIMIT 200",
     );
     return {
       cursors,
-      seen: seen.map((row): string => row.entry_id),
+      seen: [...identities],
       feedback,
       useful: useful.map((row): RadarPaper => JSON.parse(row.paper_json)),
       lastScheduled: await this.lastScheduled(),
@@ -235,7 +306,14 @@ export class RadarRepository {
   private async remember(run: RadarRun) {
     await this.db.queryAsync(
       "INSERT OR IGNORE INTO radar_recommendations (run_id,entry_id) SELECT ?,value FROM json_each(?)",
-      [run.id, JSON.stringify(run.items.map((e) => e.id))],
+      [
+        run.id,
+        JSON.stringify(
+          run.items.flatMap((e) =>
+            [e.id, radarTitleAlias(e.paper)].filter(Boolean),
+          ),
+        ),
+      ],
     );
   }
 
@@ -325,13 +403,18 @@ export class RadarRepository {
         );
         return;
       }
+      const titleAlias = radarTitleAlias(entry.paper);
       await this.db.queryAsync(
         `INSERT INTO radar_feedback (entry_id,value,paper_json,updated_at) VALUES (?,?,?,?)
           ON CONFLICT(entry_id) DO UPDATE SET value=excluded.value,paper_json=excluded.paper_json,updated_at=excluded.updated_at`,
         [
           id,
           value,
-          value === "useful" ? JSON.stringify(entry.paper) : null,
+          value === "useful"
+            ? JSON.stringify(entry.paper)
+            : titleAlias
+              ? JSON.stringify({ titleAlias })
+              : null,
           Date.now(),
         ],
       );

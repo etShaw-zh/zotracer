@@ -25,7 +25,11 @@ import {
 import { ActivitySummaryCache, type ActivitySummary } from "./activitySummary";
 import { takeWhatsNew } from "./whatsNew";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
-import { readDashboardSummary, readTelemetrySummary } from "./db/dashboard";
+import {
+  readDashboardSummary,
+  readPersonalReportSummary,
+  readTelemetrySummary,
+} from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
 import { BadgeProgressCache } from "./badgeProgress";
 import { DismissalRepository } from "./db/dismissals";
@@ -48,7 +52,6 @@ import {
   ensureReport,
   previousPeriod,
   type ReportKind,
-  type ReportSummary,
 } from "./periodicReport";
 
 export const UPDATES_REVISION_PREF =
@@ -257,6 +260,34 @@ export class DatabaseManager {
         await excludedItemKeys(),
       ),
     );
+  }
+
+  public getActivityHistory(
+    scope: "all" | "personal" | "collaborative" = "all",
+    groupId: number | string | null = null,
+  ) {
+    return this.run(async () => {
+      const included =
+        scope === "personal"
+          ? [Zotero.Libraries.userLibraryID]
+          : scope === "collaborative"
+            ? Zotero.Libraries.getAll()
+                .filter(
+                  (library) =>
+                    library.libraryType === "group" &&
+                    (groupId == null ||
+                      String(groupId) === String(library.libraryID)),
+                )
+                .map((library) => library.libraryID)
+            : undefined;
+      return this.activityCache.history(
+        this.db,
+        new Date(),
+        this.feedLibraryIDs(),
+        await excludedItemKeys(),
+        included,
+      );
+    });
   }
 
   /** Latest activity and top tags for the title-bar popover. */
@@ -545,22 +576,26 @@ export class DatabaseManager {
       const now = new Date();
       if (await repo.has(`report:${kind}:${previousPeriod(kind, now).key}`))
         return false;
+      const libraryId = Zotero.Libraries.userLibraryID;
+      const excludedItems = await excludedItemKeys();
       const added = await ensureReport(kind, {
         now,
         enabled: () => true,
-        summary: async (from, to) => {
-          const summary = await readDashboardSummary(this.db, {
-            excludedItems: await excludedItemKeys(),
+        summary: (from, to) =>
+          readPersonalReportSummary(this.db, {
+            excludedItems,
             from,
             to,
-            libraryId: Zotero.Libraries.userLibraryID,
-          });
-          return {
-            total: summary.total,
-            activeDays: summary.activeDays,
-            articles: summary.articles,
-          } satisfies ReportSummary;
-        },
+            libraryId,
+          }),
+        hasLibraryUpdates: async (from, to) =>
+          (
+            await this.repository.getAnnualItemUpdates(excludedItems, {
+              from,
+              to,
+              libraryId,
+            })
+          ).length > 0,
         add: (input) => repo.addScheduled(input),
       });
       if (added) this.bumpUpdatesRevision();
@@ -794,13 +829,7 @@ export class DatabaseManager {
   }
 
   public listNotifications(options?: { limit?: number; unreadOnly?: boolean }) {
-    return this.run(async () => {
-      const dismissed = new Set(await new DismissalRepository(this.db).list());
-      return new NotificationRepository(this.db).list({
-        ...options,
-        excludeArticleKeys: dismissed,
-      });
-    });
+    return this.run(() => new NotificationRepository(this.db).list(options));
   }
 
   public countUnreadNotifications(): Promise<number> {

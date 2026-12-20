@@ -46,7 +46,7 @@ function parse(value: unknown): Stored | null {
  * Compare the current badge tiers with the last stored snapshot.
  *
  * The first call establishes a baseline and never notifies historical badges.
- * A batch (history recovery or import) that unlocks more than three tiers is
+ * A batch (history recovery or import) that advances more than three badges is
  * collapsed into one message so the inbox does not flood.
  */
 export async function syncBadgeUpdates(
@@ -56,17 +56,20 @@ export async function syncBadgeUpdates(
   enabled = true,
 ): Promise<number> {
   const current: Record<string, number> = {};
+  const highest = new Map<string, BadgeUpdate>();
   for (const badge of badges) {
     if (!badge || typeof badge.id !== "string" || !badge.id.trim()) continue;
     const tier = Math.max(0, Math.min(4, Number(badge.tier) || 0));
-    current[badge.id] = Math.max(current[badge.id] || 0, tier);
+    if (tier < (current[badge.id] || 0)) continue;
+    current[badge.id] = tier;
+    highest.set(badge.id, badge);
   }
   const stored = parse(sink.read());
   if (!stored) {
     sink.write(JSON.stringify({ version: 1, tiers: current }));
     return 0;
   }
-  const changed = badges.filter(
+  const changed = [...highest.values()].filter(
     (badge) =>
       current[badge.id] > (stored.tiers[badge.id] || 0) &&
       current[badge.id] > 0,

@@ -11,6 +11,10 @@ ZoTracer stores its own `ZoTracer.sqlite` in Zotero's data directory. It does no
 - `contents`: deduplicated text/HTML. `content_id` references the operation's body and `comment_content_id` its comment. Hash matches are verified against the full text. `items.state_json` holds content references and a bounded current-state comparison cache, not a copy of the body.
 - `schema_migrations`: completed schema migrations.
 
+The dashboard groups unverified journal observations by normalized title when computing rankings, reports and medals. This leaves the original journal rows and source titles intact. The [dashboard guide](dashboard.md#what-the-numbers-mean) describes ambiguous matches and counting rules.
+
+Literature Radar keeps secondary matching keys for DOI recommendations in `radar_recommendations` and for dismissals in `radar_feedback`. The key contains the normalized title and a first-author or year hint. Dismissals retain no abstract. Older issues can supply missing keys while the recommendation metadata remains available.
+
 There are no item version or research session tables. Activities may reference an article even after the subject moves or is deleted. Parent/child identities are resolved per notification, without shared CURRENT\_\* globals.
 
 ## Recording rules

@@ -35,7 +35,7 @@ const CATALOG = {
     "{ $count } Catalog highlights over { $days } days",
   "updates-why-notes": "{ $count } Catalog notes over { $days } days",
   "updates-why-fallback": "Catalog fallback reason",
-  "updates-why-last-read": "last read { $days } days ago",
+  "updates-why-recorded": "Excerpt recorded on { $date }",
 };
 
 function setup({
@@ -276,13 +276,89 @@ test("dashboard language overrides stored report text and compacts counts", asyn
   await english.manager.registerStatusWidget(english.window());
   let item = (await english.captured[0].getUpdates()).items[0];
   assert.equal(item.title, "Monthly report");
-  assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 16.4K activities");
+  assert.equal(
+    item.summary,
+    "2026-11-01 – 2026-11-30 · 16.4K activities when generated",
+  );
 
   const chinese = setup({ language: "zh-CN", notifications: [report] });
   await chinese.manager.registerStatusWidget(chinese.window());
   item = (await chinese.captured[0].getUpdates()).items[0];
   assert.equal(item.title, "每月回顾");
-  assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 1.6万 条活动");
+  assert.equal(
+    item.summary,
+    "2026-11-01 – 2026-11-30 · 生成时记录了 1.6万 条活动",
+  );
+});
+
+test("annual curation, report snapshots, badge batches and review dates match all Fluent catalogs", async () => {
+  const fs = require("node:fs");
+  const periodStart = "2025-01-01",
+    periodEnd = "2025-12-31";
+  for (const language of fs.readdirSync("addon/locale")) {
+    const path = `addon/locale/${language}/addon.ftl`;
+    if (!fs.existsSync(path)) continue;
+    const catalog = fs.readFileSync(path, "utf8");
+    const ui = setup({
+      language,
+      notifications: [
+        ...[0, 3].map((count) => ({
+          id: "report:year:2025",
+          kind: "report",
+          periodStart,
+          periodEnd,
+          createdAt: 1,
+          readAt: null,
+          payload: { kind: "year", count },
+        })),
+        {
+          id: "badge:batch:1",
+          kind: "badge",
+          createdAt: 1,
+          readAt: null,
+          payload: { batch: true, count: 4 },
+        },
+        {
+          id: "rediscover:PAPER001:1",
+          kind: "rediscover",
+          createdAt: 1,
+          readAt: null,
+          payload: { reason: { kind: "comment", recordedDate: periodEnd } },
+        },
+      ],
+    });
+    await ui.manager.registerStatusWidget(ui.window());
+    const [curation, normal, batch, review] = (
+      await ui.captured[0].getUpdates()
+    ).items;
+    const period = `${periodStart} – ${periodEnd}`;
+    assert.equal(
+      curation.summary,
+      catalog
+        .match(/^updates-report-library-only = (.+)$/m)[1]
+        .replace("{ $period }", period),
+    );
+    assert.equal(
+      normal.summary,
+      catalog
+        .match(/^updates-report-summary = (.+)$/m)[1]
+        .replace("{ $period }", period)
+        .replace("{ $count }", "3"),
+    );
+    assert.equal(
+      batch.summary,
+      catalog
+        .match(/^updates-batch-summary = (.+)$/m)[1]
+        .replace("{ $count }", "4"),
+    );
+    assert.ok(
+      review.summary.endsWith(
+        catalog
+          .match(/^updates-why-recorded = (.+)$/m)[1]
+          .replace("{ $date }", periodEnd),
+      ),
+    );
+  }
 });
 
 const radarUpdate = {
@@ -345,7 +421,7 @@ test("radar titles and counts match the native Fluent catalogs in all supported 
   }
 });
 
-test("a research review explains why it was recommended", async () => {
+test("older reviews explain the recommendation without treating fragment age as a reading date", async () => {
   const ui = setup({
     notifications: [
       {
@@ -368,14 +444,66 @@ test("a research review explains why it was recommended", async () => {
           },
         },
       },
+      {
+        id: "rediscover:PAPER002:2026-W49",
+        kind: "rediscover",
+        createdAt: 2,
+        readAt: null,
+        payload: {
+          reason: {
+            kind: "annotations",
+            annotations: 1,
+            notes: 1,
+            days: 2,
+            lastDays: 100,
+          },
+        },
+      },
+    ],
+  });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { items } = await ui.captured[0].getUpdates();
+  assert.equal(items[0].summary, "6 Catalog highlights over 3 days");
+  assert.equal(items[1].summary, "Catalog fallback reason");
+});
+
+test("review dates and badge counts describe the excerpt and the promoted badges", async () => {
+  const ui = setup({
+    language: "zh-CN",
+    notifications: [
+      {
+        id: "rediscover:PAPER001:1",
+        kind: "rediscover",
+        createdAt: 1,
+        readAt: null,
+        payload: {
+          articleKey: "PAPER001",
+          reason: {
+            kind: "annotations",
+            annotations: 1,
+            notes: 1,
+            days: 1,
+            lastDays: 100,
+            recordedDate: "2026-06-17",
+          },
+        },
+      },
+      {
+        id: "badge:batch:1",
+        kind: "badge",
+        createdAt: 2,
+        readAt: null,
+        payload: { batch: true, count: 4 },
+      },
     ],
   });
   await ui.manager.registerStatusWidget(ui.window());
   const { items } = await ui.captured[0].getUpdates();
   assert.equal(
     items[0].summary,
-    "6 Catalog highlights over 3 days · last read 100 days ago",
+    "1 处标记，分布在 1 天里。 · 片段记录于 2026-06-17",
   );
+  assert.equal(items[1].summary, "4 枚徽章升级");
 });
 
 test("an older review without structured signals still explains itself", async () => {

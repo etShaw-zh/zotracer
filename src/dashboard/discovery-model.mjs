@@ -44,14 +44,16 @@ function tags(value) {
         .map((t) => t.trim())
     : [];
 }
+function newestFirst(a, b) {
+  return (
+    String(b.timestamp || "").localeCompare(String(a.timestamp || "")) ||
+    Number(b.id) - Number(a.id)
+  );
+}
 function buildEvidence(rows, { source = "personal" } = {}) {
   const seen = new Set(),
     result = [];
-  for (const r of [...(rows || [])].sort(
-    (a, b) =>
-      String(b.timestamp).localeCompare(String(a.timestamp)) ||
-      Number(b.id) - Number(a.id),
-  )) {
+  for (const r of [...(rows || [])].sort(newestFirst)) {
     const kind = r.itemType === "note" || r.noteKey ? "note" : "annotation";
     const text = (
       kind === "note"
@@ -75,13 +77,9 @@ function buildEvidence(rows, { source = "personal" } = {}) {
     )
       continue;
     const articleKey = r.articleKey || key;
-    const identity =
-      libraryID +
-      ":" +
-      (r.articleKey ? "article:" : "standalone:") +
-      articleKey +
-      ":" +
-      text;
+    // Keep earlier text for context and Wander. Separate annotations can
+    // quote the same passage, so text alone cannot identify a fragment.
+    const identity = libraryID + ":" + kind + ":" + key + ":" + text;
     if (seen.has(identity)) continue;
     seen.add(identity);
     result.push({
@@ -96,7 +94,7 @@ function buildEvidence(rows, { source = "personal" } = {}) {
           }
         : {}),
       comment: kind === "annotation" ? normalizeText(r.annotationComment) : "",
-      timestamp: String(r.timestamp),
+      timestamp: String(r.timestamp || ""),
       tags: [...new Set([...tags(r.subjectTags), ...tags(r.annotationTags)])],
       kind,
       evidenceType: kind,
@@ -117,15 +115,16 @@ function buildEvidence(rows, { source = "personal" } = {}) {
   }
   return result;
 }
-// Recorded activity time is independent of publication date. SQL timestamps
-// are UTC; unknown times remain empty so callers can exclude them by period.
+// MIN(activities.timestamp) uses local wall time. Preserve offsets on external
+// timestamps and keep unknown dates empty.
 function recordedTimestamp(value) {
   if (value == null || value === "") return "";
   let input = value;
   if (typeof value === "string") {
     input = value.trim();
-    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(input))
-      input = input.replace(" ", "T") + "Z";
+    input = input
+      .replace(/^(\d{4}-\d{2}-\d{2})$/, "$1T00:00:00")
+      .replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T");
   }
   const date = new Date(input);
   return Number.isFinite(date.getTime()) ? date.toISOString() : "";
@@ -266,7 +265,6 @@ function evidenceDay(value) {
 
 function reviewWhy(reason) {
   if (!reason) return "";
-  const days = Math.max(1, Number(reason.days) || 1);
   if (reason.kind === "comment") return "discovery-why-comment";
   if (reason.kind === "notes") return "discovery-why-notes";
   if (reason.kind === "article") return "discovery-why-article";
@@ -284,10 +282,19 @@ function reviewReason(group, nowMs = Date.now()) {
     (e) => e.kind === "annotation",
   ).length;
   const notes = group.evidence.filter((e) => e.kind === "note").length;
-  const days = new Set(group.evidence.map((e) => evidenceDay(e.timestamp)))
-    .size;
+  const kind = comments
+    ? "comment"
+    : annotations >= notes
+      ? "annotations"
+      : "notes";
+  const countedKind = kind === "notes" ? "note" : "annotation";
+  const days = new Set(
+    group.evidence
+      .filter((e) => e.kind === countedKind)
+      .map((e) => evidenceDay(e.timestamp)),
+  ).size;
   return {
-    kind: comments ? "comment" : annotations >= notes ? "annotations" : "notes",
+    kind,
     comments,
     annotations,
     notes,
@@ -296,24 +303,31 @@ function reviewReason(group, nowMs = Date.now()) {
   };
 }
 
-function reviewScore(reason, latest, from, to) {
+function reviewScore(reason, evidence, latest, from, to) {
   const recency =
     Number.isFinite(latest) && to > from
       ? Math.min(1, Math.max(0, (latest - from) / (to - from)))
       : 0;
+  // Ranking still rewards all return days, even when the explanation names
+  // only the more frequent type of evidence.
+  const days = new Set(evidence.map((e) => evidenceDay(e.timestamp))).size;
   return (
     reason.comments * REVIEW_WEIGHT.comment +
     reason.annotations * REVIEW_WEIGHT.annotation +
     reason.notes * REVIEW_WEIGHT.note +
-    Math.min(reason.days, REVIEW_MAX_DAYS) * REVIEW_WEIGHT.day +
+    Math.min(days, REVIEW_MAX_DAYS) * REVIEW_WEIGHT.day +
     recency * REVIEW_WEIGHT.recency
   );
 }
 
-function groupReviewEvidence(evidence, now, { includeAllDates = false } = {}) {
+function groupReviewEvidence(
+  evidence,
+  now,
+  { includeAllDates = false, from, to, related } = {},
+) {
   const nowMs = +now;
-  const from = nowMs - 365 * DAY_MS;
-  const to = nowMs - 90 * DAY_MS;
+  from ??= nowMs - 365 * DAY_MS;
+  to ??= nowMs - 90 * DAY_MS;
   const groups = new Map();
   for (const e of evidence || []) {
     if (
@@ -323,7 +337,10 @@ function groupReviewEvidence(evidence, now, { includeAllDates = false } = {}) {
     )
       continue;
     const at = evidenceTime(e.timestamp);
-    if (!Number.isFinite(at) || (!includeAllDates && (at < from || at > to)))
+    if (
+      (!Number.isFinite(at) && !(includeAllDates && !e.timestamp)) ||
+      (!includeAllDates && (at < from || at > to))
+    )
       continue;
     const key = String(e.libraryID) + ":" + e.articleKey;
     let group = groups.get(key);
@@ -344,17 +361,32 @@ function groupReviewEvidence(evidence, now, { includeAllDates = false } = {}) {
   }
   return [...groups.values()]
     .map((group) => {
-      group.evidence.sort(
-        (a, b) =>
-          Number(Boolean(b.comment)) - Number(Boolean(a.comment)) ||
-          String(b.timestamp).localeCompare(String(a.timestamp)),
+      // Keep the full context, but let just the latest eligible version of
+      // each item contribute to the recommendation and its counts.
+      const seen = new Set();
+      const items = group.evidence.sort(newestFirst).filter((e) => {
+        const key = e.kind + ":" + (e.key || e.id);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const reason = reviewReason(
+        { latest: group.latest, evidence: items },
+        nowMs,
       );
-      const reason = reviewReason(group, nowMs);
+      const featuredKind = reason.kind === "notes" ? "note" : "annotation";
+      const featured =
+        items.find((e) => e.comment) ||
+        items.find((e) => e.kind === featuredKind) ||
+        items[0];
       const latest = evidenceTime(group.latest);
       return {
         ...group,
+        evidence: [featured, ...group.evidence.filter((e) => e !== featured)],
         reason,
-        score: reviewScore(reason, latest, from, to),
+        score:
+          reviewScore(reason, items, latest, from, to) +
+          (related?.has(group.articleKey) ? 4 : 0),
       };
     })
     .sort(

@@ -1,6 +1,9 @@
 /* global Zotero, PathUtils */
 import L10n from "./l10n.mjs";
-import ReportModel, { rhythmChart } from "./report-model.mjs";
+import ReportModel, {
+  reportJournalTitle,
+  rhythmChart,
+} from "./report-model.mjs";
 import { createRecaps } from "./recaps.mjs";
 import { annualInsights } from "./recap-insights.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
@@ -735,8 +738,12 @@ function attach(ui, zotero, win) {
         const list = el(doc, "ul", "report-rank-list");
         for (const entry of ranked) {
           const li = el(doc, "li", "report-rank-row");
+          const title =
+            dimension === "journals"
+              ? reportJournalTitle(entry, tr)
+              : entry.title;
           li.append(
-            el(doc, "span", "report-rank-name", entry.title),
+            el(doc, "span", "report-rank-name", title),
             el(doc, "strong", "", ui.compact(entry.count)),
           );
           list.append(li);
@@ -757,7 +764,7 @@ function attach(ui, zotero, win) {
       const card = el(doc, "section", "card report-card");
       const head = el(doc, "div", "card-heading");
       head.append(el(doc, "h2", "", tr("report-section-milestones")));
-      card.append(head);
+      card.append(head, el(doc, "p", "subtle", tr("report-milestone-scope")));
       const list = el(doc, "div", "report-milestones-list");
       for (const m of report.periodMilestones) {
         const item = el(doc, "div", `report-milestone-item tier-${m.tier}`);

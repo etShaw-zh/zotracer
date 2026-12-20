@@ -131,28 +131,32 @@ test("day counts query only visible activities and groups by local day", async (
   const calls = [];
   const db = {
     async queryAsync(sql, params) {
+      assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
       calls.push({ sql, params });
+      if (sql.includes("AS packed")) return [];
       return [
         { day: "2026-05-10", count: 4 },
         { day: "2026-05-09", count: 2 },
+        { day: "2026-05-08", count: 1 },
       ];
     },
   };
-  const rows = await readDayCounts(db, 100);
+  const rows = await readDayCounts(db, 2, [], at("2026-05-10"));
   assert.equal(rows.length, 2);
   assert.equal(rows[0].day, "2026-05-10");
   assert.equal(rows[0].count, 4);
-  assert.match(calls[0].sql, /substr\(timestamp, 1, 10\)/);
+  assert.match(calls[0].sql, /substr\(a\.timestamp, 1, 10\)/);
   assert.match(calls[0].sql, /visible = 1/);
-  assert.equal(calls[0].params.length, 1);
-  assert.equal(calls[0].params[0], 100);
+  assert.equal(calls[0].params[0], "2026-05-10 12:00:00");
 });
 
 test("feed libraries can be excluded from the status totals", async () => {
   const calls = [];
   const db = {
     async queryAsync(sql, params) {
+      assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
       calls.push({ sql, params });
+      if (sql.includes("AS packed")) return [];
       return [{ day: "2026-05-10", count: 2 }];
     },
   };
@@ -161,13 +165,15 @@ test("feed libraries can be excluded from the status totals", async () => {
   assert.match(calls[0].sql, /LEFT JOIN items p/);
   assert.match(calls[0].sql, /IS NULL/);
   assert.match(calls[0].sql, /NOT IN \(\?,\?\)/);
-  assert.deepEqual(Array.from(calls[0].params), [4, 5, 4000]);
+  assert.deepEqual(Array.from(calls[0].params).slice(2), [4, 5]);
 });
 
 test("readActivitySummary combines the query and the day arithmetic", async () => {
   const summary = await readActivitySummary(
     {
-      async queryAsync() {
+      async queryAsync(sql) {
+        assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
+        if (sql.includes("AS packed")) return [];
         return [{ day: "2026-05-10", count: 1 }];
       },
     },

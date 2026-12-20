@@ -189,25 +189,36 @@ test("a period lookup finds an existing message of the same kind", async () => {
   await assert.rejects(() => repo.hasPeriod("rediscover", ""));
 });
 
-test("reviews for dismissed articles are hidden from the inbox", async () => {
-  const { repo } = await setup();
+test("every review of a dismissed article is hidden before paging and counting unread", async () => {
+  const { db, repo } = await setup();
+  const { DismissalRepository } = loadTS("src/modules/db/dismissals.ts");
+  await repo.add({
+    id: "rediscover:PAPER002:2026-W49",
+    kind: "rediscover",
+    payload: { articleKey: "PAPER002" },
+    createdAt: 1,
+  });
   await repo.add({
     id: "rediscover:PAPER001:2026-W49",
     kind: "rediscover",
     payload: { articleKey: "PAPER001" },
   });
   await repo.add({
-    id: "rediscover:PAPER002:2026-W49",
+    id: "rediscover:PAPER001:2026-W50",
     kind: "rediscover",
-    payload: { articleKey: "PAPER002" },
+    payload: { articleKey: "PAPER001" },
   });
-  const rows = await repo.list({
-    excludeArticleKeys: new Set(["PAPER001"]),
-  });
+  await new DismissalRepository(db).dismiss("PAPER001");
+  await repo.markRead("rediscover:PAPER001:2026-W50");
+  const rows = await repo.list({ limit: 1 });
   assert.deepEqual(
     rows.map((row) => row.id),
     ["rediscover:PAPER002:2026-W49"],
   );
+  assert.equal((await repo.list({ unreadOnly: true })).length, 1);
+  assert.equal(await repo.unreadCount(), 1);
+  await repo.markRead("rediscover:PAPER002:2026-W49");
+  assert.equal(await repo.unreadCount(), 0);
 });
 
 test("malformed notification fields are rejected", async () => {

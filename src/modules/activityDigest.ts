@@ -1,17 +1,13 @@
+/** Legacy digest of recent articles, daily activity and collection rankings. */
 import { collectionClause } from "./collectionScope";
-/**
- * The rows the title-bar popover shows beyond the three headline numbers:
- * the latest articles with their activity mix, the per-day series behind the
- * heatmap and trend chart, and the collections those articles come from.
- *
- * Kept apart from `activitySummary` because these run only when the popover
- * opens, while the pill's numbers refresh every 30 seconds.
- */
-
-import { shiftDay, dayKey } from "./activitySummary";
+import { shiftDay } from "./activitySummary";
 import type { DayCount, Queryable } from "./activitySummary";
+import { activityTypeFor, timestampText } from "./db/model";
+// @ts-ignore - shared dashboard ESM
+import { category } from "../dashboard/model.mjs";
 import {
   effectiveReadingRows,
+  READING_SESSION_GAP_MS,
   type ReadingSessionRow,
 } from "./readingSessions";
 
@@ -36,6 +32,8 @@ export interface CollectionActivity {
   count: number;
   /** Resolved by the caller once the id is folded into its root. */
   name?: string;
+  /** Overlapping contributions for callers that resolve roots after querying. */
+  sharedArticles?: Array<{ index: number; count: number }>;
 }
 
 export interface ActivityDigest {
@@ -48,32 +46,35 @@ export interface ActivityDigest {
 }
 
 export interface DigestOptions {
-  /** Feed-library ids to omit, matching the dashboard All scope. */
   excludedItems?: string;
+  /** Feed-library ids to omit, matching the dashboard All scope. */
   excludeLibraryIDs?: number[];
   /** How many articles the "recent" block lists. */
   recentLimit?: number;
   /** How many collections the ranking keeps. */
   collectionLimit?: number;
+  /** Resolve roots before limiting the collection ranking. */
+  rootOf?: (id: string) => string;
   /** How far back the collection ranking looks. */
   collectionDays?: number;
   /** How much day history to bring back for the charts. */
   historyDays?: number;
 }
 
-/**
- * Same four buckets the dashboard groups by, so the popover and the dashboard
- * never describe the same record differently.
- */
+/** Older callers supply the source alone for file and tab reading events. */
 export function categoryOf(row: {
   subjectType?: string | null;
   sourceType?: string | null;
+  sourceEvent?: string | null;
+  legacyActivityType?: string | null;
 }): ActivityCategory {
-  if (row.subjectType === "annotation") return "annotations";
-  if (row.subjectType === "note") return "notes";
-  if (row.sourceType === "file" || row.sourceType === "tab") return "reading";
-  if (row.subjectType === "attachment") return "attachments";
-  return "library";
+  const itemType = row.subjectType ?? "";
+  const type = row.sourceType ?? "";
+  const event = row.sourceEvent ?? (type === "tab" ? "select" : "open");
+  return category({
+    itemType,
+    activityType: activityTypeFor(type, event, itemType, row),
+  });
 }
 
 function text(value: unknown) {
@@ -110,9 +111,19 @@ export function rollupByRoot(
   limit: number,
 ): CollectionActivity[] {
   const counts = new Map<string, number>();
+  const seen = new Map<string, Set<number>>();
   for (const collection of collections) {
     const root = rootOf(collection.id) || collection.id;
-    counts.set(root, (counts.get(root) ?? 0) + collection.count);
+    let contribution = collection.count;
+    if (collection.sharedArticles) {
+      const articles = seen.get(root) ?? new Set<number>();
+      for (const { index, count } of collection.sharedArticles) {
+        if (articles.has(index)) contribution -= count;
+        articles.add(index);
+      }
+      seen.set(root, articles);
+    }
+    counts.set(root, (counts.get(root) ?? 0) + contribution);
   }
   return [...counts.entries()]
     .map(([id, count]) => ({ id, count }))
@@ -124,18 +135,26 @@ export function rollupByRoot(
 export function rankCollections(
   rows: Array<{ ids: string | null; count: number }>,
   limit: number,
+  rootOf?: (id: string) => string,
 ): { collections: CollectionActivity[]; total: number } {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, CollectionActivity>();
   let total = 0;
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const count = Number(row.count) || 0;
     if (count <= 0) continue;
     total += count;
-    for (const id of parseCollectionIds(row.ids))
-      counts.set(id, (counts.get(id) ?? 0) + count);
+    const branches = new Set(
+      parseCollectionIds(row.ids).map((id) => rootOf?.(id) || id),
+    );
+    for (const id of branches) {
+      const entry: CollectionActivity = counts.get(id) ?? { id, count: 0 };
+      entry.count += count;
+      if (branches.size > 1)
+        (entry.sharedArticles ??= []).push({ index, count });
+      counts.set(id, entry);
+    }
   }
-  const collections = [...counts.entries()]
-    .map(([id, count]) => ({ id, count }))
+  const collections = [...counts.values()]
     .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
     .slice(0, limit);
   return { collections, total };
@@ -151,8 +170,11 @@ export async function readActivityDigest(
   const collectionLimit = options.collectionLimit ?? 200;
   const collectionDays = options.collectionDays ?? 365;
   const historyDays = options.historyDays ?? 2000;
-  const since = `${dayKey(shiftDay(now, -(collectionDays - 1)))} 00:00:00`;
-  const historySince = `${dayKey(shiftDay(now, -(historyDays - 1)))} 00:00:00`;
+  const since = +shiftDay(now, 1 - collectionDays);
+  const historyStart = +shiftDay(now, 1 - historyDays);
+  const collectionSince = timestampText(since);
+  const historySince = timestampText(historyStart);
+  const until = timestampText(+now);
   const excluded = [
     ...new Set(
       (options.excludeLibraryIDs || []).filter(
@@ -166,22 +188,29 @@ export async function readActivityDigest(
       OR COALESCE(p.library_id, s.library_id) NOT IN (${excluded.map(() => "?").join(",")})
     )`
     : "";
-  const params: unknown[] = [historySince, ...excluded];
+  const params: unknown[] = [
+    timestampText(Math.min(since, historyStart) - READING_SESSION_GAP_MS),
+    until,
+    ...excluded,
+  ];
   const rows = (await db.queryAsync(
     `SELECT a.id, a.timestamp, a.source_type AS sourceType,
       a.source_event AS sourceEvent, a.attachment_id AS attachmentId,
-      a.article_id AS articleId, s.item_type AS subject_type,
+      a.article_id AS articleId,
+      COALESCE(json_extract(a.details_json,'$.itemType'),s.item_type) AS subject_type,
+      json_extract(a.details_json,'$.legacyActivityType') AS legacyActivityType,
       p.title AS title, p.collection_ids AS ids,
       COALESCE(p.library_id, s.library_id) AS library_id
     FROM activities a
     LEFT JOIN items p ON p.id=a.article_id
     LEFT JOIN items s ON s.id=a.subject_item_id
-    WHERE a.visible=1 AND a.timestamp>=?${feed}${collectionClause(options.excludedItems, params)}
+    WHERE a.visible=1 AND a.timestamp>=? AND a.timestamp<=?${feed}${collectionClause(options.excludedItems, params)}
     ORDER BY a.timestamp DESC,a.id DESC`,
     params,
   )) as unknown as Array<
     ReadingSessionRow & {
       subject_type?: string | null;
+      legacyActivityType?: string | null;
       title?: string | null;
       ids?: string | null;
       library_id?: number | null;
@@ -205,10 +234,21 @@ export async function readActivityDigest(
   >();
 
   for (const row of events) {
+    if (row.timestamp > until) continue;
+    const articleId = Number(row.articleId);
+    const hasArticle = Number.isInteger(articleId) && articleId > 0;
+    if (hasArticle && row.timestamp >= collectionSince) {
+      const entry = collectionCounts.get(articleId) || {
+        ids: asText(row.ids),
+        count: 0,
+      };
+      entry.count++;
+      collectionCounts.set(articleId, entry);
+    }
+    if (row.timestamp < historySince) continue;
     const day = String(row.timestamp || "").slice(0, 10);
     if (day) days.set(day, (days.get(day) || 0) + 1);
-    const articleId = Number(row.articleId);
-    if (!Number.isInteger(articleId) || articleId <= 0) continue;
+    if (!hasArticle) continue;
     let article = byArticle.get(articleId);
     if (!article) {
       article = {
@@ -224,16 +264,10 @@ export async function readActivityDigest(
     const category = categoryOf({
       subjectType: asText(row.subject_type),
       sourceType: asText(row.sourceType),
+      sourceEvent: row.sourceEvent,
+      legacyActivityType: row.legacyActivityType,
     });
     article.types.set(category, (article.types.get(category) || 0) + 1);
-    if (row.timestamp >= since) {
-      const entry = collectionCounts.get(articleId) || {
-        ids: asText(row.ids),
-        count: 0,
-      };
-      entry.count++;
-      collectionCounts.set(articleId, entry);
-    }
   }
 
   const recent: ArticleActivity[] = [...byArticle.entries()]
@@ -251,6 +285,7 @@ export async function readActivityDigest(
   const ranked = rankCollections(
     [...collectionCounts.values()],
     collectionLimit,
+    options.rootOf,
   );
 
   return {

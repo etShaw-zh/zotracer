@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { loadTS } = require("./helpers/sqlite.cjs");
+const { loadTS, Connection } = require("./helpers/sqlite.cjs");
 const {
   readActivityDigest,
   categoryOf,
@@ -14,6 +14,18 @@ test("the five categories match the dashboard buckets", () => {
   assert.equal(categoryOf({ subjectType: "note" }), "notes");
   assert.equal(categoryOf({ sourceType: "file" }), "reading");
   assert.equal(categoryOf({ sourceType: "tab" }), "reading");
+  assert.equal(
+    categoryOf({ sourceType: "chartero", subjectType: "attachment" }),
+    "reading",
+  );
+  assert.equal(
+    categoryOf({
+      sourceType: "file",
+      sourceEvent: "rename",
+      subjectType: "attachment",
+    }),
+    "attachments",
+  );
   assert.equal(categoryOf({ subjectType: "attachment" }), "attachments");
   assert.equal(categoryOf({ subjectType: "journalArticle" }), "library");
   assert.equal(categoryOf({}), "library");
@@ -61,6 +73,33 @@ test("collections roll up to their top-level ancestor", () => {
   );
 });
 
+test("each article contributes only once per root, even across sibling collections", () => {
+  const rows = [
+    { ids: "[11,12,12,21]", count: 5 },
+    { ids: "[11]", count: 4 },
+    { ids: "[12]", count: 4 },
+    { ids: "[21]", count: 6 },
+  ];
+  const rootOf = (id) => id[0];
+  const ranked = rankCollections(rows, 10);
+  assert.equal(ranked.total, 19);
+  assert.deepEqual(
+    Array.from(rollupByRoot(ranked.collections, rootOf, 10), (r) => [
+      r.id,
+      r.count,
+    ]),
+    [
+      ["1", 13],
+      ["2", 11],
+    ],
+  );
+  const folded = rankCollections(rows, 1, rootOf);
+  assert.deepEqual(
+    Array.from(folded.collections, (r) => [r.id, r.count]),
+    [["1", 13]],
+  );
+});
+
 test("a collection that no longer resolves keeps its own id", () => {
   const rolled = rollupByRoot([{ id: "9", count: 4 }], () => "", 4);
   assert.equal(rolled.length, 1);
@@ -90,6 +129,8 @@ function fakeDb(events) {
     calls,
     async queryAsync(sql, params = []) {
       calls.push({ sql, params });
+      const token = sql.match(/^[^a-z]*[^ ]+/i)?.[0].toLowerCase();
+      if (!["select", "pragma"].includes(token)) return undefined;
       return events;
     },
   };
@@ -212,6 +253,64 @@ test("an empty database produces empty sections instead of throwing", async () =
   assert.equal(digest.days.length, 0);
 });
 
+test("the digest handles continuing sessions, local cutoffs and independent history and collection windows", async () => {
+  const db = new Connection();
+  try {
+    await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
+    await db.queryAsync(
+      "INSERT INTO items (id,identity_key,zotero_key,library_id,item_type,collection_ids) VALUES (1,'paper','PAPER',1,'journalArticle','[11,12]'),(2,'pdf','PDF',1,'attachment',NULL)",
+    );
+    await db.queryAsync("INSERT INTO articles (item_id) VALUES (1)");
+    for (const [index, [timestamp, source, event, details]] of [
+      ["2026-05-09 23:30:00", "file", "open"],
+      ["2026-05-10 00:00:00", "file", "pageChange"],
+      ["2026-05-10 00:10:00", "tab", "close"],
+      ["2026-05-10 00:11:00", "tab", "select"],
+      ["2026-05-10 10:45:00", "chartero", "import"],
+      ["2026-05-10 12:00:00", "item", "add", { itemType: "annotation" }],
+      ["2026-05-10 12:00:01", "file", "open"],
+    ].entries()) {
+      await db.queryAsync(
+        "INSERT INTO activities (timestamp,recorded_at,event_type,subject_item_id,article_id,attachment_id,source_type,source_event,source_id,details_json) VALUES (?,0,'test',2,1,2,?,?,?,?)",
+        [
+          timestamp,
+          source,
+          event,
+          String(index),
+          JSON.stringify(details || {}),
+        ],
+      );
+    }
+    const now = new Date(2026, 4, 10, 12);
+    for (const collectionDays of [1, 2]) {
+      const digest = await readActivityDigest(db, now, {
+        historyDays: 1,
+        collectionDays,
+      });
+      const expected = collectionDays === 1 ? 3 : 4;
+      assert.deepEqual(
+        Array.from(digest.days, (d) => [d.day, d.count]),
+        [["2026-05-10", 3]],
+      );
+      assert.equal(digest.recent[0].total, 3);
+      assert.deepEqual(
+        Array.from(digest.recent[0].types, (t) => [t.category, t.count]),
+        [
+          ["reading", 2],
+          ["annotations", 1],
+        ],
+      );
+      assert.equal(digest.collectionTotal, expected);
+      assert.equal(
+        rollupByRoot(digest.collections, () => "1", 1)[0].count,
+        expected,
+      );
+    }
+  } finally {
+    await db.closeDatabase();
+  }
+});
+
 test("the digest reads only visible, windowed rows and excludes feeds", async () => {
   const db = fakeDb([]);
   await readActivityDigest(db, new Date("2026-05-10T12:00:00"), {
@@ -224,6 +323,11 @@ test("the digest reads only visible, windowed rows and excludes feeds", async ()
   assert.match(sql, /a\.visible=1/);
   assert.match(sql, /a\.timestamp>=\?/);
   assert.match(sql, /NOT IN \(\?,\?\)/);
-  assert.equal(db.calls[0].params[0], "2020-11-18 00:00:00");
-  assert.equal(JSON.stringify(db.calls[0].params.slice(1)), "[4,5]");
+  assert.match(sql, /a\.timestamp<=\?/);
+  assert.deepEqual(Array.from(db.calls[0].params), [
+    "2020-11-17 23:30:00",
+    "2026-05-10 12:00:00",
+    4,
+    5,
+  ]);
 });

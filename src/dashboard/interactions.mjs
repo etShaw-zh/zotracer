@@ -188,12 +188,6 @@ export function install(ui) {
     close.focus();
     return panel;
   }
-  function focusRange(start, end) {
-    ui.byId("date-from").value = start;
-    ui.byId("date-to").value = end;
-    ui.setPeriod("custom");
-    ui.switchView("activity");
-  }
   function drawTrend(parent, unit) {
     parent.replaceChildren();
     const options = ui.model.overviewTrendOptions(ui.period, unit);
@@ -260,9 +254,10 @@ export function install(ui) {
           ? null
           : () => {
               closeModal();
-              focusRange(
+              ui.focusRange(
                 bucket.focusStart || bucket.start,
                 bucket.focusEnd || bucket.end,
+                unit === "hour" ? index : null,
               );
             },
       );

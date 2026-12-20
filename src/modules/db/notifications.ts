@@ -36,6 +36,15 @@ const MAX_PAYLOAD = 4096;
 const MAX_PERIOD = 40;
 // Retain old weekly reports on disk, but exclude them before LIMIT and counts.
 const VISIBLE_UPDATE = "instr(id, 'report:week:') <> 1";
+// Dismissing an article hides its older issues too, even when still unread.
+// Keep the daily delivery allowance independent of later dismissals.
+const VISIBLE_INBOX = `${VISIBLE_UPDATE} AND (
+  kind <> 'rediscover' OR NOT EXISTS (
+    SELECT 1 FROM rediscover_dismissals d
+    WHERE d.article_key = CASE WHEN json_valid(payload_json)
+      THEN json_extract(payload_json,'$.articleKey') END
+  )
+)`;
 
 function text(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return null;
@@ -150,29 +159,18 @@ export class NotificationRepository {
   async list({
     limit = 20,
     unreadOnly = false,
-    excludeArticleKeys,
   }: {
     limit?: number;
     unreadOnly?: boolean;
-    /** Hide reviews for articles the reader dismissed. */
-    excludeArticleKeys?: Set<string>;
   } = {}): Promise<NotificationRecord[]> {
     const size = Math.max(1, Math.min(50, Number(limit) || 20));
     const rows = await this.db.queryAsync(
-      `SELECT id,kind,created_at,read_at,period_start,period_end,payload_json FROM notifications WHERE ${VISIBLE_UPDATE}${
+      `SELECT id,kind,created_at,read_at,period_start,period_end,payload_json FROM notifications WHERE ${VISIBLE_INBOX}${
         unreadOnly ? " AND read_at IS NULL" : ""
       } ORDER BY created_at DESC, id DESC LIMIT ?`,
       [size],
     );
-    const excluded = excludeArticleKeys?.size ? excludeArticleKeys : null;
-    return rows
-      .map(record)
-      .filter(
-        (row) =>
-          !excluded ||
-          row.kind !== "rediscover" ||
-          !excluded.has(String(row.payload.articleKey || "")),
-      );
+    return rows.map(record);
   }
 
   /**
@@ -196,7 +194,7 @@ export class NotificationRepository {
 
   async unreadCount(): Promise<number> {
     const rows = await this.db.queryAsync(
-      `SELECT count(*) AS n FROM notifications WHERE read_at IS NULL AND ${VISIBLE_UPDATE}`,
+      `SELECT count(*) AS n FROM notifications WHERE read_at IS NULL AND ${VISIBLE_INBOX}`,
     );
     return Number(rows[0]?.n) || 0;
   }

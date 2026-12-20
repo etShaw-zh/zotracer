@@ -19,6 +19,8 @@ Open a PDF, highlight a passage, then click **ZoTracer → Navigation**. Expand 
 - **Top Focus** ranks papers, authors and journals. Select an entry to see the activity behind it.
 - **Review** brings back papers you revisited. Open **Wander** to rediscover past highlights and notes.
 
+**Recorded days** include reading, annotations, notes, attachments and library work. **Research days** include only the first three. Adding a PDF on Monday and reading and annotating it on Tuesday gives you two recorded days and one research day.
+
 Missing older records? In **Settings → Data → History recovery**, recheck your library to recover the dates you added items, annotations and notes. You can import past reading times from Chartero.
 
 ## Generate a daily digest

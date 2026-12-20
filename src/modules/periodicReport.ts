@@ -73,6 +73,7 @@ export interface ReportDeps {
     from: number,
     to: number,
   ) => Promise<ReportSummary | null | undefined>;
+  hasLibraryUpdates?: (from: number, to: number) => Promise<boolean>;
   add: (input: {
     id: string;
     kind: "report";
@@ -93,10 +94,16 @@ export async function ensureReport(
   let summary: ReportSummary | null | undefined;
   try {
     summary = await deps.summary(range.start, range.end - 1);
+    if (!summary || !Number.isFinite(summary.total) || summary.total < 0)
+      return false;
+    if (summary.total === 0) {
+      if (kind !== "year") return false;
+      if (!(await deps.hasLibraryUpdates?.(range.start, range.end - 1)))
+        return false;
+    }
   } catch {
     return false;
   }
-  if (!summary || !(summary.total > 0)) return false;
   return deps.add({
     id: `report:${kind}:${range.key}`,
     kind: "report",

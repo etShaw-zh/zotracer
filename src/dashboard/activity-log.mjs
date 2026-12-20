@@ -68,6 +68,7 @@ const ZoTracerActivityLog = {
   breakdown: "collections",
   collectionParent: null,
   collectionFocus: null,
+  hourFocus: null,
   scope: "all",
   groupId: null,
   collections: [],
@@ -434,7 +435,7 @@ const ZoTracerActivityLog = {
     });
     for (const id of ["date-from", "date-to"])
       this.byId(id).addEventListener("change", () => {
-        this.saveCustomDateInputs();
+        if (!this.isRankingView()) this.hourFocus = null;
         this.page = 0;
         this.render();
       });
@@ -539,41 +540,35 @@ const ZoTracerActivityLog = {
     notice.className = "notice" + (kind ? " " + kind : "");
     notice.textContent = message;
   },
-  /**
-   * Earliest timestamp the current view needs in memory. Keeping this in one
-   * place lets render() notice when a period or view moved beyond the rows it
-   * already holds, and refetch before painting a wrong timeline.
-   */
-  activityWindowStart() {
-    const now = new Date();
-    const read = (id) => this.byId?.(id)?.value;
-    const startOf = (period, from, to, anchor) => {
-      try {
-        return +this.model.periodRange(period, now, from, to, anchor || now)
-          .start;
-      } catch {
-        // An invalid custom range must never hide older data.
-        return 0;
-      }
-    };
+  selectedRange(view, now) {
+    const ranking = this.isRankingView(view);
+    try {
+      const range = this.model.periodRange(
+        this.getPeriod(view),
+        now,
+        ranking ? this.rankingDateFrom : this.customDateFrom,
+        ranking ? this.rankingDateTo : this.customDateTo,
+        this.getPeriodAnchor(view) || now,
+      );
+      if (!ranking && this.period === "custom" && this.hourFocus != null)
+        range.hour = this.hourFocus;
+      return range;
+    } catch {
+      return null;
+    }
+  },
+  /** Invalid date inputs must not trigger a full-history fetch. */
+  activityWindowStart(
+    now = new Date(),
+    range = this.selectedRange("activity", now),
+    ranking = this.selectedRange("rankings", now),
+  ) {
     return this.model.activityWindow(now, {
       allTime: this.view === "milestones" || this.view === "reports",
       period: this.view === "overview" ? this.period : undefined,
-      periodStart: startOf(
-        this.period,
-        this.customDateFrom || read("date-from"),
-        this.customDateTo || read("date-to"),
-        this.periodAnchor,
-      ),
+      periodStart: range ? +range.start : undefined,
       rankingStart:
-        this.view === "rankings"
-          ? startOf(
-              this.rankingPeriod,
-              this.rankingDateFrom || read("date-from"),
-              this.rankingDateTo || read("date-to"),
-              this.rankingPeriodAnchor,
-            )
-          : undefined,
+        this.isRankingView() && ranking ? +ranking.start : undefined,
     });
   },
   async loadData({ allTime = false } = {}) {
@@ -632,6 +627,7 @@ const ZoTracerActivityLog = {
       // Commit the window and its rows together. A report must not observe
       // full coverage while the previous (windowed) rows are still in use.
       this.activities = activities;
+      this.historyRequest = null;
       this.annualItemUpdates = annualItemUpdates;
       this.loadedFrom = paged ? (from ?? null) : null;
       this.titleRevision = titleRevision;
@@ -761,8 +757,8 @@ const ZoTracerActivityLog = {
     const to = this.isRankingView(view)
       ? this.rankingDateTo
       : this.customDateTo;
-    if (dateFrom && from) dateFrom.value = from;
-    if (dateTo && to) dateTo.value = to;
+    if (dateFrom) dateFrom.value = from;
+    if (dateTo) dateTo.value = to;
   },
   syncPeriodToolbar(view = this.view) {
     const period = this.getPeriod(view);
@@ -785,16 +781,25 @@ const ZoTracerActivityLog = {
         this.isDiscoveryView(view);
   },
   workspaceRows() {
+    const now = +this.model.localCutoff();
     if (
       this.workspaceSource !== this.activities ||
-      this.workspaceLibraries !== this.libraries
+      this.workspaceLibraries !== this.libraries ||
+      now < this.workspaceAsOf ||
+      now >= this.workspaceNextEvent
     ) {
       this.workspaceSource = this.activities;
       this.workspaceLibraries = this.libraries;
-      this.workspaceActivities = this.model.scopeActivities(
-        this.activities,
-        this.libraries,
-      );
+      this.workspaceAsOf = now;
+      this.workspaceNextEvent = Infinity;
+      this.workspaceActivities = this.model
+        .scopeActivities(this.activities, this.libraries)
+        .filter((row) => {
+          const time = +this.model.dateOf(row.timestamp);
+          if (time > now)
+            this.workspaceNextEvent = Math.min(this.workspaceNextEvent, time);
+          return time <= now;
+        });
     }
     return this.workspaceActivities;
   },
@@ -818,6 +823,7 @@ const ZoTracerActivityLog = {
     this.render();
   },
   clearFocusFilters() {
+    this.hourFocus = null;
     this.focusedArticles = null;
     this.focusArticleLabel = "";
     this.collectionFocus = null;
@@ -838,7 +844,9 @@ const ZoTracerActivityLog = {
     const hasType = type !== "all";
     const hasColors = Boolean(this.colors?.size);
     const hasTags = Boolean(this.tags?.size);
-    const hasFocus = Boolean(this.focusedArticles || this.collectionFocus);
+    const hasFocus = Boolean(
+      this.focusedArticles || this.collectionFocus || this.hourFocus != null,
+    );
     const hasActivityFilter = hasType || hasColors || hasTags;
     const active = hasFocus || hasActivityFilter;
     banner.hidden =
@@ -854,6 +862,7 @@ const ZoTracerActivityLog = {
     }
     if (!active) return;
     const parts = [];
+    if (this.hourFocus != null) parts.push({ text: this.hourLabel() });
     if (this.collectionFocus) {
       parts.push({
         text: msg("focus-collection", {
@@ -917,6 +926,7 @@ const ZoTracerActivityLog = {
     }
   },
   resetFilters({ resetPeriod = false, collapseTags = false } = {}) {
+    this.hourFocus = null;
     this.tags.clear();
     this.tagsExpanded = false;
     if (collapseTags) this.activityTagsOpen = false;
@@ -1118,7 +1128,6 @@ const ZoTracerActivityLog = {
       void this.loadData();
     if (this.ready) {
       if (["overview", "activity", "rankings"].includes(view)) this.render();
-      if (view === "rankings") this.renderRankings();
       if (view === "milestones") {
         this.renderMilestones();
         void this.refreshPublications();
@@ -1155,7 +1164,10 @@ const ZoTracerActivityLog = {
       );
     this.setPeriodAnchor(anchor);
     this.setPeriodValue(period);
-    if (!this.isRankingView()) this.page = 0;
+    if (!this.isRankingView()) {
+      this.hourFocus = null;
+      this.page = 0;
+    }
     this.syncPeriodToolbar();
     this.render();
   },
@@ -1389,174 +1401,174 @@ const ZoTracerActivityLog = {
     (doc.body || doc.documentElement).append(backdrop);
     close.focus?.();
   },
+  focusedRows() {
+    const rows = this.scopedRows();
+    if (this.focusedArticles)
+      return rows.filter((row) =>
+        this.focusedArticles.has(this.model.articleKey(row)),
+      );
+    if (!this.collectionFocus) return rows;
+    const focus = this.collectionFocus;
+    const group = this.model
+      .collectionBreakdown(rows, this.relations, this.collections, focus.parent)
+      .find((g) => g.id === focus.id);
+    const ids = new Set(group?.activityIDs || []);
+    return rows.filter((row) => ids.has(row.id));
+  },
+  hourLabel() {
+    const hour = String(this.hourFocus).padStart(2, "0");
+    return hour + ":00–" + hour + ":59";
+  },
+  currentShareSelection() {
+    const ranking = this.isRankingView();
+    const range = ranking ? this.rankingRange : this.range;
+    if (!range || this.filterValid === false)
+      return { rows: [], periodLabel: "", valid: false };
+    const period = this.getPeriod();
+    const formatter = new Intl.DateTimeFormat(appLocale(), {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+    let periodLabel =
+      period === "all"
+        ? msg("period-caption-all")
+        : formatter.formatRange(range.start, range.end);
+    if (!ranking && this.hourFocus != null)
+      periodLabel += " · " + this.hourLabel();
+    return {
+      rows: ranking ? this.rankingRows : this.filtered,
+      periodLabel,
+      valid: true,
+    };
+  },
+  clearInvalidRange() {
+    this.page = 0;
+    this.tagCounts = new Map();
+    this.availableTags = new Set();
+    this.renderFocusBanner();
+    this.renderRollingStats();
+    this.renderActivity();
+    this.renderCollections();
+    this.byId("tag-show-more").hidden = true;
+    this.text("period-caption", msg("period-caption-custom"));
+    for (const id of [
+      "total-activities",
+      "total-articles",
+      "stat-days",
+      "stat-average",
+      "range-caption",
+      "trend-start",
+      "trend-end",
+      "trend-caption",
+      "tag-result-count",
+    ]) {
+      this.text(id, "—");
+      this.byId(id)?.removeAttribute?.("title");
+    }
+    for (const id of [
+      "category-meter",
+      "category-cards",
+      "top-articles",
+      "activity-trend",
+      "daily-rows",
+      "activity-type-filters",
+      "tag-filters",
+      "selected-tags",
+      "color-filters",
+    ])
+      this.byId(id)?.replaceChildren?.();
+    const expand = this.byId("expand-trend");
+    if (expand) expand.disabled = true;
+  },
   render() {
     if (!this.ready) return;
-    // A period or view change may reach before the loaded window. Refetch the
-    // wider range first instead of painting an empty or partial timeline.
-    const needed = this.activityWindowStart();
-    const stale =
-      needed === 0
-        ? this.loadedFrom !== null
-        : this.loadedFrom !== null && needed < this.loadedFrom;
-    if (stale) {
+    const now = new Date();
+    if (["overview", "activity", "rankings"].includes(this.view))
+      this.saveCustomDateInputs();
+    const range = this.selectedRange("activity", now);
+    const rankingRange = this.selectedRange("rankings", now);
+    // Fetch a wider window before publishing any selection that depends on it.
+    const needed = this.activityWindowStart(now, range, rankingRange);
+    if (this.loadedFrom !== null && needed < this.loadedFrom) {
+      this.filterValid = false;
       void this.loadData();
       return;
     }
-    if (this.isRankingView()) {
-      this.saveCustomDateInputs("rankings");
-      let rankingRange;
-      try {
-        rankingRange = this.model.periodRange(
-          this.rankingPeriod,
-          new Date(),
-          this.rankingDateFrom || this.byId?.("date-from")?.value,
-          this.rankingDateTo || this.byId?.("date-to")?.value,
-          this.rankingPeriodAnchor || new Date(),
-        );
-      } catch (error) {
-        this.filterValid = false;
-        this.rankingRows = [];
-        this.renderRankings();
-        this.notice(msg("error-invalid-range"), "error");
-        return;
-      }
-      this.filterValid = true;
-      this.notice("");
-      this.rankingRange = rankingRange;
-      if (this.rankingPeriod === "custom")
-        this.rankingPeriodAnchor = new Date(rankingRange.start);
-      this.updatePeriodNavigation();
-      this.rankingRows = this.model.filterActivities(this.workspaceRows(), {
-        ...rankingRange,
-        end: new Date(Math.min(+rankingRange.end, Date.now())),
-      });
-      this.renderRankings();
-      try {
-        const wsRange = this.model.periodRange(
-          this.period,
-          new Date(),
-          this.customDateFrom || this.byId?.("date-from")?.value,
-          this.customDateTo || this.byId?.("date-to")?.value,
-          this.periodAnchor || new Date(),
-        );
-        this.range = wsRange;
-        this.filtered = this.model.filterActivities(this.scopedRows(), {
-          ...wsRange,
-          end: new Date(Math.min(+wsRange.end, Date.now())),
-        });
-        this.text("nav-activity-count", this.compact(this.filtered.length));
-      } catch {
-        // Ignore invalid workspace custom range while viewing Rankings.
-      }
-      return;
-    }
-    this.saveCustomDateInputs(this.view);
-    let range;
-    try {
-      range = this.model.periodRange(
-        this.period,
-        new Date(),
-        this.byId?.("date-from")?.value || this.customDateFrom,
-        this.byId?.("date-to")?.value || this.customDateTo,
-        this.periodAnchor || new Date(),
-      );
-    } catch (error) {
-      this.filterValid = false;
-      this.text("nav-activity-count", "—");
-      this.filtered = [];
-      this.page = 0;
-      this.renderActivity();
-      this.renderCollections();
-      this.notice(msg("error-invalid-range"), "error");
-      return;
-    }
-    this.filterValid = true;
-    this.notice("");
+    const ranking = this.isRankingView();
     this.range = range;
-    if (this.period === "custom") this.periodAnchor = new Date(range.start);
-    this.updatePeriodNavigation();
+    this.rankingRange = rankingRange;
+    this.filterValid = Boolean(ranking ? this.rankingRange : this.range);
+    if (this.period === "custom" && this.range)
+      this.periodAnchor = new Date(this.range.start);
+    if (this.rankingPeriod === "custom" && this.rankingRange)
+      this.rankingPeriodAnchor = new Date(this.rankingRange.start);
+    // The ranking is independent of workspace filters. Records and its
+    // sidebar count keep the same filtered selection in either view.
+    this.rankingRows = this.rankingRange
+      ? this.model.filterActivities(this.workspaceRows(), this.rankingRange)
+      : [];
     const options = {
-      type: this.byId("filter-type").value,
+      type: this.byId("filter-type")?.value || "all",
       tags: [...this.tags],
       colors: [...this.colors],
     };
-    this.nonPeriodFiltered = this.model.filterActivities(
-      this.scopedRows(),
-      options,
+    const focused = this.focusedRows();
+    this.nonPeriodFiltered = this.model.filterActivities(focused, options);
+    this.filtered = this.range
+      ? this.model.filterActivities(this.nonPeriodFiltered, this.range)
+      : [];
+    this.text(
+      "nav-activity-count",
+      this.range ? this.compact(this.filtered.length) : "—",
     );
-    if (this.focusedArticles)
-      this.nonPeriodFiltered = this.nonPeriodFiltered.filter((r) =>
-        this.focusedArticles.has(this.model.articleKey(r)),
-      );
-    if (this.collectionFocus) {
-      const focus = this.collectionFocus,
-        group = this.model
-          .collectionBreakdown(
-            this.nonPeriodFiltered,
-            this.relations,
-            this.collections,
-            focus.parent,
-          )
-          .find((g) => g.id === focus.id),
-        ids = new Set(group?.activityIDs || []);
-      this.nonPeriodFiltered = this.nonPeriodFiltered.filter((row) =>
-        ids.has(row.id),
-      );
+    // Independent pages should still load when a custom workspace date is missing.
+    if (this.view === "milestones") this.renderMilestones();
+    if (this.view === "reports") this.renderReports?.();
+    if (!this.filterValid) {
+      if (this.isStaticView() || this.isDiscoveryView()) return;
+      if (ranking) this.renderRankings();
+      else this.clearInvalidRange();
+      this.notice(msg("error-invalid-range"), "error");
+      return;
     }
-    let rows = this.model.filterActivities(this.nonPeriodFiltered, {
-      ...range,
-      end: new Date(Math.min(+range.end, Date.now())),
-    });
-    if (this.focusedArticles)
-      rows = rows.filter((r) =>
-        this.focusedArticles.has(this.model.articleKey(r)),
-      );
-    this.filtered = rows;
-    try {
-      const rankingRange = this.model.periodRange(
-        this.rankingPeriod,
-        new Date(),
-        this.rankingDateFrom || this.byId?.("date-from")?.value,
-        this.rankingDateTo || this.byId?.("date-to")?.value,
-        this.rankingPeriodAnchor || new Date(),
-      );
-      this.rankingRange = rankingRange;
-      this.rankingRows = this.model.filterActivities(this.workspaceRows(), {
-        ...rankingRange,
-        end: new Date(Math.min(+rankingRange.end, Date.now())),
-      });
-    } catch {
-      this.rankingRows = [];
+    this.notice("");
+    this.updatePeriodNavigation();
+    if (ranking) {
+      this.renderRankings();
+      return;
     }
-    const count = this.activeFilterCount();
-    this.byId("clear-filters").disabled = !count;
+    const expand = this.byId("expand-trend");
+    if (expand) expand.disabled = false;
+    this.byId("clear-filters").disabled = !this.activeFilterCount();
     this.renderFocusBanner();
-    this.renderFilters();
+    this.renderFilters(focused, options);
     this.renderOverview();
     this.renderActivity();
     this.renderRankings();
-    if (this.view === "milestones") this.renderMilestones();
-    if (this.view === "reports") this.renderReports?.();
-
-    this.text("nav-activity-count", this.compact(rows.length));
   },
-  renderFilters() {
-    const rows = this.workspaceRows();
-    this.tagCounts = this.model.tagActivityCounts(rows);
-    const tags = new Set(this.tagCounts.keys()),
-      colors = new Set(rows.map((r) => r.annotationColor).filter(Boolean));
-    this.availableTags = tags;
+  renderFilters(focused, options) {
+    // Each facet reflects the selected period and all the other filters.
+    const without = (key, active) =>
+      active
+        ? this.model.filterActivities(focused, {
+            ...this.range,
+            ...options,
+            [key]: undefined,
+          })
+        : this.filtered;
+    this.tagCounts = this.model.tagActivityCounts(
+      without("tags", this.tags.size),
+    );
+    this.availableTags = new Set(this.tagCounts.keys());
     this.renderTagFilters();
-    const typeRows = this.model.filterActivities(this.scopedRows(), {
-      ...this.range,
-      end: this.range
-        ? new Date(Math.min(+this.range.end, Date.now()))
-        : undefined,
-      tags: [...this.tags],
-      colors: [...this.colors],
-      type: "all",
-    });
-    this.renderActivityTypes(typeRows);
+    this.renderActivityTypes(without("type", options.type !== "all"));
+    const colors = new Set([
+      ...without("colors", this.colors.size)
+        .map((r) => r.annotationColor)
+        .filter(Boolean),
+      ...this.colors,
+    ]);
     const palette = this.byId("color-filters");
     palette.replaceChildren();
     if (!colors.size)
@@ -1695,11 +1707,58 @@ const ZoTracerActivityLog = {
       }),
     );
   },
-  renderOverview() {
+  renderHistory() {
+    const rows = this.workspaceRows();
+    const { scope, groupId, loadedFrom } = this;
+    const cached = this.historyRequest;
+    if (
+      cached?.rows === rows &&
+      cached.scope === scope &&
+      cached.groupId === groupId &&
+      cached.loadedFrom === loadedFrom
+    )
+      return cached.first;
+    const request = { rows, scope, groupId, loadedFrom };
+    this.historyRequest = request;
+    const paint = ({ first, activeDays }) => {
+      if (request !== this.historyRequest || globalThis.window?.closed) return;
+      request.first = first;
+      this.text(
+        "all-active-days",
+        msg("overview-all-active-days", { count: this.compact(activeDays) }),
+      );
+      this.text(
+        "first-activity",
+        first
+          ? this.date(first, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })
+          : msg("overview-not-yet"),
+      );
+    };
+    if (loadedFrom === null) {
+      const days = this.model.daily(this.scopedRows());
+      paint({ first: days.at(-1)?.date || null, activeDays: days.length });
+      return request.first;
+    }
+    // A recent activity page cannot establish the first date or lifetime
+    // total. Keep the page usable while the smaller scoped query runs.
+    this.text("all-active-days", "—");
+    this.text("first-activity", "—");
+    this.manager
+      ?.getActivityHistory?.(scope, groupId)
+      .then(paint)
+      .catch((error) => {
+        if (request === this.historyRequest) this.historyRequest = null;
+        this.debug?.("load activity history failed", error?.message || error);
+      });
+  },
+  // The lifetime and rolling figures still follow the selected library
+  // even when one of the custom period inputs is temporarily blank.
+  renderRollingStats() {
     const model = this.model,
-      rows = this.filtered,
-      stats = model.summarize(rows),
-      all = model.summarize(this.scopedRows()),
       now = new Date();
     const week = model.filterActivities(
       this.nonPeriodFiltered,
@@ -1714,6 +1773,14 @@ const ZoTracerActivityLog = {
     });
     this.text("stat-week", this.compact(model.summarize(week).total));
     this.text("stat-month", this.compact(model.summarize(month).total));
+    this.renderHeatmap();
+    return this.renderHistory();
+  },
+  renderOverview() {
+    const model = this.model,
+      rows = this.filtered,
+      stats = model.summarize(rows),
+      first = this.renderRollingStats();
     this.text(
       "stat-average",
       stats.activeDays ? (stats.total / stats.activeDays).toFixed(1) : "0",
@@ -1725,23 +1792,6 @@ const ZoTracerActivityLog = {
     if (totalActivities) totalActivities.title = this.number(stats.total);
     const totalArticles = this.byId?.("total-articles");
     if (totalArticles) totalArticles.title = this.number(stats.articles);
-    this.text(
-      "all-active-days",
-      msg("overview-all-active-days", { count: this.compact(all.activeDays) }),
-    );
-    const first = this.scopedRows().reduce(
-      (best, r) =>
-        !best || model.dateOf(r.timestamp) < model.dateOf(best)
-          ? r.timestamp
-          : best,
-      null,
-    );
-    this.text(
-      "first-activity",
-      first
-        ? this.date(first, { year: "numeric", month: "short", day: "numeric" })
-        : msg("overview-not-yet"),
-    );
     this.text("period-caption", msg("period-caption-" + this.period));
     this.text(
       "range-caption",
@@ -1815,7 +1865,6 @@ const ZoTracerActivityLog = {
       );
       cards.appendChild(card);
     }
-    this.renderHeatmap();
     this.renderTrend();
     this.renderDaily();
     this.renderCollections();
@@ -2022,7 +2071,6 @@ const ZoTracerActivityLog = {
         this.collectionFocus = { id: group.id, parent, label: path };
         this.text("focus-label", msg("focus-collection", { label: path }));
         this.page = 0;
-        this.render();
         this.switchView("activity");
       });
       row.append(button);
@@ -2045,13 +2093,19 @@ const ZoTracerActivityLog = {
   focusDay(day) {
     this.periodAnchor = this.model.dateOf(day);
     this.viewedDays.set(day.slice(0, 7), day);
-    this.byId("date-from").value = day;
-    this.byId("date-to").value = day;
-    this.setPeriod("custom");
+    this.focusRange(day, day);
+  },
+  focusRange(start, end, hour = null) {
+    this.page = 0;
+    this.period = "custom";
+    this.hourFocus = hour;
+    this.byId("date-from").value = start;
+    this.byId("date-to").value = end;
     this.switchView("activity");
   },
   focusArticles(keys, label) {
     if (this.isRankingView()) {
+      this.hourFocus = null;
       this.scope = "all";
       this.groupId = null;
       this.tags.clear();
@@ -2079,7 +2133,6 @@ const ZoTracerActivityLog = {
     this.text("focus-label", msg("focus-exploring", { label }));
     this.page = 0;
     this.switchView("activity");
-    this.render();
   },
   isAnnotationTarget(row) {
     if (!row) return false;
@@ -2327,14 +2380,15 @@ const ZoTracerActivityLog = {
     );
     const content = this.node("div", "activity-group-content");
     const actions = this.node("div", "activity-actions");
-    for (const { type, count } of group.types) {
+    for (const { type, itemType, count } of group.types) {
+      const action = { activityType: type, itemType };
       const badge = this.node(
         "span",
         "activity-action-badge",
-        this.actionLabel({ activityType: type }) +
+        this.actionLabel(action) +
           (count > 1 ? " ×" + this.compact(count) : ""),
       );
-      badge.dataset.category = this.model.category({ activityType: type });
+      badge.dataset.category = this.model.category(action);
       actions.appendChild(badge);
     }
     const annotationIds = [
@@ -2510,11 +2564,21 @@ const ZoTracerActivityLog = {
     );
   },
   renderRankings() {
-    const rows = this.rankingRows || this.filtered,
+    const invalid = this.rankingPeriod === "custom" && !this.rankingRange;
+    const rows = invalid ? [] : this.rankingRows || this.filtered,
       kind = this.ranking,
       articleRanks = this.model.rankArticles(rows),
       authorRanks = this.model.rankEntities(rows, this.relations, "authors"),
-      journalRanks = this.model.rankEntities(rows, this.relations, "journals"),
+      journalRanks = this.model
+        .rankEntities(rows, this.relations, "journals")
+        .map((journal) =>
+          journal.unresolved
+            ? {
+                ...journal,
+                title: msg("journal-unresolved", { name: journal.title }),
+              }
+            : journal,
+        ),
       ranksByDimension = {
         articles: articleRanks,
         authors: authorRanks,
@@ -2522,6 +2586,14 @@ const ZoTracerActivityLog = {
       },
       ranks = ranksByDimension[kind] || articleRanks,
       parent = this.byId("ranking-rows");
+    const dimensionCount = (dimension) => {
+      if (invalid) return "—";
+      return this.compact(
+        dimension === "journals"
+          ? this.model.countRankedEntities(journalRanks)
+          : ranksByDimension[dimension].length,
+      );
+    };
     const summary = this.byId("ranking-summary");
     if (summary) {
       const top3 = ranks.slice(0, 3);
@@ -2541,9 +2613,12 @@ const ZoTracerActivityLog = {
         ? Math.min(1, top3Activity / rows.length)
         : 0;
       if (this.byId("ranking-total-count"))
-        this.text("ranking-total-count", this.compact(ranks.length));
+        this.text("ranking-total-count", dimensionCount(kind));
       if (this.byId("ranking-top3-percent"))
-        this.text("ranking-top3-percent", Math.round(top3Share * 100) + "%");
+        this.text(
+          "ranking-top3-percent",
+          invalid ? "—" : Math.round(top3Share * 100) + "%",
+        );
       const meter = this.byId("ranking-meter");
       if (meter) {
         meter.replaceChildren();
@@ -2582,7 +2657,7 @@ const ZoTracerActivityLog = {
             this.node(
               "strong",
               "ranking-dimension-value",
-              this.compact(ranksByDimension[dimension].length),
+              dimensionCount(dimension),
             ),
           );
           countsEl.appendChild(pill);
@@ -2668,7 +2743,7 @@ const ZoTracerActivityLog = {
       tr.appendChild(share);
       parent.appendChild(tr);
     }
-    if (!ranks.length) {
+    if (!invalid && !ranks.length) {
       const tr = this.node("tr"),
         td = this.node("td", "empty-state", msg("ranking-empty-" + kind));
       td.colSpan = 8;
@@ -2677,14 +2752,28 @@ const ZoTracerActivityLog = {
     }
   },
   getMilestones() {
+    const rows = this.workspaceRows();
+    const now = +this.model.localCutoff();
     if (
-      this.badgeSource !== this.workspaceRows() ||
-      this.badgePubSource !== this.publications
+      this.badgeSource !== rows ||
+      this.badgePubSource !== this.publications ||
+      now < this.badgeAsOf ||
+      now >= this.nextPublication
     ) {
-      this.badgeSource = this.workspaceRows();
+      this.badgeSource = rows;
       this.badgePubSource = this.publications;
-      this.badges = this.model.milestones(this.workspaceRows(), {
+      this.badgeAsOf = now;
+      // A publication can become eligible without a write or an activity.
+      this.nextPublication = Infinity;
+      for (const pub of this.publications || []) {
+        const at = +this.model.dateOf(
+          pub?.timestamp || pub?.date || pub?.dateAdded,
+        );
+        if (at > now) this.nextPublication = Math.min(this.nextPublication, at);
+      }
+      this.badges = this.model.milestones(rows, {
         publications: this.publications,
+        now,
       });
     }
     return this.badges;

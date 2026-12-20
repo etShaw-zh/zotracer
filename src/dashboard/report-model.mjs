@@ -48,12 +48,9 @@ function reportRange(kind, anchor, now = new Date(), modelInput) {
     "",
     validAnchor,
   );
-  const todayEnd = new Date(now);
-  todayEnd.setHours(23, 59, 59, 999);
-  const isCurrent = +start <= +todayEnd && +end >= +todayEnd;
-  const effectiveEnd = isCurrent
-    ? new Date(Math.min(+end, +todayEnd))
-    : new Date(end);
+  const cutoff = model.localCutoff(now);
+  const isCurrent = start <= cutoff && end >= cutoff;
+  const effectiveEnd = new Date(Math.min(+end, +cutoff));
   const totalDays = inclusiveDays(start, end);
   const elapsedDays = inclusiveDays(start, effectiveEnd);
   return {
@@ -114,20 +111,7 @@ function previousComparisonRange(kind, range) {
   };
 }
 
-function isEngagedActivity(row, scope) {
-  if (!row) return false;
-  if (scope === "personal" && row.attribution === "shared-unattributed")
-    return false;
-  if (row.activityType === "import_reading")
-    return scope !== "personal" || row.attribution === "personal";
-  return (
-    /^(select_tab|open_file|pageChange_file)$/.test(row.activityType) ||
-    /^(add|modify|highlight|image|underline|note|text|ink)_annotation$/.test(
-      row.activityType,
-    ) ||
-    /^(add|modify)_note$/.test(row.activityType)
-  );
-}
+const { isEngagedActivity } = defaultModel;
 
 // The collection explains these same cutoffs in award priority order.
 export const medalThresholds = Object.freeze({
@@ -365,11 +349,15 @@ function computeMetrics(model, rows, kind, scope, relations, updates = []) {
   const journals = relations
     ? model.rankEntities(engagedRows, relations, "journals")
     : [];
+  const breadth = {
+    authors: authors.length,
+    journals: model.countRankedEntities(journals),
+  };
   const { identity, activeMonths, ...engagement } = summarizeEngagement(
     stats,
     kind,
     scope,
-    () => ({ authors: authors.length, journals: journals.length }),
+    () => breadth,
   );
   return {
     stats,
@@ -380,7 +368,9 @@ function computeMetrics(model, rows, kind, scope, relations, updates = []) {
     activeMonths,
     metrics: {
       ...engagement,
+      ...(relations && breadth),
       total: summary.total,
+      recordedDays: summary.activeDays,
       engagedTotal: engagedRows.length,
       reading: summary.reading,
       library: summary.categories.find((c) => c.id === "library")?.count || 0,
@@ -400,7 +390,8 @@ function makeDelta(current, previous) {
 
 function buildYearHeatmap(model, rows, year, now = new Date()) {
   // Match full-period trends, including their cutoff for events later today.
-  const visible = rows.filter((row) => model.dateOf(row.timestamp) <= now);
+  const cutoff = model.localCutoff(now);
+  const visible = rows.filter((row) => model.dateOf(row.timestamp) <= cutoff);
   const byDay = new Map(model.daily(visible).map((d) => [d.date, d]));
   const yearStart = new Date(year, 0, 1, 0, 0, 0, 0);
   const yearEnd = new Date(year, 11, 31, 0, 0, 0, 0);
@@ -747,7 +738,9 @@ function buildStory(model, current, rows, revisit) {
   const dayKeys = [...current.stats.days].sort();
   const colorCounts = new Map();
   const monthlyAnnotations = Array(12).fill(0);
+  const newlyAnnotated = new Set();
   for (const row of current.stats.annotations.values()) {
+    newlyAnnotated.add(model.articleKey(row));
     const color = safeColor(row.annotationColor);
     if (color) colorCounts.set(color, (colorCounts.get(color) || 0) + 1);
     monthlyAnnotations[model.dateOf(row.timestamp).getMonth()]++;
@@ -769,6 +762,10 @@ function buildStory(model, current, rows, revisit) {
     identity: current.identity,
     activeMonths: current.activeMonths,
     annotatedArticles: annotatedArticles.size,
+    // A quote about new marks must not attribute edits or standalone marks to papers.
+    newlyAnnotatedArticles: newlyAnnotated.has(null)
+      ? null
+      : newlyAnnotated.size,
     noteDays: noteDays.size,
     firstDate: dayKeys[0] || "",
     lastDate: dayKeys.at(-1) || "",
@@ -1032,8 +1029,7 @@ function annualUpdates(model, options, scope) {
 function groupedPeriods(options, kinds) {
   const model = resolveModel(options.model);
   const scope = options.scope || "personal";
-  const now = options.now ? model.dateOf(options.now) : new Date();
-  const today = model.dayKey(now);
+  const now = model.localCutoff(options.now);
   const groups = new Map(kinds.map((kind) => [kind, new Map()]));
   function bucketFor(kind, day) {
     const periods = groups.get(kind);
@@ -1044,8 +1040,9 @@ function groupedPeriods(options, kinds) {
     return periods.get(startKey);
   }
   for (const row of reportPool(model, options, scope)) {
-    const day = model.dayKey(row.timestamp);
-    if (!day || day > today) continue;
+    const date = model.dateOf(row.timestamp);
+    if (!Number.isFinite(+date) || date > now) continue;
+    const day = model.dayKey(date);
     const engaged = isEngagedActivity(row, scope);
     const key = model.articleKey(row);
     for (const kind of kinds) {
@@ -1058,8 +1055,9 @@ function groupedPeriods(options, kinds) {
   }
   if (groups.has("year")) {
     for (const row of annualUpdates(model, options, scope)) {
-      const day = model.dayKey(row.timestamp);
-      if (!day || day > today) continue;
+      const date = model.dateOf(row.timestamp);
+      if (!Number.isFinite(+date) || date > now) continue;
+      const day = model.dayKey(date);
       recordLibrary(
         bucketFor("year", day).stats,
         row,
@@ -1126,12 +1124,11 @@ function selectPeriodRows(
   const earlierVisits = range.kind === "year" ? new Map() : null;
   let first = Infinity;
   let last = -Infinity;
-  const todayEnd = new Date(now).setHours(23, 59, 59, 999);
   // Edits extend the yearbook's coverage without entering the visible
   // timeline, reading rhythm or cross-year visit history.
   for (const row of updates) {
     const time = +model.dateOf(row.timestamp);
-    if (!Number.isFinite(time) || time > todayEnd) continue;
+    if (!Number.isFinite(time) || time > now) continue;
     first = Math.min(first, time);
     last = Math.max(last, time);
     if (time >= range.start && time <= range.effectiveEnd)
@@ -1142,7 +1139,7 @@ function selectPeriodRows(
   for (const row of pool) {
     const date = model.dateOf(row.timestamp);
     const time = +date;
-    if (!Number.isFinite(time) || time > todayEnd) continue;
+    if (!Number.isFinite(time) || time > now) continue;
     first = Math.min(first, time);
     last = Math.max(last, time);
     if (time >= range.start && time <= range.effectiveEnd) {
@@ -1191,7 +1188,7 @@ function buildPeriodicReport(options = {}) {
   const kind = normalizeKind(options.kind);
   const scope = options.scope || "personal";
   const groupId = options.groupId ?? null;
-  const now = options.now ? model.dateOf(options.now) : new Date();
+  const now = model.localCutoff(options.now);
   const allRows = Array.isArray(options.allRows) ? options.allRows : [];
   const relations = Array.isArray(options.relations) ? options.relations : [];
   const collections = Array.isArray(options.collections)
@@ -1284,7 +1281,8 @@ function buildPeriodicReport(options = {}) {
       ? []
       : filterPeriodMilestones(
           model,
-          options.milestones ?? model.milestones(allRows, { publications }),
+          options.milestones ??
+            model.milestones(allRows, { publications, now }),
           range,
         );
   const periodPublications =
@@ -1299,11 +1297,7 @@ function buildPeriodicReport(options = {}) {
     range,
     previousRange,
     coverage,
-    metrics: {
-      ...currentMetrics,
-      authors: current.authors.length,
-      journals: current.journals.length,
-    },
+    metrics: currentMetrics,
     previousMetrics,
     story: {
       ...buildStory(model, current, currentRows, mostRevisitedArticle),
@@ -1395,6 +1389,12 @@ function reportIntro(report, tr, locale) {
   }
   if (report.story?.hasBackfill) lines.push(tr("recap-history"));
   return lines;
+}
+
+export function reportJournalTitle(journal, tr) {
+  return journal.unresolved
+    ? tr("journal-unresolved", { name: journal.title })
+    : journal.title;
 }
 
 function formatReportMarkdown(report, options = {}) {
@@ -1526,7 +1526,7 @@ function formatReportMarkdown(report, options = {}) {
     lines.push("");
   }
 
-  if (report.focus.collections.length || report.focus.tags.length) {
+  if (Object.values(report.focus).some((entries) => entries.length)) {
     lines.push(`## ${tr("report-section-focus")}`, "");
     if (report.focus.collections.length) {
       const colText = report.focus.collections
@@ -1548,7 +1548,7 @@ function formatReportMarkdown(report, options = {}) {
     }
     if (report.focus.journals.length) {
       const journalText = report.focus.journals
-        .map((j) => `${j.title} (${fmt(j.count)})`)
+        .map((j) => `${reportJournalTitle(j, tr)} (${fmt(j.count)})`)
         .join(", ");
       lines.push(`- **${tr("report-focus-journals")}**: ${journalText}`);
     }
@@ -1556,7 +1556,12 @@ function formatReportMarkdown(report, options = {}) {
   }
 
   if (report.periodMilestones.length) {
-    lines.push(`## ${tr("report-section-milestones")}`, "");
+    lines.push(
+      `## ${tr("report-section-milestones")}`,
+      "",
+      tr("report-milestone-scope"),
+      "",
+    );
     for (const m of report.periodMilestones) {
       lines.push(`- **${m.title}** · ${m.tierName} (${m.reachedDate})`);
     }
@@ -1906,14 +1911,14 @@ function formatReportHTML(report, options = {}) {
       ? `<ul class="rank-list">${report.focus.journals
           .map(
             (j) =>
-              `<li><span>${escapeHtml(j.title)}</span><strong>${escapeHtml(fmt(j.count))}</strong></li>`,
+              `<li><span>${escapeHtml(reportJournalTitle(j, tr))}</span><strong>${escapeHtml(fmt(j.count))}</strong></li>`,
           )
           .join("")}</ul>`
       : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
   }</div>`;
 
   const milestonesHtml = report.periodMilestones.length
-    ? `<section class="card"><h2>${escapeHtml(tr("report-section-milestones"))}</h2><ul class="rank-list">${report.periodMilestones
+    ? `<section class="card"><h2>${escapeHtml(tr("report-section-milestones"))}</h2><p class="muted">${escapeHtml(tr("report-milestone-scope"))}</p><ul class="rank-list">${report.periodMilestones
         .map(
           (m) =>
             `<li><span><strong>${escapeHtml(m.title)}</strong> · ${escapeHtml(m.tierName)}</span><span class="muted">${escapeHtml(m.reachedDate)}</span></li>`,

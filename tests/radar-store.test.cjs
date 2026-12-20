@@ -447,3 +447,86 @@ test("radar aggregates one year of personal article evidence, excluding noisy, p
   assert.doesNotMatch(JSON.stringify(rows), /Private|Title|version/);
   await assert.rejects(repo.signals(-1, "", now));
 });
+
+test("radar uses the session start across midnight and respects a close or a gap", async () => {
+  const { repo, db } = await setup();
+  const activities = new ActivityRepository(db, hash);
+  const article = {
+    key: "PAPER001",
+    libraryID: 1,
+    localID: 1,
+    itemType: "journalArticle",
+    article: {},
+  };
+  const subject = {
+    key: "FILE0001",
+    libraryID: 1,
+    localID: 2,
+    itemType: "attachment",
+    parentKey: article.key,
+  };
+  const record = (event, date) =>
+    activities.record({
+      article,
+      subject,
+      event,
+      sourceType: "file",
+      sourceID: "2",
+      timestamp: +new Date(date),
+    });
+  const start = "2026-06-13T23:55:00";
+  await record("open", start);
+  await record("pageChange", "2026-06-14T00:05:00");
+  const [single] = await repo.signals(1, "", now);
+  assert.equal(single.opens, 1);
+  assert.equal(single.days, 1);
+  assert.equal(single.lastAt, +new Date(start));
+  await record("close", "2026-06-14T00:06:00");
+  await record("open", "2026-06-14T00:07:00");
+  const [reopened] = await repo.signals(1, "", now);
+  assert.equal(reopened.opens, 2);
+  assert.equal(reopened.days, 2);
+  await db.closeDatabase();
+});
+
+test("previous DOI recommendations also suppress a later title-only copy without blocking other DOIs", async () => {
+  const { repo, db } = await setup();
+  const { rankRadar } = loadTS("src/modules/radarEngine.ts");
+  const e = entry("doi:10.1234/example");
+  e.paper.doi = "10.1234/example";
+  const run = sample(undefined, { items: [e], shortlist: [e] });
+  const eligible = async (doi) => {
+    const ctx = await repo.context();
+    return rankRadar(
+      {
+        candidates: [{ ...e.paper, doi, key: "COPY", itemId: 20 }],
+        library: [],
+      },
+      [],
+      radarDefaults,
+      new Set(ctx.seen),
+      ctx.useful,
+      now,
+    ).eligible;
+  };
+  await repo.save(run, {}, false);
+  assert.equal(await eligible(""), 0);
+  assert.equal(await eligible("10.1234/different"), 1);
+  // Simulate a retained issue created before secondary identities were stored.
+  await db.queryAsync(
+    "DELETE FROM radar_recommendations WHERE entry_id GLOB 'fallback:*'",
+  );
+  assert.equal(await eligible(""), 0);
+  assert.equal(await eligible("10.1234/different"), 1);
+  await repo.feedback(run.id, e.id, "dismiss");
+  assert.equal(await eligible(""), 0);
+  await repo.remove(run.id);
+  assert.equal(await eligible(""), 0);
+  assert.equal(await eligible("10.1234/different"), 1);
+  assert.doesNotMatch(
+    (await db.queryAsync("SELECT paper_json FROM radar_feedback"))[0]
+      .paper_json,
+    /Paper abstract/,
+  );
+  await db.closeDatabase();
+});

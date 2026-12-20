@@ -103,6 +103,7 @@ test("reportRange and previousComparisonRange compute equal-elapsed comparisons 
   assert.equal(activeMonth.elapsedDays, 9);
   assert.equal(day(activeMonth.start), "2026-12-01");
   assert.equal(day(activeMonth.effectiveEnd), "2026-12-09");
+  assert.equal(+activeMonth.effectiveEnd, +now);
 
   const prevActiveMonth = reportModel.previousComparisonRange(
     "month",
@@ -126,6 +127,19 @@ test("reportRange and previousComparisonRange compute equal-elapsed comparisons 
   assert.equal(prevPastMonth.equalElapsed, false);
   assert.equal(day(prevPastMonth.start), "2026-10-01");
   assert.equal(day(prevPastMonth.end), "2026-10-31");
+
+  // Even an explicitly requested future period must not include publications
+  // or precomputed milestones with a future date.
+  const future = reportModel.buildPeriodicReport({
+    now,
+    kind: "year",
+    anchor: new Date(2027, 0, 1),
+    publications: [{ timestamp: "2027-01-01", title: "Forthcoming" }],
+    milestones: [{ id: "rhythm", levels: [{ reachedAt: "2027-01-01" }] }],
+  });
+  assert.equal(future.range.elapsedDays, 0);
+  assert.deepEqual(future.periodPublications, []);
+  assert.deepEqual(future.periodMilestones, []);
 });
 
 test("buildPeriodicReport aggregates monthly and annual metrics, deltas, carryover, excerpts, collections, milestones, and publications", () => {
@@ -865,6 +879,123 @@ test("report archive counts distinct article keys without local IDs", () => {
   assert.equal(periods[0].articles, 2);
 });
 
+test("covers, archives, details and movies stop at the current instant and keep future chart slots", async () => {
+  const { publicRecap } = await import("../src/dashboard/recap-movie.mjs");
+  const visits = Array.from({ length: 6 }, (_, i) =>
+    row({ timestamp: new Date(2026, 2, i + 1, 12), activityType: "open_file" }),
+  );
+  const later = row({
+    timestamp: "2026-03-07 18:00:00",
+    activityType: "open_file",
+  });
+  const options = {
+    allRows: [...visits, later],
+    now: new Date(2026, 2, 7, 12),
+    libraries,
+  };
+  for (const kind of ["month", "year"]) {
+    const opts = { ...options, kind };
+    const cover = reportModel.reportCovers(opts)[kind + "s"][0];
+    const archive = reportModel.listReportPeriods(opts);
+    const report = reportModel.buildPeriodicReport(opts);
+    assert.equal(cover.total, 6);
+    assert.equal(cover.activeDays, 6);
+    assert.equal(cover.identity, null);
+    assert.deepEqual(archive, [cover]);
+    assert.equal(report.metrics.total, 6);
+    assert.equal(report.coverage.lastDate, "2026-03-06");
+    assert.equal(report.story.identity, null);
+    assert.equal(report.periodMilestones.length, 0);
+    assert.equal(publicRecap(report).days, 6);
+    assert.equal(report.rhythm.buckets.at(-1).future, true);
+    assert.deepEqual(
+      reportModel.listReportPeriods({ ...opts, allRows: [later] }),
+      [],
+    );
+  }
+  const atEvent = {
+    ...options,
+    now: model.dateOf(later.timestamp),
+    kind: "year",
+  };
+  const annual = reportModel.buildPeriodicReport(atEvent);
+  assert.deepEqual(annual.story.identity, { id: "deep", count: 7 });
+  assert.deepEqual(
+    reportModel.reportCovers(atEvent).years[0].identity,
+    annual.story.identity,
+  );
+  assert.equal(publicRecap(annual).emblem, "deep");
+  assert.ok(annual.periodMilestones.some((m) => m.id === "rhythm"));
+});
+
+test("report exports identify the workspace scope of cumulative milestone levels", () => {
+  const report = reportModel.buildPeriodicReport({
+    kind: "month",
+    now: new Date(2025, 4, 20),
+    libraries,
+    allRows: Array.from({ length: 7 }, (_, i) =>
+      row({
+        timestamp: new Date(2025, 4, i + 1),
+        libraryId: i ? 2 : 1,
+        activityType: "open_file",
+      }),
+    ),
+  });
+  assert.equal(report.metrics.activeDays, 1);
+  assert.equal(
+    report.periodMilestones.find((m) => m.id === "rhythm").threshold,
+    7,
+  );
+  for (const format of [
+    reportModel.formatReportHTML,
+    reportModel.formatReportMarkdown,
+  ])
+    assert.ok(format(report).includes("report-milestone-scope"));
+});
+
+test("the annual Ink medal starts at 20 distinct creations, excluding edits and duplicate events", async () => {
+  const { publicRecap } = await import("../src/dashboard/recap-movie.mjs");
+  const created = Array.from({ length: 19 }, (_, i) =>
+    row({
+      timestamp: new Date(2025, 0, 1 + (i % 3)),
+      annotationKey: "MARK" + i,
+      event: "add",
+    }),
+  );
+  const allRows = [
+    ...created,
+    { ...created[0] },
+    {
+      ...created[1],
+      activityType: "modify_annotation",
+      event: "modify",
+      annotationKey: "EARLIER",
+    },
+    {
+      ...created[2],
+      annotationKey: "FINAL",
+      timestamp: new Date(2025, 0, 3, 17),
+    },
+  ];
+  for (const hour of [12, 17]) {
+    const opts = { kind: "year", allRows, now: new Date(2025, 0, 3, hour) };
+    const report = reportModel.buildPeriodicReport(opts);
+    const movie = publicRecap(report);
+    const cover = reportModel.reportCovers(opts).years[0];
+    const count = hour === 12 ? 19 : 20;
+    assert.equal(report.metrics.total, count + 2);
+    assert.equal(report.metrics.annotations, count);
+    assert.equal(cover.annotations, count);
+    assert.equal(movie.annotations, count);
+    assert.deepEqual(
+      cover.identity,
+      count === 20 ? { id: "ink", count } : null,
+    );
+    assert.deepEqual(report.story.identity, cover.identity);
+    assert.equal(movie.emblem || null, cover.identity?.id || null);
+  }
+});
+
 test("report rhythm counts visible activity, while research days and distinct creations stay separate", () => {
   const now = new Date(2026, 2, 31, 12);
   const record = (date, activityType, extra = {}) =>
@@ -1005,6 +1136,8 @@ test("annual and monthly rhythm match overview activity, including weeks with on
     [month, march],
   ]) {
     const overview = model.summarize(rows);
+    assert.equal(report.metrics.total, overview.total);
+    assert.equal(report.metrics.recordedDays, overview.activeDays);
     const sum = (field) =>
       report.rhythm.buckets.reduce((n, b) => n + b[field], 0);
     assert.equal(sum("total"), overview.total);
@@ -1216,7 +1349,7 @@ test("history respects library identity and date boundaries even for key-only wo
     reportModel.buildPeriodicReport({
       scope,
       kind: "year",
-      now: new Date(2024, 2, 10),
+      now: new Date(2024, 2, 10, 0, 1),
       libraries,
       milestones: [],
       allRows: [
@@ -1756,12 +1889,52 @@ test("report breadth counts full Top Focus groups, beyond the top five, only for
     for (const format of [
       reportModel.formatReportHTML,
       reportModel.formatReportMarkdown,
-    ])
-      assert.match(
-        format(report, { tr: l10n.t }),
-        /Articles 9 · Authors 9 · Journals 6/,
-      );
+    ]) {
+      const text = format(report, { tr: l10n.t });
+      assert.match(text, /Articles 9 · Authors 9 · Journals 6/);
+      // Author and journal rankings are useful even without tags or collections.
+      assert.ok(text.includes(report.focus.authors[0].title));
+      assert.ok(text.includes(report.focus.journals[0].title));
+    }
   }
+});
+
+test("unresolved journal names are labelled but do not award an Explorer medal", async () => {
+  const { publicRecap } = await import("../src/dashboard/recap-movie.mjs");
+  const names = ["Shared name", "Shared name", "Shared name", "B", "C"];
+  const relations = names.map((name, index) => ({
+    libraryId: 1,
+    articleId: index + 1,
+    journal: {
+      id: index + 1,
+      name,
+      identityStatus: index < 2 ? "identified" : "unresolved",
+    },
+  }));
+  const options = {
+    kind: "year",
+    relations,
+    now: new Date(2025, 4, 20),
+    allRows: relations.map(({ articleId }) =>
+      row({
+        timestamp: new Date(2025, 4, articleId),
+        articleId,
+        activityType: "open_file",
+      }),
+    ),
+  };
+  const annual = reportModel.buildPeriodicReport(options);
+  assert.equal(annual.metrics.journals, 4);
+  assert.equal(annual.story.identity, null);
+  assert.equal(publicRecap(annual).journals, 4);
+  assert.equal(reportModel.reportCovers(options).years[0].identity, null);
+  const tr = (id, args) =>
+    id === "journal-unresolved" ? args.name + " (uncertain)" : l10n.t(id, args);
+  for (const format of [
+    reportModel.formatReportHTML,
+    reportModel.formatReportMarkdown,
+  ])
+    assert.ok(format(annual, { tr }).includes("Shared name (uncertain)"));
 });
 
 test("an Explorer can span five journals or twenty authors across five articles with consistent cover and export evidence", () => {

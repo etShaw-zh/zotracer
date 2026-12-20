@@ -393,10 +393,31 @@ export class EntityStore {
       );
     return id;
   }
+  // A feed may put a print number in the electronic field or vice versa.
+  // Link only identical validated values, leaving the source observations intact.
+  private async journalDisplayIDs() {
+    const links = await this.db.queryAsync(
+      `SELECT p.journal_id AS print_id,e.journal_id AS online_id
+       FROM journal_identifiers p JOIN journal_identifiers e ON p.value=e.value
+       WHERE p.scheme='issn' AND e.scheme='eissn' AND p.journal_id<>e.journal_id`,
+    );
+    const parents = new Map<number, number>();
+    const root = (id: number) => {
+      while (parents.has(id)) id = parents.get(id)!;
+      return id;
+    };
+    for (const link of links) {
+      const a = root(link.print_id),
+        b = root(link.online_id);
+      if (a !== b) parents.set(Math.max(a, b), Math.min(a, b));
+    }
+    return root;
+  }
   async getDashboardRelations() {
+    const displayID = await this.journalDisplayIDs();
     const rows = await this.db
       .queryAsync(`SELECT a.item_id,p.library_id,p.local_item_id,p.zotero_key,p.title,
-      j.id journal_id,j.name journal_name FROM articles a JOIN items p ON p.id=a.item_id LEFT JOIN journals j ON j.id=a.journal_id`);
+      j.id journal_id,j.name journal_name,j.identity_status,a.source_journal_name FROM articles a JOIN items p ON p.id=a.item_id LEFT JOIN journals j ON j.id=a.journal_id`);
     const result = new Map<number, any>(
       rows.map((r) => [
         r.item_id,
@@ -408,7 +429,12 @@ export class EntityStore {
           authors: [],
           tags: [],
           journal: r.journal_id
-            ? { id: r.journal_id, name: r.journal_name }
+            ? {
+                id: displayID(r.journal_id),
+                name: r.journal_name,
+                identityStatus: r.identity_status,
+                sourceName: r.source_journal_name,
+              }
             : null,
         },
       ]),

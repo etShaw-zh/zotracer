@@ -48,13 +48,14 @@ test("a raised tier creates one message per badge and stores the new tier", asyn
   assert.equal(JSON.parse(s.state.stored).tiers.reading, 2);
 });
 
-test("more than three new tiers collapse into one batch message", async () => {
+test("a batch counts distinct upgraded badges, even across several tiers", async () => {
   const s = sink(JSON.stringify({ version: 1, tiers: {} }));
   const badges = [
-    badge("reading", 1),
-    badge("papers", 1),
-    badge("ink", 1),
-    badge("practice", 1),
+    badge("reading", 3),
+    badge("papers", 3),
+    badge("ink", 3),
+    badge("practice", 3),
+    badge("reading", 2),
   ];
   assert.equal(await syncBadgeUpdates(badges, s, 200), 4);
   assert.equal(s.state.added.length, 1);
