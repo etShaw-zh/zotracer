@@ -2,7 +2,7 @@
   "pageTitle": "ZoTracer — 追踪每一篇文献的阅读轨迹",
   "metaDescription": "ZoTracer 是开源 Zotero 插件，在本地记录阅读、批注和笔记。体验年度研究回顾，预览文献雷达如何从 RSS 订阅中挑选论文、生成日报。",
   "skipToContent": "跳至正文",
-  "socialImageAlt": "ZoTracer 研究概览与文献雷达日报并排展示",
+  "socialImageAlt": "ZoTracer 的阅读轨迹、文献雷达和状态栏导航，右上角显示今日和累计活动数。",
   "navGallery": "功能",
   "navMilestones": "里程碑",
   "navPrivacy": "数据隐私",

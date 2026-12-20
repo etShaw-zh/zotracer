@@ -7,7 +7,7 @@
 [![Zotero 7+](https://img.shields.io/badge/Zotero-7%2B-green)](https://www.zotero.org)
 
 <p align="center">
-  <img src="doc/imgs/social-preview-zhCN.jpg" width="880" alt="ZoTracer 研究概览和文献雷达生成的每日报告">
+  <img src="doc/imgs/social-preview-zhCN.jpg" width="760" alt="ZoTracer 在本地记录阅读、批注和笔记，用 AI 从订阅中生成文献日报，还能从状态栏查看活动和定位批注。">
 </p>
 
 ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。你可以找回曾经划过的段落，从 RSS 订阅里挑选下一篇要读的论文，也可以回顾一整年的研究进展。
