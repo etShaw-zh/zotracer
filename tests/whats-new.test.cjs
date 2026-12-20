@@ -4,6 +4,7 @@ const { loadTS } = require("./helpers/sqlite.cjs");
 const pkg = require("../package.json");
 const { prepareWhatsNew, takeWhatsNew } = loadTS("src/modules/whatsNew.ts");
 const {
+  RELEASE_NOTES,
   releaseNotesFor,
   hasReleaseNotes,
   releaseNotesVersions,
@@ -86,23 +87,27 @@ test("the package version has a current, concise release-note entry", () => {
     pkg.version,
     "release notes must put the package version first",
   );
-  const notes = releaseNotesFor(pkg.version, "en-US");
-  assert.ok(notes, `${pkg.version} needs release notes`);
-  assert.ok(notes.items.length > 0, "current release notes cannot be empty");
-  assert.ok(
-    notes.items.length <= 5,
-    "keep the current release notes to at most five user-facing points",
-  );
+  for (const locale of ["zh-CN", "en-US"]) {
+    const notes = RELEASE_NOTES[pkg.version]?.[locale];
+    assert.ok(notes, `${pkg.version} needs ${locale} release notes`);
+    assert.ok(notes.items.length > 0, "current release notes cannot be empty");
+    assert.ok(
+      notes.items.length <= 5,
+      "keep the current release notes to at most five user-facing points",
+    );
+  }
 });
 
-test("an upgrade from 2.1.0 shows the current notes once", () => {
-  const store = prefs();
-  prepareWhatsNew("2.1.0", store);
-  assert.equal(prepareWhatsNew(pkg.version, store), true);
-  assert.equal(takeWhatsNew(pkg.version, store), true);
-  assert.equal(prepareWhatsNew(pkg.version, store), false);
-  assert.equal(takeWhatsNew(pkg.version, store), false);
-});
+for (const previous of releaseNotesVersions().slice(1)) {
+  test(`an upgrade from ${previous} shows the current notes once`, () => {
+    const store = prefs();
+    prepareWhatsNew(previous, store);
+    assert.equal(prepareWhatsNew(pkg.version, store), true);
+    assert.equal(takeWhatsNew(pkg.version, store), true);
+    assert.equal(prepareWhatsNew(pkg.version, store), false);
+    assert.equal(takeWhatsNew(pkg.version, store), false);
+  });
+}
 
 test("inbox release alerts only fire on upgrades with notes", () => {
   const store = prefs();

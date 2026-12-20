@@ -6,6 +6,26 @@
  * when the package version changes; locales may fall back to English.
  */
 export const RELEASE_NOTES = {
+  "2.2.0": {
+    "zh-CN": {
+      items: [
+        "月报和年报已移到「里程碑」，有未读报告时会亮起星标。周报已停用。",
+        "在动画年报中回看重读的文献，了解全年阅读涉及多少位作者、多少种期刊。点「足迹」中的书脊可翻开对应月报。",
+        "新增 5 款年度纪念章。展开「年度图鉴」，点选任意一枚即可查看获得条件和历年记录。",
+        "月报和年报可在本机保存为竖屏短视频。浏览报告和导出视频时可分别开关配乐。",
+        "「研究概览」可按月对比相邻两年的活动趋势。修复了打开部分推荐文献时误提示「这条回顾已不在记录中」的问题。",
+      ],
+    },
+    "en-US": {
+      items: [
+        "Find monthly and annual recaps in Milestones. A star marks unread recaps. Weekly reports have been retired.",
+        "Your animated year in review highlights papers you revisited and counts distinct authors and journals. Select a book spine in Calendar to open that month’s recap.",
+        "Explore five new annual medals. Select any medal in the Annual collection to see how to earn it and when you earned it.",
+        "Save monthly and annual recaps as vertical videos on your device. Turn music on or off separately for playback and export.",
+        "Compare monthly activity with the previous year in Overview. Fixed an error that marked some recommended papers as missing from your history.",
+      ],
+    },
+  },
   "2.1.1": {
     "zh-CN": {
       items: [
