@@ -131,7 +131,12 @@ const media = readJson(join(siteSrcDir, "content", "media.json"));
 function addRecapLabels(dict, locale) {
   const labels = l10n.tables[locale];
   for (const [key, text] of Object.entries(labels)) {
-    if (!/^(recap-|report-kpi-|ranking-dimension-)/.test(key)) continue;
+    if (
+      !/^(recap-|report-kpi-|ranking-dimension-|category-(annotations|notes)$)/.test(
+        key,
+      )
+    )
+      continue;
     dict[key] = key.startsWith("recap-rule-")
       ? text.replace(/\{\s*\$(\w+)\s*\}/g, (_, name) => {
           if (!Object.hasOwn(medalThresholds, name))
@@ -352,7 +357,8 @@ for (const art of Object.values(emblems)) {
 }
 for (const asset of [
   "audio/recap-24.ogg",
-  "audio/recap-24.aac",
+  "audio/recap-28.ogg",
+  "audio/recap-28.aac",
   "lib/recap-encoder.wasm",
 ]) {
   copyChecked(join(rootDir, "addon", "content", asset), join(outDir, asset));

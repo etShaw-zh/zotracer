@@ -125,6 +125,7 @@ test("annual movies receive only numeric summaries for each available time chapt
     "revisit",
     "cross-year",
     "companion",
+    "rings",
     "seal",
   ]);
   assert.equal(
@@ -476,7 +477,7 @@ test("all eleven shots fit the existing music, include both spans and avoid priv
   assert.doesNotMatch(words, /\d{4}-\d\d-\d\d|PRIVATE|zotero:|recap-/i);
 });
 
-test("a year with seven shots handles midnight, a one-day return and a missing medal", () => {
+test("the longer annual cut handles midnight, a one-day return and rings without a medal", () => {
   const report = annual(
     [
       read("2023-12-31 23:45:00"),
@@ -489,8 +490,11 @@ test("a year with seven shots handles midnight, a one-day return and a missing m
   const { texts, durationMs, medalDrawn } = renderMovie(
     movie.publicRecap(report),
   );
-  assert.equal(durationMs, 24000);
+  assert.equal(durationMs, 28000);
   assert.equal(medalDrawn, false);
+  assert.ok(
+    texts.some((s) => s.includes(tr("recap-rings-span", { count: 2 }))),
+  );
   assert.ok(texts.includes("23:00–00:00"));
   assert.ok(
     texts.some((text) =>
@@ -501,6 +505,67 @@ test("a year with seven shots handles midnight, a one-day return and a missing m
   assert.ok(texts.includes(tr("recap-film-span", { count: 3 })));
   assert.ok(texts.includes(tr("recap-summary")));
   assert.doesNotMatch(texts.join("\n"), /2023|23:45|23:30|23:55|04:20|Jan|Dec/);
+});
+
+test("rings precede the seal and only share aggregate totals and this year's milestones", () => {
+  const report = privateReport(7);
+  const totals = {
+    activeDays: 321,
+    articles: 157,
+    annotations: 1000,
+    notes: 200,
+    addedArticles: 891,
+  };
+  const milestones = { annotations: 1000, notes: 200 };
+  const history = {
+    years: [
+      { year: 2023, notes: 199, annotations: 999, private: "PRIVATE" },
+      { year: 2024, ...totals, date: "2024-10-04", title: "PRIVATE" },
+    ],
+    milestones: { ...milestones, secret: 12345 },
+    hasBackfill: true,
+  };
+  report.story.history = history;
+  assert.deepEqual(recaps.chapters(report).slice(-2), ["rings", "seal"]);
+  const data = movie.publicRecap(report);
+  assert.deepEqual(data.rings, { count: 2, totals, milestones });
+  assert.doesNotMatch(JSON.stringify(data), /2023|2024-10|PRIVATE|12345/);
+  const { texts, durationMs, medalDrawn } = renderMovie(data);
+  assert.equal(durationMs, 28000);
+  assert.ok(medalDrawn);
+  assert.ok(
+    texts.includes(
+      tr("recap-rings") + " · " + tr("recap-rings-span", { count: 2 }),
+    ),
+  );
+  for (const n of Object.values(totals))
+    assert.ok(texts.includes(n.toLocaleString("en-US")), String(n));
+  for (const [key, count] of Object.entries(milestones))
+    assert.ok(
+      texts.includes(
+        tr("recap-milestone-" + key, { count: count.toLocaleString("en-US") }),
+      ),
+    );
+  assert.doesNotMatch(texts.join(" "), /PRIVATE|recap-|NaN|undefined/);
+  const monthly = { ...report, kind: "month" };
+  assert.ok(!recaps.chapters(monthly).includes("rings"));
+  assert.ok(!movie.publicRecap(monthly).rings);
+});
+
+test("a collection-only year can gain a new ring without claiming research days", () => {
+  const report = annual([read("2024-02-19", { activityType: "add_item" })]);
+  report.story.history = {
+    years: [
+      { year: 2023, addedArticles: 99 },
+      { year: 2024, addedArticles: 100 },
+    ],
+    milestones: { addedArticles: 100 },
+  };
+  assert.deepEqual(recaps.chapters(report), ["library", "rings", "seal"]);
+  const { texts, durationMs } = renderMovie(movie.publicRecap(report));
+  assert.equal(durationMs, 12000);
+  assert.ok(texts.includes(tr("recap-milestone-added", { count: 100 })));
+  assert.ok(!texts.includes(tr("report-kpi-active-days")));
 });
 
 test("a single active date skips all three time chapters", () => {

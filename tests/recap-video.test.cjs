@@ -155,8 +155,8 @@ test("offline encoding produces a timed H.264 MP4 without loading music", async 
   assert.equal(progress.at(-1), 1);
 });
 
-test("all five offline MP4 lengths include the matching AAC score without encoder delay or padding", async () => {
-  for (const seconds of [8, 12, 16, 20, 24]) {
+test("all offline MP4 lengths include the matching AAC score without encoder delay or padding", async () => {
+  for (const seconds of [8, 12, 16, 20, 24, 28]) {
     const { settings, canvas, draws, requests } = setup();
     assert.equal(video.recapVideoFormat(canvas, true), "mp4");
     const blob = await video.encodeRecapVideo({

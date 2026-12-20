@@ -70,6 +70,19 @@ const score = [
       [10, 73],
     ],
   ],
+  // A rising arpeggio under the rings, resolving into the medal's D chord.
+  [
+    33,
+    [49, 57, 59, 64],
+    [
+      [0, 73],
+      [2, 76],
+      [4, 81],
+      [6, 83],
+      [9, 81],
+      [10, 76],
+    ],
+  ],
   [
     38,
     [50, 57, 59, 66],
@@ -161,7 +174,8 @@ function render(length) {
 const ffmpeg = env.FFMPEG || "ffmpeg";
 const quiet = ["-hide_banner", "-loglevel", "error"];
 const bitexact = ["-fflags", "+bitexact", "-flags:a", "+bitexact"];
-for (const length of [8, 12, 16, 20, 24]) {
+for (const length of [8, 12, 16, 20, 24, 28]) {
+  if (env.RECAP_SECONDS && Number(env.RECAP_SECONDS) !== length) continue;
   const base = dir + "recap-" + length;
   execFileSync(
     ffmpeg,

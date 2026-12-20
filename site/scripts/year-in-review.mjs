@@ -10,6 +10,15 @@ import {
 } from "../../src/dashboard/recap-insights.mjs";
 import { libraryScenes } from "../../src/dashboard/recap-library-art.mjs";
 import { timeScenes } from "../../src/dashboard/recap-time-art.mjs";
+import {
+  historyLabel,
+  historyMetrics,
+  historyMilestone,
+} from "../../src/dashboard/recap-history.mjs";
+import {
+  drawRecapScene,
+  ringProgress,
+} from "../../src/dashboard/recap-rings-art.mjs";
 import { movieFor } from "../../src/dashboard/recap-movie.mjs";
 import { createRecapSound } from "../../src/dashboard/recap-sound.mjs";
 import { setupAnnualMedals } from "./annual-medals.mjs";
@@ -19,6 +28,8 @@ const { sample, i18n } = window.__ZOTRACER_SITE__;
 const lang = document.documentElement.dataset.lang;
 const locale = lang === "zh" ? "zh-CN" : "en-US";
 const data = sample.movie;
+const { rings } = data;
+const nf = new Intl.NumberFormat(locale);
 const image = document.getElementById("year-emblem");
 
 function tr(key, params = {}) {
@@ -66,12 +77,32 @@ const chapters = [
   ["ink", data.annotations, tr("yearHighlights"), tr("yearInk")],
   ["growth", data.notes, tr("yearWriting"), tr("yearGrowth")],
   [
+    "rings",
+    rings.totals.activeDays,
+    historyLabel("activeDays", tr),
+    tr("recap-rings-origin"),
+    historyMetrics
+      .filter((key) => key !== "activeDays")
+      .map((key) => ({
+        label: historyLabel(key, tr),
+        total: rings.totals[key],
+      })),
+  ],
+  [
     "seal",
     tr("recap-name-" + data.emblem),
     null,
     tr("yearSeal", { count: data.revisits }),
   ],
 ];
+
+const milestoneKeys = {
+  calendar: "activeDays",
+  network: "articles",
+  ink: "annotations",
+  growth: "notes",
+  library: "addedArticles",
+};
 
 // One volume per month, with a gold line for each active date in the heatmap.
 function drawBooks(ctx, progress) {
@@ -103,7 +134,7 @@ function setupReader() {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const ctx = find(".year-art").getContext("2d");
   const sceneMs = 6000;
-  const transitionMs = 1150;
+  let transitionMs;
   const sound = createRecapSound(window, 24000, () => {
     status.textContent = tr("recap-music-unavailable");
     updateMusic();
@@ -134,8 +165,12 @@ function setupReader() {
     const progress = reduced.matches
       ? 1
       : Math.min(1, transition / transitionMs);
+    const fraction =
+      id === "rings"
+        ? ringProgress(rings.count, progress) / rings.count
+        : ease(progress);
     for (const [el, count] of counters) {
-      const text = String(Math.round(count * ease(progress)));
+      const text = nf.format(Math.round(count * fraction));
       if (el.textContent !== text) el.textContent = text;
     }
     buttons[current].style.setProperty("--progress", String(elapsed / sceneMs));
@@ -145,14 +180,14 @@ function setupReader() {
       ...timeScenes(data),
     });
     ctx.clearRect(-300, -300, 600, 600);
-    art(ctx, { id, previous, progress, time });
+    drawRecapScene(ctx, art, rings.count, { id, previous, progress, time });
     if (id === "calendar") drawBooks(ctx, progress);
     if (id === "seal" && progress > 0) {
       drawSeal(
         ctx,
         image,
         data.year,
-        168 * ease(progress),
+        172 * ease(progress),
         (ease(progress) - 1) * 0.55,
       );
     }
@@ -163,8 +198,13 @@ function setupReader() {
     current = (index + chapters.length) % chapters.length;
     transition = elapsed = 0;
     const [id, count, label, line, figures = []] = chapters[current];
+    transitionMs = id === "rings" ? sceneMs : 1150;
     stage.dataset.scene = id;
-    const title = buttons[current].textContent;
+    const title =
+      buttons[current].textContent +
+      (id === "rings"
+        ? " · " + tr("recap-rings-span", { count: rings.count })
+        : "");
     find(".year-kicker").textContent =
       String(current + 1).padStart(2, "0") + "  /  " + title;
     counters.length = 0;
@@ -180,6 +220,10 @@ function setupReader() {
       details.append(item);
     }
     find(".year-line").textContent = line;
+    const key = milestoneKeys[id];
+    const value = rings.milestones[key];
+    const milestone = value ? historyMilestone(key, value, tr, locale) : "";
+    find(".year-milestone").textContent = milestone;
     if (visible && !reduced.matches) {
       find(".year-copy").animate(
         [
@@ -195,6 +239,7 @@ function setupReader() {
       label,
       ...figures.map((item) => item.total + " " + item.label),
       line,
+      milestone,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -204,6 +249,14 @@ function setupReader() {
     });
     if (playing) sound.cue(current);
     sync();
+  }
+
+  // Allow manual chapter picks to settle, but freeze a running growth
+  // sequence as soon as the viewer pauses it.
+  function needsFrame() {
+    if (playing) return true;
+    if (chapters[current][0] === "rings" && elapsed > 0) return false;
+    return !reduced.matches && transition < transitionMs;
   }
 
   function tick(now) {
@@ -223,9 +276,7 @@ function setupReader() {
     time += delta / 1000;
     transition += delta;
     draw();
-    if (playing || (!reduced.matches && transition < transitionMs)) {
-      frame = window.requestAnimationFrame(tick);
-    }
+    if (needsFrame()) frame = window.requestAnimationFrame(tick);
   }
 
   function sync() {
@@ -246,8 +297,7 @@ function setupReader() {
     );
     if (!active) return;
     draw(true);
-    if (playing || (!reduced.matches && transition < transitionMs))
-      frame = window.requestAnimationFrame(tick);
+    if (needsFrame()) frame = window.requestAnimationFrame(tick);
   }
 
   function updateMusic() {

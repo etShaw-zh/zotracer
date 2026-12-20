@@ -191,6 +191,33 @@
   line-height: 1.75;
   font-size: clamp(15px, 1.55vw, 18px);
 }
+.year-milestone {
+  margin: 12px 0 0;
+  color: var(--brass);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.year-milestone:empty {
+  display: none;
+}
+.year-milestone::before {
+  content: "✦";
+  margin-right: 8px;
+}
+.year-stage[data-scene="rings"] .year-kicker {
+  white-space: pre-wrap;
+  text-wrap: balance;
+}
+.year-stage[data-scene="rings"] .year-lead strong {
+  font-size: clamp(56px, 8.3vw, 104px);
+  font-variant-numeric: tabular-nums;
+}
+.year-stage[data-scene="rings"] .year-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  gap: clamp(8px, 1.6vw, 20px);
+}
 .year-visual {
   position: relative;
   width: min(100%, 440px);
@@ -255,7 +282,8 @@
     font-size: 12px;
   }
 }
-@media (min-width: 741px) and (max-width: 840px) {
+@media (min-width: 741px) and (max-width: 880px),
+  (min-width: 1081px) and (max-width: 1140px) {
   .year-chapters:lang(en) {
     gap: 4px;
   }
@@ -465,6 +493,10 @@
   .year-line {
     font-size: 14px;
     line-height: 1.55;
+  }
+  .year-milestone {
+    margin-top: 8px;
+    font-size: 13px;
   }
   .year-header {
     gap: 6px;

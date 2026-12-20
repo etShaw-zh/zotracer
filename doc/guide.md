@@ -44,6 +44,8 @@ In **Milestones**, choose a year and select **Open year in review**. Click a boo
 
 - **Library growth** shows new papers and attachments. Gold spines show the share of new papers you read, annotated or took notes on that year.
 - **Curation** counts papers with changes to tags, collections or item details. Each paper counts once in the total.
+- **Research rings** appear before the closing scene when research activity or paper additions are on record for both the selected year and an earlier year. A gold star marks a new cumulative milestone in the chapter where you reached it.
+- **Research over the years** appears under **Recording rhythm** in **Report details**. Switch between active days, papers with activity, annotations, notes and papers added to see totals and yearly gains. Revisiting a paper in another year keeps the cumulative paper count unchanged.
 - To **save a video**, open a recap, select **Save video**, choose the soundtrack setting and click **Create and save**. Videos are made on your device and omit titles, names, tags and excerpts. Annual clips also omit specific dates.
 - To **share an image**, select **Share PNG card** in the report toolbar. During annual playback, open **Report details** first. To share your heatmap and badges, use the share icon at the bottom left of the dashboard.
 

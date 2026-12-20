@@ -37,6 +37,17 @@ export function sampleYear() {
     timePreference: { hour: daysByHour.indexOf(peak), days: peak, daysByHour },
     crossYear: { count: 12, spanDays: 683 },
     companion: { spanDays: 1286, activeDays: 18, yearCount: 4 },
+    rings: {
+      count: 5,
+      totals: {
+        activeDays: 1067,
+        articles: 541,
+        annotations: 2052,
+        notes: 315,
+        addedArticles: 1506,
+      },
+      milestones: { activeDays: 1000, articles: 500, annotations: 2000 },
+    },
     emblem: "return",
   };
   return { values, movie };

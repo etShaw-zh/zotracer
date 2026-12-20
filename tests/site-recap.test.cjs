@@ -6,6 +6,22 @@ const { sampleYear } = require("../site/scripts/sample-year.mjs");
 const { medalThresholds } = require("../src/dashboard/report-model.mjs");
 const { movieFor, publicRecap } = require("../src/dashboard/recap-movie.mjs");
 
+// Only the totals, span and milestones belong in the public demo.
+const years = [
+  [2021, 165, 82, 263, 35, 237],
+  [2022, 396, 197, 677, 99, 501],
+  [2023, 628, 309, 1092, 163, 827],
+  [2024, 846, 425, 1566, 232, 1180],
+  [2025, 1067, 541, 2052, 315, 1506],
+].map(([year, activeDays, articles, annotations, notes, addedArticles]) => ({
+  year,
+  activeDays,
+  articles,
+  annotations,
+  notes,
+  addedArticles,
+}));
+
 test("the site's calendar produces the same monthly and annual totals as the shared movie", () => {
   const { values, movie } = sampleYear();
   const dayKeys = [];
@@ -53,6 +69,10 @@ test("the site's calendar produces the same monthly and annual totals as the sha
         firstDate: "2022-06-04",
         lastDate: "2025-12-11",
       },
+      history: {
+        years,
+        milestones: { activeDays: 1000, articles: 500, annotations: 2000 },
+      },
     },
     metrics: {
       activeDays: dayKeys.length,
@@ -65,6 +85,26 @@ test("the site's calendar produces the same monthly and annual totals as the sha
     },
   });
   assert.deepEqual({ through: null, partialCoverage: false, ...movie }, shared);
+});
+
+test("sample rings count new papers once and celebrate only thresholds crossed in the sample year", () => {
+  const { movie } = sampleYear();
+  const before = years.at(-2);
+  const { totals, milestones, count } = movie.rings;
+  assert.equal(count, years.length);
+  assert.equal(totals.activeDays - before.activeDays, movie.days);
+  assert.equal(
+    totals.articles - before.articles,
+    movie.articles - movie.crossYear.count,
+  );
+  assert.equal(totals.annotations - before.annotations, movie.annotations);
+  assert.equal(totals.notes - before.notes, movie.notes);
+  assert.equal(
+    totals.addedArticles - before.addedArticles,
+    movie.libraryGrowth.added,
+  );
+  for (const [key, mark] of Object.entries(milestones))
+    assert.ok(before[key] < mark && totals[key] >= mark, key);
 });
 
 test("the sample library counts respect distinct papers and overlapping edits", () => {
@@ -114,16 +154,16 @@ test("sample counts support the return medal under the plugin's annual rules", (
     assert.ok(Number.isSafeInteger(movie[key]) && movie[key] > 0, key);
 });
 
-test("the sample movie matches the bundled 24-second score", () => {
+test("the sample movie matches the bundled 28-second score", () => {
   const { movie } = sampleYear();
   const canvas = { getContext: () => ({}) };
   const { durationMs } = movieFor(movie, canvas, null, (key) => key, "en-US");
   const audio = readFileSync(
-    join(__dirname, "../addon/content/audio/recap-24.ogg"),
+    join(__dirname, "../addon/content/audio/recap-28.ogg"),
   );
   // Opus times are in 48 kHz samples, including the encoder's start delay.
   const end = Number(audio.readBigUInt64LE(audio.lastIndexOf("OggS") + 6));
   const skip = audio.readUInt16LE(audio.indexOf("OpusHead") + 10);
-  assert.equal(durationMs, 24000);
+  assert.equal(durationMs, 28000);
   assert.equal((end - skip) / 48, durationMs);
 });

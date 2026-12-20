@@ -279,6 +279,112 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+.report-history .card-heading {
+  margin-bottom: 0;
+  flex-wrap: wrap;
+}
+.report-history .period-control {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  justify-content: space-evenly;
+}
+.report-history .period-control button {
+  padding-inline: min(13px, 2vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.report-history-scroll {
+  /* Open long histories at the report year without reordering the table. */
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 320px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.report-history-scroll:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.report-history table {
+  flex-shrink: 0;
+  width: 100%;
+  border-spacing: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.report-history :is(th, td) {
+  padding: 8px 12px;
+  text-align: end;
+}
+.report-history th {
+  font-weight: 550;
+  color: var(--muted);
+}
+.report-history th:not(:nth-child(2)) {
+  white-space: nowrap;
+}
+.report-history th:nth-child(-n + 2) {
+  text-align: start;
+}
+.report-history thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.report-history tbody td:nth-child(3) {
+  font-weight: 600;
+}
+.report-history tr:not([aria-current]) td:last-child {
+  color: var(--muted);
+}
+.report-history-track {
+  width: 100%;
+  min-width: 84px;
+}
+.report-history-track span {
+  display: block;
+  border-radius: 5px;
+  height: 9px;
+  background: var(--green);
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .report-history-track span {
+    transition: width 360ms ease-out;
+  }
+}
+.report-history tr[aria-current] {
+  position: sticky;
+  bottom: 0;
+  background: var(--soft);
+}
+.report-history tr[aria-current] :is(th, td) {
+  font-weight: 650;
+  color: var(--green);
+}
+.report-history tr[aria-current] span {
+  opacity: 1;
+}
+.report-history-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 12px 0 0 16px;
+  border-top: 1px solid var(--line);
+  line-height: 1.6;
+}
+.report-history-milestones li::marker {
+  content: "✦  ";
+  color: var(--library);
+}
+@media (max-width: 820px) {
+  .report-history :is(th, td) {
+    padding-inline: 5px;
+  }
+}
 .report-bars {
   display: flex;
   align-items: flex-end;

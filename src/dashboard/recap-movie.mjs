@@ -13,6 +13,12 @@ import {
 import { hourRange, libraryInsights } from "./recap-insights.mjs";
 import { libraryScenes } from "./recap-library-art.mjs";
 import { timeScenes } from "./recap-time-art.mjs";
+import {
+  historyMetrics,
+  historyLabel,
+  historyMilestone,
+} from "./recap-history.mjs";
+import { drawRecapScene, ringProgress } from "./recap-rings-art.mjs";
 
 // Project each result independently. The reader's history also has source
 // articles, dates and a list of years, none of which belong in a movie.
@@ -22,6 +28,7 @@ function annualStats({
   timePreference,
   crossYear,
   companion,
+  history,
 }) {
   const stats = {};
   if (libraryGrowth) {
@@ -43,6 +50,20 @@ function annualStats({
   if (companion) {
     const { spanDays, activeDays, years } = companion;
     stats.companion = { spanDays, activeDays, yearCount: years.length };
+  }
+  if (history?.years.length > 1) {
+    // Share the span and final totals only. The yearly timeline stays private.
+    const aggregate = (row) =>
+      Object.fromEntries(
+        historyMetrics
+          .filter((key) => Number.isSafeInteger(row[key]))
+          .map((key) => [key, row[key]]),
+      );
+    stats.rings = {
+      count: history.years.length,
+      totals: aggregate(history.years.at(-1)),
+      milestones: aggregate(history.milestones),
+    };
   }
   return stats;
 }
@@ -109,11 +130,34 @@ export function movieFor(data, canvas, image, tr, locale) {
         year: "numeric",
       })
     : String(data.year);
-  const { timePreference, crossYear, companion } = data.month ? {} : data;
+  const { timePreference, crossYear, companion, rings } = data.month
+    ? {}
+    : data;
   const activeDays = (n) => tr("recap-days", { count: nf.format(n) });
   const counted = (key, n) =>
     tr(n === 1 ? key + "-one" : key, { count: nf.format(n) });
   const library = data.month ? [] : libraryInsights(data, tr, locale);
+  const lifetime = rings
+    ? historyMetrics
+        .filter((key) => rings.totals[key] > 0)
+        .map((key) => ({
+          label: historyLabel(key, tr),
+          total: rings.totals[key],
+        }))
+    : [];
+  const callouts = new Map();
+  if (rings) {
+    for (const [scene, key] of [
+      ["intro", "activeDays"],
+      ["library", "addedArticles"],
+      ["network", "articles"],
+      ["ink", "annotations"],
+      ["growth", "notes"],
+    ]) {
+      const n = rings.milestones[key];
+      if (n) callouts.set(scene, historyMilestone(key, n, tr, locale));
+    }
+  }
   const shots = [
     ["intro", tr("report-kpi-active-days"), data.days],
     ...library.map(({ id, label, main, breakdown, headline, percent }) => {
@@ -154,6 +198,14 @@ export function movieFor(data, canvas, image, tr, locale) {
     ],
     ["ink", tr("report-kpi-annotations"), data.annotations],
     ["growth", tr("report-kpi-notes"), data.notes],
+    [
+      "rings",
+      rings &&
+        tr("recap-rings") +
+          " · " +
+          tr("recap-rings-span", { count: rings.count }),
+      rings?.count,
+    ],
   ].filter(([, , value]) => value > 0);
   const yearEnd = data.emblem
     ? tr("recap-name-" + data.emblem)
@@ -169,17 +221,19 @@ export function movieFor(data, canvas, image, tr, locale) {
           ...libraryScenes(data),
         },
   );
-  // Keep the 90 bpm score and 24 s cap. Reserve four beats for each
-  // library breakdown even on the longest cut with eleven scenes.
-  const durationMs = Math.min(shots.length, 6) * 4000;
-  const beats = (durationMs * 90) / 60000;
-  const detailBeats = Math.max(4, Math.round(beats / shots.length));
+  // Add a full six-beat phrase for the rings. Keep the other cuts on
+  // their original beats, including sparse months and library-only years.
+  const baseShots = shots.length - (rings ? 1 : 0);
+  const baseBeats = Math.min(baseShots, 6) * 6;
+  const beats = baseBeats + (rings ? 6 : 0);
+  const durationMs = (beats * 60000) / 90;
+  const detailBeats = Math.max(4, Math.round(baseBeats / baseShots));
   const otherBeats =
-    (beats - library.length * detailBeats) / (shots.length - library.length);
+    (baseBeats - library.length * detailBeats) / (baseShots - library.length);
   const cuts = [0];
   let at = 0;
   for (const shot of shots) {
-    at += shot[3] ? detailBeats : otherBeats;
+    at += shot[0] === "rings" ? 6 : shot[3] ? detailBeats : otherBeats;
     cuts.push(Math.round(at));
   }
   const caption = [];
@@ -196,6 +250,32 @@ export function movieFor(data, canvas, image, tr, locale) {
   const hero = data.month
     ? tr("recap-month", { month: period })
     : tr("recap-year", { year: data.year });
+  function drawLifetime(label, motion) {
+    const scale = ringProgress(rings.count, motion) / rings.count;
+    const rows =
+      lifetime.length > 3
+        ? [lifetime.slice(0, 3), lifetime.slice(3)]
+        : [lifetime];
+    const top = rows.length === 2 ? 850 : 907;
+    text(ctx, label, 360, top, 44, serif, 622, gold);
+    rows.forEach((row, index) => {
+      const width = Math.min(310, 650 / row.length);
+      const y = top + 79 + index * 114;
+      row.forEach(({ label, total }, column) => {
+        const x = 360 + (column - (row.length - 1) / 2) * width;
+        text(
+          ctx,
+          nf.format(Math.round(total * scale)),
+          x,
+          y,
+          61,
+          serif,
+          width - 18,
+        );
+        text(ctx, label, x, y + 39, 26, sans, width - 12, "#c4d9ce");
+      });
+    });
+  }
   function draw(progress) {
     const beat = clamp(progress) * beats;
     const i = Math.min(
@@ -205,9 +285,16 @@ export function movieFor(data, canvas, image, tr, locale) {
     const local = (beat - cuts[i]) / (cuts[i + 1] - cuts[i]);
     const playhead = i + local;
     const [id, label, value, breakdown] = shots[i];
+    const previous = i ? shots[i - 1][0] : "intro";
     const last = i === shots.length - 1;
-    const enter = i === 0 ? 1 : ease(local * 4.5);
-    const show = enter * (last ? 1 : ease((1 - local) * 5));
+    const enter =
+      i === 0 ? 1 : ease(local * (previous === "rings" ? 2.35 : 4.5));
+    // Let the totals rest for the last two beats before the seal appears.
+    let motion = breakdown ? clamp(local * 1.65) : ease(local * 3.1);
+    if (id === "rings") motion = clamp(local * 1.25);
+    else if (previous === "rings") motion = enter;
+    const show =
+      enter * (last ? 1 : ease((1 - local) * (id === "rings" ? 10 : 5)));
     const time = (progress * durationMs) / 1000;
     ctx.save();
     ctx.scale(canvas.width / 720, canvas.height / 1280);
@@ -225,14 +312,16 @@ export function movieFor(data, canvas, image, tr, locale) {
       ctx.fillRect(315, 216, 90, 1.6);
     }
     ctx.save();
-    ctx.translate(360, 590);
+    const lift =
+      id === "rings" ? ease(local * 5) : previous === "rings" ? 1 - enter : 0;
+    ctx.translate(360, 590 - 58 * lift);
     const zoom = 1.01 + sinProgress(local) * 0.071;
     ctx.scale(zoom, zoom);
-    ctx.globalAlpha = last && data.emblem ? 0.68 : 1;
-    art(ctx, {
+    ctx.globalAlpha = last && data.emblem ? 1 - 0.32 * enter : 1;
+    drawRecapScene(ctx, art, rings?.count, {
       id,
-      previous: i ? shots[i - 1][0] : "intro",
-      progress: breakdown ? clamp(local * 1.65) : ease(local * 3.1),
+      previous,
+      progress: motion,
       time,
     });
     if (last && data.emblem) {
@@ -259,6 +348,8 @@ export function movieFor(data, canvas, image, tr, locale) {
         624,
         gold,
       );
+    } else if (id === "rings") {
+      drawLifetime(label, motion);
     } else if (id === "hours" || id === "cross-year" || id === "companion") {
       const headline =
         id === "hours"
@@ -303,6 +394,10 @@ export function movieFor(data, canvas, image, tr, locale) {
         622,
       );
       text(ctx, label, 360, 1069, 38, serif, 630, gold);
+    }
+    if (callouts.has(id)) {
+      ctx.globalAlpha = show * ease((local - 0.16) * 5);
+      text(ctx, callouts.get(id), 360, 1114, 26, sans, 622, "#ffe5ab");
     }
     ctx.restore();
     for (let j = 0; j < shots.length; j++) {

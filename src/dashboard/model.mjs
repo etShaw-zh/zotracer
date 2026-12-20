@@ -338,7 +338,7 @@ function daily(rows) {
     .sort((a, b) => b.date.localeCompare(a.date))
     .map(({ articleIDs, ...g }) => ({ ...g, articles: articleIDs.size }));
 }
-function entityIndex(relations) {
+export function entityIndex(relations) {
   const lookup = new Map(relations.map((r) => [articleKey(r), r]));
   // This is a display grouping, not a permanent database identity merge.
   const cleanName = (value) =>
@@ -441,8 +441,8 @@ function countRankedEntities(ranks) {
   );
 }
 
-function rankEntities(rows, relations, kind) {
-  const { entities, displayAuthorName } = entityIndex(relations);
+function rankEntities(rows, relations, kind, index = entityIndex(relations)) {
+  const { entities, displayAuthorName } = index;
   const groups = new Map();
   for (const article of rankArticles(rows)) {
     for (const [key, entity] of entities(article.id, kind)) {

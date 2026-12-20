@@ -1,6 +1,7 @@
 /* global Zotero, PathUtils */
 import L10n from "./l10n.mjs";
 import ReportModel, {
+  historyChart,
   reportJournalTitle,
   rhythmChart,
 } from "./report-model.mjs";
@@ -542,6 +543,88 @@ function attach(ui, zotero, win) {
     return card;
   }
 
+  let historyMetric;
+  function renderHistoryCard(chart) {
+    const card = el(doc, "section", "card report-card report-history");
+    const head = el(doc, "div", "card-heading");
+    const controls = el(doc, "div", "period-control");
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", chart.title);
+    head.append(el(doc, "h2", "", chart.title), controls);
+
+    const scroll = el(doc, "div", "report-history-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", chart.title);
+    const table = el(doc, "table");
+    const header = el(doc, "thead");
+    const labels = el(doc, "tr");
+    const metric = el(doc, "th");
+    labels.append(
+      el(doc, "th", "", tr("report-history-year")),
+      metric,
+      el(doc, "th", "", tr("report-history-total")),
+      el(doc, "th", "", tr("report-history-change")),
+    );
+    header.append(labels);
+    const body = el(doc, "tbody");
+    const rows = chart.years.map((year, i) => {
+      const row = el(doc, "tr");
+      if (i === chart.years.length - 1)
+        row.setAttribute("aria-current", "true");
+      const name = el(doc, "th", "", year);
+      name.setAttribute("scope", "row");
+      const track = el(doc, "td", "report-history-track");
+      const bar = el(doc, "span");
+      track.append(bar);
+      const total = el(doc, "td");
+      const change = el(doc, "td");
+      row.append(name, track, total, change);
+      body.append(row);
+      return { bar, total, change };
+    });
+    table.append(header, body);
+    scroll.append(table);
+    card.append(head, scroll, el(doc, "p", "report-article-meta", chart.hint));
+    if (chart.milestones.length) {
+      const list = el(doc, "ul", "report-history-milestones");
+      list.setAttribute("aria-label", tr("report-history-milestones"));
+      for (const text of chart.milestones) list.append(el(doc, "li", "", text));
+      card.append(list);
+    }
+
+    // Keep keyboard focus and the scrolled years in place when switching metrics.
+    const buttons = chart.series.map((series) => {
+      const button = el(doc, "button", "", series.label);
+      button.type = "button";
+      button.addEventListener("click", () => select(series));
+      controls.append(button);
+      return button;
+    });
+    function select(series) {
+      historyMetric = series.key;
+      metric.textContent = series.label;
+      table.setAttribute("aria-label", chart.title + " · " + series.label);
+      buttons.forEach((button, i) => {
+        const selected = chart.series[i] === series;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      rows.forEach(({ bar, total, change }, i) => {
+        const point = series.points[i];
+        bar.style.width = point.width;
+        total.textContent = point.total;
+        change.textContent = point.change;
+      });
+    }
+    select(
+      chart.series.find(({ key }) => key === historyMetric) ||
+        chart.series.find(({ count }) => count > 0) ||
+        chart.series[0],
+    );
+    return card;
+  }
+
   function renderFocusedArticlesCard(report) {
     const card = el(doc, "section", "card report-card");
     const head = el(doc, "div", "card-heading");
@@ -1075,8 +1158,10 @@ function attach(ui, zotero, win) {
     }
     host.append(metaStrip);
 
+    host.append(renderRhythmCard(report));
+    const history = historyChart(report, tr, appLocale());
+    if (history) host.append(renderHistoryCard(history));
     host.append(
-      renderRhythmCard(report),
       renderFocusedArticlesCard(report),
       renderFocusGrid(report),
       ...renderMilestonesAndPublications(report),

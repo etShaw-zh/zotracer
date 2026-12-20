@@ -869,6 +869,69 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
 .rc-film .rc-left > .rc-primary {
   margin-top: 32px;
 }
+.rc-film .rc-landmark {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+  margin: clamp(16px, 3vh, 32px) 0 0;
+  font: 500 clamp(15px, 1.35vw, 22px) / 1.55 var(--rc-serif);
+  color: var(--rc-gold);
+  text-wrap: pretty;
+}
+.rc-landmark + .rc-landmark {
+  margin-top: 0.4em;
+}
+.rc-landmark::before {
+  content: "✦";
+  text-shadow: 0 0 10px #ebaf58b0;
+}
+.rc-ring-range {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: clamp(20px, 4vh, 44px) 0;
+  color: var(--rc-gold);
+  font: 500 clamp(14px, 1.35vw, 21px) / 1 var(--rc-mono);
+}
+.rc-ring-track {
+  height: 1px;
+  flex: 1;
+  background: var(--rc-line);
+  position: relative;
+}
+.rc-ring-track::before,
+.rc-ring-track::after {
+  content: "";
+  position: absolute;
+  background: var(--rc-gold);
+}
+.rc-ring-track::before {
+  inset: 0;
+  transform: scaleX(var(--rc-span));
+  transform-origin: left;
+}
+.rc-ring-track::after {
+  width: 7px;
+  height: 7px;
+  left: calc(var(--rc-span) * 100%);
+  transform: translate(-50%, -43%) rotate(45deg);
+  box-shadow: 0 0 12px #ffc06e;
+}
+.rc-ring-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3.5vh, 36px) 14px;
+  color: var(--rc-muted);
+  font-size: clamp(13px, 1vw, 17px);
+  overflow-wrap: anywhere;
+}
+.rc-ring-stats strong {
+  display: block;
+  margin-bottom: 6px;
+  font: 400 clamp(20px, 2.65vw, 48px) / 1.1 var(--rc-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--rc-paper);
+}
 .rc-time {
   min-width: 0;
 }
@@ -1360,6 +1423,12 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   }
   .rc-left > :nth-child(n + 4) {
     animation-delay: 0.23s;
+  }
+  .rc-left > .rc-landmark:nth-child(n) {
+    animation-delay: 1.2s;
+  }
+  .rc-left > .rc-landmark + .rc-landmark {
+    animation-delay: 1.55s;
   }
   .rc-time .rc-thread,
   .rc-ratio > div {

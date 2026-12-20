@@ -1,5 +1,10 @@
-import defaultModel from "./model.mjs";
+import defaultModel, { entityIndex } from "./model.mjs";
 import { annualInsights } from "./recap-insights.mjs";
+import {
+  historyLabel,
+  historyMetrics,
+  historyMilestone,
+} from "./recap-history.mjs";
 
 // Pure dashboard logic, bundled as an ES module.
 const PERIOD_KINDS = ["month", "year"];
@@ -137,6 +142,8 @@ function revisitThreshold(kind) {
 // but a creation is attributed to one identifiable library item only once.
 function createEngagementStats(kind) {
   return {
+    datesOnly: kind === "history",
+    hasBackfill: false,
     days: new Set(),
     visits: new Map(),
     annotations: new Map(),
@@ -159,6 +166,7 @@ function recordVisit(visits, key, day) {
 }
 
 function recordEngagement(stats, row, key, day) {
+  if (row.origin === "zotero-date-added") stats.hasBackfill = true;
   stats.days.add(day);
   if (key) recordVisit(stats.visits, key, day);
   if (row.event && row.event !== "add") return;
@@ -172,6 +180,8 @@ function recordEngagement(stats, row, key, day) {
   if (!keyValue && id == null) return;
   const subject = `${row.libraryId ?? "legacy"}:${keyValue || "id:" + id}`;
   const items = annotation ? stats.annotations : stats.notes;
+  // Earlier years need only the first local day, never a row with excerpts.
+  if (stats.datesOnly) return recordAddition(items, subject, day);
   const seen = items.get(subject);
   if (!seen || row.timestamp < seen.timestamp) items.set(subject, row);
 }
@@ -206,7 +216,10 @@ function recordLibrary(stats, row, key, day, scope) {
     return;
   }
   if (!key) return;
-  if (activityType === "add_item") return recordAddition(stats.added, key, day);
+  if (activityType === "add_item") {
+    if (row.origin === "zotero-date-added") stats.hasBackfill = true;
+    return recordAddition(stats.added, key, day);
+  }
   if (!library) return;
   // Tag and collection membership changes can have an original add/remove
   // event. Count the affected papers, not the number of changed memberships.
@@ -343,11 +356,12 @@ function computeMetrics(model, rows, kind, scope, relations, updates = []) {
 
   // Only the current period needs rankings. Count all groups before limiting
   // the lists shown in the details to the top five.
+  const index = relations && entityIndex(relations);
   const authors = relations
-    ? model.rankEntities(engagedRows, relations, "authors")
+    ? model.rankEntities(engagedRows, relations, "authors", index)
     : [];
   const journals = relations
-    ? model.rankEntities(engagedRows, relations, "journals")
+    ? model.rankEntities(engagedRows, relations, "journals", index)
     : [];
   const breadth = {
     authors: authors.length,
@@ -362,6 +376,7 @@ function computeMetrics(model, rows, kind, scope, relations, updates = []) {
   return {
     stats,
     engagedRows,
+    index,
     authors,
     journals,
     identity,
@@ -708,6 +723,7 @@ function annualHistory(model, articles, visits, earlierVisits) {
   }
 
   let count = 0,
+    threeYears = 0,
     crossYear = null,
     companion = null;
   for (const article of articles) {
@@ -718,11 +734,12 @@ function annualHistory(model, articles, visits, earlierVisits) {
     const prior = before && visitBounds(before);
     if (prior) {
       count++;
+      if (prior.first.slice(0, 4) !== prior.last.slice(0, 4)) threeYears++;
       crossYear = longest(crossYear, article, prior.last, first);
     }
     companion = longest(companion, article, prior?.first ?? first, last);
   }
-  if (crossYear) crossYear.count = count;
+  if (crossYear) Object.assign(crossYear, { count, threeYears });
   if (companion) {
     const key = companion.article.id;
     const days = [...(earlierVisits.get(key) || []), ...visits.get(key)];
@@ -732,6 +749,100 @@ function annualHistory(model, articles, visits, earlierVisits) {
     );
   }
   return { crossYear, companion };
+}
+
+// Follow authors across papers using the same name and ORCID grouping as
+// Top Focus. Two distinct earlier calendar years plus this one qualify.
+function recurringAuthors(current, earlierVisits) {
+  if (!current.authors.length) return 0;
+  const authors = new Map();
+  const keys = (id) => current.index.entities(id, "authors").keys();
+  for (const id of current.stats.visits.keys())
+    for (const key of keys(id)) authors.set(key, null);
+  let count = 0;
+  for (const [id, days] of earlierVisits) {
+    const bounds = visitBounds(days);
+    const first = bounds.first.slice(0, 4);
+    const last = bounds.last.slice(0, 4);
+    for (const key of keys(id)) {
+      if (!authors.has(key)) continue;
+      const seen = authors.get(key);
+      if (first !== last || (seen && seen !== first)) {
+        authors.delete(key);
+        count++;
+      } else {
+        authors.set(key, first);
+      }
+    }
+    if (!authors.size) break;
+  }
+  return count;
+}
+
+// Only the highest round number newly reached this year belongs in each
+// chapter. These are narrative callouts, independent of badge tiers.
+function crossedMilestone(before, after, minimum) {
+  let reached;
+  for (let step = minimum; step <= after; step *= 10) {
+    for (const multiple of [1, 2, 5]) {
+      const mark = step * multiple;
+      if (before < mark && mark <= after) reached = mark;
+    }
+  }
+  return reached;
+}
+
+// Count each paper, note and annotation in its first year only. Reuse the
+// engagement maps needed for the year's story and cross-year visits rather
+// than re-running a report (and its rankings) for each year of history.
+function cumulativeHistory(earlier, current, year) {
+  if (!earlier.days.size && !earlier.added.size) return;
+  const empty = Object.fromEntries(historyMetrics.map((key) => [key, 0]));
+  const increments = new Map();
+  let first = year;
+  function bucket(y) {
+    if (!increments.has(y)) increments.set(y, { ...empty });
+    first = Math.min(first, y);
+    return increments.get(y);
+  }
+  const latest = bucket(year);
+  latest.activeDays = current.days.size;
+  const yearOfDay = (day) => Number(day.slice(0, -6));
+  for (const day of earlier.days) bucket(yearOfDay(day)).activeDays++;
+  function distinct(metric, source, firstYear = yearOfDay) {
+    for (const value of earlier[source].values())
+      bucket(firstYear(value))[metric]++;
+    for (const key of current[source].keys())
+      if (!earlier[source].has(key)) latest[metric]++;
+  }
+  distinct("addedArticles", "added");
+  if (!latest.activeDays && !latest.addedArticles) return;
+  distinct("articles", "visits", (days) => yearOfDay(visitBounds(days).first));
+  distinct("annotations", "annotations");
+  distinct("notes", "notes");
+
+  const years = [];
+  const totals = { ...empty };
+  for (let y = first; y <= year; y++) {
+    const gain = increments.get(y);
+    if (gain)
+      for (const metric of historyMetrics) totals[metric] += gain[metric];
+    years.push({ year: y, ...totals });
+  }
+  const milestones = {};
+  for (const metric of historyMetrics) {
+    const reached = crossedMilestone(
+      years.at(-2)[metric],
+      totals[metric],
+      metric === "notes" ? 10 : 100,
+    );
+    if (reached) milestones[metric] = reached;
+  }
+  return {
+    years,
+    milestones,
+    hasBackfill: earlier.hasBackfill || current.hasBackfill,
+  };
 }
 
 function buildStory(model, current, rows, revisit) {
@@ -1121,7 +1232,8 @@ function selectPeriodRows(
   const currentUpdates = [];
   const prevUpdates = [];
   const previousArticles = new Set();
-  const earlierVisits = range.kind === "year" ? new Map() : null;
+  const earlier =
+    range.kind === "year" ? createEngagementStats("history") : null;
   let first = Infinity;
   let last = -Infinity;
   // Edits extend the yearbook's coverage without entering the visible
@@ -1149,12 +1261,21 @@ function selectPeriodRows(
       // comparison below only covers the same number of elapsed days.
       const previous = time >= previousRange.fullStart;
       if (previous && time <= previousRange.end) prevRows.push(row);
-      if (!(previous || earlierVisits) || !isEngagedActivity(row, scope))
+      if (!previous && !earlier) continue;
+      if (!isEngagedActivity(row, scope)) {
+        if (earlier && row.activityType === "add_item")
+          recordLibrary(
+            earlier,
+            row,
+            model.articleKey(row),
+            model.dayKey(date),
+            scope,
+          );
         continue;
+      }
       const key = model.articleKey(row);
-      if (!key) continue;
-      if (previous) previousArticles.add(key);
-      if (earlierVisits) recordVisit(earlierVisits, key, model.dayKey(date));
+      if (previous && key) previousArticles.add(key);
+      if (earlier) recordEngagement(earlier, row, key, model.dayKey(date));
     }
   }
   const currentRows = inRange
@@ -1178,7 +1299,7 @@ function selectPeriodRows(
     currentUpdates,
     prevUpdates,
     previousArticles,
-    earlierVisits,
+    earlier,
     coverage,
   };
 }
@@ -1210,7 +1331,7 @@ function buildPeriodicReport(options = {}) {
     currentUpdates,
     prevUpdates,
     previousArticles,
-    earlierVisits,
+    earlier,
     coverage,
   } = selectPeriodRows(model, pool, scope, range, previousRange, now, updates);
   const current = computeMetrics(
@@ -1231,6 +1352,9 @@ function buildPeriodicReport(options = {}) {
   );
   const currentMetrics = current.metrics;
   const previousMetrics = previous.metrics;
+  const history =
+    earlier &&
+    cumulativeHistory(earlier, current.stats, range.start.getFullYear());
   const deltas = {
     activeDays: makeDelta(
       currentMetrics.activeDays,
@@ -1301,14 +1425,21 @@ function buildPeriodicReport(options = {}) {
     previousMetrics,
     story: {
       ...buildStory(model, current, currentRows, mostRevisitedArticle),
-      ...(earlierVisits && {
+      ...(history && {
+        history,
+        recurringAuthors:
+          history.years.length >= 3
+            ? recurringAuthors(current, earlier.visits)
+            : 0,
+      }),
+      ...(earlier && {
         ...annualLibraryStory(current.stats),
         timePreference: timePreference(model, current.engagedRows),
         ...annualHistory(
           model,
           focusedArticles,
           current.stats.visits,
-          earlierVisits,
+          earlier.visits,
         ),
       }),
     },
@@ -1395,6 +1526,40 @@ export function reportJournalTitle(journal, tr) {
   return journal.unresolved
     ? tr("journal-unresolved", { name: journal.title })
     : journal.title;
+}
+
+// The chart and both exports use the same exact numbers. A year's increase
+// is the change in the deduplicated total, not its annual activity count.
+export function historyChart(report, tr, locale) {
+  const history = report.kind === "year" && report.story?.history;
+  if (!history) return null;
+  const { years, milestones } = history;
+  const fmt = new Intl.NumberFormat(locale).format;
+  const series = historyMetrics.map((key) => {
+    const count = years.at(-1)[key];
+    return {
+      key,
+      label: historyLabel(key, tr),
+      count,
+      points: years.map((entry, i) => ({
+        total: fmt(entry[key]),
+        change: `(+${fmt(entry[key] - (years[i - 1]?.[key] ?? 0))})`,
+        width: `${count ? (entry[key] / count) * 100 : 0}%`,
+      })),
+    };
+  });
+  const hint = [tr("report-history-hint")];
+  if (history.hasBackfill && !report.story.hasBackfill)
+    hint.push(tr("recap-history"));
+  return {
+    title: tr("report-section-history"),
+    years: years.map(({ year }) => year),
+    series,
+    hint: hint.join(" "),
+    milestones: historyMetrics
+      .filter((key) => milestones[key])
+      .map((key) => historyMilestone(key, milestones[key], tr, locale)),
+  };
 }
 
 function formatReportMarkdown(report, options = {}) {
@@ -1494,6 +1659,34 @@ function formatReportMarkdown(report, options = {}) {
     lines.push(`- **${label} · ${headline}** — ${copy}${source}`);
   }
   if (insights.length) lines.push("");
+
+  const history = historyChart(report, tr, locale);
+  if (history) {
+    const { title, hint, years, series, milestones } = history;
+    const headers = [tr("report-history-year"), ...series.map((s) => s.label)];
+    lines.push(
+      `## ${title}`,
+      "",
+      hint,
+      "",
+      `| ${headers.join(" | ")} |`,
+      `| --- |${" ---: |".repeat(series.length)}`,
+    );
+    years.forEach((year, i) => {
+      const cells = series.map(
+        ({ points }) => `${points[i].total} ${points[i].change}`,
+      );
+      lines.push(`| ${year} | ${cells.join(" | ")} |`);
+    });
+    lines.push("");
+    if (milestones.length)
+      lines.push(
+        `### ${tr("report-history-milestones")}`,
+        "",
+        ...milestones.map((text) => `- ${text}`),
+        "",
+      );
+  }
 
   if (report.focusedArticles.length) {
     lines.push(`## ${tr("report-section-articles")}`, "");
@@ -1841,6 +2034,26 @@ function formatReportHTML(report, options = {}) {
     })
     .join("");
 
+  let historyHtml = "";
+  const history = historyChart(report, tr, locale);
+  if (history) {
+    const { title, hint, years, series, milestones } = history;
+    const headers = [tr("report-history-year"), ...series.map((s) => s.label)];
+    const rows = years.map((year, i) => {
+      const cells = series.map(
+        ({ points }) =>
+          `<td>${points[i].total} <small>${points[i].change}</small></td>`,
+      );
+      return `<tr><th scope="row">${escapeHtml(year)}</th>${cells.join("")}</tr>`;
+    });
+    const awards = milestones.length
+      ? `<h3 class="subheading">${escapeHtml(tr("report-history-milestones"))}</h3><ul class="rank-list">${milestones.map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul>`
+      : "";
+    historyHtml = `<section class="card history"><h2>${escapeHtml(title)}</h2>
+<div><table aria-label="${escapeHtml(title)}"><thead><tr>${headers.map((label) => `<th scope="col">${escapeHtml(label)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>
+<p class="muted">${escapeHtml(hint)}</p>${awards}</section>`;
+  }
+
   const articlesHtml = report.focusedArticles.length
     ? report.focusedArticles
         .map((article) => {
@@ -1989,6 +2202,13 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .insights h3{margin:0}
 .insights strong{color:var(--green);font-size:18px}
 .insights :is(.article-link,.article-title){font-size:13px}
+.history>div{overflow-x:auto}
+.history table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+.history th,.history td{padding:6px;text-align:right;border-bottom:1px solid var(--line)}
+.history th:first-child{text-align:left}
+.history small{white-space:nowrap;color:var(--muted);font-size:12px}
+.history tbody tr:last-child{background:var(--soft);color:var(--green);font-weight:650}
+@media print{.history>div{overflow:visible}.history table{table-layout:fixed;overflow-wrap:anywhere}.history th:first-child{width:52px}.history tr{break-inside:avoid}}
 .bars{display:flex;align-items:flex-end;gap:5px;height:124px;padding-top:8px}
 .bar-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
 .bar-col.is-future{opacity:.35}
@@ -2044,6 +2264,7 @@ ${banners}
 <section class="kpi-grid">${kpiCards}</section>
 <div class="meta-strip">${metaPills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join("")}</div>
 <section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div><div class="bar-legend">${legendHtml}</div>${weekdayHtml}${insightsHtml ? `<div class="insights">${insightsHtml}</div>` : ""}</section>
+${historyHtml}
 <section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-articles"))}</h2>${mostRevisitedHtml}</div>${articlesHtml}</section>
 <section class="focus-grid"><div class="card"><h2>${escapeHtml(tr("report-focus-collections"))}</h2>${collectionsHtml}</div><div class="card"><h2>${escapeHtml(tr("report-focus-tags"))}</h2>${tagsHtml}</div>${extraFocusCards}</section>
 ${milestonesHtml}

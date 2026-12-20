@@ -13,6 +13,12 @@ import {
   ease,
 } from "./recap-art.mjs";
 import { annualInsights } from "./recap-insights.mjs";
+import {
+  historyLabel,
+  historyMetrics,
+  historyMilestone,
+} from "./recap-history.mjs";
+import { drawRecapScene, ringProgress } from "./recap-rings-art.mjs";
 import { timeScenes } from "./recap-time-art.mjs";
 import { libraryScenes } from "./recap-library-art.mjs";
 import { movieFor, publicRecap } from "./recap-movie.mjs";
@@ -55,11 +61,13 @@ export function chooseCovers({ years, months }, now) {
 export function chapters(report) {
   const { story, periodMilestones, periodPublications, metrics } = report;
   const pages = metrics.activeDays ? ["intro"] : [];
+  const ending =
+    report.kind === "year" && story.history ? ["rings", "seal"] : ["seal"];
   if (report.kind === "year") {
     if (story.libraryGrowth) pages.push("library");
     if (story.curation) pages.push("curation");
   }
-  if (!metrics.activeDays) return pages.length ? [...pages, "seal"] : [];
+  if (!metrics.activeDays) return pages.length ? [...pages, ...ending] : [];
   pages.push("calendar");
   if (story.timePreference) pages.push("hours");
   if (metrics.positiveArticles) pages.push("network");
@@ -74,8 +82,7 @@ export function chapters(report) {
     pages.push("ink");
   if (periodMilestones.length || periodPublications.length)
     pages.push("growth");
-  pages.push("seal");
-  return pages;
+  return [...pages, ...ending];
 }
 
 export function createRecaps(ui, win, zotero) {
@@ -895,13 +902,15 @@ export function createRecaps(ui, win, zotero) {
       last = 0,
       playing = false,
       counters = [],
+      updateRings,
       focus = initial.index || 0,
       tilt = 0,
       targetTilt = 0;
     const closing = () => index === pages.length - 1;
     const music = readerMusic(true);
     const duration = () =>
-      insights.has(pages[index]) || ["ink", "revisit"].includes(pages[index])
+      insights.has(pages[index]) ||
+      ["ink", "revisit", "rings"].includes(pages[index])
         ? 9
         : 6.5;
     function close() {
@@ -987,7 +996,8 @@ export function createRecaps(ui, win, zotero) {
       notices.push(
         tr("report-coverage-notice", { date: report.coverage.firstDate }),
       );
-    if (story.hasBackfill) notices.push(tr("recap-history"));
+    if (story.hasBackfill || story.history?.hasBackfill)
+      notices.push(tr("recap-history"));
     const note = node("p", "rc-film-note", notices.join("  ·  "));
     const live = node("span", "rc-sr");
     live.setAttribute("aria-live", "polite");
@@ -1225,12 +1235,59 @@ export function createRecaps(ui, win, zotero) {
         source,
       );
     }
+    function ringsChapter(left) {
+      const { years } = story.history;
+      const totals = years.at(-1);
+      const track = div("rc-ring-track");
+      const end = node("span", "", totals.year);
+      const dates = div(
+        "rc-ring-range",
+        node("span", "", years[0].year),
+        track,
+        end,
+      );
+      const stats = div("rc-ring-stats");
+      const values = historyMetrics
+        .filter((key) => totals[key])
+        .map((key) => {
+          const value = node("strong", "", ui.number(totals[key]));
+          value.setAttribute("aria-label", value.textContent);
+          stats.append(div("", value, node("span", "", historyLabel(key, tr))));
+          return { key, value };
+        });
+      end.setAttribute("aria-label", String(totals.year));
+      left.append(
+        title(tr("recap-rings-span", { count: years.length })),
+        para(tr("recap-rings-origin")),
+        dates,
+        stats,
+      );
+      // Advance one actual cumulative snapshot per ring. A gap year adds a
+      // ring but keeps every counter still, even during the interpolation.
+      updateRings = (progress) => {
+        const cursor = ringProgress(years.length, progress);
+        const index = Math.max(0, Math.ceil(cursor) - 1);
+        const current = years[index];
+        const prior = years[index - 1];
+        const portion = cursor - index;
+        track.style.setProperty("--rc-span", cursor / years.length);
+        end.textContent = String(current.year);
+        for (const { key, value } of values) {
+          const start = prior?.[key] || 0;
+          const total = start + Math.round((current[key] - start) * portion);
+          const text = ui.number(total);
+          if (value.textContent !== text) value.textContent = text;
+        }
+      };
+      updateRings(reduced?.matches ? 1 : 0);
+    }
     function showScene(backwards = false) {
       const restoreFocus =
         contents.contains(doc.activeElement) ||
         tabs.includes(doc.activeElement) ||
         (doc.activeElement === prev && !index);
       counters = [];
+      updateRings = null;
       const id = pages[index],
         left = div("rc-left"),
         right = div("rc-right");
@@ -1266,6 +1323,7 @@ export function createRecaps(ui, win, zotero) {
         const entries = ui.reportIncludeExcerpts ? datesOf(report) : [];
         if (entries.length) selectReading(left, right, entries, false);
       } else if (id === "growth") growth(left, right);
+      else if (id === "rings") ringsChapter(left);
       else {
         const identity = story.identity;
         if (identity) {
@@ -1320,8 +1378,50 @@ export function createRecaps(ui, win, zotero) {
             ),
           );
       }
+      const marks = story.history?.milestones;
+      if (marks) {
+        const { years } = story.history;
+        const context = {
+          intro: ["recap-rings-intro", years.length],
+          library: [
+            "recap-rings-library",
+            !marks.addedArticles && years.at(-1).addedArticles,
+          ],
+          network: ["recap-rings-authors", story.recurringAuthors],
+          "cross-year": ["recap-rings-returns", story.crossYear?.threeYears],
+        }[id];
+        if (context?.[1]) {
+          left.append(
+            node(
+              "p",
+              "rc-dial-note",
+              tr(context[0], { count: ui.number(context[1]) }),
+            ),
+          );
+        }
+        const keys = {
+          calendar: ["activeDays"],
+          library: ["addedArticles"],
+          network: ["articles"],
+          ink: ["annotations", "notes"],
+        }[id];
+        for (const key of keys || []) {
+          if (!marks[key]) continue;
+          left.append(
+            node(
+              "p",
+              "rc-landmark",
+              historyMilestone(key, marks[key], tr, L10n.locale()),
+            ),
+          );
+        }
+      }
       root.dataset.scene = id;
-      const turning = insights.has(id) || insights.has(previous);
+      const turning =
+        insights.has(id) ||
+        insights.has(previous) ||
+        id === "rings" ||
+        previous === "rings";
       if (contents.firstChild && !reduced?.matches && contents.animate) {
         stage.querySelector(".rc-out")?.remove();
         const outgoing = div("rc-scene rc-out", ...contents.children);
@@ -1400,10 +1500,18 @@ export function createRecaps(ui, win, zotero) {
           tabs[index].style.setProperty("--rc-progress", elapsed / duration());
       }
       const still = reduced?.matches;
+      // Pausing playback must freeze the timeline and the rings together.
+      // A manual chapter selection (elapsed === 0) may still settle.
+      if (!playing && updateRings && elapsed > 0 && !still) return;
       if ((still || !playing) && transition === 1 && !counters.length) return;
       if (!still) time += delta;
-      const sweep = insights.has(pages[index]) ? 2.15 : 1.24;
+      const sweep = updateRings
+        ? 7.5
+        : insights.has(pages[index])
+          ? 2.15
+          : 1.24;
       transition = still ? 1 : Math.min(1, transition + delta / sweep);
+      updateRings?.(transition);
       counters.forEach(({ value, total }, i) => {
         const delay = i * 0.1;
         value.textContent = ui.number(
@@ -1414,7 +1522,7 @@ export function createRecaps(ui, win, zotero) {
       tilt += (targetTilt - tilt) * 0.05;
       ctx.setTransform(1.8, 0, 0, 1.8, 540, 540);
       ctx.clearRect(-300, -300, 600, 600);
-      art(ctx, {
+      drawRecapScene(ctx, art, publicData.rings?.count, {
         id: pages[index],
         previous,
         progress: transition,

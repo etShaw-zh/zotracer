@@ -26,7 +26,7 @@ export function loadRecapAsset(win, path) {
 }
 
 export function loadScore(win, durationMs, aac = false) {
-  if (![8000, 12000, 16000, 20000, 24000].includes(durationMs))
+  if (![8000, 12000, 16000, 20000, 24000, 28000].includes(durationMs))
     return Promise.reject(new RangeError("Unknown score length"));
   return loadRecapAsset(
     win,

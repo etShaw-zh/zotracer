@@ -223,6 +223,14 @@ A **research active day** is a local date with reading, annotation or note activ
 
 **New annotations** and **new notes** count each identifiable annotation or note once when created. Edits contribute to activity but do not count as new creations. Reading duration appears only when Chartero supplied recorded seconds.
 
+### Research rings and cumulative milestones
+
+**Research rings** count calendar years from the first recorded research activity or paper addition in the selected library scope. The scene appears before the epilogue when both the report year and an earlier year have qualifying records. Years with no records keep the previous totals. The current year runs through today. An older report stops at the end of its year.
+
+**Research over the years** in **Report details** shows cumulative totals and the increase in each year. Choose active days, papers with activity, annotations, notes or papers added. A paper can enter the library in one year and first attract research activity in another. Each total counts it once. HTML and Markdown exports show all five series. The reader also highlights papers and authors with activity in the report year and at least two other calendar years.
+
+A star marks the highest new threshold reached for each measure during the report year. Notes start at 10, 20 and 50. All five measures continue at 100, 200, 500, 1,000 and so on. These markers do not affect badge levels or annual medal eligibility.
+
 ### Annual medals
 
 With at least three active days in your personal library in a year, you can earn one commemorative medal for that year. ZoTracer checks the following conditions in order and shows the first match with its supporting count. If none apply, the year has no title.
@@ -245,7 +253,7 @@ The Explorer uses distinct articles, authors and journals. Qualifying through mu
 
 ### Saving and sharing
 
-- **Save video** creates a vertical 720 × 1280 MP4 of a month or year. The video runs 8–24 seconds. Up to eleven scenes change on the beat, skipping any with insufficient data. Annual clips show the report year, aggregate statistics and an annual medal when earned. The shelf and file cards show library growth and curation totals without file names, tag names or collection names. The clock shows the most active hour and the number of days with activity in that hour. The hourglass shows how many papers you revisited from earlier years and the longest gap. The tree shows the longest reading span and the number of active days for that paper. The annual video omits specific dates. An ongoing monthly video shows the calendar range covered so far. All videos exclude paper titles, names, tags and excerpts.
+- **Save video** creates a vertical 720 × 1280 MP4 of a month or year. The video runs 8–28 seconds. Up to twelve scenes change on the beat, skipping any with insufficient data. Annual clips show the report year, aggregate statistics and an annual medal when earned. The shelf and file cards show library growth and curation totals without file names, tag names or collection names. The clock shows the most active hour and the number of days with activity in that hour. The hourglass highlights the longest gap between visits across years. The tree shows the longest reading span and the number of active days for that paper. Research rings add four seconds and share the number of years, final totals and new milestones. The annual video omits specific dates and the year-by-year breakdown. An ongoing monthly video shows the calendar range covered so far. All videos exclude paper titles, names, tags and excerpts.
 - ZoTracer encodes H.264 video at 24 fps with optional AAC music on your device. The target is about 4 MB for a 24-second clip. Actual file sizes vary. The plugin includes an offline encoder for systems without native MP4 recording, so no upload or extra installation is needed.
 - **Video soundtrack** starts with the reader’s current setting. Change it in the preview without changing the reader. A silent export has no audio track. A musical export contains only the bundled score, with a closing phrase for each supported duration. The plugin never records the microphone or system audio. The [score generator](../scripts/render-recap-music.mjs) uses FFmpeg only when a developer regenerates the packaged music.
 - **Share PNG card** lets you save or copy a 1080 × 1540 poster. Collections and tags are hidden unless you opt in. The card is also available if video encoding is unavailable.
