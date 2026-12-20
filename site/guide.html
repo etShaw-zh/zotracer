@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="{{HTML_LANG}}" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ZoTracer · {{t:heroDocs}}</title>
+    <meta name="description" content="{{t:guideDescription}}" />
+    <link rel="canonical" href="{{CANONICAL}}" />
+    <link rel="alternate" hreflang="en" href="./guide.html" />
+    <link rel="alternate" hreflang="zh-Hans" href="./guide-zh.html" />
+    <link rel="icon" href="./assets/zotracer-mark.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const theme = localStorage.getItem("zotracer-site-theme");
+        if (
+          theme === "dark" ||
+          (!theme && matchMedia("(prefers-color-scheme: dark)").matches)
+        )
+          document.documentElement.dataset.theme = "dark";
+      } catch {
+        // Keep the light theme when storage is unavailable.
+      }
+    </script>
+    <link rel="stylesheet" href="./styles.css?v={{STYLES_VERSION}}" />
+  </head>
+  <body class="guide">
+    <a class="skip-link" href="#main">{{t:skipToContent}}</a>
+    <header class="guide-header">
+      <a class="brand" href="./{{HOME}}?lang={{LANG}}">
+        <img src="./assets/zotracer-mark.svg" width="30" height="30" alt="" />
+        <span class="brand-name">ZOTRACER</span>
+      </a>
+      <a href="./{{HOME}}?lang={{LANG}}">{{t:guideHome}}</a>
+      <a href="./{{OTHER_GUIDE}}" aria-label="{{t:langToggleLabel}}"
+        >{{t:langButton}}</a
+      >
+    </header>
+    <div class="guide-layout">
+      <nav aria-labelledby="guide-index">
+        <h2 id="guide-index">{{t:guideContents}}</h2>
+        <ol>
+          {{GUIDE_NAV}}
+        </ol>
+      </nav>
+      <main id="main">{{GUIDE_BODY}}</main>
+    </div>
+  </body>
+</html>

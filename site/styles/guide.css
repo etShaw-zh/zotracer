@@ -1,0 +1,108 @@
+.guide {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 56px) 72px;
+  color: color-mix(in srgb, var(--ink) 65%, var(--muted));
+}
+.guide-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 72px;
+  border-bottom: 1px solid var(--hairline-strong);
+  font-size: 14px;
+}
+.guide-header .brand {
+  margin-right: auto;
+  color: var(--ink);
+}
+.guide-layout {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  align-items: start;
+  gap: 6%;
+  margin-top: 52px;
+  line-height: 1.8;
+}
+.guide nav {
+  position: sticky;
+  top: 36px;
+  font-size: 14px;
+}
+.guide nav h2 {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide nav ol {
+  margin: 0;
+  padding-left: 1.8em;
+  list-style-type: decimal-leading-zero;
+}
+.guide nav a {
+  display: block;
+  padding: 6px 0 6px 5px;
+}
+.guide li::marker {
+  color: var(--emerald);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+.guide main :is(h1, h2, strong) {
+  color: var(--ink);
+}
+.guide main h1 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 42px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.guide main h2 {
+  margin: 32px 0 14px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline-strong);
+  font-size: 22px;
+  line-height: 1.35;
+}
+.guide main p {
+  margin: 12px 0;
+}
+.guide main :is(ul, ol) {
+  padding-left: 1.25em;
+}
+.guide main li {
+  padding-left: 0.3em;
+  margin: 8px 0;
+}
+.guide main a,
+.guide a:hover,
+.guide main h2:target {
+  color: var(--emerald);
+}
+.guide main a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide blockquote {
+  margin: 16px 0;
+  padding: 1px 16px;
+  font-size: 0.92em;
+  border-left: 3px solid var(--emerald);
+  background: var(--glow-emerald);
+}
+@media (max-width: 800px) {
+  .guide-layout {
+    display: block;
+    margin-top: 26px;
+  }
+  .guide nav {
+    position: static;
+    margin-bottom: 28px;
+  }
+  .guide nav ol {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 2.5em;
+    line-height: 1.5;
+  }
+}

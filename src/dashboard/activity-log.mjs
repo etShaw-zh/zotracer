@@ -1239,14 +1239,11 @@ const ZoTracerActivityLog = {
     if (this.ready && this.view === "activity" && this.activityTagsOpen)
       this.renderTagFilters();
   },
-  noteText(item) {
-    return typeof item === "string" ? item : String(item?.text || "");
-  },
   appendNoteItem(parent, item) {
     const li = this.node("li", "");
-    li.append(globalThis.document.createTextNode(this.noteText(item)));
-    if (item?.link?.href) {
-      li.append(globalThis.document.createTextNode(" "));
+    const detail = this.node("span", "", item.text);
+    li.append(this.node("strong", "", item.title), detail);
+    if (item.link?.href) {
       const link = this.node("a", "whats-new-link", item.link.label || "Issue");
       link.href = "#";
       link.addEventListener("click", (event) => {
@@ -1255,7 +1252,7 @@ const ZoTracerActivityLog = {
           Zotero.launchURL(item.link.href);
         else globalThis.open?.(item.link.href, "_blank", "noopener");
       });
-      li.append(link);
+      detail.append(" ", link);
     }
     parent.append(li);
   },
@@ -1281,17 +1278,14 @@ const ZoTracerActivityLog = {
     const banner = this.node("div", "whats-new-banner");
     banner.id = "whats-new-banner";
     const copy = this.node("div", "whats-new-banner-copy");
+    const first = data.notes.items[0];
     copy.append(
       this.node(
         "strong",
         "whats-new-banner-title",
         msg("whats-new-banner-title", { version: data.version }),
       ),
-      this.node(
-        "p",
-        "whats-new-banner-text",
-        this.noteText(data.notes.items[0]),
-      ),
+      this.node("p", "whats-new-banner-text", `${first.title} · ${first.text}`),
     );
     const actions = this.node("div", "whats-new-banner-actions");
     const open = this.node("button", "settings-button", msg("whats-new-open"));

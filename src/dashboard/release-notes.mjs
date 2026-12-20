@@ -1,178 +1,272 @@
-/**
- * Short, user-facing release highlights bundled with the plugin.
- *
- * Keep this deliberately small: a handful of points per version, written for
- * the person using ZoTracer, not for the changelog. Add a new version entry
- * when the package version changes; locales may fall back to English.
- */
+// Lead with the main change. The upgrade banner shows only the first item.
+const note = (title, text, link) => ({ title, text, link });
+const syncIssue = {
+  href: "https://github.com/etShaw-zh/zotracer/issues/49",
+  label: "Issue #49",
+};
+
 export const RELEASE_NOTES = {
   "2.2.0": {
     "zh-CN": {
       items: [
-        "月报和年报已移到「里程碑」，有未读报告时会亮起星标。周报已停用。",
-        "在动画年报中回看重读的文献，了解全年阅读涉及多少位作者、多少种期刊。点「足迹」中的书脊可翻开对应月报。",
-        "新增 5 款年度纪念章。展开「年度图鉴」，点选任意一枚即可查看获得条件和历年记录。",
-        "月报和年报可在本机保存为竖屏短视频。浏览报告和导出视频时可分别开关配乐。",
-        "「研究概览」可按月对比相邻两年的活动趋势。修复了打开部分推荐文献时误提示「这条回顾已不在记录中」的问题。",
+        note(
+          "回顾入口",
+          "月报和年报移至「里程碑」，未读时显示星标。周报已停用。",
+        ),
+        note("动画年报", "查看重读文献、作者数和期刊数，点击书脊翻开月报。"),
+        note(
+          "年度纪念章",
+          "在「年度图鉴」查看 5 款纪念章的解锁条件和获得年份。",
+        ),
+        note(
+          "视频分享",
+          "月报和年报可在本机导出为竖屏短片，播放与导出可分别开关配乐。",
+        ),
+        note(
+          "概览与回顾",
+          "可按月对比相邻两年的活动。打开推荐文献时不再误报回顾缺失。",
+        ),
       ],
     },
     "en-US": {
       items: [
-        "Find monthly and annual recaps in Milestones. A star marks unread recaps. Weekly reports have been retired.",
-        "Your animated year in review highlights papers you revisited and counts distinct authors and journals. Select a book spine in Calendar to open that month’s recap.",
-        "Explore five new annual medals. Select any medal in the Annual collection to see how to earn it and when you earned it.",
-        "Save monthly and annual recaps as vertical videos on your device. Turn music on or off separately for playback and export.",
-        "Compare monthly activity with the previous year in Overview. Fixed an error that marked some recommended papers as missing from your history.",
+        note(
+          "Recaps in Milestones",
+          "A star marks unread monthly and annual recaps. Weekly reports have ended.",
+        ),
+        note(
+          "Animated recap",
+          "Revisit papers, authors and journals. Click a spine for a monthly recap.",
+        ),
+        note(
+          "Annual medals",
+          "Select any of five medals to see its criteria and years earned.",
+        ),
+        note(
+          "Video sharing",
+          "Save vertical clips locally. Set music separately for playback and export.",
+        ),
+        note(
+          "Overview and Review",
+          "Compare two years by month. Fixed false alerts about missing papers.",
+        ),
       ],
     },
   },
   "2.1.1": {
     "zh-CN": {
       items: [
-        "点击 Zotero 右上角的状态栏，在侧栏浏览多篇文献的批注，点击批注即可跳回原文。",
-        "配置 AI 模型后，可自动生成批注短标题和简评，也可为旧批注补齐标题。",
-        "优化研究动态的提醒频率，切换 ZoTracer 和 Beaver 侧栏更顺畅。",
-        "可在偏好设置中排除收藏夹，研究面板和状态栏将同步调整统计范围。",
-        "加快活动统计和面板查询，新增邮件反馈入口。",
+        note("批注导航", "从状态栏浏览多篇文献的批注，点击批注跳回原文。"),
+        note(
+          "AI 批注标题",
+          "配置模型后可自动生成短标题和简评，也可为旧批注补标题。",
+        ),
+        note("问题修复", "修复侧栏切换异常，减少研究动态提醒。"),
+        note("排除收藏夹", "选定的收藏夹不再计入研究面板和状态栏统计。"),
+        note("查询与反馈", "统计加载更快，可通过邮件反馈问题。"),
       ],
     },
     "en-US": {
       items: [
-        "Click the status bar to browse annotations across open papers and jump to the original passage.",
-        "Configure an AI model to generate short titles and brief notes for annotations. You can also fill in missing titles for older highlights.",
-        "Research updates arrive less often, and switching between the ZoTracer and Beaver sidebars is smoother.",
-        "Exclude collections from both dashboard and status bar statistics in Settings.",
-        "Activity statistics and dashboard queries load faster. You can now send feedback by email.",
+        note(
+          "Annotation sidebar",
+          "Browse annotations across papers and jump to the original text.",
+        ),
+        note(
+          "AI annotation titles",
+          "Generate titles and comments or add titles to older annotations.",
+        ),
+        note(
+          "Bug fixes",
+          "Fixed sidebar switching issues and reduced reminders.",
+        ),
+        note(
+          "Collection exclusions",
+          "One setting excludes collections from both dashboard and status bar totals.",
+        ),
+        note(
+          "Speed and feedback",
+          "Stats load faster, and you can send feedback by email.",
+        ),
       ],
     },
   },
   "2.1.0": {
     "zh-CN": {
       items: [
-        "状态栏可显示今日、近 7 天、近 30 天或累计记录数。点击记录小结可查看研究动态。",
-        "新增研究动态收件箱，集中显示徽章、回顾提醒和周报/月报/年报，并可从报告归档回看历史报告。",
-        "阅读记录按阅读会话统计，附件添加与文献添加分开显示，数字更贴近实际阅读。",
-        "AI 设置新增 Kimi、MiniMax、GLM 和腾讯混元预设，可直接选择或修改接口地址。",
-        "新增内置更新说明：升级后可查看本次变化和历史版本。",
+        note("记录小结", "状态栏可选今日、近 7 天、近 30 天或累计记录数。"),
+        note("研究动态", "点击小结，集中查看徽章、回顾提醒和历期报告。"),
+        note("阅读统计", "阅读按会话计次，新增附件和文献分开统计。"),
+        note(
+          "模型预设",
+          "可选 Kimi、MiniMax、GLM 和腾讯混元，接口地址可编辑。",
+        ),
+        note("更新记录", "升级后可查看本版和往期说明。"),
       ],
     },
     "en-US": {
       items: [
-        "Choose a record count for today, the last 7 or 30 days, or all time in the status bar. Open the summary to see research updates.",
-        "A new research updates inbox collects badge alerts, review reminders and weekly, monthly and annual reports, with an archive for past reports.",
-        "Reading records now count one reading session, and attachment additions are shown separately from article additions.",
-        "AI settings add Kimi, MiniMax, GLM and Tencent Hunyuan presets, with editable endpoints.",
-        "Built-in update notes show what changed in this release and in earlier versions.",
+        note(
+          "Status bar counts",
+          "Choose today, the past 7 or 30 days, or all time.",
+        ),
+        note(
+          "Research updates",
+          "Click the count for badges, reminders and the report archive.",
+        ),
+        note(
+          "Reading counts",
+          "Each session counts once. New attachments and papers count separately.",
+        ),
+        note(
+          "AI presets",
+          "Edit endpoints for Kimi, MiniMax, GLM and Tencent Hunyuan.",
+        ),
+        note(
+          "Update history",
+          "Read current and past release notes in ZoTracer.",
+        ),
       ],
     },
   },
   "2.0.8": {
     "zh-CN": {
       items: [
-        "新增周报、月报和年报，并可以生成报告 PNG 分享卡片。",
-        "补录 Zotero 中已有的添加记录，并恢复批注和笔记。",
-        {
-          text: "新增可选的匿名使用统计（默认关闭），用于评估同步功能。",
-          link: {
-            href: "https://github.com/etShaw-zh/zotracer/issues/49",
-            label: "Issue #49",
-          },
-        },
-        "增加内置更新检查，并支持更多界面语言。",
+        note("定期报告", "周报、月报和年报可保存为 PNG 分享卡片。"),
+        note("历史补录", "补齐已有文献、批注和笔记的添加记录。"),
+        note("匿名统计", "默认关闭，开启后用于评估同步功能。", syncIssue),
+        note("更新与语言", "可在插件内检查更新，界面支持更多语言。"),
       ],
     },
     "en-US": {
       items: [
-        "Weekly, monthly and annual reports are available, with shareable PNG report cards.",
-        "Older Zotero additions are backfilled, and annotations and notes are restored.",
-        {
-          text: "Optional anonymous usage statistics (off by default) help evaluate sync.",
-          link: {
-            href: "https://github.com/etShaw-zh/zotracer/issues/49",
-            label: "Issue #49",
-          },
-        },
-        "Built-in update checks and more interface languages.",
+        note(
+          "Report cards",
+          "Save weekly, monthly and annual reports as PNG images.",
+        ),
+        note(
+          "Library history",
+          "Fill gaps in the history of items, annotations and notes.",
+        ),
+        note(
+          "Anonymous statistics",
+          "Off by default. Opt in to help evaluate sync.",
+          syncIssue,
+        ),
+        note(
+          "Updates and languages",
+          "Check for updates in the app and choose from more languages.",
+        ),
       ],
     },
   },
   "2.0.7": {
     "zh-CN": {
       items: [
-        "从“阅读历史”进入研究面板时，会看到更明确的引导。",
-        "优化 Qwen 配置入口，修复 AI 设置中的密码显示问题。",
-        "分享卡片改用品牌页脚，去掉二维码。",
+        note("面板引导", "从「阅读历史」进入面板时显示操作提示。"),
+        note("AI 设置", "调整 Qwen 配置入口，移除重复的密码显示按钮。"),
+        note("分享卡片", "页脚以 ZoTracer 标识替换二维码。"),
       ],
     },
     "en-US": {
       items: [
-        "A clearer guide when opening the research dashboard from Reading History.",
-        "A better Qwen setup link and a fix for the duplicate password reveal icon.",
-        "Share cards use a branded footer instead of QR codes.",
+        note(
+          "Dashboard tips",
+          "Get tips when opening the dashboard from Reading History.",
+        ),
+        note(
+          "AI settings",
+          "Updated Qwen setup and removed the duplicate password toggle.",
+        ),
+        note(
+          "Share cards",
+          "The ZoTracer logo replaces the QR code in the footer.",
+        ),
       ],
     },
   },
   "2.0.6": {
     "zh-CN": {
       items: [
-        "研究探索支持个人文库、群组文库和订阅来源。",
-        "AI 洞察增加历史记录，并支持分批生成。",
-        "可以直接在 Zotero 阅读器中打开批注。",
-        "设置页改为分组布局，选项更容易查找。",
+        note("探索范围", "覆盖个人文库、群组文库和订阅。"),
+        note("AI 洞察", "可分批生成并回看历史结果。"),
+        note("批注定位", "直接在 Zotero 阅读器中打开批注。"),
+        note("设置布局", "设置项按功能分组。"),
       ],
     },
     "en-US": {
       items: [
-        "Research exploration now supports personal, group and subscription sources.",
-        "AI insights keep a history and can be generated in batches.",
-        "Annotations can be opened directly in the Zotero reader.",
-        "Settings use grouped rows so options are easier to find.",
+        note(
+          "Research sources",
+          "Explore papers from personal libraries, group libraries and feeds.",
+        ),
+        note(
+          "AI insights",
+          "Generate insights in batches and revisit earlier results.",
+        ),
+        note(
+          "Annotation links",
+          "Open annotations directly in the Zotero reader.",
+        ),
+        note("Settings layout", "Related options are grouped together."),
       ],
     },
   },
   "2.0.5": {
     "zh-CN": {
       items: [
-        "新增“In Print”“Across Forms”“Co-Authors”等里程碑徽章。",
-        "支持单枚徽章分享。",
-        "打开里程碑时自动刷新学术成果。",
+        note("成果徽章", "新增「成果印记」「多元著述」「学术同行」。"),
+        note("徽章分享", "可单独分享一枚徽章。"),
+        note("成果刷新", "打开「里程碑」时自动更新学术成果。"),
       ],
     },
     "en-US": {
       items: [
-        "New In Print, Across Forms and Co-Authors milestones.",
-        "Share a single milestone badge.",
-        "Academic output refreshes when Milestones opens.",
+        note(
+          "Publication badges",
+          "Earn In Print, Across Forms and Co-Authors.",
+        ),
+        note("Badge sharing", "Share one badge at a time."),
+        note("Publication counts", "Open Milestones to refresh your totals."),
       ],
     },
   },
   "2.0.4": {
     "zh-CN": {
       items: [
-        "支持导入 Chartero 阅读记录。",
-        "可以补录 Zotero 中已有条目的添加历史。",
+        note("Chartero 导入", "可导入以往的阅读记录。"),
+        note("历史补录", "按 Zotero 条目的添加时间补齐记录。"),
       ],
     },
     "en-US": {
       items: [
-        "Chartero reading history can be imported.",
-        "Existing Zotero additions can be backfilled.",
+        note("Chartero import", "Import past reading sessions."),
+        note(
+          "Library history",
+          "Fill in past activity using the date each item was added.",
+        ),
       ],
     },
   },
   "2.0.3": {
     "zh-CN": {
       items: [
-        "概览页可以查看更多重点文献和 Top Focus。",
-        "活动记录支持连续操作分组和标签筛选。",
-        "文献订阅改为双栏单页布局，查看更方便。",
+        note("研究概览", "展示更多重点文献和高频关注排行。"),
+        note("活动记录", "连续操作按组显示，可按标签筛选。"),
+        note("文献订阅", "列表和详情同页并排显示。"),
       ],
     },
     "en-US": {
       items: [
-        "Overview shows more focused articles and Top Focus.",
-        "Activity records group consecutive operations and support tag filters.",
-        "Subscriptions use a two-column single-page layout.",
+        note(
+          "Overview",
+          "See more frequently read papers and Top Focus rankings.",
+        ),
+        note(
+          "Activity records",
+          "Filter by tag and view consecutive actions as a group.",
+        ),
+        note("Feed layout", "Browse the list and read details side by side."),
       ],
     },
   },

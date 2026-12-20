@@ -775,7 +775,7 @@
 }
 .whats-new-banner-text {
   margin: 3px 0 0;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--ink) 42%, var(--muted));
   font-size: 12px;
   line-height: 1.5;
 }
@@ -790,14 +790,24 @@
   width: min(680px, calc(100vw - 48px));
 }
 .whats-new-list {
-  margin: 14px 0 0;
-  padding-left: 20px;
-  color: var(--ink);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: color-mix(in srgb, var(--ink) 42%, var(--muted));
   font-size: 13px;
-  line-height: 1.75;
+  line-height: 1.6;
 }
-.whats-new-list li + li {
-  margin-top: 6px;
+.whats-new-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.whats-new-list strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .whats-new-actions {
   display: flex;
@@ -809,14 +819,17 @@
     width: 100%;
     justify-content: flex-end;
   }
+  .whats-new-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .whats-new-history {
-  max-height: min(52vh, 420px);
+  max-height: min(58vh, 450px);
   margin-top: 12px;
   overflow-y: auto;
 }
 .whats-new-version {
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
 }
 .whats-new-version-head {
@@ -824,11 +837,6 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink);
-}
-.whats-new-version .whats-new-list {
-  margin-top: 7px;
-  font-size: 12.5px;
-  line-height: 1.65;
 }
 .whats-new-link {
   color: var(--green);

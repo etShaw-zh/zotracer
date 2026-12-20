@@ -59,20 +59,36 @@ test("versions without notes never show the notice", () => {
   assert.equal(takeWhatsNew("9.9.9", store), false);
 });
 
-test("release notes are concise and fall back to English", () => {
+test("each release pairs short headings with details in both languages", () => {
+  for (const version of releaseNotesVersions()) {
+    const notes = RELEASE_NOTES[version];
+    assert.equal(notes["zh-CN"].items.length, notes["en-US"].items.length);
+    for (const locale of ["zh-CN", "en-US"]) {
+      const items = notes[locale].items;
+      assert.ok(items.length >= 1 && items.length <= 5, version);
+      for (const { title, text } of items) {
+        assert.ok(title?.trim(), `${version} ${locale} needs a heading`);
+        assert.ok(text?.trim(), `${version} ${locale} needs a description`);
+      }
+    }
+  }
+});
+
+test("release notes fall back to English and retain the telemetry link", () => {
   const zh = releaseNotesFor("2.1.0", "zh-CN");
   assert.equal(zh.items.length, 5);
-  assert.match(zh.items[0], /记录小结/);
+  assert.match(zh.items[0].title, /记录小结/);
   const fr = releaseNotesFor("2.1.0", "fr-FR");
-  assert.equal(fr.items.length, 5);
+  assert.equal(fr, RELEASE_NOTES["2.1.0"]["en-US"]);
   assert.equal(hasReleaseNotes("2.0.8"), true);
   assert.equal(hasReleaseNotes("9.9.9"), false);
   assert.ok(releaseNotesVersions().includes("2.1.0"));
   assert.equal(releaseNotesVersions().at(-1), "2.0.3");
   assert.equal(releaseNotesFor("9.9.9", "zh-CN"), null);
   const telemetry = releaseNotesFor("2.0.8", "zh-CN").items.find(
-    (item) => typeof item === "object",
+    (item) => item.link,
   );
+  assert.match(telemetry.text, /默认关闭/);
   assert.match(telemetry.text, /评估同步功能/);
   assert.equal(
     telemetry.link.href,
@@ -80,7 +96,7 @@ test("release notes are concise and fall back to English", () => {
   );
 });
 
-test("the package version has a current, concise release-note entry", () => {
+test("the current release appears first in both languages", () => {
   const versions = releaseNotesVersions();
   assert.equal(
     versions[0],
@@ -90,11 +106,6 @@ test("the package version has a current, concise release-note entry", () => {
   for (const locale of ["zh-CN", "en-US"]) {
     const notes = RELEASE_NOTES[pkg.version]?.[locale];
     assert.ok(notes, `${pkg.version} needs ${locale} release notes`);
-    assert.ok(notes.items.length > 0, "current release notes cannot be empty");
-    assert.ok(
-      notes.items.length <= 5,
-      "keep the current release notes to at most five user-facing points",
-    );
   }
 });
 

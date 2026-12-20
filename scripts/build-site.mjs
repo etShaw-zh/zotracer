@@ -11,6 +11,7 @@ import {
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { Marked } from "marked";
 import sharp from "sharp";
 import model from "../src/dashboard/model.mjs";
 import l10n from "../src/dashboard/l10n.mjs";
@@ -32,6 +33,7 @@ const STYLE_FILES = [
   "annual-medals.css",
   "recap-video.css",
   "responsive.css",
+  "guide.css",
 ];
 
 const SCRIPT_FILES = ["particles.js", "sections.js", "main.js"];
@@ -157,6 +159,7 @@ function loadTemplate(path, parents = []) {
   );
 }
 const html = loadTemplate(indexTemplatePath);
+const guideTemplate = loadTemplate(join(siteSrcDir, "guide.html"));
 
 const DICTS = { en, zh };
 
@@ -170,6 +173,8 @@ const PAGES = [
     ogLocale: "en_US",
     socialImage: "social-preview.jpg",
     file: "index.html",
+    guide: "guide.html",
+    guideSource: "guide.md",
     path: "/",
   },
   {
@@ -178,13 +183,15 @@ const PAGES = [
     ogLocale: "zh_CN",
     socialImage: "social-preview-zhCN.jpg",
     file: "zh.html",
+    guide: "guide-zh.html",
+    guideSource: "guide-zhCN.md",
     path: "/zh.html",
   },
 ];
 
-function renderPage(page) {
+function renderPage(page, template = html) {
   const dict = DICTS[page.lang];
-  let out = html;
+  let out = template;
 
   out = out.replace(/\{\{t:([a-zA-Z0-9_-]+)\}\}/g, (_match, key) => {
     if (!(key in dict)) {
@@ -216,6 +223,7 @@ function renderPage(page) {
 
   out = out.replaceAll("{{VERSION}}", escapeHtml(version));
   out = out.replaceAll("{{LANG}}", page.lang);
+  out = out.replaceAll("{{GUIDE}}", page.guide);
   out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
   out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
   out = out.replaceAll(
@@ -234,6 +242,37 @@ function renderPage(page) {
     );
   }
   return out;
+}
+
+// The README and website share the same guide. Build its contents list from
+// the task headings so changes to the Markdown need no template edits.
+function renderGuide(page) {
+  const other = PAGES.find((p) => p.lang !== page.lang);
+  const headings = [];
+  const markdown = new Marked({
+    renderer: {
+      heading({ depth, text }) {
+        if (depth !== 2) return false;
+        const id = text.toLowerCase().replace(/\s+/g, "-");
+        headings.push(
+          `<li><a href="#${escapeHtml(id)}">${escapeHtml(text)}</a></li>`,
+        );
+        return `<h2 id="${escapeHtml(id)}">${escapeHtml(text)}</h2>\n`;
+      },
+    },
+  });
+  const body = markdown.parse(
+    readFileSync(join(rootDir, "doc", page.guideSource), "utf8"),
+  );
+  const template = guideTemplate
+    .replaceAll("{{HOME}}", page.file)
+    .replaceAll("{{OTHER_GUIDE}}", other.guide)
+    .replace("{{GUIDE_NAV}}", () => headings.join("\n"))
+    .replace("{{GUIDE_BODY}}", () => body);
+  return renderPage(
+    { ...page, file: page.guide, path: "/" + page.guide },
+    template,
+  );
 }
 
 const cssBundle = STYLE_FILES.map((file) => {
@@ -283,6 +322,7 @@ mkdirSync(outDir, { recursive: true });
 
 for (const page of PAGES) {
   writeFileSync(join(outDir, page.file), renderPage(page), "utf8");
+  writeFileSync(join(outDir, page.guide), renderGuide(page), "utf8");
 }
 writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");

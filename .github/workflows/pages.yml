@@ -8,6 +8,7 @@ on:
       - "site/**"
       - "scripts/build-site.mjs"
       - "doc/imgs/**"
+      - "doc/guide*.md"
       - "addon/content/badges/**"
       - "addon/content/audio/recap-24.ogg"
       - "addon/content/audio/recap-24.aac"
