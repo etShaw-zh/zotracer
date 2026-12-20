@@ -1,0 +1,230 @@
+html:has(.ztv-dialog[open]) {
+  overflow: hidden;
+}
+
+.ztv-dialog {
+  color-scheme: dark;
+  color: #fbf6e9;
+  background: radial-gradient(
+    ellipse at top left,
+    #153e35,
+    #091f1c 52%,
+    #071614
+  );
+  border: 1px solid #f4db9838;
+  border-radius: 22px;
+  box-shadow: 0 28px 90px #0008;
+  padding: 0;
+  width: min(700px, calc(100% - 30px));
+  max-height: calc(100dvh - 30px);
+  overscroll-behavior: contain;
+}
+.ztv-dialog::backdrop {
+  background: #010b09bd;
+  backdrop-filter: blur(12px);
+}
+.ztv-layout {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  align-items: center;
+  gap: 6%;
+  padding: 24px 6% 24px 24px;
+}
+.ztv-dialog svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ztv-dialog :focus-visible {
+  outline-color: #f5d691;
+}
+.ztv-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #ffffff0b;
+}
+.ztv-close:hover {
+  background: #ffffff1c;
+}
+.ztv-player {
+  width: 100%;
+  max-width: max(155px, calc((100dvh - 128px) * 9 / 16));
+  justify-self: center;
+  background: #081e1c;
+  border: 1px solid #f4db983b;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 14px 32px #0003;
+}
+.ztv-player canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.ztv-transport,
+.ztv-sound,
+.ztv-create,
+.ztv-save {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  font-size: 14px;
+}
+.ztv-dialog [hidden] {
+  display: none;
+}
+.ztv-transport {
+  padding-inline: 16px;
+  font-size: 13px;
+  background: #03100f77;
+}
+.ztv-transport:focus-visible {
+  outline-offset: -3px;
+}
+.ztv-transport small {
+  margin-left: auto;
+  font: 11px var(--font-mono);
+  color: #cbded5;
+}
+.ztv-dialog p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #bdcfc8;
+}
+.ztv-dialog .ztv-edition,
+.ztv-dialog .ztv-format {
+  font: 12px/1.5 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: #ecd096;
+}
+.ztv-dialog .ztv-edition {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ztv-edition::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: currentColor;
+}
+#ztv-title {
+  font:
+    500 clamp(31px, 4vw, 38px) / 1.18 Baskerville,
+    Georgia,
+    "Songti SC",
+    serif;
+  margin: 14px 0 7px;
+}
+.ztv-dialog .ztv-intro {
+  margin: 24px 0;
+}
+.ztv-sound {
+  min-height: 58px;
+  border-block: 1px solid #f4db982b;
+}
+.ztv-sound i {
+  display: flex;
+  margin-left: auto;
+  padding: 3px;
+  width: 38px;
+  border-radius: 18px;
+  background: #58736b;
+}
+.ztv-sound i::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+}
+.ztv-sound[aria-checked="true"] i {
+  background: #078b65;
+}
+.ztv-sound[aria-checked="true"] i::after {
+  transform: translateX(16px);
+}
+.ztv-dialog button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.ztv-transport:hover:not(:disabled),
+.ztv-sound:hover:not(:disabled) {
+  color: #ecd096;
+}
+.ztv-create,
+.ztv-save {
+  justify-content: center;
+  border-radius: 24px;
+  font-weight: 600;
+  color: #142823;
+  background: #f7e6bc;
+  margin-top: 24px;
+}
+.ztv-create:hover,
+.ztv-save:hover {
+  background: #fff4d6;
+}
+.ztv-dialog .ztv-status:not(:empty) {
+  font-size: 13px;
+  margin-top: 12px;
+  color: #f3d69b;
+}
+
+@media (max-width: 620px) {
+  .ztv-layout {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    padding: 16px 20px 20px;
+    text-align: center;
+  }
+  .ztv-player {
+    max-width: min(56vw, max(156px, calc((100dvh - 360px) * 9 / 16)));
+  }
+  .ztv-transport {
+    min-height: 38px;
+  }
+  .ztv-dialog .ztv-edition {
+    display: none;
+  }
+  #ztv-title {
+    margin: 0 0 4px;
+    font-size: 26px;
+  }
+  .ztv-dialog .ztv-intro {
+    font-size: 13px;
+    margin: 10px 0;
+  }
+  .ztv-sound {
+    min-height: 44px;
+  }
+  .ztv-create,
+  .ztv-save {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 620px), (max-height: 492px) {
+  .ztv-transport {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .ztv-transport small {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+}

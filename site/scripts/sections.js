@@ -22,8 +22,12 @@
     const scroller = root.querySelector(".year-scroll");
     const stats = root.querySelectorAll(".metrics strong");
     const cells = [];
-    // Monday-first grid; January 1, 2025 was a Wednesday.
-    const start = new Date(2025, 0, 1);
+    const {
+      values,
+      movie: { year },
+    } = window.__ZOTRACER_SITE__.sample;
+    // Monday-first grid.
+    const start = new Date(year, 0, 1);
     const offset = (start.getDay() + 6) % 7;
     let focused = 0;
     let seeded = false;
@@ -43,8 +47,8 @@
           cell.left - viewport.left - (viewport.width - cell.width) / 2;
       }
     }
-    for (let day = 0; day < 365; day++) {
-      const date = new Date(2025, 0, day + 1);
+    for (let day = 0; day < values.length; day++) {
+      const date = new Date(year, 0, day + 1);
       const week = Math.floor((day + offset) / 7);
       if (date.getDate() === 1) {
         const month = document.createElement("span");
@@ -85,16 +89,8 @@
         day: "numeric",
       });
       Array.from(months.children).forEach(
-        (el, i) => (el.textContent = monthFormat.format(new Date(2025, i, 1))),
+        (el, i) => (el.textContent = monthFormat.format(new Date(year, i, 1))),
       );
-      const values = cells.map((_, i) => {
-        const noise = Math.sin((i + 1) * 78.233) * 43758.5453;
-        const intensity = noise - Math.floor(noise);
-        const weekend = (i + offset) % 7 >= 5;
-        return Math.round(
-          Math.max(0, intensity - (weekend ? 0.62 : 0.24)) * 34,
-        );
-      });
       const peak = Math.max(...values);
       if (!seeded) {
         focused = values.indexOf(peak);
@@ -111,7 +107,7 @@
           Math.ceil((value * 4) / peak) * 25 + "%",
         );
         cell.title =
-          dayFormat.format(new Date(2025, 0, i + 1)) +
+          dayFormat.format(new Date(year, 0, i + 1)) +
           " · " +
           label +
           " " +

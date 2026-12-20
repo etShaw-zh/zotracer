@@ -1,0 +1,63 @@
+.annual-medals {
+  min-width: 0;
+  text-align: left;
+}
+.annual-medals h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.annual-medals p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.annual-medals__row {
+  display: flex;
+  justify-content: space-between;
+  gap: clamp(3px, 1.1vw, 16px);
+  margin: 18px 0 16px;
+}
+.annual-medals__row button {
+  flex: 0 1 96px;
+  min-width: 0;
+  padding: clamp(3px, 0.8vw, 5px);
+  border: 1px solid transparent;
+  border-radius: 50%;
+  transition:
+    border-color 0.24s,
+    box-shadow 0.24s;
+}
+.annual-medals__row img {
+  width: 100%;
+  filter: drop-shadow(0 3px 5px #0003);
+  transition: transform 0.24s;
+}
+.annual-medals__row button[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow:
+    inset 0 0 0 1px #dca64b55,
+    0 0 24px #dca64b26;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .annual-medals__row button[aria-pressed="false"]:hover img {
+    transform: translateY(-4px);
+  }
+}
+/* Reserve space for the longest rule when changing the selection. */
+.annual-medals__rule {
+  min-height: 5.1em;
+}
+.annual-medals__rule strong {
+  display: block;
+  color: var(--gold);
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+@media (max-width: 450px) {
+  .annual-medals__rule {
+    min-height: 6.65em;
+  }
+}

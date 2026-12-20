@@ -8,10 +8,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import model from "../src/dashboard/model.mjs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import sharp from "sharp";
+import model from "../src/dashboard/model.mjs";
+import l10n from "../src/dashboard/l10n.mjs";
+import { medalThresholds } from "../src/dashboard/report-model.mjs";
+import { emblems } from "../src/dashboard/recap-art.mjs";
+import { sampleYear } from "../site/scripts/sample-year.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, "..");
@@ -23,6 +28,9 @@ const STYLE_FILES = [
   "base.css",
   "hero.css",
   "sections.css",
+  "year-in-review.css",
+  "annual-medals.css",
+  "recap-video.css",
   "responsive.css",
 ];
 
@@ -115,18 +123,40 @@ const version = String(pkg.version || "0.0.0").trim();
 const en = readJson(join(siteSrcDir, "content", "en.json"));
 const zh = readJson(join(siteSrcDir, "content", "zh.json"));
 const media = readJson(join(siteSrcDir, "content", "media.json"));
+
+// Reuse just the reader's strings and award cutoffs, without shipping all
+// eight dashboard dictionaries or any Zotero-specific code to the browser.
+function addRecapLabels(dict, locale) {
+  const labels = l10n.tables[locale];
+  for (const [key, text] of Object.entries(labels)) {
+    if (!/^(recap-|report-kpi-|ranking-dimension-)/.test(key)) continue;
+    dict[key] = key.startsWith("recap-rule-")
+      ? text.replace(/\{\s*\$(\w+)\s*\}/g, (_, name) => {
+          if (!Object.hasOwn(medalThresholds, name))
+            throw new Error("Unknown medal threshold: " + name);
+          return String(medalThresholds[name]);
+        })
+      : text;
+  }
+}
+addRecapLabels(en, "en-US");
+addRecapLabels(zh, "zh-CN");
 assertI18nParity(en, zh);
 
 const indexTemplatePath = join(siteSrcDir, "index.html");
 ensureExists(indexTemplatePath);
-const html = readFileSync(indexTemplatePath, "utf8").replace(
-  /\{\{>\s*([a-zA-Z0-9_-]+)\s*\}\}/g,
-  (_match, name) => {
-    const partialPath = join(siteSrcDir, "partials", `${name}.html`);
-    ensureExists(partialPath);
-    return readFileSync(partialPath, "utf8").trimEnd();
-  },
-);
+function loadTemplate(path, parents = []) {
+  if (parents.includes(path)) throw new Error("Circular site partial: " + path);
+  return readFileSync(path, "utf8").replace(
+    /\{\{>\s*([a-zA-Z0-9_-]+)\s*\}\}/g,
+    (_match, name) =>
+      loadTemplate(join(siteSrcDir, "partials", name + ".html"), [
+        ...parents,
+        path,
+      ]).trimEnd(),
+  );
+}
+const html = loadTemplate(indexTemplatePath);
 
 const DICTS = { en, zh };
 
@@ -154,7 +184,7 @@ function renderPage(page) {
   const dict = DICTS[page.lang];
   let out = html;
 
-  out = out.replace(/\{\{t:([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
+  out = out.replace(/\{\{t:([a-zA-Z0-9_-]+)\}\}/g, (_match, key) => {
     if (!(key in dict)) {
       throw new Error(
         `Missing i18n key "${key}" in site/content/${page.lang}.json`,
@@ -189,6 +219,7 @@ function renderPage(page) {
   out = out.replaceAll("{{CANONICAL}}", SITE_ORIGIN + page.path);
   out = out.replaceAll("{{STYLES_VERSION}}", assetVersions.styles);
   out = out.replaceAll("{{APP_VERSION}}", assetVersions.app);
+  out = out.replaceAll("{{YEAR_VERSION}}", assetVersions.year);
 
   const unresolved = out.match(/\{\{[^}]+\}\}/);
   if (unresolved) {
@@ -210,6 +241,7 @@ const thresholds = Object.fromEntries(
 );
 const payload = {
   thresholds,
+  sample: sampleYear(),
   version,
   media,
   i18n: { en, zh },
@@ -223,9 +255,21 @@ const jsParts = SCRIPT_FILES.map((file) => {
 
 const jsBundle = `window.__ZOTRACER_SITE__ = ${JSON.stringify(payload)};\n${jsParts}\n`;
 
+const yearBundle = (
+  await build({
+    entryPoints: [join(siteSrcDir, "scripts", "year-in-review.mjs")],
+    bundle: true,
+    write: false,
+    format: "iife",
+    target: "es2022",
+    minify: true,
+  })
+).outputFiles[0].contents;
+
 const assetVersions = {
   styles: assetVersion(cssBundle),
   app: assetVersion(jsBundle),
+  year: assetVersion(yearBundle),
 };
 
 rmSync(outDir, { recursive: true, force: true });
@@ -236,6 +280,18 @@ for (const page of PAGES) {
 }
 writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
+writeFileSync(join(outDir, "year.js"), yearBundle);
+
+for (const art of Object.values(emblems)) {
+  await copyImage(
+    join(rootDir, "addon", "content", art),
+    join(outDir, "assets", art),
+  );
+}
+copyChecked(
+  join(rootDir, "addon", "content", "audio", "recap-24.ogg"),
+  join(outDir, "audio", "recap-24.ogg"),
+);
 
 copyChecked(
   join(rootDir, "addon", "content", "icons", "zotracer-mark.svg"),

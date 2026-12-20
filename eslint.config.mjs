@@ -72,7 +72,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["site/**/*.js"],
+    files: ["site/**/*.{js,mjs}"],
     languageOptions: {
       globals: Object.fromEntries(
         "window document localStorage sessionStorage navigator URLSearchParams fetch AbortController Promise console Event ResizeObserver MutationObserver IntersectionObserver"
