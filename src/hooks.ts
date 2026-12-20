@@ -25,6 +25,7 @@ async function stopStorage() {
   storageStopped = true;
   diagnostics.record("storage.stopping");
   updateScheduler?.stop();
+  DatabaseManager.getInstance().radar?.stop();
   updateScheduler = undefined;
   if (notifierID) {
     Zotero.Notifier.unregisterObserver(notifierID);
@@ -143,6 +144,7 @@ async function onStartup() {
     subscribe: (listener) => ActivityLog.onChange(listener),
   });
   updateScheduler.flush();
+  dbManager.radar?.start();
   void dbManager.startHistoryBackfill().catch((error) => {
     diagnostics.record("history.failed", { code: (error as any)?.result });
     ztoolkit.log("[ZoTracer] Added history recovery failed", error);

@@ -1,10 +1,8 @@
 import { AnnotationTitles, type TitleSource } from "./db/annotation-titles";
-import {
-  InsightHistoryRepository,
-  type InsightRun,
-} from "./db/insight-history";
 import { AIStorage, type AIUsageEvent } from "./aiStorage";
 import { DiscoveryRepository } from "./db/discovery";
+import { RadarRepository } from "./db/radar";
+import { RadarService } from "./radarService";
 import { CharteroImportRepository } from "./db/chartero-import";
 import { ZoteroCharteroSource, CHARTERO_RULE_VERSION } from "./charteroImport";
 import { runImportJob } from "./importJob";
@@ -121,6 +119,14 @@ export class DatabaseManager {
 
   private aiStorage = new AIStorage();
 
+  // Only short database operations enter the shared queue. Feed scans and
+  // HTTP requests run outside it so navigation and usage accounting keep up.
+  public readonly radar = new RadarService(
+    (work) => this.run(() => work(new RadarRepository(this.db))),
+    this,
+    () => this.bumpUpdatesRevision(),
+  );
+
   public getAIKey(provider: string, endpoint: string): Promise<string> {
     return this.run(() => this.aiStorage.getAIKey(provider, endpoint));
   }
@@ -141,18 +147,6 @@ export class DatabaseManager {
     return this.run(() => this.aiStorage.recordAIUsage(event));
   }
 
-  public saveInsightRun(input: InsightRun) {
-    return this.run(() => new InsightHistoryRepository(this.db).save(input));
-  }
-  public listInsightRuns(options: { limit?: number; offset?: number } = {}) {
-    return this.run(() => new InsightHistoryRepository(this.db).list(options));
-  }
-  public getInsightRun(id: string) {
-    return this.run(() => new InsightHistoryRepository(this.db).get(id));
-  }
-  public deleteInsightRun(id: string) {
-    return this.run(() => new InsightHistoryRepository(this.db).remove(id));
-  }
   private readonly badgeCache = new BadgeProgressCache();
   private readonly activityCache = new ActivitySummaryCache();
   private mutateActivities<T>(operation: () => Promise<T>, appendFrom?: Date) {
@@ -397,7 +391,7 @@ export class DatabaseManager {
         : [];
       const focus = options.focus;
       // An old recommendation can fall outside the newest discovery page.
-      // Keep its context separate from Wander and the Insights input.
+      // Keep its context separate from Wander.
       const focusedRows =
         source === "personal" &&
         focus?.articleKey &&
@@ -983,6 +977,7 @@ export class DatabaseManager {
   }
 
   public async cleanup() {
+    this.radar.stop();
     this.stopping = true;
     this.historyEpoch++;
     // Native reads may still be resolving. Invalidate them without delaying quit;

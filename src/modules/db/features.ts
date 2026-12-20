@@ -57,4 +57,25 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
       );
     },
   },
+  {
+    id: "2026-12-literature-radar",
+    description: "Store local literature radar schedules, issues and feedback",
+    apply: async (db) => {
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS radar_profiles (id INTEGER PRIMARY KEY CHECK(id=1), settings_json TEXT NOT NULL DEFAULT '{}', last_scheduled TEXT NOT NULL DEFAULT '')",
+      );
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS radar_sources (library_id INTEGER PRIMARY KEY, scanned_at INTEGER NOT NULL)",
+      );
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS radar_runs (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, snapshot_json TEXT NOT NULL, unread_without_notification INTEGER NOT NULL DEFAULT 0)",
+      );
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS radar_recommendations (run_id TEXT NOT NULL REFERENCES radar_runs(id) ON DELETE CASCADE, entry_id TEXT NOT NULL, PRIMARY KEY(run_id,entry_id)) WITHOUT ROWID",
+      );
+      await db.queryAsync(
+        "CREATE TABLE IF NOT EXISTS radar_feedback (entry_id TEXT PRIMARY KEY, value TEXT NOT NULL CHECK(value IN ('dismiss','useful')), paper_json TEXT, updated_at INTEGER NOT NULL)",
+      );
+    },
+  },
 ];

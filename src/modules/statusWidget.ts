@@ -48,7 +48,12 @@ const RECOVERY_POLL_MS = 4_000;
 const FIRST_TICK_MS = 5_000;
 
 export type SlotId = "primary" | "secondary";
-export type StatusUpdateKind = "badge" | "report" | "rediscover" | "system";
+export type StatusUpdateKind =
+  | "badge"
+  | "report"
+  | "radar"
+  | "rediscover"
+  | "system";
 
 export interface StatusUpdate {
   id: string;
@@ -734,6 +739,7 @@ export function installStatusWidget(
       kind.textContent = {
         badge: "◇",
         report: "▤",
+        radar: "◎",
         rediscover: "◷",
         system: "ⓘ",
       }[update.kind];

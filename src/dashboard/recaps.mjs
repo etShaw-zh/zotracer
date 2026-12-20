@@ -746,11 +746,7 @@ export function createRecaps(ui, win, zotero) {
       cancelVideo = null;
       if (activeElement?.isConnected) activeElement.focus();
     };
-    const cancelBtn = btn(
-      tr("insights-delete-cancel"),
-      cancel,
-      "action-button",
-    );
+    const cancelBtn = btn(tr("common-cancel"), cancel, "action-button");
     const start = btn(
       tr("recap-encode"),
       async () => {
@@ -784,7 +780,7 @@ export function createRecaps(ui, win, zotero) {
           if (stop.signal.aborted) return;
           if (saved) {
             message.textContent = tr("recap-saved");
-            cancelBtn.textContent = tr("insights-compose-close");
+            cancelBtn.textContent = tr("common-close");
             start.hidden = true;
             cancelBtn.focus();
           }

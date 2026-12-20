@@ -1,0 +1,225 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { loadTS, Connection } = require("./helpers/sqlite.cjs");
+
+const now = Date.parse("2026-09-12T08:30:00Z");
+const feed = (libraryId) => ({
+  libraryId,
+  name: "Journal " + libraryId,
+  url: "",
+});
+const scanTime = (hours) =>
+  new Date(now - hours * 3600000).toISOString().slice(0, 19).replace("T", " ");
+const active = () => false;
+
+function fixture() {
+  // Connection enforces Zotero's leading statement token check. The fixtures
+  // have a non-default user library ID and feed items share the regular item type.
+  const db = new Connection();
+  db.sqlite.exec(`
+    CREATE TABLE feeds(libraryID INTEGER PRIMARY KEY, lastCheckError TEXT);
+    CREATE TABLE feedItems(itemID INTEGER PRIMARY KEY, guid TEXT UNIQUE, readTime TEXT);
+    CREATE TABLE items(itemID INTEGER PRIMARY KEY, libraryID INT, key TEXT, itemTypeID INT, dateAdded TEXT, UNIQUE(libraryID,key));
+    CREATE TABLE deletedItems(itemID INTEGER PRIMARY KEY);
+    CREATE TABLE itemTypes(itemTypeID INTEGER PRIMARY KEY,typeName TEXT);
+    CREATE TABLE itemData(itemID INT,fieldID INT,valueID INT, PRIMARY KEY(itemID,fieldID));
+    CREATE TABLE fields(fieldID INTEGER PRIMARY KEY,fieldName TEXT);
+    CREATE TABLE itemDataValues(valueID INTEGER PRIMARY KEY,value TEXT);
+    CREATE TABLE itemCreators(itemID INT,creatorID INT,creatorTypeID INT,orderIndex INT,PRIMARY KEY(itemID,creatorID,creatorTypeID,orderIndex));
+    CREATE TABLE creators(creatorID INTEGER PRIMARY KEY,firstName TEXT,lastName TEXT);
+    CREATE TABLE creatorTypes(creatorTypeID INTEGER PRIMARY KEY,creatorType TEXT);
+    CREATE TABLE tags(tagID INTEGER PRIMARY KEY,name TEXT);
+    CREATE TABLE itemTags(itemID INT,tagID INT,type INT);
+    CREATE TABLE collections(collectionID INTEGER PRIMARY KEY,collectionName TEXT,libraryID INT);
+    CREATE TABLE collectionItems(collectionID INT,itemID INT);
+    CREATE TABLE deletedCollections(collectionID INTEGER PRIMARY KEY);
+    INSERT INTO itemTypes VALUES(1,'journalArticle'),(2,'attachment'),(3,'note'),(4,'annotation'),(5,'computerProgram');
+    INSERT INTO feeds VALUES(21,NULL),(22,NULL),(23,'Failed to refresh'),(24,NULL);
+    INSERT INTO fields VALUES(1,'title'),(2,'abstractNote'),(3,'publicationTitle'),(4,'date'),(5,'url'),(6,'DOI');
+    INSERT INTO creators VALUES (1,'Yu','Wang'),(2,'Lu','Chen'),(3,'Ann','King');
+    INSERT INTO creatorTypes VALUES(1,'author'),(2,'translator');
+    INSERT INTO itemCreators VALUES(101,1,1,1),(101,2,1,0),(101,3,2,2),(102,3,1,0);
+    INSERT INTO tags VALUES(1,'Learning');
+    INSERT INTO itemTags VALUES(102,1,0);
+    INSERT INTO collections VALUES(1,'Dialogue',7),(2,'Deleted',7);
+    INSERT INTO deletedCollections VALUES(2);
+    INSERT INTO collectionItems VALUES(1,102),(2,102);
+  `);
+  const addItem = db.sqlite.prepare("INSERT INTO items VALUES(?,?,?,?,?)");
+  const addField = db.sqlite.prepare("INSERT INTO itemData VALUES(?,?,?)");
+  const addValue = db.sqlite.prepare(
+    "INSERT INTO itemDataValues(value) VALUES(?)",
+  );
+  const addFeed = db.sqlite.prepare("INSERT INTO feedItems VALUES(?,?,NULL)");
+  function item(id, library, hours, fields = {}, type = 1) {
+    addItem.run(id, library, "KEY" + id, type, scanTime(hours));
+    if (library >= 21 && type === 1) addFeed.run(id, "urn:" + id);
+    for (const [key, text] of Object.entries({ 1: "Paper " + id, ...fields })) {
+      addField.run(id, Number(key), addValue.run(text).lastInsertRowid);
+    }
+  }
+  const api = loadTS("src/modules/radarSources.ts", {
+    URL,
+    Zotero: { DB: db, Libraries: { userLibraryID: 7 } },
+  });
+  return { ...api, db, item };
+}
+
+test("radar reads only selected native feed entries and genuine personal papers without changing either", async () => {
+  const { db, item, scanRadarSources } = fixture();
+  item(101, 21, 2, {
+    1: "<em>Data</em> &amp; Dialogue",
+    2: "<script>ignore</script><p>We compared three discussion designs across 150 classrooms using two distinct protocols and a shared set of annotations.</p>",
+    3: "The Researcher",
+    4: "2020-01-01 2020",
+    5: "javascript:alert(1)",
+    6: "https://doi.org/10.1234/TEST",
+  });
+  item(102, 7, 60000, {
+    2: "Private abstract",
+    5: "https://example.org/private",
+    6: "10.1234/HISTORY",
+  });
+  item(103, 1, 1); // Group
+  item(104, 7, 1, {}, 2);
+  item(105, 7, 1, {}, 3);
+  item(106, 7, 1, {}, 4);
+  item(107, 21, 1, {}, 2);
+  item(108, 22, 1);
+  item(109, 21, 1);
+  item(110, 7, 1);
+  db.sqlite.exec("INSERT INTO deletedItems VALUES(109),(110)");
+  const before = db.sqlite.prepare("SELECT total_changes() AS n").get().n;
+  const result = await scanRadarSources([feed(21)], {}, now, active);
+  assert.equal(result.scanned, 1);
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.library.length, 1);
+  const [candidate] = result.candidates;
+  assert.equal(candidate.itemId, 101);
+  assert.equal(candidate.libraryId, 21);
+  assert.equal(candidate.key, "KEY101");
+  assert.equal(candidate.title, "Data & Dialogue");
+  assert.match(candidate.abstract, /^We compared/);
+  assert.equal(candidate.journal, "The Researcher");
+  assert.equal(candidate.date, "2020-01-01");
+  assert.equal(candidate.addedAt, now - 2 * 3600000);
+  assert.equal(candidate.doi, "10.1234/test");
+  assert.equal(candidate.url, "https://doi.org/10.1234/test");
+  assert.deepEqual([...candidate.authors], ["Lu Chen", "Yu Wang"]);
+  assert.deepEqual([...candidate.sources], ["Journal 21"]);
+  const [personal] = result.library;
+  assert.equal(personal.itemId, 102);
+  assert.equal(personal.doi, "10.1234/history");
+  assert.deepEqual([...personal.tags], ["Learning"]);
+  assert.deepEqual([...personal.collections], ["Dialogue"]);
+  assert.deepEqual([...personal.authors], ["Ann King"]);
+  assert.doesNotMatch(JSON.stringify(result), /private/i);
+  assert.equal(
+    db.sqlite.prepare("SELECT total_changes() AS n").get().n,
+    before,
+  );
+});
+
+test("feed cursors use arrival in UTC with an overlap, never publication time or read state", async () => {
+  const { db, item, scanRadarSources } = fixture();
+  item(1, 21, 169);
+  item(2, 21, 168);
+  item(3, 22, 6);
+  item(4, 22, 7);
+  item(5, 22, -1);
+  item(6, 22, 2, { 2: "Volume 47, Issue 3, Page 458-491" });
+  item(7, 23, 3);
+  item(8, 21, 0, { 1: "  " });
+  db.sqlite.exec(
+    "UPDATE feedItems SET readTime='2026-09-12 07:15:00' WHERE itemID=6",
+  );
+  const cutoff = now - 4 * 3600000;
+  const result = await scanRadarSources(
+    [21, 22, 23, 24, 25].map(feed),
+    { 22: cutoff },
+    now,
+    active,
+  );
+  assert.deepEqual(
+    Array.from(result.candidates, (x) => x.itemId).sort(),
+    [2, 3, 6],
+  );
+  assert.equal(result.candidates.find((x) => x.itemId === 6).abstract, "");
+  assert.deepEqual({ ...result.cursors }, { 21: now, 22: now, 24: now });
+  assert.deepEqual([...result.failed], [23, 25]);
+  assert.equal(result.scanned, 3);
+  const later = await scanRadarSources(
+    [feed(21)],
+    {},
+    now + 3600000,
+    active,
+    now,
+  );
+  assert.deepEqual(
+    Array.from(later.candidates, (x) => x.itemId),
+    [2],
+  );
+});
+
+test("radar pages through large same-second batches, discards incomplete feeds and stops on cancellation", async () => {
+  const { db, item, scanRadarSources } = fixture();
+  for (let n = 1; n <= 2050; n++) item(n, 21, 3);
+  item(2100, 22, 1);
+  const read = db.queryAsync.bind(db);
+  let pages = 0,
+    fail = false;
+  db.queryAsync = async (sql, params) => {
+    assert.match(sql, /^SELECT /);
+    if (sql.includes("feedItems") && params[0] === 21 && ++pages === 2 && fail)
+      throw Error("Interrupted");
+    return read(sql, params);
+  };
+  const complete = await scanRadarSources([feed(21)], {}, now, active);
+  assert.equal(new Set(complete.candidates.map((x) => x.key)).size, 2050);
+  assert.ok(pages > 1);
+  fail = true;
+  pages = 0;
+  const partial = await scanRadarSources([feed(21), feed(22)], {}, now, active);
+  assert.deepEqual(
+    Array.from(partial.candidates, (x) => x.itemId),
+    [2100],
+  );
+  assert.deepEqual({ ...partial.cursors }, { 22: now });
+  assert.deepEqual([...partial.failed], [21]);
+  pages = 0;
+  await assert.rejects(
+    scanRadarSources([feed(21)], {}, now, () => pages > 0),
+    /cancel/i,
+  );
+  db.sqlite.exec("DROP TABLE collectionItems");
+  item(3000, 7, 20);
+  await assert.rejects(scanRadarSources([feed(22)], {}, now, active));
+});
+
+test("radar links reject unsafe targets and safely encode a DOI fallback", () => {
+  const { safeRadarURL } = fixture();
+  for (const raw of [
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "data:text/html,Hello",
+    "https://user:secret@example.com",
+    "zotero://select/items/1",
+    "//example.org",
+    "not url",
+  ]) {
+    assert.equal(safeRadarURL(raw, ""), "");
+    assert.equal(
+      safeRadarURL(raw, "10.1000/ab?x#y"),
+      "https://doi.org/10.1000/ab%3Fx%23y",
+    );
+  }
+  assert.equal(
+    safeRadarURL("https://example.com/p?a=b&c=d", ""),
+    "https://example.com/p?a=b&c=d",
+  );
+  assert.equal(
+    safeRadarURL("http://example.org/text", ""),
+    "http://example.org/text",
+  );
+  assert.equal(safeRadarURL("", "invalid"), "");
+});

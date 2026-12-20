@@ -1,0 +1,90 @@
+/* Lock the whole form while a save or a profile refresh is in flight. */
+fieldset.radar-option-page {
+  min-inline-size: 0;
+  margin-block: 0;
+  border: 0;
+}
+.radar-block > .radar-row:first-child {
+  margin-block-end: 6px;
+}
+.radar-block h3 {
+  margin: 0;
+}
+.radar-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 20px;
+  margin-block-start: 18px;
+}
+.radar-profile-cell:last-child {
+  grid-column: 1 / -1;
+}
+.radar-profile-cell .radar-row {
+  min-height: 25px;
+  margin-block-end: 5px;
+}
+.radar-profile-cell label {
+  font-weight: 600;
+}
+.radar-profile-cell textarea {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  resize: vertical;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font: inherit;
+  line-height: 1.65;
+  color: var(--ink);
+  background: var(--soft);
+}
+.radar-profile-cell textarea:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.radar-profile-cell textarea[data-edited="true"] {
+  border-color: color-mix(in srgb, var(--green) 50%, var(--line));
+  background: var(--radar-wash);
+}
+.radar-profile-cell .radar-restore,
+.radar-block .radar-row .radar-link {
+  color: var(--green);
+  padding-block: 2px;
+}
+.radar-model-guide {
+  margin-block-start: 10px;
+}
+.radar-scope {
+  margin-block-start: 15px;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 14px 16px;
+}
+.radar-scope .radar-destination {
+  margin: 0 0 8px;
+}
+.radar-destination strong {
+  flex: 1 0 min(100%, 240px);
+  font-weight: 550;
+}
+.radar-destination .radar-link {
+  color: var(--green);
+}
+.radar-approval {
+  margin-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+}
+.radar-approval .radar-check {
+  font-weight: 550;
+  margin-block-start: 11px;
+}
+.radar-option-footer .radar-hint {
+  margin-inline-end: auto;
+}
+@container (max-width: 560px) {
+  .radar-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

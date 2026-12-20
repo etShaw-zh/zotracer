@@ -1,6 +1,6 @@
 # Research updates
 
-Open **Updates** in the ZoTracer sidebar to see monthly and annual reports, badge unlocks and suggestions for revisiting past work. Select a report to open that period in the dashboard.
+Click ZoTracer in the upper-right corner of Zotero and open **Updates** in the sidebar. Choose a Literature Radar digest, a monthly or annual report, a badge unlock or a suggestion for revisiting past work to open it in the dashboard.
 
 ## Goals and non-goals
 
@@ -19,23 +19,24 @@ Non-goals: OS notifications, a public feed, leaderboards, AI-generated messages,
 | --------------------- | ----------------------------------------------------------------------- |
 | Title-bar status icon | Shows the current metric, the unread state, and opens the updates panel |
 | Updates panel         | Headline stats and heatmap first, then a guided message list            |
-| Dashboard             | Milestones, Rediscover and Settings                                     |
+| Dashboard             | Literature Radar, Milestones, Rediscover and Settings                   |
 | Settings → Status bar | Title-bar controls and notification preferences                         |
 
 The status icon is drawn as a 16px brand mark. The unread indicator sits on that mark, not on the far edge of the whole pill.
 
 ## Message model
 
-There are four message kinds.
+There are five message kinds.
 
 | Kind                      | Trigger                                       | Frequency                   | Default | Primary action                    |
 | ------------------------- | --------------------------------------------- | --------------------------- | ------- | --------------------------------- |
 | `badge`                   | A milestone tier is reached                   | Once per badge tier         | On      | Open Milestones                   |
 | `report` (`month`/`year`) | A completed month or year has activity        | Once per period             | Both on | Open that month or year           |
+| `radar`                   | A scheduled digest has recommendations        | Once per scheduled date     | Manual  | Open that daily digest            |
 | `rediscover`              | An old annotation or note is worth revisiting | At most one every four days | On      | Open the personal Rediscover card |
 | `system`                  | Update, storage or one-time introduction      | Rare                        | On      | Open Settings                     |
 
-All messages appear inside ZoTracer. Monthly and annual reports have separate switches in **Settings → Status bar**.
+All messages appear inside ZoTracer. Monthly and annual reports have separate switches in **Settings → Status bar**. Choose when to scan feeds and whether to receive digest alerts under **Literature Radar → Schedule**.
 
 ## Read state and the dot
 
@@ -56,11 +57,12 @@ All generation is idempotent and uses stable IDs:
 badge:<badge-id>:<tier>
 report:month:<YYYY-MM>
 report:year:<YYYY>
+radar:daily-<YYYY-MM-DD>
 rediscover:<article-key>:<period>
 system:updates-intro
 ```
 
-Generation runs at startup in the background, and again from activity: a debounced check after each batch of written activity, plus an hourly tick that catches a period ending while Zotero stays open. The full-history badge pass is throttled to once every ten minutes; the other checks are aggregate queries.
+Literature Radar has its own optional schedule. For other updates, ZoTracer checks at startup, after each batch of recorded activity and hourly while Zotero stays open. It checks full-history badge progress at most once every ten minutes.
 
 1. Check badge progress when due.
 2. Check the previous complete year, then the previous complete month.
@@ -79,6 +81,16 @@ The notification stores dates and counts. Opening an annual notification takes y
 
 ZoTracer no longer schedules weekly reports and ignores the old `updates.weeklyReview` preference. The inbox filters existing `report:week:` rows before applying its limit, counting unread messages or checking the daily delivery allowance. This change requires no database migration.
 
+### Literature Radar
+
+[Literature Radar](dashboard.md#literature-radar) defaults to a daily scan at 08:30 local time on new installations. Scheduling starts after the first successful scan or when you save Radar settings. Choose **Generate digest** to update today's report without sending an alert or canceling that date’s scheduled scan. A missed schedule catches up once for the most recent eligible local date.
+
+Each scheduled report with recommendations gets one unread alert by default, even if the usual daily allowance for other updates is full. In confirmation mode, the alert reflects local matches. Open the issue and choose **Preview AI digest** to review the data before sending. For a scheduled AI digest, authorize **Automatic AI recommendations** in **Schedule**. This approval also covers on-demand scans.
+
+The alert contains only the report ID and the number of recommendations. Opening it selects that date in **Daily reports**. Opening a report in the dashboard also marks its alert read. Scanning again on the same date updates the report and the count on any existing alert, keeping its read state. Deleting a report also removes its alert. Removing an old read alert during inbox cleanup leaves the report available in the dashboard.
+
+With digest alerts off, scheduled reports with picks still appear as unread in the date list. Open the report to clear its indicator. Manual reports and empty scans start as read.
+
 ### Research review
 
 ZoTracer groups personal annotations and notes by article. It skips articles active in the last 30 days, recent suggestions, dismissed articles and excluded or removed material. The message opens the matching article in the personal Rediscover view, even if a group or feed was previously selected. If the article falls outside the latest 2,000 candidates, ZoTracer looks it up by library and article key using the same visibility checks. The reader can then open the source from that card.
@@ -88,6 +100,7 @@ ZoTracer groups personal annotations and notes by article. It skips articles act
 | Message      | Destination                                                 |
 | ------------ | ----------------------------------------------------------- |
 | `report`     | `view=reports`, `reportKind`, `reportAnchor`                |
+| `radar`      | `view=insights`, `radarRun=daily-YYYY-MM-DD`                |
 | `badge`      | `view=milestones`                                           |
 | `rediscover` | `view=rediscover`, `rediscoverArticle`, `rediscoverLibrary` |
 | `system`     | `view=settings`, `settingsTab=status`                       |
@@ -145,13 +158,13 @@ Each switch uses the standard settings row with a visible label; labels are tran
 
 ## Privacy
 
-Everything is local in the plugin's SQLite database. No activity text, article title, badge state or notification leaves the device for this feature. Share actions remain explicit and user-initiated. There is no OS notification permission and no background network request.
+Notifications stay in the plugin’s SQLite database. Delivery needs no OS notification permission or network request. Literature Radar asks for approval before sharing a research profile, candidate titles and journals, shortlisted abstract excerpts and related library titles with a model. [Radar privacy settings](dashboard.md#scheduling-and-privacy) control that choice independently of inbox alerts.
 
 ## Edge cases
 
 - New install: no badge flood; only a one-time introduction, a review when available, and reports after a complete period.
 - History import or recovery: baseline the tiers and use one batch badge summary.
-- Empty periods: no issue and no dot.
+- Empty months and years produce no reminder. A successful Radar scan with no recommendations creates a read report without an alert.
 - Restarts and multiple windows: stable IDs deduplicate; the revision preference keeps read state in sync.
 - Time zones and DST: local calendar boundaries, never fixed 7×24h offsets.
 - Old or unknown payloads/kinds: ignored rather than breaking the panel.
@@ -163,7 +176,7 @@ Everything is local in the plugin's SQLite database. No activity text, article t
 Implemented and tested:
 
 - local store, read state, archive retention and deduplication;
-- badge, periodic report, research review and introduction messages;
+- Literature Radar, badge, periodic report, research review and introduction messages;
 - dot/count, panel, mark-all, multi-window revision refresh;
 - per-kind deep links and exact report periods;
 - Settings → Status bar with visible labels and eight locales.

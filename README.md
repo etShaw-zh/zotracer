@@ -28,7 +28,9 @@ An optional AI model can give new and existing annotations short, searchable tit
 
 - **Track reading habits** — explore the activity heatmap, then open [**Milestones**](doc/dashboard.md#periodic-reports) to play your year in review or pick a month from the bookshelf.
 - **Find past work** — filter by date, tag, or highlight color and see which papers you revisit.
-- **Reconnect with ideas** — use Wander to revisit notes and highlights, or select material for AI insights.
+- **Find new papers with [Literature Radar](doc/dashboard.md#literature-radar)** — edit your research profile to highlight current questions, methods and representative papers. With your approval, AI selects papers from your Zotero RSS feeds and explains how each relates to your work, what it found and how you could use it. Click a title to open the article in your browser.
+- **Read your daily digest** — select **Generate digest** to see today's picks. Choose a date in the left column to read the report on the right. Generating it again updates the same issue. Daily scans default to 08:30 local time after setup. Open scheduled reports with recommendations from **Updates** in the upper-right corner of Zotero.
+- **Reconnect with ideas** — use Review to find papers you've returned to or Wander to revisit notes and highlights.
 - **Share your progress** — save a PNG card or a short MP4 video of your month or year. Music is optional for both playback and export. Annual videos can show your most active hour, papers revisited from earlier years and longest reading span without revealing specific dates. ZoTracer compresses the video on your device and leaves out paper titles, names, tags and excerpts.
 
 <img src="doc/imgs/readme/activity.png" width="840" alt="Activity grouped by article with type, color, and tag filters">
@@ -53,6 +55,10 @@ Open the dashboard from **Reading History** below **Recently Read**, or from the
 
 Reading history stays on your device. Anonymous usage statistics are off by default.
 
-AI is optional. Insights sends only the material you review and approve. Once configured, ZoTracer automatically sends highlights and comments to your model for short titles. It may include nearby highlights on the same page. Turn off automatic generation in **Settings → AI**.
+Literature Radar asks for confirmation per issue by default. The model receives your research profile (including representative titles and pinned and excluded terms), candidate titles and journals, plus abstract excerpts and related library titles for shortlisted papers. Notes, annotations and full texts stay on your device. An issue can involve multiple paid requests.
+
+In **Schedule**, you can authorize automatic AI recommendations for both scheduled and on-demand scans. Choose **Local only** to use Radar without a model.
+
+Automatic annotation titles are a separate feature. Once configured, ZoTracer automatically sends highlights and comments to your model for short titles. It may include nearby highlights on the same page. Turn off automatic generation in **Settings → AI**.
 
 [User guide](doc/dashboard.md) · [Report an issue](https://github.com/etShaw-zh/zotracer/issues) · [Email](mailto:et_shaw@126.com) · [Contribute](CONTRIBUTING.md) · [AGPL-3.0-or-later](LICENSE)

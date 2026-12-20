@@ -4,6 +4,7 @@ export const NOTIFICATION_KINDS = [
   "badge",
   "report",
   "rediscover",
+  "radar",
   "system",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -91,7 +92,7 @@ export class NotificationRepository {
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
     const rows = await this.db.queryAsync(
-      `SELECT count(*) AS n FROM notifications WHERE created_at>=? AND ${VISIBLE_UPDATE}`,
+      `SELECT count(*) AS n FROM notifications WHERE created_at>=? AND kind<>'radar' AND ${VISIBLE_UPDATE}`,
       [+midnight],
     );
     return Number(rows[0].n) < 2;

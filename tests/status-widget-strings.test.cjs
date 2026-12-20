@@ -47,6 +47,7 @@ function setup({
   let currentLanguage = language;
   const captured = [],
     writes = [],
+    marked = [],
     events = [],
     observers = new Map();
   const getString = catalog
@@ -85,7 +86,10 @@ function setup({
           listNotifications: async () => notifications,
           countUnreadNotifications: async () =>
             notifications.filter((row) => row.readAt === null).length,
-          markNotificationRead: async () => true,
+          markNotificationRead: async (id) => {
+            marked.push(id);
+            return true;
+          },
           markAllNotificationsRead: async () => {},
         }),
       },
@@ -153,6 +157,7 @@ function setup({
   return {
     manager: UIManager.getInstance(),
     captured,
+    marked,
     writes,
     events,
     window,
@@ -278,6 +283,66 @@ test("dashboard language overrides stored report text and compacts counts", asyn
   item = (await chinese.captured[0].getUpdates()).items[0];
   assert.equal(item.title, "每月回顾");
   assert.equal(item.summary, "2026-11-01 – 2026-11-30 · 1.6万 条活动");
+});
+
+const radarUpdate = {
+  id: "radar:daily-2026-11-30",
+  kind: "radar",
+  createdAt: 1,
+  readAt: null,
+  payload: { count: 3 },
+};
+
+test("a radar notification opens its own digest in new and existing windows", async () => {
+  const ui = setup({ language: "zh-CN", notifications: [radarUpdate] });
+  const win = ui.window();
+  const opened = [],
+    requests = [];
+  win.open = (url) => {
+    opened.push(new URL(url));
+    return {
+      closed: false,
+      focus() {},
+      ZoTracerDashboardView: (options) => requests.push({ ...options }),
+    };
+  };
+  await ui.manager.registerStatusWidget(win);
+  const { getUpdates, openUpdate } = ui.captured[0];
+  const { items, unread } = await getUpdates();
+  assert.equal(unread, 1);
+  assert.equal(items[0].title, "文献雷达");
+  assert.match(items[0].summary, /推荐 3 篇文献/);
+  await openUpdate(items[0]);
+  assert.deepEqual(ui.marked, [radarUpdate.id]);
+  assert.equal(opened[0].searchParams.get("view"), "insights");
+  assert.equal(opened[0].searchParams.get("radarRun"), "daily-2026-11-30");
+  await openUpdate({ ...items[0], id: "radar:daily-2026-10-01" });
+  assert.equal(opened.length, 1);
+  assert.deepEqual(requests, [
+    { view: "insights", radarRun: "daily-2026-10-01" },
+  ]);
+});
+
+test("radar titles and counts match the native Fluent catalogs in all supported languages", async () => {
+  const fs = require("node:fs");
+  for (const language of fs.readdirSync("addon/locale")) {
+    const path = `addon/locale/${language}/addon.ftl`;
+    if (!fs.existsSync(path)) continue;
+    const catalog = fs.readFileSync(path, "utf8");
+    const ui = setup({ language, notifications: [radarUpdate] });
+    await ui.manager.registerStatusWidget(ui.window());
+    const { strings, getUpdates } = ui.captured[0];
+    const [item] = (await getUpdates()).items;
+    assert.equal(item.title, strings.updates.kinds.radar);
+    assert.equal(item.title, catalog.match(/^updates-kind-radar = (.+)$/m)[1]);
+    assert.equal(
+      item.summary,
+      catalog
+        .match(/^updates-radar-summary = (.+)$/m)[1]
+        .replace("{ $count }", "3"),
+    );
+    assert.match(item.summary, /3/);
+  }
 });
 
 test("a research review explains why it was recommended", async () => {

@@ -4,18 +4,12 @@ let l10n;
 let dashboardModel;
 let discoveryModel;
 let api;
-let configAPI;
 before(async () => {
   l10n = (await import("../src/dashboard/l10n.mjs")).default;
   dashboardModel = (await import("../src/dashboard/model.mjs")).default;
   discoveryModel = (await import("../src/dashboard/discovery-model.mjs"))
     .default;
   api = (await import("../src/dashboard/discovery.mjs")).default;
-  configAPI = (await import("../src/dashboard/ai-config.mjs")).default;
-});
-let transport;
-before(async () => {
-  transport = (await import("../src/dashboard/insights.mjs")).default;
 });
 class Element {
   constructor(tag, text = "") {
@@ -58,11 +52,6 @@ class Element {
           .includes(cls),
       );
     }
-    if (selector === "[data-preview-select]") {
-      return this.all().filter(
-        (n) => n.attributes?.["data-preview-select"] !== undefined,
-      );
-    }
     if (selector === "[id]") {
       return this.all().filter((n) => Boolean(n.id));
     }
@@ -91,8 +80,6 @@ function setup(fetch, options = {}) {
   hosts.set("discovery-toolbar", new Element("div"));
   const unload = {};
   const requests = [];
-  const history = options.history || [];
-  let generated = 0;
   const evidence = {
     id: "e1",
     articleKey: "a1",
@@ -112,25 +99,7 @@ function setup(fetch, options = {}) {
     icon: (name) => new Element("svg", name),
     model: dashboardModel,
     manager: {
-      listInsightRuns: async ({ limit = 100, offset = 0 } = {}) =>
-        history.slice(offset, offset + limit).map((r) => ({
-          ...r,
-          recordCount: r.records.length,
-          resultCount: r.results.length,
-        })),
-      getInsightRun: async (id) => history.find((r) => r.id === id) || null,
-      saveInsightRun: async (run) => {
-        if (options.saveError) throw Error("storage");
-        history.push(JSON.parse(JSON.stringify(run)));
-        return run;
-      },
-      deleteInsightRun: async (id) => {
-        if (options.deleteError) throw Error("delete failed");
-        const index = history.findIndex((r) => r.id === id);
-        if (index === -1) return false;
-        history.splice(index, 1);
-        return true;
-      },
+      radar: options.radar,
       getDiscoveryEvidence:
         fetch || (async () => ({ rows: [evidence], total: 1, limit: 2000 })),
     },
@@ -160,22 +129,10 @@ function setup(fetch, options = {}) {
       return pool[(idx + 1) % pool.length];
     },
   };
-  const insights = {
-    buildPayload: transport.buildPayload,
-    validateEndpoint: (x) => x,
-    generate: async (...args) => {
-      generated++;
-      if (options.generate) return options.generate(...args);
-      return [
-        { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
-      ];
-    },
+  const zotero = {
+    HTTP: { request: async (...args) => requests.push(args) },
+    launchURL: options.launchURL,
   };
-  const zotero = { HTTP: { request: async (...args) => requests.push(args) } };
-  const aiConfig = configAPI.createStore({
-    validateEndpoint: transport.validateEndpoint,
-  });
-  ui.aiConfig = aiConfig;
   api.attach(
     ui,
     zotero,
@@ -185,7 +142,7 @@ function setup(fetch, options = {}) {
         if (unload[k] === fn) delete unload[k];
       },
     },
-    { model, insights, now: () => new Date("2020-01-15") },
+    { model, now: () => new Date("2020-01-15") },
   );
   return {
     ui,
@@ -193,11 +150,6 @@ function setup(fetch, options = {}) {
     hosts,
     unload,
     requests,
-    aiConfig,
-    history,
-    get generated() {
-      return generated;
-    },
   };
 }
 const all = (f) => [...f.hosts.values()].flatMap((h) => h.all());
@@ -227,7 +179,7 @@ test("discovery loads evidence on demand, opens source and never calls a model a
   await f.ui.renderDiscovery();
   await flush();
   assert.equal(reads, 1);
-  assert.equal(f.generated, 0);
+  assert.equal(f.requests.length, 0);
   const open = all(f).find(
     (n) => n.attributes?.["data-discovery-source"] === "e1",
   );
@@ -252,7 +204,7 @@ test("empty and error states are recoverable without affecting workspace", async
   await f.ui.renderDiscovery(true);
   await flush();
   assert.ok(all(f).some((n) => n.className === "discovery-empty"));
-  assert.equal(f.generated, 0);
+  assert.equal(f.requests.length, 0);
 });
 test("late evidence cannot render after window unload", async () => {
   let resolve;
@@ -265,94 +217,570 @@ test("late evidence cannot render after window unload", async () => {
   await loading;
   assert.equal(JSON.stringify([...f.hosts.values()]), before);
 });
-test("insights open a material panel and send explicitly while preserving existing results", async () => {
-  let resolveGenerate;
-  const f = setup(undefined, {
-    generate: () =>
-      new Promise((resolve) => {
-        resolveGenerate = resolve;
-      }),
+function radarFixture(count = 3) {
+  const opened = [];
+  const marked = [];
+  const votes = [];
+  const runs = Array.from({ length: count }, (_, i) => {
+    const date = new Date(2026, 11, 18 - i, 8, 30);
+    const day = dashboardModel.dayKey(date);
+    const createdAt = date.getTime();
+    const entry = {
+      id: "rss:21:KEY" + i,
+      paper: {
+        libraryId: 21,
+        key: "KEY" + i,
+        itemId: 100 + i,
+        title: "Research on peer feedback " + i,
+        authors: ["Li Chen"],
+        journal: "Journal of Learning",
+        sources: ["Learning feed"],
+        abstract: "A comparison of three peer feedback methods.",
+        url: i === 1 ? "javascript:void(0)" : "https://example.test/p/" + i,
+        doi: "",
+        date: day,
+        addedAt: createdAt,
+        tags: [],
+        collections: [],
+      },
+      matches: ["peer feedback"],
+      references: [],
+      tier: "priority",
+    };
+    return {
+      id: "daily-" + day,
+      day,
+      createdAt,
+      scheduled: true,
+      feedCount: 1,
+      total: 4,
+      eligible: 2,
+      failed: [],
+      profile: { core: ["peer feedback"], recent: [], emerging: [] },
+      shortlist: [entry],
+      items: [entry],
+      aiStatus: "local",
+    };
+  });
+  const list = async (offset = 0) =>
+    runs
+      .slice(offset, offset + 30)
+      .map(({ id, day, createdAt, total, aiStatus, items }) => ({
+        id,
+        day,
+        createdAt,
+        total,
+        aiStatus,
+        count: items.length,
+        unread: !marked.includes(id),
+      }));
+  const radar = {
+    list,
+    profile: async () => runs[0].profile,
+    async overview() {
+      return {
+        history: await list(),
+        settings: {
+          frequency: "daily",
+          time: "08:30",
+          mode: "local",
+          notify: true,
+          feedIds: null,
+          limit: 5,
+          profileEdits: {},
+          aiLimit: 30,
+          days: 30,
+          pinned: [],
+          muted: [],
+        },
+        sources: [{ libraryId: 21, name: "Learning feed" }],
+        issues: 0,
+        feedback: {},
+        busy: false,
+      };
+    },
+    get: async (id) => runs.find((run) => run.id === id) || null,
+    markRead: async (id) => {
+      marked.push(id);
+    },
+    feedback: async (run, id, value) => {
+      votes.push([run, id, value]);
+    },
+    url: (url) => (url.startsWith("https://") ? url : ""),
+  };
+  const f = setup(undefined, { radar, launchURL: (url) => opened.push(url) });
+  f.ui.view = "insights";
+  const host = f.hosts.get("discovery-insights");
+  const days = () =>
+    host.querySelector(".radar-dates").querySelectorAll(".radar-day");
+  const story = () =>
+    host.querySelector(".radar-reader").querySelector(".radar-story");
+  const button = (key) =>
+    all(f).find(
+      (n) =>
+        n.tag === "button" &&
+        n.all().some((el) => el.textContent.includes(l10n.t(key))),
+    );
+  const shows = (text) =>
+    story()
+      .all()
+      .some((el) => el.textContent === text);
+  return Object.assign(f, {
+    runs,
+    marked,
+    votes,
+    opened,
+    days,
+    story,
+    shows,
+    button,
+  });
+}
+
+test("radar reads just the selected issue and opens its paper only in the browser", async () => {
+  const f = radarFixture();
+  await f.ui.renderDiscovery();
+  await flush();
+  const [latest, previous] = f.runs;
+  assert.deepEqual(f.marked, [latest.id]);
+  assert.deepEqual(
+    f.days().map((n) => n.getAttribute("data-day")),
+    f.runs.map((r) => r.day),
+  );
+  const [today, yesterday] = f.days();
+  assert.equal(yesterday.tag, "button");
+  assert.match(today.getAttribute("aria-label"), /\bRead\b/);
+  assert.match(yesterday.getAttribute("aria-label"), /\bUnread\b/);
+  assert.ok(f.shows(latest.items[0].paper.title));
+  const link = f.story().querySelector(".radar-title-link");
+  assert.equal(link.title, l10n.t("radar-read"));
+  assert.equal(f.story().querySelector(".radar-read"), null);
+  assert.deepEqual(
+    f
+      .story()
+      .all()
+      .filter((n) => n.tag === "a"),
+    [link],
+  );
+  assert.equal(link.tag, "a");
+  assert.equal(link.getAttribute("href"), latest.items[0].paper.url);
+  assert.deepEqual(f.opened, []);
+  let prevented = false;
+  await link.listeners.click({
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.ok(prevented);
+  assert.deepEqual(f.opened, [latest.items[0].paper.url]);
+
+  await yesterday.listeners.click();
+  await flush();
+  assert.deepEqual(f.marked, [latest.id, previous.id]);
+  assert.match(f.days()[1].getAttribute("aria-label"), /\bRead\b/);
+  assert.match(f.days()[2].getAttribute("aria-label"), /\bUnread\b/);
+  assert.ok(f.shows(previous.items[0].paper.title));
+  assert.equal(f.story().querySelector(".radar-read"), null);
+  assert.equal(f.story().querySelector(".radar-title-link"), null);
+  assert.ok(f.shows(l10n.t("radar-no-link")));
+  assert.equal(f.requests.length, 0);
+});
+
+test("the daily reader groups the whole issue, keeping order within a tier and omitting empty sections", async () => {
+  const f = radarFixture();
+  const run = f.runs[0];
+  const entry = run.items[0];
+  const pick = (id, tier) => ({
+    ...entry,
+    id,
+    tier,
+    paper: { ...entry.paper, title: id },
+  });
+  run.items = [
+    pick("second tier", "watch"),
+    pick("first", "priority"),
+    pick("next", "priority"),
+  ];
+  await f.ui.renderDiscovery();
+  const reader = f.hosts
+    .get("discovery-insights")
+    .querySelector(".radar-reader");
+  assert.deepEqual(
+    reader.querySelectorAll(".radar-section-title").map((e) => e.textContent),
+    [l10n.t("radar-priority"), l10n.t("radar-watch")],
+  );
+  assert.deepEqual(
+    reader.querySelectorAll(".radar-title-link").map((e) => e.textContent),
+    ["first", "next", "second tier"],
+  );
+  assert.deepEqual(
+    reader.querySelectorAll(".radar-index").map((e) => e.textContent),
+    ["01", "02", "03"],
+  );
+  assert.equal(f.days().length, f.runs.length);
+  assert.deepEqual(
+    run.items.map((e) => e.id),
+    ["second tier", "first", "next"],
+  );
+});
+
+test("a local report shows a literal teaser, the full feed abstract and an honest title-only state", async () => {
+  const f = radarFixture();
+  const text = "这是订阅源的摘要。".repeat(28);
+  f.runs[0].items[0].paper.abstract = text;
+  f.runs[1].items[0].paper.abstract = "";
+  await f.ui.renderDiscovery();
+  const excerpt = f.story().querySelector(".radar-excerpt");
+  assert.equal(excerpt.tag, "details");
+  const teaser = excerpt.querySelector(".radar-teaser").children[0].textContent;
+  assert.ok(
+    teaser.length > 0 && teaser.length < text.length && text.startsWith(teaser),
+  );
+  assert.equal(excerpt.children[1].textContent, text);
+  assert.equal(f.shows(l10n.t("radar-summary")), false);
+  await f.days()[1].listeners.click();
+  assert.ok(f.shows(l10n.t("radar-no-abstract")));
+  assert.equal(f.story().querySelector(".radar-excerpt"), null);
+  assert.equal(f.requests.length, 0);
+});
+
+test("the AI edition separates the guide from the original abstract and does not generate on open", async () => {
+  const f = radarFixture();
+  const run = f.runs[0];
+  run.aiStatus = "done";
+  run.model = "example";
+  const item = run.items[0];
+  item.ai = {
+    why: "Topic overlap",
+    summary: "Longitudinal data",
+    focus: "Check the sample",
+  };
+  await f.ui.renderDiscovery();
+  const lines = f.story().querySelectorAll(".radar-line");
+  assert.deepEqual(
+    lines.map((line) => line.children.map((n) => n.textContent)),
+    [
+      [l10n.t("radar-why"), item.ai.why],
+      [l10n.t("radar-summary"), item.ai.summary],
+      [l10n.t("radar-focus"), item.ai.focus],
+    ],
+  );
+  const abstract = f.story().querySelector(".radar-abstract");
+  assert.equal(abstract.tag, "details");
+  assert.equal(abstract.children[1].textContent, item.paper.abstract);
+  assert.equal(f.requests.length, 0);
+});
+
+test("AI reports render the editorial lead, contextual reference, themed watch list and method notes as text", async () => {
+  const f = radarFixture();
+  const run = f.runs[0];
+  run.aiStatus = "done";
+  run.model = "model";
+  run.digest = {
+    overview: "Theme comparison",
+    methods: "Measurement caveats",
+    actions: "Test one measure",
+  };
+  const entry = run.items[0];
+  entry.ai = {
+    why: "Close relation",
+    summary: "Key result",
+    focus: "Practical use",
+  };
+  entry.references = [
+    { title: "Library paper", relation: "Method · compare designs" },
+  ];
+  for (const [i, topic] of [
+    "Peer feedback",
+    "Study design",
+    "Peer feedback",
+  ].entries()) {
+    run.items.push({
+      ...entry,
+      id: "watch" + i,
+      tier: "watch",
+      topic,
+      references: [],
+      paper: { ...entry.paper, title: "Other " + i },
+      ai: { summary: "Short note " + i, focus: "", why: "" },
+    });
+  }
+  await f.ui.renderDiscovery();
+  const reader = f.ui.byId("discovery-insights").querySelector(".radar-reader");
+  const texts = (selector) =>
+    reader.querySelectorAll(selector).map((n) => n.textContent);
+  assert.deepEqual(texts(".radar-synthesis"), Object.values(run.digest));
+  assert.deepEqual(texts(".radar-topic"), ["Peer feedback", "Study design"]);
+  assert.deepEqual(texts(".radar-title-link").slice(1), [
+    "Other 0",
+    "Other 2",
+    "Other 1",
+  ]);
+  assert.equal(texts(".radar-line").length, 3);
+  assert.equal(texts(".radar-read").length, 0);
+  assert.ok(f.shows(entry.references[0].relation));
+});
+
+test("Profile fields can override suggestions independently, clearing and restoring an automatic value", async () => {
+  const f = radarFixture();
+  const service = f.ui.manager.radar;
+  const saved = [];
+  service.configure = async (settings, approval) => {
+    saved.push({ settings, approval });
+    return settings;
+  };
+  const host = f.ui.byId("discovery-insights");
+  await f.ui.renderDiscovery();
+  await f.button("radar-profile").listeners.click();
+  const core = host.querySelector(".radar-profile-core");
+  const methods = host.querySelector(".radar-profile-methods");
+  const representatives = host.querySelector(".radar-profile-representatives");
+  const refresh = f.button("radar-refresh-profile");
+  assert.equal(core.value, "peer feedback");
+  core.value = "";
+  core.listeners.input();
+  methods.value = "Network analysis\nPeer assessment";
+  methods.listeners.input();
+  representatives.value = "Two models, one classroom";
+  representatives.listeners.input();
+  assert.ok(refresh.disabled);
+  await f.button("radar-save").listeners.click();
+  assert.equal(refresh.disabled, false);
+  assert.deepEqual(saved[0].settings.profileEdits, {
+    core: [],
+    methods: ["Network analysis", "Peer assessment"],
+    representatives: ["Two models, one classroom"],
+  });
+  assert.equal(saved[0].approval, null);
+  await host.querySelector(".radar-restore").listeners.click();
+  await f.button("radar-save").listeners.click();
+  assert.equal(core.value, "peer feedback");
+  assert.equal(saved[1].settings.profileEdits.core, undefined);
+});
+
+test("A manual scan in per-digest mode opens the data preview before any model call, even without local matches", async () => {
+  const f = radarFixture();
+  const service = f.ui.manager.radar,
+    run = f.runs[0];
+  const overview = service.overview;
+  const target = { model: "m", endpoint: "https://example.test" };
+  service.overview = async () => {
+    const info = await overview();
+    info.settings.mode = "confirm";
+    return { ...info, target };
+  };
+  Object.assign(run, {
+    items: [],
+    shortlist: [],
+    candidateIds: ["a"],
+    aiStatus: "pending",
+  });
+  const calls = [];
+  service.refresh = async () => run;
+  service.prepare = async () => ({
+    token: 42,
+    target,
+    requests: 1,
+    content: JSON.stringify({
+      profile: { core: ["systems"] },
+      papers: [
+        {
+          id: 1,
+          title: "New item",
+          abstract: "Abstract text",
+          journal: "Journal",
+          references: ["Library title"],
+        },
+      ],
+    }),
+  });
+  service.confirm = async (id, token) => {
+    calls.push([id, token]);
+    run.aiStatus = "done";
+    return run;
+  };
+  await f.ui.renderDiscovery();
+  await f.button("radar-run").listeners.click();
+  const preview = f.ui
+    .byId("discovery-insights")
+    .querySelector(".radar-preview");
+  for (const text of ["systems", "Library title", "Abstract text"])
+    assert.ok(preview.all().some((n) => n.textContent === text));
+  assert.deepEqual(calls, []);
+  await f.button("radar-send").listeners.click();
+  assert.deepEqual(calls, [[run.id, 42]]);
+});
+
+test("radar notification focus opens an older issue beyond the first page without reading other issues", async () => {
+  const f = radarFixture(32);
+  const issue = f.runs[31];
+  f.ui.radarFocus = issue.id;
+  await f.ui.renderDiscovery();
+  await flush();
+  assert.deepEqual(f.marked, [issue.id]);
+  assert.match(f.days()[0].getAttribute("aria-label"), /\bUnread\b/);
+  assert.match(f.days()[31].getAttribute("aria-label"), /\bRead\b/);
+  assert.ok(f.shows(issue.items[0].paper.title));
+});
+
+test("radar feedback hides only the selected recommendation and can be undone", async () => {
+  const f = radarFixture();
+  const run = f.runs[0];
+  const entry = run.items[0];
+  await f.ui.renderDiscovery();
+  await f.button("radar-dismiss").listeners.click();
+  assert.ok(f.shows(l10n.t("radar-hidden")));
+  assert.ok(!f.shows(entry.paper.title));
+  await f.button("radar-undo").listeners.click();
+  assert.ok(f.shows(entry.paper.title));
+  assert.deepEqual(f.votes, [
+    [run.id, entry.id, "dismiss"],
+    [run.id, entry.id, null],
+  ]);
+});
+
+test("late radar data cannot overwrite a newer selection or mark the stale issue read", async () => {
+  const f = radarFixture();
+  await f.ui.renderDiscovery();
+  const [latest, slow, selected] = f.runs;
+  let resolve;
+  const get = f.ui.manager.radar.get;
+  f.ui.manager.radar.get = (id) =>
+    id === slow.id
+      ? new Promise((done) => {
+          resolve = done;
+        })
+      : get(id);
+  const pending = f.days()[1].listeners.click();
+  await f.days()[2].listeners.click();
+  resolve(slow);
+  await pending;
+  assert.ok(f.shows(selected.items[0].paper.title));
+  assert.deepEqual(f.marked, [latest.id, selected.id]);
+});
+
+test("radar requires explicit approval for the current model before saving automatic analysis", async () => {
+  const f = radarFixture();
+  const service = f.ui.manager.radar;
+  const overview = service.overview;
+  const target = {
+    model: "research-model",
+    endpoint: "https://example.test/v1",
+  };
+  const changes = [];
+  service.overview = async () => ({ ...(await overview()), target });
+  service.configure = async (settings, approved) => {
+    changes.push([settings.mode, approved]);
+    return settings;
+  };
+  await f.ui.renderDiscovery();
+  await f.button("radar-settings").listeners.click();
+  const control = (key) =>
+    all(f)
+      .find(
+        (el) =>
+          el.tag === "label" &&
+          el.children.some((child) => child.textContent === l10n.t(key)),
+      )
+      .children.find((el) => el.tag === "select" || el.tag === "input");
+  const mode = control("radar-mode");
+  mode.value = "auto";
+  mode.listeners.change();
+  const consent = control("radar-auto-accept");
+  assert.equal(consent.checked, false);
+  await f.button("radar-save").listeners.click();
+  assert.deepEqual(changes, []);
+  assert.ok(all(f).some((el) => el.textContent === l10n.t("radar-ai-change")));
+  consent.checked = true;
+  await f.button("radar-save").listeners.click();
+  assert.deepEqual(changes, [["auto", target]]);
+  assert.equal(f.requests.length, 0);
+});
+
+test("radar is the only insights route, even if the previous generation API remains in storage", async () => {
+  const f = radarFixture();
+  const calls = [];
+  for (const name of [
+    "getDiscoveryEvidence",
+    "getDiscoverySubscriptions",
+    "listInsightRuns",
+    "getInsightRun",
+    "saveInsightRun",
+  ]) {
+    f.ui.manager[name] = async () => calls.push(name);
+  }
+  await f.ui.renderDiscovery();
+  assert.ok(f.story());
+  assert.ok(f.button("radar-run"));
+  for (const key of ["radar-profile", "radar-settings", "radar-latest"]) {
+    await f.button(key).listeners.click();
+    assert.equal(find(f, "discovery-toolbar-action"), undefined);
+    assert.equal(find(f, "insights-composer"), undefined);
+    assert.equal(find(f, "insights-current-result"), undefined);
+    const toolbar = f.hosts.get("discovery-toolbar");
+    assert.equal(
+      toolbar.all().filter((el) => el.tag === "button").length,
+      key === "radar-latest" ? 4 : 3,
+      "toolbar contains only three tabs and the daily scan action",
+    );
+  }
+  assert.ok(f.story());
+  assert.deepEqual(calls, []);
+  assert.equal(f.requests.length, 0);
+});
+
+test("an unavailable radar offers retry without opening the retired insight generator", async () => {
+  let reads = 0;
+  const f = setup(async () => {
+    reads++;
+    return { rows: [] };
   });
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
-  await flush();
-  find(f, "discovery-toolbar-action").listeners.click();
-  assert.equal(find(f, "discovery-endpoint"), undefined);
-  assert.ok(all(f).some((n) => n.className === "discovery-payload"));
-  assert.equal(find(f, "discovery-generate").disabled, true);
-  assert.equal(f.generated, 0);
-
-  f.aiConfig.selectProvider("custom");
-  f.aiConfig.update({ endpoint: "https://example.test/v1" });
-  f.aiConfig.update({ model: "test-model", apiKey: "test-key" });
-  assert.equal(f.generated, 0);
-  assert.equal(find(f, "discovery-generate").disabled, false);
-  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
-
-  find(f, "discovery-generate").listeners.click();
-  assert.equal(f.generated, 1);
-  assert.ok(all(f).some((n) => n.className === "discovery-insights-loading"));
-  assert.ok(all(f).some((n) => n.className === "discovery-spinner"));
-  assert.equal(find(f, "discovery-toolbar-action").disabled, true);
-
-  resolveGenerate([
-    { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
-  ]);
-  await flush();
-  assert.equal(
-    all(f).some((n) => n.className === "discovery-insights-loading"),
-    false,
-  );
-  assert.ok(all(f).some((n) => n.className === "discovery-results"));
-  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
-
-  find(f, "discovery-toolbar-action").listeners.click();
-  f.aiConfig.update({ model: "other-model" });
-  assert.equal(
-    all(f).some((n) => n.className === "discovery-results"),
-    true,
-  );
-  assert.ok(all(f).some((n) => n.className === "discovery-payload"));
-  assert.equal(find(f, "discovery-generate").disabled, false);
-  assert.equal(f.generated, 1);
+  const host = f.hosts.get("discovery-insights");
+  assert.ok(host.all().some((el) => el.textContent === l10n.t("radar-failed")));
+  assert.equal(find(f, "discovery-toolbar-action"), undefined);
+  assert.equal(find(f, "insights-composer"), undefined);
+  assert.equal(reads, 0);
+  f.ui.manager.radar = radarFixture().ui.manager.radar;
+  const retry = host
+    .all()
+    .find(
+      (el) =>
+        el.tag === "button" &&
+        el.all().some((item) => item.textContent === l10n.t("discovery-retry")),
+    );
+  await retry.listeners.click();
+  assert.ok(host.querySelector(".radar-reader"));
+  assert.equal(reads, 0);
 });
 
-test("configured insights distinguish an empty recent period from missing AI settings and allow all history", async () => {
-  const old = {
-    id: "old",
-    articleKey: "a",
-    title: "Older article",
-    text: "Recorded thought",
-    timestamp: "2018-06-01 12:00:00",
-    tags: [],
-    kind: "note",
-    articleId: 42,
-  };
-  const f = setup(async () => ({ rows: [old], total: 1, limit: 2000 }));
+test("a pending rediscovery load cannot replace the daily issue or its toolbar", async () => {
+  const f = radarFixture();
+  let resolve;
+  f.ui.manager.getDiscoveryEvidence = () =>
+    new Promise((done) => {
+      resolve = done;
+    });
+  f.ui.view = "rediscover";
+  const pending = f.ui.renderDiscovery();
+  await Promise.resolve();
   f.ui.view = "insights";
   await f.ui.renderDiscovery();
-  await flush();
-  find(f, "discovery-toolbar-action").listeners.click();
-  f.aiConfig.update({ apiKey: "configured-key" });
-  assert.equal(f.generated, 0);
-  assert.ok(
-    all(f).some(
-      (n) => n.textContent === l10n.t("discovery-no-period-evidence"),
-    ),
-  );
-  assert.equal(find(f, "discovery-generate")?.disabled ?? true, true);
-  find(f, "discovery-period-all").listeners.click();
-  assert.equal(find(f, "discovery-generate").disabled, false);
-  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
+  const story = f.story();
+  const toolbar = f.hosts.get("discovery-toolbar");
+  const buttons = [...toolbar.children];
+  resolve({ rows: [], total: 0, limit: 2000 });
+  await pending;
+  assert.ok(story);
+  assert.equal(f.story(), story);
+  assert.deepEqual(toolbar.children, buttons);
+  assert.equal(find(f, "discovery-source-personal"), undefined);
 });
 
-test("changing discovery sources updates live preview directly and renders RSS as titles with provenance", async () => {
+test("changing Rediscover sources renders RSS as titles with provenance", async () => {
   const f = setup();
-  f.ui.view = "insights";
   await f.ui.renderDiscovery();
-  f.aiConfig.update({ apiKey: "configured" });
-  find(f, "discovery-toolbar-action").listeners.click();
-  assert.equal(find(f, "discovery-generate").disabled, false);
   f.ui.manager.getDiscoverySubscriptions = async () => ({
     sources: [{ id: 5, name: "A journal" }],
     articles: [
@@ -368,10 +796,7 @@ test("changing discovery sources updates live preview directly and renders RSS a
   });
   find(f, "discovery-source-subscriptions").listeners.click();
   await flush();
-  assert.equal(find(f, "discovery-generate").disabled, false);
   assert.ok(all(f).some((n) => n.className === "discovery-material-badge"));
-  f.ui.view = "rediscover";
-  await f.ui.renderDiscovery();
   assert.ok(
     all(f).some(
       (n) =>
@@ -379,7 +804,7 @@ test("changing discovery sources updates live preview directly and renders RSS a
         n.textContent === "A recorded RSS title",
     ),
   );
-  assert.equal(f.generated, 0);
+  assert.equal(f.requests.length, 0);
 });
 test("late personal data cannot replace a newly selected subscription source", async () => {
   let resolve;
@@ -407,30 +832,6 @@ test("late personal data cannot replace a newly selected subscription source", a
     "true",
   );
   assert.ok(all(f).some((n) => n.textContent === "RSS stays selected"));
-});
-
-test("Insights panel offers AI settings and date changes only update the draft", async () => {
-  const f = setup();
-  let opened = 0;
-  f.ui.openAISettings = () => opened++;
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  find(f, "discovery-toolbar-action").listeners.click();
-  find(f, "insights-ai-settings").listeners.click();
-  assert.equal(opened, 1);
-  f.aiConfig.update({ apiKey: "configured" });
-  find(f, "discovery-toolbar-action").listeners.click();
-  assert.equal(find(f, "discovery-generate").disabled, false);
-  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
-  find(f, "discovery-period-today").listeners.click();
-  assert.equal(find(f, "discovery-generate"), undefined);
-  assert.equal(find(f, "discovery-toolbar-action").disabled, false);
-  assert.ok(
-    all(f).some(
-      (n) => n.textContent === l10n.t("discovery-no-period-evidence"),
-    ),
-  );
-  assert.equal(f.generated, 0);
 });
 
 test("source multi-select preserves choices across pages, empty means no evidence", async () => {
@@ -607,7 +1008,7 @@ test("an inbox link leaves a cached subscription view and displays older persona
   f.ui.view = "wander";
   await f.ui.renderDiscovery();
   assert.ok(f.hosts.get("discovery-wander").querySelector(".discovery-empty"));
-  assert.equal(f.generated, 0);
+  assert.equal(f.requests.length, 0);
 });
 
 test("opening a second inbox link supersedes a pending one and never shows dismissed or mismatched evidence", async () => {
@@ -680,9 +1081,6 @@ test("Discovery uses the fixed workspace toolbar and a separate scrolling conten
   const page = f.hosts.get("discovery-rediscover");
   assert.ok(page.all().some((n) => n.className === "discovery-scroll"));
   assert.ok(!page.all().some((n) => n.className === "discovery-top-toolbar"));
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  assert.ok(toolbar.all().some((n) => n.id === "discovery-toolbar-action"));
   f.ui.view = "wander";
   await f.ui.renderDiscovery();
   const wander = f.hosts.get("discovery-wander");
@@ -697,65 +1095,6 @@ test("Discovery uses the fixed workspace toolbar and a separate scrolling conten
       .all()
       .some((n) => n.textContent === l10n.t("discovery-wander-source")),
   );
-});
-
-test("Insights custom range defaults to current month to date with separator and renders readable fragment cards with footer CTA", async () => {
-  const f = setup();
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-
-  find(f, "discovery-toolbar-action").listeners.click();
-  find(f, "discovery-period-custom").listeners.click();
-  assert.equal(find(f, "discovery-date-from").value, "2020-01-01");
-  assert.equal(find(f, "discovery-date-to").value, "2020-01-15");
-  assert.ok(
-    all(f).some(
-      (n) => n.className === "custom-dates-sep" && n.textContent === "—",
-    ),
-  );
-  assert.equal(
-    all(f).some((n) => n.className === "discovery-range-error"),
-    false,
-  );
-
-  const host = f.hosts.get("discovery-insights");
-  const cards = host
-    .all()
-    .filter((n) => n.className === "discovery-preview-item");
-  assert.equal(cards.length, 1);
-  assert.ok(cards[0].all().some((n) => n.textContent === "A research thought"));
-  const footer = host
-    .all()
-    .find((n) => n.className === "discovery-content-actions");
-  assert.equal(footer.hidden, false);
-  assert.ok(footer.all().some((n) => n.id === "discovery-generate"));
-});
-
-test("saved insights survive draft changes and a newly opened dashboard", async () => {
-  const f = setup();
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-  f.aiConfig.update({ apiKey: "configured" });
-  find(f, "discovery-toolbar-action").listeners.click();
-  assert.equal(f.generated, 0);
-  await find(f, "discovery-generate").listeners.click();
-  await flush();
-  assert.equal(f.history.length, 1);
-  assert.ok(find(f, "insights-current-result"));
-  find(f, "discovery-toolbar-action").listeners.click();
-  find(f, "discovery-period-today").listeners.click();
-  assert.ok(find(f, "insights-current-result"));
-  assert.ok(all(f).some((n) => n.textContent === "A connection"));
-  assert.equal(f.generated, 1);
-  const reopened = setup(undefined, { history: f.history });
-  reopened.ui.view = "insights";
-  await reopened.ui.renderDiscovery();
-  await flush();
-  assert.ok(all(reopened).some((n) => n.textContent === "A connection"));
-  assert.ok(all(reopened).some((n) => n.textContent === "A research thought"));
-  assert.equal(reopened.generated, 0);
 });
 
 test("buildEvidence and openSource preserve annotation identity for reader navigation", async () => {
@@ -810,297 +1149,6 @@ test("buildEvidence and openSource preserve annotation identity for reader navig
     annotationId: 88,
     annotationKey: "ANNKEY88",
   });
-});
-
-test("insights history switches runs, loads more, and supports two-step deletion", async () => {
-  const makeRun = (id, createdAt, title, findingText) => ({
-    id,
-    createdAt,
-    title,
-    provider: "openai",
-    model: "test-model",
-    endpoint: "https://example.test/v1",
-    source: "personal",
-    sourceIds: null,
-    sourceNames: [],
-    range: {
-      period: "month",
-      start: "2020-01-01T00:00:00.000Z",
-      end: "2020-01-15T23:59:59.999Z",
-    },
-    records: [
-      {
-        id: "e1",
-        title: "Paper",
-        text: "A research thought",
-        date: "2020-01-02",
-        tags: ["topic"],
-      },
-    ],
-    results: [{ title, text: findingText, evidenceIds: ["e1"] }],
-  });
-  const history = Array.from({ length: 31 }, (_, i) =>
-    makeRun(
-      `run-${String(i + 1).padStart(8, "0")}`,
-      100000 - i * 1000,
-      `Insight ${i + 1}`,
-      `Body ${i + 1}`,
-    ),
-  );
-  const f = setup(undefined, { history });
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-
-  let items = all(f).filter((n) =>
-    (n.className || "").includes("insights-history-item"),
-  );
-  assert.equal(items.length, 30);
-  assert.ok(all(f).some((n) => n.textContent === "Body 1"));
-
-  // Switch to the second saved run.
-  await items[1].listeners.click();
-  await flush();
-  assert.ok(all(f).some((n) => n.textContent === "Body 2"));
-
-  // Load more history items (31st entry).
-  const loadMore = all(f).find(
-    (n) =>
-      n.tag === "button" && n.textContent === l10n.t("insights-history-more"),
-  );
-  assert.ok(loadMore);
-  await loadMore.listeners.click();
-  await flush();
-  items = all(f).filter((n) =>
-    (n.className || "").includes("insights-history-item"),
-  );
-  assert.equal(items.length, 31);
-
-  // Cancel delete keeps record intact; confirm deletes and selects the next run.
-  find(f, "insights-delete-run").listeners.click();
-  assert.ok(find(f, "insights-delete-confirm"));
-  find(f, "insights-delete-cancel").listeners.click();
-  assert.equal(find(f, "insights-delete-confirm"), undefined);
-
-  find(f, "insights-delete-run").listeners.click();
-  await find(f, "insights-delete-confirm").listeners.click();
-  await flush();
-  assert.equal(f.history.length, 30);
-  assert.equal(
-    all(f).some((n) => n.textContent === "Body 2"),
-    false,
-  );
-  assert.ok(all(f).some((n) => n.textContent === "Body 3"));
-});
-
-test("save failures stay isolated from composer draft and retry clears pending state", async () => {
-  const options = { saveError: true };
-  const f = setup(undefined, options);
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-  f.aiConfig.update({ apiKey: "configured" });
-
-  find(f, "discovery-toolbar-action").listeners.click();
-  await find(f, "discovery-generate").listeners.click();
-  await flush();
-
-  assert.equal(f.history.length, 0);
-  assert.equal(find(f, "insights-composer"), undefined);
-  assert.ok(find(f, "insights-retry-save"));
-  assert.ok(
-    all(f).some((n) => n.textContent === l10n.t("insights-save-failed")),
-  );
-
-  // Opening composer for a new draft must not show the save error inside composer.
-  find(f, "discovery-toolbar-action").listeners.click();
-  const composer = find(f, "insights-composer");
-  assert.ok(composer);
-  assert.equal(
-    composer
-      .all()
-      .some((n) => n.textContent === l10n.t("insights-save-failed")),
-    false,
-  );
-  find(f, "insights-composer-close").listeners.click();
-
-  // Retry saving once storage recovers.
-  options.saveError = false;
-  await find(f, "insights-retry-save").listeners.click();
-  await flush();
-  assert.equal(f.history.length, 1);
-  assert.equal(find(f, "insights-retry-save"), undefined);
-});
-
-test("composer places range errors inside drawer, handles Escape/busy banner, and cleans up on unload", async () => {
-  let resolveGenerate;
-  const f = setup(undefined, {
-    generate: () => new Promise((resolve) => (resolveGenerate = resolve)),
-  });
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-  f.aiConfig.update({ apiKey: "configured" });
-
-  // Open via empty-state CTA button.
-  find(f, "insights-empty-new").listeners.click();
-  assert.ok(find(f, "insights-composer"));
-
-  // Invalid custom range error belongs inside composer, never inside history scroll region.
-  find(f, "discovery-period-custom").listeners.click();
-  find(f, "discovery-date-from").value = "2020-02-01";
-  find(f, "discovery-date-from").listeners.change();
-  const composer = find(f, "insights-composer");
-  const scroll = find(f, "discovery-scroll-insights");
-  assert.ok(
-    composer.all().some((n) => n.className === "discovery-range-error"),
-  );
-  assert.equal(
-    scroll.all().some((n) => n.className === "discovery-range-error"),
-    false,
-  );
-
-  // Switch back to Month, start generating, close via Escape, and verify busy banner reopens drawer.
-  find(f, "discovery-period-month").listeners.click();
-  find(f, "discovery-generate").listeners.click();
-  assert.equal(typeof f.unload.keydown, "function");
-  f.unload.keydown({ key: "Escape", preventDefault() {} });
-  assert.equal(find(f, "insights-composer"), undefined);
-  assert.ok(find(f, "insights-view-progress"));
-  find(f, "insights-view-progress").listeners.click();
-  assert.ok(find(f, "insights-composer"));
-  assert.ok(all(f).some((n) => n.className === "discovery-insights-loading"));
-
-  resolveGenerate([
-    { title: "Observation", text: "A connection", evidenceIds: ["e1"] },
-  ]);
-  await flush();
-  assert.equal(find(f, "insights-view-progress"), undefined);
-
-  f.unload.unload();
-  assert.equal(f.unload.keydown, undefined);
-});
-
-test("insights composer supports limit presets (20/50/100) and per-record checkbox selection", async () => {
-  const candidates = Array.from({ length: 35 }, (_, i) => ({
-    id: `e-${i + 1}`,
-    articleKey: `art-${i + 1}`,
-    title: `Paper ${i + 1}`,
-    text: `Thought ${i + 1}`,
-    timestamp: `2020-01-${String((i % 14) + 1).padStart(2, "0")} 12:00:00`,
-    tags: ["topic"],
-    kind: "note",
-    articleId: i + 1,
-  }));
-  let sentPayload = null;
-  const f = setup(
-    async () => ({ rows: candidates, total: candidates.length, limit: 2000 }),
-    {
-      generate: async (args) => {
-        sentPayload = args.payload;
-        return [
-          {
-            title: "Synthesis",
-            text: "Selected insight",
-            evidenceIds: [args.payload.records[0].id],
-          },
-        ];
-      },
-    },
-  );
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-  f.aiConfig.update({ apiKey: "configured" });
-
-  find(f, "discovery-toolbar-action").listeners.click();
-
-  // Default limit is 20; 30 items are initially rendered (20 checked, 10 unchecked) + show-more button for remaining 5.
-  let checks = all(f).filter((n) => n.className === "discovery-preview-check");
-  assert.equal(checks.length, 30);
-  assert.equal(checks.filter((c) => c.checked).length, 20);
-  assert.ok(find(f, "insights-show-more-candidates"));
-
-  // Switch limit preset to 50 -> all 35 candidates become selected and visible.
-  find(f, "insights-limit-50").listeners.click();
-  checks = all(f).filter((n) => n.className === "discovery-preview-check");
-  assert.equal(checks.length, 35);
-  assert.equal(checks.filter((c) => c.checked).length, 35);
-  assert.equal(find(f, "insights-show-more-candidates"), undefined);
-
-  // Uncheck the first candidate -> stays visible with .is-unselected and excluded from payload.
-  const firstCheck = checks.find(
-    (c) => c.attributes["data-preview-select"] === "e-1",
-  );
-  firstCheck.checked = false;
-  firstCheck.listeners.change();
-  const itemCards = all(f).filter(
-    (n) =>
-      n.tag === "article" &&
-      (n.className || "").includes("discovery-preview-item"),
-  );
-  assert.equal(itemCards.length, 35);
-  assert.ok(itemCards[0].className.includes("is-unselected"));
-
-  // Generate sends the exact 34 remaining checked items (without e-1).
-  await find(f, "discovery-generate").listeners.click();
-  await flush();
-  assert.equal(sentPayload.count, 34);
-  assert.equal(
-    sentPayload.records.some((r) => r.id === "e-1"),
-    false,
-  );
-
-  // Reopen composer, click Clear -> disables Generate and shows empty-selection notice; Select top restores 50-cap (35).
-  find(f, "discovery-toolbar-action").listeners.click();
-  find(f, "insights-clear-selection").listeners.click();
-  assert.equal(find(f, "discovery-generate").disabled, true);
-  assert.ok(
-    all(f).some((n) => n.textContent === l10n.t("insights-none-selected")),
-  );
-  find(f, "insights-select-all").listeners.click();
-  assert.equal(find(f, "discovery-generate").disabled, false);
-  checks = all(f).filter((n) => n.className === "discovery-preview-check");
-  assert.equal(checks.filter((c) => c.checked).length, 35);
-});
-
-test("insights composer preserves scroll position when toggling checkboxes or showing more, and resets on period change", async () => {
-  const candidates = Array.from({ length: 45 }, (_, i) => ({
-    id: `e-${i + 1}`,
-    articleKey: `art-${i + 1}`,
-    title: `Paper ${i + 1}`,
-    text: `Thought ${i + 1}`,
-    timestamp: `2020-01-${String((i % 14) + 1).padStart(2, "0")} 12:00:00`,
-    tags: ["topic"],
-    kind: "note",
-    articleId: i + 1,
-  }));
-  const f = setup(async () => ({
-    rows: candidates,
-    total: candidates.length,
-    limit: 2000,
-  }));
-  f.ui.view = "insights";
-  await f.ui.renderDiscovery();
-  await flush();
-
-  find(f, "discovery-toolbar-action").listeners.click();
-  const host = f.hosts.get("discovery-insights");
-  const getScrollBody = () => host.querySelector(".insights-composer-body");
-
-  getScrollBody().scrollTop = 240;
-  const targetCheck = all(f).find(
-    (n) => n.attributes?.["data-preview-select"] === "e-25",
-  );
-  targetCheck.checked = true;
-  targetCheck.listeners.change();
-  assert.equal(getScrollBody().scrollTop, 240);
-
-  find(f, "insights-show-more-candidates").listeners.click();
-  assert.equal(getScrollBody().scrollTop, 240);
-
-  find(f, "discovery-period-all").listeners.click();
-  assert.equal(getScrollBody().scrollTop, 0);
 });
 
 test("wander card adapts quote sizing, separates header/source metadata, and handles RSS items without empty nodes", async () => {

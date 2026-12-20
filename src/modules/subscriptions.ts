@@ -10,7 +10,7 @@ export interface SubscriptionSources {
   sources: { libraryId: number; name: string; url: string }[];
   issues: string[];
 }
-// Source metadata only. Literature comes exclusively from recorded activities.
+// Shared source metadata only. The caller chooses recorded activity or a feed scan.
 export async function readSubscriptionSources(
   cancelled: () => boolean = () => false,
 ): Promise<SubscriptionSources> {

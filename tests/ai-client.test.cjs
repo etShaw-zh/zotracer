@@ -119,7 +119,7 @@ test("tracking snapshots whitelisted identity and records before dispatch and af
     provider: "openai",
     endpoint: "https://example.com/v1/chat/completions",
     model: "a",
-    kind: "insights",
+    kind: "generation",
     apiKey: "secret",
   };
   const response = {
@@ -189,10 +189,10 @@ test("failed start accounting prevents dispatch and failed finish accounting is 
   );
 });
 
-test("HTTP usage is recorded even when the later insight parser rejects the content", async () => {
-  const insights = (await import("../src/dashboard/insights.mjs")).default;
+test("HTTP usage is recorded even when the radar parser rejects the content", async () => {
+  const { loadTS } = require("./helpers/sqlite.cjs");
+  const { runRadarAI } = loadTS("src/modules/radarAI.ts");
   const events = [];
-  const payload = insights.buildPayload([{ id: "one", text: "evidence" }]);
   const request = createTrackedRequest(
     async () => ({
       status: 200,
@@ -209,13 +209,30 @@ test("HTTP usage is recorded even when the later insight parser rejects the cont
       kind: "generation",
     },
   );
+  const { response } = await request(
+    "POST",
+    "https://example.test/v1/chat/completions",
+    {},
+  );
   await assert.rejects(
-    insights.generate({
-      request,
-      endpoint: "https://example.test/v1",
-      model: "m",
-      payload,
-    }),
+    runRadarAI(
+      {
+        candidates: [
+          {
+            paper: { title: "Paper", journal: "", abstract: "" },
+            references: [],
+          },
+        ],
+        profile: { core: [], recent: [], emerging: [] },
+        pinned: [],
+        muted: [],
+        locale: "en",
+        limit: 5,
+        aiLimit: 30,
+      },
+      async () => response.choices[0].message.content,
+    ),
+    /Invalid radar response/,
   );
   assert.equal(events.length, 2);
   assert.equal(events[1].success, true);

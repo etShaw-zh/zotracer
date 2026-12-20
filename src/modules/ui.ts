@@ -83,6 +83,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-dismiss": "Not interested",
     "updates-kind-badge": "Badge",
     "updates-kind-report": "Report",
+    "updates-kind-radar": "Literature Radar",
+    "updates-radar-summary": "Daily digest ready · { $count } recommended",
     "updates-kind-rediscover": "Review",
     "updates-kind-system": "System",
     "updates-batch-title": "New milestones",
@@ -157,6 +159,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-dismiss": "不感兴趣",
     "updates-kind-badge": "徽章",
     "updates-kind-report": "报告",
+    "updates-kind-radar": "文献雷达",
+    "updates-radar-summary": "每日简报已生成，推荐 { $count } 篇文献。",
     "updates-kind-rediscover": "回顾",
     "updates-kind-system": "系统",
     "updates-batch-title": "新的里程碑",
@@ -229,6 +233,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-unread": "{ $count } ungelesene Neuigkeiten",
     "updates-kind-badge": "Abzeichen",
     "updates-kind-report": "Bericht",
+    "updates-kind-radar": "Literaturradar",
+    "updates-radar-summary": "Tagesübersicht verfügbar · { $count } empfohlen",
     "updates-kind-rediscover": "Rückblick",
     "updates-kind-system": "System",
     "updates-batch-title": "Neue Meilensteine",
@@ -303,6 +309,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-unread": "{ $count } novedades sin leer",
     "updates-kind-badge": "Insignia",
     "updates-kind-report": "Informe",
+    "updates-kind-radar": "Radar bibliográfico",
+    "updates-radar-summary": "Resumen diario listo · { $count } para leer",
     "updates-kind-rediscover": "Revisión",
     "updates-kind-system": "Sistema",
     "updates-batch-title": "Nuevos hitos",
@@ -379,6 +387,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-unread": "{ $count } nouveautés non lues",
     "updates-kind-badge": "Badge",
     "updates-kind-report": "Rapport",
+    "updates-kind-radar": "Veille scientifique",
+    "updates-radar-summary": "Sélection du jour disponible · { $count } à lire",
     "updates-kind-rediscover": "Relecture",
     "updates-kind-system": "Système",
     "updates-batch-title": "Nouveaux jalons",
@@ -453,6 +463,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-unread": "未読の更新 { $count } 件",
     "updates-kind-badge": "バッジ",
     "updates-kind-report": "レポート",
+    "updates-kind-radar": "文献レーダー",
+    "updates-radar-summary":
+      "日次レポートが届きました。おすすめの文献は { $count } 件です。",
     "updates-kind-rediscover": "振り返り",
     "updates-kind-system": "システム",
     "updates-batch-title": "新しいマイルストーン",
@@ -528,6 +541,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-unread": "읽지 않은 업데이트 { $count }개",
     "updates-kind-badge": "배지",
     "updates-kind-report": "보고서",
+    "updates-kind-radar": "문헌 레이더",
+    "updates-radar-summary":
+      "일일 보고서가 도착했습니다. 추천 문헌 { $count }편을 확인하세요.",
     "updates-kind-rediscover": "다시 보기",
     "updates-kind-system": "시스템",
     "updates-batch-title": "새로운 마일스톤",
@@ -603,6 +619,8 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-unread": "{ $count } novidades não lidas",
     "updates-kind-badge": "Selo",
     "updates-kind-report": "Relatório",
+    "updates-kind-radar": "Radar bibliográfico",
+    "updates-radar-summary": "Resumo diário pronto · { $count } para ler",
     "updates-kind-rediscover": "Revisão",
     "updates-kind-system": "Sistema",
     "updates-batch-title": "Novos marcos",
@@ -769,6 +787,16 @@ function updateFromRecord(
         );
       break;
     }
+    case "radar":
+      title = localizedString("updates-kind-radar", "Literature Radar");
+      summary = localizedString(
+        "updates-radar-summary",
+        "Daily digest ready · { $count } recommended",
+      ).replace(
+        /\{\s*\$?count\s*\}/g,
+        compactNumber(Number(payload.count) || 0, locale),
+      );
+      break;
     case "rediscover":
       title = label(
         "title",
@@ -833,6 +861,17 @@ function updateFromRecord(
     libraryID,
   };
 }
+
+type DashboardRequest = {
+  view?: string;
+  settingsTab?: string;
+  releaseVersion?: string;
+  reportKind?: ReportKind;
+  reportAnchor?: string;
+  radarRun?: string;
+  rediscoverArticle?: string;
+  rediscoverLibrary?: number;
+};
 
 type RecoveryStatus = { status?: string };
 type StatusDatabase = {
@@ -1261,21 +1300,16 @@ export class UIManager {
               error,
             );
           }
-          const options: {
-            view?: string;
-            settingsTab?: string;
-            releaseVersion?: string;
-            reportKind?: ReportKind;
-            reportAnchor?: string;
-            rediscoverArticle?: string;
-            rediscoverLibrary?: number;
-          } = {};
+          const options: DashboardRequest = {};
           if (update.kind === "report") {
             options.view = "reports";
             options.reportKind = update.reportKind || "month";
             options.reportAnchor = update.periodStart;
           } else if (update.kind === "badge") {
             options.view = "milestones";
+          } else if (update.kind === "radar") {
+            options.view = "insights";
+            options.radarRun = update.id.slice("radar:".length);
           } else if (update.kind === "rediscover") {
             options.view = "rediscover";
             options.rediscoverArticle = update.articleKey;
@@ -1353,6 +1387,7 @@ export class UIManager {
             kinds: {
               badge: localizedString("updates-kind-badge", "Badge"),
               report: localizedString("updates-kind-report", "Report"),
+              radar: localizedString("updates-kind-radar", "Literature Radar"),
               rediscover: localizedString("updates-kind-rediscover", "Review"),
               system: localizedString("updates-kind-system", "System"),
             },
@@ -1413,28 +1448,12 @@ export class UIManager {
 
   public async openActivityLogWindow(
     win: Window,
-    options: {
-      view?: string;
-      settingsTab?: string;
-      releaseVersion?: string;
-      reportKind?: ReportKind;
-      reportAnchor?: string;
-      rediscoverArticle?: string;
-      rediscoverLibrary?: number;
-    } = {},
+    options: DashboardRequest = {},
   ) {
     if (this.dashboard && !this.dashboard.closed) {
       if (options.view || options.reportKind) {
         const target = this.dashboard as Window & {
-          ZoTracerDashboardView?: (request: {
-            view?: string;
-            settingsTab?: string;
-            releaseVersion?: string;
-            reportKind?: string;
-            reportAnchor?: string;
-            rediscoverArticle?: string;
-            rediscoverLibrary?: number;
-          }) => void;
+          ZoTracerDashboardView?: (request: DashboardRequest) => void;
         };
         if (typeof target.ZoTracerDashboardView === "function")
           target.ZoTracerDashboardView(options);
@@ -1457,6 +1476,8 @@ export class UIManager {
         params.push(`reportKind=${encodeURIComponent(options.reportKind)}`);
       if (options.reportAnchor)
         params.push(`reportAnchor=${encodeURIComponent(options.reportAnchor)}`);
+      if (options.radarRun)
+        params.push(`radarRun=${encodeURIComponent(options.radarRun)}`);
       if (options.rediscoverArticle)
         params.push(
           `rediscoverArticle=${encodeURIComponent(options.rediscoverArticle)}`,

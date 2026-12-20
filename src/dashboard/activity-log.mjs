@@ -114,8 +114,7 @@ const ZoTracerActivityLog = {
       journal: "M5 3h14v18H5V3Zm4 5h6m-6 4h6m-6 4h4",
       sparkles:
         "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM4 3v4M2 5h4",
-      insights:
-        "M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4m3-4s2-4 6-4 6 4 6 4-2 4-6 4-6-4-6-4Zm6-1v2",
+      insights: "M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 8-8M12 12v.1",
       wander:
         "M8 3c2 0 3 3 2 5S6 9 6 7s0-4 2-4Zm8 6c2 0 3 3 2 5s-4 1-4-1 0-4 2-4ZM6 12l3 1-1 4-3-1 1-4Zm8 6 3 1-1 3-3-1 1-3Z",
       arrow: "M5 12h14m-5-5 5 5-5 5",
@@ -295,6 +294,8 @@ const ZoTracerActivityLog = {
         if (anchor) this.reportAnchor = anchor;
       }
       if (request?.settingsTab) this.settingsTab = request.settingsTab;
+      if (request?.view === "insights" && request.radarRun)
+        this.radarFocus = String(request.radarRun);
       if (request?.rediscoverArticle) {
         this.rediscoverFocus = {
           articleKey: String(request.rediscoverArticle),
@@ -1025,6 +1026,7 @@ const ZoTracerActivityLog = {
     );
   },
   switchView(view) {
+    if (this.view === "insights" && view !== "insights") this.resetRadar?.();
     if (this.view === "reports" && view !== "reports") this.resetRecap?.();
     if (["overview", "activity", "rankings"].includes(this.view))
       this.saveCustomDateInputs(this.view);

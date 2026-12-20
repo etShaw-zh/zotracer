@@ -141,6 +141,7 @@ const STRINGS = {
     kinds: {
       badge: "Badge",
       report: "Report",
+      radar: "Literature Radar",
       rediscover: "Review",
       system: "System",
     },
@@ -419,6 +420,29 @@ test("clicking an update opens it and refreshes the unread state", async () => {
   assert.equal(ui.dot.attrs["data-hidden"], "true");
   assert.equal(ui.dot.textContent, "");
   assert.equal(ui.panel.state, "open");
+});
+
+test("radar updates display an accessible indicator and never offer review dismissal", async () => {
+  const item = {
+    id: "radar:daily-2026-11-30",
+    kind: "radar",
+    title: "Literature Radar",
+    summary: "Daily digest ready · 3 recommended",
+    time: "Mon",
+    unread: true,
+  };
+  const ui = setup({ updates: { items: [item], unread: 1 } });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const [row] = ui.updateRows();
+  assert.equal(row.attrs["data-kind"], "radar");
+  assert.equal(
+    row.children[0].attrs["aria-label"],
+    STRINGS.updates.kinds.radar,
+  );
+  assert.equal(row.children[0].textContent, "◎");
+  assert.equal(ui.dismissButtons().length, 0);
 });
 
 const REVIEW = {
