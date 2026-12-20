@@ -1,12 +1,12 @@
-export const WEEKLY_REVIEW_PREF = "updates.weeklyReview";
 export const MONTHLY_REVIEW_PREF = "updates.monthlyReview";
 export const ANNUAL_REVIEW_PREF = "updates.annualReview";
 
-export type ReportKind = "week" | "month" | "year";
+export const REPORT_KINDS = ["year", "month"] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export interface ReportPeriod {
   kind: ReportKind;
-  /** Stable period key, e.g. 2026-W49, 2026-11 or 2025. */
+  /** Stable period key, e.g. 2026-11 or 2025. */
   key: string;
   /** Local start 00:00. */
   start: number;
@@ -19,19 +19,6 @@ export interface ReportPeriod {
 
 function localKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function isoWeek(date: Date): string {
-  const value = new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
-  );
-  const day = value.getUTCDay() || 7;
-  value.setUTCDate(value.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(value.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(
-    ((value.getTime() - yearStart.getTime()) / 86400000 + 1) / 7,
-  );
-  return `${value.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
 function period(
@@ -50,18 +37,6 @@ function period(
     startKey: localKey(start),
     endKey: localKey(endKey),
   };
-}
-
-/** The last complete Monday–Sunday week before `now`. */
-export function previousWeek(now = new Date()): ReportPeriod {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  const start = new Date(monday);
-  start.setDate(monday.getDate() - 7);
-  const end = new Date(start);
-  end.setDate(start.getDate() + 7);
-  return period("week", start, end, isoWeek(start));
 }
 
 /** The last complete calendar month before `now`. */
@@ -83,9 +58,7 @@ export function previousPeriod(
   kind: ReportKind,
   now = new Date(),
 ): ReportPeriod {
-  if (kind === "month") return previousMonth(now);
-  if (kind === "year") return previousYear(now);
-  return previousWeek(now);
+  return kind === "year" ? previousYear(now) : previousMonth(now);
 }
 
 export interface ReportSummary {
@@ -115,7 +88,7 @@ export async function ensureReport(
   kind: ReportKind,
   deps: ReportDeps,
 ): Promise<boolean> {
-  if (!deps.enabled()) return false;
+  if (!REPORT_KINDS.includes(kind) || !deps.enabled()) return false;
   const range = previousPeriod(kind, deps.now);
   let summary: ReportSummary | null | undefined;
   try {
@@ -136,8 +109,4 @@ export async function ensureReport(
       articles: summary.articles,
     },
   });
-}
-
-export function ensureWeeklyReport(deps: ReportDeps): Promise<boolean> {
-  return ensureReport("week", deps);
 }

@@ -1,7 +1,7 @@
 import defaultModel from "./model.mjs";
 
 // Pure dashboard logic, bundled as an ES module.
-const PERIOD_KINDS = ["week", "month", "year"];
+const PERIOD_KINDS = ["month", "year"];
 
 function resolveModel(explicit) {
   return explicit || defaultModel;
@@ -71,18 +71,7 @@ function previousComparisonRange(kind, range) {
   const start = range.start;
   let prevStart;
   let prevFullEnd;
-  if (resolvedKind === "week") {
-    prevStart = new Date(
-      start.getFullYear(),
-      start.getMonth(),
-      start.getDate() - 7,
-      0,
-      0,
-      0,
-      0,
-    );
-    prevFullEnd = addDaysEnd(prevStart, 6);
-  } else if (resolvedKind === "year") {
+  if (resolvedKind === "year") {
     const prevYear = start.getFullYear() - 1;
     prevStart = new Date(prevYear, 0, 1, 0, 0, 0, 0);
     prevFullEnd = new Date(prevYear, 11, 31, 23, 59, 59, 999);
@@ -139,52 +128,173 @@ function isEngagedActivity(row, scope) {
   );
 }
 
-function computeMetrics(model, rows, kind, scope) {
+// The collection explains these same cutoffs in award priority order.
+export const medalThresholds = Object.freeze({
+  activeDays: 3,
+  deepDays: 7,
+  returnArticles: 3,
+  returnDays: 3,
+  months: 9,
+  annotations: 20,
+  articles: 10,
+  minimum: 5,
+  journals: 5,
+  authors: 20,
+});
+
+function revisitThreshold(kind) {
+  return kind === "year" ? medalThresholds.returnDays : 2;
+}
+
+// Shared by the lightweight covers and full reports. Activity includes edits,
+// but a creation is attributed to one identifiable library item only once.
+function createEngagementStats() {
+  return {
+    days: new Set(),
+    visits: new Map(),
+    annotations: new Map(),
+    notes: new Map(),
+  };
+}
+
+function recordEngagement(stats, row, key, day) {
+  stats.days.add(day);
+  if (key) {
+    if (!stats.visits.has(key)) stats.visits.set(key, new Set());
+    stats.visits.get(key).add(day);
+  }
+  if (row.event && row.event !== "add") return;
+  const annotation =
+    /^(add|highlight|image|underline|note|text|ink)_annotation$/.test(
+      row.activityType,
+    );
+  if (!annotation && row.activityType !== "add_note") return;
+  const keyValue = annotation ? row.annotationKey : row.noteKey;
+  const id = annotation ? row.annotationId : row.noteId;
+  if (!keyValue && id == null) return;
+  const subject = `${row.libraryId ?? "legacy"}:${keyValue || "id:" + id}`;
+  const items = annotation ? stats.annotations : stats.notes;
+  const seen = items.get(subject);
+  if (!seen || row.timestamp < seen.timestamp) items.set(subject, row);
+}
+
+function summarizeEngagement(stats, kind, scope, breadth) {
+  let revisitedArticles = 0;
+  let maxDays = 0;
+  for (const days of stats.visits.values()) {
+    if (days.size >= revisitThreshold(kind)) revisitedArticles++;
+    maxDays = Math.max(maxDays, days.size);
+  }
+  const activeMonths = new Set(Array.from(stats.days, (day) => day.slice(0, 7)))
+    .size;
+  const activeDays = stats.days.size;
+  const annotations = stats.annotations.size;
+  const articles = stats.visits.size;
+  // Give a single, reproducible distinction, paired with its actual evidence.
+  // A batch import on one day should never be enough to characterize a year.
+  let identity = null;
+  const limits = medalThresholds;
+  if (
+    kind === "year" &&
+    scope === "personal" &&
+    activeDays >= limits.activeDays
+  ) {
+    if (maxDays >= limits.deepDays) identity = { id: "deep", count: maxDays };
+    else if (revisitedArticles >= limits.returnArticles)
+      identity = { id: "return", count: revisitedArticles };
+    else if (activeMonths >= limits.months)
+      identity = { id: "steady", count: activeMonths };
+    else if (annotations >= limits.annotations)
+      identity = { id: "ink", count: annotations };
+    else if (articles >= limits.minimum) {
+      // A large author list on one paper cannot earn the medal on its own.
+      // Keep the original ten-paper route even if metadata is incomplete.
+      const counts = breadth(stats.visits.keys());
+      const dimension =
+        counts.journals >= limits.journals
+          ? "journals"
+          : counts.authors >= limits.authors
+            ? "authors"
+            : null;
+      if (dimension)
+        identity = {
+          id: "explorer",
+          dimension,
+          count: counts[dimension],
+          articles,
+        };
+      else if (articles >= limits.articles)
+        identity = { id: "explorer", count: articles };
+    }
+  }
+  return {
+    activeDays,
+    activeMonths,
+    articles,
+    annotations,
+    notes: stats.notes.size,
+    revisitedArticles,
+    identity,
+  };
+}
+
+function computeMetrics(model, rows, kind, scope, relations) {
   const summary = model.summarize(rows);
-  const engagedDaysByArticle = new Map();
+  const stats = createEngagementStats();
+  const engagedRows = [];
   const addedArticles = new Set();
   let charteroSeconds = 0;
 
   for (const row of rows) {
     const key = model.articleKey(row);
-    if (key && row.activityType === "add_item") {
+    if (
+      key &&
+      row.activityType === "add_item" &&
+      row.itemType !== "attachment"
+    ) {
       addedArticles.add(key);
     }
-    if (
-      row.activityType === "import_reading" &&
-      (scope !== "personal" || row.attribution === "personal")
-    ) {
-      const sec = Number(row.readingSeconds) || 0;
-      if (sec > 0) charteroSeconds += sec;
+    if (!isEngagedActivity(row, scope)) continue;
+    if (row.activityType === "import_reading") {
+      const sec = Number(row.readingSeconds);
+      if (Number.isFinite(sec) && sec > 0) charteroSeconds += sec;
     }
-    if (!isEngagedActivity(row, scope) || !key) continue;
-    if (!engagedDaysByArticle.has(key)) {
-      engagedDaysByArticle.set(key, new Set());
-    }
-    const day = model.dayKey(row.timestamp);
-    if (day) engagedDaysByArticle.get(key).add(day);
+    engagedRows.push(row);
+    recordEngagement(stats, row, key, model.dayKey(row.timestamp));
   }
 
-  const revisitThreshold = kind === "year" ? 3 : 2;
-  let revisitedArticles = 0;
-  for (const daySet of engagedDaysByArticle.values()) {
-    if (daySet.size >= revisitThreshold) revisitedArticles++;
-  }
-
+  // Only the current period needs rankings. Count all groups before limiting
+  // the lists shown in the details to the top five.
+  const authors = relations
+    ? model.rankEntities(engagedRows, relations, "authors")
+    : [];
+  const journals = relations
+    ? model.rankEntities(engagedRows, relations, "journals")
+    : [];
+  const { identity, activeMonths, ...engagement } = summarizeEngagement(
+    stats,
+    kind,
+    scope,
+    () => ({ authors: authors.length, journals: journals.length }),
+  );
   return {
-    total: summary.total,
-    activeDays: summary.activeDays,
-    reading: summary.reading,
-    annotations: summary.annotations,
-    notes: summary.notes,
-    library: summary.categories.find((c) => c.id === "library")?.count || 0,
-    articles: summary.articles,
-    positiveArticles: engagedDaysByArticle.size,
-    addedArticles: addedArticles.size,
-    revisitedArticles,
-    charteroSeconds,
-    categories: summary.categories,
-    engagedArticleKeys: engagedDaysByArticle,
+    stats,
+    engagedRows,
+    authors,
+    journals,
+    identity,
+    activeMonths,
+    metrics: {
+      ...engagement,
+      total: summary.total,
+      engagedTotal: engagedRows.length,
+      reading: summary.reading,
+      library: summary.categories.find((c) => c.id === "library")?.count || 0,
+      positiveArticles: engagement.articles,
+      addedArticles: addedArticles.size,
+      charteroSeconds,
+      categories: summary.categories,
+    },
   };
 }
 
@@ -286,20 +396,6 @@ function computeLongestWeekStreak(model, rows, year) {
 }
 
 function buildRhythm(model, kind, currentRows, range, now) {
-  if (kind === "week") {
-    const buckets = model.trendBuckets(
-      currentRows,
-      { start: range.start, end: range.end },
-      "day",
-      { fullPeriod: true, now },
-    );
-    const peakBucket =
-      buckets
-        .filter((b) => !b.future && b.total > 0)
-        .sort((a, b) => b.total - a.total || a.date.localeCompare(b.date))[0] ||
-      null;
-    return { unit: "day", buckets, peakBucket };
-  }
   if (kind === "month") {
     const buckets = model.trendBuckets(
       currentRows,
@@ -380,61 +476,129 @@ function buildZoteroUri(articleKey, libraryId, libraryMap) {
   return null;
 }
 
+function safeColor(value) {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+    ? value.toLowerCase()
+    : null;
+}
+
+function articleMoment(model, row) {
+  const category = model.category(row);
+  const annotation = category === "annotations";
+  const note = category === "notes";
+  return {
+    kind: annotation ? "annotation" : note ? "note" : "reading",
+    ...(annotation && row.annotationTitle
+      ? { annotationTitle: row.annotationTitle }
+      : {}),
+    text: model.excerpt(annotation ? row.annotationText : row.noteText, 220),
+    comment: annotation ? model.excerpt(row.annotationComment, 220) : "",
+    date: model.dayKey(row.timestamp),
+    timestamp: row.timestamp,
+    annotationId: row.annotationId ?? null,
+    annotationKey: row.annotationKey ?? null,
+    attachmentId: row.attachmentId ?? null,
+    attachmentKey: row.attachmentKey ?? null,
+    noteId: row.noteId ?? null,
+    noteKey: row.noteKey ?? null,
+    color: safeColor(row.annotationColor),
+  };
+}
+
+// The report orders its current rows most recent first.
 function extractArticleExcerpts(model, rows, limit = 3) {
-  const sorted = [...rows].sort(
-    (a, b) =>
-      +model.dateOf(b.timestamp) - +model.dateOf(a.timestamp) ||
-      (b.id || 0) - (a.id || 0),
-  );
   const seen = new Set();
   const excerpts = [];
-  for (const row of sorted) {
-    const cat = model.category(row);
-    if (cat !== "annotations" && cat !== "notes") continue;
-    const comment = model.excerpt(row.annotationComment || "", 220);
-    const quote = model.excerpt(row.annotationText || "", 220);
-    const note = model.excerpt(row.noteText || "", 220);
-    const primaryText = cat === "annotations" ? comment || quote : note;
-    if (!primaryText) continue;
-    const dedupeKey = `${cat}:${comment}|${quote}|${note}`;
+  for (const row of rows) {
+    if (model.category(row) === "reading") continue;
+    const moment = articleMoment(model, row);
+    if (!moment.text && !moment.comment) continue;
+    const dedupeKey = `${moment.kind}:${moment.comment}|${moment.text}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
-    excerpts.push({
-      kind: cat === "annotations" ? "annotation" : "note",
-      ...(cat === "annotations" && row.annotationTitle
-        ? { annotationTitle: row.annotationTitle }
-        : {}),
-      text: cat === "annotations" ? quote : note,
-      comment: cat === "annotations" ? comment : "",
-      date: model.dayKey(row.timestamp),
-      timestamp: row.timestamp,
-      annotationId: row.annotationId ?? null,
-      annotationKey: row.annotationKey ?? null,
-      attachmentId: row.attachmentId ?? null,
-      attachmentKey: row.attachmentKey ?? null,
-      noteId: row.noteId ?? null,
-      noteKey: row.noteKey ?? null,
-      color: row.annotationColor || null,
-    });
+    excerpts.push(moment);
     if (excerpts.length >= limit) break;
   }
   return excerpts;
 }
 
-function buildFocusedArticles(
-  model,
-  currentRows,
-  relations,
-  libraries,
-  kind,
-  scope,
-) {
+// Show the first and last day and one meaningful entry in between. Prefer a
+// reader's own comment or note over a quote, then a mark over a file opening.
+function buildRevisit(model, article, rows) {
+  const byDay = new Map();
+  function priority(item) {
+    if (item.comment) return 4;
+    if (item.text) return item.kind === "note" ? 3 : 2;
+    return item.kind === "reading" ? 0 : 1;
+  }
+  for (const row of rows) {
+    const item = articleMoment(model, row);
+    const previous = byDay.get(item.date);
+    if (!previous || priority(item) > priority(previous))
+      byDay.set(item.date, item);
+  }
+  const entries = [...byDay.values()].reverse();
+  const first = entries[0];
+  const last = entries.at(-1);
+  const middle = entries
+    .slice(1, -1)
+    .sort((a, b) => priority(b) - priority(a))[0];
+  return {
+    ...article,
+    firstDate: first.date,
+    lastDate: last.date,
+    spanDays:
+      utcDayNumber(model.dateOf(last.date)) -
+      utcDayNumber(model.dateOf(first.date)),
+    moments: middle ? [first, middle, last] : [first, last],
+  };
+}
+
+function buildStory(model, current, rows, revisit) {
+  const dayKeys = [...current.stats.days].sort();
+  const colorCounts = new Map();
+  const monthlyAnnotations = Array(12).fill(0);
+  for (const row of current.stats.annotations.values()) {
+    const color = safeColor(row.annotationColor);
+    if (color) colorCounts.set(color, (colorCounts.get(color) || 0) + 1);
+    monthlyAnnotations[model.dateOf(row.timestamp).getMonth()]++;
+  }
+  const annotatedArticles = new Set();
+  const noteDays = new Set();
+  for (const row of current.engagedRows) {
+    const category = model.category(row);
+    const key = model.articleKey(row);
+    if (category === "annotations" && key) annotatedArticles.add(key);
+    if (category === "notes") noteDays.add(model.dayKey(row.timestamp));
+  }
+  return {
+    revisit,
+    colors: Array.from(colorCounts, ([color, count]) => ({
+      color,
+      count,
+    })).sort((a, b) => b.count - a.count || a.color.localeCompare(b.color)),
+    identity: current.identity,
+    activeMonths: current.activeMonths,
+    annotatedArticles: annotatedArticles.size,
+    noteDays: noteDays.size,
+    firstDate: dayKeys[0] || "",
+    lastDate: dayKeys.at(-1) || "",
+    hasBackfill: rows.some((row) => row.origin === "zotero-date-added"),
+    dayKeys,
+    monthlyAnnotations,
+  };
+}
+
+function buildFocusedArticles(model, current, relations, libraries, kind) {
+  const creations = new Set([
+    ...current.stats.annotations.values(),
+    ...current.stats.notes.values(),
+  ]);
   const relationMap = new Map(relations.map((r) => [model.articleKey(r), r]));
   const libraryMap = new Map(libraries.map((l) => [l.id, l]));
   const groups = new Map();
 
-  for (const row of currentRows) {
-    if (!isEngagedActivity(row, scope)) continue;
+  for (const row of current.engagedRows) {
     const key = model.articleKey(row);
     if (!key) continue;
     let group = groups.get(key);
@@ -458,7 +622,6 @@ function buildFocusedArticles(
         annotations: 0,
         notes: 0,
         attachments: 0,
-        days: new Set(),
         rows: [],
         lastSeen: row.timestamp,
       };
@@ -467,19 +630,13 @@ function buildFocusedArticles(
     group.total++;
     const cat = model.category(row);
     if (cat === "reading") group.reading++;
-    if (cat === "annotations") group.annotations++;
-    if (cat === "notes") group.notes++;
-    if (cat === "attachments") group.attachments++;
-    const day = model.dayKey(row.timestamp);
-    if (day) group.days.add(day);
+    if (cat === "annotations" && creations.has(row)) group.annotations++;
+    if (cat === "notes" && creations.has(row)) group.notes++;
     group.rows.push(row);
-    if (+model.dateOf(row.timestamp) > +model.dateOf(group.lastSeen)) {
-      group.lastSeen = row.timestamp;
-    }
   }
 
   const mapped = [...groups.values()].map((group) => {
-    const activeDays = group.days.size;
+    const activeDays = current.stats.visits.get(group.id).size;
     const score =
       group.annotations * 3 + group.notes * 3 + activeDays * 2 + group.total;
     return {
@@ -508,23 +665,20 @@ function buildFocusedArticles(
     (a, b) =>
       b.score - a.score || b.total - a.total || a.title.localeCompare(b.title),
   );
-  const limit = kind === "week" ? 6 : 5;
-  const top = sorted.slice(0, limit);
-
-  let mostRevisitedArticle = null;
-  if (kind === "year") {
-    mostRevisitedArticle =
-      [...mapped]
-        .filter((item) => item.activeDays >= 2)
-        .sort(
-          (a, b) =>
-            b.activeDays - a.activeDays ||
-            b.score - a.score ||
-            a.title.localeCompare(b.title),
-        )[0] || null;
-  }
-
-  return { focusedArticles: top, mostRevisitedArticle };
+  const revisited = mapped
+    .filter((item) => item.activeDays >= revisitThreshold(kind))
+    .sort(
+      (a, b) =>
+        b.activeDays - a.activeDays ||
+        b.score - a.score ||
+        a.title.localeCompare(b.title),
+    )[0];
+  return {
+    focusedArticles: sorted.slice(0, 5),
+    mostRevisitedArticle: revisited
+      ? buildRevisit(model, revisited, groups.get(revisited.id).rows)
+      : null,
+  };
 }
 
 function buildFocusBreakdown(
@@ -567,23 +721,13 @@ function buildFocusBreakdown(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, 6);
 
-  const authors = model
-    .rankEntities(currentRows, relations, "authors")
-    .slice(0, 5);
-  const journals = model
-    .rankEntities(currentRows, relations, "journals")
-    .slice(0, 5);
-
   return {
     collections: topCollections,
     tags: topTags,
-    authors,
-    journals,
   };
 }
 
-function filterPeriodMilestones(model, allRows, publications, range) {
-  const computed = model.milestones(allRows, { publications });
+function filterPeriodMilestones(model, computed, range) {
   const reached = [];
   for (const badge of computed) {
     for (let i = 0; i < (badge.levels || []).length; i++) {
@@ -616,7 +760,7 @@ function filterPeriodMilestones(model, allRows, publications, range) {
   );
 }
 
-function filterAnnualPublications(model, publications, year) {
+function filterAnnualPublications(model, publications, range) {
   if (!Array.isArray(publications)) return [];
   const seen = new Set();
   const list = [];
@@ -626,77 +770,167 @@ function filterAnnualPublications(model, publications, year) {
       pub.id != null ? `id:${pub.id}` : pub.key ? `key:${pub.key}` : "";
     if (key && seen.has(key)) continue;
     if (key) seen.add(key);
-    const rawDate = pub.timestamp || pub.date || pub.dateAdded || "";
-    const parsed = rawDate ? model.dateOf(rawDate) : null;
-    if (!parsed || !Number.isFinite(+parsed) || parsed.getFullYear() !== year)
+    if (pub.dateSource === "dateAdded" || (!pub.date && pub.dateAdded))
       continue;
+    const rawDate = pub.timestamp || pub.date;
+    if (!rawDate) continue;
+    const parsed = model.dateOf(
+      /^\d{4}$/.test(rawDate)
+        ? rawDate + "-01-01"
+        : /^\d{4}-\d{2}$/.test(rawDate)
+          ? rawDate + "-01"
+          : rawDate,
+    );
+    if (
+      !Number.isFinite(+parsed) ||
+      parsed < range.start ||
+      parsed > range.effectiveEnd
+    )
+      continue;
+    // Zotero stores an unknown month or day as 00. The sorting timestamp
+    // normalizes them to 01, which would invent a date in the report.
+    const original = String(pub.date || rawDate).trim();
+    const date = model.dayKey(parsed);
+    const precision = /^\d{4}(?:$|-00)/.test(original)
+      ? 4
+      : /^\d{4}-\d{2}(?:$|-00)/.test(original)
+        ? 7
+        : 10;
     list.push({
       id: pub.id ?? null,
       key: pub.key ?? null,
       title: pub.title || "Untitled",
       itemType: pub.itemType || "",
-      date: model.dayKey(parsed),
+      date: date.slice(0, precision),
       timestamp: String(rawDate),
     });
   }
   return list.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Group scoped activity rows into the periods that have activity. */
-function listReportPeriods(options = {}) {
-  const model = resolveModel(options.model);
-  const kind = normalizeKind(options.kind);
-  const scope = options.scope || "personal";
-  const groupId = options.groupId ?? null;
-  const now = options.now ? model.dateOf(options.now) : new Date();
-  const allRows = Array.isArray(options.allRows) ? options.allRows : [];
+function reportPool(model, options, scope) {
+  if (Array.isArray(options.scopedRows)) return options.scopedRows;
+  const rows = Array.isArray(options.allRows) ? options.allRows : [];
   const libraries = Array.isArray(options.libraries) ? options.libraries : [];
   const pool = libraries.length
-    ? model.scopeActivities(allRows, libraries, scope, groupId)
-    : scope === "personal"
-      ? allRows.filter(
-          (row) =>
-            row.attribution !== "shared-unattributed" &&
-            (row.libraryId == null || row.libraryId === 1),
-        )
-      : allRows;
-  const currentStart = model.dayKey(
-    model.periodRange(kind, now, "", "", now).start,
+    ? model.scopeActivities(rows, libraries, scope, options.groupId ?? null)
+    : rows;
+  if (scope !== "personal") return pool;
+  return pool.filter(
+    (row) =>
+      row.attribution !== "shared-unattributed" &&
+      (libraries.length || row.libraryId == null || row.libraryId === 1),
   );
-  const buckets = new Map();
-  for (const row of pool) {
-    const date = model.dateOf(row.timestamp);
-    if (!Number.isFinite(+date)) continue;
-    const range = model.periodRange(kind, now, "", "", date);
-    const startKey = model.dayKey(range.start);
-    let bucket = buckets.get(startKey);
-    if (!bucket) {
-      bucket = {
-        startKey,
-        start: range.start,
-        end: range.end,
-        total: 0,
-        days: new Set(),
-        articles: new Set(),
-      };
-      buckets.set(startKey, bucket);
+}
+
+/** Group session-normalized rows in one pass. Only candidate Explorer years
+ * need to inspect the dashboard's existing article metadata. */
+function groupedPeriods(options, kinds) {
+  const model = resolveModel(options.model);
+  const scope = options.scope || "personal";
+  const now = options.now ? model.dateOf(options.now) : new Date();
+  const today = model.dayKey(now);
+  const groups = new Map(kinds.map((kind) => [kind, new Map()]));
+  for (const row of reportPool(model, options, scope)) {
+    const day = model.dayKey(row.timestamp);
+    if (!day || day > today) continue;
+    const engaged = isEngagedActivity(row, scope);
+    const key = engaged ? model.articleKey(row) : null;
+    for (const [kind, periods] of groups) {
+      const startKey =
+        kind === "year" ? day.slice(0, 4) + "-01-01" : day.slice(0, 7) + "-01";
+      let bucket = periods.get(startKey);
+      if (!bucket) {
+        bucket = { total: 0, stats: createEngagementStats() };
+        periods.set(startKey, bucket);
+      }
+      bucket.total++;
+      if (engaged) recordEngagement(bucket.stats, row, key, day);
     }
-    bucket.total += 1;
-    bucket.days.add(model.dayKey(date));
-    const key = model.articleKey(row);
-    if (key) bucket.articles.add(key);
   }
-  return [...buckets.values()]
-    .map((bucket) => ({
-      startKey: bucket.startKey,
-      start: bucket.start,
-      end: bucket.end,
-      total: bucket.total,
-      activeDays: bucket.days.size,
-      articles: bucket.articles.size,
-      current: bucket.startKey === currentStart,
-    }))
-    .sort((a, b) => +b.start - +a.start);
+  let countEntities;
+  const breadth = (keys) => {
+    if (!options.relations?.length) return { authors: 0, journals: 0 };
+    countEntities ??= model.createEntityCounter(options.relations);
+    return countEntities(keys);
+  };
+  const result = {};
+  for (const [kind, periods] of groups) {
+    result[kind + "s"] = Array.from(periods, ([startKey, bucket]) => {
+      const { start, end } = model.periodRange(
+        kind,
+        now,
+        "",
+        "",
+        model.dateOf(startKey),
+      );
+      return {
+        startKey,
+        start,
+        end,
+        current: start <= now && end >= now,
+        total: bucket.total,
+        ...summarizeEngagement(bucket.stats, kind, scope, breadth),
+      };
+    }).sort((a, b) => +b.start - +a.start);
+  }
+  return result;
+}
+
+function reportCovers(options = {}) {
+  return groupedPeriods(options, PERIOD_KINDS);
+}
+
+function listReportPeriods(options = {}) {
+  const kind = normalizeKind(options.kind);
+  return groupedPeriods(options, [kind])[kind + "s"];
+}
+
+function selectPeriodRows(model, pool, scope, range, previousRange, now) {
+  // Select both periods in a single scan without parsing tags or sorting
+  // activity outside the requested report.
+  const inRange = [];
+  const prevRows = [];
+  const previousArticles = new Set();
+  let first = Infinity;
+  let last = -Infinity;
+  const todayEnd = new Date(now).setHours(23, 59, 59, 999);
+  for (const row of pool) {
+    const time = +model.dateOf(row.timestamp);
+    if (!Number.isFinite(time) || time > todayEnd) continue;
+    first = Math.min(first, time);
+    last = Math.max(last, time);
+    if (time >= range.start && time <= range.effectiveEnd) {
+      inRange.push({ time, row });
+    } else if (
+      time >= previousRange.fullStart &&
+      time <= previousRange.fullEnd
+    ) {
+      // Carryover always checks the whole previous period, even when the
+      // comparison below only covers the same number of elapsed days.
+      if (time <= previousRange.end) prevRows.push(row);
+      if (isEngagedActivity(row, scope)) {
+        const key = model.articleKey(row);
+        if (key) previousArticles.add(key);
+      }
+    }
+  }
+  const currentRows = inRange
+    .sort((a, b) => b.time - a.time || b.row.id - a.row.id)
+    .map(({ row }) => row);
+  const firstDate = model.dayKey(first);
+  const lastDate = model.dayKey(last);
+  const rangeStartKey = model.dayKey(range.start);
+  const coverage = {
+    firstDate,
+    lastDate,
+    rangeStartKey,
+    rangeEndKey: model.dayKey(range.effectiveEnd),
+    partialCoverage: Boolean(firstDate && firstDate > rangeStartKey),
+    hasEarlierData: Boolean(firstDate && firstDate < rangeStartKey),
+  };
+
+  return { currentRows, prevRows, previousArticles, coverage };
 }
 
 function buildPeriodicReport(options = {}) {
@@ -715,56 +949,17 @@ function buildPeriodicReport(options = {}) {
     ? options.publications
     : [];
 
-  const pool = Array.isArray(options.scopedRows)
-    ? options.scopedRows
-    : libraries.length
-      ? model.scopeActivities(allRows, libraries, scope, groupId)
-      : scope === "personal"
-        ? allRows.filter(
-            (r) =>
-              r.attribution !== "shared-unattributed" &&
-              (r.libraryId == null || r.libraryId === 1),
-          )
-        : allRows;
-
+  const pool = reportPool(model, options, scope);
   const range = reportRange(kind, options.anchor || now, now, model);
   const previousRange = previousComparisonRange(kind, range);
 
-  const currentRows = model.filterActivities(pool, {
-    start: range.start,
-    end: range.effectiveEnd,
-  });
-  const prevRows = model.filterActivities(pool, {
-    start: previousRange.start,
-    end: previousRange.end,
-  });
-  const prevFullRows = previousRange.equalElapsed
-    ? model.filterActivities(pool, {
-        start: previousRange.fullStart,
-        end: previousRange.fullEnd,
-      })
-    : prevRows;
+  const { currentRows, prevRows, previousArticles, coverage } =
+    selectPeriodRows(model, pool, scope, range, previousRange, now);
 
-  const allDays = model.daily(pool);
-  const firstDate = allDays.length ? allDays.at(-1).date : "";
-  const lastDate = allDays.length ? allDays[0].date : "";
-  const rangeStartKey = model.dayKey(range.start);
-  const coverage = {
-    firstDate,
-    lastDate,
-    rangeStartKey,
-    rangeEndKey: model.dayKey(range.effectiveEnd),
-    partialCoverage: Boolean(firstDate && firstDate > rangeStartKey),
-    hasEarlierData: Boolean(firstDate && firstDate < rangeStartKey),
-  };
-
-  const currentMetrics = computeMetrics(model, currentRows, kind, scope);
-  const previousMetrics = computeMetrics(model, prevRows, kind, scope);
-  const prevFullMetrics =
-    prevFullRows === prevRows
-      ? previousMetrics
-      : computeMetrics(model, prevFullRows, kind, scope);
-
+  const current = computeMetrics(model, currentRows, kind, scope, relations);
+  const previous = computeMetrics(model, prevRows, kind, scope);
+  const currentMetrics = current.metrics;
+  const previousMetrics = previous.metrics;
   const deltas = {
     activeDays: makeDelta(
       currentMetrics.activeDays,
@@ -788,40 +983,38 @@ function buildPeriodicReport(options = {}) {
 
   let continuedArticles = 0;
   let newArticles = 0;
-  for (const key of currentMetrics.engagedArticleKeys.keys()) {
-    if (prevFullMetrics.engagedArticleKeys.has(key)) continuedArticles++;
+  for (const key of current.stats.visits.keys()) {
+    if (previousArticles.has(key)) continuedArticles++;
     else newArticles++;
   }
 
-  const rhythm = buildRhythm(model, kind, currentRows, range, now);
+  const rhythm = buildRhythm(model, kind, current.engagedRows, range, now);
   const { focusedArticles, mostRevisitedArticle } = buildFocusedArticles(
     model,
-    currentRows,
+    current,
     relations,
     libraries,
     kind,
-    scope,
   );
   const focus = buildFocusBreakdown(
     model,
-    currentRows,
-    prevRows,
+    current.engagedRows,
+    previous.engagedRows,
     relations,
     collections,
   );
   const periodMilestones =
     scope === "collaborative"
       ? []
-      : filterPeriodMilestones(model, allRows, publications, range);
+      : filterPeriodMilestones(
+          model,
+          options.milestones ?? model.milestones(allRows, { publications }),
+          range,
+        );
   const periodPublications =
     kind === "year" && scope !== "collaborative"
-      ? filterAnnualPublications(model, publications, range.start.getFullYear())
+      ? filterAnnualPublications(model, publications, range)
       : [];
-
-  const { engagedArticleKeys: _curKeys, ...metricsOut } = currentMetrics;
-  const { engagedArticleKeys: _prevKeys, ...prevMetricsOut } = previousMetrics;
-  void _curKeys;
-  void _prevKeys;
 
   return {
     kind,
@@ -830,8 +1023,13 @@ function buildPeriodicReport(options = {}) {
     range,
     previousRange,
     coverage,
-    metrics: metricsOut,
-    previousMetrics: prevMetricsOut,
+    metrics: {
+      ...currentMetrics,
+      authors: current.authors.length,
+      journals: current.journals.length,
+    },
+    previousMetrics,
+    story: buildStory(model, current, currentRows, mostRevisitedArticle),
     deltas,
     carryover: {
       continuedArticles,
@@ -840,7 +1038,11 @@ function buildPeriodicReport(options = {}) {
     rhythm,
     focusedArticles,
     mostRevisitedArticle,
-    focus,
+    focus: {
+      ...focus,
+      authors: current.authors.slice(0, 5),
+      journals: current.journals.slice(0, 5),
+    },
     periodMilestones,
     periodPublications,
   };
@@ -871,6 +1073,42 @@ function escapeMarkdownLinkText(value) {
   return String(value || "").replace(/[[\]]/g, "\\$&");
 }
 
+function identityReason(identity, tr, locale) {
+  const nf = new Intl.NumberFormat(locale);
+  const count = nf.format(identity.count);
+  return identity.dimension
+    ? tr(`recap-why-explorer-${identity.dimension}`, {
+        articles: nf.format(identity.articles),
+        count,
+      })
+    : tr(`recap-why-${identity.id}`, { count });
+}
+
+function reportIntro(report, tr, locale) {
+  const lines = [];
+  const nf = new Intl.NumberFormat(locale);
+  if (report.metrics.authors || report.metrics.journals)
+    lines.push(
+      ["articles", "authors", "journals"]
+        .filter((kind) => report.metrics[kind] > 0)
+        .map(
+          (kind) =>
+            tr("ranking-dimension-" + kind) +
+            " " +
+            nf.format(report.metrics[kind]),
+        )
+        .join(" · "),
+    );
+  const identity = report.story?.identity;
+  if (identity) {
+    const name = tr(`recap-name-${identity.id}`);
+    const reason = identityReason(identity, tr, locale);
+    lines.push(`${name} · ${reason}`);
+  }
+  if (report.story?.hasBackfill) lines.push(tr("recap-history"));
+  return lines;
+}
+
 function formatReportMarkdown(report, options = {}) {
   if (!report) return "";
   const locale = options.locale || "en-US";
@@ -899,6 +1137,7 @@ function formatReportMarkdown(report, options = {}) {
       `- **${tr("report-md-coverage")}**: ${tr("report-coverage-notice", { date: report.coverage.firstDate })}`,
     );
   }
+  for (const intro of reportIntro(report, tr, locale)) lines.push(`- ${intro}`);
   lines.push("");
 
   const prevHeader = report.previousRange.equalElapsed
@@ -997,19 +1236,13 @@ function formatReportMarkdown(report, options = {}) {
         .join(", ");
       lines.push(`- **${tr("report-focus-tags")}**: ${tagText}`);
     }
-    if (
-      (report.kind === "month" || report.kind === "year") &&
-      report.focus.authors.length
-    ) {
+    if (report.focus.authors.length) {
       const authorText = report.focus.authors
         .map((a) => `${a.title} (${fmt(a.count)})`)
         .join(", ");
       lines.push(`- **${tr("report-focus-authors")}**: ${authorText}`);
     }
-    if (
-      (report.kind === "month" || report.kind === "year") &&
-      report.focus.journals.length
-    ) {
+    if (report.focus.journals.length) {
       const journalText = report.focus.journals
         .map((j) => `${j.title} (${fmt(j.count)})`)
         .join(", ");
@@ -1119,21 +1352,7 @@ function formatReportHTML(report, options = {}) {
   }
 
   const rhythmMeta = [];
-  if (report.kind === "week" && report.rhythm.peakBucket) {
-    const d = model
-      .dateOf(report.rhythm.peakBucket.date)
-      .toLocaleDateString(locale, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-    rhythmMeta.push(
-      tr("report-peak-day", {
-        date: d,
-        count: fmt(report.rhythm.peakBucket.total),
-      }),
-    );
-  } else if (report.kind === "month") {
+  if (report.kind === "month") {
     if (report.rhythm.peakDay) {
       rhythmMeta.push(
         tr("report-peak-day", {
@@ -1191,11 +1410,7 @@ function formatReportHTML(report, options = {}) {
               .join("")
           : "";
       let label;
-      if (report.kind === "week") {
-        label = model
-          .dateOf(b.date)
-          .toLocaleDateString(locale, { weekday: "short" });
-      } else if (report.kind === "year") {
+      if (report.kind === "year") {
         label = model
           .dateOf(b.date)
           .toLocaleDateString(locale, { month: "short" });
@@ -1315,28 +1530,25 @@ function formatReportHTML(report, options = {}) {
         .join("")}</div>`
     : `<p class="empty">${escapeHtml(tr("report-no-tags"))}</p>`;
 
-  const extraFocusCards =
-    report.kind === "month" || report.kind === "year"
-      ? `<div class="card"><h2>${escapeHtml(tr("report-focus-authors"))}</h2>${
-          report.focus.authors.length
-            ? `<ul class="rank-list">${report.focus.authors
-                .map(
-                  (a) =>
-                    `<li><span>${escapeHtml(a.title)}</span><strong>${escapeHtml(fmt(a.count))}</strong></li>`,
-                )
-                .join("")}</ul>`
-            : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
-        }</div><div class="card"><h2>${escapeHtml(tr("report-focus-journals"))}</h2>${
-          report.focus.journals.length
-            ? `<ul class="rank-list">${report.focus.journals
-                .map(
-                  (j) =>
-                    `<li><span>${escapeHtml(j.title)}</span><strong>${escapeHtml(fmt(j.count))}</strong></li>`,
-                )
-                .join("")}</ul>`
-            : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
-        }</div>`
-      : "";
+  const extraFocusCards = `<div class="card"><h2>${escapeHtml(tr("report-focus-authors"))}</h2>${
+    report.focus.authors.length
+      ? `<ul class="rank-list">${report.focus.authors
+          .map(
+            (a) =>
+              `<li><span>${escapeHtml(a.title)}</span><strong>${escapeHtml(fmt(a.count))}</strong></li>`,
+          )
+          .join("")}</ul>`
+      : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
+  }</div><div class="card"><h2>${escapeHtml(tr("report-focus-journals"))}</h2>${
+    report.focus.journals.length
+      ? `<ul class="rank-list">${report.focus.journals
+          .map(
+            (j) =>
+              `<li><span>${escapeHtml(j.title)}</span><strong>${escapeHtml(fmt(j.count))}</strong></li>`,
+          )
+          .join("")}</ul>`
+      : `<p class="empty">${escapeHtml(tr("report-no-entities"))}</p>`
+  }</div>`;
 
   const milestonesHtml = report.periodMilestones.length
     ? `<section class="card"><h2>${escapeHtml(tr("report-section-milestones"))}</h2><ul class="rank-list">${report.periodMilestones
@@ -1357,9 +1569,14 @@ function formatReportHTML(report, options = {}) {
           .join("")}</ul></section>`
       : "";
 
-  const partialBanner = report.coverage.partialCoverage
-    ? `<div class="banner">${escapeHtml(tr("report-coverage-notice", { date: report.coverage.firstDate }))}</div>`
-    : "";
+  const intro = reportIntro(report, tr, locale);
+  if (report.coverage.partialCoverage)
+    intro.push(
+      tr("report-coverage-notice", { date: report.coverage.firstDate }),
+    );
+  const banners = intro
+    .map((text) => `<div class="banner">${escapeHtml(text)}</div>`)
+    .join("");
 
   const mostRevisitedHtml = report.mostRevisitedArticle
     ? `<span class="muted">${escapeHtml(tr("report-most-revisited", { title: report.mostRevisitedArticle.title, days: fmt(report.mostRevisitedArticle.activeDays) }))}</span>`
@@ -1446,7 +1663,7 @@ blockquote{margin:0;font-size:13px;color:var(--ink)}
   <div><h1>${escapeHtml(title)}</h1><div class="period">${escapeHtml(periodLabel)}</div></div>
   <div class="header-meta"><span class="pill">${escapeHtml(rangeText)}</span>${options.scopeLabel ? `<span class="pill">${escapeHtml(options.scopeLabel)}</span>` : ""}</div>
 </header>
-${partialBanner}
+${banners}
 <section class="kpi-grid">${kpiCards}</section>
 <div class="meta-strip">${metaPills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join("")}</div>
 <section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div>${weekdayHtml}</section>
@@ -1468,6 +1685,8 @@ const api = {
   isEngagedActivity,
   buildYearHeatmap,
   buildPeriodicReport,
+  identityReason,
+  reportCovers,
   listReportPeriods,
   formatReportMarkdown,
   formatReportHTML,
@@ -1479,6 +1698,8 @@ export {
   isEngagedActivity,
   buildYearHeatmap,
   buildPeriodicReport,
+  identityReason,
+  reportCovers,
   listReportPeriods,
   formatReportMarkdown,
   formatReportHTML,

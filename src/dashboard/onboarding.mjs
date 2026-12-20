@@ -90,7 +90,7 @@ function attach(ui, zotero, win) {
     setInert(false);
   }
 
-  async function open() {
+  async function open(resume = () => ui.loadData()) {
     if (overlay || disposed) return;
     ui.onboardingActive = true;
     step = 0;
@@ -551,15 +551,7 @@ function attach(ui, zotero, win) {
       writePref(zotero, COMPLETED_KEY, true);
       close();
       try {
-        if (!ui.manager) {
-          try {
-            await getManager();
-          } catch {
-            /* Fallback to unwrapped init below if manager is unavailable. */
-          }
-        }
-        if (ui.manager && ui.loadData) await ui.loadData();
-        else if (typeof init === "function") await init.call(ui);
+        await resume();
         if (incomplete && ui.notice)
           ui.notice(tr("onboarding-incomplete-notice"), "error");
       } catch (error) {
@@ -641,6 +633,7 @@ function attach(ui, zotero, win) {
   const init = ui.init;
   if (typeof init === "function") {
     ui.init = async function (...args) {
+      ui.installDashboardRoute?.();
       setInert(true);
       let show;
       try {
@@ -653,7 +646,9 @@ function attach(ui, zotero, win) {
       if (show) {
         ui.onboardingActive = true;
         if (typeof ui.bind === "function" && !ui.bound) ui.bind();
-        const gate = open();
+        // Resume the original startup (including its notification link).
+        // Reopening from Settings simply reloads the current dashboard.
+        const gate = open(() => init.apply(this, args));
         if (gate && gate.catch)
           gate.catch((error) => {
             if (ui.debug) ui.debug("onboarding", error && error.message);

@@ -75,6 +75,39 @@
   padding: 11px 12px;
   gap: 11px;
 }
+#nav-milestones {
+  position: relative;
+}
+#nav-new-recap:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: #95600a;
+  background: #ffedbc;
+  border-radius: 50%;
+}
+#nav-new-recap svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+:root[data-theme="dark"] #nav-new-recap {
+  background: #59452a;
+  color: #ffda83;
+}
+#dashboard-app[data-sidebar="collapsed"] #nav-new-recap {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 13px;
+  height: 13px;
+}
+#dashboard-app[data-sidebar="collapsed"] #nav-new-recap svg {
+  width: 9px;
+  height: 9px;
+}
 /* Account sits directly under the discovery group, not pinned to the bottom. */
 .account-block {
   display: flex;

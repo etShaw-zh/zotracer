@@ -536,6 +536,125 @@ test("a ranked review card explains why it was suggested", async () => {
   );
 });
 
+test("an inbox link leaves a cached subscription view and displays older personal material only in Rediscover", async () => {
+  const focus = { articleKey: "PAPER001", libraryID: 1 };
+  const old = {
+    id: 1,
+    articleKey: focus.articleKey,
+    libraryId: 1,
+    articleId: 42,
+    articleTitle: "Old article",
+    timestamp: "2018-01-01 10:00:00",
+    noteKey: "NOTE0001",
+    noteText: "Old idea",
+  };
+  const calls = [];
+  const f = setup(async (options) => {
+    calls.push(options);
+    const newer = {
+      ...old,
+      id: 2,
+      noteText: "Second idea",
+      timestamp: "2019-12-02 09:00:00",
+    };
+    return {
+      rows: [],
+      focusedRows: options.focus ? [old, newer] : [],
+      capReached: true,
+    };
+  });
+  Object.assign(f.model, discoveryModel);
+  f.ui.manager.getDiscoverySubscriptions = async () => ({
+    sources: [],
+    articles: [{ id: 1, title: "RSS title", libraryId: 2 }],
+  });
+  await f.ui.renderDiscovery();
+  find(f, "discovery-source-subscriptions").listeners.click();
+  await flush();
+  const page = f.hosts.get("discovery-rediscover");
+  page.querySelector(".discovery-scroll").scrollTop = 310;
+  f.ui.rediscoverFocus = focus;
+  await f.ui.renderDiscovery();
+  assert.deepEqual(calls.at(-1), { source: "personal", focus });
+  assert.equal(
+    find(f, "discovery-source-personal").attributes["aria-pressed"],
+    "true",
+  );
+  assert.equal(page.querySelector(".discovery-scroll").scrollTop, 0);
+  const target = page.querySelector(".is-focused");
+  assert.equal(target.getAttribute("data-article-key"), focus.articleKey);
+  assert.equal(
+    target.querySelector(".discovery-quote").textContent,
+    "Second idea",
+  );
+  assert.equal(target.querySelectorAll(".discovery-fragment").length, 2);
+  assert.ok(
+    target
+      .querySelector(".discovery-context")
+      .all()
+      .some((n) => n.textContent === "Old idea"),
+  );
+  assert.ok(
+    target
+      .querySelector(".discovery-why")
+      .textContent.includes(
+        l10n.t("discovery-why-notes", { count: 2, days: 2 }),
+      ),
+  );
+  target.querySelector(".discovery-link").listeners.click();
+  assert.equal(f.ui.opened, 42);
+  assert.equal(f.ui.rediscoverFocus, undefined);
+  f.ui.view = "wander";
+  await f.ui.renderDiscovery();
+  assert.ok(f.hosts.get("discovery-wander").querySelector(".discovery-empty"));
+  assert.equal(f.generated, 0);
+});
+
+test("opening a second inbox link supersedes a pending one and never shows dismissed or mismatched evidence", async () => {
+  let resolve;
+  const row = (key, libraryID = 1) => ({
+    id: key,
+    articleKey: key,
+    libraryID,
+    text: key,
+    title: key,
+    kind: "note",
+    timestamp: "2019-06-01 12:00:00",
+    tags: [],
+  });
+  const f = setup(async ({ focus }) => {
+    if (focus?.articleKey === "FIRST") return new Promise((r) => (resolve = r));
+    return {
+      rows: [row("RECENT")],
+      focusedRows: [row("SECOND"), row("THIRD", 2), row("DISMISSED")],
+      dismissed: ["DISMISSED"],
+    };
+  });
+  f.model.reviewPicks = discoveryModel.reviewPicks;
+  const open = (articleKey) => {
+    f.ui.rediscoverFocus = { articleKey, libraryID: 1 };
+    return f.ui.renderDiscovery();
+  };
+  const first = open("FIRST");
+  await flush();
+  await open("SECOND");
+  resolve({ rows: [row("FIRST")] });
+  await first;
+  const page = f.hosts.get("discovery-rediscover");
+  assert.equal(
+    page.querySelector(".is-focused").getAttribute("data-article-key"),
+    "SECOND",
+  );
+  for (const key of ["DISMISSED", "THIRD"]) {
+    await open(key);
+    assert.equal(page.querySelector(".is-focused"), null);
+    assert.equal(
+      page.querySelector(".discovery-focus-note").textContent,
+      l10n.t("discovery-review-missing"),
+    );
+  }
+});
+
 test("a review outside the daily picks is still shown when focused", async () => {
   const f = setup();
   f.model.dailyPicks = () => [];

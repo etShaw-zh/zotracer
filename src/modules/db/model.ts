@@ -33,6 +33,19 @@ export function tagsJSON(tags: ItemData["tags"]) {
     ).values(),
   ].sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
 }
+/**
+ * Bounded preview of a content body for list views.
+ *
+ * Zotero notes can open with a citation `<div data-citation-items="…">` whose
+ * attribute alone runs to hundreds of kilobytes. A fixed window cut before the
+ * first ">" contains no closing tag, so every text helper keeps the raw markup
+ * and its percent-encoded payload. Starting the window after the leading tag
+ * keeps the preview readable; callers still strip tags and decode entities.
+ */
+export function previewBody(column: string, limit: number) {
+  return `substr(${column},CASE WHEN substr(${column},1,2) GLOB '<[a-zA-Z!/]' AND instr(${column},'>')>0 THEN instr(${column},'>')+1 ELSE 1 END,${limit})`;
+}
+
 export function timestampText(ms: number) {
   const d = new Date(ms),
     pad = (n: number) => String(n).padStart(2, "0");

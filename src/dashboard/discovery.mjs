@@ -38,6 +38,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     groups: [],
     feeds: [],
     evidence: [],
+    reviewFocus: null,
     dismissed: new Set(),
     loading: false,
     error: false,
@@ -291,10 +292,10 @@ function attach(ui, zotero, win, dependencies = {}) {
     if (source) wrap.append(source);
     return wrap;
   }
-  function context(e) {
+  function context(e, evidence = state.evidence) {
     const details = node("details", "discovery-context");
     details.append(node("summary", "", tr("discovery-context")));
-    const related = state.evidence.filter((r) => relatedTo(e, r)).slice(0, 8);
+    const related = evidence.filter((r) => relatedTo(e, r)).slice(0, 8);
     related.forEach((r) => details.append(fragment(r)));
     return details;
   }
@@ -399,8 +400,9 @@ function attach(ui, zotero, win, dependencies = {}) {
     return bar;
   }
   function renderReview(host) {
-    if (status(host) || empty(host)) return;
-    const focus = ui.rediscoverFocus;
+    if (status(host)) return;
+    const focus = state.reviewFocus;
+    if (!focus && empty(host)) return;
     const useRanking = typeof model.reviewPicks === "function";
     const reviewEvidence = state.evidence.filter(
       (entry) =>
@@ -411,61 +413,38 @@ function attach(ui, zotero, win, dependencies = {}) {
       ? model.reviewPicks(reviewEvidence, now(), 5)
       : model.dailyPicks(state.evidence, now(), 5);
     let focused = null;
-    let focusMissing = false;
-    if (focus?.articleKey) {
+    if (focus) {
       const key = String(focus.articleKey);
       const libraryID = Number(focus.libraryID) || undefined;
       const matches = (entry) =>
         String(entry?.articleKey || "") === key &&
         (!libraryID || Number(entry.libraryID) === libraryID);
-      focused = groups.find((group) => matches(group.evidence[0])) || null;
-      if (!focused) {
-        const evidence = reviewEvidence.find(matches);
-        if (evidence) {
-          focused = useRanking
-            ? model.reviewPicks([evidence], now(), 1)[0] || null
-            : null;
-          if (!focused) {
-            focused = {
-              articleKey: evidence.articleKey,
-              title: evidence.title,
-              tags: evidence.tags || [],
-              evidence: [evidence],
-              reason: {
-                kind: evidence.comment
-                  ? "comment"
-                  : evidence.kind === "note"
-                    ? "notes"
-                    : "annotations",
-                comments: evidence.comment ? 1 : 0,
-                annotations: evidence.kind === "annotation" ? 1 : 0,
-                notes: evidence.kind === "note" ? 1 : 0,
-                days: 1,
-                lastDays: Math.max(
-                  1,
-                  Math.round(
-                    (+now() - +new Date(evidence.timestamp)) / 86400000,
-                  ),
-                ),
-              },
-            };
-          }
-        } else {
-          focusMissing = true;
-        }
+      let evidence = reviewEvidence.filter(matches);
+      if (
+        !evidence.length &&
+        !state.dismissed.has(key) &&
+        state.data?.focusedRows?.length
+      )
+        evidence = model
+          .buildEvidence(state.data.focusedRows, { source: "personal" })
+          .filter(matches);
+      const rank = model.reviewPicks || discoveryModel.reviewPicks;
+      focused = rank(evidence, now(), 1, { includeAllDates: true })[0];
+      if (focused) {
+        host.append(
+          node("p", "discovery-focus-note", tr("discovery-from-updates")),
+        );
+        groups = [
+          focused,
+          ...groups.filter((group) => !matches(group.evidence[0])),
+        ];
+      } else {
+        host.append(
+          node("p", "discovery-focus-note", tr("discovery-review-missing")),
+        );
       }
       // A deep link focuses once; later renders behave like a normal visit.
-      delete ui.rediscoverFocus;
-    }
-    if (focusMissing) {
-      host.append(
-        node("p", "discovery-focus-note", tr("discovery-review-missing")),
-      );
-    } else if (focused) {
-      host.append(
-        node("p", "discovery-focus-note", tr("discovery-from-updates")),
-      );
-      groups = [focused, ...groups.filter((group) => group !== focused)];
+      state.reviewFocus = null;
     }
 
     const why = (group) => {
@@ -521,7 +500,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       if (whyText) nodeCard.append(node("p", "discovery-why", whyText));
       const source = openSource(e);
       if (source) nodeCard.append(source);
-      nodeCard.append(context(e));
+      nodeCard.append(context(e, isFocused ? group.evidence : undefined));
       return nodeCard;
     };
     for (const group of groups) {
@@ -538,7 +517,7 @@ function attach(ui, zotero, win, dependencies = {}) {
       );
       for (const group of leads) host.append(card(group, false, true));
     }
-    if (!groups.length && !leads.length && !focusMissing) {
+    if (!groups.length && !leads.length && !focus) {
       host.append(node("div", "discovery-empty", tr("discovery-review-empty")));
     }
   }
@@ -1754,7 +1733,8 @@ function attach(ui, zotero, win, dependencies = {}) {
         ? 0
         : host.querySelector?.(".insights-reader")?.scrollTop || 0,
       ".discovery-scroll":
-        ui.view === "wander" && resetWanderScroll
+        (ui.view === "wander" && resetWanderScroll) ||
+        (ui.view === "rediscover" && state.reviewFocus)
           ? 0
           : host.querySelector?.(".discovery-scroll")?.scrollTop || 0,
     };
@@ -1790,6 +1770,7 @@ function attach(ui, zotero, win, dependencies = {}) {
         "",
         () => {
           state.source = source;
+          state.reviewFocus = null;
           state.pickerOpen = false;
           state.sourceQuery = "";
           ui.invalidateDiscovery();
@@ -1964,7 +1945,7 @@ function attach(ui, zotero, win, dependencies = {}) {
     }
   }
 
-  ui.invalidateDiscovery = function () {
+  function clearEvidence() {
     state.revision++;
     state.promise = null;
     state.loading = false;
@@ -1975,23 +1956,36 @@ function attach(ui, zotero, win, dependencies = {}) {
     state.context = false;
     resetSelection();
     clearAI();
+  }
+  ui.invalidateDiscovery = function () {
+    clearEvidence();
     if (views.includes(ui.view)) void ui.renderDiscovery();
   };
   let titleRevision;
   ui.renderDiscovery = function (force = false) {
+    if (state.disposed) return Promise.resolve();
+    if (ui.view === "rediscover" && ui.rediscoverFocus?.articleKey) {
+      // Inbox suggestions always come from the personal library. A cached
+      // source or an in-flight request cannot answer a new notification.
+      clearEvidence();
+      state.reviewFocus = ui.rediscoverFocus;
+      delete ui.rediscoverFocus;
+      state.source = "personal";
+      state.pickerOpen = false;
+      state.sourceQuery = "";
+    }
     const revisionNow = ui.manager?.annotationTitleRevision;
     if (revisionNow !== titleRevision) {
       if (state.data && !state.busy && !state.composerOpen) force = true;
       if (!state.busy && !state.composerOpen) titleRevision = revisionNow;
     }
-    if (state.disposed) return Promise.resolve();
     if (force) {
       state.revision++;
       state.promise = null;
       state.data = null;
       clearAI();
     }
-    draw();
+    if (state.promise || state.data) draw();
     if (state.promise) return state.promise;
     if (state.data)
       return ui.view === "insights" && !state.historyLoaded
@@ -2017,6 +2011,7 @@ function attach(ui, zotero, win, dependencies = {}) {
               )
             : await ui.manager.getDiscoveryEvidence({
                 source: selectedSource,
+                ...(state.reviewFocus ? { focus: state.reviewFocus } : {}),
                 ...(selectedIDs !== null && selectedIDs !== undefined
                   ? { groupIds: selectedIDs }
                   : {}),

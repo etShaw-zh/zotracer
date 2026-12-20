@@ -250,6 +250,10 @@
   cursor: default;
 }
 
+.trend-chart.has-context .trend-bar {
+  max-width: none;
+}
+
 .trend-bar.is-context {
   opacity: 0.34;
   transition:

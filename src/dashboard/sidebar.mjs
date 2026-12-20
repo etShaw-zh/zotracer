@@ -1,6 +1,82 @@
 import L10n from "./l10n.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
+const updatesRevision = "extensions.zotero.zotracer.updates.revision";
+
+// The inbox owns read state, including changes made from another window.
+// A month and its containing year have independent notification IDs.
+export function installReportIndicator(ui, zotero, win) {
+  const nav = ui.byId("nav-milestones");
+  const indicator = ui.byId("nav-new-recap");
+  if (!nav || !indicator) return;
+  const label = tr("nav-milestones");
+  const hint = tr("nav-new-recap");
+  let unread,
+    observer,
+    disposed = false,
+    revision = 0;
+  const issue = (kind, date) =>
+    "report:" +
+    kind +
+    ":" +
+    (date ? ui.model.dayKey(date).slice(0, kind === "year" ? 4 : 7) : "");
+
+  function paint(button) {
+    const key = button.dataset.recapIssue;
+    const marked = unread?.some((id) => id.startsWith(key)) || false;
+    button.classList.toggle("rc-unread", marked);
+    if (marked) button.setAttribute("title", hint);
+    else button.removeAttribute("title");
+  }
+  ui.tagReportButton = (button, kind, date) => {
+    button.dataset.recapIssue = issue(kind, date);
+    paint(button);
+  };
+  function show(ids) {
+    unread = ids;
+    indicator.hidden = !ids.length;
+    nav.title = ids.length ? label + " · " + hint : label;
+    nav.setAttribute("aria-label", nav.title);
+    win.document.querySelectorAll("[data-recap-issue]").forEach(paint);
+  }
+  const refresh = async () => {
+    if (disposed || !ui.manager?.unreadReportIds) return;
+    const request = ++revision;
+    try {
+      const ids = await ui.manager.unreadReportIds();
+      if (!disposed && request === revision) show(ids);
+    } catch (error) {
+      ui.debug?.("unread reports", error);
+    }
+  };
+  ui.refreshReportIndicator = refresh;
+  ui.markReportViewed = async (report) => {
+    if (report.scope !== "personal" || !ui.manager?.markNotificationRead)
+      return;
+    const id = issue(report.kind, report.range.start);
+    if (unread && !unread.includes(id)) return;
+    try {
+      const changed = await ui.manager.markNotificationRead(id);
+      if (changed && !disposed) await refresh();
+    } catch (error) {
+      ui.debug?.("mark report read", error);
+    }
+  };
+  try {
+    observer = zotero.Prefs.registerObserver(updatesRevision, refresh, true);
+  } catch {
+    // Loading the dashboard still refreshes the indicator without an observer.
+  }
+  win.addEventListener(
+    "unload",
+    () => {
+      disposed = true;
+      if (observer != null) zotero.Prefs.unregisterObserver(observer);
+    },
+    { once: true },
+  );
+}
+
 const starTTL = 6 * 60 * 60 * 1000;
 function starCache(raw) {
   try {
@@ -112,6 +188,7 @@ function attach(ui, Zotero, win) {
   const bind = ui.bind;
   ui.bind = function () {
     bind.call(this);
+    installReportIndicator(ui, Zotero, win);
     this.byId("sidebar-toggle").addEventListener("click", () => {
       ui.dismissOverlays?.();
       collapsed = !collapsed;

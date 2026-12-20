@@ -4,7 +4,7 @@ import L10n from "./l10n.mjs";
 const PREF_PREFIX = "extensions.zotero.zotracer.dashboard.";
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1540;
-const BADGE_CARD_WIDTH = 1080;
+const BADGE_CARD_WIDTH = 900;
 const BADGE_CARD_HEIGHT = 1350;
 
 // Build 26-week heatmap matrix aligned to Sunday..Saturday columns.
@@ -329,35 +329,25 @@ function buildReportShareData({
   locale = "en-US",
   tr = (id) => id,
 }) {
-  const rawKind = report?.kind;
-  const kind = rawKind === "year" || rawKind === "week" ? rawKind : "month";
+  const kind = report?.kind === "year" ? "year" : "month";
   const m = report?.metrics || {};
-  const total = Number(m.total || 0);
-  const reading = Number(m.reading || 0);
-  const annotations = Number(m.annotations || 0);
-  const notes = Number(m.notes || 0);
-  const library = Number(m.library || 0);
   const metrics = {
-    total,
+    total: Number(m.total || 0),
     activeDays: Number(m.activeDays || 0),
     positiveArticles: Number(m.positiveArticles ?? m.articles ?? 0),
-    annotations,
-    notes,
-    reading,
-    library,
+    // Ranked lists contain names and only the first five results.
+    authors: Number.isSafeInteger(m.authors) ? m.authors : 0,
+    journals: Number.isSafeInteger(m.journals) ? m.journals : 0,
+    annotations: Number(m.annotations || 0),
+    notes: Number(m.notes || 0),
+    reading: Number(m.reading || 0),
+    library: Number(m.library || 0),
     addedArticles: Number(m.addedArticles || 0),
     revisitedArticles: Number(m.revisitedArticles || 0),
     charteroSeconds: Number(m.charteroSeconds ?? m.readingSeconds ?? 0),
   };
-  const categories = [
-    { id: "reading", count: reading, color: "#12b981" },
-    { id: "annotations", count: annotations, color: "#4385ee" },
-    { id: "notes", count: notes, color: "#8874dc" },
-    { id: "library", count: library, color: "#d9a349" },
-  ].map((cat) => ({
-    ...cat,
-    percent: total ? (cat.count / total) * 100 : 0,
-  }));
+  // The mix includes every activity, while the headline counts creations.
+  const categories = m.categories || [];
 
   const focus = report?.focus || {};
   const rawCollections = focus.collections || focus.topCollections || [];
@@ -748,7 +738,7 @@ function drawPosterBackdrop(ctx, width, height, theme, pal) {
 }
 
 function drawPosterFooter(ctx, opts) {
-  const { width, pad, pal, sans, data, tr } = opts;
+  const { width, pad, pal, sans, data, tr, gap = 88 } = opts;
   const y = opts.y;
   ctx.save();
   ctx.strokeStyle = pal.divider;
@@ -759,13 +749,14 @@ function drawPosterFooter(ctx, opts) {
   ctx.stroke();
 
   ctx.textBaseline = "top";
-  drawBrandMark(ctx, pad, y + 88, 64);
+  const top = y + gap;
+  drawBrandMark(ctx, pad, top, 64);
   ctx.fillStyle = pal.ink;
   ctx.font = `700 32px ${sans}`;
-  ctx.fillText("ZoTracer", pad + 82, y + 88);
+  ctx.fillText("ZoTracer", pad + 82, top);
   ctx.fillStyle = pal.muted;
   ctx.font = `500 16px ${sans}`;
-  ctx.fillText(tr("share-card-kicker"), pad + 82, y + 130);
+  ctx.fillText(tr("share-card-kicker"), pad + 82, top + 42);
 
   const reflectionWidth = width - pad * 2 - 340;
   ctx.fillStyle = pal.inkSoft;
@@ -778,14 +769,14 @@ function drawPosterFooter(ctx, opts) {
   );
   ctx.textAlign = "right";
   lines.forEach((line, index) => {
-    ctx.fillText(line, width - pad, y + 88 + index * 34);
+    ctx.fillText(line, width - pad, top + index * 34);
   });
   ctx.fillStyle = pal.muted;
   ctx.font = `500 16px ${sans}`;
   ctx.fillText(
     tr("share-footer-local"),
     width - pad,
-    y + 102 + lines.length * 34,
+    top + 14 + lines.length * 34,
   );
   ctx.restore();
 }
@@ -1226,21 +1217,15 @@ function parseReportDayDate(isoDate) {
   return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
 }
 
-function drawStackedBarColumn(ctx, x, y, w, h, bucket, paletteColors) {
+function drawStackedBarColumn(ctx, x, y, w, h, bucket, categories) {
   if (h <= 0 || !bucket?.total) return;
   ctx.save();
   roundRectPath(ctx, x, y, w, h, Math.min(4, w / 2));
   ctx.clip();
   if (bucket.future) ctx.globalAlpha = 0.28;
-  const order = [
-    ["reading", paletteColors.reading],
-    ["annotations", paletteColors.annotations],
-    ["notes", paletteColors.notes],
-    ["library", paletteColors.library],
-  ];
   let curBottom = y + h;
-  for (const [key, color] of order) {
-    const val = Number(bucket[key] || 0);
+  for (const { id, color } of categories) {
+    const val = Number(bucket[id] || 0);
     if (!val) continue;
     const segH = (val / bucket.total) * h;
     ctx.fillStyle = color;
@@ -1264,12 +1249,6 @@ function renderReportShareCard(canvas, data, options = {}) {
     .startsWith("zh");
   const pad = 64;
   const contentW = CARD_WIDTH - pad * 2;
-  const catColors = {
-    reading: "#12b981",
-    annotations: "#4385ee",
-    notes: "#8874dc",
-    library: "#d9a349",
-  };
 
   // 1. Background canvas & subtle atmosphere
   drawPosterBackdrop(ctx, CARD_WIDTH, CARD_HEIGHT, data.theme, pal);
@@ -1324,7 +1303,7 @@ function renderReportShareCard(canvas, data, options = {}) {
   ctx.lineTo(CARD_WIDTH - pad, y);
   ctx.stroke();
 
-  // 3. Hero Monument + Comparison Delta + Quote + 4-KPI Strip
+  // 3. Activity total, metadata counts, period comparison and four KPIs.
   y += 30;
   ctx.fillStyle = pal.accent;
   ctx.font = `700 ${isZh ? 15 : 13}px ${sans}`;
@@ -1340,37 +1319,40 @@ function renderReportShareCard(canvas, data, options = {}) {
   }
 
   y += 26;
+  const dimensions = ["authors", "journals"].filter(
+    (key) => data.metrics[key] > 0,
+  );
+  const columnW = 144;
+  const summaryEnd = CARD_WIDTH - pad - dimensions.length * columnW;
   ctx.fillStyle = pal.ink;
   ctx.font = `700 90px ${sans}`;
   const heroValStr = fmt(data.metrics.total);
-  ctx.fillText(heroValStr, pad, y - 6);
-
   const numWidth = ctx.measureText(heroValStr).width;
-  const unitX = Math.min(pad + numWidth + 24, CARD_WIDTH - pad - 360);
+  const unitX = Math.min(pad + numWidth + 24, summaryEnd - 330);
+  ctx.textBaseline = "middle";
+  ctx.fillText(heroValStr, pad, y + 44, unitX - pad - 24);
+  ctx.textBaseline = "top";
   ctx.fillStyle = pal.inkSoft;
   ctx.font = `500 22px ${sans}`;
   ctx.fillText(
-    truncateText(
-      ctx,
-      tr("share-card-hero-sub", {
-        articles: fmt(data.metrics.positiveArticles),
-        days: fmt(data.metrics.activeDays),
-      }),
-      CARD_WIDTH - pad - unitX,
-    ),
+    tr("share-card-hero-sub", {
+      articles: fmt(data.metrics.positiveArticles),
+      days: fmt(data.metrics.activeDays),
+    }),
     unitX,
     y + 18,
+    summaryEnd - unitX - 16,
   );
 
   const totalDeltaText = formatReportDeltaText(data.deltas?.total, fmt);
   if (totalDeltaText) {
     const d = data.deltas.total.delta;
+    ctx.font = `600 13px ${sans}`;
     const deltaFull = truncateText(
       ctx,
       `${totalDeltaText} · ${data.compareLabel}`,
-      CARD_WIDTH - pad - unitX - 24,
+      summaryEnd - unitX - 38,
     );
-    ctx.font = `600 13px ${sans}`;
     const dpW = ctx.measureText(deltaFull).width + 22;
     roundRectPath(ctx, unitX, y + 52, dpW, 26, 13);
     ctx.fillStyle = pal.card;
@@ -1391,6 +1373,24 @@ function renderReportShareCard(canvas, data, options = {}) {
     ctx.textBaseline = "top";
   }
 
+  dimensions.forEach((key, index) => {
+    const x = summaryEnd + index * columnW;
+    const center = x + columnW / 2;
+    ctx.strokeStyle = pal.divider;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 12);
+    ctx.lineTo(x, y + 78);
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 38px ${sans}`;
+    ctx.fillText(fmt(data.metrics[key]), center, y + 12, columnW - 20);
+    ctx.fillStyle = pal.inkSoft;
+    ctx.font = `600 18px ${sans}`;
+    ctx.fillText(tr("ranking-dimension-" + key), center, y + 58, columnW - 20);
+  });
+  ctx.textAlign = "left";
   y += 102;
   ctx.save();
   ctx.font = `${isZh ? "500" : "italic 400"} 20px ${serif}`;
@@ -1511,7 +1511,7 @@ function renderReportShareCard(canvas, data, options = {}) {
         }),
       );
     }
-  } else if (data.kind === "month") {
+  } else {
     if (data.rhythm?.peakDay?.date) {
       const dDate = parseReportDayDate(data.rhythm.peakDay.date);
       const dLabel = Number.isFinite(+dDate)
@@ -1535,17 +1535,6 @@ function renderReportShareCard(canvas, data, options = {}) {
       ).toLocaleDateString(data.locale, { weekday: "short" });
       metaBadges.push(tr("report-peak-weekday", { day: wd }));
     }
-  } else if (data.rhythm?.peakBucket?.date) {
-    const pDate = parseReportDayDate(data.rhythm.peakBucket.date);
-    const pLabel = Number.isFinite(+pDate)
-      ? pDate.toLocaleDateString(data.locale, { weekday: "short" })
-      : data.rhythm.peakBucket.date;
-    metaBadges.push(
-      tr("report-peak-day", {
-        date: pLabel,
-        count: fmt(data.rhythm.peakBucket.total),
-      }),
-    );
   }
 
   if (metaBadges.length) {
@@ -1628,7 +1617,7 @@ function renderReportShareCard(canvas, data, options = {}) {
           barW,
           h,
           b,
-          catColors,
+          data.categories,
         );
         ctx.fillStyle = pal.muted;
         ctx.font = `600 11px ${sans}`;
@@ -1651,7 +1640,7 @@ function renderReportShareCard(canvas, data, options = {}) {
       ctx.fillText(mLbl, cx, barAreaTop + maxBarH + 10);
     });
     ctx.textAlign = "left";
-  } else if (data.kind === "month") {
+  } else {
     // Top half: 28-31 daily stacked bars
     const buckets = data.rhythm?.buckets || [];
     const count = Math.max(1, buckets.length);
@@ -1674,7 +1663,7 @@ function renderReportShareCard(canvas, data, options = {}) {
           barW,
           h,
           b,
-          catColors,
+          data.categories,
         );
       } else {
         ctx.save();
@@ -1734,51 +1723,6 @@ function renderReportShareCard(canvas, data, options = {}) {
       ctx.font = `700 15px ${sans}`;
       ctx.fillText(fmt(w.total || 0), wx, wdY + 36);
     });
-  } else {
-    // Weekly 7-day stacked bars
-    const buckets = data.rhythm?.buckets || [];
-    const count = Math.max(1, buckets.length);
-    const barAreaTop = y + 84;
-    const maxBarH = 228;
-    const maxTotal = Math.max(1, ...buckets.map((b) => b.total || 0));
-    const slotW = gridW / count;
-    const barW = Math.min(48, slotW * 0.48);
-
-    ctx.textAlign = "center";
-    buckets.forEach((b, idx) => {
-      const cx = pad + innerPad + slotW * (idx + 0.5);
-      const bx = cx - barW / 2;
-      if (b.total > 0) {
-        const h = Math.max(8, (b.total / maxTotal) * maxBarH);
-        drawStackedBarColumn(
-          ctx,
-          bx,
-          barAreaTop + maxBarH - h,
-          barW,
-          h,
-          b,
-          catColors,
-        );
-        ctx.fillStyle = pal.inkSoft;
-        ctx.font = `600 13px ${sans}`;
-        ctx.fillText(fmt(b.total), cx, barAreaTop + maxBarH - h - 20);
-      } else {
-        ctx.save();
-        if (b.future) ctx.globalAlpha = 0.25;
-        ctx.fillStyle = pal.heat[0];
-        roundRectPath(ctx, bx, barAreaTop + maxBarH - 4, barW, 4, 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      const dDate = parseReportDayDate(b.date);
-      const wdLabel = Number.isFinite(+dDate)
-        ? dDate.toLocaleDateString(data.locale, { weekday: "short" })
-        : String(idx + 1);
-      ctx.fillStyle = pal.muted;
-      ctx.font = `600 13px ${sans}`;
-      ctx.fillText(wdLabel, cx, barAreaTop + maxBarH + 14);
-    });
-    ctx.textAlign = "left";
   }
 
   // Category proportion bar + legend inside Rhythm Card
@@ -1803,7 +1747,7 @@ function renderReportShareCard(canvas, data, options = {}) {
   }
 
   const legendY = barY + 20;
-  const legendStep = gridW / 4;
+  const legendStep = gridW / Math.max(1, data.categories.length);
   data.categories.forEach((cat, idx) => {
     const lx = pad + innerPad + idx * legendStep;
     ctx.beginPath();
@@ -2174,214 +2118,182 @@ function renderBadgeShareCard(canvas, data, options = {}) {
   const isZh = String(data.locale || "")
     .toLowerCase()
     .startsWith("zh");
-  const pad = 64;
+
+  const pad = 54;
   const contentW = BADGE_CARD_WIDTH - pad * 2;
+  const cx = BADGE_CARD_WIDTH / 2;
   const m = data.milestone;
+  const tierColor = pal.tierInk[m.tier] || pal.tierInk[0];
 
   drawPosterBackdrop(ctx, BADGE_CARD_WIDTH, BADGE_CARD_HEIGHT, data.theme, pal);
 
-  // 1. Header
-  let y = 54;
-  drawBrandMark(ctx, pad, y, 50);
-  ctx.fillStyle = pal.ink;
-  ctx.font = `700 28px ${sans}`;
-  ctx.textBaseline = "top";
-  ctx.fillText("ZoTracer", pad + 64, y + 2);
-
-  ctx.fillStyle = pal.muted;
-  ctx.font = `600 ${isZh ? 14 : 12}px ${sans}`;
+  // Group the optional name and the milestone label between the rules.
   const kicker = tr("share-badge-kicker");
-  ctx.fillText(isZh ? kicker : kicker.toUpperCase(), pad + 65, y + 34);
-
-  if (data.displayName) {
-    ctx.textAlign = "right";
-    ctx.fillStyle = pal.inkSoft;
-    ctx.font = `600 20px ${sans}`;
-    ctx.fillText(
-      truncateText(ctx, data.displayName, 360),
-      BADGE_CARD_WIDTH - pad,
-      y + 14,
-    );
-    ctx.textAlign = "left";
-  }
-
-  y += 72;
+  const heading = isZh ? kicker : kicker.toUpperCase();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 22px ${sans}`;
+  const byline = data.displayName
+    ? truncateText(ctx, heading + "   ·   " + data.displayName, contentW - 132)
+    : heading;
+  const half = ctx.measureText(byline).width / 2 + 28;
+  ctx.fillStyle = pal.inkSoft;
+  ctx.fillText(byline, cx, 78);
   ctx.strokeStyle = pal.divider;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(pad, 78);
+  ctx.lineTo(cx - half, 78);
+  ctx.moveTo(cx + half, 78);
+  ctx.lineTo(BADGE_CARD_WIDTH - pad, 78);
+  ctx.stroke();
+
+  // Fine graduation marks around the medal echo its metallic bezel.
+  const cy = 372;
+  const radius = 212;
+  ctx.save();
+  ctx.globalAlpha = 0.2;
+  const glowR = radius + 80;
+  const glow = ctx.createRadialGradient(cx, cy, radius * 0.9, cx, cy, glowR);
+  glow.addColorStop(0, tierColor);
+  glow.addColorStop(1, "transparent");
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - glowR, cy - glowR, 2 * glowR, 2 * glowR);
+  ctx.strokeStyle = tierColor;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(pad, y);
-  ctx.lineTo(BADGE_CARD_WIDTH - pad, y);
+  ctx.arc(cx, cy, radius + 16, 0, Math.PI * 2);
   ctx.stroke();
-
-  // 2. Central Medallion Hero Card
-  y += 24;
-  const heroH = 604;
-  roundRectPath(ctx, pad, y, contentW, heroH, 24);
-  ctx.fillStyle = pal.card;
-  ctx.fill();
-  ctx.strokeStyle = pal.cardBorder;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  const TIER_GLOW_RGB = {
-    0: "130, 145, 138",
-    1: "198, 128, 76",
-    2: "136, 152, 165",
-    3: "214, 167, 56",
-    4: "76, 175, 204",
-  };
-  const medalCx = BADGE_CARD_WIDTH / 2;
-  const medalCy = y + 196;
-  const medalR = 148;
-  const glowR = medalR + 46;
-  const glowRgb = TIER_GLOW_RGB[m.tier] || TIER_GLOW_RGB[0];
-  ctx.save();
-  const glow = ctx.createRadialGradient(
-    medalCx,
-    medalCy,
-    medalR * 0.45,
-    medalCx,
-    medalCy,
-    glowR,
-  );
-  glow.addColorStop(
-    0,
-    `rgba(${glowRgb}, ${data.theme === "forest" ? 0.24 : 0.14})`,
-  );
-  glow.addColorStop(1, `rgba(${glowRgb}, 0)`);
+  ctx.globalAlpha = 0.62;
   ctx.beginPath();
-  ctx.arc(medalCx, medalCy, glowR, 0, Math.PI * 2);
-  ctx.fillStyle = glow;
-  ctx.fill();
+  for (let i = 0; i < 120; i++) {
+    const angle = (Math.PI * i) / 60;
+    const x = Math.cos(angle),
+      y = Math.sin(angle);
+    const from = radius + 24;
+    const to = from + (i % 10 ? 4 : 15);
+    ctx.moveTo(cx + x * from, cy + y * from);
+    ctx.lineTo(cx + x * to, cy + y * to);
+  }
+  ctx.stroke();
   ctx.restore();
 
-  drawMedallionCanvas(
-    ctx,
-    medalCx,
-    medalCy,
-    medalR,
-    m,
-    badgeImages.get(m.id) || null,
-  );
+  ctx.imageSmoothingQuality = "high";
+  drawMedallionCanvas(ctx, cx, cy, radius, m, badgeImages.get(m.id) || null);
 
   const tierLabel = tr(
     "milestone-tier-" + String(m.tierName || "locked").toLowerCase(),
   );
   const tierText = isZh ? tierLabel : tierLabel.toUpperCase();
-  ctx.font = `700 20px ${sans}`;
-  const pillW = ctx.measureText(tierText).width + 44;
-  const pillH = 44;
-  const pillX = Math.round((BADGE_CARD_WIDTH - pillW) / 2);
-  const pillY = y + 370;
-  roundRectPath(ctx, pillX, pillY, pillW, pillH, 22);
+  ctx.font = `700 22px ${sans}`;
+  const pillW = ctx.measureText(tierText).width + 50;
+  roundRectPath(ctx, cx - pillW / 2, 646, pillW, 46, 23);
   ctx.fillStyle = pal.tierBg[m.tier] || pal.tierBg[0];
   ctx.fill();
-  ctx.fillStyle = pal.tierInk[m.tier] || pal.tierInk[0];
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(tierText, BADGE_CARD_WIDTH / 2, pillY + pillH / 2 + 0.5);
+  ctx.fillStyle = tierColor;
+  ctx.fillText(tierText, cx, 669);
 
-  ctx.textBaseline = "top";
   ctx.fillStyle = pal.ink;
-  ctx.font = `700 50px ${sans}`;
-  const badgeTitle = truncateText(
-    ctx,
-    tr("milestone-" + m.id + "-title"),
-    contentW - 96,
-  );
-  ctx.fillText(badgeTitle, BADGE_CARD_WIDTH / 2, pillY + 62);
-
+  ctx.font = `700 58px ${fontStack(data.locale, true)}`;
+  ctx.fillText(tr("milestone-" + m.id + "-title"), cx, 748, contentW);
   ctx.fillStyle = pal.inkSoft;
-  ctx.font = `500 22px ${sans}`;
+  ctx.font = `500 24px ${sans}`;
   const descLines = wrapLines(
     ctx,
     tr("milestone-" + m.id + "-description"),
-    contentW - 128,
-    2,
+    contentW - 36,
+    3,
   );
-  descLines.forEach((line, idx) => {
-    ctx.fillText(line, BADGE_CARD_WIDTH / 2, pillY + 132 + idx * 32);
+  descLines.forEach((line, index) => {
+    ctx.fillText(
+      line,
+      cx,
+      835 + (index - (descLines.length - 1) / 2) * 32,
+      contentW,
+    );
   });
-  ctx.textAlign = "left";
 
-  // 3. Stats & 4-Tier History Card
-  y += heroH + 22;
-  const statsH = 264;
-  const innerPad = 32;
-  roundRectPath(ctx, pad, y, contentW, statsH, 22);
-  ctx.fillStyle = pal.card;
-  ctx.fill();
-  ctx.strokeStyle = pal.cardBorder;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
+  // Keep the metric separate from the date even with long translated units.
   const metricStr = fmt(m.metric);
   const unitStr = tr("milestone-" + m.id + "-unit");
+  const date = data.reachedAt
+    ? tr("share-badge-reached-on", { date: fmtDate(data.reachedAt) })
+    : "";
+  ctx.textAlign = "right";
+  ctx.font = `600 22px ${sans}`;
+  const dateW = Math.min(contentW * 0.43, ctx.measureText(date).width);
+  ctx.fillStyle = pal.accent;
+  if (date) ctx.fillText(date, BADGE_CARD_WIDTH - pad, 950, dateW);
+  ctx.textAlign = "left";
   ctx.fillStyle = pal.ink;
   ctx.font = `700 58px ${sans}`;
-  ctx.fillText(metricStr, pad + innerPad, y + 24);
-  const metricW = ctx.measureText(metricStr).width;
+  const metricW = Math.min(contentW * 0.32, ctx.measureText(metricStr).width);
+  ctx.fillText(metricStr, pad, 941, metricW);
+  ctx.fillStyle = pal.inkSoft;
+  ctx.font = `500 25px ${sans}`;
+  ctx.fillText(
+    unitStr,
+    pad + metricW + 14,
+    950,
+    contentW - metricW - dateW - 38,
+  );
 
-  ctx.fillStyle = pal.muted;
-  ctx.font = `500 24px ${sans}`;
-  ctx.fillText(unitStr, pad + innerPad + metricW + 12, y + 50);
-
-  if (data.reachedAt) {
-    ctx.textAlign = "right";
-    ctx.fillStyle = pal.accent;
-    ctx.font = `600 18px ${sans}`;
-    ctx.fillText(
-      tr("share-badge-reached-on", { date: fmtDate(data.reachedAt) }),
-      pad + contentW - innerPad,
-      y + 52,
-    );
-    ctx.textAlign = "left";
-  }
-
-  const tierDivY = y + 108;
-  ctx.strokeStyle = pal.divider;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(pad + innerPad, tierDivY);
-  ctx.lineTo(pad + contentW - innerPad, tierDivY);
-  ctx.stroke();
-
-  const tierColW = (contentW - innerPad * 2) / 4;
-  const tierTopY = tierDivY + 22;
+  // A continuous line connects reached tiers. Each date stays under its marker.
+  const tierColW = contentW / 4;
+  const tierY = 1010;
+  ctx.textAlign = "center";
   m.levels.forEach((lvl, idx) => {
-    const tx = pad + innerPad + idx * tierColW;
-    const reached = Boolean(lvl.reachedAt);
-    const lvlColors = TIER_RINGS[idx + 1] || TIER_RINGS[0];
+    const tx = pad + (idx + 0.5) * tierColW;
+    const reached = idx < m.tier;
+    if (idx) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = reached ? pal.accent : pal.divider;
+      ctx.beginPath();
+      ctx.moveTo(tx - tierColW + 20, tierY);
+      ctx.lineTo(tx - 20, tierY);
+      ctx.stroke();
+    }
     ctx.beginPath();
-    ctx.arc(tx + 7, tierTopY + 11, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = reached ? lvlColors[1] : pal.faint;
+    ctx.arc(tx, tierY, 9, 0, Math.PI * 2);
+    ctx.fillStyle = reached ? pal.tierInk[idx + 1] : pal.faint;
     ctx.fill();
-
+    if (idx + 1 === m.tier) {
+      ctx.beginPath();
+      ctx.arc(tx, tierY, 15, 0, Math.PI * 2);
+      ctx.strokeStyle = tierColor;
+      ctx.stroke();
+    }
     ctx.fillStyle = reached ? pal.ink : pal.muted;
-    ctx.font = `700 19px ${sans}`;
+    ctx.font = `700 22px ${sans}`;
     ctx.fillText(
       tr("milestone-tier-" + String(lvl.name).toLowerCase()),
-      tx + 22,
-      tierTopY,
-    );
-
-    ctx.fillStyle = pal.muted;
-    ctx.font = `500 16px ${sans}`;
-    ctx.fillText(
-      truncateText(ctx, `${fmt(lvl.threshold)} ${unitStr}`, tierColW - 14),
       tx,
-      tierTopY + 38,
+      tierY + 43,
+      tierColW - 12,
     );
-
-    ctx.fillStyle = reached ? pal.accent : pal.faint;
-    ctx.font = `600 16px ${sans}`;
-    ctx.fillText(reached ? fmtDate(lvl.reachedAt) : "—", tx, tierTopY + 68);
+    ctx.fillStyle = pal.inkSoft;
+    ctx.font = `500 19px ${sans}`;
+    ctx.fillText(
+      `${fmt(lvl.threshold)} ${unitStr}`,
+      tx,
+      tierY + 76,
+      tierColW - 12,
+    );
+    ctx.fillStyle = reached ? pal.accent : pal.muted;
+    ctx.font = `600 18px ${sans}`;
+    ctx.fillText(
+      lvl.reachedAt ? fmtDate(lvl.reachedAt) : "—",
+      tx,
+      tierY + 107,
+      tierColW - 12,
+    );
   });
 
-  // 4. Footer
+  ctx.textAlign = "left";
   drawPosterFooter(ctx, {
     width: BADGE_CARD_WIDTH,
-    y: y + statsH + 26,
+    y: 1160,
+    gap: 49,
     pad,
     pal,
     sans,
@@ -2450,7 +2362,7 @@ function canvasToBlob(canvas) {
   });
 }
 
-async function savePng(canvas, filename, zotero, win, tr) {
+export async function savePng(canvas, filename, zotero, win, tr) {
   const blob = await canvasToBlob(canvas);
   const bytes = new Uint8Array(await blob.arrayBuffer());
 
@@ -3107,10 +3019,7 @@ function attach(ui, zotero, win) {
         if (report.kind === "year") {
           return `zotracer-annual-report-${report.range.start.getFullYear()}.png`;
         }
-        if (report.kind === "month") {
-          return `zotracer-monthly-report-${report.coverage.rangeStartKey.slice(0, 7)}.png`;
-        }
-        return `zotracer-weekly-report-${report.coverage.rangeStartKey}.png`;
+        return `zotracer-monthly-report-${report.coverage.rangeStartKey.slice(0, 7)}.png`;
       },
       renderPoster: (canvas, state) => {
         const data = buildReportShareData({

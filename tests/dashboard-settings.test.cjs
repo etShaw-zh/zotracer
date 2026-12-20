@@ -78,7 +78,6 @@ function frontend(options = {}) {
       cursor: 6,
       total: 6,
     }),
-    ensureWeeklyReportNotification: async () => true,
     ensureReportNotification: async (kind) => {
       manager.reportKinds.push(kind);
       return true;
@@ -341,15 +340,7 @@ test("the updates section stores notification preferences", async () => {
   badges.listeners.change();
   assert.equal(f.prefs.get("extensions.zotero.zotracer.updates.badges"), false);
 
-  const weekly = f.find("settings-updates-weekly");
-  assert.equal(weekly.checked, true);
-  weekly.checked = true;
-  weekly.listeners.change();
-  await flush();
-  assert.equal(
-    f.prefs.get("extensions.zotero.zotracer.updates.weeklyReview"),
-    true,
-  );
+  assert.equal(f.find("settings-updates-weekly"), undefined);
 
   const monthly = f.find("settings-updates-monthly");
   assert.equal(monthly.checked, true);
@@ -370,6 +361,10 @@ test("the updates section stores notification preferences", async () => {
     f.prefs.get("extensions.zotero.zotracer.updates.annualReview"),
     false,
   );
+  annual.checked = true;
+  annual.listeners.change();
+  await flush();
+  assert.deepEqual(f.ui.manager.reportKinds, ["month", "year"]);
 
   const rediscover = f.find("settings-updates-rediscover");
   assert.equal(rediscover.checked, true);
@@ -385,14 +380,15 @@ test("the updates section honours stored notification preferences", async () => 
   const f = frontend({
     prefs: [
       ["extensions.zotero.zotracer.updates.badges", false],
-      ["extensions.zotero.zotracer.updates.weeklyReview", false],
+      ["extensions.zotero.zotracer.updates.weeklyReview", true],
       ["extensions.zotero.zotracer.updates.monthlyReview", false],
     ],
   });
   f.ui.renderSettings();
   await flush();
   assert.equal(f.find("settings-updates-badges").checked, false);
-  assert.equal(f.find("settings-updates-weekly").checked, false);
+  assert.equal(f.find("settings-updates-weekly"), undefined);
+  assert.equal(f.find("settings-updates-annual").checked, true);
   assert.equal(f.find("settings-updates-monthly").checked, false);
   assert.equal(f.find("settings-updates-related").checked, false);
 });
@@ -677,7 +673,7 @@ test("status settings use full-width rows with per-item help only", async () => 
   const rows = page
     .all()
     .filter((node) => node.className === "settings-setting");
-  assert.equal(rows.length, 10, "three status rows and seven update rows");
+  assert.equal(rows.length, 9, "three status rows and six update rows");
   assert.ok(
     rows.every((row) =>
       row.children[0]?.children?.some((child) => child.tag === "h3"),
@@ -717,11 +713,8 @@ test("status bar and updates live in their own category, not General", async () 
   assert.ok(!personal.some((n) => n.id === "settings-updates-badges"));
   assert.ok(status.some((n) => n.id === "settings-status-enabled"));
   assert.ok(status.some((n) => n.id === "settings-updates-badges"));
-  assert.ok(status.some((n) => n.id === "settings-updates-weekly"));
-  assert.ok(
-    status.some((n) => n.id === "settings-updates-weekly"),
-    "update switches expose their names through the row label",
-  );
+  assert.ok(status.some((n) => n.id === "settings-updates-monthly"));
+  assert.ok(status.some((n) => n.id === "settings-updates-annual"));
   assert.equal(
     status.some((n) => n.id === "settings-updates-mark-all"),
     false,

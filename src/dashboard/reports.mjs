@@ -1,6 +1,7 @@
 /* global Zotero, PathUtils */
 import L10n from "./l10n.mjs";
 import ReportModel from "./report-model.mjs";
+import { createRecaps } from "./recaps.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const appLocale = () => (L10n ? L10n.locale() : "en-US");
 
@@ -20,27 +21,11 @@ function formatDuration(seconds) {
 
 function formatPeriodLabel(report, locale = appLocale()) {
   const { kind, range } = report;
-  const { start, end, isCurrent } = range;
-  let base;
-  if (kind === "year") {
-    base = String(start.getFullYear());
-  } else if (kind === "month") {
-    base = start.toLocaleDateString(locale, {
-      year: "numeric",
-      month: "long",
-    });
-  } else {
-    const a = start.toLocaleDateString(locale, {
-      month: "short",
-      day: "numeric",
-    });
-    const b = end.toLocaleDateString(locale, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-    base = `${a} – ${b}`;
-  }
+  const { start, isCurrent } = range;
+  const base =
+    kind === "year"
+      ? String(start.getFullYear())
+      : start.toLocaleDateString(locale, { year: "numeric", month: "long" });
   return isCurrent ? `${base} · ${tr("report-to-date")}` : base;
 }
 
@@ -98,6 +83,8 @@ function el(doc, tag, className, text) {
 function attach(ui, zotero, win) {
   const doc = win?.document || globalThis.document;
   const reportModel = resolveReportModel();
+  const recaps = createRecaps(ui, win, zotero);
+  let rendering = 0;
 
   if (!ui.reportKind) ui.reportKind = "month";
   if (!ui.reportAnchor) ui.reportAnchor = null;
@@ -189,6 +176,7 @@ function attach(ui, zotero, win) {
       btn.classList.toggle("selected", selected);
       btn.setAttribute("aria-pressed", String(selected));
       btn.addEventListener("click", () => {
+        recaps.reset();
         ui.reportArchive = mode === "archive";
         ui.renderReports();
       });
@@ -202,10 +190,13 @@ function attach(ui, zotero, win) {
       const btn = el(doc, "button", "", tr("report-kind-" + kind));
       btn.type = "button";
       btn.dataset.reportKind = kind;
+      if (ui.reportArchive && ui.reportScope === "personal")
+        ui.tagReportButton?.(btn, kind);
       const selected = ui.reportKind === kind;
       btn.classList.toggle("selected", selected);
       btn.setAttribute("aria-pressed", String(selected));
       btn.addEventListener("click", () => {
+        recaps.reset();
         ui.reportKind = kind;
         ui.renderReports();
       });
@@ -225,7 +216,7 @@ function attach(ui, zotero, win) {
       doc,
       "span",
       "report-period-label",
-      formatPeriodLabel(report),
+      report ? formatPeriodLabel(report) : "",
     );
     periodLabel.id = "report-period-label";
 
@@ -236,7 +227,7 @@ function attach(ui, zotero, win) {
     nextBtn.title = tr("report-next");
     const now = new Date();
     const currentRange = ui.model.periodRange(ui.reportKind, now);
-    nextBtn.disabled = +report.range.start >= +currentRange.start;
+    nextBtn.disabled = !report || +report.range.start >= +currentRange.start;
     nextBtn.addEventListener("click", () => shiftReportPeriod(1));
 
     const currentBtn = el(doc, "button", "text-button", "↺");
@@ -245,7 +236,8 @@ function attach(ui, zotero, win) {
     const currentTitle = tr("report-current-" + ui.reportKind);
     currentBtn.setAttribute("aria-label", currentTitle);
     currentBtn.title = currentTitle;
-    currentBtn.disabled = +report.range.start === +currentRange.start;
+    currentBtn.disabled =
+      !report || +report.range.start === +currentRange.start;
     currentBtn.addEventListener("click", resetReportToCurrent);
 
     nav.append(prevBtn, periodLabel, nextBtn, currentBtn);
@@ -268,6 +260,7 @@ function attach(ui, zotero, win) {
       }
       select.value = ui.reportGroupId == null ? "" : String(ui.reportGroupId);
       select.addEventListener("change", () => {
+        recaps.reset();
         ui.reportGroupId = select.value ? Number(select.value) : null;
         ui.renderReports();
       });
@@ -294,6 +287,7 @@ function attach(ui, zotero, win) {
       btn.setAttribute("aria-pressed", String(selected));
       btn.append(ui.icon(iconName), el(doc, "span", "", tr(labelKey)));
       btn.addEventListener("click", () => {
+        recaps.reset();
         ui.reportScope = scopeKey;
         if (scopeKey !== "collaborative") ui.reportGroupId = null;
         ui.renderReports();
@@ -308,7 +302,7 @@ function attach(ui, zotero, win) {
     shareBtn.title = tr("report-share-card");
     shareBtn.setAttribute("aria-label", tr("report-share-card"));
     shareBtn.hidden = Boolean(ui.reportArchive);
-    shareBtn.disabled = !report.metrics.total;
+    shareBtn.disabled = !report?.metrics.total;
     shareBtn.append(ui.icon("shareCard"));
     shareBtn.addEventListener("click", () => {
       if (!ui.lastReport) return;
@@ -325,7 +319,7 @@ function attach(ui, zotero, win) {
     openHtmlBtn.title = tr("report-open-html");
     openHtmlBtn.setAttribute("aria-label", tr("report-open-html"));
     openHtmlBtn.hidden = Boolean(ui.reportArchive);
-    openHtmlBtn.disabled = !report.metrics.total;
+    openHtmlBtn.disabled = !report?.metrics.total;
     openHtmlBtn.append(ui.icon("share"));
     openHtmlBtn.addEventListener("click", handleOpenHTML);
 
@@ -362,11 +356,7 @@ function attach(ui, zotero, win) {
       }
       barTrack.append(bar);
       let label;
-      if (kind === "week") {
-        label = ui.model
-          .dateOf(b.date)
-          .toLocaleDateString(locale, { weekday: "short" });
-      } else if (kind === "year") {
+      if (kind === "year") {
         label = ui.model
           .dateOf(b.date)
           .toLocaleDateString(locale, { month: "short" });
@@ -450,21 +440,7 @@ function attach(ui, zotero, win) {
     head.append(el(doc, "h2", "", tr("report-section-rhythm")));
     const meta = [];
     const locale = appLocale();
-    if (report.kind === "week" && report.rhythm.peakBucket) {
-      const d = ui.model
-        .dateOf(report.rhythm.peakBucket.date)
-        .toLocaleDateString(locale, {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-        });
-      meta.push(
-        tr("report-peak-day", {
-          date: d,
-          count: ui.compact(report.rhythm.peakBucket.total),
-        }),
-      );
-    } else if (report.kind === "month") {
+    if (report.kind === "month") {
       if (report.rhythm.peakDay) {
         meta.push(
           tr("report-peak-day", {
@@ -713,49 +689,37 @@ function attach(ui, zotero, win) {
 
     grid.append(colCard, tagCard);
 
-    if (report.kind === "month" || report.kind === "year") {
-      const authorCard = el(doc, "section", "card report-card");
-      authorCard.append(el(doc, "div", "card-heading"));
-      authorCard.firstChild.append(
-        el(doc, "h2", "", tr("report-focus-authors")),
-      );
-      if (report.focus.authors.length) {
-        const list = el(doc, "ul", "report-rank-list");
-        for (const author of report.focus.authors) {
-          const li = el(doc, "li", "report-rank-row");
-          li.append(
-            el(doc, "span", "report-rank-name", author.title),
-            el(doc, "strong", "", ui.compact(author.count)),
-          );
-          list.append(li);
-        }
-        authorCard.append(list);
-      } else {
-        authorCard.append(el(doc, "p", "empty-note", tr("report-no-entities")));
-      }
-
-      const journalCard = el(doc, "section", "card report-card");
-      journalCard.append(el(doc, "div", "card-heading"));
-      journalCard.firstChild.append(
-        el(doc, "h2", "", tr("report-focus-journals")),
-      );
-      if (report.focus.journals.length) {
-        const list = el(doc, "ul", "report-rank-list");
-        for (const journal of report.focus.journals) {
-          const li = el(doc, "li", "report-rank-row");
-          li.append(
-            el(doc, "span", "report-rank-name", journal.title),
-            el(doc, "strong", "", ui.compact(journal.count)),
-          );
-          list.append(li);
-        }
-        journalCard.append(list);
-      } else {
-        journalCard.append(
-          el(doc, "p", "empty-note", tr("report-no-entities")),
+    for (const dimension of ["authors", "journals"]) {
+      const card = el(doc, "section", "card report-card");
+      const heading = el(doc, "div", "card-heading");
+      heading.append(el(doc, "h2", "", tr("report-focus-" + dimension)));
+      card.append(heading);
+      const ranked = report.focus[dimension];
+      if (ranked.length) {
+        heading.append(
+          el(
+            doc,
+            "span",
+            "subtle",
+            tr("ranking-dimension-" + dimension) +
+              " · " +
+              ui.number(report.metrics[dimension]),
+          ),
         );
+        const list = el(doc, "ul", "report-rank-list");
+        for (const entry of ranked) {
+          const li = el(doc, "li", "report-rank-row");
+          li.append(
+            el(doc, "span", "report-rank-name", entry.title),
+            el(doc, "strong", "", ui.compact(entry.count)),
+          );
+          list.append(li);
+        }
+        card.append(list);
+      } else {
+        card.append(el(doc, "p", "empty-note", tr("report-no-entities")));
       }
-      grid.append(authorCard, journalCard);
+      grid.append(card);
     }
 
     return grid;
@@ -772,14 +736,19 @@ function attach(ui, zotero, win) {
       for (const m of report.periodMilestones) {
         const item = el(doc, "div", `report-milestone-item tier-${m.tier}`);
         const img = el(doc, "img", "report-milestone-art");
-        img.src = `chrome://zotracer/content/${m.art}`;
-        img.alt = m.title;
+        img.src = ui.badgeArtUrl?.(m) || m.art;
+        img.alt = tr("milestone-" + m.id + "-title");
         img.width = 36;
         img.height = 36;
         const info = el(doc, "div", "report-milestone-info");
         info.append(
-          el(doc, "strong", "", m.title),
-          el(doc, "span", "subtle", `${m.tierName} · ${m.reachedDate}`),
+          el(doc, "strong", "", img.alt),
+          el(
+            doc,
+            "span",
+            "subtle",
+            `${tr("milestone-tier-" + m.tierName.toLowerCase())} · ${m.reachedDate}`,
+          ),
         );
         item.append(img, info);
         list.append(item);
@@ -813,6 +782,7 @@ function attach(ui, zotero, win) {
     if (!host) return;
     const periods = reportModel.listReportPeriods({
       model: ui.model,
+      relations: ui.relations || [],
       kind: ui.reportKind,
       scope: ui.reportScope,
       groupId: ui.reportGroupId,
@@ -863,6 +833,8 @@ function attach(ui, zotero, win) {
       const row = el(doc, "button", "report-archive-row");
       row.type = "button";
       row.id = `report-archive-${period.startKey}`;
+      if (ui.reportScope === "personal")
+        ui.tagReportButton?.(row, ui.reportKind, period.start);
       row.setAttribute("aria-label", `${label}: ${tr("report-archive-open")}`);
       const info = el(doc, "span", "report-archive-info");
       info.append(
@@ -893,6 +865,7 @@ function attach(ui, zotero, win) {
         el(doc, "span", "report-archive-open", tr("report-archive-open")),
       );
       row.addEventListener("click", () => {
+        recaps.reset();
         ui.reportArchive = false;
         ui.reportAnchor = new Date(+period.start);
         ui.renderReports();
@@ -903,11 +876,40 @@ function attach(ui, zotero, win) {
     host.append(card);
   }
 
-  ui.renderReports = async function () {
+  ui.renderReports = async function ({ entering = false } = {}) {
     // Reports compare against the whole history and derive period milestones.
-    await ui.ensureAllActivities?.();
+    const run = ++rendering;
+    if (entering) {
+      // Don't expose the previous period or its export actions while loading.
+      ui.lastReport = null;
+      ui.byId("reports-view")?.replaceChildren();
+      ui.byId("reports-toolbar")?.replaceChildren();
+      recaps.before();
+    }
+    const refreshTitles =
+      entering && ui.manager?.annotationTitleRevision !== ui.titleRevision;
+    if (entering && ui.ready && ui.loadedFrom === null && !refreshTitles)
+      await ui.refreshPublications?.();
+    else await ui.ensureAllActivities?.({ refreshTitles });
+    if (
+      run !== rendering ||
+      ui.view !== "reports" ||
+      ui.ready === false ||
+      ui.loadedFrom != null ||
+      (refreshTitles &&
+        ui.manager?.annotationTitleRevision !== ui.titleRevision)
+    )
+      return;
     const host = ui.byId("reports-view");
     if (!host) return;
+    recaps.before();
+    host.replaceChildren();
+    if (ui.reportArchive) {
+      ui.lastReport = null;
+      renderToolbar(null);
+      renderArchive();
+      return;
+    }
     const report = reportModel.buildPeriodicReport({
       model: ui.model,
       kind: ui.reportKind,
@@ -919,16 +921,11 @@ function attach(ui, zotero, win) {
       collections: ui.collections || [],
       libraries: ui.libraries || [],
       publications: ui.publications || [],
+      milestones: ui.getMilestones?.(),
       now: new Date(),
     });
     ui.lastReport = report;
     renderToolbar(report);
-    host.replaceChildren();
-
-    if (ui.reportArchive) {
-      renderArchive();
-      return;
-    }
 
     if (report.coverage.partialCoverage) {
       const banner = el(
@@ -958,9 +955,12 @@ function attach(ui, zotero, win) {
         empty.append(prevBtn);
       }
       host.append(empty);
+      void ui.markReportViewed?.(report);
       return;
     }
 
+    recaps.show(host, report);
+    void ui.markReportViewed?.(report);
     const compareLabel = report.previousRange.equalElapsed
       ? tr("report-compare-to-date")
       : tr("report-compare-previous");

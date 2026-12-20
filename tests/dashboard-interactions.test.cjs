@@ -212,3 +212,58 @@ test("hourly trend returns 24 buckets and fullPeriod includes future slots", () 
   assert.equal(weekContext[26].total, 3);
   assert.equal(weekContext[27].future, true);
 });
+
+test("year trend compares calendar months across a leap year without changing the selected period", () => {
+  const now = new Date(2025, 2, 15, 12);
+  const range = model.periodRange("year", now);
+  const rows = [
+    { timestamp: "2023-12-31 11:00:00", activityType: "open_file" },
+    { timestamp: "2024-02-29 10:00:00", activityType: "add_note" },
+    { timestamp: "2024-12-31 10:00:00", activityType: "open_file" },
+    { timestamp: "2025-01-01 11:00:00", activityType: "open_file" },
+    { timestamp: "2025-03-10 09:00:00", activityType: "highlight_annotation" },
+    { timestamp: "2025-03-15 15:00:00", activityType: "open_file" },
+    { timestamp: "2025-04-01 10:00:00", activityType: "add_note" },
+  ];
+  const months = model.trendBuckets(rows, range, "month", {
+    ...model.overviewTrendOptions("year", "month"),
+    now,
+  });
+  assert.equal(months.length, 24);
+  assert.equal(months[0].start, "2024-01-01");
+  assert.equal(months[1].end, "2024-02-29");
+  assert.equal(months[1].notes, 1);
+  assert.equal(months[11].reading, 1);
+  assert.ok(months.slice(0, 12).every((m) => m.context && !m.future));
+  assert.ok(months.slice(12).every((m) => !m.context));
+  assert.equal(months[12].start, "2025-01-01");
+  assert.equal(months[12].reading, 1);
+  assert.equal(months[14].future, false);
+  assert.equal(months[14].annotations, 1);
+  assert.ok(months.slice(15).every((m) => m.future && m.total === 0));
+  assert.equal(months.at(-1).end, "2025-12-31");
+  assert.equal(
+    months.reduce((n, m) => n + m.total, 0),
+    4,
+  );
+  assert.equal(model.dayKey(range.start), "2025-01-01");
+
+  // Yearly reports and other expanded chart units keep the selected range.
+  const report = model.trendBuckets(rows, range, "month", {
+    fullPeriod: true,
+    now,
+  });
+  assert.equal(report.length, 12);
+  assert.equal(
+    report.reduce((n, m) => n + m.total, 0),
+    2,
+  );
+  for (const unit of ["day", "week"]) {
+    const buckets = model.trendBuckets(rows, range, unit, {
+      ...model.overviewTrendOptions("year", unit),
+      now,
+    });
+    assert.equal(buckets[0].start, "2025-01-01");
+    assert.ok(buckets.every((b) => !b.context));
+  }
+});

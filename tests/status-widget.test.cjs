@@ -361,9 +361,9 @@ test("unread updates mark the pill and mark all read clears it", async () => {
           unread: true,
         },
         {
-          id: "report:week:2026-W49",
+          id: "report:month:2026-11",
           kind: "report",
-          title: "Week 49",
+          title: "November 2026",
           summary: "1,284 activities",
           time: "Mon",
           unread: true,

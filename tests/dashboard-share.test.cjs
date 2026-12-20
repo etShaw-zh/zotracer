@@ -234,11 +234,65 @@ test("buildBadgeShareData, buildBadgeShareText, and renderBadgeShareCard render 
   assert.equal(canvas.width, share.BADGE_CARD_WIDTH);
   assert.equal(canvas.height, share.BADGE_CARD_HEIGHT);
   assert.ok(drawnTexts.includes("In Print"));
-  assert.ok(drawnTexts.includes("Dr. Lin"));
+  assert.match(drawnTexts[0], /^PERSONAL MILESTONE\s+·\s+Dr\. Lin$/);
   assert.doesNotMatch(
     drawnTexts.join("\n"),
     /https?:|github\.com|扫码|Scan to/,
   );
+});
+
+test("a single medal fills the portrait preview and its four thresholds stay aligned", () => {
+  const tr = (id, args) => l10n.t(id, args);
+  const badge = model
+    .milestones(makeSampleRows())
+    .find((m) => m.id === "rhythm");
+  const data = share.buildBadgeShareData({ milestone: badge, tr });
+  const image = {};
+  const images = [];
+  const labels = [];
+  const ctx = new Proxy(
+    {
+      measureText: (value) => ({ width: String(value).length * 12 }),
+      drawImage: (...args) => images.push(args),
+      fillText: (value, x, y, maxWidth) =>
+        labels.push({ value, x, y, maxWidth }),
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+    },
+    { get: (target, key) => target[key] ?? (() => {}) },
+  );
+  const canvas = { getContext: () => ctx };
+  share.renderBadgeShareCard(canvas, data, {
+    tr,
+    badgeImages: new Map([[badge.id, image]]),
+  });
+
+  assert.equal(canvas.width * 3, canvas.height * 2);
+  assert.equal(images.length, 1);
+  const [art, x, y, w, h] = images[0];
+  assert.equal(art, image);
+  assert.equal(w, h);
+  assert.ok(
+    w >= canvas.width * 0.36,
+    "the artwork alone spans over one third of the card",
+  );
+  assert.equal(x + w / 2, canvas.width / 2);
+  assert.ok(
+    y > labels[0].y && y + h < labels.find((l) => l.value === "BRONZE").y,
+  );
+  const tiers = badge.levels.map(({ name }) =>
+    labels.find((l) => l.value === name),
+  );
+  assert.equal(tiers.length, 4);
+  for (const [index, tier] of tiers.entries()) {
+    assert.equal(tier.y, tiers[0].y);
+    const threshold = labels.find(
+      (l) => l.value === badge.levels[index].threshold + " active days",
+    );
+    assert.equal(threshold.x, tier.x);
+    assert.ok(threshold.y > tier.y);
+    if (index) assert.ok(tier.x - tiers[index - 1].x >= threshold.maxWidth);
+  }
 });
 
 test("selectShareMilestones honors selected IDs up to 6 and fills remaining slots by highest tier", () => {
@@ -410,11 +464,110 @@ test("buildReportShareData enforces privacy default for focus details and buildR
   assert.doesNotMatch(caption, /https?:|github\.com|扫码|Scan to/);
 });
 
-test("renderReportShareCard renders year, month, and week reports across all locales and themes", () => {
+test("report posters count creations in the headline but all activities in the category mix", () => {
+  const report = reportModel.buildPeriodicReport({
+    kind: "month",
+    now: new Date(2025, 4, 20),
+    allRows: [
+      { activityType: "add_annotation", annotationKey: "ANNOT001" },
+      { activityType: "modify_annotation", annotationKey: "ANNOT001" },
+      { activityType: "add_note", noteKey: "NOTE0001" },
+      { activityType: "modify_note", noteKey: "NOTE0001" },
+      { activityType: "add_item", itemType: "attachment" },
+    ].map((row, index) => ({
+      id: index + 1,
+      timestamp: "2025-05-12 12:00:00",
+      libraryId: 1,
+      articleId: 100,
+      ...row,
+    })),
+  });
+  const data = share.buildReportShareData({ report });
+  assert.equal(data.metrics.annotations, 1);
+  assert.equal(data.metrics.notes, 1);
+  assert.deepEqual(
+    data.categories
+      .filter((c) => c.count > 0)
+      .map((c) => [c.id, c.count, c.percent]),
+    [
+      ["annotations", 2, 40],
+      ["notes", 2, 40],
+      ["attachments", 1, 20],
+    ],
+  );
+});
+
+function reportPosterText(data, tr) {
+  const texts = [];
+  const canvas = {
+    getContext: () =>
+      new Proxy(
+        {
+          measureText: (text) => ({ width: String(text).length * 9 }),
+          fillText: (text) => texts.push(String(text)),
+          createLinearGradient: () => ({ addColorStop() {} }),
+          createRadialGradient: () => ({ addColorStop() {} }),
+        },
+        { get: (target, key) => target[key] ?? (() => {}) },
+      ),
+  };
+  share.renderReportShareCard(canvas, data, { tr });
+  assert.equal(canvas.width, share.CARD_WIDTH);
+  assert.equal(canvas.height, share.CARD_HEIGHT);
+  return texts;
+}
+
+test("report posters share only available totals, never the names or sizes of ranked lists", () => {
+  const tr = (id, args) => l10n.t(id, args);
+  const base = reportModel.buildPeriodicReport({
+    kind: "month",
+    now: new Date(2025, 4, 20),
+    allRows: makeSampleRows(),
+  });
+  for (const [authors, journals] of [
+    [0, 0],
+    [12345, 0],
+    [undefined, 732],
+    [12345, 732],
+  ]) {
+    const report = {
+      ...base,
+      metrics: { ...base.metrics, authors, journals },
+      focus: {
+        authors: [{ name: "PRIVATE AUTHOR" }],
+        journals: [{ name: "PRIVATE JOURNAL" }],
+      },
+    };
+    const data = share.buildReportShareData({
+      report,
+      includeFocusDetails: true,
+      tr,
+    });
+    const texts = reportPosterText(data, tr);
+    assert.equal(texts.includes("Authors"), Boolean(authors));
+    assert.equal(texts.includes("Journals"), Boolean(journals));
+    assert.equal(texts.includes("12,345"), Boolean(authors));
+    assert.equal(texts.includes("732"), Boolean(journals));
+    assert.doesNotMatch(JSON.stringify([data, texts]), /PRIVATE/);
+  }
+});
+
+test("renderReportShareCard renders annual and monthly reports across all locales and themes", () => {
   const fs = require("node:fs");
   const vm = require("node:vm");
   const rows = makeSampleRows();
-  const relations = [{ libraryId: 1, articleId: 100, collectionIDs: [10] }];
+  const relations = [
+    {
+      libraryId: 1,
+      articleId: 100,
+      collectionIDs: [10],
+      authors: Array.from({ length: 27 }, (_, id) => ({
+        id,
+        name: "PRIVATE AUTHOR " + id,
+      })),
+      journal: { id: 2, name: "PRIVATE JOURNAL" },
+    },
+  ];
   const collections = [
     { id: 10, name: "Methods", parentId: null, libraryId: 1 },
   ];
@@ -441,16 +594,6 @@ test("renderReportShareCard renders year, month, and week reports across all loc
       relations,
       collections,
     }),
-    week: reportModel.buildPeriodicReport({
-      model,
-      kind: "week",
-      scope: "personal",
-      anchor: new Date("2025-05-12T12:00:00"),
-      now: new Date("2025-05-20T12:00:00"),
-      allRows: rows,
-      relations,
-      collections,
-    }),
   };
 
   const locales = fs
@@ -464,7 +607,7 @@ test("renderReportShareCard renders year, month, and week reports across all loc
     const local = context.ZoTracerL10nModule.default;
     const tr = (id, args) => local.t(id, args);
 
-    for (const kind of ["year", "month", "week"]) {
+    for (const kind of ["year", "month"]) {
       for (const theme of ["editorial", "forest"]) {
         const includeFocusDetails = kind === "month";
         const data = share.buildReportShareData({
@@ -477,25 +620,13 @@ test("renderReportShareCard renders year, month, and week reports across all loc
           locale,
           tr,
         });
-        const texts = [];
-        const canvas = {
-          width: 0,
-          height: 0,
-          getContext: () =>
-            new Proxy(
-              {
-                measureText: (text) => ({ width: String(text).length * 9 }),
-                fillText: (text) => texts.push(String(text)),
-                createLinearGradient: () => ({ addColorStop() {} }),
-                createRadialGradient: () => ({ addColorStop() {} }),
-              },
-              { get: (target, key) => target[key] ?? (() => {}) },
-            ),
-        };
-        share.renderReportShareCard(canvas, data, { tr });
-        assert.equal(canvas.width, share.CARD_WIDTH);
-        assert.equal(canvas.height, share.CARD_HEIGHT);
+        const texts = reportPosterText(data, tr);
         const joined = texts.join("\n");
+        assert.ok(texts.includes(tr("ranking-dimension-authors")));
+        assert.ok(texts.includes(tr("ranking-dimension-journals")));
+        assert.equal(data.metrics.authors, 27);
+        assert.equal(data.metrics.journals, 1);
+        assert.doesNotMatch(joined, /PRIVATE/);
         assert.ok(texts.includes("ZoTracer"));
         assert.ok(texts.includes("Dr. Lin"));
         assert.ok(texts.includes(tr("share-footer-reflection")));

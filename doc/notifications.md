@@ -1,6 +1,6 @@
 # Research updates
 
-ZoTracer's dashboard is useful when it is opened, but a static reports page gives no reason to return. Research updates are a small, local inbox of meaningful events behind the title-bar status icon. They turn periodic reports into issues, badge unlocks into moments, and rediscovery into a gentle prompt without becoming a notification feed.
+Open **Updates** in the ZoTracer sidebar to see monthly and annual reports, badge unlocks and suggestions for revisiting past work. Select a report to open that period in the dashboard.
 
 ## Goals and non-goals
 
@@ -19,7 +19,7 @@ Non-goals: OS notifications, a public feed, leaderboards, AI-generated messages,
 | --------------------- | ----------------------------------------------------------------------- |
 | Title-bar status icon | Shows the current metric, the unread state, and opens the updates panel |
 | Updates panel         | Headline stats and heatmap first, then a guided message list            |
-| Dashboard             | Reports, Milestones, Rediscover and Settings                            |
+| Dashboard             | Milestones, Rediscover and Settings                                     |
 | Settings → Status bar | Title-bar controls and notification preferences                         |
 
 The status icon is drawn as a 16px brand mark. The unread indicator sits on that mark, not on the far edge of the whole pill.
@@ -28,14 +28,14 @@ The status icon is drawn as a 16px brand mark. The unread indicator sits on that
 
 There are four message kinds.
 
-| Kind                             | Trigger                                       | Frequency              | Default                   | Primary action              |
-| -------------------------------- | --------------------------------------------- | ---------------------- | ------------------------- | --------------------------- |
-| `badge`                          | A milestone tier is reached                   | Once per badge tier    | On                        | Open Milestones             |
-| `report` (`week`/`month`/`year`) | A complete local period has activity          | At most one per period | Annual on; week/month off | Open Reports at that period |
-| `rediscover`                     | An old annotation or note is worth revisiting | At most one per week   | On                        | Open the source item        |
-| `system`                         | Update, storage or one-time introduction      | Rare                   | On                        | Open Settings               |
+| Kind                      | Trigger                                       | Frequency                   | Default | Primary action                    |
+| ------------------------- | --------------------------------------------- | --------------------------- | ------- | --------------------------------- |
+| `badge`                   | A milestone tier is reached                   | Once per badge tier         | On      | Open Milestones                   |
+| `report` (`month`/`year`) | A completed month or year has activity        | Once per period             | Both on | Open that month or year           |
+| `rediscover`              | An old annotation or note is worth revisiting | At most one every four days | On      | Open the personal Rediscover card |
+| `system`                  | Update, storage or one-time introduction      | Rare                        | On      | Open Settings                     |
 
-The settings UI groups the first two event kinds under **Messages** and the three report cadences under **Notifications**. This is a UI grouping, not a delivery channel: every item is an in-app message.
+All messages appear inside ZoTracer. Monthly and annual reports have separate switches in **Settings → Status bar**.
 
 ## Read state and the dot
 
@@ -43,6 +43,7 @@ The settings UI groups the first two event kinds under **Messages** and the thre
 - Opening the dashboard by itself does not mark anything read.
 - One unread message shows a small dot; more than one shows a count badge, capped at `9+`. The accessible label always contains the exact number.
 - All unread kinds raise the dot, including research reviews and the one-time introduction.
+- A gold star beside **Milestones** indicates unread monthly or annual reports, including those outside the current inbox page. Opening a personal report marks that issue read. Viewing the badge gallery, a group report or a different period leaves the issue unread.
 - Opening a row marks it read before navigating. A failed read update is logged and does not prevent navigation.
 - A research-review row also offers a hover/focus **Not interested** action. It records the article in `rediscover_dismissals`, marks the current message read, and hides every dismissed article from the inbox while preventing it from being offered again.
 - Multiple Zotero windows refresh from the same revision preference; a second window sees the same read state on its next refresh.
@@ -53,7 +54,6 @@ All generation is idempotent and uses stable IDs:
 
 ```text
 badge:<badge-id>:<tier>
-report:week:<ISO-year>-W<ISO-week>
 report:month:<YYYY-MM>
 report:year:<YYYY>
 rediscover:<article-key>:<period>
@@ -62,10 +62,10 @@ system:updates-intro
 
 Generation runs at startup in the background, and again from activity: a debounced check after each batch of written activity, plus an hourly tick that catches a period ending while Zotero stays open. The full-history badge pass is throttled to once every ten minutes; the other checks are aggregate queries.
 
-1. one-time introduction;
-2. badge calculation and badge events;
-3. one research review;
-4. the previous complete week, month and year reports.
+1. Check badge progress when due.
+2. Check the previous complete year, then the previous complete month.
+3. Look for a research review.
+4. Check the one-time introduction.
 
 ### Badge events
 
@@ -73,26 +73,26 @@ Badges are calculated from the same all-time data as Milestones. The first run r
 
 ### Periodic reports
 
-- A week is Monday 00:00 through Sunday 23:59 in the local time zone; a month and a year are local calendar periods.
-- Only the previous complete period is considered. Empty periods create nothing.
-- The annual review is enabled by default; weekly and monthly reviews are opt-in.
-- The message stores a compact snapshot. The full report and share card are rendered from the activity database on demand.
-- **Reports → All reports** groups every period with activity by year. Selecting a row returns to the current-report view at that exact period. Empty periods are omitted; the archive is computed from activity data, not from the notification table.
+The scheduler checks the personal library for activity during the previous complete local calendar month and year. It skips empty periods. Switching a review on also checks the last completed period. A stable ID prevents repeat messages, even after a restart.
+
+The notification stores dates and counts. Opening an annual notification takes you to the year in review. A monthly notification opens that month. A period with only library changes has a summary. **Milestones → Past recaps** rebuilds [earlier reports](dashboard.md#periodic-reports) from local activity, so they remain available after a message expires or if notifications are off.
+
+ZoTracer no longer schedules weekly reports and ignores the old `updates.weeklyReview` preference. The inbox filters existing `report:week:` rows before applying its limit, counting unread messages or checking the daily delivery allowance. This change requires no database migration.
 
 ### Research review
 
-One old annotation or note is selected from roughly 90 to 365 days ago. Candidates are grouped by article and ranked: the reader's own comments weigh most, then how much was annotated or noted, then how many separate days they came back, with recency as a small tiebreaker. Articles already surfaced in recent reviews are skipped, and an article dismissed from the panel is never offered again. The message stores the title and a short excerpt, and opens the source item directly; if the item cannot be resolved, the dashboard's Rediscover view is the fallback.
+ZoTracer groups personal annotations and notes by article. It skips articles active in the last 30 days, recent suggestions, dismissed articles and excluded or removed material. The message opens the matching article in the personal Rediscover view, even if a group or feed was previously selected. If the article falls outside the latest 2,000 candidates, ZoTracer looks it up by library and article key using the same visibility checks. The reader can then open the source from that card.
 
 ## Deep-link contract
 
-| Message      | Destination                                  |
-| ------------ | -------------------------------------------- |
-| `report`     | `view=reports`, `reportKind`, `reportAnchor` |
-| `badge`      | `view=milestones`                            |
-| `rediscover` | The Zotero item; fallback `view=rediscover`  |
-| `system`     | `view=settings`, `settingsTab=status`        |
+| Message      | Destination                                                 |
+| ------------ | ----------------------------------------------------------- |
+| `report`     | `view=reports`, `reportKind`, `reportAnchor`                |
+| `badge`      | `view=milestones`                                           |
+| `rediscover` | `view=rediscover`, `rediscoverArticle`, `rediscoverLibrary` |
+| `system`     | `view=settings`, `settingsTab=status`                       |
 
-A new dashboard window receives every parameter in its URL. If the dashboard is already open, the same request goes through the window bridge `ZoTracerDashboardView` instead of opening a second window. Report anchors are local `YYYY-MM-DD` dates and are parsed in local time.
+A new dashboard window receives every parameter in its URL. If the dashboard is already open, the same request goes through the window bridge `ZoTracerDashboardView` instead of opening a second window. Report anchors are local `YYYY-MM-DD` dates. Both routes interpret an older `reportKind=week` link as the month containing its anchor date.
 
 ## Storage
 
@@ -115,12 +115,12 @@ The payload is small and display-only: badge id/tier, period, article key, title
 
 Dismissed articles live in a separate `rediscover_dismissals` table, so the exclusion outlives the retention pruning below.
 
-Retention:
+### Retention
 
-- read reports: two years as a local archive;
-- other read updates: 90 days;
-- unread updates: never pruned;
-- list queries are capped at 50; the panel shows the latest 10, while Reports → All reports exposes the full history.
+- Read report notifications expire after two years.
+- Other read updates expire after 90 days.
+- Unread updates never expire.
+- The inbox requests up to 50 messages. **Past recaps** has no message limit.
 
 ## Settings
 
@@ -137,11 +137,9 @@ Preferences live in the dashboard's **Settings → Status bar** category, separa
 - Badge alerts: on by default;
 - Research review: on by default.
 
-**Notifications**
+**Report reminders**
 
-- Weekly review: off by default;
-- Monthly review: off by default;
-- Annual review: on by default.
+Monthly and annual reviews are enabled by default. Turning one off stops future reminders for that period and leaves the reports available in the dashboard.
 
 Each switch uses the standard settings row with a visible label; labels are translated into all eight dashboard locales. **Mark all read** stays in the title-bar inbox, not in Settings. Changes apply immediately to open windows.
 
@@ -176,5 +174,4 @@ Open design questions:
 
 - Whether **Messages / Notifications** should eventually mean delivery channels rather than event vs periodic content.
 - Whether research reviews should stay unread (current) or return to a quieter read-at-creation state.
-- Whether the archive should default to months/years instead of the selected kind when it contains many weekly entries.
 - Whether a notification should offer **Share** directly instead of opening the existing report or badge share surface.

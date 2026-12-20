@@ -51,14 +51,43 @@ test("updates can be inserted already read", async () => {
   assert.equal(await repo.unreadCount(), 0);
 });
 
+test("new report indicators are scoped to unread months and years, including issues beyond the inbox page", async () => {
+  const { repo } = await setup();
+  const year = "report:year:2025";
+  const month = "report:month:2025-12";
+  await repo.add({ id: year, kind: "report", createdAt: 10 });
+  await repo.add({ id: month, kind: "report", createdAt: 20 });
+  await repo.add({
+    id: "report:month:2025-11",
+    kind: "report",
+    createdAt: 25,
+    readAt: 30,
+  });
+  await repo.add({ id: "report:week:2025-W45", kind: "report" });
+  for (let i = 0; i < 51; i++)
+    await repo.add({
+      id: "badge:test:" + i,
+      kind: "badge",
+      createdAt: 100 + i,
+    });
+  assert.ok(
+    (await repo.list({ limit: 50 })).every((item) => item.kind !== "report"),
+  );
+  assert.deepEqual(await repo.unreadReportIds(), [month, year]);
+  await repo.markRead(month);
+  assert.deepEqual(await repo.unreadReportIds(), [year]);
+  await repo.markAllRead();
+  assert.deepEqual(await repo.unreadReportIds(), []);
+});
+
 test("updates are newest first and read state is explicit", async () => {
   const { repo } = await setup();
   await repo.add({
-    id: "report:week:2026-W48",
+    id: "report:month:2026-11",
     kind: "report",
     createdAt: 100,
-    periodStart: "2026-11-23",
-    periodEnd: "2026-11-29",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
   });
   await repo.add({
     id: "badge:reading:silver",
@@ -75,7 +104,7 @@ test("updates are newest first and read state is explicit", async () => {
     [
       "rediscover:ABCD1234:2026-12",
       "badge:reading:silver",
-      "report:week:2026-W48",
+      "report:month:2026-11",
     ],
   );
   assert.equal(await repo.unreadCount(), 3);
@@ -88,38 +117,62 @@ test("updates are newest first and read state is explicit", async () => {
   assert.deepEqual(rows, []);
 });
 
+test("legacy weekly reports stay on disk without occupying inbox slots, unread counts or delivery slots", async () => {
+  const { repo } = await setup();
+  const now = +new Date(2026, 11, 12, 14);
+  const id = "report:week:2026-W49";
+  await repo.add({
+    id: "report:month:2026-11",
+    kind: "report",
+    createdAt: now - 1,
+    payload: { kind: "month" },
+  });
+  await repo.add({ id, kind: "report", createdAt: now });
+  assert.equal(await repo.has(id), true);
+  assert.equal(await repo.unreadCount(), 1);
+  assert.equal(await repo.reviewDue(now), true);
+  for (const unreadOnly of [true, false]) {
+    const rows = await repo.list({ limit: 1, unreadOnly });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, "report:month:2026-11");
+  }
+  await repo.markRead("report:month:2026-11", now);
+  assert.equal(await repo.unreadCount(), 0);
+  assert.deepEqual(await repo.list({ unreadOnly: true }), []);
+});
+
 test("pruning removes old read updates and keeps unread ones", async () => {
   const { db, repo } = await setup();
   await repo.add({ id: "system:old", kind: "system", createdAt: 1 });
   await repo.add({ id: "system:new", kind: "system", createdAt: 2 });
   await repo.add({ id: "system:unread", kind: "system", createdAt: 3 });
   await repo.add({
-    id: "report:week:2026-W40",
+    id: "report:month:2026-10",
     kind: "report",
     createdAt: 4,
   });
   await repo.add({
-    id: "report:week:2024-W01",
+    id: "report:year:2024",
     kind: "report",
     createdAt: 5,
   });
   const now = Date.now();
   await db.queryAsync(
-    "UPDATE notifications SET read_at=? WHERE id IN ('system:old','system:new','report:week:2026-W40','report:week:2024-W01')",
+    "UPDATE notifications SET read_at=? WHERE id IN ('system:old','system:new','report:month:2026-10','report:year:2024')",
     [now],
   );
   await db.queryAsync(
-    "UPDATE notifications SET read_at=? WHERE id IN ('system:old','system:new','report:week:2026-W40')",
+    "UPDATE notifications SET read_at=? WHERE id IN ('system:old','system:new','report:month:2026-10')",
     [now - 100 * 24 * 60 * 60 * 1000],
   );
   await db.queryAsync(
-    "UPDATE notifications SET read_at=? WHERE id='report:week:2024-W01'",
+    "UPDATE notifications SET read_at=? WHERE id='report:year:2024'",
     [now - 800 * 24 * 60 * 60 * 1000],
   );
   await repo.prune(now);
   const rows = await repo.list();
   assert.deepEqual(rows.map((row) => row.id).sort(), [
-    "report:week:2026-W40",
+    "report:month:2026-10",
     "system:unread",
   ]);
 });
@@ -127,10 +180,10 @@ test("pruning removes old read updates and keeps unread ones", async () => {
 test("a period lookup finds an existing message of the same kind", async () => {
   const { repo } = await setup();
   await repo.add({ id: "rediscover:PAPER001:2026-W49", kind: "rediscover" });
-  await repo.add({ id: "report:week:2026-W49", kind: "report" });
+  await repo.add({ id: "report:month:2026-12", kind: "report" });
   assert.equal(await repo.hasPeriod("rediscover", "2026-W49"), true);
   assert.equal(await repo.hasPeriod("rediscover", "2026-W50"), false);
-  assert.equal(await repo.hasPeriod("report", "2026-W49"), true);
+  assert.equal(await repo.hasPeriod("report", "2026-12"), true);
   assert.equal(await repo.hasPeriod("badge", "2026-W49"), false);
   await assert.rejects(() => repo.hasPeriod("other", "2026-W49"));
   await assert.rejects(() => repo.hasPeriod("rediscover", ""));

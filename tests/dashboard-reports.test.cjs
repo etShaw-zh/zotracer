@@ -31,6 +31,7 @@ function row({
   noteKey = "",
   attribution,
   readingSeconds = 0,
+  ...extra
 }) {
   return {
     id,
@@ -49,6 +50,7 @@ function row({
     noteKey,
     attribution,
     readingSeconds,
+    ...extra,
   };
 }
 
@@ -93,23 +95,23 @@ test("periodRange and shiftPeriod support year intervals including leap-day clam
 });
 
 test("reportRange and previousComparisonRange compute equal-elapsed comparisons for active periods and full comparisons for completed periods", () => {
-  // Active week: Wednesday Dec 9, 2026 -> elapsedDays = 3 (Mon Dec 7..Wed Dec 9)
+  assert.deepEqual(reportModel.PERIOD_KINDS, ["month", "year"]);
   const now = new Date(2026, 11, 9, 15, 30, 0);
-  const activeWeek = reportModel.reportRange("week", now, now, model);
-  assert.equal(activeWeek.isCurrent, true);
-  assert.equal(activeWeek.totalDays, 7);
-  assert.equal(activeWeek.elapsedDays, 3);
-  assert.equal(day(activeWeek.start), "2026-12-07");
-  assert.equal(day(activeWeek.effectiveEnd), "2026-12-09");
+  const activeMonth = reportModel.reportRange("month", now, now, model);
+  assert.equal(activeMonth.isCurrent, true);
+  assert.equal(activeMonth.totalDays, 31);
+  assert.equal(activeMonth.elapsedDays, 9);
+  assert.equal(day(activeMonth.start), "2026-12-01");
+  assert.equal(day(activeMonth.effectiveEnd), "2026-12-09");
 
-  const prevActiveWeek = reportModel.previousComparisonRange(
-    "week",
-    activeWeek,
+  const prevActiveMonth = reportModel.previousComparisonRange(
+    "month",
+    activeMonth,
   );
-  assert.equal(prevActiveWeek.equalElapsed, true);
-  assert.equal(day(prevActiveWeek.start), "2026-11-30");
-  assert.equal(day(prevActiveWeek.end), "2026-12-02");
-  assert.equal(day(prevActiveWeek.fullEnd), "2026-12-06");
+  assert.equal(prevActiveMonth.equalElapsed, true);
+  assert.equal(day(prevActiveMonth.start), "2026-11-01");
+  assert.equal(day(prevActiveMonth.end), "2026-11-09");
+  assert.equal(day(prevActiveMonth.fullEnd), "2026-11-30");
 
   // Completed month: November 2026 -> full 30 days vs October full 31 days
   const pastMonth = reportModel.reportRange(
@@ -126,7 +128,7 @@ test("reportRange and previousComparisonRange compute equal-elapsed comparisons 
   assert.equal(day(prevPastMonth.end), "2026-10-31");
 });
 
-test("buildPeriodicReport aggregates weekly, monthly, and annual metrics, deltas, carryover, excerpts, collections, milestones, and publications", () => {
+test("buildPeriodicReport aggregates monthly and annual metrics, deltas, carryover, excerpts, collections, milestones, and publications", () => {
   const now = new Date(2026, 11, 9, 18, 0, 0);
   const relations = [
     {
@@ -167,6 +169,12 @@ test("buildPeriodicReport aggregates weekly, monthly, and annual metrics, deltas
       timestamp: "2026-08-12 00:00:00",
     },
     {
+      id: 503,
+      key: "PUB3",
+      title: "Forthcoming",
+      timestamp: "2026-12-31 00:00:00",
+    },
+    {
       id: 502,
       key: "PUB2",
       title: "2025 Conference Paper",
@@ -185,7 +193,7 @@ test("buildPeriodicReport aggregates weekly, monthly, and annual metrics, deltas
       articleId: 1,
       activityType: "select_tab",
     }),
-    // Dec 2026 (current month & week)
+    // Dec 2026 (current month)
     row({
       id: 2,
       timestamp: "2026-12-01 09:00:00",
@@ -211,7 +219,7 @@ test("buildPeriodicReport aggregates weekly, monthly, and annual metrics, deltas
       timestamp: "2026-12-07 11:00:00",
       articleId: 1,
       activityType: "add_note",
-      noteText: "<p>Weekly synthesis</p>",
+      noteText: "<p>Monthly synthesis</p>",
       noteKey: "NOTE1",
     }),
     row({
@@ -289,10 +297,10 @@ test("buildPeriodicReport aggregates weekly, monthly, and annual metrics, deltas
     monthly.focusedArticles[0].zoteroUri,
     "zotero://select/library/items/ART1",
   );
-  // Deduplicated excerpt check: Core claim + Weekly synthesis = 2 excerpts
+  // Deduplicated excerpt check: Core claim + Monthly synthesis = 2 excerpts
   assert.equal(monthly.focusedArticles[0].excerpts.length, 2);
   assert.equal(monthly.focus.collections[0].name, "CSCL");
-  assert.equal(monthly.focus.collections[0].delta, 5); // 6 in Dec - 1 in Nov
+  assert.equal(monthly.focus.collections[0].delta, 4); // 5 engaged records in Dec - 1 in Nov
   assert.equal(monthly.rhythm.weekdayBuckets.length, 7);
 
   // Annual report 2026
@@ -326,22 +334,6 @@ test("buildPeriodicReport aggregates weekly, monthly, and annual metrics, deltas
   assert.equal(annual.periodPublications.length, 1);
   assert.equal(annual.periodPublications[0].key, "PUB1");
 
-  // Weekly report
-  const weekly = reportModel.buildPeriodicReport({
-    model,
-    kind: "week",
-    anchor: now,
-    scope: "personal",
-    allRows: rows,
-    relations,
-    collections,
-    libraries,
-    publications,
-    now,
-  });
-  assert.equal(weekly.rhythm.buckets.length, 7);
-  assert.equal(weekly.metrics.activeDays, 2); // Dec 7 & Dec 8
-
   // Collaborative scope builds group Zotero URI and suppresses personal milestones
   const groupMonthly = reportModel.buildPeriodicReport({
     model,
@@ -369,7 +361,7 @@ test("formatReportMarkdown renders structured report and respects excerpt/link t
   const now = new Date(2026, 11, 9, 12, 0, 0);
   const report = reportModel.buildPeriodicReport({
     model,
-    kind: "week",
+    kind: "month",
     anchor: now,
     scope: "personal",
     allRows: [
@@ -400,14 +392,12 @@ test("formatReportMarkdown renders structured report and respects excerpt/link t
   const mdFull = reportModel.formatReportMarkdown(report, {
     locale: "en-US",
     tr,
-    periodLabel: "Dec 7 – Dec 13, 2026 · to date",
+    periodLabel: "December 2026 · to date",
     scopeLabel: "Personal Study",
     includeExcerpts: true,
     includeZoteroLinks: true,
   });
-  assert.ok(
-    mdFull.includes("# Weekly report — Dec 7 – Dec 13, 2026 · to date"),
-  );
+  assert.ok(mdFull.includes("# Monthly report — December 2026 · to date"));
   assert.ok(
     mdFull.includes("[Paper \\[One\\]](zotero://select/library/items/ART1)"),
   );
@@ -423,14 +413,14 @@ test("formatReportMarkdown renders structured report and respects excerpt/link t
   assert.equal(mdMinimal.includes("> Check method"), false);
 });
 
-test("Reports navigation sits in WORKSPACE before DISCOVERY and reports view controller formats period labels", () => {
+test("Reports open from the milestone cover and the report controller formats period labels", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const milestonesPos = xhtml.indexOf('data-view="milestones"');
-  const reportsPos = xhtml.indexOf('data-view="reports"');
-  const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
+  const coverPos = xhtml.indexOf('id="recap-cover"');
+  const gridPos = xhtml.indexOf('id="milestone-grid"');
   assert.ok(milestonesPos > 0);
-  assert.ok(reportsPos > milestonesPos);
-  assert.ok(reportsPos < discoveryPos);
+  assert.equal(xhtml.includes('data-view="reports"'), false);
+  assert.ok(coverPos > 0 && coverPos < gridPos);
   assert.ok(xhtml.includes('id="reports-toolbar"'));
   assert.ok(xhtml.includes('id="view-reports"'));
   assert.ok(xhtml.includes("dashboard.bundle.js"));
@@ -575,15 +565,15 @@ test("listReportPeriods groups scoped activity into local report periods", () =>
   const now = new Date(2026, 11, 9, 12);
   const periods = reportModel.listReportPeriods({
     model,
-    kind: "week",
+    kind: "month",
     scope: "personal",
     allRows: [
       row({ id: 1, timestamp: "2026-12-08 10:00:00", articleId: 1 }),
       row({ id: 2, timestamp: "2026-12-07 09:00:00", articleId: 2 }),
-      row({ id: 3, timestamp: "2026-12-02 11:00:00", articleId: 1 }),
+      row({ id: 3, timestamp: "2026-11-02 11:00:00", articleId: 1 }),
       row({
         id: 4,
-        timestamp: "2026-12-02 12:00:00",
+        timestamp: "2026-11-02 12:00:00",
         articleId: 3,
         libraryId: 2,
         attribution: "shared-unattributed",
@@ -594,7 +584,7 @@ test("listReportPeriods groups scoped activity into local report periods", () =>
   });
   assert.deepEqual(
     periods.map((period) => period.startKey),
-    ["2026-12-07", "2026-11-30"],
+    ["2026-12-01", "2026-11-01"],
   );
   assert.equal(periods[0].total, 2);
   assert.equal(periods[0].activeDays, 2);
@@ -653,6 +643,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     return node;
   };
   const toolbar = makeNode("div");
+  const recapActions = makeNode("div");
   const view = makeNode("div");
   const fakeDoc = {
     documentElement: { dataset: { theme: "light" } },
@@ -668,13 +659,17 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     workspaceRows: () => [
       row({
         id: 1,
-        timestamp: "2026-12-08 10:00:00",
+        timestamp: "2020-12-08 10:00:00",
         articleId: 1,
         libraryId: 2,
       }),
     ],
     byId: (id) =>
-      id === "reports-toolbar" ? toolbar : id === "reports-view" ? view : null,
+      ({
+        "reports-toolbar": toolbar,
+        "reports-view": view,
+        "recap-actions": recapActions,
+      })[id],
     icon: (name) => makeNode("svg:" + name),
     number: (n) => String(n),
     compact: (n) => String(n),
@@ -687,11 +682,21 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     sharedReportCall = { report, opts };
   };
   reportsUI.attach(ui, {}, { document: fakeDoc });
-  ui.reportAnchor = new Date(2026, 11, 9);
+  ui.reportAnchor = new Date(2020, 11, 9);
   ui.reportScope = "collaborative";
   await ui.renderReports();
 
   assert.equal(toolbar.children.length, 4);
+  assert.deepEqual(
+    toolbar.children[1].children.map((button) => button.dataset.reportKind),
+    ["month", "year"],
+  );
+  assert.ok(view.children.some((node) => node.className.includes("rc-month")));
+  assert.deepEqual(
+    recapActions.children.map((b) => b.className),
+    ["rc-back", "rc-music", "action-button"],
+  );
+  assert.equal(recapActions.children[1].getAttribute("aria-pressed"), "false");
   const modeControl = toolbar.children[0];
   assert.equal(modeControl.className, "period-control report-mode-control");
   assert.deepEqual(
@@ -730,6 +735,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
 
   ui.reportArchive = true;
   await ui.renderReports();
+  assert.equal(recapActions.children.length, 1);
   const archive = view.children[0];
   assert.equal(archive.className, "card report-archive");
   const archiveList = archive.children[1];
@@ -737,7 +743,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     (node) => node.className === "report-archive-row",
   );
   assert.ok(archiveRow);
-  assert.equal(archiveRow.id, "report-archive-2026-12-01");
+  assert.equal(archiveRow.id, "report-archive-2020-12-01");
   archiveRow.listeners.click();
   assert.equal(ui.reportArchive, false);
   assert.equal(ui.reportAnchor.getDate(), 1);
@@ -754,4 +760,495 @@ test("report archive counts distinct article keys without local IDs", () => {
     now: new Date(2026, 11, 9),
   });
   assert.equal(periods[0].articles, 2);
+});
+
+test("report rhythm and activity count engagement, while new marks and notes count distinct creations", () => {
+  const now = new Date(2026, 2, 31, 12);
+  const record = (date, activityType, extra = {}) =>
+    row({ timestamp: "2026-03-" + date, activityType, ...extra });
+  const mark = (minute, annotationKey, extra = {}) =>
+    record("06 10:0" + minute + ":00", "highlight_annotation", {
+      event: "add",
+      annotationKey,
+      annotationColor: "#ffd400",
+      ...extra,
+    });
+  const rows = [
+    record("01", "add_item", { articleId: 2, origin: "zotero-date-added" }),
+    record("02", "add_item", { articleId: 3, itemType: "attachment" }),
+    record("03", "trash_note", { noteKey: "T" }),
+    record("04", "delete_annotation", { annotationKey: "D" }),
+    record("05", "open_file"),
+    mark(0, "A", {
+      annotationColor: "#FFd400",
+      annotationText: "Quote",
+      attachmentKey: "PDF",
+    }),
+    mark(1, "A"),
+    mark(2, "B"),
+    mark(3, "C", { annotationColor: "url(https://example.invalid)" }),
+    record("06 10:04:00", "add_note", { noteId: 50 }),
+    record("06 10:05:00", "add_note", { noteId: 50 }),
+    record("06 10:06:00", "modify_note", { noteId: 52 }),
+    record("07", "modify_annotation", {
+      annotationKey: "A",
+      annotationComment: "A later reflection",
+      annotationColor: "#f01234",
+      attachmentKey: "PDF",
+    }),
+    record("08", "highlight_annotation", {
+      libraryId: 2,
+      annotationKey: "A",
+      attribution: "shared-unattributed",
+    }),
+    record("09", "close_file"),
+    row({ timestamp: "2026-02-28", activityType: "select_tab" }),
+  ];
+  const options = { allRows: rows, libraries, now };
+  const month = reportModel.buildPeriodicReport({ ...options, kind: "month" });
+  assert.equal(month.metrics.addedArticles, 1);
+  assert.equal(month.metrics.annotations, 3);
+  assert.equal(month.metrics.notes, 1);
+  assert.equal(month.metrics.articles, 1);
+  assert.equal(month.metrics.positiveArticles, 1);
+  assert.equal(month.metrics.activeDays, 3);
+  assert.equal(month.metrics.engagedTotal, 9);
+  assert.equal(month.metrics.charteroSeconds, 0);
+  assert.equal(month.previousMetrics.activeDays, 1);
+  assert.equal(month.carryover.continuedArticles, 1);
+  assert.equal(month.story.hasBackfill, true);
+  const html = reportModel.formatReportHTML(month, { tr: l10n.t });
+  assert.ok(html.includes(l10n.t("recap-history")));
+  assert.equal(html.includes("example.invalid"), false);
+  assert.deepEqual(month.story.dayKeys, [
+    "2026-03-05",
+    "2026-03-06",
+    "2026-03-07",
+  ]);
+  assert.deepEqual(month.story.colors, [{ color: "#ffd400", count: 2 }]);
+  assert.equal(month.story.monthlyAnnotations[2], 3);
+  assert.equal(month.story.annotatedArticles, 1);
+  assert.equal(month.story.noteDays, 1);
+  assert.equal(month.story.identity, null);
+  assert.equal(month.rhythm.peakDay.date, "2026-03-06");
+  assert.equal(month.rhythm.buckets.filter((b) => b.total).length, 3);
+  const review = month.story.revisit;
+  assert.equal(review.spanDays, 2);
+  assert.deepEqual(
+    review.moments.map((m) => m.date),
+    month.story.dayKeys,
+  );
+  assert.deepEqual(
+    review.moments.map((m) => m.kind),
+    ["reading", "annotation", "annotation"],
+  );
+  assert.equal(review.moments[1].text, "Quote");
+  assert.equal(review.moments[2].comment, "A later reflection");
+  assert.equal(review.moments[2].attachmentKey, "PDF");
+  assert.equal(review.moments[2].annotationKey, "A");
+  assert.equal(review.annotations, 3);
+  assert.equal(review.notes, 1);
+  assert.equal(
+    reportModel.buildPeriodicReport({ ...options, scope: "all" }).metrics
+      .annotations,
+    4,
+  );
+  const annual = reportModel.buildPeriodicReport({ ...options, kind: "year" });
+  assert.equal(
+    annual.rhythm.heatmap.cells.find((c) => c.date === "2026-03-01").count,
+    0,
+  );
+  assert.equal(annual.rhythm.peakMonth.date, "2026-03-01");
+  assert.equal(annual.story.activeMonths, 2);
+  assert.equal(annual.story.firstDate, "2026-02-28");
+  assert.equal(annual.story.lastDate, "2026-03-07");
+});
+
+test("revisit thresholds and diary moments use distinct local dates and retain note targets", () => {
+  const now = new Date(2026, 11, 31, 12);
+  const options = {
+    now,
+    libraries,
+    allRows: [
+      row({
+        id: 1,
+        timestamp: "2026-12-30 23:59:00",
+        activityType: "open_file",
+      }),
+      row({
+        id: 2,
+        timestamp: "2026-12-31 00:03:00",
+        activityType: "add_note",
+        noteText: "<p>Thought</p>",
+        noteKey: "N",
+      }),
+      row({
+        id: 3,
+        timestamp: "2026-12-31 20:03:00",
+        activityType: "open_file",
+      }),
+    ],
+  };
+  const month = reportModel.buildPeriodicReport({ ...options, kind: "month" });
+  assert.equal(month.metrics.revisitedArticles, 1);
+  assert.equal(month.story.revisit.moments.length, 2);
+  assert.equal(month.story.revisit.moments[1].noteKey, "N");
+  assert.equal(month.story.revisit.moments[1].text, "Thought");
+  const annual = reportModel.buildPeriodicReport({ ...options, kind: "year" });
+  assert.equal(annual.metrics.revisitedArticles, 0);
+  assert.equal(annual.mostRevisitedArticle, null);
+  assert.equal(annual.story.revisit, null);
+  assert.equal(annual.story.identity, null);
+});
+
+test("cover summaries match the full report for every year and month, including sparse records and group scopes", () => {
+  const now = new Date(2026, 11, 9, 12);
+  const rows = [
+    row({ id: 1, timestamp: "2026-12-10", activityType: "add_item" }),
+    row({ id: 2, timestamp: "2026-12-02", activityType: "add_item" }),
+    row({ id: 3, timestamp: "2026-11-02", annotationKey: "A" }),
+    row({ id: 4, timestamp: "2026-11-02", annotationKey: "A" }),
+    row({
+      id: 5,
+      timestamp: "2026-11-03",
+      annotationKey: "A",
+      libraryId: 2,
+      attribution: "shared-unattributed",
+    }),
+    row({
+      id: 6,
+      timestamp: "2025-03-01",
+      activityType: "add_note",
+      noteKey: "N",
+    }),
+    row({
+      id: 7,
+      timestamp: "2025-03-04",
+      activityType: "modify_note",
+      noteKey: "N",
+    }),
+    row({ id: 8, timestamp: "invalid" }),
+  ];
+  const options = { allRows: rows, now, libraries };
+  for (const scope of ["personal", "collaborative", "all"]) {
+    const covers = reportModel.reportCovers({ ...options, scope });
+    for (const kind of ["month", "year"]) {
+      const periods = covers[kind + "s"];
+      assert.deepEqual(
+        periods,
+        reportModel.listReportPeriods({ ...options, scope, kind }),
+      );
+      for (const period of periods) {
+        const report = reportModel.buildPeriodicReport({
+          ...options,
+          scope,
+          kind,
+          anchor: period.start,
+        });
+        for (const field of [
+          "total",
+          "activeDays",
+          "annotations",
+          "articles",
+          "notes",
+        ])
+          assert.equal(period[field], report.metrics[field]);
+        assert.deepEqual(period.identity, report.story.identity);
+        assert.equal(period.current, report.range.isCurrent);
+      }
+    }
+  }
+  const { months, years } = reportModel.reportCovers(options);
+  assert.deepEqual(
+    years.map((m) => m.startKey),
+    ["2026-01-01", "2025-01-01"],
+  );
+  assert.deepEqual(
+    months.map((m) => m.startKey),
+    ["2026-12-01", "2026-11-01", "2025-03-01"],
+  );
+  assert.equal(months[0].activeDays, 0);
+  assert.equal(months[0].total, 1);
+  assert.equal(months[1].annotations, 1);
+  assert.equal(months[2].notes, 1);
+});
+
+test("annual portraits explain their evidence, skip sparse years, and do not attribute group behavior to an individual", () => {
+  const now = new Date(2026, 11, 31, 12);
+  const reading = (articleId, d, m = 1) =>
+    row({
+      timestamp: new Date(2026, m - 1, d),
+      articleId,
+      activityType: "open_file",
+    });
+  const samples = [
+    [null, [reading(1, 1), reading(2, 1)]],
+    [
+      { id: "deep", count: 7 },
+      Array.from({ length: 7 }, (_, i) => reading(1, i + 1)),
+    ],
+    [
+      { id: "return", count: 3 },
+      [1, 2, 3].flatMap((id) => [1, 2, 3].map((d) => reading(id, d))),
+    ],
+    [
+      { id: "steady", count: 9 },
+      Array.from({ length: 9 }, (_, i) => reading(i + 1, 1, i + 1)),
+    ],
+    [
+      { id: "ink", count: 20 },
+      Array.from({ length: 20 }, (_, i) =>
+        row({
+          timestamp: new Date(2026, 1, 1 + (i % 3)),
+          annotationKey: "K" + i,
+        }),
+      ),
+    ],
+    [
+      { id: "explorer", count: 10 },
+      Array.from({ length: 10 }, (_, i) => reading(i + 1, i + 1)),
+    ],
+  ];
+  for (const [expected, allRows] of samples) {
+    const options = { now, libraries, allRows };
+    const report = reportModel.buildPeriodicReport({
+      ...options,
+      kind: "year",
+    });
+    assert.deepEqual(report.story.identity, expected);
+    if (expected) {
+      const title = l10n.t("recap-name-" + expected.id);
+      assert.ok(
+        reportModel
+          .formatReportMarkdown(report, { tr: l10n.t })
+          .includes(title),
+      );
+      assert.ok(
+        reportModel.formatReportHTML(report, { tr: l10n.t }).includes(title),
+      );
+    }
+    assert.deepEqual(
+      reportModel.reportCovers(options).years[0].identity,
+      expected,
+    );
+    assert.equal(
+      reportModel.reportCovers({ ...options, scope: "all" }).years[0].identity,
+      null,
+    );
+  }
+});
+
+test("period comparisons use elapsed days while continuity spans the complete prior period and reuses badge dates", () => {
+  const options = {
+    kind: "month",
+    now: new Date(2026, 0, 3, 12),
+    libraries,
+    allRows: [
+      row({ timestamp: "2025-12-31 23:58:00", activityType: "open_file" }),
+      row({
+        timestamp: "2026-01-01 00:10:00",
+        activityType: "add_note",
+        noteKey: "NEW",
+      }),
+      row({ timestamp: "2026-01-04 00:00:00", activityType: "open_file" }),
+    ],
+    milestones: [
+      {
+        id: "papers",
+        levels: [
+          { reachedAt: "2025-12-31 23:59:59" },
+          { reachedAt: "2026-01-01 00:00:00" },
+          { reachedAt: "2026-01-04 01:00:00" },
+        ],
+      },
+    ],
+    model: {
+      ...model,
+      milestones() {
+        assert.fail("reuse the dashboard's current badge cache");
+      },
+    },
+  };
+  const report = reportModel.buildPeriodicReport(options);
+  assert.equal(report.metrics.activeDays, 1);
+  assert.equal(report.previousMetrics.activeDays, 0);
+  assert.deepEqual(report.carryover, { continuedArticles: 1, newArticles: 0 });
+  assert.equal(report.coverage.firstDate, "2025-12-31");
+  assert.equal(report.coverage.lastDate, "2026-01-01");
+  assert.equal(report.periodMilestones.length, 1);
+  assert.equal(report.periodMilestones[0].tier, 2);
+});
+
+test("report breadth counts full Top Focus groups, beyond the top five, only for engaged articles", () => {
+  const now = new Date(2026, 10, 30);
+  const relations = Array.from({ length: 9 }, (_, i) => ({
+    libraryId: 1,
+    articleId: i + 1,
+    authors: [
+      { id: i + 1, name: "Author " + i, role: "author" },
+      { id: 100 + i, name: i % 2 ? "J. Wang" : "J. WANG", orcid: "shared-id" },
+      { name: "Series Editor", role: "editor" },
+    ],
+    journal: { id: (i % 6) + 1, name: "Journal " + (i % 6) },
+  }));
+  relations[8].journal = { id: 8, name: "Imported only" };
+  const rows = relations.map(({ articleId }) =>
+    row({
+      id: articleId,
+      articleId,
+      timestamp: "2026-11-03",
+      activityType: articleId === 9 ? "add_item" : "open_file",
+    }),
+  );
+  rows.push({ ...rows[0], id: 11, timestamp: "2026-11-05" });
+  rows.push({ ...rows[0], id: 12, articleId: 10, timestamp: "2026-11-07" });
+  rows.push({ ...rows[0], id: 13, articleId: 9, timestamp: "2025-01-01" });
+  for (const kind of ["month", "year"]) {
+    const report = reportModel.buildPeriodicReport({
+      kind,
+      now,
+      allRows: rows,
+      relations,
+      milestones: [],
+    });
+    assert.equal(report.metrics.positiveArticles, 9);
+    assert.equal(report.metrics.authors, 9);
+    assert.equal(report.metrics.journals, 6);
+    for (const dimension of ["authors", "journals"]) {
+      assert.equal(report.focus[dimension].length, 5);
+      assert.equal(
+        report.metrics[dimension],
+        model.rankEntities(rows.slice(0, 8), relations, dimension).length,
+      );
+    }
+    for (const format of [
+      reportModel.formatReportHTML,
+      reportModel.formatReportMarkdown,
+    ])
+      assert.match(
+        format(report, { tr: l10n.t }),
+        /Articles 9 · Authors 9 · Journals 6/,
+      );
+  }
+});
+
+test("an Explorer can span five journals or twenty authors across five articles with consistent cover and export evidence", () => {
+  const now = new Date(2026, 10, 30);
+  const rows = Array.from({ length: 10 }, (_, i) =>
+    row({
+      articleId: i + 1,
+      timestamp: new Date(2026, 10, 1 + (i % 3)),
+      activityType: "open_file",
+    }),
+  );
+  const relations = rows.map(({ articleId }) => ({
+    articleId,
+    libraryId: 1,
+    journal: { id: articleId, name: "Journal " + articleId },
+    authors: Array.from({ length: 4 }, (_, i) => ({
+      name: "Author " + articleId + "-" + i,
+    })),
+  }));
+  const check = (allRows, metadata, expected, extra = {}) => {
+    const options = {
+      kind: "year",
+      now,
+      libraries,
+      allRows,
+      relations: metadata,
+      milestones: [],
+      ...extra,
+    };
+    const report = reportModel.buildPeriodicReport(options);
+    assert.deepEqual(report.story.identity, expected);
+    assert.deepEqual(
+      reportModel.reportCovers(options)[options.kind + "s"][0].identity,
+      expected,
+    );
+    assert.deepEqual(
+      reportModel.listReportPeriods(options)[0].identity,
+      expected,
+    );
+    return report;
+  };
+  const five = rows.slice(0, 5);
+  const journals = {
+    id: "explorer",
+    dimension: "journals",
+    count: 5,
+    articles: 5,
+  };
+  const authors = {
+    id: "explorer",
+    dimension: "authors",
+    count: 20,
+    articles: 5,
+  };
+  const oneJournal = relations.map((r) => ({
+    ...r,
+    journal: relations[0].journal,
+  }));
+  const byJournals = check(five, relations, journals);
+  const byAuthors = check(five, oneJournal, authors);
+  for (const report of [byJournals, byAuthors]) {
+    const identity = report.story.identity;
+    const tr = (id, args) =>
+      id.startsWith("recap-why-")
+        ? `${id} ${args.count} / ${args.articles}`
+        : l10n.t(id, args);
+    const expected = `recap-why-explorer-${identity.dimension} ${identity.count} / 5`;
+    assert.equal(reportModel.identityReason(identity, tr, "en-US"), expected);
+    assert.ok(reportModel.formatReportHTML(report, { tr }).includes(expected));
+    assert.ok(
+      reportModel.formatReportMarkdown(report, { tr }).includes(expected),
+    );
+  }
+  check(rows, relations, { ...journals, articles: 10, count: 10 });
+  check(rows, [], { id: "explorer", count: 10 });
+  check(rows.slice(0, 9), [], null);
+  check(five, relations, null, { kind: "month" });
+  check(five, relations, null, { scope: "all" });
+  check(
+    five.map((r) => ({ ...r, timestamp: "2026-11-01" })),
+    relations,
+    null,
+  );
+  check(
+    five.slice(0, 4),
+    [{ ...relations[0], authors: relations.flatMap((r) => r.authors) }],
+    null,
+  );
+  check(
+    [
+      ...five,
+      ...Array.from({ length: 20 }, (_, i) =>
+        row({
+          timestamp: "2026-11-01",
+          annotationKey: "M" + i,
+        }),
+      ),
+    ],
+    relations,
+    { id: "ink", count: 20 },
+  );
+
+  // The fifth article repeats an author and a journal. A sixth paper from
+  // another period, the group library or a bare import must not tip the count.
+  const boundary = relations.map((r) => ({ ...r, authors: [...r.authors] }));
+  boundary[4].journal = boundary[0].journal;
+  boundary[4].authors[0] = { name: "  AUTHOR   1-0  " };
+  boundary[4].authors.push({ name: "Editor", role: "editor" });
+  const under = check(
+    [
+      ...five,
+      five[4],
+      { ...rows[5], libraryId: 2 },
+      { ...rows[5], activityType: "add_item" },
+      { ...rows[5], timestamp: "2025-11-01" },
+    ],
+    [...boundary, { ...relations[5], libraryId: 2 }],
+    null,
+  );
+  assert.equal(under.metrics.journals, 4);
+  assert.equal(under.metrics.authors, 19);
 });

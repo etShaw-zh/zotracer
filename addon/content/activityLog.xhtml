@@ -84,26 +84,20 @@ type="text/css"?>
           >
           <html:button
             class="nav-button"
+            id="nav-milestones"
             data-view="milestones"
             aria-label="Milestones"
             title="Milestones"
             ><html:span data-icon="award"></html:span
             ><html:span class="nav-label" data-l10n-id="nav-milestones"
               >Milestones</html:span
-            ></html:button
-          >
-          <html:button
-            class="nav-button"
-            data-view="reports"
-            aria-label="Reports"
-            data-l10n-aria-label="nav-reports"
-            title="Reports"
-            data-l10n-title="nav-reports"
-            ><html:span data-icon="reports"></html:span
-            ><html:span class="nav-label" data-l10n-id="nav-reports"
-              >Reports</html:span
-            ></html:button
-          >
+            ><html:span
+              id="nav-new-recap"
+              data-icon="spark"
+              aria-hidden="true"
+              hidden="hidden"
+            ></html:span
+          ></html:button>
           <html:div
             class="nav-caption discovery-caption"
             data-l10n-id="nav-caption-discovery"
@@ -218,6 +212,7 @@ type="text/css"?>
           ><html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
             >A little perspective on the work behind your ideas.</html:p
           ></html:div
+        ><html:div id="recap-actions" hidden="hidden"></html:div
         ><html:div id="header-status" class="header-status" hidden="hidden"
           ><html:span class="status-dot"></html:span
           ><html:span id="updated-at" data-l10n-id="status-ready"
@@ -996,6 +991,7 @@ type="text/css"?>
           aria-label="Personal milestones"
           data-l10n-aria-label="view-milestones-title"
           ><html:div class="milestone-shell"
+            ><html:div id="recap-cover"></html:div
             ><html:div id="milestone-grid" class="milestone-grid"></html:div
             ><html:div class="milestone-footer">
               <html:p class="milestone-suggestion"

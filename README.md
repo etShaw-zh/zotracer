@@ -26,10 +26,10 @@ An optional AI model can give new and existing annotations short, searchable tit
 
 ## Review your research in the dashboard
 
-- **Track reading habits** — explore the activity heatmap and generate weekly, monthly, or annual reports.
+- **Track reading habits** — explore the activity heatmap, then open [**Milestones**](doc/dashboard.md#periodic-reports) to play your year in review or pick a month from the bookshelf.
 - **Find past work** — filter by date, tag, or highlight color and see which papers you revisit.
 - **Reconnect with ideas** — use Wander to revisit notes and highlights, or select material for AI insights.
-- **Share your progress** — save a card with your activity, heatmap, and milestone badges.
+- **Share your progress** — save a PNG card or a short video of your month or year. Music is optional both while reading and when saving the video. ZoTracer creates the video on your device without paper titles, names, tags or excerpts.
 
 <img src="doc/imgs/readme/activity.png" width="840" alt="Activity grouped by article with type, color, and tag filters">
 

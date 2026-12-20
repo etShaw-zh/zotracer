@@ -1,8 +1,10 @@
 import { collectionClause } from "../collectionScope";
-import { activityTypeFor } from "./model";
+import { DiscoveryRepository } from "./discovery";
 import type { ActivityData, Connection, Hash, ItemData } from "./types";
 import { EntityStore } from "./entities";
 import {
+  activityTypeFor,
+  previewBody,
   identity,
   isIgnored,
   stableJSON,
@@ -11,25 +13,11 @@ import {
   timestampText,
   operationNames,
 } from "./model";
-export { identity, isIgnored, stableJSON } from "./model";
-
-/**
- * Bounded preview of a content body for list views.
- *
- * Zotero notes can open with a citation `<div data-citation-items="…">` whose
- * attribute alone runs to hundreds of kilobytes. A fixed window cut before the
- * first ">" contains no closing tag, so every text helper keeps the raw markup
- * and its percent-encoded payload. Starting the window after the leading tag
- * keeps the preview readable; callers still strip tags and decode entities.
- */
-export function previewBody(column: string, limit: number) {
-  return `substr(${column},CASE WHEN substr(${column},1,2) GLOB '<[a-zA-Z!/]' AND instr(${column},'>')>0 THEN instr(${column},'>')+1 ELSE 1 END,${limit})`;
-}
+export { identity, isIgnored, stableJSON, previewBody } from "./model";
 
 export interface ActivitiesQueryOptions {
   excludedItems?: string;
   summary?: boolean;
-  reviewCutoff?: number;
   visibleOnly?: boolean;
   ids?: number[];
   /** Inclusive epoch-ms bounds against the stored local timestamp text. */
@@ -51,14 +39,6 @@ function activityFilters(
   const params: any[] = [];
   if (onlyArticles) conditions.push("a.article_id IS NOT NULL");
   if (onlyArticles || options.visibleOnly) conditions.push("a.visible=1");
-  if (options.reviewCutoff !== undefined) {
-    conditions.push(
-      "EXISTS (SELECT 1 FROM items p WHERE p.id=a.article_id AND p.library_id=1 AND p.trashed_at IS NULL AND p.deleted_at IS NULL)",
-      "(a.content_id IS NOT NULL OR a.comment_content_id IS NOT NULL)",
-      "NOT EXISTS (SELECT 1 FROM activities recent INDEXED BY activities_article_time WHERE recent.article_id=a.article_id AND recent.visible=1 AND recent.timestamp>=?)",
-    );
-    params.push(timestampText(options.reviewCutoff));
-  }
   if (options.ids?.some((id) => !Number.isInteger(id) || id <= 0))
     throw new Error("Invalid activity IDs");
   if (options.ids?.length) {
@@ -298,13 +278,20 @@ export class ActivityRepository extends EntityStore {
       [row.id],
     );
   }
-  reviewRows(now: number, limit: number, excludedItems = "") {
-    const cutoff = now - 30 * 86400000;
-    return this.getActivities(limit, 0, true, {
-      to: cutoff,
-      reviewCutoff: cutoff,
+  async reviewRows(
+    now: number,
+    limit: number,
+    excludedItems = "",
+    libraryID = 1,
+  ) {
+    // Only recommend excerpts the dashboard can actually show. The inactivity
+    // filter must apply before the candidate limit, including in busy libraries.
+    const data = await new DiscoveryRepository(this.db, this).read(libraryID, {
       excludedItems,
+      limit,
+      reviewCutoff: now - 30 * 86400000,
     });
+    return data.rows;
   }
 
   async relatedArticleKeys(

@@ -163,9 +163,12 @@ function frontend(options = {}) {
       loaded.push("load");
     },
     notice: (message, kind) => notices.push({ message, kind }),
-    init: async () => {
-      inits.push("init");
-    },
+    init:
+      options.init ||
+      (async () => {
+        inits.push("init");
+        await ui.loadData();
+      }),
     debug: () => {},
   };
 
@@ -183,6 +186,7 @@ function frontend(options = {}) {
   const gate = api.attach(ui, zotero, win);
   return {
     ui,
+    zotero,
     gate,
     win,
     app,
@@ -455,6 +459,68 @@ test("the status-bar switch starts from the stored preference", async () => {
   assert.equal(statusBar.checked, false);
 });
 
+async function firstRunReport() {
+  const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+  const context = {
+    URLSearchParams: require("node:url").URLSearchParams,
+    location: {
+      search: "?view=reports&reportKind=year&reportAnchor=2024-01-01",
+    },
+  };
+  require("node:vm").runInNewContext(await controllerScript(), context);
+  const controller = context.ZoTracerActivityModule.default;
+  const env = frontend({
+    history: [COMPLETE],
+    chartero: [IDLE_CHARTERO],
+    init: controller.init,
+  });
+  context.Zotero = env.zotero;
+  const ui = env.ui;
+  Object.setPrototypeOf(ui, controller);
+  const visits = [];
+  ui.switchView = (view) =>
+    visits.push([view, ui.reportKind, ui.model.dayKey(ui.reportAnchor)]);
+  const loads = [];
+  ui.loadData = async ({ allTime }) => {
+    loads.push(allTime);
+    ui.ready = true;
+  };
+  await ui.init();
+  await flush();
+  assert.deepEqual(visits, []);
+  return { context, visits, loads, guide: env.backdrop() };
+}
+
+test("a first-run guide resumes the report link and keeps live navigation working", async () => {
+  const { context, visits, loads, guide } = await firstRunReport();
+  guide.find("onboarding-next").listeners.click();
+  guide.find("onboarding-finish").listeners.click();
+  await flush();
+  assert.deepEqual(loads, [true]);
+  assert.deepEqual(visits, [["reports", "year", "2024-01-01"]]);
+  context.ZoTracerDashboardView({
+    view: "reports",
+    reportKind: "month",
+    reportAnchor: "2025-08-01",
+  });
+  assert.deepEqual(visits.at(-1), ["reports", "month", "2025-08-01"]);
+});
+
+test("a notification during first-run recovery supersedes the original launch link", async () => {
+  const { context, visits, loads, guide } = await firstRunReport();
+  context.ZoTracerDashboardView({
+    view: "reports",
+    reportKind: "month",
+    reportAnchor: "2025-08-01",
+  });
+  assert.deepEqual(visits, []);
+  guide.find("onboarding-next").listeners.click();
+  guide.find("onboarding-finish").listeners.click();
+  await flush();
+  assert.deepEqual(visits, [["reports", "month", "2025-08-01"]]);
+  assert.deepEqual(loads, [true]);
+});
+
 test("a finished setup does not interrupt the dashboard again", async () => {
   const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
   await env.ui.init();
@@ -469,7 +535,7 @@ test("a finished setup does not interrupt the dashboard again", async () => {
   const live = env.documentElement.children.filter((node) => !node.removed);
   assert.equal(live.length, 0, "the second open shows no gate");
   assert.equal(env.app.getAttribute("inert"), undefined);
-  assert.deepEqual(env.inits, ["init"]);
+  assert.deepEqual(env.inits, ["init", "init"]);
 });
 
 test("the gate can be reopened from Settings without reloading the window", async () => {
@@ -490,6 +556,15 @@ test("the gate can be reopened from Settings without reloading the window", asyn
   assert.equal(reopened.length, 1, "a fresh dialog covers the dashboard");
   assert.notEqual(reopened[0], first);
   assert.equal(env.app.getAttribute("inert"), "");
+  reopened[0].find("onboarding-next").listeners.click();
+  reopened[0].find("onboarding-finish").listeners.click();
+  await flush();
+  assert.deepEqual(
+    env.inits,
+    ["init"],
+    "settings must not replay launch links",
+  );
+  assert.deepEqual(env.loaded, ["load", "load"]);
 });
 
 test("unfinished data brings the gate back even after a finished setup", async () => {

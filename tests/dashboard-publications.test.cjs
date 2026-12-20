@@ -2,6 +2,12 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
 
+function isReadQuery(sql) {
+  return ["select", "pragma"].includes(
+    sql.match(/^[^a-z]*[^ ]+/i)?.[0].toLowerCase(),
+  );
+}
+
 test("normalizePublicationTimestamp handles Zotero date formats and dateAdded fallback", () => {
   const { normalizePublicationTimestamp } = loadTS(
     "src/modules/dashboardPublications.ts",
@@ -14,6 +20,10 @@ test("normalizePublicationTimestamp handles Zotero date formats and dateAdded fa
       "2026-01-01 10:00:00",
     ),
     "2024-05-12 00:00:00",
+  );
+  assert.equal(
+    normalizePublicationTimestamp("2024", ""),
+    "2024-01-01 00:00:00",
   );
   assert.equal(
     normalizePublicationTimestamp("2024-00-00 2024", "2026-01-01 10:00:00"),
@@ -50,11 +60,7 @@ test("readDashboardPublications reads, deduplicates, attaches creators, and keep
           queryAsync: async (sql, params) => {
             sqlCalls.push(sql);
             capturedParams = params;
-            const command = sql
-              .match(/^[^a-z]*[^ ]+/i)
-              ?.toString()
-              .toLowerCase();
-            if (!["select", "pragma"].includes(command)) return undefined;
+            if (!isReadQuery(sql)) return undefined;
             if (sql.includes("itemCreators")) {
               return [
                 {
@@ -149,6 +155,29 @@ test("readDashboardPublications reads, deduplicates, attaches creators, and keep
   assert.equal(items[2].creators.length, 1);
   assert.equal(items[1].timestamp, "2024-01-10 10:15:00");
   assert.equal(items[2].timestamp, "2025-08-01 00:00:00");
+  assert.equal(items[0].dateSource, "publication");
+  assert.equal(items[1].dateSource, "dateAdded");
+  assert.equal(items[2].dateSource, "publication");
+
+  const { default: reports } = await import(
+    "../src/dashboard/report-model.mjs"
+  );
+  const { default: model } = await import("../src/dashboard/model.mjs");
+  const report = (year) =>
+    reports.buildPeriodicReport({
+      now: new Date(2026, 0, 1),
+      kind: "year",
+      anchor: new Date(year, 0, 1),
+      publications: items,
+    });
+  assert.equal(report(2024).periodPublications.length, 0);
+  assert.equal(report(2025).periodPublications[0].date, "2025-08");
+  assert.equal(
+    model
+      .milestones([], { publications: items })
+      .find((badge) => badge.id === "publications").metric,
+    3,
+  );
 });
 
 test("readDashboardPublications degrades gracefully when creators query fails", async () => {
@@ -159,6 +188,7 @@ test("readDashboardPublications degrades gracefully when creators query fails", 
         Libraries: { userLibraryID: 1 },
         DB: {
           queryAsync: async (sql) => {
+            if (!isReadQuery(sql)) return undefined;
             if (sql.includes("itemCreators")) {
               throw new Error("missing creator column");
             }
@@ -194,7 +224,8 @@ test("readDashboardPublications returns an empty array when Zotero.DB errors or 
     Zotero: {
       Libraries: { userLibraryID: 1 },
       DB: {
-        queryAsync: async () => {
+        queryAsync: async (sql) => {
+          if (!isReadQuery(sql)) return undefined;
           throw new Error("DB locked");
         },
       },

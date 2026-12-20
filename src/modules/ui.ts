@@ -24,7 +24,7 @@ import {
 } from "./activitySummary";
 import { ActivityLog } from "./activitiesLog";
 import type { NotificationRecord } from "./db/notifications";
-import { WEEKLY_REVIEW_PREF } from "./weeklyReport";
+import type { ReportKind } from "./periodicReport";
 import { UPDATES_REVISION_PREF } from "./database";
 
 import { COLLECTION_PREF } from "./collectionScope";
@@ -77,8 +77,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-title": "Updates",
     "updates-hint": "Milestones, reports and reviews from your reading.",
     "updates-empty-title": "No updates yet",
-    "updates-empty":
-      "Finish a week of reading, unlock a milestone, or revisit an old note. Choose what arrives under Settings → Status bar.",
     "updates-mark-all": "Mark all read",
     "updates-unread": "{ $count } unread updates",
     "updates-settings": "Settings",
@@ -89,7 +87,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "System",
     "updates-batch-title": "New milestones",
     "updates-batch-summary": "{ $count } new tiers unlocked",
-    "updates-report-weekly": "Weekly report",
     "updates-report-monthly": "Monthly report",
     "updates-report-annual": "Annual review",
     "updates-report-summary": "{ $period } · { $count } activities",
@@ -154,8 +151,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-title": "动态",
     "updates-hint": "来自你阅读的徽章、报告和研究回顾。",
     "updates-empty-title": "暂无研究动态",
-    "updates-empty":
-      "完成一周阅读、解锁徽章，或回看一条旧笔记后，这里会出现内容。可在“设置 → 状态栏”中选择接收哪些动态。",
     "updates-mark-all": "全部已读",
     "updates-unread": "{ $count } 条未读动态",
     "updates-settings": "设置",
@@ -166,7 +161,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "系统",
     "updates-batch-title": "新的里程碑",
     "updates-batch-summary": "解锁了 { $count } 个新等级",
-    "updates-report-weekly": "每周回顾",
     "updates-report-monthly": "每月回顾",
     "updates-report-annual": "年度回顾",
     "updates-report-summary": "{ $period } · { $count } 条活动",
@@ -229,8 +223,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-attachments": "Anhänge",
     "status-widget-category-library": "Bibliothek",
     "updates-title": "Neuigkeiten",
-    "updates-empty":
-      "Beende eine Lesewoche, schalte einen Meilenstein frei oder sieh dir eine alte Notiz an. Unter Einstellungen → Statusleiste legst du fest, was erscheint.",
     "updates-empty-title": "Noch keine Neuigkeiten",
     "updates-hint": "Meilensteine, Berichte und Rückblicke aus deiner Lektüre.",
     "updates-mark-all": "Alle als gelesen markieren",
@@ -241,7 +233,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "System",
     "updates-batch-title": "Neue Meilensteine",
     "updates-batch-summary": "{ $count } neue Stufen erreicht",
-    "updates-report-title": "Wochenbericht",
     "updates-report-summary": "{ $period } · { $count } Aktivitäten",
     "badge-name-rhythm": "Forschungsrhythmus",
     "badge-name-papers": "Papierspur",
@@ -257,7 +248,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-gold": "Gold",
     "badge-tier-diamond": "Diamant",
     "updates-settings": "Einstellungen",
-    "updates-report-weekly": "Wochenbericht",
     "updates-report-monthly": "Monatsbericht",
     "updates-report-annual": "Jahresrückblick",
     "updates-intro-title": "Forschungs-Updates",
@@ -307,8 +297,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-attachments": "Archivos adjuntos",
     "status-widget-category-library": "Biblioteca",
     "updates-title": "Novedades",
-    "updates-empty":
-      "Completa una semana de lectura, desbloquea un hito o revisa una nota antigua. Elige qué aparece en Ajustes → Barra de estado.",
     "updates-empty-title": "Aún no hay novedades",
     "updates-hint": "Hitos, informes y revisiones de tu lectura.",
     "updates-mark-all": "Marcar todo como leído",
@@ -319,7 +307,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "Sistema",
     "updates-batch-title": "Nuevos hitos",
     "updates-batch-summary": "{ $count } niveles nuevos",
-    "updates-report-title": "Informe semanal",
     "updates-report-summary": "{ $period } · { $count } actividades",
     "badge-name-rhythm": "Ritmo de investigación",
     "badge-name-papers": "Rastro de artículos",
@@ -335,7 +322,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-gold": "Oro",
     "badge-tier-diamond": "Diamante",
     "updates-settings": "Ajustes",
-    "updates-report-weekly": "Informe semanal",
     "updates-report-monthly": "Informe mensual",
     "updates-report-annual": "Revisión anual",
     "updates-intro-title": "Novedades de investigación",
@@ -387,8 +373,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-attachments": "Pièces jointes",
     "status-widget-category-library": "Bibliothèque",
     "updates-title": "Nouveautés",
-    "updates-empty":
-      "Terminez une semaine de lecture, débloquez un jalon ou relisez une ancienne note. Choisissez ce qui apparaît dans Paramètres → Barre d'état.",
     "updates-empty-title": "Aucune nouveauté pour l'instant",
     "updates-hint": "Jalons, bilans et relectures issus de vos lectures.",
     "updates-mark-all": "Tout marquer comme lu",
@@ -399,7 +383,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "Système",
     "updates-batch-title": "Nouveaux jalons",
     "updates-batch-summary": "{ $count } nouveaux niveaux",
-    "updates-report-title": "Bilan hebdomadaire",
     "updates-report-summary": "{ $period } · { $count } activités",
     "badge-name-rhythm": "Rythme de recherche",
     "badge-name-papers": "Traces de lecture",
@@ -415,7 +398,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-gold": "Or",
     "badge-tier-diamond": "Diamant",
     "updates-settings": "Paramètres",
-    "updates-report-weekly": "Bilan hebdomadaire",
     "updates-report-monthly": "Bilan mensuel",
     "updates-report-annual": "Bilan annuel",
     "updates-intro-title": "Nouveautés de recherche",
@@ -465,8 +447,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-attachments": "添付ファイル",
     "status-widget-category-library": "ライブラリ",
     "updates-title": "更新",
-    "updates-empty":
-      "1週間の読書を終える、バッジを解除する、古いノートを見返すと、ここに表示されます。設定 → ステータスバーで表示内容を選べます。",
     "updates-empty-title": "まだ更新はありません",
     "updates-hint": "読書から生まれたバッジ、レポート、振り返りです。",
     "updates-mark-all": "すべて既読にする",
@@ -477,7 +457,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "システム",
     "updates-batch-title": "新しいマイルストーン",
     "updates-batch-summary": "{ $count } 個の新しいレベル",
-    "updates-report-title": "週次レポート",
     "updates-report-summary": "{ $period } · { $count } 件のアクティビティ",
     "badge-name-rhythm": "研究リズム",
     "badge-name-papers": "論文の軌跡",
@@ -493,7 +472,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-gold": "ゴールド",
     "badge-tier-diamond": "ダイヤモンド",
     "updates-settings": "設定",
-    "updates-report-weekly": "週次レポート",
     "updates-report-monthly": "月次レポート",
     "updates-report-annual": "年間レビュー",
     "updates-intro-title": "研究の更新",
@@ -544,8 +522,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-attachments": "첨부 파일",
     "status-widget-category-library": "서재",
     "updates-title": "업데이트",
-    "updates-empty":
-      "일주일 읽기를 마치거나 배지를 잠금 해제하거나 오래된 노트를 다시 보면 여기에 표시됩니다. 설정 → 상태 표시줄에서 받을 항목을 선택하세요.",
     "updates-empty-title": "아직 업데이트가 없습니다",
     "updates-hint": "읽기 활동에서 나온 배지, 보고서, 되돌아보기입니다.",
     "updates-mark-all": "모두 읽음으로 표시",
@@ -556,7 +532,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "시스템",
     "updates-batch-title": "새로운 마일스톤",
     "updates-batch-summary": "{ $count }개의 새 단계",
-    "updates-report-title": "주간 보고서",
     "updates-report-summary": "{ $period } · { $count }개 활동",
     "badge-name-rhythm": "연구 리듬",
     "badge-name-papers": "논문 흔적",
@@ -572,7 +547,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-gold": "골드",
     "badge-tier-diamond": "다이아몬드",
     "updates-settings": "설정",
-    "updates-report-weekly": "주간 보고서",
     "updates-report-monthly": "월간 보고서",
     "updates-report-annual": "연간 리뷰",
     "updates-intro-title": "연구 업데이트",
@@ -623,8 +597,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "status-widget-category-attachments": "Anexos",
     "status-widget-category-library": "Biblioteca",
     "updates-title": "Novidades",
-    "updates-empty":
-      "Conclua uma semana de leitura, desbloqueie um selo ou reveja uma nota antiga. Escolha o que aparece em Configurações → Barra de status.",
     "updates-empty-title": "Ainda não há novidades",
     "updates-hint": "Selos, relatórios e revisões da sua leitura.",
     "updates-mark-all": "Marcar tudo como lido",
@@ -635,7 +607,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-kind-system": "Sistema",
     "updates-batch-title": "Novos marcos",
     "updates-batch-summary": "{ $count } novos níveis",
-    "updates-report-title": "Relatório semanal",
     "updates-report-summary": "{ $period } · { $count } atividades",
     "badge-name-rhythm": "Ritmo de pesquisa",
     "badge-name-papers": "Trilha de artigos",
@@ -651,7 +622,6 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "badge-tier-gold": "Ouro",
     "badge-tier-diamond": "Diamante",
     "updates-settings": "Configurações",
-    "updates-report-weekly": "Relatório semanal",
     "updates-report-monthly": "Relatório mensal",
     "updates-report-annual": "Revisão anual",
     "updates-intro-title": "Novidades de pesquisa",
@@ -752,6 +722,7 @@ function updateFromRecord(
     typeof payload[key] === "string" ? (payload[key] as string) : fallback;
   let title: string;
   let summary: string;
+  let reportKind: ReportKind | undefined;
   switch (row.kind) {
     case "badge":
       if (payload.batch === true) {
@@ -778,26 +749,11 @@ function updateFromRecord(
       }
       break;
     case "report": {
-      const reportKind =
-        payload.kind === "month"
-          ? "month"
-          : payload.kind === "year"
-            ? "year"
-            : "week";
-      // The catalogs name the cadences weekly/monthly/annual, not week/month/year.
-      const reportTitleKey = {
-        week: "updates-report-weekly",
-        month: "updates-report-monthly",
-        year: "updates-report-annual",
-      }[reportKind];
-      title = localizedString(
-        reportTitleKey,
+      reportKind = payload.kind === "year" ? "year" : "month";
+      title =
         reportKind === "year"
-          ? "Annual review"
-          : reportKind === "month"
-            ? "Monthly report"
-            : "Weekly report",
-      );
+          ? localizedString("updates-report-annual", "Annual review")
+          : localizedString("updates-report-monthly", "Monthly report");
       const period =
         row.periodStart && row.periodEnd
           ? `${row.periodStart} – ${row.periodEnd}`
@@ -845,20 +801,11 @@ function updateFromRecord(
         summary = label("summary", "");
       }
   }
-  let reportKind: StatusUpdate["reportKind"];
   let articleKey: string | undefined;
   let libraryID: number | undefined;
   if (row.kind === "rediscover") {
     articleKey = String(payload.articleKey || "") || undefined;
     libraryID = Number(payload.libraryID) || undefined;
-  }
-  if (row.kind === "report") {
-    reportKind =
-      payload.kind === "month"
-        ? "month"
-        : payload.kind === "year"
-          ? "year"
-          : "week";
   }
   let time: string;
   try {
@@ -903,7 +850,6 @@ type StatusDatabase = {
     articleKey: string,
     notificationId?: string,
   ) => Promise<void>;
-  ensureWeeklyReportNotification: () => Promise<boolean>;
 };
 
 type ZotracerNamespace = {
@@ -1319,14 +1265,14 @@ export class UIManager {
             view?: string;
             settingsTab?: string;
             releaseVersion?: string;
-            reportKind?: "week" | "month" | "year";
+            reportKind?: ReportKind;
             reportAnchor?: string;
             rediscoverArticle?: string;
             rediscoverLibrary?: number;
           } = {};
           if (update.kind === "report") {
             options.view = "reports";
-            options.reportKind = update.reportKind || "week";
+            options.reportKind = update.reportKind || "month";
             options.reportAnchor = update.periodStart;
           } else if (update.kind === "badge") {
             options.view = "milestones";
@@ -1471,7 +1417,7 @@ export class UIManager {
       view?: string;
       settingsTab?: string;
       releaseVersion?: string;
-      reportKind?: "week" | "month" | "year";
+      reportKind?: ReportKind;
       reportAnchor?: string;
       rediscoverArticle?: string;
       rediscoverLibrary?: number;

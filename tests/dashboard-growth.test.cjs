@@ -259,6 +259,39 @@ test("every milestone maps to an existing 256px transparent PNG medallion", () =
     assert.ok(png[25] === 6 || png.includes(Buffer.from("tRNS")));
   }
 });
+test("five dated annual medals have independent artwork and do not extend the nine milestone tiers", async () => {
+  const { emblems, loadArt } = await import("../src/dashboard/recap-art.mjs");
+  const badges = model.milestones([]);
+  const catalog = badges.map((badge) =>
+    fs.readFileSync(path.join("addon/content", badge.art)),
+  );
+  assert.equal(badges.length, 9);
+  assert.deepEqual(Object.keys(emblems).sort(), [
+    "deep",
+    "explorer",
+    "ink",
+    "return",
+    "steady",
+  ]);
+  const doc = { createElementNS: () => ({}) };
+  for (const id of Object.keys(emblems)) {
+    const image = loadArt({}, doc, id);
+    assert.equal(image.src, "badges/annual-" + id + ".png");
+    const bytes = fs.readFileSync(path.join("addon/content", image.src));
+    assert.equal(bytes.subarray(1, 4).toString("ascii"), "PNG");
+    assert.equal(bytes.readUInt32BE(16), 256);
+    assert.equal(bytes.readUInt32BE(20), 256);
+    assert.equal(bytes[25], 6);
+    assert.equal(
+      catalog.some((other) => bytes.equals(other)),
+      false,
+    );
+    catalog.push(bytes);
+  }
+  assert.equal(loadArt({}, doc, null), null);
+  assert.equal(loadArt({}, doc, "constructor"), null);
+});
+
 test("sortMilestones places earned badges by highest tier first and preserves catalog order", () => {
   const sorted = model.sortMilestones([
     { id: "rhythm", tier: 0 },

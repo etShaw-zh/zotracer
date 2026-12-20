@@ -86,6 +86,109 @@ test("discovery caps newest eligible events and never writes while reading", asy
   assert.equal(data.rows.at(-1).id, 3);
 });
 
+test("an inbox recommendation can be resolved past the recent evidence cap without bypassing visibility", async () => {
+  const db = new Connection();
+  await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
+  const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
+  const repo = new ActivityRepository(db, hash);
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      Libraries: { userLibraryID: 1, getAll: () => [] },
+      Prefs: { get: () => undefined, set() {} },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  manager.run = (operation) => operation();
+  manager.db = db;
+  manager.repository = repo;
+  const now = Date.now();
+  const old = now - 400 * 86400000;
+  for (const libraryID of [1, 2]) {
+    await repo.record({
+      event: "add",
+      sourceType: "item",
+      sourceID: "old-" + libraryID,
+      article: {
+        key: "PAPER001",
+        libraryID,
+        itemType: "book",
+        title: "Paper",
+        article: {},
+      },
+      subject: {
+        key: "NOTE0001",
+        libraryID,
+        itemType: "note",
+        parentKey: "PAPER001",
+        body: "Idea " + libraryID,
+      },
+      timestamp: old,
+    });
+  }
+  await repo.record({
+    event: "add",
+    sourceType: "item",
+    sourceID: "recent",
+    subject: {
+      key: "RECENT",
+      libraryID: 1,
+      itemType: "note",
+      body: "Recent text",
+    },
+    timestamp: now,
+  });
+  db.sqlite
+    .exec(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<2000)
+    INSERT INTO activities(occurred_at,timestamp,recorded_at,event_type,subject_item_id,source_type,source_event,source_id,details_json,content_id,visible)
+    SELECT x,timestamp,x,'note_add',subject_item_id,'item','add','copy-'||x,details_json,content_id,1 FROM activities JOIN n WHERE source_id='recent'`);
+  assert.equal(await manager.ensureRediscoverNotification(), true);
+  const { NotificationRepository } = loadTS("src/modules/db/notifications.ts");
+  const [message] = await new NotificationRepository(db).list();
+  const { articleKey, libraryID } = message.payload;
+  assert.deepEqual(
+    { articleKey, libraryID },
+    { articleKey: "PAPER001", libraryID: 1 },
+  );
+  const query = db.queryAsync.bind(db);
+  let targeted = false;
+  db.queryAsync = async (sql, params) => {
+    if (sql.includes("discovery_library_id") && params.includes(articleKey)) {
+      targeted = true;
+      const plan = db.sqlite
+        .prepare("EXPLAIN QUERY PLAN " + sql)
+        .all(...params);
+      assert.ok(
+        plan.some(({ detail }) =>
+          /SEARCH a USING INDEX activities_article_time \(article_id=/.test(
+            detail,
+          ),
+        ),
+      );
+    }
+    return query(sql, params);
+  };
+  const data = await manager.getDiscoveryEvidence({
+    focus: { articleKey, libraryID },
+  });
+  assert.ok(targeted);
+  assert.equal(data.capReached, true);
+  assert.equal(data.rows.length, 2000);
+  assert.ok(!data.rows.some((row) => row.articleKey === articleKey));
+  assert.equal(data.focusedRows.length, 1);
+  assert.equal(data.focusedRows[0].noteText, "Idea 1");
+  db.queryAsync = query;
+  const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
+  const discovery = new DiscoveryRepository(db, repo);
+  const lookup = (excludedItems = "") =>
+    discovery.read(1, { articleKey, excludedItems });
+  assert.equal((await lookup('["library:1:key:PAPER001"]')).rows.length, 0);
+  await db.queryAsync(
+    "UPDATE items SET trashed_at=1 WHERE zotero_key='NOTE0001' AND library_id=1",
+  );
+  assert.equal((await lookup()).rows.length, 0);
+  assert.equal((await repo.reviewRows(now, 2000)).length, 0);
+});
+
 test("only newest 2000 candidates scanned even when HTML notes are blank, projection remains bounded", async () => {
   const db = new Connection();
   await loadTS("src/modules/db/migration.ts").initializeDatabase(db);

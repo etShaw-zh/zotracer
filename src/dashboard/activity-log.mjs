@@ -4,6 +4,8 @@ import { releaseNotesFor, releaseNotesVersions } from "./release-notes.mjs";
 import l10n from "./l10n.mjs";
 const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
 const appLocale = () => (l10n ? l10n.locale() : "en-US");
+// Older weekly links open the calendar month containing their anchor.
+const reportKindForLink = (kind) => (kind === "year" ? "year" : "month");
 const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
 const countActivities = (count) =>
   msg(countId("count-activities", count), {
@@ -59,8 +61,8 @@ const ZoTracerActivityLog = {
   /** Epoch-ms lower bound loaded from SQL; null means the whole timeline. */
   loadedFrom: null,
   loadRequestId: 0,
-  /** All-time totals kept in sync while views load only a window. */
-  loadAllRequested: false,
+  /** Concurrent report, milestone and share requests use the same load. */
+  allActivitiesLoad: null,
   focusedArticles: null,
   focusArticleLabel: "",
   breakdown: "collections",
@@ -263,10 +265,29 @@ const ZoTracerActivityLog = {
     const date = new Date(+match[1], +match[2] - 1, +match[3]);
     return Number.isFinite(+date) ? date : null;
   },
-  async init() {
-    if (!this.bound) this.bind();
+  installDashboardRoute() {
+    if (this.routeInstalled) return;
+    this.routeInstalled = true;
+    try {
+      this.pendingView = Object.fromEntries(
+        new URLSearchParams(globalThis.location?.search || ""),
+      );
+    } catch {
+      this.pendingView = null;
+    }
     globalThis.ZoTracerDashboardView = (request) => {
-      if (request?.reportKind) this.reportKind = request.reportKind;
+      // A newer notification supersedes the launch URL even during setup.
+      if (!this.ready) {
+        this.pendingView = request;
+        return;
+      }
+      if (request?.view === "reports") {
+        this.resetRecap?.();
+        this.reportScope = "personal";
+        this.reportGroupId = null;
+      }
+      if (request?.reportKind)
+        this.reportKind = reportKindForLink(request.reportKind);
       if (request?.reportKind || request?.reportAnchor)
         this.reportArchive = false;
       if (request?.reportAnchor) {
@@ -280,48 +301,7 @@ const ZoTracerActivityLog = {
           libraryID: Number(request.rediscoverLibrary) || undefined,
         };
       }
-      if (request?.view) this.switchView(request.view);
-      if (request?.releaseVersion) this.openRelease(request.releaseVersion);
-    };
-    try {
-      const params = new URLSearchParams(globalThis.location?.search || "");
-      this.initialView = params.get("view");
-      this.initialRelease = params.get("releaseVersion");
-      this.initialReportKind = params.get("reportKind");
-      this.initialReportAnchor = params.get("reportAnchor");
-      this.settingsTab = params.get("settingsTab");
-      const rediscoverArticle = params.get("rediscoverArticle");
-      if (rediscoverArticle) {
-        this.rediscoverFocus = {
-          articleKey: rediscoverArticle,
-          libraryID: Number(params.get("rediscoverLibrary")) || undefined,
-        };
-      }
-    } catch {
-      this.initialView = null;
-      this.initialReportKind = null;
-      this.initialReportAnchor = null;
-    }
-    try {
-      await Promise.all([
-        Zotero.initializationPromise,
-        Zotero.unlockPromise,
-        Zotero.uiReadyPromise,
-      ]);
-      this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
-      await this.loadData();
-      const requested = this.initialView;
-      if (this.initialReportKind) this.reportKind = this.initialReportKind;
-      if (this.initialReportAnchor) {
-        const anchor = this.parseAnchor(this.initialReportAnchor);
-        if (anchor) this.reportAnchor = anchor;
-      }
-      if (this.initialReportKind || this.initialReportAnchor)
-        this.reportArchive = false;
       if (
-        this.ready &&
-        requested &&
-        requested !== this.view &&
         [
           "overview",
           "activity",
@@ -332,11 +312,30 @@ const ZoTracerActivityLog = {
           "insights",
           "wander",
           "settings",
-        ].includes(requested)
+        ].includes(request?.view)
       )
-        this.switchView(requested);
-      if (this.ready && this.initialRelease)
-        this.openRelease(this.initialRelease);
+        this.switchView(request.view);
+      if (request?.releaseVersion) this.openRelease(request.releaseVersion);
+    };
+  },
+  async init() {
+    this.installDashboardRoute();
+    if (!this.bound) this.bind();
+    try {
+      await Promise.all([
+        Zotero.initializationPromise,
+        Zotero.unlockPromise,
+        Zotero.uiReadyPromise,
+      ]);
+      this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
+      await this.loadData({
+        allTime: ["milestones", "reports"].includes(this.pendingView?.view),
+      });
+      if (this.ready && this.pendingView) {
+        const request = this.pendingView;
+        this.pendingView = null;
+        globalThis.ZoTracerDashboardView(request);
+      }
     } catch (error) {
       Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
         code: error?.result,
@@ -557,7 +556,8 @@ const ZoTracerActivityLog = {
       }
     };
     return this.model.activityWindow(now, {
-      allTime: this.view === "milestones" || this.loadAllRequested === true,
+      allTime: this.view === "milestones" || this.view === "reports",
+      period: this.view === "overview" ? this.period : undefined,
       periodStart: startOf(
         this.period,
         this.customDateFrom || read("date-from"),
@@ -575,18 +575,19 @@ const ZoTracerActivityLog = {
           : undefined,
     });
   },
-  async loadData() {
+  async loadData({ allTime = false } = {}) {
     this.debug?.("load activity data");
     if (!this.manager) return this.init();
     const refresh = this.byId("refresh-btn");
     refresh.disabled = true;
     this.notice(msg("status-loading"), "loading");
     const requestId = ++this.loadRequestId;
-    const needed = this.activityWindowStart();
+    const needed = allTime ? 0 : this.activityWindowStart();
     const from = needed > 0 ? needed : undefined;
     const paged = typeof this.manager.getDashboardActivitiesPage === "function";
     try {
       await this.manager.init();
+      if (requestId !== this.loadRequestId) return;
       const titleRevision = this.manager.annotationTitleRevision;
       const pubRequestId = ++this.publicationsRequestId;
       const [rows, relations, publications] = await Promise.all([
@@ -604,13 +605,30 @@ const ZoTracerActivityLog = {
           : Promise.resolve([]),
       ]);
       if (requestId !== this.loadRequestId) return;
-      this.titleRevision = titleRevision;
-      this.loadedFrom = paged ? (from ?? null) : null;
-
-      if (pubRequestId === this.publicationsRequestId)
-        this.publications = Array.isArray(publications) ? publications : [];
       const collectionData =
         await this.manager.getDashboardCollections(relations);
+      if (requestId !== this.loadRequestId) return;
+      const lookup = new Map(
+        relations.map((r) => [this.model.articleKey(r), r]),
+      );
+      // The dashboard presents the same reading-session view as the status
+      // bar; raw tab/file events stay untouched in the database.
+      const activities = this.model
+        .effectiveRows(rows)
+        .filter(
+          (row) => !paged || !from || +this.model.dateOf(row.timestamp) >= from,
+        )
+        .map((r) => ({
+          ...r,
+          topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
+        }));
+      // Commit the window and its rows together. A report must not observe
+      // full coverage while the previous (windowed) rows are still in use.
+      this.activities = activities;
+      this.loadedFrom = paged ? (from ?? null) : null;
+      this.titleRevision = titleRevision;
+      if (pubRequestId === this.publicationsRequestId)
+        this.publications = Array.isArray(publications) ? publications : [];
       this.relations = collectionData.relations;
       this.collections = collectionData.collections;
       this.libraries = collectionData.libraries || [];
@@ -620,21 +638,8 @@ const ZoTracerActivityLog = {
         !this.model.collectionIndex(this.collections).has(this.collectionParent)
       )
         this.collectionParent = null;
-      const lookup = new Map(
-        relations.map((r) => [this.model.articleKey(r), r]),
-      );
-      // The dashboard presents the same reading-session view as the status
-      // bar; raw tab/file events stay untouched in the database.
-      this.activities = this.model
-        .effectiveRows(rows)
-        .filter(
-          (row) => !paged || !from || +this.model.dateOf(row.timestamp) >= from,
-        )
-        .map((r) => ({
-          ...r,
-          topicTags: lookup.get(this.model.articleKey(r))?.tags || [],
-        }));
       this.ready = true;
+      void this.refreshReportIndicator?.();
       this.invalidateDiscovery?.();
       this.page = 0;
       this.notice("");
@@ -650,6 +655,7 @@ const ZoTracerActivityLog = {
         }),
       );
     } catch (error) {
+      if (requestId !== this.loadRequestId) return;
       Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
         code: error?.result,
       });
@@ -658,7 +664,7 @@ const ZoTracerActivityLog = {
         "error",
       );
     } finally {
-      refresh.disabled = false;
+      if (requestId === this.loadRequestId) refresh.disabled = false;
     }
   },
   publicationsEqual(a, b) {
@@ -668,16 +674,16 @@ const ZoTracerActivityLog = {
     return JSON.stringify(a) === JSON.stringify(b);
   },
   /** Load every activity for features that need the full timeline. */
-  async ensureAllActivities() {
-    if (this.loadAllRequested) return;
+  async ensureAllActivities({ refreshTitles = false } = {}) {
+    if (this.allActivitiesLoad) return this.allActivitiesLoad;
     // An unloaded dashboard starts with loadedFrom === null too; only treat
     // that as "already full" once the first load has completed.
-    if (this.ready && this.loadedFrom === null) return;
-    this.loadAllRequested = true;
+    if (!refreshTitles && this.ready && this.loadedFrom === null) return;
+    this.allActivitiesLoad = this.loadData({ allTime: true });
     try {
-      await this.loadData();
+      await this.allActivitiesLoad;
     } finally {
-      this.loadAllRequested = false;
+      this.allActivitiesLoad = null;
     }
   },
   async refreshPublications() {
@@ -691,7 +697,6 @@ const ZoTracerActivityLog = {
       if (this.publicationsEqual(this.publications, next)) return;
       this.publications = next;
       if (this.ready && this.view === "milestones") this.renderMilestones();
-      if (this.ready && this.view === "reports") this.renderReports?.();
     } catch (error) {
       this.debug?.(
         "refresh publications failed",
@@ -1020,6 +1025,7 @@ const ZoTracerActivityLog = {
     );
   },
   switchView(view) {
+    if (this.view === "reports" && view !== "reports") this.resetRecap?.();
     if (["overview", "activity", "rankings"].includes(this.view))
       this.saveCustomDateInputs(this.view);
     this.view = view;
@@ -1065,8 +1071,10 @@ const ZoTracerActivityLog = {
       if (panel) panel.hidden = name !== view;
     }
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
-      el.classList.toggle("selected", el.dataset.view === view);
-      if (el.dataset.view === view) el.setAttribute("aria-current", "page");
+      const selected =
+        el.dataset.view === (view === "reports" ? "milestones" : view);
+      el.classList.toggle("selected", selected);
+      if (selected) el.setAttribute("aria-current", "page");
       else el.removeAttribute("aria-current");
     });
     this.renderScopeControls();
@@ -1079,6 +1087,8 @@ const ZoTracerActivityLog = {
       this.isStaticView(view) || this.isDiscoveryView(view);
     const settingsToolbar = this.byId("settings-toolbar");
     if (settingsToolbar) settingsToolbar.hidden = view !== "settings";
+    const recapActions = this.byId("recap-actions");
+    if (recapActions) recapActions.hidden = view !== "reports";
     const reportsToolbar = this.byId("reports-toolbar");
     if (reportsToolbar) reportsToolbar.hidden = view !== "reports";
     const settingsVersion = this.byId("settings-header-version");
@@ -1093,7 +1103,7 @@ const ZoTracerActivityLog = {
     if (view === "milestones" && this.manager) void this.ensureAllActivities();
     if (
       this.ready &&
-      (view === "activity" || view === "reports") &&
+      view === "activity" &&
       this.manager?.annotationTitleRevision !== this.titleRevision
     )
       void this.loadData();
@@ -1104,10 +1114,7 @@ const ZoTracerActivityLog = {
         this.renderMilestones();
         void this.refreshPublications();
       }
-      if (view === "reports") {
-        this.renderReports?.();
-        void this.refreshPublications();
-      }
+      if (view === "reports") this.renderReports?.({ entering: true });
     }
     if (["rediscover", "insights", "wander"].includes(view))
       void this.renderDiscovery?.();
@@ -2733,6 +2740,7 @@ const ZoTracerActivityLog = {
     if (this.loadedFrom !== null) return;
     const milestones = this.getMilestones();
     void this.syncBadgeUpdates(milestones);
+    this.renderRecapCover?.();
     const ordered = this.model.sortMilestones
         ? this.model.sortMilestones(milestones)
         : milestones,

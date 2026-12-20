@@ -46,12 +46,12 @@ import { config } from "../../package.json";
 import {
   ANNUAL_REVIEW_PREF,
   MONTHLY_REVIEW_PREF,
-  WEEKLY_REVIEW_PREF,
+  REPORT_KINDS,
   ensureReport,
   previousPeriod,
   type ReportKind,
   type ReportSummary,
-} from "./weeklyReport";
+} from "./periodicReport";
 
 export const UPDATES_REVISION_PREF =
   "extensions.zotero.zotracer.updates.revision";
@@ -353,6 +353,7 @@ export class DatabaseManager {
       source?: "personal" | "collaborative";
       groupId?: number | string;
       groupIds?: (number | string)[];
+      focus?: { articleKey: string; libraryID?: number };
     } = {},
   ) {
     return this.run(async () => {
@@ -381,17 +382,41 @@ export class DatabaseManager {
           throw new Error("Unknown Discovery group");
         ids = selected;
       }
-      const data = await new DiscoveryRepository(this.db, this.repository).read(
-        source === "personal" ? Zotero.Libraries.userLibraryID : ids,
+      const discovery = new DiscoveryRepository(this.db, this.repository);
+      const libraryID = Zotero.Libraries.userLibraryID;
+      const excludedItems = await excludedItemKeys();
+      const data = await discovery.read(
+        source === "personal" ? libraryID : ids,
         {
           shared: source === "collaborative",
-          excludedItems: await excludedItemKeys(),
+          excludedItems,
         },
       );
+      const dismissed = this.db
+        ? await new DismissalRepository(this.db).list()
+        : [];
+      const focus = options.focus;
+      // An old recommendation can fall outside the newest discovery page.
+      // Keep its context separate from Wander and the Insights input.
+      const focusedRows =
+        source === "personal" &&
+        focus?.articleKey &&
+        (focus.libraryID === undefined || focus.libraryID === libraryID) &&
+        data.capReached &&
+        !dismissed.includes(focus.articleKey) &&
+        !data.rows.some((r) => r.articleKey === focus.articleKey)
+          ? (
+              await discovery.read(libraryID, {
+                articleKey: focus.articleKey,
+                excludedItems,
+              })
+            ).rows
+          : [];
       return {
         ...data,
         sources,
-        dismissed: this.db ? await new DismissalRepository(this.db).list() : [],
+        dismissed,
+        focusedRows,
       };
     });
   }
@@ -507,8 +532,8 @@ export class DatabaseManager {
   }
 
   public ensureReportNotification(kind: ReportKind): Promise<boolean> {
+    if (!REPORT_KINDS.includes(kind)) return Promise.resolve(false);
     const prefs: Record<ReportKind, string> = {
-      week: WEEKLY_REVIEW_PREF,
       month: MONTHLY_REVIEW_PREF,
       year: ANNUAL_REVIEW_PREF,
     };
@@ -543,14 +568,9 @@ export class DatabaseManager {
     });
   }
 
-  public async ensureWeeklyReportNotification(): Promise<boolean> {
-    return this.ensureReportNotification("week");
-  }
-
   public async ensurePeriodicReportNotifications(): Promise<number> {
-    const kinds: ReportKind[] = ["year", "month", "week"];
     let added = 0;
-    for (const kind of kinds) {
+    for (const kind of REPORT_KINDS) {
       try {
         if (await this.ensureReportNotification(kind)) added++;
       } catch {
@@ -596,6 +616,7 @@ export class DatabaseManager {
         now,
         REDISCOVER_SCAN_LIMIT,
         excludedItems,
+        Zotero.Libraries.userLibraryID,
       );
       if (!rows.length) return false;
       const related =
@@ -784,6 +805,12 @@ export class DatabaseManager {
 
   public countUnreadNotifications(): Promise<number> {
     return this.run(() => new NotificationRepository(this.db).unreadCount());
+  }
+
+  public unreadReportIds(): Promise<string[]> {
+    return this.run(() =>
+      new NotificationRepository(this.db).unreadReportIds(),
+    );
   }
 
   public markNotificationRead(id: string): Promise<boolean> {

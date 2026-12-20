@@ -310,7 +310,7 @@ function reviewScore(reason, latest, from, to) {
   );
 }
 
-function groupReviewEvidence(evidence, now = new Date()) {
+function groupReviewEvidence(evidence, now, { includeAllDates = false } = {}) {
   const nowMs = +now;
   const from = nowMs - 365 * DAY_MS;
   const to = nowMs - 90 * DAY_MS;
@@ -323,7 +323,8 @@ function groupReviewEvidence(evidence, now = new Date()) {
     )
       continue;
     const at = evidenceTime(e.timestamp);
-    if (!Number.isFinite(at) || at < from || at > to) continue;
+    if (!Number.isFinite(at) || (!includeAllDates && (at < from || at > to)))
+      continue;
     const key = String(e.libraryID) + ":" + e.articleKey;
     let group = groups.get(key);
     if (!group) {
@@ -365,11 +366,15 @@ function groupReviewEvidence(evidence, now = new Date()) {
 }
 
 /**
- * Rank old notes and annotations with the same signals as the weekly message.
+ * Rank old notes and annotations with the same signals as inbox reviews.
+ * Direct links can include dates outside the daily suggestions window.
  * Article-only subscription leads are deliberately excluded.
  */
-function reviewPicks(evidence, now = new Date(), limit = 5) {
-  return groupReviewEvidence(evidence, now).slice(0, Math.max(0, limit));
+function reviewPicks(evidence, now = new Date(), limit = 5, options) {
+  return groupReviewEvidence(evidence, now, options).slice(
+    0,
+    Math.max(0, limit),
+  );
 }
 
 /** Article-only subscription/saved leads, kept outside the review ranking. */

@@ -312,10 +312,8 @@ function daily(rows) {
     .sort((a, b) => b.date.localeCompare(a.date))
     .map(({ articleIDs, ...g }) => ({ ...g, articles: articleIDs.size }));
 }
-function rankEntities(rows, relations, kind) {
-  const articles = rankArticles(rows),
-    lookup = new Map(relations.map((r) => [articleKey(r), r])),
-    groups = new Map();
+function entityIndex(relations) {
+  const lookup = new Map(relations.map((r) => [articleKey(r), r]));
   // This is a display grouping, not a permanent database identity merge.
   const cleanName = (value) =>
     String(value || "")
@@ -344,8 +342,7 @@ function rankEntities(rows, relations, kind) {
       knownOrcids.get(name).add(author.orcid);
     }
   }
-  const entityKey = (entity) => {
-    if (kind !== "authors") return entity.id;
+  const authorKey = (entity) => {
     const name = authorName(entity);
     const candidates = knownOrcids.get(name);
     const orcid =
@@ -353,19 +350,41 @@ function rankEntities(rows, relations, kind) {
     if (orcid) return "orcid:" + orcid;
     return name ? "name:" + name : "id:" + entity.id;
   };
-  for (const article of articles) {
-    const related = lookup.get(article.id);
-    if (!related) continue;
-    const entities =
-      kind === "authors"
-        ? (related.authors || []).filter((a) => !a.role || a.role === "author")
-        : related.journal
-          ? [related.journal]
-          : [];
-    for (const entity of new Map(
-      entities.map((e) => [entityKey(e), e]),
-    ).values()) {
-      const key = entityKey(entity);
+  function entities(id, kind) {
+    const related = lookup.get(id);
+    const result = new Map();
+    if (kind === "authors") {
+      for (const author of related?.authors || [])
+        if (!author.role || author.role === "author")
+          result.set(authorKey(author), author);
+    } else if (related?.journal) {
+      result.set(related.journal.id, related.journal);
+    }
+    return result;
+  }
+  return { entities, displayAuthorName };
+}
+
+// The archive needs only distinct counts for candidate years. Reuse one
+// lookup across those years without ranking or sorting the activity again.
+function createEntityCounter(relations) {
+  const { entities } = entityIndex(relations);
+  return (articleKeys) => {
+    const authors = new Set();
+    const journals = new Set();
+    for (const id of articleKeys) {
+      for (const key of entities(id, "authors").keys()) authors.add(key);
+      for (const key of entities(id, "journals").keys()) journals.add(key);
+    }
+    return { authors: authors.size, journals: journals.size };
+  };
+}
+
+function rankEntities(rows, relations, kind) {
+  const { entities, displayAuthorName } = entityIndex(relations);
+  const groups = new Map();
+  for (const article of rankArticles(rows)) {
+    for (const [key, entity] of entities(article.id, kind)) {
       let group = groups.get(key);
       if (!group) {
         group = {
@@ -1048,14 +1067,18 @@ function periodRange(
  */
 function activityWindow(
   now = new Date(),
-  { periodStart, rankingStart, allTime = false, heatDays = 190 } = {},
+  { period, periodStart, rankingStart, allTime = false, heatDays = 190 } = {},
 ) {
   if (allTime) return 0;
   const heat = new Date(now);
   heat.setHours(0, 0, 0, 0);
   heat.setDate(heat.getDate() - heatDays);
   let start = +heat;
-  if (Number.isFinite(periodStart)) start = Math.min(start, periodStart);
+  if (Number.isFinite(periodStart))
+    start = Math.min(
+      start,
+      +trendStart(periodStart, overviewTrendOptions(period)),
+    );
   if (Number.isFinite(rankingStart)) start = Math.min(start, rankingStart);
   return Math.max(0, start);
 }
@@ -1130,8 +1153,23 @@ function recommendedTrendUnit(period, range, rows = [], now = new Date()) {
   if (spanDays <= 210) return "week";
   return "month";
 }
+// The overview loads the default comparison even before its chart is drawn.
+// Switching units in the expanded chart only compares matching calendar units.
+function overviewTrendOptions(period, unit) {
+  if (period === "week" && (!unit || unit === "day"))
+    return { fullPeriod: true, contextDays: 21 };
+  if (period === "year" && (!unit || unit === "month"))
+    return { fullPeriod: true, contextMonths: 12 };
+  return { fullPeriod: period === "month" && unit === "day" };
+}
+function trendStart(selectedStart, { contextDays, contextMonths }) {
+  const start = new Date(selectedStart);
+  if (contextDays > 0) start.setDate(start.getDate() - contextDays);
+  if (contextMonths > 0) start.setMonth(start.getMonth() - contextMonths, 1);
+  return start;
+}
 function trendBuckets(rows, range, unit = "day", options = {}) {
-  const { fullPeriod = false, contextDays = 0, now = new Date() } = options;
+  const { fullPeriod = false, now = new Date() } = options;
   if (!rows.length && +dateOf(range.start) === 0) return [];
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
@@ -1171,7 +1209,11 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
     }
     return buckets;
   }
-  const days = daily(rows),
+  // Comparison rows bypass the period filter. Keep future slots on the axis
+  // without counting future events, including those later today.
+  const days = daily(
+      fullPeriod ? rows.filter((row) => dateOf(row.timestamp) <= now) : rows,
+    ),
     groups = new Map();
   const selectedStart = new Date(
     +dateOf(range.start) === 0 && days.length
@@ -1179,9 +1221,7 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
       : +dateOf(range.start),
   );
   selectedStart.setHours(0, 0, 0, 0);
-  const start = new Date(selectedStart);
-  if (unit === "day" && contextDays > 0)
-    start.setDate(start.getDate() - contextDays);
+  const start = trendStart(selectedStart, options);
   const rangeEnd = dateOf(range.end);
   const end = new Date(fullPeriod ? +rangeEnd : Math.min(+rangeEnd, +now));
   const lookup = new Map(days.map((day) => [day.date, day]));
@@ -1198,7 +1238,7 @@ function trendBuckets(rows, range, unit = "day", options = {}) {
       dayStr = dayKey(date),
       source = lookup.get(dayStr),
       isFuture = date > todayEnd,
-      isContext = unit === "day" && contextDays > 0 && date < selectedStart;
+      isContext = date < selectedStart;
     const group = groups.get(key) || {
       date: key,
       start: dayStr,
@@ -1282,6 +1322,7 @@ const api = {
   milestoneEvidence,
   sortRows,
   recommendedTrendUnit,
+  overviewTrendOptions,
   trendBuckets,
   READING_SESSION_GAP_MS,
   categoryDefinitions,
@@ -1295,6 +1336,7 @@ const api = {
   effectiveRows,
   summarize,
   daily,
+  createEntityCounter,
   rankEntities,
   milestones,
   periodRange,
@@ -1316,6 +1358,7 @@ export {
   milestoneEvidence,
   sortRows,
   recommendedTrendUnit,
+  overviewTrendOptions,
   trendBuckets,
   categoryDefinitions,
   dateOf,
@@ -1328,6 +1371,7 @@ export {
   effectiveRows,
   summarize,
   daily,
+  createEntityCounter,
   rankEntities,
   milestones,
   periodRange,

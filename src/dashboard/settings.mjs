@@ -687,25 +687,6 @@ function attach(ui, zotero, win) {
     );
     const status = node("p", "settings-status");
     status.setAttribute("role", "status");
-    settingSwitch(
-      panel,
-      "settings-updates-weekly",
-      readUpdatesPref(zotero, "weeklyReview", true) === true,
-      async (checked) => {
-        writeUpdatesPref(zotero, "weeklyReview", checked);
-        ui.debug?.("weekly review", checked);
-        if (!checked) return;
-        status.textContent = tr("settings-updates-saving");
-        try {
-          const manager = await getManager();
-          await manager.ensureWeeklyReportNotification?.();
-          status.textContent = tr("settings-updates-saved");
-        } catch {
-          status.textContent = tr("settings-updates-failed");
-        }
-      },
-      "settings-updates-weekly",
-    );
     const reportToggle = (kind, labelId, key, fallback) => {
       settingSwitch(
         panel,

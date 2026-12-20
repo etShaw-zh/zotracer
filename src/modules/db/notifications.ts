@@ -9,7 +9,7 @@ export const NOTIFICATION_KINDS = [
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export interface NotificationInput {
-  /** Stable deduplication key, e.g. badge:reading:gold or report:week:2026-W49. */
+  /** Stable deduplication key, e.g. badge:reading:gold or report:month:2026-11. */
   id: string;
   kind: NotificationKind;
   createdAt?: number;
@@ -33,6 +33,8 @@ export interface NotificationRecord {
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,199}$/;
 const MAX_PAYLOAD = 4096;
 const MAX_PERIOD = 40;
+// Retain old weekly reports on disk, but exclude them before LIMIT and counts.
+const VISIBLE_UPDATE = "instr(id, 'report:week:') <> 1";
 
 function text(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return null;
@@ -89,7 +91,7 @@ export class NotificationRepository {
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
     const rows = await this.db.queryAsync(
-      "SELECT count(*) AS n FROM notifications WHERE created_at>=?",
+      `SELECT count(*) AS n FROM notifications WHERE created_at>=? AND ${VISIBLE_UPDATE}`,
       [+midnight],
     );
     return Number(rows[0].n) < 2;
@@ -156,8 +158,8 @@ export class NotificationRepository {
   } = {}): Promise<NotificationRecord[]> {
     const size = Math.max(1, Math.min(50, Number(limit) || 20));
     const rows = await this.db.queryAsync(
-      `SELECT id,kind,created_at,read_at,period_start,period_end,payload_json FROM notifications ${
-        unreadOnly ? "WHERE read_at IS NULL" : ""
+      `SELECT id,kind,created_at,read_at,period_start,period_end,payload_json FROM notifications WHERE ${VISIBLE_UPDATE}${
+        unreadOnly ? " AND read_at IS NULL" : ""
       } ORDER BY created_at DESC, id DESC LIMIT ?`,
       [size],
     );
@@ -193,9 +195,17 @@ export class NotificationRepository {
 
   async unreadCount(): Promise<number> {
     const rows = await this.db.queryAsync(
-      "SELECT count(*) AS n FROM notifications WHERE read_at IS NULL",
+      `SELECT count(*) AS n FROM notifications WHERE read_at IS NULL AND ${VISIBLE_UPDATE}`,
     );
     return Number(rows[0]?.n) || 0;
+  }
+
+  /** Unread issues can be older than the most recent inbox page. */
+  async unreadReportIds(): Promise<string[]> {
+    const rows = await this.db.queryAsync(
+      "SELECT id FROM notifications WHERE kind='report' AND read_at IS NULL AND (instr(id, 'report:month:')=1 OR instr(id, 'report:year:')=1) ORDER BY created_at DESC, id DESC",
+    );
+    return rows.map((row) => String(row.id));
   }
 
   /** Replace the display payload while keeping the stable message identity. */

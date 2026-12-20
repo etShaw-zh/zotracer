@@ -29,6 +29,39 @@ const placeholders = (value) =>
     .map((match) => match[1])
     .sort();
 
+test("Chinese dashboard navigation uses short labels and keeps reports under milestones", () => {
+  const zh = messages("zh-CN");
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const labels = [
+    ...xhtml.matchAll(/class="nav-label"\s+data-l10n-id="([^"]+)"/g),
+  ].map((m) => zh.get(m[1]));
+  assert.ok(labels.length >= 10);
+  assert.equal(zh.get("nav-milestones"), "里程碑");
+  assert.ok(labels.every((label) => /^[\u4e00-\u9fff]{3,4}$/.test(label)));
+  assert.ok(xhtml.includes('id="nav-new-recap"'));
+  assert.ok(!xhtml.includes('data-view="reports"'));
+});
+
+test("the video dialog includes its actions and music controls in every locale", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    for (const key of [
+      "private",
+      "encode",
+      "film-info",
+      "music-video",
+      "music-audible",
+      "music-silent",
+    ]) {
+      assert.ok(table.get("recap-" + key), locale + " missing " + key);
+    }
+    assert.notEqual(
+      table.get("recap-music-audible"),
+      table.get("recap-music-silent"),
+    );
+  }
+});
+
 test("the embedded fallback mirrors the en-US dashboard locale", () => {
   const en = messages("en-US");
   assert.deepEqual(Object.keys(l10n.fallback).sort(), [...en.keys()].sort());

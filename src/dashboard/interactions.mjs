@@ -194,9 +194,12 @@ export function install(ui) {
     ui.setPeriod("custom");
     ui.switchView("activity");
   }
-  function drawTrend(parent, unit, options = {}) {
+  function drawTrend(parent, unit) {
     parent.replaceChildren();
-    const sourceRows = options.contextDays ? ui.nonPeriodFiltered : ui.filtered;
+    const options = ui.model.overviewTrendOptions(ui.period, unit);
+    const compare = Boolean(options.contextDays || options.contextMonths);
+    parent.classList.toggle("has-context", compare);
+    const sourceRows = compare ? ui.nonPeriodFiltered : ui.filtered;
     const entries = ui.model.trendBuckets(sourceRows, ui.range, unit, options),
       max = Math.max(1, ...entries.map((r) => r.total));
     // Daily buckets can run into the hundreds; the card thins its bars to fit.
@@ -285,11 +288,7 @@ export function install(ui) {
         b.classList.toggle("selected", b.dataset.unit === unit);
         b.setAttribute("aria-pressed", String(b.dataset.unit === unit));
       });
-      const fullPeriod =
-        (unit === "day" && (ui.period === "week" || ui.period === "month")) ||
-        (unit === "month" && ui.period === "year");
-      const contextDays = unit === "day" && ui.period === "week" ? 21 : 0;
-      const entries = drawTrend(chart, unit, { fullPeriod, contextDays }) || [];
+      const entries = drawTrend(chart, unit);
       axis.replaceChildren(
         make("span", "", entries[0]?.start || "—"),
         make(
@@ -982,15 +981,7 @@ export function install(ui) {
       this.range,
       this.filtered,
     );
-    const fullPeriod =
-      (unit === "day" && (this.period === "week" || this.period === "month")) ||
-      (unit === "month" && this.period === "year");
-    const contextDays = unit === "day" && this.period === "week" ? 21 : 0;
-    const entries =
-      drawTrend(this.byId("activity-trend"), unit, {
-        fullPeriod,
-        contextDays,
-      }) || [];
+    const entries = drawTrend(this.byId("activity-trend"), unit);
     this.text("trend-caption", tr("trend-caption-" + unit));
     this.text("trend-start", entries[0]?.start || "—");
     this.text(

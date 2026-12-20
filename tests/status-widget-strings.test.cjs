@@ -26,12 +26,10 @@ const CATALOG = {
   "status-widget-category-notes": "Notes",
   "status-widget-category-attachments": "Attachments",
   "status-widget-category-library": "Library changes",
-  "updates-report-weekly": "Catalog weekly",
   "updates-report-monthly": "Catalog monthly",
   "updates-report-annual": "Catalog annual",
   "updates-hint": "Catalog hint",
   "updates-empty-title": "Catalog empty",
-  "updates-empty": "Catalog empty body",
   "updates-why-comment": "Catalog comment",
   "updates-why-annotations":
     "{ $count } Catalog highlights over { $days } days",
@@ -235,7 +233,6 @@ test("report updates take their title from the catalog cadence keys", async () =
   });
   const ui = setup({
     notifications: [
-      report("week", "report:week:2026-W49", "2026-11-30", "2026-12-06"),
       report("month", "report:month:2026-11", "2026-11-01", "2026-11-30"),
       report("year", "report:year:2025", "2025-01-01", "2025-12-31"),
     ],
@@ -244,7 +241,14 @@ test("report updates take their title from the catalog cadence keys", async () =
   const { items } = await ui.captured[0].getUpdates();
   assert.deepEqual(
     items.map((item) => item.title),
-    ["Catalog weekly", "Catalog monthly", "Catalog annual"],
+    ["Catalog monthly", "Catalog annual"],
+  );
+  assert.deepEqual(
+    items.map((item) => [item.reportKind, item.periodStart]),
+    [
+      ["month", "2026-11-01"],
+      ["year", "2025-01-01"],
+    ],
   );
 });
 

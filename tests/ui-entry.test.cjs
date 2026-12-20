@@ -174,6 +174,40 @@ test("a new dashboard receives the view, report period and settings tab", async 
   assert.equal(url.searchParams.get("rediscoverLibrary"), "2");
 });
 
+test("retired weekly links open the corresponding month in new and existing windows", async () => {
+  const { controllerScript } = require("./helpers/dashboard-controller.cjs");
+  const context = {
+    URLSearchParams: require("node:url").URLSearchParams,
+    location: {
+      search: "?view=reports&reportKind=week&reportAnchor=2025-12-29",
+    },
+    Zotero: { ZoTracer: { DatabaseManager: { getInstance: () => ({}) } } },
+  };
+  require("node:vm").runInNewContext(await controllerScript(), context);
+  const ui = context.ZoTracerActivityModule.default;
+  ui.bound = true;
+  ui.loadData = async () => {
+    ui.ready = true;
+  };
+  ui.switchView = (view) => {
+    ui.view = view;
+  };
+  await ui.init();
+  assert.equal(ui.view, "reports");
+  assert.equal(ui.reportKind, "month");
+  assert.equal(ui.model.dayKey(ui.reportAnchor), "2025-12-29");
+  ui.reportArchive = true;
+  ui.reportKind = "year";
+  context.ZoTracerDashboardView({
+    view: "reports",
+    reportKind: "week",
+    reportAnchor: "2026-11-30",
+  });
+  assert.equal(ui.reportArchive, false);
+  assert.equal(ui.reportKind, "month");
+  assert.equal(ui.model.dayKey(ui.reportAnchor), "2026-11-30");
+});
+
 test("entry guidance shares a window claim, follows the plugin version, and opens the dashboard", async () => {
   const e = setup();
   const one = e.main(),

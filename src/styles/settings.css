@@ -345,9 +345,17 @@
     0 2px 8px rgba(15, 28, 22, 0.08);
 }
 
+.share-dialog:has(.share-preview-frame-badge) {
+  width: min(752px, 100%);
+}
+
 .share-preview-frame-badge {
-  width: min(390px, 100%);
-  aspect-ratio: 1080 / 1350;
+  width: min(336px, 100%, max(248px, (100vh - 236px) * 2 / 3));
+  aspect-ratio: auto;
+}
+
+.share-preview-frame-badge .share-canvas {
+  height: auto;
 }
 
 :root[data-theme="dark"] .share-preview-frame {

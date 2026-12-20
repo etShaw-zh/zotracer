@@ -134,3 +134,99 @@ test("future-dated star cache is refreshed and preference failures do not hide a
   });
   assert.equal(noPrefs.count, 0);
 });
+
+test("the sidebar follows the inbox and opening a personal report clears only that period", async () => {
+  const { installReportIndicator } = await import(
+    "../src/dashboard/sidebar.mjs"
+  );
+  const makeButton = () => ({
+    dataset: {},
+    setAttribute(key, value) {
+      this[key] = value;
+    },
+    removeAttribute(key) {
+      delete this[key];
+    },
+    classList: {
+      toggle(key, flag) {
+        this[key] = flag;
+      },
+    },
+  });
+  const nav = makeButton(),
+    marker = { hidden: true },
+    monthButton = makeButton(),
+    yearButton = makeButton();
+  const month = "report:month:2025-12",
+    year = "report:year:2025";
+  const unread = new Set([month, year]);
+  const read = [];
+  let onChange, dispose, removed;
+  const ui = {
+    model,
+    byId: (id) => ({ "nav-milestones": nav, "nav-new-recap": marker })[id],
+    manager: {
+      unreadReportIds: async () => [...unread],
+      markNotificationRead: async (id) => {
+        read.push(id);
+        return unread.delete(id);
+      },
+    },
+  };
+  const prefs = {
+    registerObserver(key, fn, global) {
+      assert.equal(key, "extensions.zotero.zotracer.updates.revision");
+      assert.equal(global, true);
+      onChange = fn;
+      return 7;
+    },
+    unregisterObserver(id) {
+      removed = id;
+    },
+  };
+  const win = {
+    document: { querySelectorAll: () => [monthButton, yearButton] },
+    addEventListener(event, handler) {
+      if (event === "unload") dispose = handler;
+    },
+  };
+  installReportIndicator(ui, { Prefs: prefs }, win);
+  const start = new Date(2025, 11, 1);
+  ui.tagReportButton(monthButton, "month", start);
+  ui.tagReportButton(yearButton, "year");
+  await ui.refreshReportIndicator();
+  assert.equal(marker.hidden, false);
+  assert.match(nav["aria-label"], /new research report/i);
+  assert.equal(monthButton.classList["rc-unread"], true);
+  assert.equal(yearButton.classList["rc-unread"], true);
+
+  const report = { kind: "month", range: { start }, scope: "personal" };
+  await ui.markReportViewed({ ...report, scope: "collaborative" });
+  await ui.markReportViewed({ ...report, scope: "all" });
+  await ui.markReportViewed({
+    ...report,
+    range: { start: new Date(2025, 10, 1) },
+  });
+  assert.deepEqual(read, []);
+  await ui.markReportViewed(report);
+  assert.deepEqual(read, [month]);
+  assert.equal(marker.hidden, false);
+  assert.equal(monthButton.classList["rc-unread"], false);
+  assert.equal(yearButton.classList["rc-unread"], true);
+
+  let resolveOld;
+  ui.manager.unreadReportIds = () =>
+    new Promise((resolve) => {
+      resolveOld = resolve;
+    });
+  const older = onChange();
+  ui.manager.unreadReportIds = async () => [];
+  await onChange();
+  resolveOld([year]);
+  await older;
+  assert.equal(marker.hidden, true);
+  assert.equal(nav["aria-label"], "Milestones");
+  assert.equal(yearButton.classList["rc-unread"], false);
+  dispose();
+  assert.equal(removed, 7);
+});

@@ -14,6 +14,7 @@ export interface DashboardPublication {
   date: string;
   dateAdded: string;
   timestamp: string | null;
+  dateSource: "publication" | "dateAdded" | null;
   creators: PublicationCreator[];
 }
 
@@ -28,6 +29,8 @@ function clamp(n: number, min: number, max: number): number {
 function parseZoteroDateString(raw: string): string | null {
   const value = String(raw || "").trim();
   if (!value) return null;
+  // A bare year is a calendar value. Date.parse treats it as UTC midnight.
+  if (/^\d{4}$/.test(value)) return `${value}-01-01 00:00:00`;
   const isoTime = value.match(
     /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/,
   );
@@ -67,11 +70,23 @@ function parseZoteroDateString(raw: string): string | null {
   return null;
 }
 
+function publicationDate(
+  rawDate: string,
+  dateAdded: string,
+): Pick<DashboardPublication, "timestamp" | "dateSource"> {
+  const published = parseZoteroDateString(rawDate);
+  if (published) return { timestamp: published, dateSource: "publication" };
+  // Keep undated works in all-time badges, but don't infer a publication year
+  // from the date a work was imported into the library.
+  const added = parseZoteroDateString(dateAdded);
+  return { timestamp: added, dateSource: added ? "dateAdded" : null };
+}
+
 export function normalizePublicationTimestamp(
   rawDate: string,
   dateAdded: string,
 ): string | null {
-  return parseZoteroDateString(rawDate) || parseZoteroDateString(dateAdded);
+  return publicationDate(rawDate, dateAdded).timestamp;
 }
 
 /** Read current Zotero "My Publications" items without persisting separate snapshots. */
@@ -135,7 +150,7 @@ export async function readDashboardPublications(): Promise<
         title: String(row?.title || ""),
         date,
         dateAdded,
-        timestamp: normalizePublicationTimestamp(date, dateAdded),
+        ...publicationDate(date, dateAdded),
         creators: [],
       });
     }

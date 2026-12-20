@@ -15,6 +15,7 @@ import {
  */
 
 import type { ActivitySummary, MetricId } from "./activitySummary";
+import type { ReportKind } from "./periodicReport";
 import {
   METRIC_IDS,
   exactNumber,
@@ -56,7 +57,7 @@ export interface StatusUpdate {
   summary: string;
   time: string;
   unread: boolean;
-  reportKind?: "week" | "month" | "year";
+  reportKind?: ReportKind;
   periodStart?: string;
   releaseVersion?: string;
   articleKey?: string;

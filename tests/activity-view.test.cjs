@@ -2110,8 +2110,10 @@ test("year period switcher and trend navigation support Overview, Activity, and 
   );
   assert.equal(byId("period-current").disabled, true);
   const currentYear = new Date().getFullYear();
+  assert.equal(view.activityWindowStart(), +new Date(currentYear - 1, 0, 1));
   view.shiftSelectedPeriod(-1);
   assert.equal(view.range.start.getFullYear(), currentYear - 1);
+  assert.equal(view.activityWindowStart(), +new Date(currentYear - 2, 0, 1));
   assert.equal(byId("period-next").disabled, false);
   assert.equal(byId("period-current").disabled, false);
 
@@ -2358,6 +2360,163 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   view.view = "milestones";
   await view.loadData();
   assert.equal(requests[1], undefined, "milestones need the whole timeline");
+
+  view.view = "reports";
+  await view.loadData();
+  assert.equal(
+    requests[2],
+    undefined,
+    "reports always need the whole timeline",
+  );
+});
+
+test("report loads publish complete snapshots and ignore superseded collections", async () => {
+  const context = { Zotero: {}, window: {} };
+  vm.runInNewContext(CONTROLLER, context);
+  const view = context.ZoTracerActivityModule.default;
+  const refresh = {};
+  const errors = [];
+  const rendered = [];
+  let revision = 0;
+  const gates = [Promise.withResolvers(), Promise.withResolvers()];
+  const started = gates.map(() => Promise.withResolvers());
+  const windowStart = Date.now() - 1000;
+  Object.assign(view, {
+    loadedFrom: windowStart,
+    ready: true,
+    view: "reports",
+    byId: () => refresh,
+    renderScopeControls() {},
+    text() {},
+    notice(message, kind) {
+      if (kind === "error") errors.push(message);
+    },
+    render() {
+      rendered.push(this.activities[0]?.id);
+    },
+    manager: {
+      async init() {},
+      get annotationTitleRevision() {
+        return revision;
+      },
+      async getDashboardActivitiesPage() {
+        return [
+          { id: revision, timestamp: "2021-09-01", activityType: "add_note" },
+        ];
+      },
+      async getDashboardRelations() {
+        return [];
+      },
+      async getDashboardPublications() {
+        return [{ id: revision }];
+      },
+      async getDashboardCollections() {
+        const n = revision++;
+        started[n].resolve();
+        return gates[n].promise;
+      },
+    },
+  });
+  const earlier = view.ensureAllActivities();
+  await started[0].promise;
+  assert.equal(view.loadedFrom, windowStart);
+  assert.equal(view.publications.length, 0);
+  const newer = view.loadData();
+  await started[1].promise;
+  gates[1].resolve({ relations: [], collections: [{ id: 1 }] });
+  await newer;
+  gates[0].resolve({ relations: [], collections: [{ id: 0 }] });
+  await earlier;
+  assert.deepEqual(rendered, [1]);
+  assert.equal(view.loadedFrom, null);
+  assert.equal(view.titleRevision, 1);
+  assert.equal(view.collections[0].id, 1);
+  assert.equal(view.publications[0].id, 1);
+  assert.equal(view.activities[0].id, 1);
+  assert.deepEqual(errors, []);
+});
+
+test("a failed full load cannot paint recent rows as a complete report", async () => {
+  const context = { Zotero: {}, window: {} };
+  vm.runInNewContext(CONTROLLER, context);
+  const ui = context.ZoTracerActivityModule.default;
+  const reports = (await import("../src/dashboard/reports.mjs")).default;
+  const windowStart = Date.now() - 1000;
+  let errors = 0;
+  let loads = 0;
+  let paints = 0;
+  const host = {
+    replaceChildren() {
+      paints++;
+    },
+  };
+  Object.assign(ui, {
+    view: "reports",
+    ready: true,
+    loadedFrom: windowStart,
+    byId: (id) =>
+      id === "reports-view" ? host : id === "refresh-btn" ? {} : null,
+    notice(message, kind) {
+      if (kind === "error") errors++;
+    },
+    manager: {
+      async init() {},
+      async getDashboardActivitiesPage() {
+        loads++;
+        return [];
+      },
+      async getDashboardRelations() {
+        return [];
+      },
+      async getDashboardCollections() {
+        throw new Error("collections unavailable");
+      },
+    },
+  });
+  reports.attach(ui, {}, { document: {} });
+  await ui.renderReports();
+  assert.equal(errors, 1);
+  assert.equal(paints, 0);
+  assert.equal(ui.loadedFrom, windowStart);
+  assert.equal(ui.lastReport, null);
+  await Promise.all([ui.renderReports(), ui.renderReports()]);
+  assert.equal(loads, 2, "simultaneous retries share a single load");
+  assert.equal(errors, 2);
+});
+
+test("leaving a report during publication refresh cannot reopen it", async () => {
+  const context = { Zotero: {}, window: {} };
+  vm.runInNewContext(CONTROLLER, context);
+  const ui = context.ZoTracerActivityModule.default;
+  const reports = (await import("../src/dashboard/reports.mjs")).default;
+  const publications = Promise.withResolvers();
+  let clears = 0;
+  const host = {
+    replaceChildren() {
+      clears++;
+    },
+  };
+  Object.assign(ui, {
+    view: "reports",
+    ready: true,
+    byId: (id) => (id === "reports-view" ? host : null),
+    manager: { getDashboardPublications: () => publications.promise },
+  });
+  reports.attach(ui, {}, { document: {} });
+  ui.lastReport = { kind: "month" };
+  const pending = ui.renderReports({ entering: true });
+  assert.equal(
+    ui.lastReport,
+    null,
+    "previous exports are unavailable immediately",
+  );
+  assert.equal(clears, 1);
+  ui.view = "activity";
+  publications.resolve([{ id: 3 }]);
+  await pending;
+  assert.equal(ui.publications[0].id, 3);
+  assert.equal(ui.lastReport, null);
+  assert.equal(clears, 1, "the report was not painted after navigation");
 });
 
 test("entering milestones from a windowed dashboard loads the full timeline", async () => {
