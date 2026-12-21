@@ -114,13 +114,19 @@
   .install-steps-inline {
     display: flex;
     flex-direction: column;
-    gap: 16px;
     text-align: left;
     max-width: 300px;
+    text-wrap: pretty;
+  }
+  .install-steps-inline li {
+    position: relative;
+    padding-left: 34px;
   }
   .install-steps-inline li:before {
-    display: inline;
-    margin-right: 14px;
+    position: absolute;
+    left: 0;
+    line-height: 24px;
+    margin-bottom: 0;
   }
   .local-zone {
     padding: 18px 6px 26px;

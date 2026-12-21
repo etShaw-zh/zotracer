@@ -101,52 +101,48 @@
 
   function setupHero(openShot) {
     var hub = document.getElementById("convergence-hub");
-    var tabs = hub.querySelectorAll("button");
+    var tabs = document.querySelectorAll(".hero-switch button");
     var cards = document.querySelectorAll(".hero-card");
-    var desc = document.querySelector(".hero-desc");
-    var current = 0;
+    var dict = getDict();
 
-    function select(index) {
-      var dict = getDict();
-      var animate =
-        index !== current &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      current = index;
-      hub.setAttribute("aria-label", dict.hubLabel);
-      desc.dataset.i18n = index === 0 ? "sidebarDesc" : "overviewDesc";
-      desc.textContent = dict[desc.dataset.i18n];
-      cards.forEach(function (card, i) {
-        var active = i === index;
-        tabs[i].setAttribute("aria-pressed", String(active));
+    function select(key) {
+      hub.setAttribute("aria-expanded", String(key === "status-widget"));
+      tabs.forEach(function (tab) {
+        tab.setAttribute("aria-pressed", String(tab.dataset.preview === key));
+      });
+      cards.forEach(function (card) {
+        var active = card.dataset.preview === key;
+        var label =
+          card.dataset.preview === "overview"
+            ? dict.overviewTab
+            : dict.sidebarTab;
         card.classList.toggle("active", active);
         card.setAttribute(
           "aria-label",
-          (active ? dict.zoomAction : dict.switchAction) + tabs[i].textContent,
+          (active ? dict.zoomAction : dict.switchAction) + label,
         );
-        if (animate) {
-          card.animate(
-            [
-              { translate: "0" },
-              { translate: i ? "12%" : "-12%" },
-              { translate: "0" },
-            ],
-            { duration: 600, easing: "ease-in-out" },
-          );
-        }
+        if (active) card.setAttribute("aria-haspopup", "dialog");
+        else card.removeAttribute("aria-haspopup");
       });
     }
-    cards.forEach(function (card, i) {
-      tabs[i].addEventListener("click", function () {
-        select(i);
-      });
-      card.addEventListener("click", function () {
-        if (i === current) openShot(card.querySelector("img").dataset.shotKey);
-        else select(i);
+
+    hub.addEventListener("click", function () {
+      if (hub.getAttribute("aria-expanded") === "true") {
+        hub.setAttribute("aria-expanded", "false");
+      } else {
+        select("status-widget");
+      }
+    });
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        select(tab.dataset.preview);
       });
     });
-    select(0);
-    document.addEventListener("site-language", function () {
-      select(current);
+    cards.forEach(function (card) {
+      card.addEventListener("click", function () {
+        if (card.classList.contains("active")) openShot(card.dataset.preview);
+        else select(card.dataset.preview);
+      });
     });
   }
 
@@ -359,16 +355,20 @@
   }
 
   function updateDownloadLinks(url, versionText) {
-    if (url) {
-      document.querySelectorAll("[data-download-link]").forEach(function (a) {
-        a.href = url;
-      });
-    }
-    if (versionText) {
-      document.querySelectorAll("[data-version-label]").forEach(function (el) {
-        el.textContent = versionText;
-      });
-    }
+    var dict = getDict();
+    var direct = url !== LATEST_RELEASE_PAGE;
+    var label = direct ? dict.ctaDownload : dict.heroDownload;
+    document.querySelectorAll("[data-download-link]").forEach(function (a) {
+      a.href = url;
+      var text = a.querySelector("[data-download-label]");
+      if (text) text.textContent = label;
+      else a.setAttribute("aria-label", label);
+      var version = a.querySelector("[data-version-label]");
+      if (version) {
+        version.hidden = !direct;
+        version.textContent = direct ? versionText : "";
+      }
+    });
   }
 
   function updateStars(count) {

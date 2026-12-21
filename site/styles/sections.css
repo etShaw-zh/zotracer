@@ -1,6 +1,6 @@
 /* Sections */
 .section {
-  padding: 96px 0;
+  padding: clamp(64px, 6vw, 80px) 0;
   position: relative;
 }
 
@@ -8,15 +8,6 @@
   background: var(--bg-elevated);
   border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
-}
-
-.section-eyebrow {
-  margin: 0 0 10px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--emerald);
 }
 
 .section-title {
@@ -37,15 +28,16 @@
 .feature-layout,
 .privacy-section .container {
   display: grid;
-  grid-template-columns: 32% 1fr;
+  grid-template-columns: 32% minmax(0, 1fr);
   align-items: center;
   gap: 6%;
 }
-.section--gallery {
+.section.section--gallery {
+  padding-top: clamp(32px, 4vw, 56px);
   border-top: 1px solid var(--hairline);
 }
 .feature-options {
-  margin-top: 30px;
+  margin-top: 24px;
 }
 .feature-options button {
   display: block;
@@ -87,6 +79,10 @@
 }
 .feature-detail {
   display: none;
+}
+.feature-detail,
+.feature-options small {
+  text-wrap: pretty;
 }
 .gallery-card {
   grid-area: 1 / 1;
@@ -211,9 +207,6 @@
 #milestones {
   background: radial-gradient(ellipse at 42% 48%, #da984611, transparent 58%);
 }
-#milestones .section-eyebrow {
-  color: var(--gold);
-}
 .award {
   display: flex;
   gap: 50px;
@@ -264,7 +257,7 @@
 }
 .medallion-shelf {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 6px;
 }
 .medallion-item {
@@ -293,7 +286,7 @@
   border-top: 1px solid var(--hairline);
 }
 .privacy-section .container {
-  grid-template-columns: 46% 1fr;
+  grid-template-columns: 46% minmax(0, 1fr);
 }
 .privacy-headline {
   font-size: clamp(26px, 3vw, 40px);
@@ -423,7 +416,9 @@
   margin: 42px auto 30px;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  text-wrap: balance;
   font-size: 15px;
 }
 .install-steps-inline li:before {

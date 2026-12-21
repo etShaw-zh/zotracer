@@ -93,10 +93,11 @@
 .year-sound,
 .year-step {
   border-radius: 100px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 14px;
 }
 .year-sound {
+  min-width: 44px;
   color: #cfdbd6;
 }
 .year-sound[aria-pressed="true"] {
@@ -232,14 +233,16 @@
   transform: translateY(-50%);
 }
 .year-controls {
+  flex-wrap: wrap;
   border-top: 1px solid var(--edge);
   padding-top: 20px;
 }
 .year-play {
   background: var(--ivory);
   color: #0a2b24;
-  min-height: 40px;
+  min-height: 44px;
   min-width: 100px;
+  margin-right: auto;
   border-radius: 100px;
 }
 .year-play:hover {
@@ -251,9 +254,9 @@
   width: 16px;
 }
 .year-step {
-  width: 40px;
+  flex: none;
+  width: 44px;
   padding: 0;
-  height: 40px;
 }
 .year-chapters {
   flex: 1;
@@ -262,6 +265,12 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0 2%;
+}
+/* The full English chapter titles need a row of their own. */
+.year-chapters:lang(en) {
+  flex: 0 0 100%;
+  order: -1;
+  margin: 0;
 }
 .year-chapters button {
   position: relative;
@@ -275,20 +284,26 @@
   .year-chapters {
     grid-auto-columns: auto;
   }
-  .year-chapters:lang(zh) button {
+  .year-chapters button {
     white-space: nowrap;
   }
   .year-chapters:lang(en) button {
     font-size: 12px;
   }
 }
-@media (min-width: 741px) and (max-width: 880px),
-  (min-width: 1081px) and (max-width: 1140px) {
+@media (min-width: 741px) and (max-width: 1023px) {
+  /* Keep the chapter names on the buttons for assistive technology.
+     The current title is also shown above the figures. */
   .year-chapters:lang(en) {
-    gap: 4px;
+    grid-auto-columns: minmax(0, 1fr);
   }
   .year-chapters:lang(en) button {
-    font-size: 11px;
+    font-size: 0;
+    padding: 0;
+  }
+  .year-chapters:lang(en) button::before,
+  .year-chapters:lang(en) button::after {
+    bottom: 18px;
   }
 }
 .year-chapters button[aria-pressed="true"],
@@ -404,7 +419,6 @@
 }
 @media (max-width: 1080px) {
   .year-controls {
-    flex-wrap: wrap;
     border: 0;
     gap: 8px;
     padding-top: 0;
@@ -413,9 +427,6 @@
     flex: 0 0 100%;
     order: -1;
     margin: 0 0 5px;
-  }
-  .year-play {
-    margin-right: auto;
   }
 }
 @media (max-width: 960px) {
@@ -554,10 +565,14 @@
     padding-inline: 12px;
     font-size: 13px;
   }
-  .hero-guide-link {
-    flex-basis: 100%;
-  }
   .hero-actions {
     column-gap: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .hero-actions .pill-cta--lg,
+  .hero-recap {
+    padding-inline: 8px;
+    gap: 5px;
   }
 }

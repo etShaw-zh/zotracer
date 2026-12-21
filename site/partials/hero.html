@@ -8,8 +8,9 @@
       >
     </h1>
 
-    <p class="hero-desc" data-i18n="sidebarDesc" aria-live="polite">
-      {{t:sidebarDesc}}
+    <p class="hero-desc">
+      <span>{{t:heroDesc}}</span>
+      <span>{{t:heroDescAction}}</span>
     </p>
     <div class="hero-actions">
       <a
@@ -18,9 +19,9 @@
         target="_blank"
         rel="noopener"
         data-download-link
-        ><span data-i18n="heroDownload">{{t:heroDownload}}</span
-        ><span class="cta-version" data-version-label>v{{VERSION}}</span></a
-      >
+        ><span data-download-label>{{t:heroDownload}}</span
+        ><span class="cta-version" data-version-label hidden></span
+      ></a>
       <a href="#year-in-review" class="hero-recap" id="play-recap">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path
@@ -30,9 +31,10 @@
         </svg>
         {{t:yearTry}}
       </a>
-      <a class="hero-guide-link" href="./{{GUIDE}}" data-i18n="heroDocs"
-        >{{t:heroDocs}}</a
-      >
+    </div>
+    <div class="hero-meta">
+      <span>{{t:heroDetails}}</span>
+      <a href="./{{GUIDE}}" data-i18n="heroDocs">{{t:heroDocs}}</a>
     </div>
     <div class="sources">
       <div class="paper-node" data-color="reading">
@@ -53,46 +55,106 @@
         ><span data-i18n="notes">{{t:notes}}</span>
       </div>
     </div>
-    <div id="convergence-hub" role="group" aria-label="{{t:hubLabel}}">
-      <button type="button" aria-pressed="true" data-i18n="sidebarTab">
+    <div class="hero-deck">
+      <button
+        type="button"
+        id="convergence-hub"
+        class="hero-status"
+        aria-controls="hero-navigation"
+        aria-expanded="true"
+        aria-label="{{t:statusToggle}}"
+        aria-describedby="hero-today hero-total"
+        title="{{t:statusToggle}}"
+      >
+        <span class="hero-status-icon" aria-hidden="true">
+          <svg
+            viewBox="1 2.2 14 12.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.15"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M1.9 3.4c1.9-.8 4-.4 6.1 1.3 2.1-1.7 4.2-2.1 6.1-1.3v9.2c-1.9-.8-4-.4-6.1 1.3-2.1-1.7-4.2-2.1-6.1-1.3V3.4Z"
+            />
+            <path d="M8 13.9c-2-2.2-1-3.8 1-4.6 1.3-.5 2.3-.5 2.8-1.6" />
+            <g fill="currentColor" stroke="none">
+              <circle cx="8" cy="13.9" r=".9" />
+              <circle cx="8.8" cy="8.9" r=".9" />
+              <circle cx="11.8" cy="7.2" r=".9" />
+            </g>
+          </svg>
+        </span>
+        <span class="hero-metric" id="hero-today">
+          <b>10</b>{{t:statusToday}}
+        </span>
+        <span class="hero-metric" id="hero-total">
+          <b>{{t:statusTotalValue}}</b>{{t:statusTotal}}
+        </span>
+      </button>
+      <div class="hero-windows">
+        <button
+          type="button"
+          class="hero-card active"
+          data-preview="status-widget"
+          aria-label="{{t:zoomAction}}{{t:sidebarTab}}"
+          aria-haspopup="dialog"
+        >
+          <span class="hero-screen">
+            <img
+              class="hero-paper"
+              alt="{{t:shotAltSidebar}}"
+              src="{{shot:status-widget}}"
+              width="1710"
+              height="1101"
+              fetchpriority="high"
+            />
+            <img
+              id="hero-navigation"
+              alt=""
+              src="{{shot:status-widget}}"
+              width="1710"
+              height="1101"
+            />
+          </span>
+          <span class="hero-zoom" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-4.6-4.6M11 8.5v5M8.5 11h5" />
+            </svg>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="hero-card"
+          data-preview="overview"
+          aria-label="{{t:switchAction}}{{t:overviewTab}}"
+        >
+          <span class="hero-screen">
+            <img
+              alt="{{t:shotAltOverview}}"
+              src="{{shot:overview}}"
+              width="1440"
+              height="1000"
+              fetchpriority="high"
+            />
+          </span>
+          <span class="hero-zoom" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-4.6-4.6M11 8.5v5M8.5 11h5" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+    <div class="hero-switch" role="group" aria-label="{{t:hubLabel}}">
+      <button type="button" aria-pressed="true" data-preview="status-widget">
         {{t:sidebarTab}}
       </button>
-      <button type="button" aria-pressed="false" data-i18n="overviewTab">
+      <button type="button" aria-pressed="false" data-preview="overview">
         {{t:overviewTab}}
-      </button>
-    </div>
-    <div class="hero-deck">
-      <button type="button" class="hero-card active">
-        <img
-          data-shot-key="status-widget"
-          alt="{{t:shotAltSidebar}}"
-          src="{{shot:status-widget}}"
-          width="1710"
-          height="1101"
-          fetchpriority="high"
-        /><i aria-hidden="true"></i>
-        <span class="hero-zoom" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="6" />
-            <path d="m20 20-4.6-4.6M11 8.5v5M8.5 11h5" />
-          </svg>
-        </span>
-      </button>
-      <button type="button" class="hero-card">
-        <img
-          data-shot-key="overview"
-          alt="{{t:shotAltOverview}}"
-          src="{{shot:overview}}"
-          width="1440"
-          height="1000"
-          fetchpriority="high"
-        />
-        <span class="hero-zoom" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="6" />
-            <path d="m20 20-4.6-4.6M11 8.5v5M8.5 11h5" />
-          </svg>
-        </span>
       </button>
     </div>
   </div>

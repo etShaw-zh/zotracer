@@ -54,7 +54,7 @@ summary:focus-visible {
   top: 0;
   padding: 10px 16px;
   background: var(--emerald);
-  color: #fff;
+  color: var(--cta-ink);
   font-weight: 600;
   z-index: 300;
 }
@@ -245,13 +245,8 @@ html[data-theme="light"] .icon-sun {
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--emerald);
-}
-
-html[data-theme="light"] .cta-version {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: var(--version-bg);
+  color: var(--version-ink);
 }
 
 .mobile-menu-btn {

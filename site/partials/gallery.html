@@ -2,13 +2,14 @@
   <div class="container">
     <div class="feature-layout">
       <div>
-        <p class="section-eyebrow" data-i18n="galleryEyebrow">
-          {{t:galleryEyebrow}}
-        </p>
-        <h2 class="section-title" data-i18n="galleryTitle">
+        <h2 class="section-title" id="gallery-title" data-i18n="galleryTitle">
           {{t:galleryTitle}}
         </h2>
-        <div class="feature-options">
+        <div
+          class="feature-options"
+          role="group"
+          aria-labelledby="gallery-title"
+        >
           <button type="button" aria-pressed="true">
             <strong data-i18n="galRadarTitle">{{t:galRadarTitle}}</strong
             ><small data-i18n="galRadarDesc">{{t:galRadarDesc}}</small>
@@ -45,7 +46,9 @@
             ><small data-i18n="galShareDesc">{{t:galShareDesc}}</small>
           </button>
         </div>
-        <p class="feature-detail" id="feature-detail" aria-live="polite"></p>
+        <p class="feature-detail" id="feature-detail" aria-live="polite">
+          {{t:galRadarDesc}}
+        </p>
       </div>
       <div class="feature-preview">
         <figure class="gallery-card">
