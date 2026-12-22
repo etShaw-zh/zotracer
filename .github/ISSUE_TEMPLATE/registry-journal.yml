@@ -42,7 +42,8 @@ body:
   - type: input
     id: issn
     attributes:
-      label: ISSN 或 eISSN（选填）
+      label: 国际标准连续出版物号（选填）
+      description: 可填写纸质版的 ISSN 或电子版的 eISSN。
   - type: textarea
     id: notes
     attributes:

@@ -25,8 +25,17 @@ test("community forms support journal, tool and problem reports without requesti
       required,
     );
     assert.equal(new Set(fields.map((f) => f.id)).size, fields.length);
-    for (const f of fields) assert(f.attributes.label);
+    for (const f of fields) {
+      assert(f.attributes.label);
+      if (f.type === "input" || f.type === "textarea") {
+        // GitHub rejects the journal form when ISSN appears in a label.
+        assert.doesNotMatch(f.attributes.label, /ssn/i, `${name}.${f.id}`);
+      }
+    }
     if (name === "journal") {
+      const issn = fields.find((f) => f.id === "issn");
+      assert.match(issn.attributes.description, /\bISSN\b/);
+      assert.match(issn.attributes.description, /\beISSN\b/);
       const input = fixture("journal");
       assert.deepEqual(Object.keys(input), required);
       assert(
