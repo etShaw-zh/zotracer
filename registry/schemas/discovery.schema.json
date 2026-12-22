@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reviewed publisher platforms and offline journal discovery templates",
+  "type": "object",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "hosts", "status"],
+      "properties": {
+        "kind": { "const": "publisher" },
+        "id": { "$ref": "#/definitions/platform" },
+        "name": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/status" },
+        "hosts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9.-]+$",
+            "maxLength": 253
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "platform",
+        "operation",
+        "status",
+        "version",
+        "minEngineVersion",
+        "maintainer",
+        "evidence",
+        "example"
+      ],
+      "properties": {
+        "kind": { "const": "discovery" },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 100
+        },
+        "platform": { "$ref": "#/definitions/platform" },
+        "operation": {
+          "enum": ["frontiers-rss", "springer-search", "ojs-alternate"]
+        },
+        "homepagePath": { "type": "string", "maxLength": 100 },
+        "feedPath": { "type": "string", "maxLength": 160 },
+        "formats": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["rss2", "atom"] }
+        },
+        "status": { "$ref": "#/definitions/status" },
+        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "minEngineVersion": { "const": 1 },
+        "maintainer": { "$ref": "#/definitions/text" },
+        "evidence": { "$ref": "#/definitions/url" },
+        "example": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["homepage", "expected"],
+          "properties": {
+            "homepage": { "$ref": "#/definitions/url" },
+            "html": { "type": "string", "maxLength": 8192 },
+            "expected": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 1,
+              "maxItems": 2,
+              "items": { "$ref": "#/definitions/url" }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "platform": { "enum": ["springer", "frontiers", "ojs"] },
+    "status": { "enum": ["active", "withdrawn"] },
+    "text": { "type": "string", "pattern": "\\S", "maxLength": 150 },
+    "url": { "type": "string", "pattern": "^https://", "maxLength": 1024 }
+  }
+}

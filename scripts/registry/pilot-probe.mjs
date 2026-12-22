@@ -1,6 +1,7 @@
 /* global Zotero, Services, Components, IOUtils, setTimeout */
 // Runs only in the temporary test extension created by pilot-zotero.mjs.
 import { checkAdapters } from "./adapter-probe.mjs";
+import { discoverySample } from "./discovery-sample.mjs";
 
 export function verifyIsolation({ root, marker }, actual) {
   if (
@@ -235,6 +236,10 @@ export async function run(config, api) {
     }
     for (const { id, url } of config.sources) {
       const row = { id, stage: "create" };
+      if (config.mode === "--discovery") {
+        row.feedUrl = url;
+        row.sampleUrl = null;
+      }
       report.feeds.push(row);
       await save();
       guard();
@@ -250,6 +255,8 @@ export async function run(config, api) {
         await save();
         const second = await refresh(feed);
         row.second = second.length;
+        if (config.mode === "--discovery")
+          row.sampleUrl = discoverySample(url, second);
         Object.assign(row, compareRefreshes(first, second));
         row.native = coverage(second, [...common, "volume", "issue", "pages"]);
         const before = feed.unreadCount;

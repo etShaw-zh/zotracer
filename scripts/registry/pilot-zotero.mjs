@@ -47,12 +47,18 @@ if (mode === "--catalog" || subscriptions) {
 if (
   adapters || local
     ? args.length
-    : !["--live", "--replay", "--catalog", "--subscriptions"].includes(mode) ||
+    : ![
+        "--live",
+        "--discovery",
+        "--replay",
+        "--catalog",
+        "--subscriptions",
+      ].includes(mode) ||
       !args.length ||
       args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --local-adapters OR --adapters OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --local-adapters OR --adapters OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
 const fixtures = new Map();

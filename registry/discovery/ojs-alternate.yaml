@@ -1,0 +1,19 @@
+kind: discovery
+id: ojs-alternate
+platform: ojs
+version: 1
+minEngineVersion: 1
+status: active
+maintainer: ZoTracer registry maintainers
+evidence: https://jofdl.nz/index.php/JOFDL
+operation: ojs-alternate
+formats: [rss2, atom]
+example:
+  homepage: https://jofdl.nz/index.php/Example
+  html: |
+    <link rel="alternate" type="application/rss+xml" href="/index.php/Example/gateway/plugin/AnnouncementFeedGatewayPlugin/rss2">
+    <link rel="alternate" type="application/rss+xml" href="/index.php/Example/gateway/plugin/WebFeedGatewayPlugin/rss2">
+    <link rel="alternate" type="application/atom+xml" href="/index.php/Example/gateway/plugin/WebFeedGatewayPlugin/atom">
+  expected:
+    - https://jofdl.nz/index.php/Example/gateway/plugin/WebFeedGatewayPlugin/rss2
+    - https://jofdl.nz/index.php/Example/gateway/plugin/WebFeedGatewayPlugin/atom

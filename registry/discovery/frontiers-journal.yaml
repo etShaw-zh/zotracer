@@ -1,0 +1,15 @@
+kind: discovery
+id: frontiers-journal
+platform: frontiers
+version: 1
+minEngineVersion: 1
+status: active
+maintainer: ZoTracer registry maintainers
+evidence: https://www.frontiersin.org/journals/artificial-intelligence
+operation: frontiers-rss
+homepagePath: "/journals/{slug}"
+feedPath: "/journals/{slug}/rss"
+example:
+  homepage: https://www.frontiersin.org/journals/example-journal
+  expected:
+    - https://www.frontiersin.org/journals/example-journal/rss

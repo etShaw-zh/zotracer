@@ -1,0 +1,19 @@
+kind: publisher
+id: ojs
+name: Open Journal Systems
+status: active
+hosts:
+  - academic-publishing.org
+  - ajet.org.au
+  - cie.asu.edu
+  - cje-rce.ca
+  - cjlt.ca
+  - epaa.asu.edu
+  - jofdl.nz
+  - journal.alt.ac.uk
+  - jtl.uwindsor.ca
+  - ojs.lib.uwo.ca
+  - olj.onlinelearningconsortium.org
+  - revistas.um.es
+  - www.ijede.ca
+  - www.irrodl.org

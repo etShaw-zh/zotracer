@@ -1,0 +1,6 @@
+kind: publisher
+id: frontiers
+name: Frontiers
+status: active
+hosts:
+  - www.frontiersin.org

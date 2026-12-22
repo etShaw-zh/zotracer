@@ -31,7 +31,11 @@ export function sourceMetadata(item, taxonomy) {
   return { issns, invalidIssn, topics, disciplines };
 }
 
-export function suggestJournal(journal, response = { results: [] }) {
+export function suggestJournal(
+  journal,
+  response = { results: [] },
+  disciplines,
+) {
   for (const key of ["title", "homepage", "feedUrl", "scope"]) {
     if (typeof journal?.[key] !== "string" || !journal[key].trim())
       throw new Error("Missing " + key);
@@ -43,12 +47,14 @@ export function suggestJournal(journal, response = { results: [] }) {
     throw new Error("Unknown scope");
   const issn = normalizeIssn(journal.issn);
   if (journal.issn != null && !issn) throw new Error("Invalid issn");
-  const taxonomy = parse(
-    readFileSync(
-      new URL("../../registry/taxonomy/disciplines.yaml", import.meta.url),
-      "utf8",
-    ),
-  );
+  const taxonomy =
+    disciplines ??
+    parse(
+      readFileSync(
+        new URL("../../registry/taxonomy/disciplines.yaml", import.meta.url),
+        "utf8",
+      ),
+    );
   const candidates = [];
   for (const item of response.results) {
     if (

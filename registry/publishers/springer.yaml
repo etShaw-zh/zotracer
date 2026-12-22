@@ -1,0 +1,6 @@
+kind: publisher
+id: springer
+name: Springer Nature Link
+status: active
+hosts:
+  - link.springer.com

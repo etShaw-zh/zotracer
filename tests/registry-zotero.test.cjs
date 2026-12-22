@@ -1,6 +1,81 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+test("discovery samples only the first public article on the feed host or doi.org", async () => {
+  const { discoverySample } = await import(
+    "../scripts/registry/discovery-sample.mjs"
+  );
+  const journal = "https://jofdl.nz/index.php/JOFDL";
+  const feed = journal + "/gateway/plugin/WebFeedGatewayPlugin/rss2";
+  const link = journal + "/article/view/743";
+  const doi = "https://doi.org/10.0000/abc";
+  const skip = [
+    feed,
+    journal,
+    feed.replace("rss2", "atom"),
+    link.replace("JOFDL", "another"),
+    link.replace("/view/", "/download/"),
+    link + "/123",
+    link + "?ref=123",
+    link + "?",
+    link + "#main",
+    link.replace("https:", "http:"),
+    link.replace("jofdl.nz", "jofdl.nz.invalid"),
+    link.replace("jofdl.nz", "private:secret@jofdl.nz"),
+    link.replace("jofdl.nz", "127.0.0.1"),
+    doi.replace("doi.org", "doi.org.invalid"),
+    "https://doi.org/",
+    "https://doi.org/10.10/abc",
+    "https://doi.org/10.1111/",
+    null,
+  ].map((url) => ({ url }));
+  assert.equal(discoverySample(feed, skip), null);
+  assert.equal(
+    discoverySample(feed, [...skip, { url: link }, { url: doi }]),
+    link,
+  );
+  assert.equal(discoverySample(feed, [{ url: doi }, { url: link }]), doi);
+  assert.equal(discoverySample("https://localhost/feed", [{ url: doi }]), null);
+  const localized = journal + "/en/article/view/743";
+  assert.equal(discoverySample(feed, [{ url: localized }]), localized);
+  assert.equal(
+    discoverySample(feed.replace("/gateway", "/en/gateway"), [{ url: link }]),
+    link,
+  );
+});
+
+test("discovery excludes other journals, site navigation and feed links from article samples", async () => {
+  const { discoverySample } = await import(
+    "../scripts/registry/discovery-sample.mjs"
+  );
+  const journal = "https://www.frontiersin.org/journals/psychology";
+  const feed = journal + "/rss";
+  const link =
+    "https://www.frontiersin.org/articles/10.3389/fpsyg.2026.1978156";
+  const full = journal + "/articles/10.3389/fpsyg.2026.1978156/full";
+  const skip = [
+    journal,
+    full.replace("psychology", "education"),
+    journal + "/articles",
+    link.replace("10.3389", "10.1234"),
+  ].map((url) => ({ url }));
+  assert.equal(discoverySample(feed, skip), null);
+  for (const url of [full, link])
+    assert.equal(discoverySample(feed, [{ url }]), url);
+  const site = "https://link.springer.com";
+  const springer = site + "/search.rss?facet-journal-id=10639";
+  const article = site + "/article/10.1007/s10639-026-14203-w";
+  const others = [
+    site + "/journal/10639",
+    site + "/article/123",
+    site + "/search.rss",
+  ].map((url) => ({ url }));
+  assert.equal(
+    discoverySample(springer, [...others, { url: article }]),
+    article,
+  );
+});
+
 test("local replay rejects lost read flags, a different subscription and extra upstream requests", async () => {
   const { verifyContinuity, verifyRequests } = await import(
     "../scripts/registry/local-adapter-probe.mjs"
