@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ZoTracer offline journal adapter template",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "platform",
+    "version",
+    "minEngineVersion",
+    "status",
+    "maintainer",
+    "evidence",
+    "example",
+    "fields",
+    "bindings"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/definitions/slug" },
+    "platform": { "enum": ["frontiers", "springer"] },
+    "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "minEngineVersion": { "const": 1 },
+    "status": { "enum": ["active", "withdrawn"] },
+    "maintainer": { "$ref": "#/definitions/slug" },
+    "evidence": { "$ref": "#/definitions/slug" },
+    "example": { "$ref": "#/definitions/slug" },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date"],
+      "properties": {
+        "date": { "$ref": "#/definitions/date" },
+        "doi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "transform"],
+          "properties": {
+            "from": { "const": "item.link" },
+            "transform": {
+              "enum": ["verified-frontiers-doi", "verified-springer-doi"]
+            }
+          }
+        },
+        "journal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "transform"],
+          "properties": {
+            "from": { "const": "journal.title" },
+            "transform": { "const": "plain-text" }
+          }
+        },
+        "issn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "transform"],
+          "properties": {
+            "from": { "const": "journal.eissn" },
+            "transform": { "const": "issn" }
+          }
+        },
+        "authors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "transform"],
+          "properties": {
+            "from": { "const": "item.author" },
+            "transform": { "const": "ordered-authors" }
+          }
+        },
+        "abstract": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "transform"],
+          "properties": {
+            "from": { "const": "item.description" },
+            "transform": { "const": "plain-text" }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceId", "parameters"],
+        "properties": {
+          "sourceId": { "$ref": "#/definitions/slug" },
+          "parameters": { "type": "object" },
+          "exception": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["example", "date"],
+            "properties": {
+              "example": { "$ref": "#/definitions/slug" },
+              "date": { "$ref": "#/definitions/date" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "if": { "properties": { "platform": { "const": "frontiers" } } },
+  "then": {
+    "properties": {
+      "platform": { "const": "frontiers" },
+      "id": { "const": "frontiers-rss" },
+      "example": { "const": "frontiers" },
+      "fields": {
+        "properties": {
+          "date": { "properties": { "from": { "const": "item.pubdate" } } },
+          "doi": {
+            "properties": { "transform": { "const": "verified-frontiers-doi" } }
+          }
+        }
+      },
+      "bindings": {
+        "items": {
+          "properties": { "parameters": { "$ref": "#/definitions/frontiers" } }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "platform": { "const": "springer" },
+      "id": { "const": "springer-rss" },
+      "example": { "const": "springer" },
+      "fields": {
+        "properties": {
+          "date": { "properties": { "from": { "const": "item.pubDate" } } },
+          "doi": {
+            "properties": { "transform": { "const": "verified-springer-doi" } }
+          }
+        }
+      },
+      "bindings": {
+        "items": {
+          "properties": { "parameters": { "$ref": "#/definitions/springer" } }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "date": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "transform", "meaning"],
+      "properties": {
+        "from": { "enum": ["item.pubdate", "item.pubDate"] },
+        "transform": { "const": "publication-day" },
+        "meaning": { "enum": ["online-first", "issue"] }
+      }
+    },
+    "frontiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["journalCode"],
+      "properties": {
+        "journalCode": { "type": "string", "pattern": "^[a-z]{2,16}$" }
+      }
+    },
+    "springer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["journalId"],
+      "properties": {
+        "journalId": { "type": "string", "pattern": "^[1-9][0-9]{0,11}$" }
+      }
+    }
+  }
+}

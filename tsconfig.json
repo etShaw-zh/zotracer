@@ -3,6 +3,7 @@
     "experimentalDecorators": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "rewriteRelativeImportExtensions": true,
     "target": "ES2016",
     "resolveJsonModule": true,
     "skipLibCheck": true,

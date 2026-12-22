@@ -6,9 +6,9 @@ import { isAbsolute, join } from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL } from "node:url";
+import { maxFeedBytes as maxBytes } from "../../src/modules/feeds/rss.ts";
 
 const hour = 3_600_000;
-const maxBytes = 4 * 1024 * 1024;
 const noStore = { "cache-control": "no-store" };
 const { Response, AbortController, TextDecoder } = globalThis;
 

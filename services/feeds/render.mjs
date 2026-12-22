@@ -1,11 +1,12 @@
-import { readRSS } from "./adapters/rss.mjs";
-import { springer } from "./adapters/springer.mjs";
-import { frontiers } from "./adapters/frontiers.mjs";
+import { normalizeFeed } from "../../src/modules/feeds/normalize.ts";
+import frontiers from "../../registry/adapters/frontiers-rss.json" with { type: "json" };
+import springer from "../../registry/adapters/springer-rss.json" with { type: "json" };
 
-const adapters = new Map([
-  ["springer", springer],
-  ["frontiers", frontiers],
-]);
+// Only the service and the isolated replay probe serialize adapted XML.
+const adapters = new Map(
+  [frontiers, springer].map((rule) => [rule.platform, rule]),
+);
+
 function escape(value) {
   return value
     .replaceAll("&", "&amp;")
@@ -43,66 +44,17 @@ function articleXML(item, source) {
     .join("\n");
 }
 
-function publicationDay(raw) {
-  // Preserve the publisher's calendar day, never substitute the fetch date.
-  const day = raw?.slice(0, 10);
-  if (
-    !/^\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))?$/.test(
-      raw,
-    ) ||
-    !Number.isFinite(Date.parse(raw)) ||
-    new Date(day).toISOString().slice(0, 10) !== day
-  )
-    throw Error("Invalid publication date");
-  return day;
-}
-
-// The caller owns the identity policy. A separate subscription needs a
-// namespace, but a replay in the original subscription must retain its GUID.
+// Only independent subscriptions change the upstream identifier.
 export function renderFeed(source, input, guidFor) {
-  const adapter = adapters.get(source.adapter);
-  if (!adapter) throw Error("Unknown adapter");
-  const { channel, entries } = readRSS(input, adapter);
-  if (!adapter.channel(channel, source)) throw Error("Unexpected channel");
-  const ids = new Set(),
-    links = new Set();
-  const { journal, issn } = source;
-  const items = entries.map((entry) => {
-    const {
-      title,
-      link: url,
-      guid: original,
-      authors,
-      description = "",
-    } = entry;
-    if (
-      !title ||
-      !url ||
-      !original ||
-      original.length > 2048 ||
-      title.length > 2048 ||
-      url.length > 4096 ||
-      authors.length > 128 ||
-      authors.some((a) => a.length > 512)
-    )
-      throw Error("Invalid article");
-    const doi = adapter.article(entry, source);
-    const date = publicationDay(entry[adapter.dateField]);
-    const guid = guidFor(original);
-    if (ids.has(guid) || links.has(url)) throw Error("Duplicate article");
+  const normalized = normalizeFeed(source, input, adapters.get(source.adapter));
+  if (!normalized) throw Error("Invalid feed or incompatible adapter");
+  const { journal } = source;
+  const ids = new Set();
+  const items = normalized.items.map((item) => {
+    const guid = guidFor(item.guid);
+    if (!guid || ids.has(guid)) throw Error("Invalid mapped GUID");
     ids.add(guid);
-    links.add(url);
-    return {
-      guid,
-      title,
-      url,
-      authors,
-      date,
-      doi,
-      journal,
-      issn,
-      abstract: /^null$/i.test(description) ? "" : description,
-    };
+    return { ...item, guid };
   });
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',

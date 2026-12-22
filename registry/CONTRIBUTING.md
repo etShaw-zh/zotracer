@@ -119,6 +119,21 @@ node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews 
 3. 按[收录标准](../doc/product-design-zhCN.md#45-期刊和订阅源的收录标准)和[实机复测说明](pilot-2026-12-22.md#如何复测)在隔离的 Zotero 中逐地址订阅和连续刷新。原始 XML 在本地回放成功仍须在线复核。核实标题、原文链接、标识稳定性及去重。记录日期、环境、版本、日期含义、各字段质量和文献雷达实际结果。适配地址还需验证文章修订与增量刷新。缺项照实标注，未达最低要求保留待审。
 4. 参照[期刊样例](fixtures/journals/example-education.yaml)编写 `journals/<publisher>/<journalId>.yaml`。对照[期刊 Schema](schemas/journal.schema.json)检查首选地址、验证记录和学科引用。保留原有 ID，包括迁移出版社的情况。
 
+### 声明式适配模板
+
+[适配模板](adapters/)只处理已取得的 RSS。适用范围和实测记录见[本机解析试点](adapter-pilot.md)。发现入口、来源审核和字段适配分开维护。模板变更不会添加网络路由、自动改订阅地址或改变期刊的兼容状态。
+
+1. **选择平台。** 先核对已审期刊的 `sourceId`、官方 HTTPS 地址、主页、刊名和电子 ISSN。以 [Frontiers](adapters/frontiers-rss.json) 或 [Springer](adapters/springer-rss.json) 为例，多个来源复用一份模板。在 `bindings` 添加精确 ID 和经核实的 `journalCode` 或 `journalId`。每个来源只绑定一次。禁止将用户地址、请求头、凭据或脚本写入模板。
+2. **限定字段。** [Schema](schemas/adapter.schema.json)和[本机校验](../src/modules/feeds/rules.ts)共同限制字段及操作。日期只取文章元素，注明在线发表日 `online-first` 或卷期日期 `issue`。不能确认发表日时保留官方结果。DOI 必须通过文章链接、GUID 和刊码核对。作者按元素顺序保留，摘要提取可见文本，刊名和电子 ISSN 来自目录。缺失值保持为空。
+3. **记录证据。** 保留模板 `id`，修订时递增 `version`，登记维护者和 `evidence` 对应的 `registry/<evidence>.md`。`schemaVersion` 和 `minEngineVersion` 目前均为 1。`example` 指向[平台合成样例](../services/feeds/fixtures/)。新增操作须随引擎代码审核。模板只允许选择已有转换。
+4. **仅为有证据的差异增加例外。** v1 允许单一绑定的 `exception.date` 指定日期字段大小写和日期含义。必须提供独立的 `registry/fixtures/adapters/<example>.xml` 并用该来源实际回放。参见[合成样例](fixtures/adapters/frontiers-issue.xml)和[例外测试](../tests/feed-rules.test.cjs)。示例不能作为修改正式刊物的依据。
+5. **核验并回退。** 运行下面的离线检查。核对新旧条目、作者顺序、修订与新增、原始 GUID、独立服务输出。按[试点记录](adapter-pilot.md#验证与限制)在隔离 Zotero 中复测。规则失效时将其标记为 `withdrawn` 或移除错误绑定，保留历史审核依据，同步更新有效绑定的测试清单。撤回的规则不可继续生成补充字段。
+
+```sh
+node --test tests/feed-*.test.cjs tests/registry-adapters.test.cjs tests/registry-zotero.test.cjs
+npm run build:feeds
+```
+
 ### 连接器与学术技能
 
 对照[连接器](fixtures/connector.yaml)或[技能](fixtures/skill.yaml)样例，核实学术用途、维护者、公开来源、项目内相对路径、许可、版本、Agent、任务、权限与依赖。用测试配置复验具体任务，写明验证时间与结果。同仓技能按路径区分。不得提交执行命令、本地安装路径或凭据。

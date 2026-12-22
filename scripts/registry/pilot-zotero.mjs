@@ -19,6 +19,7 @@ import process from "node:process";
 import console from "node:console";
 import { buildSync } from "esbuild";
 import { safeFeedURL } from "../../src/dashboard/journal-preview.mjs";
+import { maxFeedBytes } from "../../src/modules/feeds/rss.ts";
 import { readCatalog } from "./catalog.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
@@ -106,7 +107,7 @@ for (let i = 0; i < args.length; i += 2) {
     inputs.set(id, url);
   } else {
     const stat = statSync(value);
-    if (!value.endsWith(".xml") || !stat.isFile() || stat.size > 4000000)
+    if (!value.endsWith(".xml") || !stat.isFile() || stat.size > maxFeedBytes)
       throw Error("Expected a small local XML file");
     inputs.set(id, readFileSync(value));
   }

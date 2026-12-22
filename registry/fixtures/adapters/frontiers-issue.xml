@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic single-journal exception. No known live source uses this layout. -->
+<rss version="2.0">
+  <channel>
+    <title>Frontiers in Artificial Intelligence | Synthetic issue</title>
+    <link>https://www.frontiersin.org/journals/artificial-intelligence</link>
+    <pubDate>2026-12-22T12:00:00Z</pubDate>
+    <item>
+      <guid>https://www.frontiersin.org/articles/10.3389/frai.2026.example</guid>
+      <link>https://www.frontiersin.org/articles/10.3389/frai.2026.example</link>
+      <title>A virtual learning environment</title>
+      <pubDate>2026-12-01T00:10:00+08:00</pubDate>
+    </item>
+  </channel>
+</rss>

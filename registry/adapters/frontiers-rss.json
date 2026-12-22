@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "frontiers-rss",
+  "platform": "frontiers",
+  "version": 1,
+  "minEngineVersion": 1,
+  "status": "active",
+  "maintainer": "zotracer",
+  "evidence": "adapter-pilot",
+  "example": "frontiers",
+  "fields": {
+    "date": {
+      "from": "item.pubdate",
+      "transform": "publication-day",
+      "meaning": "online-first"
+    },
+    "doi": { "from": "item.link", "transform": "verified-frontiers-doi" },
+    "journal": { "from": "journal.title", "transform": "plain-text" },
+    "issn": { "from": "journal.eissn", "transform": "issn" },
+    "authors": { "from": "item.author", "transform": "ordered-authors" },
+    "abstract": { "from": "item.description", "transform": "plain-text" }
+  },
+  "bindings": [
+    {
+      "sourceId": "frontiers-in-computer-science-all",
+      "parameters": { "journalCode": "fcomp" }
+    },
+    {
+      "sourceId": "frontiers-in-artificial-intelligence-all",
+      "parameters": { "journalCode": "frai" }
+    },
+    {
+      "sourceId": "frontiers-in-robotics-and-ai-all",
+      "parameters": { "journalCode": "frobt" }
+    },
+    {
+      "sourceId": "frontiers-in-virtual-reality-all",
+      "parameters": { "journalCode": "frvir" }
+    },
+    {
+      "sourceId": "frontiers-in-psychology-all",
+      "parameters": { "journalCode": "fpsyg" }
+    }
+  ]
+}

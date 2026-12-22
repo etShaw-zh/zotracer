@@ -8,7 +8,7 @@
 
 ```sh
 npm ci
-node --test tests/feed-adapters.test.cjs tests/feed-service.test.cjs
+node --test tests/feed-*.test.cjs tests/registry-adapters.test.cjs
 npm run build:feeds
 FEED_CACHE_DIR="$(mktemp -d)" node dist/feeds/server.cjs
 ```
@@ -31,11 +31,13 @@ curl --fail --show-error --dump-header - --output /dev/null http://127.0.0.1:878
 
 ## 字段和标识
 
+S3.10 将[字段转换](../../src/modules/feeds/normalize.ts)与[RSS 序列化](render.mjs)分开。独立服务和隔离试验共用[声明式模板](../../registry/adapters/)与[脱敏样例](fixtures/)。服务构建时把本地规则打包进产物，不从网络加载规则。社区维护见[模板审核](../../registry/CONTRIBUTING.md#声明式适配模板)和[本机解析试点](../../registry/adapter-pilot.md)。
+
 [来源表](sources.mjs)独立于客户端的远程目录。登记的 sourceId、官方地址、刊名、主页和电子 ISSN 由[适配测试](../../tests/feed-adapters.test.cjs)与仓库目录核对。新增期刊须复核字段、授权范围和原文链接，并在服务端显式登记。客户端不能上传规则或指定待抓取 URL。
 
-- [Frontiers](adapters/frontiers.mjs) 校验频道和文章 URL 中的期刊代码，从与 GUID 一致的文章地址提取 DOI。读取每个条目的小写 `pubdate`，保留发表日，输出 GMT 当日零点的 `pubDate`。不使用频道生成时间。
-- [Springer](adapters/springer.mjs) 解析嵌套的摘要段落，核对期刊 ID、文章链接及 GUID 中的 DOI。官方检索地址在服务端返回 303 并转到身份服务，保留本地回放，未注册请求路径。
-- [共用解析器](adapters/rss.mjs)拒绝 DTD、过深结构、重复标识和缺少关键字段的响应。按顺序保留独立作者元素，缺失时识别 Dublin Core 的 creator。摘要优先取 description，缺失时识别 RSS content 模块的 encoded。只输出纯文本，去掉脚本、样式和跟踪图片。每份最多 200 篇，每个字段最多 65,536 个 UTF-16 代码单元，XML 最多 50,000 个元素、32 层。
+- [Frontiers](../../registry/adapters/frontiers-rss.json) 校验频道和文章 URL 中的期刊代码，从与 GUID 一致的文章地址提取 DOI。读取每个条目的小写 `pubdate`，保留发表日，输出 GMT 当日零点的 `pubDate`。不使用频道生成时间。
+- [Springer](../../registry/adapters/springer-rss.json) 解析嵌套的摘要段落，核对期刊 ID、文章链接及 GUID 中的 DOI。官方检索地址在服务端返回 303 并转到身份服务，保留本地回放，未注册请求路径。
+- [共用解析器](../../src/modules/feeds/rss.ts)拒绝 DTD、过深结构、重复标识和缺少关键字段的响应。按顺序保留独立作者元素，缺失时识别 Dublin Core 的 creator。摘要优先取 description，缺失时识别 RSS content 模块的 encoded。只输出纯文本，去掉脚本、样式和跟踪图片。每份输入最多 4 MiB、200 篇，每个字段最多 65,536 个 UTF-16 代码单元，XML 最多 50,000 个元素、32 层。
 - [输出规则](normalize.mjs)用 `dc:creator` 分列作者，用 `dc:identifier` 标记 DOI，用 PRISM 2.0 的 `publicationName` 和 `issn` 标记经目录核对的刊名和电子 ISSN。缺失字段保持缺失，不抓取论文全文、推测作者或生成摘要。
 - 固定订阅路径只取决于 sourceId。条目 GUID 使用 `urn:zotracer:<sourceId>:<原始 GUID 的 SHA-256 十六进制值>`，避免与 Zotero 中的官方版冲突。标题、日期、摘要、顺序与适配器版本不参与。出版社更换 GUID 时需要单独复核，不能靠相似标题合并。
 

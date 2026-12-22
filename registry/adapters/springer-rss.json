@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "springer-rss",
+  "platform": "springer",
+  "version": 1,
+  "minEngineVersion": 1,
+  "status": "active",
+  "maintainer": "zotracer",
+  "evidence": "adapter-pilot",
+  "example": "springer",
+  "fields": {
+    "date": {
+      "from": "item.pubDate",
+      "transform": "publication-day",
+      "meaning": "online-first"
+    },
+    "doi": { "from": "item.link", "transform": "verified-springer-doi" },
+    "journal": { "from": "journal.title", "transform": "plain-text" },
+    "issn": { "from": "journal.eissn", "transform": "issn" },
+    "authors": { "from": "item.author", "transform": "ordered-authors" },
+    "abstract": { "from": "item.description", "transform": "plain-text" }
+  },
+  "bindings": [
+    { "sourceId": "springer-10639-all", "parameters": { "journalId": "10639" } }
+  ]
+}
