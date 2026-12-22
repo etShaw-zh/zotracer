@@ -15,6 +15,8 @@ import type {
   ToolSnapshot,
   Vocabulary,
 } from "./registryTypes";
+import { createRuleRegistry } from "./feeds/ruleRegistry";
+import type { FeedRule } from "./feeds/ruleWire";
 
 const day = 24 * 60 * 60 * 1000;
 const retryDelay = 60 * 60 * 1000;
@@ -65,6 +67,10 @@ type Withdrawals = {
 export interface CommunityRegistry extends ToolRegistry {
   snapshot(kind: ToolKind): Promise<ToolSnapshot>;
   snapshot(kind: "journals"): Promise<JournalSnapshot>;
+  /** Catalog screens may finish before the separate RSS check settles. */
+  refresh(trigger: "enter" | "manual", waitFor?: "catalog"): Promise<void>;
+  /** Read a detached binding for this exact official URL. Never fetch. */
+  feedRule(sourceId: string, officialUrl: string): Promise<FeedRule | null>;
   start(): Promise<void>;
   stop(): void;
 }
@@ -160,12 +166,30 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
   const listeners = new Set<() => void>();
   let stopped = false,
     started = false;
-  let loading: Promise<void> | undefined, inFlight: Promise<void> | undefined;
+  let loading: Promise<void> | undefined;
+  let inFlight: Promise<void> | undefined;
+  let ruleFlight: Promise<void> | undefined;
   let cancelTimer: (() => void) | undefined,
     unobserve: (() => void) | undefined;
   let retryAt = 0;
   let manual = false;
   const active = () => !stopped && (manual || platform.autoUpdate());
+
+  const rules = createRuleRegistry(
+    platform,
+    fetchPart,
+    verify,
+    active,
+    () => !stopped,
+    ruleCatalog,
+  );
+  function ruleCatalog() {
+    if (current)
+      return {
+        sha256: current.pack.manifest.files.journals.sha256,
+        journals: current.data.journals,
+      };
+  }
 
   async function verify(info: FileInfo, bytes: Uint8Array) {
     if (
@@ -201,8 +225,17 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
     )
       return;
     const text = JSON.stringify(withdrawn);
-    if (text === storedWithdrawals) return;
-    await platform.write("withdrawals", text, () => !stopped);
+    if (text === storedWithdrawals || stopped) return;
+    // Finish an accepted withdrawal even if shutdown cancels the catalog
+    // update between the temporary write and its atomic rename.
+    try {
+      await platform.write("withdrawals", text, () => true);
+    } catch (error) {
+      // A v1 storage failure must not make a known retired binding usable
+      // from the previous rule cache on the next offline start.
+      await rules.retireSources(withdrawn.journals.map((s) => s.sourceId));
+      throw error;
+    }
     if (!stopped) storedWithdrawals = text;
   }
 
@@ -238,6 +271,7 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
       }
     }
     if (current) issue = undefined;
+    if (!stopped) await rules.initialize(ruleCatalog());
     // An offline plugin upgrade may be the only opportunity to learn about
     // a withdrawal before an older XPI is installed again.
     if (started && !stopped) {
@@ -357,13 +391,23 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
     } catch {
       throw new RegistryError("unavailable");
     }
-    if (active()) current = { origin: "remote", pack, data };
+    if (active()) {
+      current = { origin: "remote", pack, data };
+      rules.matchCached(ruleCatalog()!);
+    }
   }
 
   function dueIn() {
     const now = platform.now();
-    const checked = Date.parse(current?.pack.checkedAt ?? "");
-    return Math.max(0, retryAt - now, checked <= now ? checked + day - now : 0);
+    if (retryAt) return Math.max(0, retryAt - now);
+    if (!current) return 0;
+    const checked = Math.min(
+      Date.parse(current.pack.checkedAt ?? ""),
+      Date.parse(
+        rules.checkedAt(current.pack.manifest.files.journals.sha256) ?? "",
+      ),
+    );
+    return checked <= now ? Math.max(0, checked + day - now) : 0;
   }
   function schedule() {
     cancelTimer?.();
@@ -385,7 +429,8 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
       retryAt = platform.now() + retryDelay;
     }
     if (stopped) return;
-    schedule();
+    // Announce v1 immediately. RSS errors must never change its issue or
+    // withhold new entries from catalog and tool readers.
     for (const listener of listeners) {
       try {
         listener();
@@ -394,26 +439,58 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
       }
     }
   }
-  async function refresh(trigger: "enter" | "manual") {
+  async function checkRules() {
+    if (active() && current) {
+      try {
+        await rules.update();
+      } catch {
+        if (active()) retryAt = platform.now() + retryDelay;
+      }
+    }
+  }
+
+  // Coalesce each download independently. A slow rules server must not
+  // prevent the next explicit catalog refresh after v1 is already visible.
+  async function refresh(trigger: "enter" | "manual", waitFor?: "catalog") {
     await ready();
     if (stopped) return;
-    if (inFlight) {
-      if (trigger === "manual") manual = true;
-      return inFlight;
+    if (trigger === "manual") manual = true;
+    else if (
+      !inFlight &&
+      (!platform.autoUpdate() || ruleFlight || dueIn() > 0)
+    ) {
+      if (!ruleFlight) schedule();
+      return waitFor === "catalog" ? undefined : ruleFlight;
     }
-    if (trigger === "enter" && (!platform.autoUpdate() || dueIn() > 0)) {
-      schedule();
-      return;
-    }
-    manual = trigger === "manual";
-    inFlight = check().finally(() => {
+    inFlight ??= check().finally(() => {
       inFlight = undefined;
-      manual = false;
     });
-    return inFlight;
+    await inFlight;
+    if (stopped) return;
+    ruleFlight ??= checkRules().finally(() => {
+      ruleFlight = undefined;
+      if (!inFlight) manual = false;
+      schedule();
+    });
+    if (waitFor !== "catalog") await ruleFlight;
   }
   return {
     snapshot,
+    async feedRule(sourceId, officialUrl) {
+      await ready();
+      if (!current || withdrawn.journals.some((s) => s.sourceId === sourceId))
+        return null;
+      const entry = current.data.journals.find((j) =>
+        j.sources.some((s) => s.sourceId === sourceId),
+      );
+      if (!entry || !compatible(entry.minPluginVersion, platform.version))
+        return null;
+      return rules.lookup(
+        current.pack.manifest.files.journals.sha256,
+        sourceId,
+        officialUrl,
+      );
+    },
     refresh,
     onChange(listener) {
       if (!stopped) listeners.add(listener);

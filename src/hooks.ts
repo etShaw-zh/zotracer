@@ -136,7 +136,12 @@ async function onStartup() {
   if (Zotero.closing || storageStopped) return;
   registry = createRegistry(createRegistryPlatform());
   plugin.Registry = registry;
-  plugin.Tools = new ToolInventory(undefined, registry);
+  const community = registry;
+  plugin.Tools = new ToolInventory(undefined, {
+    snapshot: community.snapshot,
+    onChange: community.onChange,
+    refresh: (trigger) => community.refresh(trigger, "catalog"),
+  });
   plugin.JournalSources = createJournalSources(registry, {
     stopped: () => storageStopped,
   });

@@ -1,5 +1,4 @@
 // Build the same offline catalog for PR checks and the production site.
-import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -15,12 +14,25 @@ import { fileURLToPath } from "node:url";
 import { checkContinuity, readCatalog } from "./registry/catalog.mjs";
 import { validateRecord } from "./registry/validate.mjs";
 import { normalizeIssn } from "./registry/candidates.mjs";
+import {
+  digest,
+  json,
+  readHistory,
+  snapshot,
+} from "./registry/pages-history.mjs";
+import {
+  readAdapters,
+  checkAdapterContinuity,
+  replayAdapters,
+} from "./registry/adapters.mjs";
+import {
+  checkRuleManifest,
+  checkRulePayload,
+} from "../src/modules/feeds/ruleWire.ts";
 
 const project = fileURLToPath(new URL("../", import.meta.url));
 const kinds = ["taxonomy", "journals", "connectors", "skills"];
 const gracePeriod = 7 * 86400_000;
-const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const json = (data) => JSON.stringify(data) + "\n";
 const minPluginVersion = "2.3.0"; // v1 format floor, independent of site releases
 const version = JSON.parse(
   readFileSync(join(project, "package.json"), "utf8"),
@@ -54,15 +66,19 @@ function checkRelease(catalog) {
 // Derive every output filename from a known kind and the actual bytes.
 // The private Actions artifact stores data, never arbitrary destination paths.
 function shard(kind, data) {
-  if (!kinds.includes(kind)) throw new Error("Unknown registry shard");
+  if (!kinds.includes(kind) && kind !== "rules")
+    throw new Error("Unknown registry shard");
+  const folder = kind === "rules" ? "rss" : "v1";
   const text = json(data);
   const sha256 = digest(text);
+  const bytes = Buffer.byteLength(text);
+  if (bytes > 8 * 1024 * 1024) throw Error(kind + " shard exceeds 8 MiB");
   return {
     text,
     file: {
-      path: `v1/${kind}.${sha256}.json`,
+      path: `${folder}/${kind}.${sha256}.json`,
       sha256,
-      bytes: Buffer.byteLength(text),
+      bytes,
     },
   };
 }
@@ -75,15 +91,8 @@ function describe(catalog, generatedAt, floor = minPluginVersion) {
 }
 
 function restore(path) {
-  const { manifest, catalog, retained, checksum } = JSON.parse(
-    readFileSync(path, "utf8"),
-  );
+  const { manifest, catalog, retained, rss } = readHistory(path);
   validateRecord("manifest", manifest, path);
-  if (
-    !Array.isArray(retained) ||
-    checksum !== digest(json({ manifest, catalog, retained }))
-  )
-    throw new Error("Invalid registry history checksum");
   const expected = describe(
     catalog,
     manifest.generatedAt,
@@ -98,7 +107,46 @@ function restore(path) {
     )
   )
     throw new Error("Previous registry does not match its index");
-  return { manifest, catalog, retained };
+  if (rss !== undefined) {
+    const index = checkRuleManifest(rss.manifest);
+    const { file } = shard("rules", rss.payload);
+    if (
+      index.journalsSha256 !== manifest.files.journals.sha256 ||
+      file.sha256 !== index.file.sha256 ||
+      file.bytes !== index.file.bytes
+    )
+      throw Error("Previous RSS rules do not match their index");
+    checkRulePayload(rss.payload, index, catalog.journals);
+  }
+  return { manifest, catalog, retained, rss };
+}
+
+function prepareRules(root, baseRoot, journals, journalsSha256, now, prior) {
+  const next = readAdapters(root);
+  if (baseRoot) checkAdapterContinuity(readAdapters(baseRoot), next);
+  if (prior)
+    checkAdapterContinuity(
+      { rules: prior.payload.rules, withdrawn: prior.manifest.withdrawn },
+      next,
+    );
+  const { rules, withdrawn } = next;
+  const payload = { journalsSha256, rules };
+  const { file, text } = shard("rules", payload);
+  const unchanged =
+    prior?.manifest.file.sha256 === file.sha256 &&
+    json(prior.manifest.withdrawn) === json(withdrawn);
+  const manifest = checkRuleManifest({
+    schemaVersion: 1,
+    generatedAt: unchanged ? prior.manifest.generatedAt : now.toISOString(),
+    journalsSha256,
+    versions: Object.fromEntries(rules.map((r) => [r.id, r.version])),
+    withdrawn,
+    file,
+  });
+  if (Buffer.byteLength(json(manifest)) > 64 * 1024)
+    throw Error("RSS manifest exceeds 64 KiB");
+  replayAdapters(root, checkRulePayload(payload, manifest, journals));
+  return { manifest, payload, text };
 }
 
 function writeJSON(path, data) {
@@ -147,7 +195,20 @@ export function buildRegistry({
 } = {}) {
   const prior = previous ? restore(previous) : undefined;
   const { manifest, catalog } = prepare(root, now, prior, baseRoot);
+  const {
+    manifest: index,
+    payload,
+    text: ruleText,
+  } = prepareRules(
+    root,
+    baseRoot,
+    catalog.journals,
+    manifest.files.journals.sha256,
+    now,
+    prior?.rss,
+  );
   const contents = new Map();
+  contents.set(index.file.path, ruleText);
   for (const kind of kinds)
     contents.set(manifest.files[kind].path, json(catalog[kind]));
   const retained = [];
@@ -161,6 +222,12 @@ export function buildRegistry({
     retained.push({ kind, data, until });
   }
   if (prior) {
+    if (prior.rss)
+      retain({
+        kind: "rules",
+        data: prior.rss.payload,
+        until: now.getTime() + gracePeriod,
+      });
     for (const kind of kinds) {
       if (prior.manifest.files[kind].path !== manifest.files[kind].path)
         retain({
@@ -176,10 +243,27 @@ export function buildRegistry({
   // removed after the new index and all of its dependencies are in place.
   const dir = join(outDir, "v1");
   mkdirSync(dir, { recursive: true });
+  const rssDir = join(outDir, "rss");
+  mkdirSync(rssDir, { recursive: true });
   for (const [path, text] of contents) writeFileSync(join(outDir, path), text);
-  const state = { manifest, catalog, retained };
-  writeJSON(history, { ...state, checksum: digest(json(state)) });
+  writeJSON(
+    history,
+    snapshot({
+      manifest,
+      catalog,
+      retained,
+      rss: { manifest: index, payload },
+    }),
+  );
+  writeJSON(join(rssDir, "manifest.json"), index);
   writeJSON(join(outDir, "manifest.json"), manifest);
+  for (const file of readdirSync(rssDir)) {
+    if (
+      /^rules\.[a-f0-9]{64}\.json$/.test(file) &&
+      !contents.has("rss/" + file)
+    )
+      unlinkSync(join(rssDir, file));
+  }
   for (const file of readdirSync(dir)) {
     if (
       /^(?:journals|connectors|skills|taxonomy)\.[a-f0-9]{64}\.json$/.test(
@@ -192,18 +276,21 @@ export function buildRegistry({
   return manifest;
 }
 
-export function buildProjectRegistry() {
+export function buildProjectRegistry(outDir) {
   const history = join(project, "dist/registry-history.json");
   const previous =
     process.env.REGISTRY_PREVIOUS ||
     (existsSync(history) ? history : undefined);
   const manifest = buildRegistry({
+    outDir,
     previous,
     history,
     baseRoot: process.env.REGISTRY_BASE,
   });
   console.log(
-    "Built registry v1 " + manifest.revision.slice(0, 12) + " (4 shards)",
+    "Built registry v1 " +
+      manifest.revision.slice(0, 12) +
+      " (4 shards) and independent RSS rules",
   );
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) buildProjectRegistry();

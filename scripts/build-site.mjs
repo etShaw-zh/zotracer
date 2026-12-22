@@ -334,7 +334,8 @@ const assetVersions = {
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
-buildProjectRegistry();
+// Both independent indexes and all retained shards go into this Pages upload.
+buildProjectRegistry(join(outDir, "registry"));
 
 for (const page of PAGES) {
   writeFileSync(join(outDir, page.file), renderPage(page), "utf8");

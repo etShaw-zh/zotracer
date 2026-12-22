@@ -1,4 +1,27 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+export const json = (data) => JSON.stringify(data) + "\n";
+export const digest = (bytes) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+// One private artifact covers both indexes. Old, v1-only deployments hashed
+// exactly the first three properties. Never silently drop a newer RSS record.
+export function snapshot({ manifest, catalog, retained, rss }) {
+  const state = { manifest, catalog, retained, rss };
+  return { ...state, checksum: digest(json(state)) };
+}
+
+export function readHistory(path) {
+  const state = JSON.parse(readFileSync(path, "utf8"));
+  if (
+    !Array.isArray(state.retained) ||
+    state.checksum !== snapshot(state).checksum
+  )
+    throw new Error("Invalid registry history checksum");
+  return state;
+}
 
 // Runs are listed in creation order. Retrying an old run can produce a
 // newer deployment, and an in-progress retry hides its last good attempt.
@@ -45,7 +68,7 @@ export async function previousRun(list, { perPage = 100, getAttempt } = {}) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+async function reportPreviousRun() {
   const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
   async function request(path) {
     const url = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/${path}`;
@@ -72,3 +95,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log("run_id=" + (prior?.id ?? ""));
   console.log("attempt=" + (prior?.attempt ?? ""));
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url))
+  reportPreviousRun().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });

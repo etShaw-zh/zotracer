@@ -668,7 +668,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       try {
         // A completed registry check calls onChange. A throttled entry check
         // leaves the initial local view intact and performs no second scan.
-        await registry.refresh(reason);
+        await registry.refresh(reason, "catalog");
         if (active() && reason === "manual" && before === sequence)
           await read();
       } catch {

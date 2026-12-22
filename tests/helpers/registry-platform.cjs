@@ -67,6 +67,28 @@ async function loadRegistry() {
   new Function("module", code)(holder);
   createRegistry = holder.exports.createRegistry;
 }
+function rulePack(catalog, rules = [], withdrawn = []) {
+  const journalsSha256 = catalog.manifest.files.journals.sha256;
+  const text = json({ journalsSha256, rules });
+  const sha256 = sha(text);
+  return {
+    manifest: {
+      schemaVersion: 1,
+      generatedAt: catalog.manifest.generatedAt,
+      journalsSha256,
+      versions: Object.fromEntries(
+        rules.map((rule) => [rule.id, rule.version]),
+      ),
+      withdrawn,
+      file: {
+        path: "rss/rules." + sha256 + ".json",
+        bytes: Buffer.byteLength(text),
+        sha256,
+      },
+    },
+    text,
+  };
+}
 function setup(options = {}) {
   const timers = new Set(),
     calls = [],
@@ -79,6 +101,7 @@ function setup(options = {}) {
     timers,
     calls,
     remote: copy(next),
+    ruleCalls: [],
     cancelled: false,
     advance: (ms) => {
       now += ms;
@@ -115,9 +138,21 @@ function setup(options = {}) {
     },
     async write(key, value, active) {
       if (env.failWrite === key) throw Error("disk");
+      if (env.beforeMove) await env.beforeMove(key);
       if (active()) files[key] = value;
     },
-    async fetch(address) {
+    async fetch(address, limit) {
+      // Keep the v1 request log separate so its delta assertions stay exact.
+      if (address.startsWith(url + "rss/")) {
+        env.ruleCalls.push({ address, limit });
+        if (env.offline || env.rulesOffline) throw Error("offline");
+        await env.pauseRules?.(address);
+        const { manifest, text } = env.rss ?? rulePack(env.remote);
+        if (address === url + "rss/manifest.json")
+          return Buffer.from(json(manifest));
+        if (address === url + manifest.file.path) return Buffer.from(text);
+        throw Error("unexpected rule path");
+      }
       calls.push(address);
       if (env.offline) throw Error("private path /Users/example");
       await env.pause?.(address);
@@ -140,4 +175,14 @@ function setup(options = {}) {
   return env;
 }
 
-module.exports = { data, first, json, loadRegistry, next, pack, setup, url };
+module.exports = {
+  data,
+  first,
+  json,
+  loadRegistry,
+  next,
+  pack,
+  rulePack,
+  setup,
+  url,
+};

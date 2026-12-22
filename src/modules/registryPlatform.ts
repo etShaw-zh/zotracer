@@ -3,8 +3,15 @@ import { config, version } from "../../package.json";
 export const REGISTRY_URL = "https://zotracer.xiaojianjun.cn/registry/";
 const prefix = config.prefsPrefix + ".dashboard.";
 const preference = prefix + "registryAutoUpdate";
-const maxCacheBytes = 72 * 1024 * 1024;
-type FileKey = "withdrawals" | "cache";
+const mib = 1024 * 1024;
+const cacheLimits = {
+  cache: 72 * mib,
+  withdrawals: 72 * mib,
+  // One 8 MiB shard can double when escaped inside the cache envelope.
+  rules: 17 * mib,
+  "rule-withdrawals": mib,
+};
+type FileKey = keyof typeof cacheLimits;
 export interface RegistryPlatform {
   version: string;
   locale(): string;
@@ -22,6 +29,7 @@ export interface RegistryPlatform {
 }
 
 function storage(key: FileKey) {
+  if (!Object.hasOwn(cacheLimits, key)) throw new RangeError();
   const win = Zotero.getMainWindow() as any;
   const paths: typeof PathUtils = win.PathUtils;
   const io: typeof IOUtils = win.IOUtils;
@@ -37,6 +45,20 @@ function storage(key: FileKey) {
     if (file.exists() && file.isSymlink()) throw Error("Linked registry cache");
   }
   return { io, dir, path };
+}
+
+function requestLimit(url: string) {
+  if (!url.startsWith(REGISTRY_URL)) return 0;
+  const path = url.slice(REGISTRY_URL.length);
+  if (path === "manifest.json" || path === "rss/manifest.json")
+    return 64 * 1024;
+  if (
+    /^(?:v1\/(?:taxonomy|journals|skills|connectors)|rss\/rules)\.[a-f0-9]{64}\.json$/.test(
+      path,
+    )
+  )
+    return 8 * mib;
+  return 0;
 }
 
 export function createRegistryPlatform(): RegistryPlatform {
@@ -67,14 +89,14 @@ export function createRegistryPlatform(): RegistryPlatform {
       const { io, path } = storage(key);
       if (!(await io.exists(path))) return;
       const info = await io.stat(path);
-      if (info.type !== "regular" || (info.size ?? 0) > maxCacheBytes)
+      if (info.type !== "regular" || (info.size ?? Infinity) > cacheLimits[key])
         throw Error("Invalid registry cache");
       return io.readUTF8(path);
     },
     async write(key, value, active) {
       const { io, dir, path } = storage(key);
       if (!active()) return;
-      if (this.encode(value).byteLength > maxCacheBytes)
+      if (this.encode(value).byteLength > cacheLimits[key])
         throw Error("Registry cache too large");
       await io.makeDirectory(dir, {
         createAncestors: true,
@@ -91,10 +113,9 @@ export function createRegistryPlatform(): RegistryPlatform {
     },
     async fetch(url, limit) {
       if (
-        !url.startsWith(REGISTRY_URL) ||
-        !/^(?:manifest\.json|v1\/(?:taxonomy|journals|skills|connectors)\.[a-f0-9]{64}\.json)$/.test(
-          url.slice(REGISTRY_URL.length),
-        )
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > requestLimit(url)
       )
         throw new RangeError();
       const win = Zotero.getMainWindow();

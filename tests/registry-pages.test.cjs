@@ -30,6 +30,9 @@ test("registry-only changes trigger Pages, tags build main and old manual refs c
     "registry/**",
     "scripts/build-registry.mjs",
     "scripts/registry/**",
+    "src/modules/feeds/**",
+    "services/feeds/fixtures/**",
+    "services/feeds/sources.mjs",
   ])
     assert(pages.on.push.paths.includes(glob), glob);
   const { build, deploy } = pages.jobs;

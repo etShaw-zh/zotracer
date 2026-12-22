@@ -2,8 +2,14 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
 const { posix } = require("node:path");
-const { TextEncoder, TextDecoder, crypto, AbortController, Response } =
-  globalThis;
+const {
+  TextEncoder,
+  TextDecoder,
+  crypto,
+  AbortController,
+  Response,
+  ReadableStream,
+} = globalThis;
 function setup() {
   const files = new Map(),
     requests = [],
@@ -11,7 +17,10 @@ function setup() {
   const io = {
     exists: async (p) => files.has(p),
     readUTF8: async (p) => files.get(p),
-    stat: async (p) => ({ type: "regular", size: files.get(p).length }),
+    stat: async (p) => ({
+      type: "regular",
+      size: Buffer.byteLength(files.get(p)),
+    }),
     makeDirectory: async () => {},
     createUniqueFile: async (dir) => dir + "/tmp",
     writeUTF8: async (p, s) => files.set(p, s),
@@ -74,6 +83,7 @@ function setup() {
     requests,
     prefs,
     win,
+    base: REGISTRY_URL,
     url: REGISTRY_URL + "manifest.json",
   };
 }
@@ -99,6 +109,98 @@ test("registry transport only reads bounded anonymous same-origin files", async 
   const pending = api.fetch(url, 5);
   api.cancel();
   await assert.rejects(pending);
+});
+test("RSS requests allow only the trusted index and content-addressed rules", async () => {
+  const { api, base, requests, win } = setup();
+  const hash = "a".repeat(64);
+  const index = base + "rss/manifest.json";
+  const shard = base + "rss/rules." + hash + ".json";
+  for (const path of [
+    "https://elsewhere.test/registry/rss/manifest.json",
+    base + "rss/../manifest.json",
+    base + "rss/%2e%2e/manifest.json",
+    base + "rss/" + hash + ".json",
+    base + "v1/rules." + hash + ".json",
+    base + "rss/skills." + hash + ".json",
+    shard.replace(hash, hash.toUpperCase()),
+    shard.replace(hash, hash.slice(1)),
+    shard + "?token=secret",
+    index + "#fragment",
+    index + "\n",
+  ])
+    await assert.rejects(api.fetch(path, 5));
+  assert.equal(requests.length, 0);
+  for (const path of [index, shard]) {
+    assert.equal(api.decode(await api.fetch(path, 5)), "hello");
+    const { url, options } = requests.at(-1);
+    assert.equal(url, path);
+    assert.equal(options.method, "GET");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.referrerPolicy, "no-referrer");
+    assert.equal(options.cache, "no-store");
+  }
+  for (const [field, value] of [
+    ["redirected", true],
+    ["url", index],
+  ]) {
+    win.fetch = async () =>
+      Object.defineProperty(new Response("hello"), field, { value });
+    await assert.rejects(api.fetch(shard, 5));
+  }
+});
+test("RSS byte ceilings apply before requesting and while reading decoded streams", async () => {
+  const { api, base, requests, win } = setup();
+  const paths = [
+    [base + "rss/manifest.json", 64 * 1024],
+    [base + "rss/rules." + "f".repeat(64) + ".json", 8 * 1024 * 1024],
+  ];
+  for (const [path, limit] of paths) {
+    for (const bytes of [0, -1, 4.5, NaN, Infinity, limit + 1])
+      await assert.rejects(api.fetch(path, bytes));
+  }
+  assert.equal(requests.length, 0);
+  for (const [path, limit] of paths) {
+    win.fetch = async () => new Response(new Uint8Array(limit));
+    assert.equal((await api.fetch(path, limit)).byteLength, limit);
+    win.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(limit));
+            controller.enqueue(new Uint8Array(1));
+            controller.close();
+          },
+        }),
+        { headers: { "content-encoding": "gzip", "content-length": "12" } },
+      );
+    await assert.rejects(api.fetch(path, limit));
+  }
+});
+test("rule cache and withdrawals are bounded, independent atomic files", async () => {
+  const { api, files, win } = setup();
+  const active = () => true;
+  for (const key of ["cache", "withdrawals", "rules", "rule-withdrawals"])
+    await api.write(key, key, active);
+  await assert.rejects(api.read("../rules"));
+  await assert.rejects(api.write("rules/../cache", "oops", active));
+  const tooLarge = "文".repeat(400_000);
+  await assert.rejects(
+    api.write("rule-withdrawals", tooLarge, active),
+    /too large/,
+  );
+  await api.write("rules", tooLarge, active);
+  win.IOUtils.move = async () => {
+    throw Error("disk");
+  };
+  await assert.rejects(api.write("rules", "replaced", active), /disk/);
+  assert.equal(files.size, 4);
+  assert.equal(await api.read("rules"), tooLarge);
+  for (const key of ["cache", "withdrawals", "rule-withdrawals"])
+    assert.equal(await api.read(key), key);
+  win.IOUtils.stat = async () => ({ type: "regular", size: 20 * 1024 * 1024 });
+  for (const key of ["rules", "rule-withdrawals"])
+    await assert.rejects(api.read(key), /Invalid registry cache/);
 });
 test("profile storage uses the packaged snapshot and leaves no partial writes", async () => {
   const { api, files, prefs } = setup();

@@ -10,7 +10,7 @@
 | `connectors/<id>.yaml`                  | 一个 MCP 项目一项。可选 `target` 仅为公开包标识或静态 HTTPS 端点，用于本地匹配                     | [连接器](fixtures/connector.yaml)                                                                                    |
 | `skills/<id>.yaml`                      | 一个技能一项。`source` 和 `resourcePath` 区分同仓技能，根目录用 `.` 表示                           | [学术技能](fixtures/skill.yaml)                                                                                      |
 
-`fixtures/` 中的域名、验证结果和校验值均为合成数据，禁止发布或安装。`example-conflict.yaml` 故意与同刊多源样例共用一个历史地址，测试应报告冲突。
+`fixtures/` 中的示例资源仅供测试，禁止作为正式条目发布或安装。`fixtures/adapters/frontiers-codes.json` 单独保存已审核的 DOI 刊码，用于离线核对。`example-conflict.yaml` 故意与同刊多源样例共用一个历史地址，测试应报告冲突。
 
 [学科与方向词表](taxonomy/disciplines.yaml)采用 CRDC-FOR 2020 v2.0。`classification.primary` 和 `secondary` 只能指向二级学科，[研究方向](taxonomy/topics.yaml)可关联多个学科。独立专题可以完整覆盖期刊分类。工具引用[任务](taxonomy/tasks.yaml)和[客户端](taxonomy/agents.yaml) ID。收录前按[产品设计](../doc/product-design-zhCN.md#45-期刊和订阅源的收录标准)人工核对来源与兼容性。
 
@@ -40,6 +40,15 @@ npm run build:registry
 3. [历史查找脚本](../scripts/registry/pages-history.mjs)按工作流运行标题 `Publish Pages and community registry v1` 识别已成功部署的版本。第一次没有匹配记录时从空历史启动。后续按完成时间找到最近一次成功部署，恢复该次的 `registry-history-<attempt>` 构建产物，核验快照、索引与分片摘要。历史查询失败、已知产物无法恢复或内容损坏时停止发布。工作流和运行标题如需改名，需同时迁移查找规则。重新部署请从主分支手动触发或重跑整个工作流，单独重跑部署步骤无法复用旧站点包。
 4. 旧分片自被替换起保留 **7 天**，供持有旧索引的客户端读取，在到期后的下一次构建清理。新索引始终引用最新版本。历史产物请求保留 **90 天**，受仓库设置限制。长期不发布时请提前备份最近成功的快照。产物失效时先恢复可信备份并核对线上索引，勿用空目录替代。
 5. 回退时在当前主分支上提交内容修正，保留所有已分配的 ID 和最新撤回记录。按正常审核流程生成新索引。不要直接重新部署旧站点。用 [A → B 发布测试](../tests/registry-publish.test.cjs)验证两版索引的可读性、过期清理和撤回保护。
+
+## 适配规则的发布与回退
+
+[适配模板](adapters/)与目录随同一个 Pages 站点部署。旧版插件继续只读 v1。新插件通过 `/registry/rss/manifest.json` 获得规则版本、撤回 ID 和唯一的 `rss/rules.<SHA-256>.json` 分片。索引上限 64 KiB，单个分片上限 8 MiB。超出上限时构建失败，先缩小批次，扩充分片格式需单独评审。
+
+- 两份索引以 `files.journals.sha256` 和 `journalsSha256` 对应。只改工具不换规则，只改规则不换目录。期刊分片变化时重建规则分片。核对[模板审核步骤](CONTRIBUTING.md#声明式适配模板)和[发布回归](../tests/registry-rule-publish.test.cjs)。发现模板、刊码核验表、XML 与原始数据不随站点下发。
+- 修订内容或绑定需递增模板版本。回退错误内容时，以更高版本发布已验证的旧内容。永久撤回则保留模板文件和 ID，标为 `withdrawn`。新索引只保留该撤回 ID，禁止重新激活。旧分片保留 7 天，供持有旧索引的客户端读取。
+- 插件与 v1 共用检查时机。`refresh("manual")` 等到两项检查结束，页面调用 `refresh("manual", "catalog")` 可在目录完成后先返回。`onChange` 通知目录读者。`feedRule(sourceId, officialUrl)` 只查询本机已验证的精确绑定，返回独立副本或 `null`，不会请求期刊或改订阅。
+- 本地 `zotracer-registry/rules.json` 保存上次整批验证成功的副本，`rule-withdrawals.json` 独立累计模板撤回，目录来源撤回同样优先。索引先到或期刊先到时，仅使用与当前期刊摘要匹配的副本。校验失败不覆盖旧规则，已知撤回在下载中断和离线退版后继续有效。撤回记录损坏时暂停适配，保留目录浏览和官方订阅。
 
 ## 插件读取与缓存
 

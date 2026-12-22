@@ -44,9 +44,15 @@ async function publish(t) {
   online.aliases.push(oldURL);
   online.officialUrl = "https://publisher.test/new.xml";
   save();
-  fs.cpSync("registry/journals", path.join(root, "journals"), {
-    recursive: true,
-  });
+  for (const part of [
+    "journals",
+    "adapters",
+    "fixtures/adapters",
+    "adapter-pilot.md",
+  ])
+    fs.cpSync(path.join("registry", part), path.join(root, part), {
+      recursive: true,
+    });
   const b = buildRegistry({
     root,
     outDir,
@@ -136,8 +142,12 @@ async function checkDetails(view, online, official, via) {
   ]);
 }
 
-test("v1 consumer reads a retained A, keeps it through corrupt B and resolves a migrated feed after retry", async (t) => {
+test("a retained v1 catalog survives corrupt B and only admits B's RSS rules after a successful retry", async (t) => {
   const { bundled, a, b, read, oldIndex, online, oldURL } = await publish(t);
+  const rss = JSON.parse(read("rss/manifest.json"));
+  const sourceId = "frontiers-in-psychology-all";
+  const address = "https://www.frontiersin.org/journals/psychology/rss";
+  assert.equal(rss.journalsSha256, b.files.journals.sha256);
   const { createRegistry, createJournalSources } = await consumer(oldURL);
   const base = "https://zotracer.xiaojianjun.cn/registry/";
   const files = { bundled };
@@ -161,6 +171,9 @@ test("v1 consumer reads a retained A, keeps it through corrupt B and resolves a 
       requests.push(url);
       if (url === base + "manifest.json")
         return stale ? oldIndex : read("manifest.json");
+      // The independent RSS index has already switched to B.
+      if (url === base + "rss/manifest.json") return read("rss/manifest.json");
+      if (url === base + rss.file.path) return read(rss.file.path);
       const file = Object.values((stale ? a : b).files).find(
         (f) => base + f.path === url,
       );
@@ -174,6 +187,7 @@ test("v1 consumer reads a retained A, keeps it through corrupt B and resolves a 
   const client = createRegistry(platform);
   await client.refresh("manual");
   assert.equal((await client.snapshot("journals")).revision, a.revision);
+  assert.equal(await client.feedRule(sourceId, address), null);
   await checkDetails(
     await createJournalSources(client).read(),
     online,
@@ -188,6 +202,7 @@ test("v1 consumer reads a retained A, keeps it through corrupt B and resolves a 
   assert.equal(failed.issue, "invalid");
   assert.equal(failed.revision, a.revision);
   assert.equal(files.cache, saved);
+  assert.equal(await client.feedRule(sourceId, address), null);
   client.stop();
 
   const restart = createRegistry(platform);
@@ -200,6 +215,11 @@ test("v1 consumer reads a retained A, keeps it through corrupt B and resolves a 
   await restart.refresh("manual");
   const updated = await sources.read();
   assert.equal(updated.revision, b.revision);
+  const applied = await restart.feedRule(sourceId, address);
+  assert.equal(applied.adapterId, "frontiers-rss");
+  assert.equal(applied.version, rss.versions[applied.adapterId]);
+  assert.equal(applied.source.code, "fpsyg");
+  assert.equal(await restart.feedRule(online.sourceId, oldURL), null);
   await checkDetails(updated, online, online.officialUrl, "alias");
   // Exercise compatible pilot sources alongside the synthetic URL migration.
   const visible = new Set(
@@ -213,12 +233,13 @@ test("v1 consumer reads a retained A, keeps it through corrupt B and resolves a 
   }
   for (const kind of ["skills", "connectors"])
     assert.deepEqual((await restart.snapshot(kind)).entries, []);
-  assert.deepEqual(
-    requests,
-    [a, b, b].flatMap(({ files }) => [
+  assert.deepEqual(requests, [
+    ...[a, b, b].flatMap(({ files }) => [
       base + "manifest.json",
       base + files.journals.path,
+      base + "rss/manifest.json",
     ]),
-  );
+    base + rss.file.path,
+  ]);
   restart.stop();
 });

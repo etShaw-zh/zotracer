@@ -173,7 +173,7 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
 test("the tool pages use the application registry for checks and subscriptions", async () => {
   const env = setup();
   const events = [];
-  env.registry.refresh = async (reason) => events.push(reason);
+  env.registry.refresh = async (...args) => events.push(args);
   env.registry.onChange = (listener) => {
     events.push("listen");
     listener();
@@ -184,10 +184,15 @@ test("the tool pages use the application registry for checks and subscriptions",
     const { Tools } = env.Zotero.ZoTracer;
     assert.deepEqual(events, []);
     await Tools.checkCatalog();
-    assert.deepEqual(events, ["enter"]);
+    assert.deepEqual(events, [["enter", "catalog"]]);
     const off = Tools.onChange(() => events.push("changed"));
     off();
-    assert.deepEqual(events, ["enter", "listen", "changed", "detach"]);
+    assert.deepEqual(events, [
+      ["enter", "catalog"],
+      "listen",
+      "changed",
+      "detach",
+    ]);
   } finally {
     env.finishClose();
     await env.hooks.onShutdown();

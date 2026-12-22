@@ -20,6 +20,8 @@ function repo(t) {
   const outDir = path.join(base, "site/registry");
   const history = path.join(base, "registry-history.json");
   fs.cpSync(source, root, { recursive: true });
+  // The isolated v1 fixture has no reviewed RSS bindings.
+  fs.rmSync(path.join(root, "adapters"), { recursive: true });
   for (const name of ["journals", "connectors", "skills"]) {
     fs.rmSync(path.join(root, name), { recursive: true, force: true });
     fs.mkdirSync(path.join(root, name));
@@ -103,7 +105,12 @@ test("empty registry publishes real vocabulary and three empty arrays, no fixtur
   const data = verify(outDir, first);
   assert.deepEqual([data.journals, data.skills, data.connectors], [[], [], []]);
   assert.equal(data.taxonomy.disciplines.entries.length, 49);
-  assert.deepEqual(fs.readdirSync(outDir).sort(), ["manifest.json", "v1"]);
+  assert.deepEqual(fs.readdirSync(outDir).sort(), [
+    "manifest.json",
+    "rss",
+    "v1",
+  ]);
+  assert.deepEqual(read(path.join(outDir, "rss/manifest.json")).versions, {});
   assert.equal(fs.readdirSync(path.join(outDir, "v1")).length, 4);
   assert.doesNotMatch(
     JSON.stringify(data),
