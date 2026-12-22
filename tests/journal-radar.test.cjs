@@ -1138,3 +1138,309 @@ test("a second window can clear a settled unknown result and disabling the origi
   assert.equal(b.cls("subscribe").length, 1);
   assert.equal(a.id("notice").textContent, "");
 });
+
+test("filtering in another window cannot promote a settled save before its metadata arrives", async () => {
+  const pending = new Set(),
+    starts = new Set(),
+    changes = new Set();
+  const save = Promise.withResolvers();
+  const readback = Promise.withResolvers();
+  const service = actions({
+    onPending(fn) {
+      starts.add(fn);
+      return () => starts.delete(fn);
+    },
+    onChange(fn) {
+      changes.add(fn);
+      return () => changes.delete(fn);
+    },
+    pendingSources: () => new Set(pending),
+    pendingRevision: () => 0,
+    async subscribe(id) {
+      pending.add(id);
+      starts.forEach((fn) => fn(id));
+      await save.promise;
+      pending.delete(id);
+      changes.forEach((fn) => fn(id));
+      return { status: "created", libraryId: 11 };
+    },
+  });
+  const a = await setup(recommended([single]), undefined, service);
+  const b = await setup(recommended([single]), undefined, service);
+  await only(b);
+  await a.cls("subscribe")[0].fire();
+  assert.equal(b.cls("summary").length, 0);
+  a.value = recommended(
+    [single],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  b.value = () => readback.promise;
+  save.resolve();
+  await tick();
+  b.id("search").value = "00000019";
+  await b.id("search").fire("input");
+  assert.equal(b.cls("recommended").length, 0);
+  await only(b, false);
+  assert.equal(b.cls("subscribe").length, 0);
+  readback.resolve(a.value);
+  await tick();
+  assert.equal(b.cls("open").length, 1);
+  assert.equal(b.cls("subscribe").length, 0);
+  a.ui.closeJournalRadar();
+  b.ui.closeJournalRadar();
+});
+
+test("an unchanged local update overtaking an action readback keeps the unconfirmed result", async () => {
+  const first = recommended([single]);
+  const readback = Promise.withResolvers();
+  const e = await setup(
+    first,
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = () => readback.promise;
+        return { status: "unknown" };
+      },
+    }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  e.value = first;
+  e.localChange();
+  await tick();
+  readback.resolve(first);
+  await tick();
+  assert.equal(e.cls("recommended").length, 0);
+  assert.equal(e.cls("subscribe").length, 0);
+  assert.match(e.id("notice").textContent, /confirm/i);
+  await only(e, false);
+  assert.equal(e.cls("check").length, 1);
+  await e.id("recheck").fire();
+  assert.equal(e.cls("subscribe").length, 1);
+});
+
+for (const failure of ["unavailable", "incomplete"]) {
+  test(`a confirmed first-refresh failure keeps its native actions after an ${failure} readback`, async () => {
+    const calls = [];
+    const e = await setup(
+      recommended([single]),
+      undefined,
+      actions({
+        async subscribe() {
+          e.value =
+            failure === "unavailable"
+              ? () => Promise.reject(Error("private subscription"))
+              : view(
+                  [single],
+                  [],
+                  ["incomplete"],
+                  {},
+                  {
+                    state: "ready",
+                    counts: new Map([
+                      [single.journalId, { collected: 2, read: 0 }],
+                    ]),
+                  },
+                );
+          return { status: "refresh-failed", libraryId: 11 };
+        },
+        async open(...args) {
+          calls.push(args);
+          return { status: "opened" };
+        },
+        async retry(...args) {
+          calls.push(args);
+          e.value = recommended(
+            [single],
+            [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+          );
+          return { status: "refreshed", libraryId: 11 };
+        },
+      }),
+    );
+    await only(e);
+    await e.cls("subscribe")[0].fire();
+    assert.equal(e.cls("summary").length, 0);
+    assert.doesNotMatch(e.root.textContent, /private subscription/);
+    assert.ok(e.id("notice").contains(e.cls("open")[0]));
+    assert.ok(e.id("notice").contains(e.cls("retry")[0]));
+    await e.cls("open")[0].fire();
+    await e.cls("retry")[0].fire();
+    assert.deepEqual(calls, [
+      [online.sourceId, 11],
+      [online.sourceId, 11],
+    ]);
+    assert.equal(e.cls("retry").length, 0);
+    assert.equal(e.cls("open").length, 1);
+  });
+}
+
+test("a complete read after native unsubscription clears the old result before recommending again", async () => {
+  const first = recommended([single]);
+  const e = await setup(
+    first,
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = recommended(
+          [single],
+          [{ ...native, url: online.adaptedUrl }],
+        );
+        return { status: "refresh-failed", libraryId: 11 };
+      },
+    }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  assert.ok(e.id("notice").contains(e.cls("retry")[0]));
+  e.value = first;
+  await e.id("recheck").fire();
+  assert.equal(e.cls("recommended").length, 1);
+  assert.equal(e.cls("subscribe").length, 1);
+  assert.equal(e.id("notice").textContent, "");
+});
+
+test("opt-out drops visible reasons and the recommendation filter immediately even if the next read fails", async () => {
+  const e = await setup(recommended([research, education]));
+  e.id("search").value = "00000019";
+  await e.id("search").fire("input");
+  await only(e);
+  await e.cls("summary")[0].fire();
+  assert.match(e.root.textContent, /12 in your library/);
+  let reject;
+  e.value = () => new Promise((_, fail) => (reject = fail));
+  e.localChange("disabled");
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.id("recommended-only").disabled, true);
+  assert.equal(e.cls("recommended").length, 0);
+  assert.doesNotMatch(e.root.textContent, /12 in your library/);
+  assert.equal(e.cls("summary").length, 2);
+  reject?.(Error("private subscription"));
+  await tick();
+  assert.equal(e.id("search").value, "00000019");
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.id("recommended-only").disabled, true);
+  assert.equal(e.cls("summary").length, 2);
+  assert.match(e.root.textContent, /recommendations are off/);
+  assert.doesNotMatch(
+    e.root.textContent,
+    /12 in your library|private subscription/,
+  );
+});
+
+test("a status check carries the write revision seen before its asynchronous read", async () => {
+  const waiting = Promise.withResolvers();
+  const pending = new Set([online.sourceId]);
+  const checks = [];
+  let revision = 1;
+  const e = await setup(
+    recommended([single]),
+    undefined,
+    actions({
+      pendingSources: () => new Set(pending),
+      pendingRevision: () => revision,
+      acknowledge(id, at = revision) {
+        checks.push(at);
+        if (at === revision) pending.delete(id);
+      },
+    }),
+  );
+  e.value = () => waiting.promise;
+  await e.id("recheck").fire();
+  revision++;
+  waiting.resolve(recommended([single]));
+  await tick();
+  assert.deepEqual(checks, [1]);
+  assert.equal(e.cls("subscribe").length, 0);
+  await e.id("recheck").fire();
+  assert.deepEqual(checks, [1, 2]);
+  assert.equal(e.cls("subscribe").length, 1);
+});
+
+test("another scope settling while this window is busy still refreshes its native match", async () => {
+  const waiting = Promise.withResolvers();
+  let changed;
+  const e = await setup(
+    recommended([education]),
+    undefined,
+    actions({
+      onChange(fn) {
+        changed = fn;
+      },
+      subscribe: () => waiting.promise,
+    }),
+  );
+  await e.cls("subscribe")[0].fire();
+  e.value = recommended(
+    [education],
+    [{ ...native, url: issue.officialUrl, updateFailed: false }],
+  );
+  changed(issue.sourceId);
+  await tick();
+  assert.equal(e.cls("open").length, 1);
+  waiting.resolve({ status: "failed" });
+  await tick();
+});
+
+test("a good local read recovers stale negatives without clearing actual unresolved saves", async () => {
+  const good = recommended([single]);
+  const e = await setup(good, undefined, actions());
+  e.value = () => Promise.reject(Error("private"));
+  e.localChange();
+  await tick();
+  assert.equal(e.cls("subscribe").length, 0);
+  e.value = good;
+  e.localChange();
+  await tick();
+  assert.equal(e.cls("subscribe").length, 1);
+  assert.equal(e.cls("recommended").length, 1);
+});
+
+test("an S2-confirmed failure stays actionable through stalled metadata, partial positives and an inconclusive retry", async () => {
+  const waiting = Promise.withResolvers();
+  const partial = view(
+    [single],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+    ["unavailable"],
+    {},
+    {
+      state: "ready",
+      counts: new Map([[single.journalId, { collected: 2, read: 0 }]]),
+    },
+  );
+  const e = await setup(
+    recommended([single]),
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = () => waiting.promise;
+        return { status: "refresh-failed", libraryId: 11 };
+      },
+      async retry() {
+        e.value = partial;
+        return { status: "unknown" };
+      },
+    }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  const check = () => {
+    assert.equal(e.cls("subscribe").length, 0);
+    assert.equal(e.cls("retry").length, 1);
+    assert.ok(e.id("notice").contains(e.cls("open")[0]));
+    assert.match(e.id("notice").textContent, /retry/i);
+  };
+  check();
+  waiting.resolve(partial);
+  await tick();
+  check();
+  await e.cls("retry")[0].fire();
+  check();
+  e.value = recommended(
+    [single],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  await e.id("recheck").fire();
+  assert.equal(e.cls("retry").length, 0);
+  assert.equal(e.cls("open").length, 1);
+});

@@ -151,8 +151,7 @@ export class DatabaseManager {
   );
 
   public readonly journalRecommendations = createJournalRecommendations(
-    (libraryId, from, to) =>
-      this.run(() => readJournalKeys(this.db, libraryId, from, to)),
+    (...args) => this.run(() => readJournalKeys(this.db, ...args)),
   );
 
   public getAIKey(provider: string, endpoint: string): Promise<string> {
@@ -257,13 +256,19 @@ export class DatabaseManager {
       append ? new Date(data.timestamp ?? Date.now()) : undefined,
     ).then(() => {
       if (
-        append &&
-        data.event !== "close" &&
-        data.record !== false &&
-        data.article?.itemType === "journalArticle" &&
-        data.article.libraryID === Zotero.Libraries?.userLibraryID
+        data.article?.itemType !== "journalArticle" ||
+        data.article.libraryID !== Zotero.Libraries?.userLibraryID
       )
-        this.journalRecommendations.invalidate();
+        return;
+      if (append && data.event !== "close" && data.record !== false)
+        this.journalRecommendations.invalidateReading(data.article.key);
+      // The notifier can precede the transaction by an entire activity
+      // batch. Changes to visibility may also subtract an earlier read.
+      if (
+        data.sourceType === "item" &&
+        ["trash", "restore", "delete"].includes(data.event)
+      )
+        this.journalRecommendations.invalidateReading();
     });
   }
 
@@ -916,7 +921,7 @@ export class DatabaseManager {
   public importDatabase(sourcePath: string): Promise<DatabaseImportResult> {
     return this.mutateActivities(async () => {
       const result = await importDatabase(this.db, sourcePath);
-      this.journalRecommendations.invalidate();
+      this.journalRecommendations.invalidateReading();
       // The merged rows have to be read again by the panels.
       this.subscriptionEpoch++;
       return result;
@@ -999,7 +1004,7 @@ export class DatabaseManager {
                   ...entry.value,
                 })),
               );
-              this.journalRecommendations.invalidate();
+              this.journalRecommendations.invalidateReading();
               return result;
             }),
         },

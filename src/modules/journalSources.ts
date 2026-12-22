@@ -1,4 +1,7 @@
-import type { JournalRecommendations } from "./journalRecommendations";
+import type {
+  JournalRecommendations,
+  RecommendationListener,
+} from "./journalRecommendations";
 import {
   readSubscriptionSources,
   type SubscriptionSources,
@@ -172,12 +175,12 @@ export function createJournalSources(
     stopped?: () => boolean;
     recommendations?: {
       read(snapshot: JournalSnapshot): Promise<JournalRecommendations>;
-      onChange(listener: () => void): () => void;
+      onChange(listener: RecommendationListener): () => void;
     };
   } = {},
 ) {
   return {
-    onChange(listener: () => void) {
+    onChange(listener: RecommendationListener) {
       return options.recommendations?.onChange(listener) ?? (() => {});
     },
     async read(cancelled = () => false) {

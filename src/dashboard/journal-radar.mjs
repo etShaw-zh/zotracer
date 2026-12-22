@@ -128,10 +128,16 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     const subscriptions = zotero.ZoTracer?.JournalSubscriptions;
     const busy = new Map(),
       unconfirmed = new Set(),
+      // Keep the reservation visible in this window until its own native
+      // metadata catches up, even if the user filters between the two.
+      awaitingReadback = new Set(subscriptions?.pendingSources?.()),
       unavailableAddresses = new Map(),
       manualOnly = new Set();
     let stopped = false,
       sequence = 0,
+      needsRender = false,
+      stale,
+      acknowledging = false,
       view,
       lastAction,
       expanded,
@@ -346,6 +352,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         ...filters,
         unconfirmed: new Set([
           ...unconfirmed,
+          ...awaitingReadback,
+          ...(stale ?? []),
           ...(subscriptions?.pendingSources?.() ?? []),
         ]),
         unavailable: new Set(unavailableAddresses.keys()),
@@ -359,7 +367,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       if (!lastAction) return;
       const { id, title, method, result } = lastAction;
       const row = view.filter().rows.find((r) => r.source.sourceId === id);
-      const match =
+      let match =
         result.libraryId != null
           ? row?.matches.find((m) => m.libraryId === result.libraryId)
           : row?.matches.length === 1
@@ -376,13 +384,36 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         )
       ) {
         if (match.updateFailed) result.status = "refresh-failed";
-        else if (result.status === "refresh-failed")
+        else if (
+          result.status === "refresh-failed" &&
+          !stale &&
+          !view.incomplete
+        )
           result.status = "refreshed";
+      }
+      // S2 has already verified this ID. A failed or incomplete follow-up
+      // cannot revoke it. Open and retry both revalidate the exact target.
+      if (!match && row && result.libraryId != null) {
+        if (
+          stale ||
+          view.incomplete ||
+          row.status === "unknown" ||
+          unconfirmed.has(id)
+        ) {
+          match = {
+            libraryId: result.libraryId,
+            updateFailed: result.status === "refresh-failed",
+          };
+        } else {
+          lastAction = undefined;
+          return;
+        }
       }
       notice.append(
         node("span", "", title + " · " + resultMessage(result, method)),
       );
-      if (!match || ui.byId("journal-summary-" + id)) return;
+      if (!match) return;
+      const visible = row.matches.length && ui.byId("journal-summary-" + id);
       const add = (action) => {
         const el = button(
           tr(action),
@@ -392,9 +423,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         el.disabled = busy.has(id);
         notice.append(el);
       };
-      if (subscriptions?.open) add("open");
+      if (!visible && subscriptions?.open) add("open");
       if (
-        match.updateFailed &&
+        (match.updateFailed || result.status === "refresh-failed") &&
+        !(visible && match.updateFailed) &&
         ["active", "degraded"].includes(row.source.status) &&
         subscriptions?.supported?.() &&
         subscriptions.retry
@@ -411,6 +443,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       )
         return;
       const focused = win.document.activeElement === control;
+      const previous = notice.contains(control) && lastAction;
       if (focused && method === "subscribe" && filters.recommendedOnly)
         only.focus({ preventScroll: true });
       busy.set(id, method);
@@ -441,7 +474,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       }
       if (
         method === "subscribe" &&
-        !subscriptions.pendingSources?.().has(id) &&
+        (result.status !== "unknown" || !subscriptions.pendingSources) &&
         ["unknown", "created", "existing", "refresh-failed"].includes(
           result.status,
         )
@@ -451,6 +484,17 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         manualOnly.add(id);
       if (method === "subscribe" && result.status === "unavailable")
         unavailableAddresses.set(id, value);
+      // A failed revalidation cannot replace a confirmed native ID with
+      // an unknown target. Keep its actions until a complete read resolves it.
+      if (
+        result.status === "unknown" &&
+        previous &&
+        previous === lastAction &&
+        previous.result.libraryId === value
+      ) {
+        await read({ force: true });
+        return;
+      }
       lastAction = {
         id,
         title: row.journal.title,
@@ -463,6 +507,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         list.contains(control)
       )
         control.focus({ preventScroll: true });
+      // S2 already read back the save. A slow directory refresh should not
+      // leave a removed row with no result or usable action.
+      if (view && method === "subscribe" && filters.recommendedOnly)
+        render(true);
       await read({ force: true });
     }
 
@@ -714,6 +762,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     }
 
     async function read({ recheckStatus = false, force = false } = {}) {
+      // A local or registry notification may supersede an action read.
+      // Carry its repaint forward, but never its authority to clear a lock.
+      needsRender ||= force || recheckStatus;
+      const revision = subscriptions?.pendingRevision?.();
       const ticket = ++sequence;
       const cancelled = () => !active() || ticket !== sequence;
       recheck.disabled = true;
@@ -722,19 +774,35 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         if (cancelled()) return;
         if (next.origin === "none") return unavailable();
         const { rows } = next.filter();
-        const unchanged =
-          !force &&
-          !recheckStatus &&
-          sameSources(view, next, rows, filters.topics);
+        const pending = subscriptions?.pendingSources?.();
         for (const { source, matches, status } of rows) {
           const id = source.sourceId;
           if (matches.length || (recheckStatus && status === "unsubscribed")) {
-            subscriptions?.acknowledge?.(id);
-            unconfirmed.delete(id);
+            if (pending?.has(id)) {
+              acknowledging = true;
+              try {
+                subscriptions.acknowledge?.(id, revision);
+              } finally {
+                acknowledging = false;
+              }
+            }
+            if (unconfirmed.delete(id)) needsRender = true;
           }
           if (unavailableAddresses.get(id) !== source[source.preferred + "Url"])
             unavailableAddresses.delete(id);
         }
+        const locked = subscriptions?.pendingSources?.();
+        for (const id of awaitingReadback) {
+          if (!locked?.has(id) && !busy.has(id)) {
+            awaitingReadback.delete(id);
+            needsRender = true;
+          }
+        }
+        const unchanged =
+          !needsRender &&
+          !stale &&
+          sameSources(view, next, rows, filters.topics);
+        stale = undefined;
         if (
           lastAction?.result.status === "unknown" &&
           !unconfirmed.has(lastAction.id) &&
@@ -774,6 +842,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         hierarchy();
         topicButtons();
         render(true);
+        needsRender = false;
         if (restore)
           (ui.byId(restore) ?? (filters.recommendedOnly ? only : query)).focus({
             preventScroll: true,
@@ -784,8 +853,9 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
             warn(true);
             // The stale catalog stays readable, but its negative matches no
             // longer prove that a native feed can safely be created.
-            for (const row of view.filter({ status: "unsubscribed" }).rows)
-              unconfirmed.add(row.source.sourceId);
+            stale = view
+              .filter({ status: "unsubscribed" })
+              .rows.map((row) => row.source.sourceId);
             render(true);
           } else unavailable();
         }
@@ -811,21 +881,39 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         refresh.setAttribute("aria-busy", "false");
       }
     }
-    const offLocal = service?.onChange?.(() => {
-      if (active()) void read();
+    const offLocal = service?.onChange?.((state) => {
+      if (!active()) return;
+      if (state === "disabled" && view) {
+        // Clear reasons synchronously, without waiting for native metadata.
+        view.clearRecommendations();
+        filters.recommendedOnly = false;
+        only.disabled = true;
+        libraryInfo.textContent = total ? tr("recommendations-disabled") : "";
+        render(true);
+      }
+      void read();
     });
     const offPending = subscriptions?.onPending?.(() => {
-      if (!active() || !view) return;
+      if (!active()) return;
+      for (const id of subscriptions.pendingSources()) awaitingReadback.add(id);
+      if (!view) return;
       const focused = list.contains(win.document.activeElement);
       render(true);
       if (focused)
         (filters.recommendedOnly ? only : query).focus({ preventScroll: true });
     });
-    const offSubscriptions = subscriptions?.onChange?.(() => {
+    const offSubscriptions = subscriptions?.onChange?.((id) => {
       // A write also notifies its originating window. Its completion handler
       // already rechecks the whole list and restores the focused action.
-      if (active() && ![...busy.values()].some((method) => method !== "open"))
-        void read({ force: true });
+      if (
+        !active() ||
+        acknowledging ||
+        [...busy].some(
+          ([sourceId, method]) => method !== "open" && (!id || sourceId === id),
+        )
+      )
+        return;
+      void read({ force: true });
     });
     leave = () => {
       stopped = true;

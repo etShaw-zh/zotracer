@@ -97,7 +97,7 @@ export function createJournalView(
   incomplete: boolean,
   recommendations?: JournalRecommendations,
 ) {
-  const recommendationState = recommendations?.state ?? "disabled";
+  let recommendationState = recommendations?.state ?? "disabled";
   const taxonomy = snapshot.taxonomy;
   const subjects = terms(taxonomy?.disciplines.entries ?? []);
   const topics = terms(taxonomy?.topics.entries ?? []);
@@ -119,6 +119,8 @@ export function createJournalView(
       areas.add("multidisciplinary");
     const directions = classification?.topics ?? [];
     const keywords = [
+      source.sourceId,
+      source.scope,
       journal.title,
       ...(journal.aliases ?? []),
       journal.publisher,
@@ -212,7 +214,11 @@ export function createJournalView(
     for (let row of matching) {
       const pick = best.get(row.journal.journalId);
       if (pick?.source === row.source) row = pick;
-      else if (filters.recommendedOnly && recommendationState !== "disabled")
+      else if (
+        filters.recommendedOnly &&
+        recommendationState !== "disabled" &&
+        recommendationState !== "error"
+      )
         continue;
       const status = row.status === "official-only" ? "subscribed" : row.status;
       counts.all++;
@@ -246,7 +252,13 @@ export function createJournalView(
   return {
     ...info,
     incomplete,
-    recommendationState,
+    get recommendationState() {
+      return recommendationState;
+    },
+    clearRecommendations() {
+      recommendationState = "disabled";
+      for (const item of indexed) item.recommendation = undefined;
+    },
     options,
     matchesTerm,
     filter,

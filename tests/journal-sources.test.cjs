@@ -740,6 +740,7 @@ test("a local view reuses recommendation counts, forwards invalidation and degra
   const failed = await service.read();
   assert.equal(failed.recommendationState, "error");
   assert.deepEqual(ids(failed), [online.sourceId, issue.sourceId]);
+  assert.deepEqual(ids(failed, only), [online.sourceId, issue.sourceId]);
   assert.equal(failed.incomplete, false);
   assert.doesNotMatch(JSON.stringify(failed), /private/);
   const disabled = await service.read();
@@ -748,4 +749,16 @@ test("a local view reuses recommendation counts, forwards invalidation and degra
     online.sourceId,
     issue.sourceId,
   ]);
+});
+
+test("search can address a particular scope before choosing a single recommendation", () => {
+  const view = recommended([education]);
+  for (const source of [online, issue]) {
+    for (const search of [source.sourceId, source.scope])
+      assert.deepEqual(ids(view, { ...only, search }), [source.sourceId]);
+  }
+  view.clearRecommendations();
+  assert.equal(view.recommendationState, "disabled");
+  assert.deepEqual(ids(view, only), [online.sourceId, issue.sourceId]);
+  assert.ok(view.filter().rows.every((row) => !row.recommendation));
 });

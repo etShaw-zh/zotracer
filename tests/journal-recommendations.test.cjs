@@ -414,6 +414,34 @@ test("the manager invalidates cached counts after real reading writes without ch
   assert.deepEqual(plain(await service.read(snapshot())), {
     a: { collected: 1, read: 1 },
   });
+  await manager.logActivity({
+    sourceType: "file",
+    event: "pageChange",
+    sourceID: "pdf",
+    subject: attachment,
+    article,
+    attachment,
+  });
+  assert.equal((await service.read(snapshot())).counts.get("a").read, 1);
+  for (const trashed of [true, false]) {
+    // The notifier may have fired before the queued activity transaction.
+    service.invalidateReading();
+    await service.read(snapshot());
+    const subject = { ...attachment, trashed };
+    await manager.logActivity({
+      sourceType: "item",
+      event: trashed ? "trash" : "restore",
+      sourceID: "pdf",
+      subject,
+      article,
+      attachment: subject,
+    });
+    assert.equal(
+      (await service.read(snapshot())).counts.get("a").read,
+      trashed ? 0 : 1,
+    );
+  }
+  assert.equal(nativeQueries(e), 1);
   assert.equal(
     manager.db.sqlite.prepare("SELECT count(*) AS n FROM radar_profiles").get()
       .n,
@@ -468,4 +496,251 @@ test("a read on a duplicate in a later SQL batch counts once across the whole li
   assert.ok(
     e.statements.filter((sql) => sql.includes("itemDataValues")).length > 1,
   );
+});
+
+test("all validated numbers in a labeled ISSN field participate in disambiguation", async (t) => {
+  const e = await setup(t);
+  const b = { journalId: "b", title: "Journal B", eissn: "0000-0035" };
+  e.add("MIXED", {
+    issn: "ISSN: 0000-0019 (print)；eISSN：００００－００３５",
+  });
+  e.add("DASH", { issn: "0000-0019 / 0000\u20110035" });
+  e.add("UNKNOWN", { issn: "ISSN：００００－００４３" });
+  for (const key of ["MIXED", "DASH", "UNKNOWN"]) e.event(key);
+  const result = await e.read(snapshot([journal, b]));
+  assert.equal(result.state, "empty");
+  assert.deepEqual(plain(result), {});
+});
+
+test("a valid full-width ISSN disambiguates an otherwise ambiguous journal name", async (t) => {
+  const e = await setup(t);
+  const b = { journalId: "b", title: journal.title, eissn: "2434-561X" };
+  e.add("FULL", { issn: "eISSN：２４３４－５６１Ｘ" });
+  e.event("FULL");
+  assert.deepEqual(plain(await e.read(snapshot([journal, b]))), {
+    b: { collected: 1, read: 1 },
+  });
+});
+
+test("a DOI group uses title fallback only when no copy has a valid ISSN", async (t) => {
+  const e = await setup(t);
+  const b = { journalId: "b", title: "Journal B", issn: "0000-0035" };
+  // The name-only copy supplies the read regardless of SQL key order.
+  for (const [nameKey, idKey] of [
+    ["A", "B"],
+    ["D", "C"],
+  ]) {
+    const doi = "10.1000/" + nameKey;
+    e.add(nameKey, { doi, title: b.title });
+    e.add(idKey, { doi, issn: journal.issn });
+    e.event(nameKey);
+  }
+  // Conflicting identifiers still disqualify the whole paper.
+  e.add("E", { doi: "10.1000/conflict", issn: journal.issn });
+  e.add("F", { doi: "10.1000/conflict", issn: b.issn });
+  e.event("F");
+  assert.deepEqual(plain(await e.read(snapshot([journal, b]))), {
+    a: { collected: 2, read: 2 },
+  });
+});
+
+test("DOI resolver URLs deduplicate by decoded path while bare DOI suffixes stay intact", async (t) => {
+  const e = await setup(t);
+  e.add("A", { doi: "10.1000/ab" });
+  e.add("B", { doi: "https://doi.org/10.1000/AB?source=library#abstract" });
+  // This is the encoded resolver URL produced by safeRadarURL.
+  e.add("C", { doi: "10.1000/ab?x#y" });
+  e.add("D", { doi: "https://doi.org/10.1000/ab%3Fx%23y" });
+  for (const key of ["A", "B", "C", "D"]) e.event(key);
+  assert.deepEqual(plain(await e.read()), { a: { collected: 2, read: 2 } });
+});
+
+const nativeQueries = (e) =>
+  e.statements.filter((sql) => sql.includes("itemDataValues")).length;
+
+test("new reads, duplicate page turns and midnight never rescan holdings, even across two windows", async (t) => {
+  const e = await setup(t);
+  e.add("A", { doi: "10.1234/test" });
+  e.add("COPY", { doi: "10.1234/TEST" });
+  e.add("B");
+  e.add("OTHER", { title: "Elsewhere" });
+  await e.read();
+  e.event("COPY");
+  e.service.invalidateReading("COPY");
+  const [first, second] = await Promise.all([e.read(), e.read()]);
+  assert.equal(first, second);
+  assert.deepEqual(plain(first), { a: { collected: 2, read: 1 } });
+  const before = e.statements.length;
+  for (const key of ["COPY", "A", "OTHER"]) {
+    e.event(key);
+    e.service.invalidateReading(key);
+    assert.equal(await e.read(), first);
+  }
+  assert.equal(e.statements.length, before);
+  e.event("B");
+  e.service.invalidateReading("B");
+  assert.equal((await e.read()).counts.get("a").read, 2);
+  assert.equal(
+    e.statements.filter(
+      (sql) =>
+        sql.includes("FROM activities") && sql.includes("p.identity_key"),
+    ).length,
+    2,
+  );
+  e.now += 90 * 86400000;
+  assert.equal((await e.read()).counts.get("a").read, 0);
+  assert.equal(nativeQueries(e), 1);
+  e.set(pref, false);
+  e.set(pref, true);
+  await e.read();
+  assert.equal(nativeQueries(e), 2);
+});
+
+test("item notifications skip unrelated libraries and annotations but invalidate membership and changed articles", async (t) => {
+  const e = await setup(t);
+  e.add("A");
+  const initial = await e.read();
+  const items = {
+    1: { libraryID: 7, itemType: "journalArticle" },
+    2: { libraryID: 8, itemType: "journalArticle" },
+    3: { libraryID: 7, itemType: "annotation" },
+    4: { libraryID: 7, itemType: "attachment" },
+  };
+  e.Zotero.Items = {
+    get(id) {
+      const item = items[id];
+      return (
+        item && {
+          libraryID: item.libraryID,
+          isAnnotation: () => item.itemType === "annotation",
+          isNote: () => item.itemType === "note",
+          isAttachment: () => item.itemType === "attachment",
+        }
+      );
+    },
+  };
+  const change = e.service.libraryChanged;
+  change("modify", "item", [2, 3]);
+  change("add", "item", [4]);
+  change("add", "collection-item", ["1-1"]);
+  assert.equal(await e.read(), initial);
+  e.add("B", { hidden: true });
+  change("add", "item", [2, 1]);
+  assert.equal((await e.read()).state, "ready");
+  e.set(excluded, '["7:HIDDEN"]');
+  assert.equal((await e.read()).state, "empty");
+  change("modify", "collection", [2]);
+  await e.read();
+  change("delete", "item", [999]);
+  await e.read();
+  assert.equal(nativeQueries(e), 5);
+});
+
+test("an in-flight failure after opt-out cannot override the disabled state", async (t) => {
+  const e = await setup(t);
+  let fail, notify;
+  e.service.onChange((state) => {
+    notify = state;
+  });
+  const waiting = new Promise((start) => {
+    e.db.queryAsync = () =>
+      new Promise((resolve, reject) => {
+        fail = reject;
+        start();
+      });
+  });
+  const pending = e.read();
+  await waiting;
+  e.set(pref, false);
+  fail(Error("private"));
+  assert.equal((await pending).state, "disabled");
+  assert.equal(notify, "disabled");
+});
+
+test("malformed escape sequences in resolver URLs fall back to item keys", async (t) => {
+  const e = await setup(t);
+  e.add("A", { doi: "https://doi.org/10.1234/%ZZ" });
+  e.add("B", { doi: "https://doi.org/10.1234/%ZZ" });
+  assert.equal((await e.read()).state, "ready");
+});
+
+test("a reading write during a history query supersedes that query without replacing the library scan", async (t) => {
+  const e = await setup(t);
+  e.add("A");
+  let release,
+    reads = 0;
+  const waiting = new Promise((start) => {
+    const { createJournalRecommendations } = loadTS(file, {
+      Zotero: e.Zotero,
+      URL,
+    });
+    e.service = createJournalRecommendations(async () => {
+      if (++reads > 1) return new Set(["A"]);
+      return new Promise((done) => {
+        release = () => done(new Set());
+        start();
+      });
+    });
+  });
+  const pending = e.read();
+  await waiting;
+  e.service.invalidateReading("A");
+  const latest = await e.read();
+  release();
+  assert.equal((await pending).state, "ready");
+  assert.equal(latest.state, "ready");
+  assert.equal(reads, 2);
+  assert.equal(nativeQueries(e), 1);
+});
+
+test("batched new keys use the activity predicate, preserve prior reads and drop incremental state on a full history change", async (t) => {
+  const e = await setup(t);
+  for (const k of ["A", "B", "C", "D"]) e.add(k);
+  e.event("A");
+  await e.read();
+  e.event("B");
+  e.event("C", "file", "open", { details: { attribution: "agent" } });
+  e.event("D");
+  e.service.invalidateReading("B");
+  e.service.invalidateReading("C");
+  assert.equal((await e.read()).counts.get("a").read, 2);
+  e.service.invalidateReading();
+  assert.equal((await e.read()).counts.get("a").read, 3);
+  assert.equal(nativeQueries(e), 1);
+});
+
+test("two windows share one failure and can retry without treating errors as empty holdings", async (t) => {
+  const e = await setup(t);
+  e.add("A");
+  const query = e.db.queryAsync;
+  e.db.queryAsync = async () => {
+    throw Error("private");
+  };
+  const failures = async (service) => {
+    const pair = await Promise.all([
+      service.read(snapshot()),
+      service.read(snapshot()),
+    ]);
+    assert.deepEqual(
+      pair.map((result) => result.state),
+      ["error", "error"],
+    );
+  };
+  await failures(e.service);
+  e.db.queryAsync = query;
+  assert.equal((await e.read()).state, "empty");
+  const { createJournalRecommendations } = loadTS(file, {
+    Zotero: e.Zotero,
+    URL,
+  });
+  let n = 0;
+  const service = createJournalRecommendations(async () => {
+    if (++n === 1) throw Error("private");
+    return new Set(["A"]);
+  });
+  t.after(() => service.stop());
+  await failures(service);
+  assert.equal(n, 1);
+  assert.equal((await service.read(snapshot())).state, "ready");
+  assert.equal(nativeQueries(e), 2);
 });

@@ -246,6 +246,12 @@ test("save exceptions, missing readback and permission failures produce distingu
   assert.equal((await s.submit()).status, "failed");
   s.save = () => {};
   assert.equal((await s.submit()).status, "unknown");
+  const revision = s.service.pendingRevision();
+  assert.equal(
+    (await s.directory.read()).filter().rows[0].status,
+    "unsubscribed",
+  );
+  s.service.acknowledge(id, revision);
   s.save = (feed) => {
     s.insert(feed);
     throw Error("private: late error");
@@ -450,4 +456,135 @@ test("the shared pending view reveals only source IDs and keeps uncertain saves 
   assert.equal((await s.submit()).status, "created");
   assert.deepEqual([...s.service.pendingSources()], []);
   assert.deepEqual(seen, [[id]]);
+});
+
+test("a second window cannot overtake a slow first inspection and save an unconfirmed source twice", async () => {
+  const s = setup();
+  const gate = Promise.withResolvers();
+  const empty = { sources: [], issues: [] };
+  s.read = (n) => (n === 1 ? gate.promise : empty);
+  s.save = () => {};
+  const seen = [];
+  s.service.onPending(() => seen.push([...s.service.pendingSources()]));
+  const first = s.submit();
+  const immediately = [...s.service.pendingSources()];
+  const second = s.submit();
+  await next();
+  const savedBeforeCheck = s.saves;
+  gate.resolve(empty);
+  const outcomes = await Promise.all([first, second]);
+  assert.equal(s.saves, 1);
+  assert.equal(savedBeforeCheck, 0);
+  assert.deepEqual(immediately, [id]);
+  assert.deepEqual(seen, [[id]]);
+  assert.deepEqual(
+    outcomes.map((r) => r.status),
+    ["unknown", "unknown"],
+  );
+});
+
+test("a stale subscribe button cannot create a second feed while a settled save still lacks readback", async () => {
+  const s = setup();
+  s.save = () => {};
+  assert.equal((await s.submit()).status, "unknown");
+  s.save = undefined;
+  const stale = await s.submit();
+  assert.equal(s.saves, 1);
+  assert.equal(stale.status, "unknown");
+  assert.deepEqual([...s.service.pendingSources()], [id]);
+  assert.equal(s.updates, 0);
+});
+
+test("a recheck started before native settlement cannot release a newer unconfirmed save", async () => {
+  const s = setup();
+  const gate = Promise.withResolvers();
+  s.save = () => gate.promise;
+  const before = s.service.pendingRevision();
+  const first = s.submit();
+  await next();
+  const during = s.service.pendingRevision();
+  gate.resolve();
+  assert.equal((await first).status, "unknown");
+  s.service.acknowledge(id, before);
+  s.service.acknowledge(id, during);
+  assert.deepEqual([...s.service.pendingSources()], [id]);
+  s.save = () => {};
+  assert.equal(
+    (await s.service.subscribe(issue.sourceId, issue.officialUrl)).status,
+    "unknown",
+  );
+  const current = s.service.pendingRevision();
+  s.service.acknowledge(id, current);
+  s.service.acknowledge(issue.sourceId, current);
+  assert.deepEqual([...s.service.pendingSources()], []);
+});
+
+test("preflight failures release the shared reservation and tell every window without claiming a native save", async () => {
+  for (const failAt of [1, 2]) {
+    const s = setup();
+    let changes = 0;
+    s.service.onChange(() => changes++);
+    s.read = (n) => ({
+      sources: [],
+      issues: n === failAt ? ["unknown metadata"] : [],
+    });
+    assert.equal((await s.submit()).status, "unknown");
+    assert.deepEqual([...s.service.pendingSources()], []);
+    assert.equal(s.saves, 0);
+    assert.equal(changes, 1);
+    s.read = undefined;
+    assert.equal((await s.submit()).status, "created");
+  }
+});
+
+test("two windows share a retry even when the first native lookup stalls", async () => {
+  const s = setup();
+  s.add(url).lastCheckError = "refresh error";
+  const gate = Promise.withResolvers();
+  const metadata = {
+    sources: [{ libraryId: 41, url, name: "Local name" }],
+    issues: [],
+  };
+  s.read = (n) => (n === 1 ? gate.promise : metadata);
+  const first = s.service.retry(id, 41);
+  const second = s.service.retry(id, 41);
+  await next();
+  gate.resolve(metadata);
+  const outcomes = await Promise.all([first, second]);
+  assert.equal(s.updates, 1);
+  assert.deepEqual(
+    outcomes.map((r) => r.status),
+    ["refreshed", "refreshed"],
+  );
+  assert.equal(s.saves, 0);
+  assert.deepEqual([...s.service.pendingSources()], []);
+});
+
+test("a stale subscribe preflight cannot swallow a retry for an existing native variant", async () => {
+  const s = setup();
+  s.add(online.officialUrl, 42);
+  s.add(url, 41).lastCheckError = "refresh error";
+  const gate = Promise.withResolvers();
+  const metadata = {
+    sources: [
+      { libraryId: 42, url: online.officialUrl, name: "Official" },
+      { libraryId: 41, url, name: "Local name" },
+    ],
+    issues: [],
+  };
+  s.read = (n) => (n === 1 ? gate.promise : metadata);
+  const stale = s.submit();
+  const retry = s.service.retry(id, 41);
+  await next();
+  gate.resolve(metadata);
+  const results = await Promise.all([stale, retry]);
+  assert.deepEqual(
+    results.map((r) => [r.status, r.libraryId]),
+    [
+      ["existing", 42],
+      ["refreshed", 41],
+    ],
+  );
+  assert.equal(s.saves, 0);
+  assert.equal(s.updates, 1);
 });

@@ -283,15 +283,11 @@ function registerActivityNotifier() {
         if (notifierID) Zotero.Notifier.unregisterObserver(notifierID);
         return;
       }
-      // A moved collection can change the scope without producing an item
-      // activity. A change to a previously untracked article matters too.
-      if (
-        type === "collection" ||
-        type === "collection-item" ||
-        (type === "item" &&
-          !["redraw", "refresh", "index", "download"].includes(event))
-      )
-        DatabaseManager.getInstance().journalRecommendations.invalidate();
+      DatabaseManager.getInstance().journalRecommendations.libraryChanged(
+        event,
+        type,
+        ids,
+      );
       // Only call onNotify for supported activity types
       if (
         type === "item" ||

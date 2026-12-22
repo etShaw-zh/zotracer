@@ -40,7 +40,8 @@ type Result = {
 type Target =
   | { sourceId: string; url: string }
   | { sourceId: string; libraryId: number };
-type State = { row: JournalRow; keys: string[] };
+type State = { row: JournalRow; urls: string[] };
+type Reservation = { target: Target; result: Promise<Result> };
 const unknown: Result = { status: "unknown" };
 const unavailable: Result = { status: "unavailable" };
 
@@ -70,16 +71,20 @@ export function createJournalSubscriptions(
   const host = Zotero as any;
   const stopped = () => !!host.closing || !!options.stopped?.();
   const read = options.read ?? readSubscriptionSources;
-  const listeners = new Set<() => void>();
-  const pending = new Map<string, Promise<Result>>();
-  const pendingListeners = new Set<() => void>();
-  const unconfirmed = new Set<string>();
+  const listeners = new Set<(sourceId: string) => void>();
+  const pending = new Map<string, Reservation>();
+  const pendingListeners = new Set<(sourceId: string) => void>();
+  const unconfirmed = new Map<string, number>();
+  let revision = 0;
 
-  function notify(observers: Set<() => void>) {
+  function notify(
+    observers: Set<(sourceId: string) => void>,
+    sourceId: string,
+  ) {
     if (stopped()) return;
     for (const listener of observers) {
       try {
-        listener();
+        listener(sourceId);
       } catch {
         /* A closing window cannot invalidate a save. */
       }
@@ -154,7 +159,7 @@ export function createJournalSubscriptions(
       !row.matches.some((m) => m.libraryId === target.libraryId)
     )
       return unknown;
-    return { row, keys: [source.sourceId, ...urls] };
+    return { row, urls };
   }
 
   async function report(
@@ -198,8 +203,9 @@ export function createJournalSubscriptions(
 
   async function perform(
     target: Target,
-    keys: string[],
+    urls: string[],
     expired: () => boolean,
+    saving: () => void,
   ): Promise<Result> {
     // Recheck after reserving every equivalent address. No await between
     // validating this state and asking Zotero to save the new feed.
@@ -208,7 +214,7 @@ export function createJournalSubscriptions(
     if (
       expired() ||
       !supported() ||
-      check.keys.some((key) => !keys.includes(key))
+      check.urls.some((url) => !urls.includes(url))
     )
       return unknown;
     const { row } = check;
@@ -222,6 +228,7 @@ export function createJournalSubscriptions(
         name: row.journal.title,
         url: target.url,
       }) as Feed;
+      saving();
       await feed.saveTx();
     } catch {
       // An exception can also mean a concurrent native creation won the race.
@@ -238,22 +245,67 @@ export function createJournalSubscriptions(
 
   async function submit(target: Target): Promise<Result> {
     if (!supported()) return { status: "unsupported" };
+    // Reserve the source (or the exact retry library) before the first await.
+    // A slow inspection must not outlive a second window's entire write.
+    const key = "url" in target ? target.sourceId : "retry:" + target.libraryId;
+    const running = pending.get(key);
+    if (running) {
+      const prior = running.target;
+      if (
+        prior.sourceId !== target.sourceId ||
+        ("url" in target && (!("url" in prior) || prior.url !== target.url))
+      )
+        return unknown;
+      return running.result;
+    }
+    if ("url" in target && unconfirmed.has(target.sourceId)) return unknown;
+    const reservation: Reservation = {
+      target,
+      result: Promise.resolve().then(() => run(reservation, key)),
+    };
+    pending.set(key, reservation);
+    if ("url" in target) {
+      unconfirmed.set(target.sourceId, revision);
+      notify(pendingListeners, target.sourceId);
+    }
+    return reservation.result;
+  }
+
+  async function run(reservation: Reservation, key: string): Promise<Result> {
+    const { target } = reservation;
+    const locks = [key];
+    let started = false;
+    let attemptedSave = false;
+    function release(outcome?: Result) {
+      for (const lock of locks) pending.delete(lock);
+      if ("url" in target) {
+        // Only a native save can leave an unresolved write. A failed
+        // inspection before saveTx must release its provisional reservation.
+        if (attemptedSave && outcome?.status === "unknown")
+          unconfirmed.set(target.sourceId, ++revision);
+        else unconfirmed.delete(target.sourceId);
+      }
+      if (started || "url" in target) notify(listeners, target.sourceId);
+    }
     try {
       const initial = await inspect(target);
       if (!("row" in initial)) return initial;
-      const { keys, row } = initial;
-      for (const key of keys) {
-        const running = pending.get(key);
-        if (running) return running;
+      const { urls, row } = initial;
+      // A retry may overlap a stale subscribe preflight. Only the address
+      // locks from an actual creation can cover that native refresh.
+      for (const url of urls) {
+        const running = pending.get(url);
+        if (running) return running.result;
       }
-      if ("url" in target && row.matches.length)
-        return { status: "existing", libraryId: row.matches[0].libraryId };
-      // Creation locks all equivalent addresses. Two existing variants are
-      // independent native feeds and must be retried by their own IDs.
-      const locks =
-        "libraryId" in target ? ["retry:" + target.libraryId] : keys;
-      const retrying = pending.get(locks[0]);
-      if (retrying) return retrying;
+      if ("url" in target) {
+        if (row.matches.length)
+          return { status: "existing", libraryId: row.matches[0].libraryId };
+        // Lock all catalog aliases before the commit-time inspection.
+        for (const address of urls) {
+          pending.set(address, reservation);
+          locks.push(address);
+        }
+      }
       let expired = false;
       let timer: ReturnType<typeof setTimeout>;
       const timeout = new Promise<Result>((resolve) => {
@@ -276,25 +328,26 @@ export function createJournalSubscriptions(
       });
       // Returning control on timeout does not cancel a native transaction.
       // Keep the reservation until the actual operation settles.
-      const work = perform(target, keys, () => expired)
+      const work = perform(
+        target,
+        urls,
+        () => expired,
+        () => {
+          attemptedSave = true;
+        },
+      )
         .catch(() => unknown)
         .then((outcome) => {
           clearTimeout(timer);
-          for (const key of locks) pending.delete(key);
-          if ("url" in target && outcome.status !== "unknown")
-            unconfirmed.delete(target.sourceId);
-          notify(listeners);
+          release(outcome);
           return outcome;
         });
-      const result = Promise.race([work, timeout]);
-      for (const key of locks) pending.set(key, result);
-      if ("url" in target) {
-        unconfirmed.add(target.sourceId);
-        notify(pendingListeners);
-      }
-      return result;
+      started = true;
+      return Promise.race([work, timeout]);
     } catch {
       return unknown;
+    } finally {
+      if (!started) release();
     }
   }
 
@@ -328,16 +381,22 @@ export function createJournalSubscriptions(
     open,
     // Expose only catalog IDs. An explicit recheck cannot release a lock
     // while Zotero still owns a pending transaction.
-    pendingSources: () => new Set(unconfirmed),
-    acknowledge(sourceId: string) {
-      if (!pending.has(sourceId) && unconfirmed.delete(sourceId))
-        notify(listeners);
+    pendingSources: () => new Set(unconfirmed.keys()),
+    pendingRevision: () => revision,
+    acknowledge(sourceId: string, checkedAt = revision) {
+      // A read that started before settlement cannot clear the resulting
+      // uncertainty, even when that read finishes after the native save.
+      const since = unconfirmed.get(sourceId);
+      if (since === undefined || since > checkedAt || pending.has(sourceId))
+        return;
+      unconfirmed.delete(sourceId);
+      notify(listeners, sourceId);
     },
-    onPending(listener: () => void) {
+    onPending(listener: (sourceId: string) => void) {
       pendingListeners.add(listener);
       return () => pendingListeners.delete(listener);
     },
-    onChange(listener: () => void) {
+    onChange(listener: (sourceId: string) => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
