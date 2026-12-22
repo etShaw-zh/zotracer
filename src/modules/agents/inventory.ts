@@ -86,7 +86,16 @@ async function groupInstances(
   instances: LocalInstance[],
 ) {
   const groups = new Map<string, LocalInstance[]>();
+  // A content match is a hint, never identity. Two clients can see the
+  // same physical file without there being another copy on disk.
+  const firstFile = new Map<string, string>();
+  const copies = new Set<string>();
   for (const item of instances) {
+    if (item.contentId && item.physicalId) {
+      const other = firstFile.get(item.contentId);
+      if (other && other !== item.physicalId) copies.add(item.contentId);
+      else firstFile.set(item.contentId, item.physicalId);
+    }
     const evidence =
       kind === "skills"
         ? skillKey(item.source, item.resourcePath)
@@ -114,10 +123,15 @@ async function groupInstances(
         source: first.source,
         resourcePath: first.resourcePath,
         shared: shared.size > 0,
+        duplicate: group.some(
+          (item) => item.contentId && copies.has(item.contentId),
+        ),
         // Keep identity evidence local. Expose the instance ID and display fields only.
         instances: group.map(
           ({
             physicalId,
+            contentId,
+            plugin,
             id,
             client,
             scope,
@@ -129,6 +143,8 @@ async function groupInstances(
             runtimeMissing,
           }) => ({
             shared: !!physicalId && shared.has(physicalId),
+            duplicate: !!contentId && copies.has(contentId),
+            plugin,
             instanceId: id,
             client,
             scope,
@@ -444,6 +460,7 @@ export class ToolInventory {
             ...data,
             instances: row?.instances ?? [],
             shared: row?.shared ?? false,
+            duplicate: row?.duplicate ?? false,
           };
         }),
     };

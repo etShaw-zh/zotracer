@@ -83,6 +83,40 @@ test("academic scope uses names and descriptions, distinguishing unclear and unr
   assert.equal(academicScope("slides", "Create presentations"), "other");
 });
 
+test("investment theses are not mistaken for dissertations or interdisciplinary research", () => {
+  for (const [name, description] of [
+    [
+      "investment-memo",
+      "Draft a thesis based on company results and financial analysis.",
+    ],
+    ["portfolio", "Build investment theses for an equity portfolio."],
+    ["equity-valuation", "Use financial analysis and outline the bull thesis."],
+  ])
+    assert.equal(academicScope(name, description), "other", name);
+  for (const [name, description] of [
+    ["thesis-editor", "Improve the outline."],
+    ["investment", "Edit a doctoral thesis on institutional investment."],
+    ["portfolio", "Review a master’s thesis using financial analysis."],
+    ["investment", "Prepare Ph.D. theses about investment strategies."],
+    ["investment", "A literature review of the investment thesis."],
+    ["financial-analysis", "Review the thesis and publish an academic paper."],
+    ["investment-notes", "Use Zotero to examine a portfolio thesis."],
+  ])
+    assert.equal(academicScope(name, description), "academic", name);
+  assert.equal(
+    academicScope("deep-research", "Research any topic on the web."),
+    "pending",
+  );
+  assert.equal(
+    academicScope("deep-research", "Investigate an arbitrary topic."),
+    "pending",
+  );
+  assert.equal(
+    academicScope("investment-research", "Develop a thesis for an investor."),
+    "pending",
+  );
+});
+
 test("Codex and Claude read bounded metadata only, respecting home overrides and extra roots", async (t) => {
   const env = {};
   const { put, home, reads, visits, scan } = fixture(t, env);
@@ -352,4 +386,134 @@ test("plugin versions, skill roots and individual cache entries cannot link to u
   assert.equal(result.instances[0].scope, "plugin");
   assert.ok(result.issues.includes("path"));
   assert.doesNotMatch(JSON.stringify([reads, visits]), /outside/);
+});
+
+test("complete skill text gets a content digest independent of location and bundled resources", async (t) => {
+  const { files, put, reads, scan } = fixture(t);
+  const text = "---\nname: literature\n---\nPRIVATE body 📚";
+  const one = put(".codex/skills/a", text);
+  put(".claude/skills/b", "\uFEFF" + text);
+  put(".claude/skills/c", text + " changed");
+  fs.writeFileSync(path.join(one, "footnote.txt"), "PRIVATE");
+  const [original] = (await scan("codex")).instances;
+  const copies = (await scan("claude-code")).instances;
+  assert.equal(original.contentId, await files.digest(text));
+  assert.equal(
+    copies.filter((row) => row.contentId === original.contentId).length,
+    1,
+  );
+  assert.equal(
+    copies.filter((row) => row.physicalId === original.physicalId).length,
+    0,
+  );
+  assert.doesNotMatch(
+    JSON.stringify([original, copies, reads]),
+    /PRIVATE|footnote/,
+  );
+});
+
+test("only complete UTF-8 within 16 KiB gets a digest even when a prefix ends on a character boundary", async (t) => {
+  const { files, put, scan } = fixture(t);
+  const limit = 16 * 1024;
+  const exact = "論".repeat(5460) + "📚";
+  assert.equal(Buffer.byteLength(exact), limit);
+  const cases = {
+    ascii: "a".repeat(limit),
+    unicode: exact,
+    bom: "\uFEFF" + "a".repeat(limit - 3),
+    long: "a".repeat(limit + 1),
+    longUnicode: exact + "a",
+    longBom: "\uFEFF" + "a".repeat(limit - 2),
+    cut: "a".repeat(limit - 1) + "論",
+    malformed: "bad\uFFFDtext",
+    unpaired: "placeholder",
+  };
+  for (const [name, value] of Object.entries(cases))
+    put(".codex/skills/" + name, value);
+  const { TextDecoder } = require("node:util");
+  files.read = async (file) => {
+    if (!fs.existsSync(file)) return;
+    if (path.basename(path.dirname(file)) === "unpaired")
+      return "invalid\ud800";
+    const head = fs.readFileSync(file).subarray(0, limit + 1);
+    return new TextDecoder("utf-8", { ignoreBOM: true }).decode(head);
+  };
+  const { instances } = await scan("codex");
+  assert.equal(instances.length, Object.keys(cases).length);
+  for (const item of instances) {
+    if (["ascii", "unicode", "bom"].includes(item.name))
+      assert.equal(
+        item.contentId,
+        await files.digest(cases[item.name].replace(/^\uFEFF/, "")),
+        item.name,
+      );
+    else assert.equal(item.contentId, undefined, item.name);
+  }
+});
+
+test("skill discovery keeps plugin activation metadata without reading MCP manifests", async (t) => {
+  const { home, put, reads, scan } = fixture(t);
+  const states = ["enabled", "disabled", "unknown"];
+  for (const state of states) {
+    const root = ".codex/plugins/cache/store/" + state + "/2.0";
+    put(root + "/skills/writing/nested");
+    const meta = path.join(home, root, ".codex-plugin");
+    fs.mkdirSync(meta);
+    fs.writeFileSync(path.join(meta, "plugin.json"), "PRIVATE");
+  }
+  fs.writeFileSync(
+    path.join(home, ".codex/config.toml"),
+    [
+      '[plugins."enabled@store"]',
+      "enabled = true",
+      '[plugins."disabled@store"]',
+      "enabled = false",
+    ].join("\n"),
+  );
+  const { instances, issues } = await scan("codex");
+  assert.equal(issues.length, 0);
+  assert.equal(instances.length, states.length);
+  for (const state of states) {
+    const item = instances.find((row) => row.plugin?.state === state);
+    assert.equal(item.scope, "plugin");
+    assert.deepEqual(
+      { ...item.plugin },
+      { name: state, marketplace: "store", version: "2.0", state },
+    );
+  }
+  assert.doesNotMatch(
+    JSON.stringify([instances, reads]),
+    /plugin\.json|PRIVATE/,
+  );
+});
+
+test("plugin skill entries must be direct children of the directory listing", async (t) => {
+  const { files, put, reads, scan } = fixture(t);
+  const allowed = ".claude/plugins/cache/store/plugin/1.0/skills";
+  put(allowed + "/paper");
+  const outside = put("outside/zotero");
+  const children = files.children;
+  files.children = async (dir) =>
+    dir === path.join(files.home, allowed)
+      ? [...(await children(dir)), outside]
+      : children(dir);
+  const result = await scan("claude-code");
+  assert.equal(result.instances.length, 1);
+  assert.ok(result.issues.includes("path"));
+  assert.doesNotMatch(JSON.stringify(reads), /outside/);
+});
+
+test("adding a plugin skills folder as an extra root preserves its status and identity", async (t) => {
+  const { home, put, scan, reads } = fixture(t);
+  const folder = put(".codex/plugins/cache/store/plugin/1.0/skills/reader");
+  fs.writeFileSync(
+    path.join(home, ".codex/config.toml"),
+    '[plugins."plugin@store"]\nenabled=false',
+  );
+  const initial = await scan("codex");
+  reads.length = 0;
+  const result = await scan("codex", [path.dirname(folder), folder]);
+  assert.deepEqual(result, initial);
+  assert.equal(result.instances[0].plugin.state, "disabled");
+  assert.equal(reads.filter((p) => p.endsWith("SKILL.md")).length, 1);
 });

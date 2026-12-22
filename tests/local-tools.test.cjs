@@ -354,7 +354,9 @@ test("Zotero adapter exposes read methods only and bounds skill reads to metadat
     getChildren: async (p) => [p + "/SKILL.md"],
     read: async (p, options) => {
       requests.push([p, options.maxBytes]);
-      return new TextEncoder().encode("title");
+      return new TextEncoder().encode(
+        p.includes("bom") ? "\uFEFFtitle" : "title",
+      );
     },
   };
   const Zotero = {
@@ -385,11 +387,14 @@ test("Zotero adapter exposes read methods only and bounds skill reads to metadat
   assert.equal(files.script, undefined);
   assert.equal(await files.realPath("/alias"), "/target");
   assert.equal(await files.realPath("/missing"), "/missing");
+  assert.equal(await files.isDirectory("/dir"), true);
+  assert.equal(await files.isDirectory("/file"), false);
   assert.deepEqual(await files.children("/dir"), ["/dir/SKILL.md"]);
   assert.equal((await files.children("/missing")).length, 0);
   assert.equal((await files.children("/file")).length, 0);
   assert.equal(await files.read("/dir/SKILL.md"), "title");
   assert.equal(requests[0][1], 16385);
+  assert.equal(await files.read("/bom/SKILL.md"), "\uFEFFtitle");
   assert.equal(await files.digest("private"), await digest("private"));
 });
 
@@ -711,4 +716,69 @@ test("minimal MCP retirements retain only unambiguous, previously verified local
     );
   }
   assert.equal(stored.size, 0);
+});
+
+test("matching skill texts keep independent choices and safe plugin provenance", async () => {
+  const { skill, write, load, stored } = fixture();
+  write(".codex/config.toml", '[plugins."writing@market"]\nenabled=true');
+  for (const market of ["market", "cache"])
+    skill(
+      ".codex/plugins/cache/" + market + "/writing/1.1/skills/reference",
+      "zotero",
+    );
+  skill(".claude/skills/other", "zotero", "", "Different copy");
+  skill(".codex/skills/ref", "shared");
+  skill(".claude/skills/ref", "shared");
+  const service = load();
+  const { local } = await service.scan("skills");
+  assert.equal(local.length, 4);
+  const matches = local.filter((row) => row.duplicate);
+  assert.equal(matches.length, 2);
+  assert.equal(new Set(matches.map((row) => row.id)).size, 2);
+  assert.ok(matches.every((row) => !row.shared && row.instances[0].duplicate));
+  assert.deepEqual(
+    Array.from(matches, (row) => row.instances[0].plugin.state).sort(),
+    ["enabled", "unknown"],
+  );
+  assert.ok(matches.every((row) => row.instances[0].plugin.name === "writing"));
+  assert.equal(local.find((x) => x.shared).duplicate, false);
+  assert.doesNotMatch(
+    JSON.stringify(local),
+    /contentId|physicalId|PRIVATE|privateUser/,
+  );
+  assert.equal(stored.size, 0);
+  service.setChoice(matches[0].id, "exclude");
+  const changed = (await service.view("skills")).local;
+  assert.equal(
+    changed.find((row) => row.id === matches[1].id).classification,
+    "academic",
+  );
+  assert.equal(
+    changed.find((row) => row.id === matches[0].id).classification,
+    "excluded",
+  );
+});
+
+test("a local service and a disabled plugin declaration keep their distinct provenance", async () => {
+  const { load, write } = fixture();
+  write(
+    ".claude.json",
+    '{"mcpServers":{"local":{"command":"npx","args":["papers"]}}}',
+  );
+  write(".claude/settings.json", '{"enabledPlugins":{"research@store":false}}');
+  write(
+    ".claude/plugins/cache/store/research/2/.mcp.json",
+    '{"mcpServers":{"copy":{"command":"npx","args":["papers"]}}}',
+  );
+  const { local } = await load().scan("connectors");
+  assert.equal(local.length, 1);
+  assert.equal(local[0].instances.length, 2);
+  const plugin = local[0].instances.find((x) => x.scope === "plugin");
+  assert.equal(plugin.plugin.state, "disabled");
+  assert.equal(plugin.plugin.marketplace, "store");
+  assert.equal(plugin.disabled, false);
+  assert.equal(
+    local[0].instances.find((x) => x.scope === "user").plugin,
+    undefined,
+  );
 });
