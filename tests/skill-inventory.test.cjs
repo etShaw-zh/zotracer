@@ -330,3 +330,26 @@ test("default scan parameters load user skills while keeping diagnostics and req
   assert.deepEqual(events, []);
   assert.doesNotMatch(JSON.stringify(result), /PRIVATE/);
 });
+
+test("plugin versions, skill roots and individual cache entries cannot link to unrelated trees", async (t) => {
+  const { home, put, reads, visits, scan } = fixture(t);
+  const cache = ".codex/plugins/cache/store/";
+  put(cache + "valid/1.0/skills/ref");
+  put("outside/version/skills/paper");
+  put("outside/root/paper");
+  put("outside/skill");
+  for (const [name, target] of [
+    ["linked-version/1.0", "outside/version"],
+    ["linked-root/1.0/skills", "outside/root"],
+    ["linked-entry/1.0/skills/paper", "outside/skill"],
+  ]) {
+    const alias = path.join(home, cache, name);
+    fs.mkdirSync(path.dirname(alias), { recursive: true });
+    fs.symlinkSync(path.join(home, target), alias, "junction");
+  }
+  const result = await scan("codex");
+  assert.equal(result.instances.length, 1);
+  assert.equal(result.instances[0].scope, "plugin");
+  assert.ok(result.issues.includes("path"));
+  assert.doesNotMatch(JSON.stringify([reads, visits]), /outside/);
+});

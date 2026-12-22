@@ -119,6 +119,9 @@ export async function scanSkills(
       const real = await files.realPath(dir);
       if (
         !absolute(real) ||
+        // A plugin can redirect its version, skills root or a nested entry.
+        // Never treat a redirected cache path as a new scan root.
+        (scope === "plugin" && real !== dir) ||
         real === home ||
         home.startsWith(real + (files.win ? "\\" : "/")) ||
         /^([a-z]:)?[\\/]+$/i.test(real)
@@ -131,7 +134,7 @@ export async function scanSkills(
       // A linked entry can identify a shared skill. Never recurse through
       // a child link to discover additional trees outside the selected root.
       const linked = depth !== 0 && real !== dir;
-      if (linked && (depth < 0 || !(await files.exists(file)))) {
+      if (linked && !(await files.exists(file))) {
         issues.add("path");
         return;
       }

@@ -145,6 +145,16 @@ async function groupInstances(
   );
 }
 type Groups = Awaited<ReturnType<typeof groupInstances>>;
+
+function localScope(instances: Groups[number]["instances"]) {
+  // The first alias need not have the most informative metadata.
+  const scopes = instances.map(({ name, description }) =>
+    academicScope(name, description || ""),
+  );
+  if (scopes.includes("academic")) return "academic";
+  return scopes.includes("pending") ? "pending" : "other";
+}
+
 type Detection = Awaited<ReturnType<typeof detectClient>>;
 type ClientState = Pick<Detection, "client"> &
   Partial<Detection> & {
@@ -329,7 +339,7 @@ export class ToolInventory {
               ? "excluded"
               : match
                 ? "academic"
-                : academicScope(group.name, group.description || "");
+                : localScope(group.instances);
       return {
         ...group,
         communityId: match?.communityId,

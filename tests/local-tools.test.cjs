@@ -428,3 +428,84 @@ test("refreshing Discover does not rescan local files or pass private data to th
   assert.equal(second.catalog[0].instances[0].name, "mine");
   assert.doesNotMatch(JSON.stringify(second), /PRIVATE/);
 });
+
+test("skill labels exclude command-line credentials, embedded URLs and paths, and opaque keys", async () => {
+  const { safeText, projectSource } = moduleUnderTest("types");
+  const { skill, load, effects } = fixture();
+  const descriptions = [
+    "Search papers with --api-key FAKE_PRIVATE",
+    "Use --token FAKE_PRIVATE with Zotero",
+    "Review --password FAKE_PRIVATE",
+    "Load --access-token FAKE_PRIVATE",
+    "Open [the article](https://example.com/PRIVATE)",
+    "Scan (/Users/PRIVATE/foo)",
+    "Read C:\\Users\\PRIVATE\\Documents",
+    "Search abcdef0123456789abcdef0123456789abcdef0123456789",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij1234567890_abc",
+    "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+  ];
+  for (const [index, description] of descriptions.entries()) {
+    skill(
+      ".codex/skills/item" + index,
+      "Zotero",
+      "",
+      JSON.stringify(description),
+    );
+  }
+  const result = await load().scan("skills");
+  assert.equal(result.local.length, descriptions.length);
+  for (const row of result.local) {
+    assert.ok(!row.description);
+    assert.ok(!row.instances[0].description);
+  }
+  assert.doesNotMatch(JSON.stringify([result, effects]), /PRIVATE/);
+  assert.equal(
+    projectSource("https://sk-privateexample.example.com/owner/repo"),
+    "",
+  );
+  for (const value of descriptions) assert.equal(safeText(value), "", value);
+});
+
+test("ordinary long skill slugs and slash-separated descriptions survive catalog and local parsing", async () => {
+  const { skill, load, catalog } = fixture();
+  const slug = "zotero-reference-manuscript-verification-skill";
+  const label = "Bibliography / citation review";
+  skill(".codex/skills/check", slug, "Team/" + slug, label);
+  catalog.entries = () => [
+    { id: "other", name: "Review" },
+    {
+      id: slug,
+      name: slug,
+      source: "https://github.com/team/" + slug,
+      resourcePath: "skills/check",
+    },
+  ];
+  const result = await load().scan("skills");
+  assert.equal(result.offline, false);
+  assert.equal(result.catalog.length, 2);
+  assert.equal(result.local[0].name, slug);
+  assert.equal(result.local[0].description, label);
+  assert.equal(result.local[0].communityId, slug);
+});
+
+test("academic evidence from any instance outranks ambiguity unless the user overrides it", async () => {
+  const { skill, load } = fixture();
+  skill(".codex/skills/a", "ref", "Team/One", "General");
+  skill(".claude/skills/a", "ref", "Team/One", "Review literature with Zotero");
+  skill(".gemini/skills/a", "ref", "Team/One", "Research");
+  skill(".codex/skills/b", "ref", "Team/Two", "General");
+  skill(".claude/skills/b", "ref", "Team/Two", "Research");
+  const service = load();
+  const first = await service.scan("skills");
+  assert.equal(first.local.length, 2);
+  const a = first.local.find((row) => row.instances.length === 3);
+  const b = first.local.find((row) => row.instances.length === 2);
+  assert.equal(a.classification, "academic");
+  assert.equal(b.classification, "pending");
+  service.setChoice(a.id, "exclude");
+  assert.equal(
+    (await service.view("skills")).local.find((row) => row.id === a.id)
+      .classification,
+    "excluded",
+  );
+});

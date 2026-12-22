@@ -64,15 +64,28 @@ export function scanIssue(error: unknown): ScanIssue {
 
 // Labels are untrusted, even in front matter. Drop the entire field rather
 // than trying to redact a token down to the next delimiter.
-const sensitive =
-  /(?:bearer|basic)\s+\S+|(?:authorization|password|passwd|secret|token|api[-_ ]?key|access[-_ ]?key)\s*["']?\s*[:=]|(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{8,}|[\w+.-]+:\/\/|(?:^|\s)(?:~?[\\/]|[a-z]:[\\/])|[\w.-]+@[\w.-]+\.\w+|[\w-]{40,}|-----BEGIN /i;
+const credential =
+  /(?:bearer|basic)\s+\S+|(?:authorization|password|passwd|secret|token|api[-_ ]?key|access[-_ ]?key)\s*["']?\s*[:=]|(?:^|\W)(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{8,}|-----BEGIN /i;
+const secretOption =
+  /(?:^|[\s"'(])--?[\w-]*(?:authorization|password|passwd|secret|token|key)\s+\S/i;
+const location =
+  /[\w+.-]+:\/\/|(?:^|[\s"'(=:[])(?:~|\.{1,2}|[a-z]:)?[\\/]\S|[\w.-]+@[\w.-]+\.\w+/i;
+
+function sensitive(text: string) {
+  if (credential.test(text) || secretOption.test(text) || location.test(text))
+    return true;
+  // Keep long, readable lower-case slugs while dropping opaque tokens.
+  return (text.match(/[\w-]{40,}/g) ?? []).some(
+    (word) => !/^[a-z][a-z0-9]{0,23}(?:[-_][a-z0-9]{1,24})+$/.test(word),
+  );
+}
+
 export function safeText(value: unknown): string {
-  if (typeof value !== "string" || value.length > 4096 || sensitive.test(value))
-    return "";
-  return value
+  if (typeof value !== "string" || value.length > 4096) return "";
+  const text = value
     .replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, " ")
-    .trim()
-    .slice(0, 500);
+    .trim();
+  return sensitive(text) ? "" : text.slice(0, 500);
 }
 
 export function resourcePath(value: unknown): string {
@@ -85,7 +98,7 @@ export function resourcePath(value: unknown): string {
         /^[\w.-]+$/.test(part) &&
         part !== "." &&
         part !== ".." &&
-        !sensitive.test(part),
+        !sensitive(part),
     )
     ? path
     : "";
@@ -98,7 +111,7 @@ export function projectSource(value: unknown): string {
   if (!match) return "";
   const host = match[1].toLowerCase();
   const path = resourcePath(match[2].replace(/\.git\/?$/i, ""));
-  if (!path || !path.includes("/")) return "";
+  if (sensitive(host) || !path || !path.includes("/")) return "";
   return (
     "https://" +
     host +
