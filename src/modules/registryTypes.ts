@@ -80,6 +80,7 @@ export type JournalSource = Readonly<{
   adaptedUrl?: string;
   preferred?: "official" | "adapted";
   aliases?: readonly string[];
+  languages?: readonly string[];
   classification?: Classification;
   verification?: Readonly<Record<string, unknown>>;
 }>;
@@ -100,11 +101,13 @@ export type JournalEntry = Readonly<{
 }>;
 
 export type Vocabulary = Readonly<{
+  multidisciplinary?: Readonly<Record<string, string>>;
   entries: readonly Readonly<{
     id: string;
     name: Readonly<Record<string, string>>;
     parent?: string;
     aliases?: readonly string[];
+    previousIds?: readonly string[];
     disciplines?: readonly string[];
   }>[];
 }>;

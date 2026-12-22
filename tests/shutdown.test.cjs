@@ -86,6 +86,10 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
     {
       "../package.json": require("../package.json"),
       "./modules/registry": { createRegistry: () => registry },
+      "./modules/journalSources": loadTS("src/modules/journalSources.ts", {
+        Zotero,
+        URL,
+      }),
       "./modules/registryPlatform": { createRegistryPlatform: () => ({}) },
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/mcpReceiver": loadTS("src/modules/mcpReceiver.ts", {
@@ -128,6 +132,10 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
             async openActivityLogWindow() {
               assert.ok(Zotero.ZoTracer.DatabaseManager);
               assert.equal(Zotero.ZoTracer.Registry, registry);
+              assert.equal(
+                typeof Zotero.ZoTracer.JournalSources.read,
+                "function",
+              );
               assert.ok(registry.started);
               events.push("dashboard-opened");
             },

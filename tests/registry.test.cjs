@@ -177,6 +177,46 @@ test("local snapshots prefer validated cache then bundle, and hide installation 
   assert.deepEqual(empty.entries, []);
 });
 
+test("a verified alias in a new catalog resolves a local subscription on recheck", async () => {
+  const env = setup({ auto: false });
+  const oldUrl = "https://publisher.test/earlier.xml";
+  const Zotero = {
+    Libraries: { getAll: () => [{ libraryID: 45, libraryType: "feed" }] },
+    Feeds: { getAll: () => [{ libraryID: 45, url: oldUrl }] },
+  };
+  const { createJournalSources } = require("./helpers/sqlite.cjs").loadTS(
+    "src/modules/journalSources.ts",
+    { URL, Zotero },
+  );
+  const service = createJournalSources(env.registry);
+  const view = await service.read();
+  const filters = {
+    disciplines: ["computer-science"],
+    search: "教育技术学",
+    status: "subscribed",
+  };
+  assert.equal(view.filter(filters).rows.length, 0);
+  assert.equal(view.filter().counts.unsubscribed, 2);
+  assert.deepEqual(env.calls, []);
+
+  const updated = copy(data.journals[0]);
+  updated.sources[0].aliases.push(oldUrl);
+  env.remote = pack({ journals: [updated] }, 2);
+  await env.registry.refresh("manual");
+  const fresh = await service.read();
+  const { rows } = fresh.filter(filters);
+  assert.equal(fresh.origin, "remote");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].matches[0].libraryId, 45);
+  assert.equal(rows[0].matches[0].via, "alias");
+  assert.deepEqual(env.calls, [
+    url + "manifest.json",
+    url + env.remote.manifest.files.journals.path,
+  ]);
+  assert.equal(view.filter(filters).counts.unsubscribed, 2);
+  env.registry.stop();
+});
+
 test("coalesced refresh, delta fetch, daily interval, manual checks and isolated listeners", async () => {
   const { registry: r, calls, advance } = setup();
   let count = 0;

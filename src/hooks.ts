@@ -4,6 +4,7 @@ import { config, version } from "../package.json";
 import { PluginUpdater } from "./modules/pluginUpdater";
 import { createRegistry, type CommunityRegistry } from "./modules/registry";
 import { createRegistryPlatform } from "./modules/registryPlatform";
+import { createJournalSources } from "./modules/journalSources";
 import { getString, initLocale } from "./utils/locale";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -63,6 +64,7 @@ async function onStartup() {
       version?: string;
       Updater?: PluginUpdater;
       Registry?: CommunityRegistry;
+      JournalSources?: ReturnType<typeof createJournalSources>;
     };
   };
   const plugin = (host.ZoTracer ??= {});
@@ -130,6 +132,9 @@ async function onStartup() {
   if (Zotero.closing || storageStopped) return;
   registry = createRegistry(createRegistryPlatform());
   plugin.Registry = registry;
+  plugin.JournalSources = createJournalSources(registry, {
+    stopped: () => storageStopped,
+  });
   // Windows read the same initialization promise. Profile I/O never delays startup.
   void registry.start().catch(() => diagnostics.record("registry.failed"));
   const updater = new PluginUpdater({

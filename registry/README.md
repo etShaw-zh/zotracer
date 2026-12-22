@@ -46,6 +46,25 @@ npm run build:registry
 - [平台适配器](../src/modules/registryPlatform.ts)仅请求官网的索引及发生变化的分片，禁止重定向，不带凭据、搜索词或本机清单。单次请求超时 20 秒，索引上限 64 KiB，每个分片上限 8 MiB。校验字节数、SHA-256、版本、结构和跨文件引用后，原子替换 Zotero 配置目录下的 `zotracer-registry/cache.json`。失败时保留上一份完整副本和成功时间，并通过 `issue` 说明原因。
 - `zotracer-registry/withdrawals.json` 独立保存撤回记录。已知撤回优先于回退内容，包括离线安装的新版插件中携带的撤回。记录无法读取时暂停提供推荐，避免旧副本误恢复操作。仅更换目录不会订阅期刊、安装工具或修改本地配置。
 
+## 期刊订阅匹配与筛选
+
+进入期刊雷达、目录变更或用户重查订阅时，调用[期刊订阅读取器](../src/modules/journalSources.ts)。它读取当前目录快照和 Zotero 原生订阅，不请求期刊、不刷新目录、不修改订阅。离开页面时可通过传入的取消函数丢弃过期结果。
+
+```js
+const view = await Zotero.ZoTracer.JournalSources.read();
+const { rows, counts } = view.filter({
+  disciplines: ["education", "computer-science"],
+  topics: ["learning-analytics"],
+  status: "subscribed",
+  search: "学习分析",
+});
+```
+
+- `view.origin`、`revision`、`checkedAt` 和 `issue` 描述目录副本。没有可用副本或目录为空时跳过订阅读取。`view.incomplete` 表示本机订阅信息读取不完整，此时保留已确认的匹配，其余标为 `unknown`。即便读取完整，地址冲突或只有同名线索的来源也需核对。
+- `row.source.sourceId` 对应一行。`row.status` 表示订阅状态，`row.source.status` 表示目录中的来源状态。`row.matches` 保留每个命中的原生文库 ID、命中依据和上次更新失败标记。官方版和适配版可同时命中，更新失败不改变已订阅状态。视图不返回用户的订阅名称、私人地址或原始错误。
+- 当前地址优先于已核实的历史地址，其次才使用已有的本地确认关系。可通过 `createJournalSources` 的 `confirmed` 回调提供 `{ sourceId, libraryId }` 列表，仅仍存在的订阅文库有效。S1.4 不创建或保存关联。已撤回来源只在已确认匹配时显示原因，不提供地址。
+- [筛选器](../src/modules/journalFilters.ts)只使用本次读取的数据。`view.options` 列出有来源的领域、学科和研究方向。领域与学科取并集，多个方向取并集，再与搜索词、订阅状态取交集。独立专题优先使用自己的分类。`counts` 统计应用状态筛选前的 `all`、`subscribed`、`unsubscribed` 和 `unknown` 行数，`official-only` 计入 `subscribed`。
+
 ## S4 本地联调
 
 [ToolRegistry](../src/modules/registryTypes.ts) 只提供快照、刷新与变更通知，工具页不读取原始安装数据。以下示例可用于 Node 测试。
