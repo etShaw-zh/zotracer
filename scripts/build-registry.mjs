@@ -22,6 +22,7 @@ import {
 } from "./registry/pages-history.mjs";
 import {
   readAdapters,
+  releaseAdapters,
   checkAdapterContinuity,
   replayAdapters,
 } from "./registry/adapters.mjs";
@@ -121,15 +122,7 @@ function restore(path) {
   return { manifest, catalog, retained, rss };
 }
 
-function prepareRules(root, baseRoot, journals, journalsSha256, now, prior) {
-  const next = readAdapters(root);
-  if (baseRoot) checkAdapterContinuity(readAdapters(baseRoot), next);
-  if (prior)
-    checkAdapterContinuity(
-      { rules: prior.payload.rules, withdrawn: prior.manifest.withdrawn },
-      next,
-    );
-  const { rules, withdrawn } = next;
+function ruleFiles({ rules, withdrawn }, journals, journalsSha256, now, prior) {
   const payload = { journalsSha256, rules };
   const { file, text } = shard("rules", payload);
   const unchanged =
@@ -145,8 +138,65 @@ function prepareRules(root, baseRoot, journals, journalsSha256, now, prior) {
   });
   if (Buffer.byteLength(json(manifest)) > 64 * 1024)
     throw Error("RSS manifest exceeds 64 KiB");
-  replayAdapters(root, checkRulePayload(payload, manifest, journals));
-  return { manifest, payload, text };
+  const bindings = checkRulePayload(payload, manifest, journals);
+  return { manifest, payload, text, bindings };
+}
+
+function verifyAdapters(root, reviewed, journals, journalsSha256, now) {
+  const { manifest, text, bindings } = ruleFiles(
+    reviewed,
+    journals,
+    journalsSha256,
+    now,
+  );
+  replayAdapters(root, bindings);
+  return { manifest, text };
+}
+
+// Isolated profiles may exercise every reviewed binding. This path never
+// writes the site or its deployment history.
+export function buildPilotRules(
+  root,
+  journals,
+  journalsSha256,
+  now = new Date(),
+) {
+  if (digest(json(journals)) !== journalsSha256)
+    throw Error("Pilot journals do not match their digest");
+  return verifyAdapters(
+    root,
+    readAdapters(root),
+    journals,
+    journalsSha256,
+    now,
+  );
+}
+
+function prepareRules(root, baseRoot, journals, journalsSha256, now, prior) {
+  const reviewed = readAdapters(root);
+  const base = baseRoot && readAdapters(baseRoot);
+  if (base) checkAdapterContinuity(base, reviewed);
+  if (prior?.reviewed) checkAdapterContinuity(prior.reviewed, reviewed);
+  verifyAdapters(root, reviewed, journals, journalsSha256, now);
+
+  const release = releaseAdapters(root, reviewed);
+  // Older PR bases had no release list. Actual deployments, including
+  // legacy ones, always protect the exact rules clients received.
+  if (base && existsSync(join(baseRoot, "rss-release.json")))
+    checkAdapterContinuity(releaseAdapters(baseRoot, base), release);
+  if (prior)
+    checkAdapterContinuity(
+      { rules: prior.payload.rules, withdrawn: prior.manifest.withdrawn },
+      release,
+    );
+  const { manifest, payload, text } = ruleFiles(
+    release,
+    journals,
+    journalsSha256,
+    now,
+    prior,
+  );
+  return { manifest, payload, text, reviewed };
 }
 
 function writeJSON(path, data) {
@@ -199,6 +249,7 @@ export function buildRegistry({
     manifest: index,
     payload,
     text: ruleText,
+    reviewed,
   } = prepareRules(
     root,
     baseRoot,
@@ -252,7 +303,8 @@ export function buildRegistry({
       manifest,
       catalog,
       retained,
-      rss: { manifest: index, payload },
+      // Keep the full continuity reference in the private artifact only.
+      rss: { manifest: index, payload, reviewed },
     }),
   );
   writeJSON(join(rssDir, "manifest.json"), index);

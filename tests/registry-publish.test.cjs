@@ -22,6 +22,7 @@ function repo(t) {
   fs.cpSync(source, root, { recursive: true });
   // The isolated v1 fixture has no reviewed RSS bindings.
   fs.rmSync(path.join(root, "adapters"), { recursive: true });
+  fs.unlinkSync(path.join(root, "rss-release.json"));
   for (const name of ["journals", "connectors", "skills"]) {
     fs.rmSync(path.join(root, name), { recursive: true, force: true });
     fs.mkdirSync(path.join(root, name));

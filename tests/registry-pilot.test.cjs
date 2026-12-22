@@ -47,6 +47,7 @@ async function publish(t) {
   for (const part of [
     "journals",
     "adapters",
+    "rss-release.json",
     "fixtures/adapters",
     "adapter-pilot.md",
   ])

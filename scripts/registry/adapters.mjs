@@ -51,6 +51,26 @@ export function readAdapters(root) {
   return { rules, withdrawn };
 }
 
+// A pilot binding does not imply permission to distribute it. Keep the
+// template order stable, and never filter out permanent withdrawals.
+export function releaseAdapters(root, { rules, withdrawn }) {
+  const file = "rss-release.json";
+  if (!rules.length && !withdrawn.length && !existsSync(join(root, file)))
+    return { rules: [], withdrawn };
+  const ids = JSON.parse(read(root, file));
+  if (!Array.isArray(ids)) throw Error(file + " must list source IDs");
+  const pending = new Set(ids);
+  if (pending.size !== ids.length)
+    throw Error(file + " contains duplicate IDs");
+  const released = [];
+  for (const rule of rules) {
+    const bindings = rule.bindings.filter((b) => pending.delete(b.sourceId));
+    if (bindings.length) released.push({ ...rule, bindings });
+  }
+  if (pending.size) throw Error(file + " references an unbound source");
+  return { rules: released, withdrawn };
+}
+
 // Apply the same checks against the PR base and the last deployed artifact.
 // A withdrawn template is a permanent ID reservation, not an executable rule.
 export function checkAdapterContinuity(previous, next) {

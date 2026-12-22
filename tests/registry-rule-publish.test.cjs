@@ -5,6 +5,7 @@ const os = require("node:os");
 const { join } = require("node:path");
 const { createHash } = require("node:crypto");
 const {
+  buildPilotRules,
   buildRegistry,
   bundledRegistry,
 } = require("../scripts/build-registry.mjs");
@@ -48,8 +49,112 @@ function site(t) {
     );
     return { catalog, rss, data };
   };
-  return { root, outDir, history, file, rule, run, update };
+  const release = join(root, "rss-release.json");
+  return { root, outDir, history, file, rule, run, update, release };
 }
+
+test("the pilot can exercise all reviewed rules without publishing held feeds", (t) => {
+  const { root, outDir, history, run, rule, release } = site(t);
+  const { shards, manifest } = bundledRegistry(root);
+  const journals = JSON.parse(shards.journals);
+  const hash = manifest.files.journals.sha256;
+  const pilot = buildPilotRules(root, journals, hash);
+  assert.equal(pilot.manifest.journalsSha256, hash);
+  assert.equal(sha(pilot.text), pilot.manifest.file.sha256);
+  assert.deepEqual(JSON.parse(pilot.text).rules, [
+    rule,
+    read(join(root, "adapters/springer-rss.json")),
+  ]);
+  assert.equal(fs.existsSync(outDir), false);
+  assert.equal(fs.existsSync(history), false);
+  assert.throws(() => buildPilotRules(root, journals, "0".repeat(64)));
+
+  const { data } = run();
+  const ids = data.rules.flatMap((r) => r.bindings.map((b) => b.sourceId));
+  assert.deepEqual(ids.sort(), read(release).sort());
+  assert.deepEqual(ids, [
+    "frontiers-in-artificial-intelligence-all",
+    "frontiers-in-computer-science-all",
+    "frontiers-in-psychology-all",
+    "frontiers-in-robotics-and-ai-all",
+    "frontiers-in-virtual-reality-all",
+  ]);
+  assert.ok(journals.some((j) => j.journalId === "springer-10639"));
+});
+
+test("Pages rejects missing, malformed, duplicate and unbound release entries before writing", (t) => {
+  const { release, run, history, outDir } = site(t);
+  const [id] = read(release);
+  fs.unlinkSync(release);
+  assert.throws(() => run(), /rss-release/);
+  for (const value of [
+    null,
+    {},
+    [id, id],
+    [id, 1],
+    ["npj-science-of-learning-all"],
+  ]) {
+    write(release, value);
+    assert.throws(() => run(), /rss-release/);
+  }
+  assert.equal(fs.existsSync(outDir), false);
+  assert.equal(fs.existsSync(history), false);
+});
+
+test("both PR and deployment history require versioned binding changes and explicit retirement", (t) => {
+  const { root, release, rule, update, run } = site(t);
+  const baseRoot = root + "-base";
+  fs.cpSync(root, baseRoot, { recursive: true });
+  const pr = { previous: undefined, baseRoot };
+  const ids = read(release);
+  run();
+  write(release, ids.slice(1));
+  assert.throws(() => run(2), /version/);
+  assert.throws(() => run(2, pr), /version/);
+  update({ version: rule.version + 1 });
+  const { data } = run(2, { baseRoot });
+  assert.deepEqual(
+    data.rules[0].bindings,
+    rule.bindings.filter((b) => b.sourceId !== ids[0]),
+  );
+  write(release, ids);
+  assert.throws(() => run(3), /version/);
+  write(release, []);
+  assert.throws(() => run(3), /removed without withdrawal/);
+  assert.throws(() => run(3, pr), /removed without withdrawal/);
+});
+
+test("a legacy PR base still protects every template, including unpublished bindings and examples", (t) => {
+  const { root, run, release } = site(t);
+  const baseRoot = root + "-base";
+  fs.cpSync(root, baseRoot, { recursive: true });
+  fs.unlinkSync(join(baseRoot, "rss-release.json"));
+  const pr = { previous: undefined, baseRoot };
+  const [hidden, ...ids] = read(release);
+  write(release, ids);
+  run(1, pr);
+  const other = join(root, "adapters/springer-rss.json");
+  const springer = read(other);
+  write(other, { ...springer, maintainer: "another" });
+  assert.throws(() => run(2, pr), /version/);
+  assert.throws(() => run(2), /version/);
+  write(other, springer);
+  const codes = join(root, "fixtures/adapters/frontiers-codes.json");
+  write(codes, { ...read(codes), [hidden]: "wrong" });
+  assert.throws(() => run(2), /reviewed DOI/);
+});
+
+test("a pre-list RSS deployment cannot silently lose a published template", (t) => {
+  const { release, history, run } = site(t);
+  const ids = read(release);
+  write(release, [...ids, "springer-10639-all"]);
+  run();
+  const { checksum, ...legacy } = read(history);
+  delete legacy.rss.reviewed;
+  write(history, { ...legacy, checksum: sha(JSON.stringify(legacy) + "\n") });
+  write(release, ids);
+  assert.throws(() => run(2), /springer-rss removed without withdrawal/);
+});
 
 test("RSS updates are independent of v1 and tools, but change with the journals digest", (t) => {
   const { root, outDir, run, rule, update } = site(t);
@@ -58,13 +163,7 @@ test("RSS updates are independent of v1 and tools, but change with the journals 
     a.catalog,
     bundledRegistry(root, new Date(a.catalog.generatedAt)).manifest,
   );
-  assert.deepEqual(
-    a.data.rules,
-    fs
-      .readdirSync(join(root, "adapters"))
-      .sort()
-      .map((name) => read(join(root, "adapters", name))),
-  );
+  assert.deepEqual(a.data.rules, [rule]);
   assert.deepEqual(fs.readdirSync(join(outDir, "rss")).sort(), [
     "manifest.json",
     a.rss.file.path.slice(4),
@@ -126,9 +225,11 @@ test("a previous v1 deployment upgrades without resetting history and retains RS
 });
 
 test("PR and Pages checks keep withdrawals permanent and omit withdrawn bodies from the active RSS shard", (t) => {
-  const { root, outDir, run, rule, update, file } = site(t);
+  const { root, outDir, run, rule, update, file, release } = site(t);
   const a = run();
   update({ status: "withdrawn", version: rule.version + 1 });
+  assert.throws(() => run(2), /rss-release/);
+  write(release, []);
   const b = run(2);
   assert.deepEqual(b.rss.withdrawn, [rule.id]);
   assert.deepEqual(b.catalog, a.catalog);
