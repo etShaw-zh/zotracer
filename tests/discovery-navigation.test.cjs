@@ -32,11 +32,12 @@ test("dashboard pages keep help in the header and metrics next to their content"
     "recap-actions",
     "reports-toolbar",
     "connectors-toolbar",
-    "mcp-refresh",
+    "skills-toolbar",
     "settings-toolbar",
     "discovery-toolbar",
   ])
     before(id, "workspace-scroll");
+  before("mcp-tracking", "mcp-refresh");
   before("view-rankings", "ranking-summary");
   before("ranking-summary", "ranking-rows");
   before("view-milestones", "milestone-summary");

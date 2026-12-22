@@ -73,7 +73,7 @@ test("connector refresh announces only the last successful, current update", asy
   );
   const ui = fixture();
   const reload = ui.byId("mcp-refresh");
-  const receiver = { isEnabled: () => true, clientStates: async () => [] };
+  const receiver = { isEnabled: () => true, inspectTracking: async () => [] };
   bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
   let time = "10:15";
   t.mock.method(Date.prototype, "toLocaleTimeString", () => time);
@@ -85,12 +85,12 @@ test("connector refresh announces only the last successful, current update", asy
   check("10:15");
 
   time = "10:16";
-  receiver.clientStates = async () => {
+  receiver.inspectTracking = async () => {
     throw new Error("scan failed");
   };
   await reload.click();
   check("10:15");
-  receiver.clientStates = async () => [];
+  receiver.inspectTracking = async () => [];
   ui.manager.getMcpConnectorStatus = async () => {
     throw new Error("status failed");
   };
@@ -124,7 +124,7 @@ test("one-click setup sorts detected clients first, shows trust and isolates ear
     onReceipt(fn) {
       notify = fn;
     },
-    async clientStates() {
+    async inspectTracking() {
       scans++;
       return [
         { client: "cursor", detected: true, managed, since: 20 },
@@ -149,7 +149,7 @@ test("one-click setup sorts detected clients first, shows trust and isolates ear
   assert.equal(cell(1).textContent, "Not connected");
   assert.equal(rows()[1].children[1].textContent, "Node.js required");
   assert.equal(rows()[2].children[1].textContent, "Not detected");
-  assert.equal(cell(3).children[0].textContent, "Connect");
+  assert.equal(cell(3).children[0].textContent, "Connect tracking");
   await cell(3).children[0].click();
   assert.equal(cell(1).textContent, "Waiting for a call");
   assert.equal(ui.byId("mcp-enabled").checked, true);
@@ -182,7 +182,7 @@ test("manual pairing is collapsed and failed setup does not expose the error or 
   const ui = fixture();
   const receiver = {
     isEnabled: () => false,
-    clientStates: async () => [{ client: "codex", detected: true }],
+    inspectTracking: async () => [{ client: "codex", detected: true }],
     connect: async () => {
       throw new Error("private password");
     },
@@ -202,7 +202,7 @@ test("Codex name migration is explicit and disappears after completion", async (
   let updates = 0;
   const receiver = {
     isEnabled: () => false,
-    clientStates: async () => [
+    inspectTracking: async () => [
       { client: "codex", detected: true, managed: true, nameUpdate: !updates },
     ],
     async updateCodexName() {
@@ -294,7 +294,7 @@ test("diagnostics distinguish a configured port from a listener and explain loca
   const receiver = {
     isEnabled: () => true,
     diagnostics: () => diagnostics,
-    async clientStates() {
+    async inspectTracking() {
       diagnostics.syncFailed = syncFailed;
       return [];
     },
@@ -352,7 +352,7 @@ test("managed delivery failures identify the attempted port and expire on receip
   const receiver = {
     isEnabled: () => enabled,
     enabledSince: () => 10,
-    clientStates: async () => [client],
+    inspectTracking: async () => [client],
   };
   const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
   const cell = () => ui.byId("mcp-clients").children[0].children[1];
@@ -387,4 +387,24 @@ test("managed delivery failures identify the attempted port and expire on receip
   enabled = false;
   await refresh();
   assert.equal(cell().textContent, "Off");
+});
+
+test("opening and refreshing connectors never use the receiver synchronization path", async () => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const ui = fixture();
+  const actions = [];
+  const receiver = {
+    isEnabled: () => true,
+    clientStates: async () => actions.push("sync"),
+    inspectTracking: async () => {
+      actions.push("inspect");
+      return [];
+    },
+  };
+  const enter = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  await enter();
+  await ui.byId("mcp-refresh").click();
+  assert.deepEqual(actions, ["inspect", "inspect"]);
 });
