@@ -648,3 +648,33 @@ test("a failed startup upgrade restores the previous script and port", async () 
   await assert.rejects(new McpConnectors(files, vault).syncManaged());
   assert.deepEqual(disk, snapshot);
 });
+
+test("opening and refreshing tracking after a port change only inspects the pairing", async () => {
+  const { r, at, disk, Zotero, files, vault, prefs } = setup();
+  disk.set(at(".codex"), "directory");
+  await r.connect("codex");
+  const original = new Map(disk);
+  const previous = new Map(prefs);
+  Zotero.Server.port = 23124;
+  const effects = [];
+  const read = files.read;
+  files.read = async (path) => {
+    if (path.endsWith(".token")) effects.push("token file");
+    if (path.endsWith("settings.json")) throw new Error("PRIVATE");
+    return read(path);
+  };
+  files.write = async () => effects.push("file");
+  vault.getMcpToken = vault.saveMcpToken = async () => effects.push("vault");
+  for (let i = 0; i < 2; ++i) {
+    const states = await r.inspectTracking();
+    assert.deepEqual(effects, []);
+    assert.equal(states.find((x) => x.client === "codex").issue, "repair");
+    assert.equal(
+      states.find((x) => x.client === "claude-code").issue,
+      "conflict",
+    );
+    assert.doesNotMatch(JSON.stringify([states, r.diagnostics()]), /PRIVATE/);
+  }
+  assert.deepEqual(prefs, previous);
+  assert.deepEqual(disk, original);
+});

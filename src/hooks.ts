@@ -10,6 +10,7 @@ import { createZToolkit } from "./utils/ztoolkit";
 
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
+import { ToolInventory } from "./modules/agents/inventory";
 import { McpReceiver } from "./modules/mcpReceiver";
 import { HttpClient } from "./utils/http";
 import { prepareWhatsNew } from "./modules/whatsNew";
@@ -58,6 +59,7 @@ async function onStartup() {
     ZoTracer?: {
       DatabaseManager?: typeof DatabaseManager;
       Mcp?: McpReceiver;
+      Tools?: ToolInventory;
       HttpClient?: typeof HttpClient;
       ResearchNavigation?: ResearchNavigation;
       Diagnostics?: DiagnosticLog;
@@ -113,6 +115,7 @@ async function onStartup() {
   plugin.DatabaseManager = DatabaseManager;
   mcpReceiver = new McpReceiver((event) => dbManager.recordMcpActivity(event));
   plugin.Mcp = mcpReceiver;
+  plugin.Tools = new ToolInventory();
   plugin.ResearchNavigation = ResearchNavigation.getInstance();
   if (typeof __env__ !== "undefined" && __env__ === "development") {
     try {

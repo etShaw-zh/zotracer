@@ -73,6 +73,28 @@ function steps(ui, doc) {
           ? ["journal-details", ".journal-summary", "#journal-list"]
           : ["journal-refresh", "#journal-refresh"],
       ];
+    case "connectors":
+    case "skills": {
+      const bar = "#" + ui.view + "-toolbar ";
+      const first = "#view-" + ui.view + " .tool-main";
+      const task = [
+        ["tools-tabs", bar + ".tool-tabs"],
+        ["tools-filter", bar + ".tool-filter"],
+      ];
+      if (doc.querySelector(first))
+        task.push(["tools-details", first, bar + ".tool-search"]);
+      if (ui.toolTab?.() !== "discover") {
+        task.push(["tools-range", bar + ".tool-manage"]);
+        if (ui.view === "connectors")
+          task.push([
+            "tools-tracking",
+            "#mcp-tracking summary",
+            bar + ".tool-mine",
+          ]);
+      } else if (task.length === 2)
+        task.push(["tools-return", bar + ".tool-mine"]);
+      return task;
+    }
     case "insights": {
       // Read a snapshot only. Opening a report, even just to demonstrate it,
       // would mark it as read and could discard a work-in-progress profile.
@@ -166,7 +188,11 @@ export function attach(ui, zotero, win) {
   const entry = ui.byId("page-tour-button");
   if (!entry || !app) return;
   const key = () =>
-    ui.view === "insights" ? ui.view + "/" + ui.radarTab() : ui.view;
+    ui.view === "insights"
+      ? ui.view + "/" + ui.radarTab()
+      : ["skills", "connectors"].includes(ui.view)
+        ? ui.view + "/" + ui.toolTab?.()
+        : ui.view;
   const blocked = () =>
     ui.onboardingActive || app.getAttribute("inert") != null;
   let tour = null;
@@ -206,6 +232,7 @@ export function attach(ui, zotero, win) {
     if (blocked() || tour.key !== key()) return close(false);
     const { index, panel, ring, progress, message, back, next, sizes } = tour;
     const task = steps(ui, doc);
+    if (!task[index]) return close(true);
     const [hint, ...targets] = task[index];
     const text = tr(hint);
     if (message.textContent !== text) message.textContent = text;

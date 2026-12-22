@@ -1,10 +1,12 @@
 import type { AIStorage } from "./aiStorage";
-import { MCP_CLIENTS } from "./db/mcp";
+import {
+  agentClients as clients,
+  clientPaths as paths,
+} from "./agents/clients";
 import { hookConfig, deepSeekPatch, type Client } from "./mcpConfig";
 import type { ConnectorFiles } from "./mcpFiles";
 import { mcpPort, validPort } from "./mcpPort";
 
-const clients = MCP_CLIENTS.filter((id): id is Client => id !== "proxy");
 const sinceKey = (id: string) =>
   "extensions.zotero.zotracer.mcp.connected." + id;
 export const connectorSince = (id: string) =>
@@ -88,115 +90,6 @@ async function bundleFingerprint(source: string) {
   return Array.from(new Uint8Array(digest), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
-}
-
-function paths(files: ConnectorFiles) {
-  const { home, join, win, env, mac } = files;
-  const absolute = (p: string) =>
-    win ? /^[a-z]:[\\/]/i.test(p) : p.startsWith("/");
-  const user = (...parts: string[]) => join(home, ...parts);
-  const location = (key: string, fallback: string) =>
-    absolute(env(key)) ? env(key) : user(fallback);
-  const codex = location("CODEX_HOME", ".codex");
-  const claude = location("CLAUDE_CONFIG_DIR", ".claude");
-  const deepseek = location("DSH_HOME", ".dsh");
-  const gemini = user(".gemini");
-  const cursor = user(".cursor");
-  const grok = user(".grok");
-  const dirs = new Set([
-    ...(win
-      ? [
-          join(env("ProgramFiles") || "C:\\Program Files", "nodejs"),
-          user("AppData", "Roaming", "npm"),
-          user(
-            "AppData",
-            "Local",
-            "Programs",
-            "cursor",
-            "resources",
-            "app",
-            "bin",
-          ),
-        ]
-      : [
-          "/opt/homebrew/bin",
-          "/usr/local/bin",
-          "/usr/bin",
-          user(".local", "bin"),
-          user(".volta", "bin"),
-          user(".nvm", "current", "bin"),
-        ]),
-    ...env("PATH")
-      .split(win ? ";" : ":")
-      .filter(absolute)
-      .slice(0, 64),
-  ]);
-  async function find(candidates: string[], probe = files.exists) {
-    for (const p of candidates) if (await probe(p).catch(() => false)) return p;
-    return "";
-  }
-  async function binary(names: string[], node = false) {
-    const suffixes = win ? (node ? [".exe"] : [".exe", ".cmd", ".bat"]) : [""];
-    const candidates = Array.from(dirs).flatMap((d) =>
-      names.flatMap((n) => suffixes.map((s) => join(d, n + s))),
-    );
-    if (node && files.nodeVersions)
-      candidates.push(...(await files.nodeVersions().catch(() => [])));
-    return find(candidates, files.executable);
-  }
-  const specs: Record<Client, [string, string[], string[], string?]> = {
-    codex: [join(codex, "hooks.json"), [codex], ["codex"], "Codex"],
-    "claude-code": [
-      join(claude, "settings.json"),
-      [claude, user(".claude.json")],
-      ["claude"],
-    ],
-    cursor: [
-      join(cursor, "hooks.json"),
-      [cursor, user("AppData", "Local", "Programs", "cursor", "Cursor.exe")],
-      ["cursor"],
-      "Cursor",
-    ],
-    antigravity: [
-      join(gemini, "config", "hooks.json"),
-      [
-        join(gemini, "antigravity"),
-        join(gemini, "antigravity-cli"),
-        user(".antigravity"),
-        user("AppData", "Local", "Programs", "Antigravity", "Antigravity.exe"),
-      ],
-      ["antigravity", "agy"],
-      "Antigravity",
-    ],
-    "deepseek-harness": [
-      join(deepseek, "cordis.patch.yml"),
-      [deepseek],
-      ["dsh"],
-    ],
-    "grok-build": [join(grok, "hooks", "zotracer.json"), [grok], ["grok"]],
-    "gemini-cli": [
-      join(gemini, "settings.json"),
-      [join(gemini, "google_accounts.json"), join(gemini, "GEMINI.md")],
-      ["gemini"],
-    ],
-  };
-  return {
-    node: () => binary(["node"], true),
-    async locate(client: Client) {
-      const [path, signals, executables, app] = specs[client];
-      if (mac && app)
-        signals.push(
-          "/Applications/" + app + ".app",
-          user("Applications", app + ".app"),
-        );
-      // Antigravity and Gemini share their parent directory.
-      const detected = !!(
-        (await find(client === "antigravity" ? signals : [...signals, path])) ||
-        (await binary(executables))
-      );
-      return { detected, path };
-    },
-  };
 }
 
 export class McpConnectors {

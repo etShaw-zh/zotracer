@@ -96,6 +96,9 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
         Zotero,
         ztoolkit,
       }),
+      "./modules/agents/inventory": loadTS("src/modules/agents/inventory.ts", {
+        Zotero,
+      }),
       "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
       "./modules/whatsNew": { prepareWhatsNew() {} },
@@ -159,6 +162,7 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
 test("application quit closes the plugin database and waits for it", async () => {
   const env = setup();
   await env.hooks.onStartup();
+  assert.equal(typeof env.Zotero.ZoTracer.Tools.scan, "function");
   assert.equal(
     env.listeners.length,
     1,
