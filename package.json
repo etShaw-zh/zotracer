@@ -36,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
+    "ajv": "6.15.0",
     "esbuild": "^0.25.12",
     "eslint": "^10.16.0",
     "jsonc-parser": "3.3.1",

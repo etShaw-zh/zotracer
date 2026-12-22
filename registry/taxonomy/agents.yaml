@@ -1,0 +1,17 @@
+# IDs follow McpAgent (src/modules/db/mcp.ts). Capabilities are checked locally.
+kind: agents
+entries:
+  - id: codex
+    name: { en-US: Codex, zh-CN: Codex }
+  - id: claude-code
+    name: { en-US: Claude Code, zh-CN: Claude Code }
+  - id: cursor
+    name: { en-US: Cursor, zh-CN: Cursor }
+  - id: antigravity
+    name: { en-US: Google Antigravity, zh-CN: Google Antigravity }
+  - id: deepseek-harness
+    name: { en-US: DeepSeek Harness, zh-CN: DeepSeek Harness }
+  - id: grok-build
+    name: { en-US: Grok Build, zh-CN: Grok Build }
+  - id: gemini-cli
+    name: { en-US: Gemini CLI, zh-CN: Gemini CLI }

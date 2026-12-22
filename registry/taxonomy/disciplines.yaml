@@ -1,0 +1,288 @@
+# Adapted from Statistics Canada's CRDC 2020 v2.0 and its comparison with
+# Frascati 2015. The translations and short labels are specific to ZoTracer.
+# RDF202 and RDF204 share FORD 2.3. Codes are strings (2.10 ≠ 2.1).
+kind: disciplines
+crdcVersion: 2020-v2.0
+sources:
+  crdc: https://www.statcan.gc.ca/en/subjects/standard/crdc/2020v2/introduction
+  ford: https://www150.statcan.gc.ca/n1/pub/89-26-0004/89260004-x2024001-eng.pdf#page=13
+  openalex: https://openalex.org/subfields/3304
+multidisciplinary: { en-US: Multidisciplinary, zh-CN: 综合性期刊 }
+entries:
+  - id: natural-sciences
+    name: { en-US: "Natural sciences", zh-CN: 自然科学 }
+    crdc: RDF10
+  - id: mathematics
+    name: { en-US: "Mathematics and statistics", zh-CN: 数学与统计学 }
+    parent: natural-sciences
+    crdc: RDF101
+    ford: ["1.1"]
+  - id: computer-science
+    name:
+      { en-US: "Computing and information science", zh-CN: 计算机与信息科学 }
+    parent: natural-sciences
+    crdc: RDF102
+    ford: ["1.2"]
+    aliases: [Computer science, CS, 计算机科学, 情报学]
+  - id: physics
+    name: { en-US: "Physics", zh-CN: 物理学 }
+    parent: natural-sciences
+    crdc: RDF103
+    ford: ["1.3"]
+  - id: chemistry
+    name: { en-US: "Chemistry", zh-CN: 化学 }
+    parent: natural-sciences
+    crdc: RDF104
+    ford: ["1.4"]
+  - id: earth-sciences
+    name: { en-US: "Earth and environmental sciences", zh-CN: 地球与环境科学 }
+    parent: natural-sciences
+    crdc: RDF105
+    ford: ["1.5"]
+  - id: biology
+    name: { en-US: "Biology", zh-CN: 生物学 }
+    parent: natural-sciences
+    crdc: RDF106
+    ford: ["1.6"]
+  - id: other-natural-sciences
+    name: { en-US: "Other natural sciences", zh-CN: 其他自然科学 }
+    parent: natural-sciences
+    crdc: RDF107
+    ford: ["1.7"]
+
+  - id: engineering-technology
+    name: { en-US: "Engineering and technology", zh-CN: 工程与技术 }
+    crdc: RDF20-21
+  - id: civil-engineering
+    name:
+      {
+        en-US: "Civil, marine, transport and mining engineering",
+        zh-CN: 土木、海事、交通与采矿工程,
+      }
+    parent: engineering-technology
+    crdc: RDF201
+    ford: ["2.1"]
+  - id: industrial-engineering
+    name:
+      {
+        en-US: "Industrial, systems and process engineering",
+        zh-CN: 工业、系统与过程工程,
+      }
+    parent: engineering-technology
+    crdc: RDF202
+    ford: ["2.3"]
+  - id: electrical-engineering
+    name:
+      {
+        en-US: "Electrical, computer and information engineering",
+        zh-CN: 电气、计算机与信息工程,
+      }
+    parent: engineering-technology
+    crdc: RDF203
+    ford: ["2.2"]
+  - id: mechanical-engineering
+    name: { en-US: "Mechanical engineering", zh-CN: 机械工程 }
+    parent: engineering-technology
+    crdc: RDF204
+    ford: ["2.3"]
+  - id: chemical-engineering
+    name: { en-US: "Chemical engineering", zh-CN: 化学工程 }
+    parent: engineering-technology
+    crdc: RDF205
+    ford: ["2.4"]
+  - id: materials-engineering
+    name:
+      { en-US: "Materials and resources engineering", zh-CN: 材料与资源工程 }
+    parent: engineering-technology
+    crdc: RDF206
+    ford: ["2.5"]
+  - id: biomedical-engineering
+    name:
+      { en-US: "Medical and biomedical engineering", zh-CN: 医学与生物医学工程 }
+    parent: engineering-technology
+    crdc: RDF207
+    ford: ["2.6"]
+  - id: environmental-engineering
+    name: { en-US: "Environmental engineering", zh-CN: 环境工程 }
+    parent: engineering-technology
+    crdc: RDF208
+    ford: ["2.7"]
+  - id: environmental-biotechnology
+    name: { en-US: "Environmental biotechnology", zh-CN: 环境生物技术 }
+    parent: engineering-technology
+    crdc: RDF209
+    ford: ["2.8"]
+  - id: industrial-biotechnology
+    name: { en-US: "Industrial biotechnology", zh-CN: 工业生物技术 }
+    parent: engineering-technology
+    crdc: RDF210
+    ford: ["2.9"]
+  - id: nanotechnology
+    name: { en-US: "Nanotechnology", zh-CN: 纳米技术 }
+    parent: engineering-technology
+    crdc: RDF211
+    ford: ["2.10"]
+  - id: other-engineering
+    name: { en-US: "Other engineering and technology", zh-CN: 其他工程与技术 }
+    parent: engineering-technology
+    crdc: RDF212
+    ford: ["2.11"]
+
+  - id: medical-health-sciences
+    name:
+      {
+        en-US: "Medicine, health and life sciences",
+        zh-CN: 医学、健康与生命科学,
+      }
+    crdc: RDF30
+    aliases: [医学与健康]
+  - id: basic-medicine
+    name:
+      { en-US: "Basic medicine and life science", zh-CN: 基础医学与生命科学 }
+    parent: medical-health-sciences
+    crdc: RDF301
+    ford: ["3.1"]
+  - id: clinical-medicine
+    name: { en-US: "Clinical medicine", zh-CN: 临床医学 }
+    parent: medical-health-sciences
+    crdc: RDF302
+    ford: ["3.2"]
+  - id: health-sciences
+    name: { en-US: "Health sciences", zh-CN: 健康科学 }
+    parent: medical-health-sciences
+    crdc: RDF303
+    ford: ["3.3"]
+    aliases: [Public health, 公共卫生]
+  - id: medical-biotechnology
+    name: { en-US: "Medical biotechnology", zh-CN: 医学生物技术 }
+    parent: medical-health-sciences
+    crdc: RDF304
+    ford: ["3.4"]
+  - id: other-medical-sciences
+    name: { en-US: "Other medical sciences", zh-CN: 其他医学科学 }
+    parent: medical-health-sciences
+    crdc: RDF305
+    ford: ["3.5"]
+
+  - id: agriculture-veterinary-sciences
+    name:
+      { en-US: "Agriculture and veterinary sciences", zh-CN: 农业与兽医科学 }
+    crdc: RDF40
+  - id: agriculture
+    name:
+      { en-US: "Agriculture, forestry and fisheries", zh-CN: 农业、林业与渔业 }
+    parent: agriculture-veterinary-sciences
+    crdc: RDF401
+    ford: ["4.1"]
+  - id: animal-sciences
+    name: { en-US: "Animal and dairy science", zh-CN: 畜牧与乳业科学 }
+    parent: agriculture-veterinary-sciences
+    crdc: RDF402
+    ford: ["4.2"]
+  - id: veterinary-sciences
+    name: { en-US: "Veterinary science", zh-CN: 兽医学 }
+    parent: agriculture-veterinary-sciences
+    crdc: RDF403
+    ford: ["4.3"]
+  - id: agricultural-biotechnology
+    name:
+      {
+        en-US: "Agricultural biotechnology and food science",
+        zh-CN: 农业生物技术与食品科学,
+      }
+    parent: agriculture-veterinary-sciences
+    crdc: RDF404
+    ford: ["4.4"]
+  - id: other-agricultural-sciences
+    name: { en-US: "Other agricultural sciences", zh-CN: 其他农业科学 }
+    parent: agriculture-veterinary-sciences
+    crdc: RDF405
+    ford: ["4.5"]
+
+  - id: social-sciences
+    name: { en-US: "Social sciences", zh-CN: 社会科学 }
+    crdc: RDF50
+  - id: psychology
+    name: { en-US: "Psychology and cognitive science", zh-CN: 心理学与认知科学 }
+    parent: social-sciences
+    crdc: RDF501
+    ford: ["5.1"]
+    aliases: [Psychology, 心理学, 认知科学]
+  - id: economics-business
+    name: { en-US: "Economics and management", zh-CN: 经济学与工商管理 }
+    parent: social-sciences
+    crdc: RDF502
+    ford: ["5.2"]
+    aliases: [Business administration, 管理学]
+  - id: education
+    name: { en-US: "Education", zh-CN: 教育学 }
+    parent: social-sciences
+    crdc: RDF503
+    ford: ["5.3"]
+    openalex: ["3304"]
+    aliases: [Educational sciences, 教育科学, 教育研究]
+  - id: sociology
+    name: { en-US: "Sociology and related fields", zh-CN: 社会学及相关研究 }
+    parent: social-sciences
+    crdc: RDF504
+    ford: ["5.4"]
+  - id: law
+    name: { en-US: "Law and legal practice", zh-CN: 法学与法律实务 }
+    parent: social-sciences
+    crdc: RDF505
+    ford: ["5.5"]
+  - id: political-science
+    name:
+      { en-US: "Political science and public policy", zh-CN: 政治学与政策管理 }
+    parent: social-sciences
+    crdc: RDF506
+    ford: ["5.6"]
+  - id: social-geography
+    name: { en-US: "Social and economic geography", zh-CN: 社会与经济地理学 }
+    parent: social-sciences
+    crdc: RDF507
+    ford: ["5.7"]
+  - id: media-communication
+    name: { en-US: "Media and communication", zh-CN: 新闻与传播学 }
+    parent: social-sciences
+    crdc: RDF508
+    ford: ["5.8"]
+    aliases: [媒体与传播]
+  - id: other-social-sciences
+    name: { en-US: "Other social sciences", zh-CN: 其他社会科学 }
+    parent: social-sciences
+    crdc: RDF509
+    ford: ["5.9"]
+
+  - id: humanities-arts
+    name: { en-US: "Humanities and arts", zh-CN: 人文与艺术 }
+    crdc: RDF60
+  - id: history-archaeology
+    name:
+      {
+        en-US: "History, archaeology and related fields",
+        zh-CN: 历史学、考古学及相关研究,
+      }
+    parent: humanities-arts
+    crdc: RDF601
+    ford: ["6.1"]
+  - id: languages-literature
+    name: { en-US: "Languages and literature", zh-CN: 语言与文学 }
+    parent: humanities-arts
+    crdc: RDF602
+    ford: ["6.2"]
+  - id: philosophy
+    name: { en-US: "Philosophy", zh-CN: 哲学 }
+    parent: humanities-arts
+    crdc: RDF603
+    ford: ["6.3"]
+  - id: arts-design
+    name: { en-US: "Art, architecture and design", zh-CN: 艺术、建筑与设计 }
+    parent: humanities-arts
+    crdc: RDF604
+    ford: ["6.4"]
+  - id: other-humanities
+    name: { en-US: "Other humanities", zh-CN: 其他人文学科 }
+    parent: humanities-arts
+    crdc: RDF605
+    ford: ["6.5"]

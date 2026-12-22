@@ -1,0 +1,70 @@
+# Synthetic all-journal and topic feeds from the same publication.
+journalId: example-multidisciplinary
+title: Example Research
+publisher: example-press
+homepage: https://publisher.example/research
+languages: [en, zh-CN]
+minPluginVersion: "2.3.0"
+classificationBasis: Covers multiple disciplines with a separate education section.
+multidisciplinary: true
+sources:
+  - sourceId: example-research-all
+    scope: all
+    officialUrl: https://publisher.example/research.xml
+    preferred: official
+    status: active
+    verification:
+      official:
+        verifiedAt: "2026-12-22T00:00:00Z"
+        platform: macOS
+        zoteroVersion: "10.0.11"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: Full issue with mixed subjects.
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: native
+          journal: native
+          volume: native
+          issue: native
+          pages: native
+  - sourceId: example-research-education
+    scope: topic
+    classification:
+      primary: education
+      secondary: [psychology]
+      topics: [learning-analytics]
+    officialUrl: https://publisher.example/research.xml?topic=Education
+    preferred: official
+    status: degraded
+    statusReason: No abstracts in the subject feed.
+    verification:
+      official:
+        verifiedAt: "2026-12-22T00:00:00Z"
+        platform: macOS
+        zoteroVersion: "10.0.11"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: Abstract unavailable for local filtering.
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: missing
+          doi: native
+          journal: native
+          volume: native
+          issue: native
+          pages: native
+  - sourceId: example-research-archive
+    scope: current-issue
+    officialUrl: https://publisher.example/research/archive.xml
+    status: deprecated
+    statusReason: Publisher no longer updates this feed.

@@ -1,0 +1,19 @@
+kind: tasks
+entries:
+  - id: library-management
+    name: { en-US: Library management, zh-CN: 文库管理 }
+  - id: literature-search
+    name: { en-US: Literature search, zh-CN: 文献检索 }
+  - id: literature-review
+    name: { en-US: Literature review, zh-CN: 文献综述 }
+  - id: paper-reading
+    name: { en-US: Paper reading, zh-CN: 论文精读 }
+  - id: academic-writing
+    name: { en-US: Academic writing, zh-CN: 学术写作 }
+    aliases: [Academic translation, 学术翻译]
+  - id: citation-checking
+    name: { en-US: Citation checking, zh-CN: 引文核对 }
+  - id: research-analysis
+    name: { en-US: Research analysis, zh-CN: 科研分析 }
+  - id: publishing
+    name: { en-US: Academic publishing, zh-CN: 学术出版 }

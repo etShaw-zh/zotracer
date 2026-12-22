@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Community registry index v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "revision",
+    "generatedAt",
+    "minPluginVersion",
+    "files"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "minPluginVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taxonomy", "journals", "connectors", "skills"],
+      "properties": {
+        "taxonomy": {
+          "$ref": "#/definitions/shard"
+        },
+        "journals": {
+          "$ref": "#/definitions/shard"
+        },
+        "connectors": {
+          "$ref": "#/definitions/shard"
+        },
+        "skills": {
+          "$ref": "#/definitions/shard"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "shard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^v1/(taxonomy|journals|connectors|skills)\\.[a-f0-9]{64}\\.json$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 2
+        }
+      }
+    }
+  }
+}

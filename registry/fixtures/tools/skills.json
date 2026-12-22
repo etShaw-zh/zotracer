@@ -1,0 +1,73 @@
+[
+  {
+    "id": "example-writing",
+    "source": "https://code.example/lab/academic",
+    "resourcePath": "skills/writing",
+    "status": "active",
+    "name": "Example Writing",
+    "description": "Outline a research paper from reading notes.",
+    "maintainer": "Example Lab",
+    "homepage": "https://code.example/lab/academic",
+    "version": "1.1.0",
+    "agents": ["codex", "claude-code"],
+    "tasks": [{ "id": "academic-writing", "label": "Academic writing" }],
+    "permissions": [],
+    "dependencies": [],
+    "recommendation": "Turn reading notes into a structured outline.",
+    "verifiedAt": "2026-12-20T12:00:00Z",
+    "verification": "Both test clients recognized the sample instructions."
+  },
+  {
+    "id": "example-revision",
+    "source": "https://code.example/editors/academic",
+    "resourcePath": "skills/writing",
+    "status": "active",
+    "name": "Example Writing",
+    "description": "Review a revised manuscript against reviewer feedback.",
+    "maintainer": "Example Editors",
+    "homepage": "https://code.example/editors/academic",
+    "version": "2.0.0",
+    "agents": ["claude-code"],
+    "tasks": [{ "id": "academic-writing", "label": "Academic writing" }],
+    "permissions": [],
+    "dependencies": [],
+    "recommendation": "Track responses to reviewer comments.",
+    "verifiedAt": "2026-12-20T12:00:00Z",
+    "verification": "Claude Code recognized the sample instructions."
+  },
+  {
+    "id": "example-search",
+    "source": "https://code.example/lab/academic",
+    "resourcePath": "skills/search",
+    "status": "degraded",
+    "statusReason": "The connector is unavailable on one client.",
+    "affected": ["codex"],
+    "name": "Example Search",
+    "description": "Prepare a search for related publications.",
+    "maintainer": "Example Lab",
+    "homepage": "https://code.example/lab/academic",
+    "version": "1.1.0",
+    "agents": ["codex", "claude-code"],
+    "tasks": [{ "id": "literature-search", "label": "Literature search" }],
+    "permissions": ["library-read"],
+    "dependencies": ["example-library"],
+    "recommendation": "Search the local reference library with a reusable query.",
+    "verifiedAt": "2026-12-20T12:00:00Z",
+    "verification": "Only Claude Code found the required connector."
+  },
+  {
+    "id": "example-outline",
+    "source": "https://code.example/lab/academic",
+    "resourcePath": "skills/outline",
+    "status": "deprecated",
+    "statusReason": "The outline is now part of the writing skill.",
+    "replacementId": "example-writing"
+  },
+  {
+    "id": "example-drafts",
+    "source": "https://code.example/lab/academic",
+    "resourcePath": "skills/drafts",
+    "status": "withdrawn",
+    "statusReason": "The maintainer withdrew permission to redistribute this skill."
+  }
+]

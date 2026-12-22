@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Academic skill",
+  "allOf": [
+    {
+      "$ref": "tool.schema.json"
+    },
+    {
+      "required": ["resourcePath"],
+      "not": {
+        "required": ["target"]
+      },
+      "properties": {
+        "artifact": {
+          "properties": {
+            "method": {
+              "const": "archive"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

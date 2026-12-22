@@ -1,0 +1,28 @@
+# Fictional source and checksum for offline validation only.
+id: example-library
+source: https://code.example/lab/library
+target: npm:example-library
+status: active
+name: Example Library
+description: Search a reference library by title or author.
+maintainer: Example Lab
+homepage: https://code.example/lab/library
+version: 1.1.0
+agents:
+  - codex
+  - claude-code
+tasks:
+  - literature-search
+permissions:
+  - library-read
+dependencies:
+  - node
+recommendation: Find local references without modifying the library.
+verifiedAt: 2026-12-20T12:00:00Z
+verification: Both test clients returned the expected sample reference.
+minPluginVersion: 2.3.0
+license: MIT
+artifact:
+  method: npm
+  url: https://code.example/lab/releases/example-library.tgz
+  sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

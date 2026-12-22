@@ -1,0 +1,268 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Community tool metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "status"],
+  "properties": {
+    "id": {
+      "$ref": "#/definitions/id"
+    },
+    "source": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[a-z0-9.-]+\\.[a-z]+/(?!\\.{1,2}/)[\\w.-]+(?:/(?!\\.{1,2}(?:/|$))[\\w.-]+)+$",
+      "maxLength": 300
+    },
+    "resourcePath": {
+      "type": "string",
+      "pattern": "^(?:\\.|(?!\\.{1,2}(?:/|$))[\\w.-]+(?:/(?!\\.{1,2}(?:/|$))[\\w.-]+)*)$",
+      "maxLength": 300
+    },
+    "target": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(?:npm:(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*|pypi:[a-z0-9]+(?:-[a-z0-9]+)*)$"
+        },
+        {
+          "$ref": "#/definitions/publicUrl"
+        }
+      ]
+    },
+    "status": {
+      "enum": ["active", "pending", "degraded", "deprecated", "withdrawn"]
+    },
+    "statusReason": {
+      "$ref": "#/definitions/text"
+    },
+    "affected": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 1
+    },
+    "replacementId": {
+      "$ref": "#/definitions/id"
+    },
+    "name": {
+      "$ref": "#/definitions/text"
+    },
+    "description": {
+      "$ref": "#/definitions/text"
+    },
+    "maintainer": {
+      "$ref": "#/definitions/text"
+    },
+    "homepage": {
+      "$ref": "#/definitions/publicUrl"
+    },
+    "agents": {
+      "$ref": "#/definitions/ids"
+    },
+    "tasks": {
+      "$ref": "#/definitions/ids"
+    },
+    "permissions": {
+      "$ref": "#/definitions/texts"
+    },
+    "dependencies": {
+      "$ref": "#/definitions/texts"
+    },
+    "recommendation": {
+      "$ref": "#/definitions/text"
+    },
+    "verifiedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verification": {
+      "$ref": "#/definitions/text"
+    },
+    "minPluginVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(?:v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9a-zA-Z.-]+)?|[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "license": {
+      "$ref": "#/definitions/text"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "url", "sha256"],
+      "properties": {
+        "method": {
+          "enum": ["npm", "pypi", "archive"]
+        },
+        "url": {
+          "$ref": "#/definitions/publicUrl"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "artifact": ["version", "license"]
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["active", "degraded"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": [
+          "name",
+          "description",
+          "maintainer",
+          "homepage",
+          "agents",
+          "tasks",
+          "permissions",
+          "dependencies",
+          "recommendation",
+          "verifiedAt",
+          "verification",
+          "minPluginVersion"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["degraded"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["statusReason", "affected"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["deprecated"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["statusReason"],
+        "propertyNames": {
+          "enum": [
+            "resourcePath",
+            "target",
+            "statusReason",
+            "id",
+            "source",
+            "status",
+            "replacementId"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["withdrawn"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["statusReason"],
+        "propertyNames": {
+          "enum": [
+            "resourcePath",
+            "target",
+            "statusReason",
+            "id",
+            "source",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["pending", "active"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "propertyNames": {
+          "not": {
+            "enum": ["statusReason", "affected", "replacementId"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["degraded"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "not": {
+          "required": ["replacementId"]
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 1024
+    },
+    "publicUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]+(?:/[A-Za-z0-9_.~/-]*)?$"
+    },
+    "ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/id"
+      },
+      "minItems": 1
+    },
+    "texts": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/text"
+      }
+    }
+  }
+}

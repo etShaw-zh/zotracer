@@ -1,0 +1,87 @@
+# Synthetic validation evidence. These addresses must never be fetched.
+journalId: example-education
+title: 示例教育期刊
+aliases: [Example Education Journal]
+publisher: example-press
+homepage: https://publisher.example/education
+issn: "0000-0019"
+eissn: "0000-0027"
+languages: [en]
+minPluginVersion: "2.3.0"
+classificationBasis: Research on the educational use of digital technology.
+classification:
+  primary: education
+  secondary: [computer-science]
+  topics: [educational-technology, learning-analytics]
+sources:
+  - sourceId: example-education-online
+    scope: online-first
+    officialUrl: https://publisher.example/online.xml
+    adaptedUrl: https://feeds.example/journals/example-education-online
+    aliases: [https://publisher.example/legacy/online.xml]
+    preferred: adapted
+    status: active
+    verification:
+      official:
+        verifiedAt: "2026-12-22T00:00:00Z"
+        platform: macOS
+        zoteroVersion: "10.0.11"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: Two authors appear as one string.
+        fields:
+          title: native
+          url: native
+          authors: invalid
+          date: native
+          abstract: native
+          doi: native
+          journal: native
+          volume: missing
+          issue: missing
+          pages: missing
+      adapted:
+        verifiedAt: "2026-12-22T00:00:00Z"
+        platform: macOS
+        zoteroVersion: "10.0.11"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: Same articles, with both authors separately visible after a correction.
+        fields:
+          title: native
+          url: native
+          authors: corrected
+          date: native
+          abstract: native
+          doi: native
+          journal: native
+          volume: missing
+          issue: missing
+          pages: missing
+  - sourceId: example-education-issue
+    scope: current-issue
+    officialUrl: https://publisher.example/issue.xml
+    preferred: official
+    status: active
+    verification:
+      official:
+        verifiedAt: "2026-12-22T00:00:00Z"
+        platform: macOS
+        zoteroVersion: "10.0.11"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: Published issue with full author and abstract metadata.
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: native
+          journal: native
+          volume: native
+          issue: native
+          pages: native

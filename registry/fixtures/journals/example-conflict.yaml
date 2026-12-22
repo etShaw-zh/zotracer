@@ -1,0 +1,37 @@
+# Valid in isolation. Its old URL already belongs to example-education-online.
+journalId: example-conflict
+title: Example Conflicting Journal
+publisher: example-press
+homepage: https://conflict.example/
+languages: [en]
+minPluginVersion: "2.3.0"
+classificationBasis: Covers education research.
+classification:
+  primary: education
+sources:
+  - sourceId: example-conflict-all
+    scope: all
+    officialUrl: https://conflict.example/feed.xml
+    aliases: [https://publisher.example/legacy/online.xml]
+    preferred: official
+    status: active
+    verification:
+      official:
+        verifiedAt: "2026-12-22T00:00:00Z"
+        platform: macOS
+        zoteroVersion: "10.0.11"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: Journal articles accessible in the digest.
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: native
+          journal: native
+          volume: native
+          issue: native
+          pages: native

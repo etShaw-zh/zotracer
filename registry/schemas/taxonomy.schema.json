@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "entries"],
+  "properties": {
+    "kind": { "enum": ["disciplines", "topics", "tasks", "agents"] },
+    "crdcVersion": { "const": "2020-v2.0" },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crdc", "ford", "openalex"],
+      "properties": {
+        "crdc": { "$ref": "#/definitions/source" },
+        "ford": { "$ref": "#/definitions/source" },
+        "openalex": { "$ref": "#/definitions/source" }
+      }
+    },
+    "multidisciplinary": { "$ref": "#/definitions/name" },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "name": { "$ref": "#/definitions/name" },
+          "previousIds": { "$ref": "#/definitions/ids" },
+          "aliases": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/definitions/text" }
+          }
+        }
+      }
+    }
+  },
+  "if": { "properties": { "kind": { "const": "disciplines" } } },
+  "then": {
+    "required": ["crdcVersion", "sources", "multidisciplinary"],
+    "properties": {
+      "entries": { "items": { "$ref": "#/definitions/subject" } }
+    }
+  },
+  "else": {
+    "properties": {
+      "crdcVersion": false,
+      "sources": false,
+      "multidisciplinary": false
+    },
+    "if": { "properties": { "kind": { "const": "topics" } } },
+    "then": {
+      "properties": {
+        "entries": { "items": { "$ref": "#/definitions/topic" } }
+      }
+    },
+    "else": {
+      "properties": {
+        "entries": {
+          "items": {
+            "propertyNames": {
+              "enum": ["id", "name", "aliases", "previousIds"]
+            }
+          }
+        }
+      },
+      "if": { "properties": { "kind": { "const": "agents" } } },
+      "then": {
+        "properties": {
+          "entries": { "items": { "$ref": "#/definitions/agent" } }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "agent": {
+      "properties": {
+        "id": {
+          "enum": [
+            "codex",
+            "claude-code",
+            "cursor",
+            "antigravity",
+            "deepseek-harness",
+            "grok-build",
+            "gemini-cli"
+          ]
+        }
+      }
+    },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/id" }
+    },
+    "text": { "type": "string", "pattern": "\\S" },
+    "source": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "name": {
+      "type": "object",
+      "required": ["en-US"],
+      "propertyNames": { "pattern": "^[a-z]{2}-[A-Z]{2}$" },
+      "additionalProperties": { "$ref": "#/definitions/text" }
+    },
+    "subject": {
+      "required": ["crdc"],
+      "propertyNames": {
+        "enum": [
+          "id",
+          "name",
+          "aliases",
+          "previousIds",
+          "crdc",
+          "parent",
+          "ford",
+          "openalex"
+        ]
+      },
+      "properties": {
+        "parent": { "$ref": "#/definitions/id" },
+        "ford": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(1\\.[1-7]|2\\.([1-9]|1[01])|[346]\\.[1-5]|5\\.[1-9])$"
+          }
+        },
+        "openalex": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[1-9][0-9]{3}$" }
+        }
+      },
+      "if": { "required": ["parent"] },
+      "then": {
+        "properties": {
+          "crdc": {
+            "type": "string",
+            "pattern": "^RDF(10[1-7]|20[1-9]|21[0-2]|[346]0[1-5]|50[1-9])$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "crdc": {
+            "enum": ["RDF10", "RDF20-21", "RDF30", "RDF40", "RDF50", "RDF60"]
+          }
+        }
+      }
+    },
+    "topic": {
+      "required": ["disciplines", "scope", "example"],
+      "propertyNames": {
+        "enum": [
+          "id",
+          "name",
+          "aliases",
+          "previousIds",
+          "crdc",
+          "disciplines",
+          "scope",
+          "example"
+        ]
+      },
+      "properties": {
+        "crdc": {
+          "type": "string",
+          "pattern": "^RDF[1-6][0-9]{4}([0-9]{2})?$"
+        },
+        "disciplines": { "$ref": "#/definitions/ids" },
+        "scope": { "$ref": "#/definitions/text" },
+        "example": { "$ref": "#/definitions/text" }
+      }
+    }
+  }
+}

@@ -1,0 +1,53 @@
+[
+  {
+    "id": "example-library",
+    "source": "https://code.example/lab/library",
+    "target": "npm:example-library",
+    "status": "active",
+    "name": "Example Library",
+    "description": "Search a reference library by title or author.",
+    "maintainer": "Example Lab",
+    "homepage": "https://code.example/lab/library",
+    "version": "1.1.0",
+    "agents": ["codex", "claude-code"],
+    "tasks": [{ "id": "literature-search", "label": "Literature search" }],
+    "permissions": ["library-read"],
+    "dependencies": ["node"],
+    "recommendation": "Find local references without modifying the library.",
+    "verifiedAt": "2026-12-20T12:00:00Z",
+    "verification": "Both test clients returned the expected sample reference."
+  },
+  {
+    "id": "example-archive",
+    "source": "https://code.example/archive/library",
+    "target": "npm:example-archive",
+    "status": "degraded",
+    "statusReason": "The sample index is unavailable on one client.",
+    "affected": ["claude-code"],
+    "name": "Example Library",
+    "description": "Search an archive of public reference records.",
+    "maintainer": "Example Archive",
+    "homepage": "https://code.example/archive/library",
+    "version": "2.0.0",
+    "agents": ["codex", "claude-code"],
+    "tasks": [{ "id": "literature-search", "label": "Literature search" }],
+    "permissions": ["network"],
+    "dependencies": ["node"],
+    "recommendation": "Look up historical references in a public archive.",
+    "verifiedAt": "2026-12-20T12:00:00Z",
+    "verification": "Only Codex returned a match for the sample title."
+  },
+  {
+    "id": "example-library-legacy",
+    "source": "https://code.example/lab/legacy",
+    "status": "deprecated",
+    "statusReason": "The maintainer replaced this project.",
+    "replacementId": "example-library"
+  },
+  {
+    "id": "example-library-preview",
+    "source": "https://code.example/lab/preview",
+    "status": "withdrawn",
+    "statusReason": "The preview package could not be verified."
+  }
+]

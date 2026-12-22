@@ -1,0 +1,65 @@
+# Pilot research directions. Examples describe scope and do not imply RSS approval.
+kind: topics
+entries:
+  - id: educational-technology
+    name: { en-US: Educational Technology, zh-CN: 教育技术 }
+    aliases: [EdTech, 教育技术学]
+    disciplines: [education, computer-science]
+    crdc: RDF5030306
+    scope: 数字工具支持教学的设计与应用，包括线下课堂技术。
+    example: Computers & Education
+  - id: learning-sciences
+    name: { en-US: Learning Sciences, zh-CN: 学习科学 }
+    disciplines: [education, psychology]
+    scope: 学习过程、认知机制与学习环境的研究。
+    example: Journal of the Learning Sciences
+  - id: learning-analytics
+    name: { en-US: Learning Analytics, zh-CN: 学习分析 }
+    aliases: [LA, 学习分析学]
+    disciplines: [education, computer-science, psychology]
+    scope: 解释学习数据并用于反馈、干预与决策。
+    example: Journal of Learning Analytics
+  - id: ai-in-education
+    name: { en-US: Artificial Intelligence in Education, zh-CN: 人工智能教育 }
+    aliases: [AIED, 教育人工智能]
+    disciplines: [education, computer-science]
+    scope: 研究人工智能如何支持教学与学习，包括智能辅导。
+    example: International Journal of Artificial Intelligence in Education
+  - id: educational-data-mining
+    name: { en-US: Educational Data Mining, zh-CN: 教育数据挖掘 }
+    aliases: [EDM]
+    disciplines: [education, computer-science, mathematics]
+    scope: 侧重在教育数据中发现模式的算法与建模方法。
+    example: Journal of Educational Data Mining
+  - id: computer-supported-collaborative-learning
+    name:
+      {
+        en-US: Computer-Supported Collaborative Learning,
+        zh-CN: 计算机支持的协作学习,
+      }
+    aliases: [CSCL, 协作学习]
+    disciplines: [education, computer-science, psychology]
+    scope: 研究技术支持下的群体互动与协作学习过程。
+    example: International Journal of Computer-Supported Collaborative Learning
+  - id: online-learning
+    name: { en-US: Online Learning, zh-CN: 在线教育 }
+    aliases: [E-learning, 在线学习]
+    disciplines: [education, computer-science]
+    scope: 面向在线或混合课程的教学组织和学习体验。
+    example: Online Learning
+  - id: higher-education
+    name: { en-US: Higher Education, zh-CN: 高等教育 }
+    disciplines: [education]
+    scope: 高校的治理、教学和学生发展。
+    example: Higher Education
+  - id: teacher-education
+    name: { en-US: Teacher Education, zh-CN: 教师教育 }
+    disciplines: [education]
+    scope: 教师的职前培养、入职与持续专业发展。
+    example: Teaching and Teacher Education
+  - id: educational-assessment
+    name: { en-US: Educational Assessment, zh-CN: 教育评价 }
+    aliases: [教育测量]
+    disciplines: [education, psychology]
+    scope: 研究教育测量、评价工具及其效度。
+    example: Educational Assessment

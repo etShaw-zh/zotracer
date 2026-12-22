@@ -1,0 +1,26 @@
+# Fictional source and checksum for offline validation only.
+id: example-writing
+source: https://code.example/lab/academic
+resourcePath: skills/writing
+status: active
+name: Example Writing
+description: Outline a research paper from reading notes.
+maintainer: Example Lab
+homepage: https://code.example/lab/academic
+version: 1.1.0
+agents:
+  - codex
+  - claude-code
+tasks:
+  - academic-writing
+permissions: []
+dependencies: []
+recommendation: Turn reading notes into a structured outline.
+verifiedAt: 2026-12-20T12:00:00Z
+verification: Both test clients recognized the sample instructions.
+minPluginVersion: 2.3.0
+license: MIT
+artifact:
+  method: archive
+  url: https://code.example/lab/releases/example-writing.tgz
+  sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

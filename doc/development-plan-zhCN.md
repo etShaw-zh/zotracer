@@ -121,7 +121,7 @@ node --test tests/site-guide.test.cjs tests/dashboard-page-help.test.cjs tests/d
 
 **公共文件。** 两边各自把 `src/hooks.ts`、`addon/content/activityLog.xhtml`、`src/dashboard/activity-log.mjs`、`scripts/build-dashboard.mjs`、`src/styles/dashboard.css`、帮助映射、八语文案和手册中的接线改动集中提交。合并时保留双方入口，重新执行 `npm run l10n`，检查入口顺序和生成结果。S4 不复制目录下载器，S1 不解析 Agent 配置。
 
-**S1.1 先交付以下只读接口。** S1 将完整目录转换成供工具页展示和本地匹配的视图。`McpAgent` 沿用 `src/modules/db/mcp.ts`。`source` 是经审核的公开项目标识，不含下载地址、凭据或启动参数。`resourcePath` 是项目内相对路径，技能必填，项目根目录用 `.` 表示。`tasks` 由 S1 解析为稳定 ID 和本地化名称。
+**S1.1 [只读接口](../src/modules/registryTypes.ts)。** S1 将完整目录转换成供工具页展示和本地匹配的视图。`McpAgent` 沿用 `src/modules/db/mcp.ts`。`source` 是经审核的公开项目标识，不含下载地址、凭据或启动参数。连接器可用 `target` 指定经核实的公开包标识或静态 HTTPS 端点，仅用于匹配。`resourcePath` 是项目内相对路径，技能必填，项目根目录用 `.` 表示。`tasks` 由 S1 解析为稳定 ID 和本地化名称。
 
 ```ts
 import type { McpAgent } from "./db/mcp";
@@ -131,6 +131,7 @@ type ToolKey = Readonly<{
   id: string;
   source: string;
   resourcePath?: string;
+  target?: string;
 }>;
 type Recommendation = Readonly<{
   name: string;
@@ -188,10 +189,12 @@ export interface ToolRegistry {
 
 ### S1.1 数据约定与共享样例
 
-- [ ] **定义字段和身份。** 按[产品设计 8.1](product-design-zhCN.md#81-仓库和运行时的分工)建立三类 YAML 目录和 `registry/schemas/{journal,connector,skill,taxonomy,manifest}.schema.json`。区分 `journalId`、`sourceId`、官方和优化地址、经验证的历史别名、首选地址、范围、状态及逐地址验证记录。工具定义来源、兼容性、任务、权限、依赖、许可与固定版本。验证 ID 不复用、资源路径不越界，目录不得声明任意命令。
-- [ ] **建立公共词表。** 在 `registry/taxonomy/` 建立 `disciplines.yaml`、`topics.yaml`、`tasks.yaml`、`agents.yaml`。对照[学科与研究方向](product-design-zhCN.md#44-学科与研究方向)核对 CRDC-FOR 的 6 个领域、43 个学科组和来源版本。另建综合刊入口、试点方向、中英文别名及可核实的外部映射。测试孤立引用、循环父级、重复 ID、旧别名、跨学科方向、专题覆盖与语言回退。
-- [ ] **交接 S4。** 新增 `src/modules/registryTypes.ts` 和 `registry/fixtures/tools/`。为两类工具提供同名不同源、同仓不同技能路径、两个兼容 Agent、升级、部分受限、停用和最小撤回记录样例。`tests/registry-contract.test.cjs` 验证上述接口、可用空目录、无快照、旧缓存带错误和移除变更监听。S4 直接复用这些样例，测试用的本地配置另存于 S4 测试目录。
-- [ ] **冻结期刊样例。** 在 `registry/fixtures/journals/` 建立同刊两个独立源、官方与优化等价地址、历史地址、停用源、综合刊及其专题、字段不完整和歧义反例。`tests/registry-build.test.cjs` 分别断言合法样例通过、冲突给出文件和字段位置、正式分片不含任何样例。
+**本地进度。** 已交付[目录规范与离线用法](../registry/README.md)、[校验入口](../scripts/registry/catalog.mjs)和 [S4 测试替身](../tests/helpers/registry.cjs)。正式目录为空。S1.1 仅验证分片输入，生成 JSON 文件、发布和在线刷新由 S1.2–S1.3 实现。
+
+- [x] **定义字段和身份。** 按[产品设计 8.1](product-design-zhCN.md#81-仓库和运行时的分工)建立三类 YAML 目录和 `registry/schemas/{journal,connector,skill,taxonomy,manifest}.schema.json`。区分 `journalId`、`sourceId`、官方和优化地址、经验证的历史别名、首选地址、范围、状态及逐地址验证记录。工具定义来源、兼容性、任务、权限、依赖、许可与固定版本。验证 ID 不复用、资源路径不越界，目录不得声明任意命令。
+- [x] **建立公共词表。** 在 `registry/taxonomy/` 建立 `disciplines.yaml`、`topics.yaml`、`tasks.yaml`、`agents.yaml`。对照[学科与研究方向](product-design-zhCN.md#44-学科与研究方向)核对 CRDC-FOR 的 6 个领域、43 个学科组和来源版本。另建综合刊入口、试点方向、中英文别名及可核实的外部映射。测试孤立引用、循环父级、重复 ID、旧别名、跨学科方向、专题覆盖与语言回退。
+- [x] **交接 S4。** 新增 `src/modules/registryTypes.ts` 和 `registry/fixtures/tools/`。为两类工具提供同名不同源、同仓不同技能路径、两个兼容 Agent、升级、部分受限、停用和最小撤回记录样例。`tests/registry-contract.test.cjs` 验证上述接口、可用空目录、无快照、旧缓存带错误和移除变更监听。S4 直接复用这些样例，测试用的本地配置另存于 S4 测试目录。
+- [x] **冻结期刊样例。** 在 `registry/fixtures/journals/` 建立同刊两个独立源、官方与优化等价地址、历史地址、停用源、综合刊及其专题、字段不完整和歧义反例。`tests/registry-build.test.cjs` 分别断言合法样例通过、冲突给出文件和字段位置、正式分片的输入不含测试目录或待审条目。
 
 ### S1.2 贡献、校验与发布
 
