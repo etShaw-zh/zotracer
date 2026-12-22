@@ -369,10 +369,15 @@ export class McpReceiver {
     this.localError = stop ? undefined : "unsupported";
   }
 
+  // Passive dashboard reads must not restart observers or deploy runtime files.
+  inspectTracking() {
+    return this.connectors().states();
+  }
+
   async clientStates() {
     if (!this.stopped && this.localError === "unsupported") this.startLocal();
     await this.syncRuntime();
-    return this.connectors().states();
+    return this.inspectTracking();
   }
   connect(client: string) {
     return this.configure(client, true);
