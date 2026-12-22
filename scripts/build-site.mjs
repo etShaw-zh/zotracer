@@ -193,6 +193,8 @@ const PAGES = [
     htmlLang: "en",
     ogLocale: "en_US",
     socialImage: "social-preview.jpg",
+    promoLandscape: "promo-landscape-en.mp4",
+    promoPortrait: "promo-portrait-en.mp4",
     file: "index.html",
     guide: "guide.html",
     guideSource: "guide.md",
@@ -203,6 +205,8 @@ const PAGES = [
     htmlLang: "zh-CN",
     ogLocale: "zh_CN",
     socialImage: "social-preview-zhCN.jpg",
+    promoLandscape: "promo-landscape.mp4",
+    promoPortrait: "promo-portrait.mp4",
     file: "zh.html",
     guide: "guide-zh.html",
     guideSource: "guide-zhCN.md",
@@ -247,6 +251,8 @@ function renderPage(page, template = html) {
   out = out.replaceAll("{{GUIDE}}", page.guide);
   out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
   out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
+  out = out.replaceAll("{{PROMO_LANDSCAPE}}", page.promoLandscape);
+  out = out.replaceAll("{{PROMO_PORTRAIT}}", page.promoPortrait);
   out = out.replaceAll(
     "{{SOCIAL_IMAGE}}",
     SITE_ORIGIN + "/assets/" + page.socialImage,
@@ -350,8 +356,7 @@ writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
 writeFileSync(join(outDir, "year.js"), yearBundle);
 
 for (const file of [
-  "promo-landscape.mp4",
-  "promo-portrait.mp4",
+  ...PAGES.flatMap((page) => [page.promoLandscape, page.promoPortrait]),
   "promo-en.vtt",
 ]) {
   copyChecked(join(siteSrcDir, "media", file), join(outDir, "media", file));

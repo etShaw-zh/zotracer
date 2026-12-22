@@ -165,7 +165,6 @@
       dialog.classList.toggle("is-portrait", portrait);
       dialog.showModal();
       video.src = portrait ? link.dataset.portrait : link.href;
-      if (currentLang === "en") video.textTracks[0].mode = "showing";
       video.play().catch(function () {
         // If automatic playback is blocked, the native play button still works.
       });
