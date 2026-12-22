@@ -122,7 +122,9 @@ For Codex and Claude Code, ZoTracer looks for **Plugin-managed** services in a l
 
 In **Scan scope**, choose the agents to check on both tool pages. For an extra MCP configuration file, enter its absolute path under the corresponding agent. Use **Rescan** after changing a client’s settings. If one file is unreadable, check its permissions or format and rescan. You can still view results from other agents.
 
-Opening the list and rescanning leave client files untouched. ZoTracer keeps the inventory on this device and never runs the configured commands. Installation, removal and connection tests are unavailable. The community catalog in **Discover** is empty by default. **Mine** also lists local services you configured yourself.
+Opening the list and rescanning leave client files untouched. ZoTracer keeps the inventory on this device and never runs the configured commands. Installation, removal and connection tests are unavailable.
+
+Open **Discover** to browse community recommendations. Use **Refresh catalog** to check for updates without rescanning your agents. **No recommendations yet** means the catalog is available but has no connectors to recommend. If the update fails, you can still browse a saved copy. **Mine** works even without a catalog.
 
 Expand **Activity tracking and local API** in **Mine** to see Zotero’s listening address and manage the two recording options independently.
 
@@ -143,7 +145,9 @@ If **Mine** shows no results, select **View items needing review** when availabl
 
 Open **Manage scope** to review the agents included on both tool pages or enter the absolute path of an extra skills folder. If a skill is missing from the list, check **Needs review** and **Other**. Choose **Include** to show it or **Exclude** to hide it. To undo a manual choice, find the skill under **Included manually** or **Excluded**. Choose **Restore automatic classification** to let ZoTracer use the skill’s source, name and description again.
 
-These choices stay in ZoTracer after a **Rescan** and leave skill files unchanged. **Discover** is empty until a community catalog is available. This page does not install, update or sync skills. To record Zotero Skill requests, go to **Tools → MCP → Mine → Activity tracking and local API**.
+These choices stay in ZoTracer after a **Rescan** and leave skill files unchanged.
+
+In **Discover**, filter recommended skills by task or agent. **Refresh catalog** checks the community catalog and leaves your skills and choices unchanged. Withdrawing a recommendation leaves local files intact. ZoTracer shows the reason alongside a matched skill in the inventory. This page does not install, update or sync skills. To record Zotero Skill requests, go to **Tools → MCP → Mine → Activity tracking and local API**.
 
 <!-- guide:settings #data-and-privacy -->
 
@@ -157,7 +161,7 @@ Reading history stays on your device. Anonymous statistics are off by default. O
 
 Choose your appearance and interface language. Reload the dashboard to apply a new language. This tab also shows your version and lets you check for updates.
 
-**Community catalog** checks the ZoTracer website for journals, connectors and skills every 24 hours by default. Turn off **Check for community catalog updates automatically** to keep using the local copy. This setting is independent of plugin updates. Catalog checks leave Zotero feeds and local tools alone and never upload your library contents.
+**Community catalog** checks the ZoTracer website for journals, connectors and skills every 24 hours by default. If you turn off **Check for community catalog updates automatically**, you can still use the local copy and select **Refresh catalog** in Journal Radar or either tool’s **Discover** tab. ZoTracer saves verified updates in your Zotero profile. Catalog checks are independent of plugin updates. They never refresh subscriptions, scan local tools or upload your library or tool inventory.
 
 <!-- guide:settings-status -->
 

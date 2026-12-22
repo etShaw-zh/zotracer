@@ -4,7 +4,9 @@
 
 ## 中文接入步骤
 
-打开 **工具 → 连接器 → 我的**，按 Agent 筛选或搜索服务，展开一行查看各实例的别名和配置范围。**已配置，待测试** 表示找到了配置。扫描不会启动服务、测试连接、安装或卸载服务，也不会改写客户端文件、读取密钥库或上传清单。**发现** 的社区目录默认没有条目，本地扫描仍可使用。
+打开 **工具 → 连接器 → 我的**，按 Agent 筛选或搜索服务，展开一行查看各实例的别名和配置范围。**已配置，待测试** 表示找到了配置。扫描不会启动服务、测试连接、安装或卸载服务，也不会改写客户端文件、读取密钥库或上传清单。
+
+切换到 **发现** 查看社区推荐。点击 **刷新目录** 可手动检查更新，无需重新扫描 Agent。看到「社区目录暂无推荐」表示目录可用，但暂时没有可推荐的连接器。离线时可查看已有副本。即使没有可用副本，也能在 **我的** 中重新扫描。
 
 Codex 和 Claude Code 的清单也包含本机缓存中由插件托管的 MCP 服务。可以搜索插件名和市场名。插件开关来自客户端设置。找不到明确的开关时显示“插件启用状态未知”。即使插件已启用，某个服务仍可能单独停用。
 
@@ -68,7 +70,9 @@ AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部�
 
 ## English setup
 
-Open **Tools → MCP → Mine**. Filter by agent or search for a service, then open a row to check the name and scope of each instance. **Configured · untested** means ZoTracer found a configuration. Scans leave client files untouched, skip the credential vault and keep the inventory on this device. They never launch, test, install or remove services. The community catalog in **Discover** is empty by default. Local scans work independently.
+Open **Tools → MCP → Mine**. Filter by agent or search for a service, then open a row to check the name and scope of each instance. **Configured · untested** means ZoTracer found a configuration. Scans leave client files untouched, skip the credential vault and keep the inventory on this device. They never launch, test, install or remove services.
+
+Open **Discover** for community recommendations. **Refresh catalog** checks for updates without rescanning agents. **No recommendations yet** means the catalog is available but has no connectors to recommend. You can browse the last available copy offline. Even without a copy, you can rescan in **Mine**.
 
 For Codex and Claude Code, the list also includes services declared in the local plugin cache. Search by plugin name or marketplace. Plugin status comes from explicit client settings and remains unknown when the switch is missing. An enabled plugin can have an individually disabled service.
 

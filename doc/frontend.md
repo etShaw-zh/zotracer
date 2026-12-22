@@ -41,7 +41,7 @@ The dashboard document, its bundle, the stylesheet, and the injected status-widg
 
 ## Styles
 
-`src/styles/dashboard.css` is the only entry and imports the fragments in cascade order: `base`, `workspace`, `overlays`, `calendar`, `collections`, `navigation`, `filters`, `overview`, `settings`, `activity`, `discovery`, `insight`, `radar`, `radar-options`, `onboarding`, `recap`, `tool-list`, `page-tour`. Add new fragments to the entry. A test checks that every fragment is imported. The generated stylesheet is not committed.
+`src/styles/dashboard.css` is the only entry and imports the fragments in cascade order: `base`, `workspace`, `overlays`, `calendar`, `collections`, `navigation`, `filters`, `overview`, `settings`, `activity`, `discovery`, `insight`, `radar`, `radar-options`, `journal-radar`, `onboarding`, `recap`, `tool-list`, `page-tour`. Add new fragments to the entry. A test checks that every fragment is imported. The generated stylesheet is not committed.
 
 ## Local tools
 
@@ -49,10 +49,11 @@ The dashboard document, its bundle, the stylesheet, and the injected status-widg
 
 ### Community catalog adapter
 
-The default [ToolInventory](../src/modules/agents/inventory.ts) works without a catalog. At the composition point in [hooks.ts](../src/hooks.ts), pass `new ToolInventory(undefined, registry)` to connect S1. The [consumer interface](../src/modules/agents/catalog.ts) models the subset of `ToolRegistry` used by S4. It accepts the S1 fixture provider without importing any registry code into the standalone build.
+[Startup](../src/hooks.ts) creates one [community registry](../src/modules/registry.ts) for Journal Radar and [ToolInventory](../src/modules/agents/inventory.ts). It exposes the registry as `Zotero.ZoTracer.Registry` and passes it to `new ToolInventory(undefined, registry)`. Shutdown stops the shared service. The [consumer interface](../src/modules/agents/catalog.ts) also accepts a fixture provider. Omitting the provider keeps local scans available in isolation.
 
 - `snapshot(kind)` reads a validated local snapshot for `connectors` or `skills`. An empty array is a valid catalog. The origin `none` indicates no available copy. A snapshot with an issue can still provide cached entries.
-- Discover displays the current snapshot before requesting `refresh("enter")`. Its refresh button calls `refresh("manual")`. The provider owns cache lifetime and retrieval. It receives only a kind or a trigger. Neither opening Mine nor rescanning requests a refresh.
+- **Discover** displays the current snapshot before requesting `refresh("enter")`. The registry checks for updates when automatic checks are enabled and due. **Refresh catalog** calls `refresh("manual")` even when automatic checks are off. Concurrent requests share one refresh. Neither opening **Mine** nor rescanning requests an update.
+- The [registry and its platform adapter](../registry/README.md#插件读取与缓存) handle catalog requests and store verified snapshots and withdrawal records in the Zotero profile. The inventory passes only the resource kind, refresh trigger or change listener. Client files, local search terms and scan results stay on the device.
 - `onChange(listener)` lets the active Discover view reread a snapshot without scanning files. Switching tabs or closing the window removes the listener. Only active and degraded entries are recommended. Retired or withdrawn matches remain visible locally with their reason.
 - Skills match on the HTTPS project `source` and project-relative `resourcePath` in the skill header. Use `.` for a root skill. An MCP `target` can identify an unambiguous `npm:` or `pypi:` package or a static HTTP(S) endpoint. A repository URL alone cannot identify a running service.
 - When a withdrawal or deprecation omits the target, preserve the warning for a previously matched local connector only if its community ID, project source and resource path agree. This evidence lives in memory for the current scan scope. On a cold start, without a target or with conflicting evidence, the local connector remains independent. No name-based match is attempted.
