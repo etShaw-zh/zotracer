@@ -178,6 +178,35 @@ for (const kind of ["connectors", "skills"]) {
 
   test(
     kind +
+      ": returning to Discover reflects withdrawals from another window even when checks are throttled",
+    async (t) => {
+      const env = setup();
+      await env.registry.start();
+      const { inventory, reads } = clients(t, env.registry);
+      const { tab, text } = await openPage(t, inventory, kind);
+      const before = reads.length;
+      const retired = {
+        id: entry.id,
+        source: entry.source,
+        ...(entry.resourcePath ? { resourcePath: entry.resourcePath } : {}),
+        status: "withdrawn",
+        statusReason: "Removed during review",
+      };
+      env.remote = pack({ [kind]: [retired] }, 2);
+      await env.registry.refresh("manual");
+      const requests = env.calls.length;
+      await tab("discover");
+      assert.match(text(), /No recommendations yet/);
+      assert.ok(!text().includes(entry.recommendation));
+      await tab("mine");
+      assert.match(text(), /Removed during review/);
+      assert.equal(env.calls.length, requests);
+      assert.equal(reads.length, before);
+    },
+  );
+
+  test(
+    kind +
       ": withdrawal hides recommendations through a bad delta, outage and cache rollback",
     async (t) => {
       const env = setup();

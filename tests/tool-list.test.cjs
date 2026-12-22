@@ -528,14 +528,14 @@ test("Discover listens only while visible and reprojects updates without a resca
   };
   await list.enter();
   assert.deepEqual(actions, ["connectors"]);
-  find("tool-discover").click();
-  assert.deepEqual(actions, ["connectors", "enter"]);
+  await find("tool-discover").click();
+  assert.deepEqual(actions, ["connectors", "view", "enter"]);
   await callbacks[0]();
-  assert.deepEqual(actions, ["connectors", "enter", "view"]);
+  assert.deepEqual(actions, ["connectors", "view", "enter", "view"]);
   find("tool-mine").click();
   await callbacks[0]();
   assert.equal(actions.at(-1), "off");
-  find("tool-discover").click();
+  await find("tool-discover").click();
   await callbacks[0]();
   assert.equal(actions.at(-1), "enter");
   list.leave();

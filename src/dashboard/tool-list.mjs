@@ -484,9 +484,14 @@ export function bindToolList(ui, api, kind) {
     mode = modes[index];
     input.value = mode.search;
     scope.hidden = mode.discover;
-    render();
+    // Another window can refresh the shared registry while Mine is open.
+    // A throttled enter check won't notify us, so read the local snapshot
+    // before requesting an update. Agent files stay untouched.
+    const projection =
+      mode.discover && data.canRefresh && api?.onChange && !busy;
+    const pending = projection ? load("view") : render();
     ui.updatePageTour?.();
-    if (!busy) watchCatalog();
+    return pending;
   }
   function renderRows() {
     const { rows: items, total } = filterTools(data, mode);
