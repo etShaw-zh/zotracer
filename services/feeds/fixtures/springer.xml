@@ -1,0 +1,20 @@
+<rss version="2.0">
+<channel>
+<title>Latest Results</title>
+<description>The latest content available from Springer</description>
+<link>http://link.springer.com</link>
+<item>
+<title>Learning strategies in collaborative classroom research</title>
+<description><p>Students compared <i>two</i> approaches to collaborative learning.</p><p>They reported their results in class.</p></description>
+<link>https://link.springer.com/article/s3-example-a</link>
+<pubDate>2026-12-09</pubDate>
+<guid>sample-article-a</guid>
+</item>
+<item>
+<title>A classroom study with no available abstract</title>
+<link>https://link.springer.com/article/10.1007/s10639-026-example-b</link>
+<pubDate>2026-12-10</pubDate>
+<guid>10.1007/s10639-026-example-b</guid>
+</item>
+</channel>
+</rss>

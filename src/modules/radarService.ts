@@ -2,7 +2,7 @@ import { config } from "../../package.json";
 import { excludedItemKeys, filterMembers } from "./collectionScope";
 import { readSubscriptionSources } from "./subscriptions";
 import { scanRadarSources, safeRadarURL } from "./radarSources";
-import { buildRadarProfile, rankRadar } from "./radarEngine";
+import { buildRadarProfile, radarFeedAlias, rankRadar } from "./radarEngine";
 import {
   radarPreview,
   radarRequestCount,
@@ -633,6 +633,7 @@ export class RadarService {
       )
         continue;
       seen.delete(entry.id);
+      seen.delete(radarFeedAlias(entry.paper));
       if (!papers.has(entry.paper.itemId))
         papers.set(entry.paper.itemId, entry.paper);
     }

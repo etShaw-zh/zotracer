@@ -666,6 +666,7 @@ journal-current-issue = 最新号
 journal-scope-all = 全誌面
 journal-topic = 特集
 journal-official = 公式フィード
+journal-privacy = コミュニティ版フィードをプレビューまたは更新すると、サービスにフィード ID と IP アドレスが伝わります。ライブラリとプロフィールは端末上に残ります。
 journal-adapted = コミュニティ版フィード
 journal-verified = 検証日 { $date }
 journal-native = 提供あり

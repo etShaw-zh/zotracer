@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -21,6 +22,7 @@ import { readCatalog } from "./catalog.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
 const subscriptions = mode === "--subscriptions";
+const adapters = mode === "--adapters";
 if (subscriptions && (args.length !== 2 || args[0] === args[1]))
   throw Error(
     "Provide two public source IDs to exercise all and selected feeds",
@@ -41,14 +43,40 @@ if (mode === "--catalog" || subscriptions) {
   }
 }
 if (
-  !["--live", "--replay", "--catalog", "--subscriptions"].includes(mode) ||
-  !args.length ||
-  args.length % 2
+  adapters
+    ? args.length
+    : !["--live", "--replay", "--catalog", "--subscriptions"].includes(mode) ||
+      !args.length ||
+      args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --adapters OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
+const fixtures = new Map();
+if (adapters) {
+  // No paths or URLs from the command line. Only these synthetic fixtures
+  // may include actual item metadata in the diagnostic output.
+  const { pilotCases } = await import(
+    "../../services/feeds/fixtures/pilot.mjs"
+  );
+  for (const sample of pilotCases()) {
+    for (const kind of sample.adapted
+      ? ["official", "adapted"]
+      : ["official"]) {
+      const id = sample.id + "-" + kind;
+      if (inputs.has(id) || !/^[a-z0-9-]+$/.test(id))
+        throw Error("Invalid fixture ID");
+      inputs.set(id, sample[kind]);
+      fixtures.set(id, {
+        expected: sample.expected[kind],
+        ...(kind === "adapted"
+          ? { revision: sample.expected.revised, xml: sample.revised }
+          : {}),
+      });
+    }
+  }
+}
 for (let i = 0; i < args.length; i += 2) {
   const [id, value] = args.slice(i, i + 2);
   if (!/^[a-z0-9-]+$/.test(id) || inputs.has(id))
@@ -109,17 +137,21 @@ const prefs = {
   "extensions.zotero.zotracer.mcp.enabled": false,
 };
 let server;
-if (mode === "--replay") {
+if (mode === "--replay" || adapters) {
   Object.assign(prefs, {
     "network.proxy.type": 1,
     "network.proxy.http": "127.0.0.1",
     "network.proxy.http_port": 1,
     "network.proxy.ssl": "127.0.0.1",
     "network.proxy.ssl_port": 1,
+    "network.proxy.failover_direct": false,
     "network.proxy.no_proxies_on": "127.0.0.1,localhost",
   });
   server = createServer((req, res) => {
-    const content = inputs.get(req.url.slice(1));
+    const id = req.url.slice(1);
+    const content =
+      (adapters && existsSync(root + "/revised") && fixtures.get(id)?.xml) ||
+      inputs.get(id);
     if (!content) {
       res.writeHead(404).end();
       return;
@@ -136,6 +168,8 @@ if (mode === "--replay") {
 try {
   const sources = Array.from(inputs, ([id, value]) => ({
     id,
+    expected: fixtures.get(id)?.expected,
+    revision: fixtures.get(id)?.revision,
     url: server
       ? "http://127.0.0.1:" + server.address().port + "/" + id
       : value,
@@ -230,10 +264,14 @@ try {
   const report = JSON.parse(readFileSync(root + "/report.json", "utf8"));
   if (
     !report.complete ||
-    (!subscriptions && report.feeds.length !== sources.length)
+    (adapters
+      ? report.adapters?.stage !== "verified" ||
+        report.adapters.feeds.length !== sources.length
+      : !subscriptions && report.feeds.length !== sources.length)
   )
     throw Error(report.failure || "Incomplete pilot");
   if (subscriptions) console.log(report.subscriptions);
+  if (adapters) console.log(report.adapters.first, report.adapters.second);
   if (
     (mode === "--catalog" || subscriptions) &&
     report.xpi.origin !== "bundled"

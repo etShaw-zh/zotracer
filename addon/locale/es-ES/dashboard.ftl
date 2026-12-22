@@ -666,6 +666,7 @@ journal-current-issue = Último número
 journal-scope-all = Revista completa
 journal-topic = Tema especial
 journal-official = Canal oficial
+journal-privacy = Al previsualizar o actualizar un canal de la comunidad, el servicio ve el identificador del canal y tu dirección IP. Tu biblioteca y tu perfil permanecen en este dispositivo.
 journal-adapted = Canal de la comunidad
 journal-verified = Verificado el { $date }
 journal-native = Disponible

@@ -666,6 +666,7 @@ journal-current-issue = Dernier numéro
 journal-scope-all = Revue entière
 journal-topic = Dossier thématique
 journal-official = Flux officiel
+journal-privacy = Lors de l’aperçu ou de l’actualisation d’un flux communautaire, le service voit l’identifiant du flux et votre adresse IP. Votre bibliothèque et votre profil restent sur cet appareil.
 journal-adapted = Flux communautaire
 journal-verified = Vérifié le { $date }
 journal-native = Fourni

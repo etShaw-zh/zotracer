@@ -666,6 +666,7 @@ journal-current-issue = Aktuelle Ausgabe
 journal-scope-all = Gesamte Zeitschrift
 journal-topic = Themenschwerpunkt
 journal-official = Offizieller Feed
+journal-privacy = Bei Vorschau oder Aktualisierung eines Community-Feeds sieht der Dienst die Feed-ID und Ihre IP-Adresse. Bibliothek und Profil bleiben auf diesem Gerät.
 journal-adapted = Community-Feed
 journal-verified = Geprüft am { $date }
 journal-native = Vorhanden

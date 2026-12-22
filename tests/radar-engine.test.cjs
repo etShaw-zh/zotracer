@@ -102,6 +102,23 @@ test("Article identity merges DOI aliases, retains richer RSS data and checks pe
   );
 });
 
+test("a corrected title in the overlap matches the same native feed item across days", () => {
+  const original = paper("PAPER001", "Networks in classrooms", {
+    addedAt: now - 30 * 60000,
+  });
+  const revision = { ...original, title: "Networks in online classrooms" };
+  const otherFeed = { ...revision, libraryId: 6, itemId: 20 };
+  const seen = [radarIdentity(original), "feed:5:PAPER001"];
+  assert.notEqual(radarIdentity(original), radarIdentity(revision));
+  assert.equal(rank([revision], { seen }).eligible, 0);
+  assert.equal(rank([otherFeed], { seen }).eligible, 1);
+  assert.equal(rank([otherFeed, revision], { seen }).eligible, 0);
+  assert.equal(
+    rank([{ ...revision, doi: "10.1234/article" }], { seen }).eligible,
+    0,
+  );
+});
+
 test("A cold start offers a small cross-feed selection. Pinned topics and muted keywords override it", () => {
   const candidates = Array.from({ length: 9 }, (_, i) =>
     paper(String(i), "Fossils from layer " + i),

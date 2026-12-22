@@ -494,6 +494,10 @@ test("subscribe submits the visible preferred address once and preserves active 
   assert.equal(e.cls("subscribe").length, 2);
   assert.equal(e.cls("summary")[0].contains(subscribe), false);
   assert.match(subscribe.getAttribute("aria-label"), /Community feed/);
+  assert.equal(subscribe.getAttribute("aria-describedby"), "journal-privacy");
+  assert.match(e.id("privacy").textContent, /IP address/);
+  assert.equal(e.id("privacy").hidden, false);
+  assert.ok(!e.cls("subscribe")[1].getAttribute("aria-describedby"));
   e.win.document.activeElement = subscribe;
   await subscribe.fire();
   await subscribe.fire();
@@ -513,6 +517,13 @@ test("subscribe submits the visible preferred address once and preserves active 
   assert.equal(search.value, "00000019");
   assert.equal(search.focused, true);
   assert.deepEqual(e.refreshes, ["enter"]);
+});
+
+test("the adapted feed notice stays out of an official-only list", async () => {
+  const official = { ...education, sources: [issue] };
+  const e = await setup(view([official], []));
+  assert.equal(e.id("privacy").hidden, true);
+  e.ui.closeJournalRadar();
 });
 
 test("a failed refresh leaves the native subscription in place, retries by library ID, and opens it after recovery", async () => {

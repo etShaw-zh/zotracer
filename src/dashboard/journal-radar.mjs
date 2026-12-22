@@ -186,7 +186,12 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       button(tr("recheck"), check, "journal-link", "refresh"),
     );
     const suggest = control("suggest", details.contribution());
-    summary.append(count, recheck, suggest);
+    const privacy = control(
+      "privacy",
+      node("span", "journal-meta", tr("privacy")),
+    );
+    privacy.hidden = true;
+    summary.append(count, recheck, suggest, privacy);
     const notice = control("notice", div("journal-notice"));
     notice.setAttribute("role", "status");
     const list = control("list", div("journal-list"));
@@ -408,6 +413,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
           "button journal-" + method,
         );
         el.disabled = busy.has(source.sourceId);
+        if (method === "subscribe" && source.preferred === "adapted")
+          el.setAttribute("aria-describedby", privacy.id);
         if (el.disabled) el.setAttribute("aria-busy", "true");
         const target =
           method === "subscribe" ? tr(source.preferred) : "#" + value;
@@ -506,6 +513,12 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         filters.status !== "all"
       );
       const { rows, counts } = filterRows(view, filters, unconfirmed);
+      privacy.hidden = !rows.some(
+        ({ source }) =>
+          source.adaptedUrl &&
+          source.verification?.adapted &&
+          ["active", "degraded"].includes(source.status),
+      );
       for (const option of choices)
         option.textContent =
           option.value === filters.status
@@ -574,6 +587,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         recheck.disabled =
           true;
       count.textContent = "";
+      privacy.hidden = true;
       refresh.title = tr("refresh");
       const empty = div("journal-empty");
       empty.append(

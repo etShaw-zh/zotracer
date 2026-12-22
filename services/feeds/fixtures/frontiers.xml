@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel xmlns:content="http://purl.org/rss/1.0/modules/content/">
+    <title>Frontiers in Computer Science | New and Recent Articles</title>
+    <link>https://www.frontiersin.org/journals/computer-science</link>
+    <description>RSS Feed for Frontiers in Computer Science</description>
+    <pubDate>2026-12-22T13:28:44.475+00:00</pubDate>
+    <ttl>60</ttl>
+    <item>
+      <guid isPermaLink="true">https://www.frontiersin.org/articles/10.3389/fcomp.2026.example</guid>
+      <link>https://www.frontiersin.org/articles/10.3389/fcomp.2026.example</link>
+      <title><![CDATA[Computing strategies for collaborative research]]></title>
+      <pubdate>2026-12-20T00:00:00Z</pubdate>
+      <category>Original Research</category>
+      <author>Alex Chen</author><author>Sam Ortiz</author>
+      <description><![CDATA[Participants tried different methods for sharing research data across teams.]]></description>
+    </item>
+  </channel>
+</rss>

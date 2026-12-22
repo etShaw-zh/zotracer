@@ -1,0 +1,19 @@
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns="http://purl.org/rss/1.0/">
+  <channel rdf:about="http://feeds.nature.com/npjscilearn/rss/current">
+    <title>npj Science of Learning</title>
+    <link>http://feeds.nature.com/npjscilearn/rss/current</link>
+    <description>Learning research</description>
+    <items><rdf:Seq><rdf:li rdf:resource="https://www.nature.com/articles/s41539-026-example"/></rdf:Seq></items>
+  </channel>
+  <item rdf:about="https://www.nature.com/articles/s41539-026-example">
+    <title><![CDATA[Collaborative learning and feedback in science education]]></title>
+    <link>https://www.nature.com/articles/s41539-026-example</link>
+    <content:encoded><![CDATA[An introductory summary of a classroom experiment on student feedback.]]></content:encoded>
+    <dc:creator>Alex Chen</dc:creator><dc:creator>Sam Ortiz</dc:creator>
+    <dc:identifier>doi:10.1038/s41539-026-example</dc:identifier>
+    <dc:date>2026-12-21</dc:date>
+    <prism:publicationName>npj Science of Learning</prism:publicationName>
+    <prism:doi>10.1038/s41539-026-example</prism:doi>
+  </item>
+</rdf:RDF>

@@ -318,6 +318,7 @@ export type FluentMessageId =
   | 'journal-preview'
   | 'journal-preview-empty'
   | 'journal-preview-error'
+  | 'journal-privacy'
   | 'journal-recheck'
   | 'journal-refresh'
   | 'journal-refresh-failed'

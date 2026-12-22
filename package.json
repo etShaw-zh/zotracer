@@ -24,6 +24,7 @@
     "build": "zotero-plugin build",
     "build:registry": "node scripts/build-registry.mjs",
     "build:site": "node scripts/build-site.mjs",
+    "build:feeds": "esbuild services/feeds/server.mjs --bundle --platform=node --target=node24 --format=cjs --outfile=dist/feeds/server.cjs",
     "lint:check": "prettier --check . && eslint .",
     "lint:fix": "prettier --write . && eslint . --fix",
     "release": "zotero-plugin release",
@@ -32,6 +33,8 @@
     "update-deps": "npm update --save"
   },
   "dependencies": {
+    "parse5": "7.3.0",
+    "saxes": "6.0.0",
     "zotero-plugin-toolkit": "^6.0.0"
   },
   "devDependencies": {

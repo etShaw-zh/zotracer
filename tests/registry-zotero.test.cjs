@@ -96,3 +96,82 @@ test("matching placeholder titles in Zotero and Radar still fail admission", asy
   );
   assert.equal(sameTitlesAndLinks([], []), false);
 });
+
+test("the adapter probe verifies native and radar fields independently by URL", async () => {
+  const { verifySnapshot } = await import(
+    "../scripts/registry/adapter-probe.mjs"
+  );
+  const article = {
+    title: "Education in context",
+    url: "https://example.org/article",
+    authors: ["Ada Doe", "Ben Lee"],
+    date: "2026-12-21",
+    doi: "",
+    abstract: "",
+  };
+  const expected = [{ ...article, issn: "1234-5678" }];
+  const native = {
+    ...article,
+    id: 4,
+    key: "ABC",
+    issn: "1234-5678",
+    abstract: "null",
+    date: "2026-12-21 00:00:00",
+    authors: [
+      { firstName: "Ada", lastName: "Doe" },
+      { firstName: "Ben", lastName: "Lee" },
+    ],
+  };
+  const radar = { ...article, itemId: 4, key: "ABC" };
+  const check = (item, paper) =>
+    verifySnapshot(expected, { native: [item], radar: [paper] });
+  assert.doesNotThrow(() => check(native, radar));
+  assert.throws(() => check({ ...native, issn: "" }, radar), /native.issn/);
+  assert.throws(() => check(native, { ...radar, date: "" }), /radar.date/);
+  assert.throws(
+    () => check({ ...native, authors: native.authors.toReversed() }, radar),
+    /native.authors/,
+  );
+  assert.throws(
+    () => check(native, { ...radar, doi: "10.1000/999" }),
+    /radar.doi/,
+  );
+  assert.throws(() => check(native, { ...radar, itemId: 6 }), /mapping/);
+  assert.throws(
+    () =>
+      verifySnapshot(expected, { native: [native, native], radar: [radar] }),
+    /count/,
+  );
+});
+
+test("a corrected article must retain its Zotero ID, key and GUID alongside a single arrival", async () => {
+  const { verifyRevision } = await import(
+    "../scripts/registry/adapter-probe.mjs"
+  );
+  const a = {
+    id: 1,
+    key: "ABC",
+    guid: "one",
+    url: "https://example.org/a",
+    title: "Before",
+  };
+  const b = {
+    id: 2,
+    key: "XYZ",
+    guid: "two",
+    url: "https://example.org/b",
+    title: "New",
+  };
+  const corrected = { ...a, title: "After" };
+  assert.doesNotThrow(() => verifyRevision([a], [b, corrected]));
+  for (const invalid of [
+    [corrected],
+    [a, b],
+    [corrected, b, b],
+    ...["id", "key", "guid", "url"].flatMap((key) => [
+      [{ ...corrected, [key]: b[key] }, b],
+      [corrected, { ...b, [key]: a[key] }],
+    ]),
+  ])
+    assert.throws(() => verifyRevision([a], invalid));
+});

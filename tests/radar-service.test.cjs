@@ -444,6 +444,39 @@ test("Changing interests rescans the first window of the day, then advances on t
   assert.deepEqual(state.cursors, [0, 0, filled.createdAt]);
 });
 
+test("a title correction across midnight keeps the previous issue and only recommends new arrivals", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  state.now = +new Date(2026, 0, 5, 23, 55);
+  const original = { ...paper(1), doi: "", addedAt: state.now - 15 * 60000 };
+  state.papers = [original];
+  await service.configure(daily);
+  const first = await service.refresh();
+  assert.equal(first.items[0].paper.key, original.key);
+  const same = await service.refresh();
+  assert.equal(same.id, first.id);
+  assert.equal(same.items[0].id, first.items[0].id);
+
+  state.now += 10 * 60000;
+  state.papers = [
+    { ...original, title: "Revised networks in the classroom" },
+    { ...paper(2), doi: "", addedAt: state.now - 1000 },
+  ];
+  const next = await service.refresh();
+  assert.equal(next.id, "daily-2026-01-06");
+  assert.equal(next.initialCursors[7], first.createdAt);
+  assert.ok(original.addedAt >= next.initialCursors[7] - 2 * 3600000);
+  assert.equal(next.total, 2);
+  assert.equal(next.eligible, 1);
+  assert.deepEqual(
+    Array.from(next.items, (e) => e.paper.key),
+    ["KEY2"],
+  );
+  assert.deepEqual([...next.candidateIds], [next.items[0].id]);
+  assert.equal((await repo.get(first.id)).items[0].paper.title, original.title);
+  assert.equal((await repo.context()).cursors[7], state.now);
+  assert.equal(state.requests.length, 0);
+});
+
 test("Changing the model, pinned topics or abstract invalidates a same-day guide", async (t) => {
   const { service, state } = await fixture(t);
   const options = { ...daily, mode: "confirm" };

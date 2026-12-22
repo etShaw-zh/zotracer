@@ -2,7 +2,7 @@
 
 **计划草案 · 2026-12-22**　配套文档为 [ZoTracer 产品设计](product-design-zhCN.md)。这里的阶段是可单独验证、可回退的交付范围。阶段编号用于跟踪依赖，不等同于发行版本号或交付日期。
 
-**S1 期刊试点和 S2 原生订阅已通过本地验收。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S4 的启动接线和[只读接口联调](#s1-与-s4-的分工和只读接口)仍待完成。
+**S3 适配服务与跨日去重已通过本地验收，尚未公开部署。** [本地服务](../services/feeds/README.md)登记了 4 个 Frontiers 期刊，Springer 仅回放验证。公开推荐仍使用官方源。 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S4 的启动接线和[只读接口联调](#s1-与-s4-的分工和只读接口)仍待完成。
 
 ## 从哪里开始
 
@@ -281,18 +281,22 @@ node --test tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs test
 
 ## S3 用真实字段问题验证优化源服务
 
-**新增**　`services/feeds/README.md`、`services/feeds/adapters/`、`services/feeds/normalize.mjs`、`services/feeds/fixtures/`、`tests/feed-adapters.test.cjs`、`tests/feed-service.test.cjs`。服务部署与静态站点、统计服务分别管理。
+**本地进度。** 2026-12-22，[独立服务](../services/feeds/README.md)已完成 Node.js 24 构建、限流、缓存、重启和[隔离实机验收](../services/feeds/pilot-2026-12-22.md)。4 个 Frontiers 源经本机服务在线读取成功，80 篇均恢复日期、DOI 和刊名。Springer 回放恢复 20 条摘要，服务端实测遇到 303 跳转，暂不开放该路由。插件仅在列表包含社区适配源时提示请求涉及的网络信息。
 
-- [ ] **S3.1** 选择有确切字段问题且允许使用的公开源。保存脱敏样例、目标 Zotero 版本和适配前字段。至少保留一个原生兼容源作对照，覆盖作者拆分、日期、缺摘要、缺 DOI 和同文修订。
-- [ ] **S3.2** 先完成一个出版社适配器。固定对外源标识和文章 ID，输出可解析的 Feed。记录预期字段、缺失原因和原文 URL。在测试中比较相同内容连续生成及元数据修正后的 ID。
-- [ ] **S3.3** 根据服务运行成本、缓存持久性和维护能力选定试点部署方式，记录部署与回退步骤。限定已登记来源、响应大小、超时、并发、重试和缓存有效期。模拟上游限流、格式改变、缓存过期和服务重启。健康检查与目录审核分开。
-- [ ] **S3.4** 用隔离的 Zotero 配置分别订阅官方源和适配源，对照同一批论文的 Feed 条目以及文献雷达实际读到的值。连续刷新两次，按稳定标识核对原生条目数量和字段修正，另加一篇新文验证增量更新。
-- [ ] **S3.5** 在 `tests/radar-engine.test.cjs`、`tests/radar-service.test.cjs` 和 `tests/radar-store.test.cjs` 中补跨日用例。让一篇无 DOI 的文章进入日报，次日在两小时重叠窗口内更正标题，保持同一条目标识。分别确认 Zotero 无重复条目、日报无重复推荐。若出现重复，先补充兼容处理或暂缓推荐该源。两项均通过后发布适配地址、字段覆盖、验证时间与反馈入口。
+- [x] **S3.1** 选择有确切字段问题且允许使用的公开源。保存脱敏样例、目标 Zotero 版本和适配前字段。至少保留一个原生兼容源作对照，覆盖作者拆分、日期、缺摘要、缺 DOI 和同文修订。
+- [x] **S3.2** 先完成一个出版社适配器。固定对外源标识和文章 ID，输出可解析的 Feed。记录预期字段、缺失原因和原文 URL。在测试中比较相同内容连续生成及元数据修正后的 ID。
+- [x] **S3.3** 根据服务运行成本、缓存持久性和维护能力选定试点部署方式，记录部署与回退步骤。限定已登记来源、响应大小、超时、并发、重试和缓存有效期。模拟上游限流、格式改变、缓存过期和服务重启。健康检查与目录审核分开。
+- [x] **S3.4** 用隔离的 Zotero 配置分别订阅官方源和适配源，对照同一批论文的 Feed 条目以及文献雷达实际读到的值。连续刷新两次，按稳定标识核对原生条目数量和字段修正，另加一篇新文验证增量更新。
+- [x] **S3.5** 在 `tests/radar-engine.test.cjs`、`tests/radar-service.test.cjs` 和 `tests/radar-store.test.cjs` 中补跨日用例。让一篇无 DOI 的文章进入日报，次日在两小时重叠窗口内更正标题，保持同一条目标识。分别确认 Zotero 无重复条目、日报无重复推荐。若出现重复，先补充兼容处理或暂缓推荐该源。
+- [ ] **S3 发布。** 确认公开分发条件、生产域名和运行维护安排。在目标环境完成 HTTPS 实测和回退演练后，单独审核、发布适配地址、字段覆盖、验证时间与反馈入口。
 
-**已知风险。** 现有 `radarIdentity()` 优先使用 DOI 或题名组合。内存样例中，无 DOI 的同一条目修改题名后再次进入候选，说明稳定的 Feed GUID 只能解决部分去重问题。这个结果尚未在真实 Zotero 的跨日流程中验证。
+**跨日去重。** 过去无 DOI 文章更正题名后会再次进入候选。现在保留 DOI、题名规则并使用本地订阅与条目键辅助匹配，无需数据库迁移。[隔离探针](../scripts/registry/adapter-probe.mjs)用相邻日报日期和真实游标验证，第二份日报扫描到 5 篇，只推荐 2 篇新增文章。
 
 ```sh
-node --test tests/feed-adapters.test.cjs tests/feed-service.test.cjs tests/journal-sources.test.cjs tests/radar-sources.test.cjs tests/radar-engine.test.cjs tests/radar-service.test.cjs tests/radar-store.test.cjs
+npm run build:feeds
+node --test tests/feed-adapters.test.cjs tests/feed-service.test.cjs tests/journal-sources.test.cjs tests/radar-sources.test.cjs tests/radar-engine.test.cjs tests/radar-service.test.cjs tests/radar-store.test.cjs tests/registry-zotero.test.cjs
+npm run build
+node scripts/registry/pilot-zotero.mjs --adapters
 ```
 
 **验收。** 试点中已复现的字段问题得到纠正，未提供字段不造值。连续刷新无重复，适配器更新不要求重新订阅。上游异常能定位到来源，过期后有明确错误。**回退。** 回滚适配器并保留原服务地址，暂停推荐故障源，引导用户查看官方替代方案。
@@ -411,4 +415,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S3.1 从[试点记录](../registry/pilot-2026-12-22.md)整理 Springer 嵌套摘要和 Frontiers 小写 `pubdate` 的脱敏样例，以 npj Science of Learning 为对照。S4 按只读接口接入目录服务并补齐联调测试。发布前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。
+**下一步。** S3 先核对 Frontiers 的公开分发条件和部署环境，Springer 等待稳定直连源。S4 按只读接口接入目录服务并补齐联调测试。发布前部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。

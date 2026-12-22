@@ -489,6 +489,83 @@ test("radar uses the session start across midnight and respects a close or a gap
   await db.closeDatabase();
 });
 
+test("recommendations without a DOI keep a feed-local alias across days, reranking and issue deletion", async (t) => {
+  const { repo, db } = await setup();
+  t.after(() => db.closeDatabase());
+  const { rankRadar, radarIdentity } = loadTS("src/modules/radarEngine.ts");
+  const e = entry("PAPER001");
+  e.id = radarIdentity(e.paper);
+  const run = sample(undefined, { items: [e], shortlist: [e] });
+  const corrected = { ...e.paper, title: "Revised title of a study" };
+  async function eligible() {
+    const ctx = await new RadarRepository(db).context();
+    return rankRadar(
+      { candidates: [corrected], library: [] },
+      [],
+      radarDefaults,
+      new Set(ctx.seen),
+      ctx.useful,
+      now + day,
+    ).eligible;
+  }
+  await repo.save(run, { 7: now }, false);
+  assert.equal(await eligible(), 0);
+  // Before the local alias was persisted, the key was only in the issue.
+  await db.queryAsync(
+    "DELETE FROM radar_recommendations WHERE entry_id GLOB 'feed:*'",
+  );
+  assert.equal(await eligible(), 0);
+  await repo.update(run);
+  await repo.update({ ...run, items: [] });
+  assert.equal(await eligible(), 0);
+  await repo.remove(run.id);
+  assert.equal(await eligible(), 1);
+  await repo.save({ ...run, scheduled: false }, {}, false);
+  await repo.feedback(run.id, e.id, "useful");
+  await repo.remove(run.id);
+  assert.equal(await eligible(), 0);
+  await repo.save({ ...run, scheduled: false }, {}, false);
+  await repo.feedback(run.id, e.id, "dismiss");
+  await repo.remove(run.id);
+  assert.equal(await eligible(), 0);
+  assert.doesNotMatch(
+    (await db.queryAsync("SELECT paper_json FROM radar_feedback"))[0]
+      .paper_json,
+    /Paper abstract/,
+  );
+});
+
+test("an older useful paper stays excluded after its issue is deleted and 200 newer ratings displace it from the profile", async (t) => {
+  const { repo, db } = await setup();
+  t.after(() => db.closeDatabase());
+  const { rankRadar, radarIdentity } = loadTS("src/modules/radarEngine.ts");
+  const original = entry("PAPER001");
+  original.id = radarIdentity(original.paper);
+  const run = sample(undefined, { items: [original], shortlist: [original] });
+  await repo.save(run, { 7: now }, false);
+  await repo.feedback(run.id, original.id, "useful");
+  await repo.remove(run.id);
+  const newer = Array.from({ length: 200 }, (_, i) => entry("NEW" + i).paper);
+  await db.queryAsync(
+    `INSERT INTO radar_feedback (entry_id,value,paper_json,updated_at)
+       SELECT 'title:new:'||key,'useful',value,?+key FROM json_each(?)`,
+    [Date.now() + 1, JSON.stringify(newer)],
+  );
+  const ctx = await new RadarRepository(db).context();
+  assert.equal(ctx.useful.length, 200);
+  assert.ok(!ctx.useful.some((p) => p.key === original.paper.key));
+  const corrected = { ...original.paper, title: "Revised title of a study" };
+  const result = rankRadar(
+    { candidates: [corrected], library: [] },
+    [],
+    radarDefaults,
+    new Set(ctx.seen),
+    ctx.useful,
+    now + day,
+  );
+  assert.equal(result.eligible, 0);
+});
+
 test("previous DOI recommendations also suppress a later title-only copy without blocking other DOIs", async () => {
   const { repo, db } = await setup();
   const { rankRadar } = loadTS("src/modules/radarEngine.ts");

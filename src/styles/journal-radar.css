@@ -164,6 +164,10 @@
   padding: 10px 18px;
   column-gap: 16px;
 }
+#journal-privacy {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
 #journal-count,
 .journal-details .journal-line > :first-child:not(button) {
   margin-right: auto;

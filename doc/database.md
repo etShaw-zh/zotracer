@@ -15,7 +15,7 @@ ZoTracer stores its own `ZoTracer.sqlite` in Zotero's data directory. It does no
 
 The dashboard groups unverified journal observations by normalized title when computing rankings, reports and medals. This leaves the original journal rows and source titles intact. The [dashboard guide](dashboard.md#what-the-numbers-mean) describes ambiguous matches and counting rules.
 
-Literature Radar keeps secondary matching keys for DOI recommendations in `radar_recommendations` and for dismissals in `radar_feedback`. The key contains the normalized title and a first-author or year hint. Dismissals retain no abstract. Older issues can supply missing keys while the recommendation metadata remains available.
+Literature Radar keeps secondary matching keys for DOI recommendations in `radar_recommendations` and for dismissals in `radar_feedback`. The key contains the normalized title and a first-author or year hint. Dismissals retain no abstract. For a recommendation without a DOI, a local key derived from the feed library ID and Zotero item key prevents repeat recommendations after title corrections. Older issues can supply missing keys while their snapshots remain available. This uses existing tables and requires no schema migration. Feed keys stay on the device.
 
 There are no item version or research session tables. Activities may reference an article even after the subject moves or is deleted. Parent/child identities are resolved per notification, without shared CURRENT\_\* globals.
 

@@ -666,6 +666,7 @@ journal-current-issue = 最新一期
 journal-scope-all = 全刊
 journal-topic = 专题
 journal-official = 官方源
+journal-privacy = 预览或更新社区适配源时，服务方可见该源的标识和你的 IP 地址。文库和个人画像留在本机。
 journal-adapted = 社区适配源
 journal-verified = 核验于 { $date }
 journal-native = 原生提供

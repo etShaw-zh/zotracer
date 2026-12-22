@@ -666,6 +666,7 @@ journal-current-issue = 최신호
 journal-scope-all = 학술지 전체
 journal-topic = 특집
 journal-official = 공식 피드
+journal-privacy = 커뮤니티 피드를 미리 보거나 새로 고치면 서비스에 피드 ID와 IP 주소가 전달됩니다. 라이브러리와 프로필은 이 기기에 보관됩니다.
 journal-adapted = 커뮤니티 피드
 journal-verified = 검증일 { $date }
 journal-native = 제공됨

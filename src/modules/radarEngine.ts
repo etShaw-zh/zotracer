@@ -48,6 +48,12 @@ export function radarTitleAlias(
   return title ? "fallback:" + title : "";
 }
 
+// A publisher can correct a title or supply a DOI after Zotero has already
+// created the item. The key is unique within its feed, not across feeds.
+export function radarFeedAlias(paper: Pick<RadarPaper, "libraryId" | "key">) {
+  return "feed:" + paper.libraryId + ":" + paper.key;
+}
+
 export function radarIdentity(paper: RadarPaper): string {
   return (
     doiOf(paper) ||
@@ -72,6 +78,8 @@ function eligiblePapers(
     if (title) libraryTitles.add(title);
     excluded.add(doi || title || radarIdentity(paper));
   }
+  for (const paper of useful)
+    if (!doiOf(paper)) excluded.add(radarFeedAlias(paper));
   const groups = new Map<string, RadarPaper>();
   const aliases = new Map<string, string>();
   const blocked = new Set<string>();
@@ -83,6 +91,7 @@ function eligiblePapers(
     const id = doi || aliases.get(title) || title || radarIdentity(p);
     if (
       excluded.has(id) ||
+      excluded.has(radarFeedAlias(p)) ||
       excluded.has(title) ||
       (!id.startsWith("doi:") &&
         (libraryTitles.has(title) || excluded.has("fallback:" + title)))

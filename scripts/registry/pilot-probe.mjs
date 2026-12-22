@@ -1,5 +1,7 @@
 /* global Zotero, Services, Components, IOUtils, setTimeout */
 // Runs only in the temporary test extension created by pilot-zotero.mjs.
+import { checkAdapters } from "./adapter-probe.mjs";
+
 export function verifyIsolation({ root, marker }, actual) {
   if (
     !/^\/(?:private\/)?tmp\/zotracer-pilot-[a-zA-Z0-9]+$/.test(root) ||
@@ -150,6 +152,7 @@ export async function run(config, api) {
         abstract: field("abstractNote"),
         doi: field("DOI"),
         journal: field("publicationTitle"),
+        issn: field("ISSN"),
         volume: field("volume"),
         issue: field("issue"),
         pages: field("pages"),
@@ -174,6 +177,19 @@ export async function run(config, api) {
     if (!plugin?.JournalSources) throw Error("XPI startup");
     const view = await plugin.JournalSources.read();
     report.xpi = { origin: view.origin, rows: view.filter().counts.all };
+    if (config.mode === "--adapters") {
+      report.adapters = {};
+      await checkAdapters(config, report.adapters, {
+        guard,
+        save,
+        refresh,
+        compareRefreshes,
+        scanRadarSources: api.scanRadarSources,
+        readSubscriptionSources: api.readSubscriptionSources,
+      });
+      report.complete = true;
+      return;
+    }
     if (config.mode === "--subscriptions") {
       report.subscriptions = {};
       await api.checkSubscriptions(

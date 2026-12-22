@@ -103,6 +103,8 @@ Open **Discovery → Journal Radar** to browse community-maintained RSS and Atom
 - **Retry update** refreshes an existing subscription when a fetch fails. If the status is unknown, check Zotero and select **Recheck subscriptions** before adding the feed.
 - **Compare feeds** shows the variants for the same coverage. An existing official subscription counts as subscribed. Comparing addresses leaves it in place.
 
+When you preview or refresh a community feed, the service sees the requested feed ID and your IP address. ZoTracer does not send your other subscriptions, library contents or research profile with that request. Literature Radar uses the local feed item key to recognize previously recommended papers without a DOI after title corrections.
+
 **Refresh catalog** checks for community updates and keeps valid filters. You can keep using a previously saved catalog when an update fails. Searches and subscription matching stay on your device. Remove private links and account information before submitting public feedback.
 
 <!-- guide:reports #view-and-share-recaps -->
