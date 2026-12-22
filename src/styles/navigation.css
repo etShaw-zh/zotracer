@@ -108,7 +108,7 @@
   width: 9px;
   height: 9px;
 }
-/* Account sits directly under the discovery group, not pinned to the bottom. */
+/* Keep account controls below the scrollable navigation groups. */
 .account-block {
   display: flex;
   flex-direction: column;

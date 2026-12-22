@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS, Connection, hash } = require("./helpers/sqlite.cjs");
-test("discovery selects personal text, excludes hidden/trashed ancestors and uses SELECT prefix", async () => {
+test("review selects personal text, excludes hidden/trashed ancestors and uses SELECT prefix", async () => {
   const db = new Connection();
   await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
   const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
@@ -31,7 +31,6 @@ test("discovery selects personal text, excludes hidden/trashed ancestors and use
         itemType: "note",
         parentKey: "A",
         body,
-        tags: [{ tag: "work" }],
       },
       timestamp: 1700000000000,
     });
@@ -49,15 +48,14 @@ test("discovery selects personal text, excludes hidden/trashed ancestors and use
   const data = await discovery.read(1);
   assert.equal(data.rows.length, 1);
   assert.equal(data.rows[0].noteKey, "N");
-  assert.equal(data.rows[0].subjectTags[0], "work");
-  assert.equal(data.total, 1);
-  assert.equal(data.limit, 2000);
+  assert.equal(data.rows[0].libraryId, 1);
+  assert.match(data.rows[0].noteText, /Idea/);
   db.queryAsync = query;
   await db.queryAsync("UPDATE items SET trashed_at=1 WHERE zotero_key='A'");
   assert.equal((await discovery.read(1)).rows.length, 0);
 });
 
-test("discovery caps newest eligible events and never writes while reading", async () => {
+test("review caps newest eligible events and never writes while reading", async () => {
   const db = new Connection();
   await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
   const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
@@ -81,9 +79,69 @@ test("discovery caps newest eligible events and never writes while reading", asy
   const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
   const data = await new DiscoveryRepository(db, repo).read(1);
   assert.equal(data.rows.length, 2000);
-  assert.equal(data.total, 2000);
   assert.equal(data.rows[0].id, 2002);
   assert.equal(data.rows.at(-1).id, 3);
+});
+
+test("the saved review points to the featured comment and old excerpts require a unique match", async () => {
+  const db = new Connection();
+  await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
+  const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      Libraries: { userLibraryID: 1 },
+      Prefs: { get: () => undefined, set() {} },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  manager.run = (operation) => operation();
+  manager.db = db;
+  manager.repository = new ActivityRepository(db, hash);
+  const record = (key, comment, days) =>
+    manager.repository.record({
+      event: "add",
+      sourceType: "item",
+      sourceID: key,
+      article: { key: "PAPER001", libraryID: 1, itemType: "book", article: {} },
+      attachment: {
+        key: "FILE0001",
+        libraryID: 1,
+        itemType: "attachment",
+        parentKey: "PAPER001",
+      },
+      subject: {
+        key,
+        libraryID: 1,
+        itemType: "annotation",
+        annotationType: "highlight",
+        parentKey: "FILE0001",
+        body: "Quoted passage",
+        comment,
+      },
+      timestamp: Date.now() - days * 86400000,
+    });
+  await record("FIRST001", "Original thought", 160);
+  await record("LATER002", "", 120);
+  assert.equal(await manager.ensureRediscoverNotification(), true);
+  const [message] = await manager.listNotifications();
+  const { articleKey, annotationKey, summary } = message.payload;
+  assert.equal(articleKey, "PAPER001");
+  assert.equal(annotationKey, "FIRST001");
+  assert.equal(summary, "Original thought");
+  assert.equal(
+    await manager.findReviewAnnotation(articleKey, summary),
+    annotationKey,
+  );
+  assert.equal(await manager.findReviewAnnotation("OTHER001", summary), null);
+  await record("OTHER003", summary, 90);
+  assert.equal(await manager.findReviewAnnotation(articleKey, summary), null);
+  await db.queryAsync(
+    "UPDATE items SET trashed_at=1 WHERE zotero_key='FILE0001'",
+  );
+  assert.equal(
+    await manager.findReviewAnnotation(articleKey, "Quoted passage"),
+    null,
+  );
 });
 
 test("an inbox recommendation can be resolved past the recent evidence cap without bypassing visibility", async () => {
@@ -144,15 +202,21 @@ test("an inbox recommendation can be resolved past the recent evidence cap witho
   assert.equal(await manager.ensureRediscoverNotification(), true);
   const { NotificationRepository } = loadTS("src/modules/db/notifications.ts");
   const [message] = await new NotificationRepository(db).list();
+  assert.equal(message.payload.annotationKey, null);
   const { articleKey, libraryID } = message.payload;
   assert.deepEqual(
     { articleKey, libraryID },
     { articleKey: "PAPER001", libraryID: 1 },
   );
+  const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
+  const discovery = new DiscoveryRepository(db, repo);
+  const recent = await discovery.read(libraryID);
+  assert.equal(recent.rows.length, 2000);
+  assert.ok(!recent.rows.some((row) => row.articleKey === articleKey));
   const query = db.queryAsync.bind(db);
   let targeted = false;
   db.queryAsync = async (sql, params) => {
-    if (sql.includes("discovery_library_id") && params.includes(articleKey)) {
+    if (params?.includes(articleKey)) {
       targeted = true;
       const plan = db.sqlite
         .prepare("EXPLAIN QUERY PLAN " + sql)
@@ -167,20 +231,13 @@ test("an inbox recommendation can be resolved past the recent evidence cap witho
     }
     return query(sql, params);
   };
-  const data = await manager.getDiscoveryEvidence({
-    focus: { articleKey, libraryID },
-  });
-  assert.ok(targeted);
-  assert.equal(data.capReached, true);
-  assert.equal(data.rows.length, 2000);
-  assert.ok(!data.rows.some((row) => row.articleKey === articleKey));
-  assert.equal(data.focusedRows.length, 1);
-  assert.equal(data.focusedRows[0].noteText, "Idea 1");
-  db.queryAsync = query;
-  const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
-  const discovery = new DiscoveryRepository(db, repo);
   const lookup = (excludedItems = "") =>
-    discovery.read(1, { articleKey, excludedItems });
+    discovery.read(libraryID, { articleKey, excludedItems });
+  const data = await lookup();
+  assert.ok(targeted);
+  assert.equal(data.rows.length, 1);
+  assert.equal(data.rows[0].noteText, "Idea 1");
+  db.queryAsync = query;
   assert.equal((await lookup('["library:1:key:PAPER001"]')).rows.length, 0);
   await db.queryAsync(
     "UPDATE items SET trashed_at=1 WHERE zotero_key='NOTE0001' AND library_id=1",
@@ -227,15 +284,13 @@ test("only newest 2000 candidates scanned even when HTML notes are blank, projec
   db.queryAsync = async (sql, params) => {
     assert.equal(sql.match(/^[^a-z]*[^ ]+/i)[0].toLowerCase(), "select");
     const rows = await query(sql, params);
-    if (sql.includes("discovery_library_id")) scanned += rows.length;
+    if (sql.includes("discovery_kind")) scanned += rows.length;
     return rows;
   };
   const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
   const data = await new DiscoveryRepository(db, repo).read(1);
   assert.equal(scanned, 2000);
   assert.equal(data.rows.length, 0);
-  assert.equal(data.capReached, true);
-  assert.equal(data.scanned, 2000);
 });
 
 test("annotation text is plain and content projection never selects complete bodies", async () => {
@@ -269,12 +324,12 @@ test("annotation text is plain and content projection never selects complete bod
   assert.equal(data.rows[0].annotationComment.length, 16000);
 });
 
-test("collaborative discovery selects requested groups, marks shared evidence and rejects cross-library ancestors", async () => {
+test("review rejects cross-library ancestors, invalid library selections and unbounded scans", async () => {
   const db = new Connection();
   await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
   const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
   const repo = new ActivityRepository(db, hash);
-  for (const libraryID of [1, 2, 3, 4]) {
+  for (const libraryID of [1, 2]) {
     await repo.record({
       event: "add",
       sourceType: "item",
@@ -288,140 +343,18 @@ test("collaborative discovery selects requested groups, marks shared evidence an
       timestamp: 1700000000000 + libraryID,
     });
   }
-  await db.queryAsync(
-    "UPDATE activities SET details_json=json_set(details_json,'$.attribution','shared-unattributed') WHERE source_id='n2'",
-  );
   const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
   const discovery = new DiscoveryRepository(db, repo);
-  const all = await discovery.read([2, 3, 2], { shared: true });
-  assert.deepEqual(
-    Array.from(all.rows, (r) => r.libraryId),
-    [3, 2],
-  );
-  assert.ok(
-    all.rows.every(
-      (r) =>
-        r.attribution === "shared-unattributed" &&
-        r.sourceType === "collaborative",
-    ),
-  );
-  assert.deepEqual(
-    Array.from(
-      (await discovery.read([2], { shared: true })).rows,
-      (r) => r.libraryId,
-    ),
-    [2],
-  );
+  assert.equal((await discovery.read(1)).rows.length, 1);
   await db.queryAsync(
-    "UPDATE items SET parent_item_id=(SELECT id FROM items WHERE zotero_key='N3') WHERE zotero_key='N2'",
+    "UPDATE items SET parent_item_id=(SELECT id FROM items WHERE zotero_key='N2') WHERE zotero_key='N1'",
   );
-  assert.equal((await discovery.read([2, 3], { shared: true })).rows.length, 1);
-  const personal = await discovery.read(1);
-  assert.equal(personal.rows[0].sourceType, "personal");
-  const query = db.queryAsync.bind(db);
-  db.queryAsync = async () => {
-    throw new Error("empty selection queried");
-  };
-  assert.equal((await discovery.read([], { shared: true })).scanned, 0);
-  await assert.rejects(discovery.read([2, 0], { shared: true }), /library/i);
-  db.queryAsync = query;
-});
-
-test("manager uses authoritative group libraries and rejects feed or unknown selections", async () => {
-  const calls = [];
-  class DiscoveryRepository {
-    async read(ids, options) {
-      calls.push({ ids, options });
-      return { rows: [], total: 0 };
-    }
+  assert.equal((await discovery.read(1)).rows.length, 0);
+  for (const library of [0, undefined, [1, 2]]) {
+    await assert.rejects(discovery.read(library), /library/i);
   }
-  const { DatabaseManager } = loadTS("src/modules/database.ts", {
-    Zotero: {
-      Libraries: {
-        userLibraryID: 1,
-        getAll: () => [
-          { libraryID: 1, libraryType: "user", name: "My Library" },
-          { libraryID: 2, libraryType: "group", name: "Group Two" },
-          { libraryID: 3, libraryType: "group" },
-          { libraryID: 4, libraryType: "feed", name: "Feed" },
-        ],
-        getName: (id) => `Library ${id}`,
-      },
-    },
-    __imports: { "./db/discovery": { DiscoveryRepository } },
-  });
-  const manager = DatabaseManager.getInstance();
-  manager.run = (operation) => operation();
-  const data = await manager.getDiscoveryEvidence({ source: "collaborative" });
-  assert.deepEqual(Array.from(calls.at(-1).ids), [2, 3]);
-  assert.deepEqual(
-    Array.from(data.sources, (x) => [x.id, x.name]),
-    [
-      [2, "Group Two"],
-      [3, "Library 3"],
-    ],
-  );
-  await manager.getDiscoveryEvidence({ source: "collaborative", groupId: "3" });
-  assert.deepEqual(Array.from(calls.at(-1).ids), [3]);
-  await manager.getDiscoveryEvidence({
-    source: "collaborative",
-    groupIds: ["2", 3, 2],
-  });
-  assert.deepEqual(Array.from(calls.at(-1).ids), [2, 3]);
-  await manager.getDiscoveryEvidence({ source: "collaborative", groupIds: [] });
-  assert.deepEqual(Array.from(calls.at(-1).ids), []);
-  await assert.rejects(
-    manager.getDiscoveryEvidence({
-      source: "collaborative",
-      groupIds: [2, 99],
-    }),
-    /group/i,
-  );
-  for (const groupId of [1, 4, 99, "bogus"])
-    await assert.rejects(
-      manager.getDiscoveryEvidence({ source: "collaborative", groupId }),
-      /group/i,
-    );
-  await assert.rejects(
-    manager.getDiscoveryEvidence({ source: "rss" }),
-    /source/i,
-  );
-  await manager.getDiscoveryEvidence();
-  assert.equal(calls.at(-1).ids, 1);
-});
-
-test("collaborative candidate cap is global across groups and keeps newest ordering", async () => {
-  const db = new Connection();
-  await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
-  const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
-  const repo = new ActivityRepository(db, hash);
-  for (const libraryID of [2, 3])
-    await repo.record({
-      event: "add",
-      sourceType: "item",
-      sourceID: `seed${libraryID}`,
-      subject: {
-        key: `N${libraryID}`,
-        libraryID,
-        itemType: "note",
-        body: "idea",
-      },
-      timestamp: 1700000000000,
-    });
-  db.sqlite
-    .exec(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<2100)
-    INSERT INTO activities(occurred_at,timestamp,recorded_at,event_type,subject_item_id,source_type,source_event,source_id,details_json,content_id,visible)
-    SELECT x,'2026-01-01 00:00:00',x,'note_add',subject_item_id,'item','add','copy-'||x,details_json,content_id,1 FROM activities JOIN n ON activities.id=1+(x%2)`);
-  const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
-  const data = await new DiscoveryRepository(db, repo).read([2, 3], {
-    shared: true,
-  });
-  assert.equal(data.scanned, 2000);
-  assert.equal(data.rows.length, 2000);
-  assert.equal(data.capReached, true);
-  assert.equal(new Set(data.rows.map((r) => r.libraryId)).size, 2);
-  assert.equal(data.rows[0].id, 2102);
-  assert.equal(data.rows.at(-1).id, 103);
+  await assert.rejects(discovery.read(1, { articleKey: "" }), /target/i);
+  await assert.rejects(discovery.read(1, { limit: 2001 }), /limit/i);
 });
 
 test("preview windows skip a leading citation tag so notes stay readable", async () => {
@@ -469,7 +402,7 @@ test("preview windows skip a leading citation tag so notes stay readable", async
   assert.ok(row.noteText.includes("<h1>Chapter</h1>"));
   assert.ok(!row.noteText.includes("data-citation-items"));
 });
-test("annotation headings match the full snapshot and library in history, previews and discovery", async () => {
+test("annotation headings match the full snapshot and library in history, previews and review suggestions", async () => {
   const db = new Connection();
   await loadTS("src/modules/db/migration.ts").initializeDatabase(db);
   const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
@@ -515,9 +448,11 @@ test("annotation headings match the full snapshot and library in history, previe
   }
   const { DiscoveryRepository } = loadTS("src/modules/db/discovery.ts");
   const data = await new DiscoveryRepository(db, repo).read(1);
-  const model = (await import("../src/dashboard/discovery-model.mjs")).default;
-  const e = model.buildEvidence(data.rows).find((r) => r.annotationTitle);
+  const headings = data.rows.filter((r) => r.annotationTitle);
+  assert.equal(headings.length, 1);
+  const [e] = headings;
+  assert.equal(e.activityId, "2");
   assert.equal(e.annotationTitle, "Evidence limits");
   assert.equal(e.annotationAIComment, "Small sample.");
-  assert.equal(e.text.includes("Small sample."), false);
+  assert.equal(e.annotationText, text + "second");
 });

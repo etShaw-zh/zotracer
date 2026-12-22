@@ -1,6 +1,13 @@
 import { collectionClause } from "../collectionScope";
 import { DiscoveryRepository } from "./discovery";
-import type { ActivityData, Connection, Hash, ItemData } from "./types";
+import type {
+  ActivityActor,
+  ActivityData,
+  Connection,
+  Hash,
+  ItemData,
+} from "./types";
+import { localAgentFields, mcpDashboardQuery, McpRepository } from "./mcp";
 import { EntityStore } from "./entities";
 import {
   activityTypeFor,
@@ -16,6 +23,8 @@ import {
 export { identity, isIgnored, stableJSON, previewBody } from "./model";
 
 export interface ActivitiesQueryOptions {
+  actor?: ActivityActor;
+  excludedLibraryIDs?: number[];
   excludedItems?: string;
   summary?: boolean;
   visibleOnly?: boolean;
@@ -284,8 +293,7 @@ export class ActivityRepository extends EntityStore {
     excludedItems = "",
     libraryID = 1,
   ) {
-    // Only recommend excerpts the dashboard can actually show. The inactivity
-    // filter must apply before the candidate limit, including in busy libraries.
+    // Apply the inactivity filter before the limit, including in busy libraries.
     const data = await new DiscoveryRepository(this.db, this).read(libraryID, {
       excludedItems,
       limit,
@@ -384,31 +392,67 @@ export class ActivityRepository extends EntityStore {
       : `a.*,s.item_type,s.zotero_key subject_key,s.local_item_id subject_local_id,s.library_id subject_library_id,
       p.zotero_key article_key,p.local_item_id article_local_id,p.title article_title,p.library_id,p.collection_ids,
       f.zotero_key attachment_key,f.local_item_id attachment_local_id,atitle.title ai_title,json_extract(atitle.source_json,'$.aiComment') ai_comment,c.body content_body,cc.body comment_body`;
-    let sql = `SELECT ${projection}
+    const sortKeys =
+      options.actor === "all"
+        ? ",a.timestamp AS sort_time,a.id AS sort_id"
+        : "";
+    let sql = `SELECT ${projection}${sortKeys}
       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
       LEFT JOIN items f ON f.id=a.attachment_id LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
       LEFT JOIN annotation_titles atitle ON s.item_type='annotation'
         AND atitle.library_id=s.library_id AND atitle.annotation_key=s.zotero_key AND atitle.title<>''
         AND json_extract(atitle.source_json,'$.text')=coalesce(c.body,'')
         AND json_extract(atitle.source_json,'$.comment')=coalesce(cc.body,'')
-      ${where} ORDER BY a.timestamp DESC,a.id DESC`;
+      ${where}`;
+    // A direct target and a batch target share the same first-open cutoff.
+    const mcpOptions =
+      options.actor === "all" || options.actor === "ai"
+        ? { ...options, to: options.to ?? Date.now() }
+        : undefined;
+    if (mcpOptions) {
+      if (!options.summary || onlyArticles)
+        throw new Error("MCP rows require a dashboard projection");
+      // Put ORDER BY and LIMIT inside the compound query so SQLite can
+      // merge the indexed activity stream without sorting every preview.
+      const mcp = mcpDashboardQuery(mcpOptions);
+      if (options.actor === "ai") {
+        sql = mcp.sql;
+        params.length = 0;
+      } else sql += " UNION ALL " + mcp.sql;
+      params.push(...mcp.params);
+      sql += " ORDER BY sort_time DESC,sort_id DESC";
+    } else sql += " ORDER BY a.timestamp DESC,a.id DESC";
     if (limit !== undefined || offset) {
       sql += " LIMIT ? OFFSET ?";
       params.push(limit ?? -1, offset);
     }
-    return (await this.db.queryAsync(sql, params)).map((row) => {
+    if (mcpOptions) sql = `SELECT packed FROM (${sql})`;
+    const rows = (await this.db.queryAsync(sql, params)).map((row) => {
       const r = options.summary ? JSON.parse(row.packed) : row;
-      const d = options.summary ? r.details_json : JSON.parse(r.details_json),
+      const ai = r.source_type === "mcp";
+      const d = options.summary
+          ? (r.details_json ?? {})
+          : JSON.parse(r.details_json),
         content = { body: r.content_body, comment: r.comment_body };
       const kind = d.itemType || r.item_type;
-      const activityType = activityTypeFor(
-        r.source_type,
-        r.source_event,
-        kind,
-        d,
-      );
+      const activityType = ai
+        ? "mcp_" + r.source_event
+        : activityTypeFor(r.source_type, r.source_event, kind, d);
       return {
         id: r.id,
+        actor: ai ? "ai" : "human",
+        ...(ai
+          ? {
+              action: r.source_event,
+              itemKey: r.article_key,
+              client: r.client,
+              ...localAgentFields(r),
+              tool: r.tool,
+              resultCount: r.result_count,
+              firstOpenedAt: r.first_opened_at,
+              openedAfter: r.first_opened_at != null,
+            }
+          : {}),
         timestamp: r.timestamp,
         activityId: r.source_id,
         activityType,
@@ -421,7 +465,7 @@ export class ActivityRepository extends EntityStore {
         event: r.source_event,
         type: r.source_type,
         itemType: kind,
-        libraryId: r.library_id ?? r.subject_library_id,
+        libraryId: ai ? r.library_id : (r.library_id ?? r.subject_library_id),
         subjectTags: options.summary ? r.subject_tags : [],
         articleId: r.article_local_id,
         articleKey: r.article_key,
@@ -450,6 +494,12 @@ export class ActivityRepository extends EntityStore {
         noteText: kind === "note" ? (content.body ?? null) : null,
       };
     });
+    if (!mcpOptions) return rows;
+    return new McpRepository(this.db).withArticles(
+      rows,
+      mcpOptions,
+      "dashboard",
+    );
   }
   /** Number of rows a matching `getActivities` call would page through. */
   async countActivities(
@@ -458,12 +508,17 @@ export class ActivityRepository extends EntityStore {
   ) {
     if (options.ids && !options.ids.length) return 0;
     const { where, params } = activityFilters(onlyArticles, options);
+    const calls =
+      options.actor === "ai" || options.actor === "all"
+        ? await new McpRepository(this.db).count(options)
+        : 0;
+    if (options.actor === "ai") return calls;
     const row = (
       await this.db.queryAsync(
         `SELECT count(*) n FROM activities a ${where}`,
         params,
       )
     )[0];
-    return Number(row?.n) || 0;
+    return (Number(row?.n) || 0) + calls;
   }
 }

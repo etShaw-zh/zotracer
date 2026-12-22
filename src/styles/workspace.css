@@ -943,10 +943,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.discovery-wander-body .annotation-heading {
-  margin: 0 0 12px;
-  font-size: 15px;
-}
 .annotation-ai-note {
   margin: 8px 0;
   color: var(--muted);

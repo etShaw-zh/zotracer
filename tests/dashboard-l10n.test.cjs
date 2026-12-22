@@ -37,9 +37,62 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   ].map((m) => zh.get(m[1]));
   assert.ok(labels.length >= 10);
   assert.equal(zh.get("nav-milestones"), "里程碑");
-  assert.ok(labels.every((label) => /^[\u4e00-\u9fff]{3,4}$/.test(label)));
+  assert.deepEqual(
+    labels.filter((label) => !/^[\u4e00-\u9fff]{3,4}$/.test(label)),
+    ["技能"],
+  );
   assert.ok(xhtml.includes('id="nav-new-recap"'));
   assert.ok(!xhtml.includes('data-view="reports"'));
+});
+
+test("Tools navigation uses short Chinese labels or MCP and Skill", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    assert.deepEqual(
+      [table.get("nav-connectors"), table.get("nav-skills")],
+      locale === "zh-CN" ? ["连接器", "技能"] : ["MCP", "Skill"],
+      locale,
+    );
+  }
+});
+
+test("the AI research control, category, filter and call types are localized together", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    const label = table.get("mcp-tab");
+    assert.ok(label, locale);
+    assert.equal(table.get("category-ai"), label, locale);
+    assert.equal(table.get("filter-type-ai"), label, locale);
+    assert.ok(table.get("mcp-source"), locale);
+    for (const key of [
+      "filter-clients-label",
+      "filter-clients-more",
+      "filter-clients-more-title",
+      "filter-colors-short",
+    ]) {
+      assert.ok(table.get(key), locale + " missing " + key);
+    }
+    assert.deepEqual(
+      placeholders(table.get("focus-clients")),
+      ["clients"],
+      locale,
+    );
+    for (const actor of ["all", "human", "ai"]) {
+      assert.ok(table.get("actor-" + actor), locale);
+      assert.ok(table.get("actor-" + actor + "-title"), locale);
+    }
+    for (const action of [
+      "search",
+      "metadata",
+      "fulltext",
+      "pages",
+      "annotations",
+      "notes",
+      "write",
+    ]) {
+      assert.ok(table.get("mcp-" + action), locale + " missing " + action);
+    }
+  }
 });
 
 test("the video dialog includes its actions and music controls in every locale", () => {

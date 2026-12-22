@@ -161,8 +161,6 @@ test("a new dashboard receives the view, report period and settings tab", async 
     reportKind: "year",
     reportAnchor: "2025-01-01",
     settingsTab: "status",
-    rediscoverArticle: "PAPER001",
-    rediscoverLibrary: 2,
   });
   assert.equal(e.opened.length, 1);
   const url = new URL(e.opened[0]);
@@ -170,8 +168,6 @@ test("a new dashboard receives the view, report period and settings tab", async 
   assert.equal(url.searchParams.get("reportKind"), "year");
   assert.equal(url.searchParams.get("reportAnchor"), "2025-01-01");
   assert.equal(url.searchParams.get("settingsTab"), "status");
-  assert.equal(url.searchParams.get("rediscoverArticle"), "PAPER001");
-  assert.equal(url.searchParams.get("rediscoverLibrary"), "2");
 });
 
 test("retired weekly links open the corresponding month in new and existing windows", async () => {

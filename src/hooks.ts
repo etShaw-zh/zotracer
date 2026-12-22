@@ -7,6 +7,7 @@ import { createZToolkit } from "./utils/ztoolkit";
 
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
+import { McpReceiver } from "./modules/mcpReceiver";
 import { HttpClient } from "./utils/http";
 import { prepareWhatsNew } from "./modules/whatsNew";
 import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
@@ -19,11 +20,14 @@ import {
 let notifierID: string | undefined;
 let storageStopped = false;
 let updateScheduler: UpdateScheduler | undefined;
+let mcpReceiver: McpReceiver | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
   diagnostics.record("storage.stopping");
+  mcpReceiver?.stop();
+  mcpReceiver = undefined;
   updateScheduler?.stop();
   DatabaseManager.getInstance().radar?.stop();
   updateScheduler = undefined;
@@ -47,6 +51,7 @@ async function onStartup() {
   const host = Zotero as typeof Zotero & {
     ZoTracer?: {
       DatabaseManager?: typeof DatabaseManager;
+      Mcp?: McpReceiver;
       HttpClient?: typeof HttpClient;
       ResearchNavigation?: ResearchNavigation;
       Diagnostics?: DiagnosticLog;
@@ -98,6 +103,8 @@ async function onStartup() {
       .catch(() => diagnostics.record("updates.release.failed"));
   }
   plugin.DatabaseManager = DatabaseManager;
+  mcpReceiver = new McpReceiver((event) => dbManager.recordMcpActivity(event));
+  plugin.Mcp = mcpReceiver;
   plugin.ResearchNavigation = ResearchNavigation.getInstance();
   if (typeof __env__ !== "undefined" && __env__ === "development") {
     try {

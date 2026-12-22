@@ -120,9 +120,9 @@ export function install(ui) {
     return [
       activities(stats.total),
       ...(stats.articles !== undefined ? [articles(stats.articles)] : []),
-      ...ui.model.categoryDefinitions.map((c) =>
+      ...ui.model.categoriesFor(stats, ui.activeActor()).map((c) =>
         tr("breakdown-category", {
-          name: tr("category-" + c.id),
+          name: tr(c.labelId || "category-" + c.id),
           count: compact(stats[c.id] || 0),
           percent: stats.total
             ? (((stats[c.id] || 0) / stats.total) * 100).toFixed(1)
@@ -233,7 +233,7 @@ export function install(ui) {
         }),
       );
       if (bucket.total > 0) {
-        for (const c of ui.model.categoryDefinitions) {
+        for (const c of ui.model.categoriesFor(bucket, ui.activeActor())) {
           const segment = make("span");
           segment.style.backgroundColor = c.color;
           segment.style.height = (bucket[c.id] / bucket.total) * 100 + "%";
@@ -923,21 +923,17 @@ export function install(ui) {
           "aria-label",
           tr("open-article-aria", { title: label }),
         );
+        open.disabled = !rank.articleId && !(rank.articleKey && rank.libraryId);
         hint(open, tr("open-in-zotero"), [label]);
-        open.addEventListener("click", () => {
-          const row = this.filtered.find(
-            (r) => this.model.articleKey(r) === rank.id,
-          );
-          if (row?.articleId) this.openArticle({ articleId: row.articleId });
-        });
+        open.addEventListener("click", () => this.openArticle(rank));
         button.replaceWith(wrapper);
         wrapper.append(button, open);
       },
     );
-    const stats = this.model.summarize(this.filtered);
+    const stats = this.model.summarize(this.filtered, this.activeActor());
     [...this.byId("category-meter").children].forEach((segment, index) => {
       const c = stats.categories[index];
-      const name = tr("category-" + c.id);
+      const name = tr(c.labelId || "category-" + c.id);
       segment.setAttribute(
         "aria-label",
         tr("category-card-aria", {
@@ -991,7 +987,7 @@ export function install(ui) {
     daily.call(this);
     sortHeaders(
       "daily-rows",
-      ["date", "total", "articles", "annotations", "notes"],
+      ["date", "total", "articles", ...this.activityColumns()],
       "dailySort",
       () => this.renderDaily(),
     );
@@ -1006,8 +1002,7 @@ export function install(ui) {
         "title",
         "articles",
         "count",
-        "annotations",
-        "notes",
+        ...this.activityColumns(),
         "lastSeen",
         "share",
       ],

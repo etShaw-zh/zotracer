@@ -1,0 +1,551 @@
+import { localConnectorFiles, type ConnectorFiles } from "./mcpFiles";
+import { McpConnectors, connectorSince, randomToken } from "./mcpConnectors";
+import { AIStorage } from "./aiStorage";
+import { MCP_CLIENTS, type McpActivityInput } from "./db/mcp";
+import { isPluginDataContainer } from "./pluginData";
+import { listeningPort, mcpPort } from "./mcpPort";
+import { observeLocalApi } from "./localApiActivity";
+
+const ROUTE = "/zotracer/mcp";
+const ENABLED = "extensions.zotero.zotracer.mcp.enabled";
+const PAIRED_AT = "extensions.zotero.zotracer.mcp.pairedAt";
+const LOCAL_ENABLED = "extensions.zotero.zotracer.localAPI.enabled";
+const FIELDS = new Set([
+  "client",
+  "callId",
+  "action",
+  "tool",
+  "itemKey",
+  "targets",
+  "groupId",
+  "resultCount",
+]);
+
+// The downloadable hook is a standalone script. Check its allowlist against
+// this receiver in tests so neither side accepts background maintenance tools.
+const tools: Record<McpActivityInput["action"], string[]> = {
+  search: [
+    "search_by_topic",
+    "search_by_metadata",
+    "list_items",
+    "zotero_search_items",
+    "zotero_advanced_search",
+    "zotero_search_by_tag",
+    "zotero_search_by_citation_key",
+    "zotero_semantic_search",
+    "zotero_get_recent",
+    "zotero_get_collection_items",
+  ],
+  metadata: [
+    "get_item_details",
+    "zotero_get_item_metadata",
+    "zotero_get_item_children",
+    "zotero_get_pdf_outline",
+  ],
+  fulltext: ["zotero_get_item_fulltext"],
+  pages: ["read_attachment", "zotero_read_pdf_pages"],
+  annotations: [
+    "find_annotations",
+    "zotero_get_annotations",
+    "zotero_synthesize_annotations",
+  ],
+  notes: ["read_note", "zotero_get_notes"],
+  write: [
+    "create_highlight_annotations",
+    "create_note",
+    "create_note_annotations",
+    "zotero_create_annotation",
+    "zotero_update_annotation",
+    "zotero_delete_annotation",
+    "zotero_manage_note",
+    "zotero_add_item",
+    "zotero_update_item",
+    "zotero_delete_item",
+    "zotero_attach_file",
+    "zotero_batch_update",
+  ],
+};
+
+type Target = {
+  itemKey: string;
+  groupId?: number;
+  personal?: true;
+};
+type Payload = Omit<
+  McpActivityInput,
+  "libraryId" | "client" | "articles" | "agent"
+> & {
+  client: (typeof MCP_CLIENTS)[number];
+  groupId?: number;
+  targets?: Target[];
+};
+type Request = {
+  method: string;
+  headers: Record<string, string>;
+  data: unknown;
+};
+
+function validTarget(value: Target, scope?: number) {
+  return (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).every(
+      (key) => key === "itemKey" || key === "personal" || key === "groupId",
+    ) &&
+    typeof value.itemKey === "string" &&
+    /^[A-Z0-9]{8}$/.test(value.itemKey) &&
+    (value.groupId === undefined ||
+      (Number.isSafeInteger(value.groupId) &&
+        value.groupId > 0 &&
+        (scope === undefined || scope === value.groupId))) &&
+    (value.personal === undefined ||
+      (value.personal === true &&
+        value.groupId === undefined &&
+        scope === undefined))
+  );
+}
+
+export function validMcpActivity(value: unknown): value is Payload {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const {
+    client,
+    callId,
+    tool,
+    action,
+    itemKey,
+    groupId,
+    resultCount,
+    targets,
+  } = value as Payload;
+  return (
+    Object.keys(value).every((key) => FIELDS.has(key)) &&
+    MCP_CLIENTS.includes(client) &&
+    typeof callId === "string" &&
+    /^[a-f0-9]{32}$/.test(callId) &&
+    typeof action === "string" &&
+    Object.prototype.hasOwnProperty.call(tools, action) &&
+    tools[action].includes(tool) &&
+    (itemKey === undefined ||
+      (action !== "search" &&
+        typeof itemKey === "string" &&
+        /^[A-Z0-9]{8}$/.test(itemKey))) &&
+    (groupId === undefined || (Number.isSafeInteger(groupId) && groupId > 0)) &&
+    (targets === undefined ||
+      (itemKey === undefined &&
+        Array.isArray(targets) &&
+        targets.length > 0 &&
+        targets.length <= 100_000 &&
+        targets.every((ref) => validTarget(ref, groupId)))) &&
+    (resultCount === undefined ||
+      (Number.isSafeInteger(resultCount) && resultCount >= 0))
+  );
+}
+
+// Zotero can include HTTP headers in debug logs. Only the signature crosses
+// the wire. Both sides sign compact JSON with the original field order.
+async function verify(data: Payload, signature: string, token: string) {
+  if (!/^[a-f0-9]{32}$/.test(token)) return false;
+  const { crypto, TextEncoder } = Zotero.getMainWindow();
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(token),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const bytes = Uint8Array.from(signature.match(/../g)!, (hex) =>
+    parseInt(hex, 16),
+  );
+  return crypto.subtle.verify(
+    "HMAC",
+    key,
+    bytes,
+    encoder.encode(JSON.stringify(data)),
+  );
+}
+
+function targetLibrary({ groupId, itemKey, tool }: Payload) {
+  if (groupId !== undefined)
+    return Zotero.Groups.getLibraryIDFromGroupID(groupId);
+  if (!itemKey) return null;
+  // Beaver prefixes single targets with a library reference. Zotero MCP
+  // can switch its active library between calls and pass only the bare key.
+  if (!tool.startsWith("zotero_")) return Zotero.Libraries.userLibraryID;
+  return uniqueLibrary(itemKey);
+}
+
+function uniqueLibrary(itemKey: string, libraries = Zotero.Libraries.getAll()) {
+  const matches = libraries.filter((lib) =>
+    Zotero.Items.getIDFromLibraryAndKey(lib.libraryID, itemKey),
+  );
+  if (matches.length !== 1) return null;
+  return matches[0].libraryType === "feed" ? false : matches[0].libraryID;
+}
+
+/** null for standalone attachments/notes, undefined for invalid targets. */
+async function articleKey(libraryId: number, key: string) {
+  let item = await Zotero.Items.getByLibraryAndKeyAsync(libraryId, key);
+  // An annotation may point to an attachment that points to the paper.
+  for (let depth = 0; item && depth < 3; depth++) {
+    if (item.libraryID !== libraryId || item.deleted || item.isFeedItem) return;
+    if (!item.parentID) {
+      if (!item.isRegularItem()) return null;
+      // Only software records can be plugin-owned data containers.
+      if (item.itemType === "computerProgram") await item.loadAllData?.();
+      return isPluginDataContainer(item) ? undefined : item.key;
+    }
+    item = await Zotero.Items.getAsync(item.parentID);
+  }
+}
+
+// Preserve the order of hits, including when an attachment comes before
+// its parent. Resolve each unique target once, in bounded batches.
+async function resolveArticles(
+  targets: Target[],
+  library: number | null,
+  active: () => boolean,
+) {
+  type Article = { libraryId: number; itemKey: string };
+  const pending = new Map<string, Article>();
+  const articles = new Map<string, Article>();
+  let libraries: ReturnType<typeof Zotero.Libraries.getAll> | undefined;
+  for (const { itemKey, personal, groupId } of targets) {
+    try {
+      const libraryId =
+        library ??
+        (personal
+          ? Zotero.Libraries.userLibraryID
+          : groupId
+            ? Zotero.Groups.getLibraryIDFromGroupID(groupId)
+            : uniqueLibrary(
+                itemKey,
+                (libraries ??= Zotero.Libraries.getAll()),
+              ));
+      if (libraryId)
+        pending.set(libraryId + ":" + itemKey, { libraryId, itemKey });
+    } catch {
+      // A missing library must not discard the other hits.
+    }
+  }
+  const refs = Array.from(pending.values());
+  for (let i = 0; i < refs.length && active(); i += 64) {
+    const parents = await Promise.all(
+      refs.slice(i, i + 64).map(async ({ libraryId, itemKey }) => {
+        const parent = await articleKey(libraryId, itemKey).catch(
+          () => undefined,
+        );
+        if (parent) return { libraryId, itemKey: parent };
+      }),
+    );
+    for (const parent of parents) {
+      if (parent) articles.set(parent.libraryId + ":" + parent.itemKey, parent);
+    }
+  }
+  return Array.from(articles.values());
+}
+
+/** Signed MCP deliveries and local API observation have independent opt-ins. */
+export class McpReceiver {
+  private stopped = false;
+  private endpoint?: (typeof Zotero.Server.Endpoints)[string];
+  private listeners = new Set<() => void>();
+  private stopLocal?: () => void;
+  private localError?: "storage" | "unsupported";
+  private syncFailed = false;
+  private syncing?: Promise<void>;
+  private syncedPort?: number;
+
+  constructor(
+    private record: (activity: McpActivityInput) => Promise<boolean>,
+    private vault: Pick<
+      AIStorage,
+      "getMcpToken" | "saveMcpToken"
+    > = new AIStorage(),
+    private files?: ConnectorFiles,
+  ) {
+    if (Zotero.Prefs.get(ENABLED, true) === true && this.canRegister()) {
+      this.register();
+      void this.syncRuntime();
+    }
+    if (Zotero.Prefs.get(LOCAL_ENABLED, true) === true) this.startLocal();
+  }
+
+  private changing = false;
+
+  private connectors() {
+    return new McpConnectors(this.files ?? localConnectorFiles(), this.vault);
+  }
+
+  private async syncRuntime() {
+    if (!this.isEnabled() || this.stopped) return;
+    if (this.syncing) return this.syncing;
+    const port = mcpPort();
+    if (port === this.syncedPort && !this.syncFailed) return;
+    this.syncing = (async () => {
+      try {
+        if (MCP_CLIENTS.some(connectorSince))
+          await this.connectors().syncManaged();
+        this.syncFailed = false;
+        this.syncedPort = port;
+      } catch {
+        // The receiver still works with manual clients and custom hooks.
+        this.syncFailed = true;
+      }
+    })();
+    await this.syncing;
+    this.syncing = undefined;
+  }
+
+  diagnostics() {
+    const port = listeningPort();
+    return {
+      port: port ?? mcpPort(),
+      listening: port !== undefined,
+      apiEnabled: Zotero.Prefs.get("httpServer.localAPI.enabled") === true,
+      localEnabled: Zotero.Prefs.get(LOCAL_ENABLED, true) === true,
+      observing: !!this.stopLocal,
+      localError: this.localError,
+      syncFailed: this.syncFailed,
+    };
+  }
+
+  async setLocalEnabled(value: boolean) {
+    if (this.stopped) throw new Error("Receiver closed");
+    Zotero.Prefs.set(LOCAL_ENABLED, value, true);
+    if (value) this.startLocal();
+    else this.endLocal();
+  }
+
+  private endLocal() {
+    this.stopLocal?.();
+    this.stopLocal = undefined;
+    this.localError = undefined;
+  }
+
+  private startLocal() {
+    if (this.stopLocal) return;
+    const stop = observeLocalApi(async (request) => {
+      const current = () => !this.stopped && this.stopLocal === stop;
+      try {
+        const { itemKeys, ...fields } = request;
+        const { libraryId, itemKey } = fields;
+        const event: McpActivityInput = {
+          ...fields,
+          client: "local-api",
+          callId: randomToken(),
+        };
+        if (itemKey) {
+          if (!libraryId) return;
+          const parent = await articleKey(libraryId, itemKey);
+          if (parent === undefined) return;
+          if (parent) event.itemKey = parent;
+          else delete event.itemKey;
+        } else if (itemKeys?.length) {
+          // Connector imports use the current save target, which can change
+          // mid-request. Only link bare keys with an unambiguous local match.
+          const articles = await resolveArticles(
+            itemKeys.map((itemKey) => ({ itemKey })),
+            libraryId,
+            current,
+          );
+          if (articles.length) event.articles = articles;
+        }
+        if (
+          !current() ||
+          Zotero.Prefs.get("httpServer.localAPI.enabled") !== true
+        )
+          return;
+        const added = await this.record(event);
+        if (!current()) return;
+        this.localError = undefined;
+        if (added) this.notify();
+      } catch {
+        if (current()) this.localError = "storage";
+      }
+    });
+    this.stopLocal = stop;
+    this.localError = stop ? undefined : "unsupported";
+  }
+
+  async clientStates() {
+    if (!this.stopped && this.localError === "unsupported") this.startLocal();
+    await this.syncRuntime();
+    return this.connectors().states();
+  }
+  connect(client: string) {
+    return this.configure(client, true);
+  }
+  disconnect(client: string) {
+    return this.configure(client, false);
+  }
+  updateCodexName() {
+    return this.configure("codex", "rename");
+  }
+  private async configure(client: string, connect: boolean | "rename") {
+    if (this.stopped || this.changing) throw new Error("Receiver unavailable");
+    this.changing = true;
+    try {
+      await this.syncing;
+      if (connect === "rename")
+        return await this.connectors().updateCodexName();
+      return await this.connectors().change(client, connect, () =>
+        this.enable(true),
+      );
+    } finally {
+      this.changing = false;
+    }
+  }
+
+  private canRegister() {
+    const routes = Zotero.Server?.Endpoints;
+    return !!routes && !routes[ROUTE];
+  }
+
+  private register() {
+    const handle = (request: Request) => this.receive(request, Endpoint);
+    class Endpoint {
+      supportedMethods = ["POST"];
+      supportedDataTypes = ["application/json"];
+      init(request: Request) {
+        return handle(request);
+      }
+    }
+    this.endpoint = Endpoint;
+    Zotero.Server.Endpoints[ROUTE] = Endpoint;
+  }
+
+  private unregister() {
+    if (this.isEnabled()) delete Zotero.Server.Endpoints[ROUTE];
+    this.endpoint = undefined;
+  }
+
+  isEnabled() {
+    return !!this.endpoint && Zotero.Server.Endpoints[ROUTE] === this.endpoint;
+  }
+
+  enabledSince() {
+    return Number(Zotero.Prefs.get(PAIRED_AT, true)) || 0;
+  }
+
+  onReceipt(listener: () => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify() {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch {
+        // A closing dashboard cannot invalidate an accepted write.
+        this.listeners.delete(listener);
+      }
+    }
+  }
+
+  async setEnabled(value: boolean) {
+    if (this.changing) throw new Error("Receiver busy");
+    this.changing = true;
+    try {
+      await this.enable(value);
+    } finally {
+      this.changing = false;
+    }
+  }
+
+  private async enable(value: boolean) {
+    if (this.stopped) throw new Error("Receiver closed");
+    if (!value) {
+      this.unregister();
+      this.syncedPort = undefined;
+      Zotero.Prefs.set(ENABLED, false, true);
+      await this.vault.saveMcpToken("");
+      return;
+    }
+    if (this.isEnabled()) return;
+    if (!this.canRegister()) throw new Error("Local endpoint unavailable");
+    const token = randomToken();
+    await this.vault.saveMcpToken(token);
+    if (this.stopped || !this.canRegister())
+      throw new Error("Local endpoint unavailable");
+    // Pref integers are 32-bit. Keep the pairing boundary in milliseconds.
+    Zotero.Prefs.set(PAIRED_AT, String(Date.now()), true);
+    Zotero.Prefs.set(ENABLED, true, true);
+    this.register();
+    await this.syncRuntime();
+  }
+
+  async copyToken() {
+    const current = this.endpoint;
+    if (!this.isEnabled()) throw new Error("Receiver disabled");
+    const token = await this.vault.getMcpToken();
+    if (!/^[a-f0-9]{32}$/.test(token) || current !== this.endpoint)
+      throw new Error("Pairing token unavailable");
+    new ztoolkit.Clipboard().addText(token, "text/unicode").copy();
+  }
+
+  stop() {
+    this.stopped = true;
+    this.listeners.clear();
+    this.unregister();
+    this.endLocal();
+  }
+
+  private async receive(
+    { method, headers, data }: Request,
+    endpoint: typeof this.endpoint,
+  ) {
+    if (
+      this.endpoint !== endpoint ||
+      !this.isEnabled() ||
+      method !== "POST" ||
+      "origin" in headers
+    )
+      return 403;
+    const signature = headers["x-zotracer-signature"];
+    if (!signature || !/^[a-f0-9]{64}$/.test(signature)) return 403;
+    if (!validMcpActivity(data)) return 400;
+    try {
+      const managed = headers["x-zotracer-managed"] === "1";
+      const pairing = managed ? connectorSince(data.client) : 0;
+      if (managed && (data.client === "proxy" || !pairing)) return 403;
+      if (
+        !(await verify(
+          data,
+          signature,
+          await this.vault.getMcpToken(managed ? data.client : undefined),
+        ))
+      )
+        return 403;
+      const { groupId, itemKey, targets, ...fields } = data;
+      const libraryId = targetLibrary(data);
+      if (libraryId === false) return 400;
+      const event: McpActivityInput = { ...fields, libraryId };
+      if (itemKey && libraryId) {
+        const parent = await articleKey(libraryId, itemKey);
+        if (parent === undefined) return 400;
+        if (parent) event.itemKey = parent;
+      } else if (targets?.length) {
+        const articles = await resolveArticles(
+          targets,
+          libraryId,
+          () => this.endpoint === endpoint,
+        );
+        if (articles.length) event.articles = articles;
+      }
+      if (
+        this.endpoint !== endpoint ||
+        !this.isEnabled() ||
+        (managed && pairing !== connectorSince(data.client))
+      )
+        return 403;
+      if (await this.record(event)) this.notify();
+      return 204;
+    } catch {
+      // Keep vault errors and any library details out of the HTTP response.
+      return 503;
+    }
+  }
+}

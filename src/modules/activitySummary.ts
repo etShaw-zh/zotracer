@@ -1,4 +1,5 @@
 import { timestampText } from "./db/model";
+import type { McpRepository } from "./db/mcp";
 import { collectionClause } from "./collectionScope";
 /**
  * Compact activity totals for the title-bar status widget.
@@ -163,12 +164,27 @@ export async function readEffectiveActivitySummary(
   );
 }
 
+/** The dashboard counts a date shared by manual and tool activity only once. */
+export function historyOfDays(days: Iterable<string>) {
+  const unique = new Set(days);
+  let first: string | null = null;
+  for (const day of unique) if (first === null || day < first) first = day;
+  return { first, activeDays: unique.size };
+}
+
 export class ActivitySummaryCache {
   private next = "";
   private asOf = "";
   private days?: DayCount[];
   private scope = "";
   private dirtyFrom?: string;
+  // Calls are append-only and independent of human reading sessions. Polls
+  // need only the indexed interval since the last summary, even after idle time.
+  private calls?: { through: number; counts: Map<string, number> };
+  invalidateCalls(at: number) {
+    // A delayed write can fall inside an interval we already counted.
+    if (this.calls && at <= this.calls.through) this.calls = undefined;
+  }
   invalidate(from?: Date) {
     if (from && this.days && Number.isFinite(+from)) {
       const day = dayKey(from);
@@ -177,10 +193,36 @@ export class ActivitySummaryCache {
     }
     this.dirtyFrom = undefined;
     this.days = undefined;
+    this.calls = undefined;
   }
-  async read(db: Queryable, now: Date, excluded: number[], excludedItems = "") {
+  async read(
+    db: Queryable,
+    now: Date,
+    excluded: number[],
+    excludedItems = "",
+    mcp?: McpRepository,
+  ) {
+    const days = await this.workspaceDays(db, now, excluded, excludedItems);
+    if (!mcp) return summarizeDays(days, now);
+
+    const to = +now;
+    if (!this.calls || this.calls.through > to)
+      this.calls = { through: -1, counts: new Map() };
+    const { counts, through } = this.calls;
+    if (through < to) {
+      const calls = await mcp.dayCounts({
+        from: through + 1,
+        to,
+        excludedLibraryIDs: excluded,
+        excludedItems,
+      });
+      for (const { day, count } of calls)
+        counts.set(day, (counts.get(day) ?? 0) + count);
+      this.calls.through = to;
+    }
+    // Keep the human cache intact for the dashboard's source-specific history.
     return summarizeDays(
-      await this.workspaceDays(db, now, excluded, excludedItems),
+      days.concat(Array.from(counts, ([day, count]) => ({ day, count }))),
       now,
     );
   }
@@ -192,6 +234,7 @@ export class ActivitySummaryCache {
     excluded: number[],
     excludedItems = "",
     included?: number[],
+    additionalDays: string[] = [],
   ) {
     const days = included
       ? (
@@ -205,9 +248,7 @@ export class ActivitySummaryCache {
           )
         ).days
       : await this.workspaceDays(db, now, excluded, excludedItems);
-    let first: string | null = null;
-    for (const { day } of days) if (first === null || day < first) first = day;
-    return { first, activeDays: days.length };
+    return historyOfDays(days.map(({ day }) => day).concat(additionalDays));
   }
 
   private async workspaceDays(

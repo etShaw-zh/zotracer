@@ -18,11 +18,17 @@ import { readDashboardCollections } from "./dashboardCollections";
 import { readDashboardPublications } from "./dashboardPublications";
 import { initializeDatabase } from "./db/migration";
 import { ActivityRepository } from "./db/repository";
+import { McpRepository, type McpActivityInput } from "./db/mcp";
+import { withMcpArticleTitles } from "./mcpArticleTitles";
 import {
   NotificationRepository,
   type NotificationInput,
 } from "./db/notifications";
-import { ActivitySummaryCache, type ActivitySummary } from "./activitySummary";
+import {
+  ActivitySummaryCache,
+  historyOfDays,
+  type ActivitySummary,
+} from "./activitySummary";
 import { takeWhatsNew } from "./whatsNew";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import {
@@ -33,7 +39,11 @@ import {
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
 import { BadgeProgressCache } from "./badgeProgress";
 import { DismissalRepository } from "./db/dismissals";
-import { selectRediscover, REDISCOVER_SCAN_LIMIT } from "./rediscoverUpdates";
+import {
+  matchReviewAnnotation,
+  selectRediscover,
+  REDISCOVER_SCAN_LIMIT,
+} from "./rediscoverUpdates";
 
 import {
   exportDatabase,
@@ -43,7 +53,7 @@ import {
   type DatabaseImportResult,
   type DatabaseStatistics,
 } from "./db/transfer";
-import type { ActivityData, ItemData } from "./db/types";
+import type { ActivityActor, ActivityData, ItemData } from "./db/types";
 import { config } from "../../package.json";
 import {
   ANNUAL_REVIEW_PREF,
@@ -56,6 +66,12 @@ import {
 
 export const UPDATES_REVISION_PREF =
   "extensions.zotero.zotracer.updates.revision";
+
+interface DashboardActivityRange {
+  actor?: ActivityActor;
+  from?: number;
+  to?: number;
+}
 
 export class DatabaseManager {
   private static instance: DatabaseManager;
@@ -148,6 +164,32 @@ export class DatabaseManager {
 
   public recordAIUsage(event: AIUsageEvent) {
     return this.run(() => this.aiStorage.recordAIUsage(event));
+  }
+
+  public recordMcpActivity(event: McpActivityInput) {
+    const at = Date.now();
+    return this.run(async () => {
+      const added = await new McpRepository(this.db).record(event, at);
+      if (added) {
+        this.activityCache.invalidateCalls(at);
+        this.badgeCache.invalidate(new Date(at));
+      }
+      return added;
+    });
+  }
+
+  public getMcpConnectorStatus() {
+    return this.run(() => new McpRepository(this.db).connectorStatus());
+  }
+
+  public getMcpActivities(options: { from?: number; to?: number } = {}) {
+    return this.run(async () =>
+      new McpRepository(this.db).list(
+        options,
+        await excludedItemKeys(),
+        this.feedLibraryIDs(),
+      ),
+    ).then(withMcpArticleTitles);
   }
 
   private readonly badgeCache = new BadgeProgressCache();
@@ -250,7 +292,7 @@ export class DatabaseManager {
     }
   }
 
-  /** Today, rolling seven days and streak for the title-bar status widget. */
+  /** The title bar and its settings preview always use all activity sources. */
   public getActivitySummary(now: Date = new Date()): Promise<ActivitySummary> {
     return this.run(async () =>
       this.activityCache.read(
@@ -258,6 +300,7 @@ export class DatabaseManager {
         now,
         this.feedLibraryIDs(),
         await excludedItemKeys(),
+        new McpRepository(this.db),
       ),
     );
   }
@@ -265,6 +308,7 @@ export class DatabaseManager {
   public getActivityHistory(
     scope: "all" | "personal" | "collaborative" = "all",
     groupId: number | string | null = null,
+    actor: ActivityActor = "human",
   ) {
     return this.run(async () => {
       const included =
@@ -280,12 +324,26 @@ export class DatabaseManager {
                 )
                 .map((library) => library.libraryID)
             : undefined;
+      const now = new Date();
+      const excludedItems = await excludedItemKeys();
+      const excludedLibraryIDs = this.feedLibraryIDs();
+      const calls =
+        actor !== "ai" && actor !== "all"
+          ? []
+          : await new McpRepository(this.db).days({
+              to: +now,
+              excludedItems,
+              excludedLibraryIDs,
+              includedLibraryIDs: included,
+            });
+      if (actor === "ai") return historyOfDays(calls);
       return this.activityCache.history(
         this.db,
-        new Date(),
-        this.feedLibraryIDs(),
-        await excludedItemKeys(),
+        now,
+        excludedLibraryIDs,
+        excludedItems,
         included,
+        calls,
       );
     });
   }
@@ -319,14 +377,8 @@ export class DatabaseManager {
     return this.run(() => this.repository.getActivities(undefined, 0, true));
   }
 
-  public getDashboardActivities() {
-    return this.run(async () =>
-      this.repository.getActivities(undefined, 0, false, {
-        excludedItems: await excludedItemKeys(),
-        summary: true,
-        visibleOnly: true,
-      }),
-    );
+  public getDashboardActivities(options: DashboardActivityRange = {}) {
+    return this.getDashboardActivitiesPage(options);
   }
 
   public getAnnualItemUpdates() {
@@ -337,9 +389,7 @@ export class DatabaseManager {
 
   /** One page of visible dashboard activities with the range pushed to SQL. */
   public getDashboardActivitiesPage(
-    options: {
-      from?: number;
-      to?: number;
+    options: DashboardActivityRange & {
       limit?: number;
       offset?: number;
     } = {},
@@ -347,20 +397,22 @@ export class DatabaseManager {
     return this.run(async () =>
       this.repository.getActivities(options.limit, options.offset ?? 0, false, {
         excludedItems: await excludedItemKeys(),
+        actor: options.actor,
+        excludedLibraryIDs: this.feedLibraryIDs(),
         summary: true,
         visibleOnly: true,
         from: options.from,
         to: options.to,
       }),
-    );
+    ).then(withMcpArticleTitles);
   }
 
-  public countDashboardActivities(
-    options: { from?: number; to?: number } = {},
-  ) {
+  public countDashboardActivities(options: DashboardActivityRange = {}) {
     return this.run(async () =>
       this.repository.countActivities(false, {
         excludedItems: await excludedItemKeys(),
+        actor: options.actor,
+        excludedLibraryIDs: this.feedLibraryIDs(),
         visibleOnly: true,
         from: options.from,
         to: options.to,
@@ -369,7 +421,7 @@ export class DatabaseManager {
   }
 
   /** First-screen totals and daily buckets without transferring the rows. */
-  public getDashboardSummary(options: { from?: number; to?: number } = {}) {
+  public getDashboardSummary(options: DashboardActivityRange = {}) {
     return this.run(async () =>
       readDashboardSummary(
         this.db,
@@ -377,79 +429,6 @@ export class DatabaseManager {
         this.feedLibraryIDs(),
       ),
     );
-  }
-
-  public getDiscoveryEvidence(
-    options: {
-      source?: "personal" | "collaborative";
-      groupId?: number | string;
-      groupIds?: (number | string)[];
-      focus?: { articleKey: string; libraryID?: number };
-    } = {},
-  ) {
-    return this.run(async () => {
-      const source = options.source ?? "personal";
-      if (source !== "personal" && source !== "collaborative")
-        throw new Error("Unknown Discovery source");
-      const sources = Zotero.Libraries.getAll()
-        .filter((library) => library.libraryType === "group")
-        .map((library) => ({
-          id: library.libraryID,
-          name:
-            library.name ||
-            Zotero.Libraries.getName(library.libraryID) ||
-            String(library.libraryID),
-        }));
-      let ids = sources.map((library) => library.id);
-      const requested =
-        options.groupIds ??
-        (options.groupId === undefined ? undefined : [options.groupId]);
-      if (requested !== undefined) {
-        const selected = [...new Set(requested.map(Number))];
-        if (
-          source !== "collaborative" ||
-          selected.some((id) => !Number.isSafeInteger(id) || !ids.includes(id))
-        )
-          throw new Error("Unknown Discovery group");
-        ids = selected;
-      }
-      const discovery = new DiscoveryRepository(this.db, this.repository);
-      const libraryID = Zotero.Libraries.userLibraryID;
-      const excludedItems = await excludedItemKeys();
-      const data = await discovery.read(
-        source === "personal" ? libraryID : ids,
-        {
-          shared: source === "collaborative",
-          excludedItems,
-        },
-      );
-      const dismissed = this.db
-        ? await new DismissalRepository(this.db).list()
-        : [];
-      const focus = options.focus;
-      // An old recommendation can fall outside the newest discovery page.
-      // Keep its context separate from Wander.
-      const focusedRows =
-        source === "personal" &&
-        focus?.articleKey &&
-        (focus.libraryID === undefined || focus.libraryID === libraryID) &&
-        data.capReached &&
-        !dismissed.includes(focus.articleKey) &&
-        !data.rows.some((r) => r.articleKey === focus.articleKey)
-          ? (
-              await discovery.read(libraryID, {
-                articleKey: focus.articleKey,
-                excludedItems,
-              })
-            ).rows
-          : [];
-      return {
-        ...data,
-        sources,
-        dismissed,
-        focusedRows,
-      };
-    });
   }
 
   public getDashboardRelations() {
@@ -476,20 +455,31 @@ export class DatabaseManager {
 
   public getDashboardDetails(ids: number[]) {
     return this.run(async () => {
+      if (ids.some((id) => !Number.isSafeInteger(id) || !id))
+        throw new Error("Invalid activity IDs");
       const excludedItems = await excludedItemKeys();
+      const excludedLibraryIDs = this.feedLibraryIDs();
       const result: any[] = [];
-      for (let start = 0; start < ids.length; start += 400)
-        result.push(
-          ...(await this.repository.getActivities(undefined, 0, false, {
-            ids: ids.slice(start, start + 400),
-            excludedItems,
-            visibleOnly: true,
-          })),
-        );
+      for (const actor of ["human", "ai"] as const) {
+        const selected = ids
+          .filter((id) => (actor === "ai" ? id < 0 : id > 0))
+          .map(Math.abs);
+        for (let start = 0; start < selected.length; start += 400)
+          result.push(
+            ...(await this.repository.getActivities(undefined, 0, false, {
+              ids: selected.slice(start, start + 400),
+              actor,
+              summary: actor === "ai",
+              excludedItems,
+              excludedLibraryIDs,
+              visibleOnly: true,
+            })),
+          );
+      }
       return result.sort(
         (a, b) => b.timestamp.localeCompare(a.timestamp) || b.id - a.id,
       );
-    });
+    }).then(withMcpArticleTitles);
   }
 
   private subscriptionEpoch = 0;
@@ -519,24 +509,6 @@ export class DatabaseManager {
       });
     }
     return this.subscriptionsPromise;
-  }
-
-  public async getDiscoverySubscriptions(
-    sourceId?: number | string | (number | string)[],
-  ): Promise<SubscriptionsData> {
-    const epoch = this.subscriptionEpoch;
-    const stopped = () =>
-      this.stopping || !!Zotero.closing || epoch !== this.subscriptionEpoch;
-    if (stopped()) throw new Error("ZoTracer database is shutting down");
-    const metadata = await readSubscriptionSources(stopped);
-    if (stopped()) throw new Error("ZoTracer database is shutting down");
-    return this.run(async () => {
-      if (stopped()) throw new Error("ZoTracer database is shutting down");
-      return new SubscriptionsRepository(this.db).readDiscovery(
-        metadata,
-        sourceId,
-      );
-    });
   }
 
   public getTags() {
@@ -682,11 +654,26 @@ export class DatabaseManager {
           summary: candidate.excerpt,
           articleKey: candidate.articleKey,
           libraryID: candidate.libraryID,
+          annotationKey: candidate.annotationKey,
           reason: candidate.reason,
         },
       });
       if (added) this.bumpUpdatesRevision();
       return added;
+    });
+  }
+
+  /** Recover an old review's missing annotation key only when the reader opens it. */
+  public findReviewAnnotation(articleKey: string, excerpt: string) {
+    return this.run(async () => {
+      const { rows } = await new DiscoveryRepository(
+        this.db,
+        this.repository,
+      ).read(Zotero.Libraries.userLibraryID, {
+        articleKey,
+        excludedItems: await excludedItemKeys(),
+      });
+      return matchReviewAnnotation(rows, excerpt);
     });
   }
 

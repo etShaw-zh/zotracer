@@ -144,3 +144,14 @@ test("canonical URLs restore credentials and explicit clearing only removes one 
   assert.equal(await store.getAIKey("openai", endpoint), "");
   assert.equal(await store.getAIKey("openai", endpoint + "/other"), "second");
 });
+
+test("MCP pairing uses an isolated login realm and revocation preserves provider keys", async () => {
+  const { store, prefs } = setup();
+  await store.saveAIKey("mcp", endpoint, "provider");
+  await store.saveMcpToken("a".repeat(32));
+  assert.equal(await store.getMcpToken(), "a".repeat(32));
+  await store.saveMcpToken("");
+  assert.equal(await store.getMcpToken(), "");
+  assert.equal(await store.getAIKey("mcp", endpoint), "provider");
+  assert.equal(prefs.size, 0);
+});

@@ -391,7 +391,7 @@ test("native source reads undeleted personal/group documents, notes and annotati
   assert.equal(groupAnnSnap.article.key, "PAPER2");
 });
 
-test("historical annotations and notes store deduplicated content, ancestry, attribution and feed Discovery", async () => {
+test("historical annotations and notes preserve content, ancestry and attribution for personal reviews", async () => {
   const { db, repo } = await setup();
   await repo.save(state());
   const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
@@ -487,14 +487,12 @@ test("historical annotations and notes store deduplicated content, ancestry, att
   const groupRow = projected.find((r) => r.noteKey === "NOTE22");
   assert.equal(groupRow.attribution, "shared-unattributed");
 
-  // Discovery sees personal recovered notes/annotations in personal mode and shared ones in collaborative mode.
-  const personalDiscovery = await discovery.read(1);
+  const personal = await discovery.read(1);
   assert.deepEqual(
-    [...personalDiscovery.rows.map((r) => r.annotationKey || r.noteKey)].sort(),
+    [...personal.rows.map((r) => r.annotationKey || r.noteKey)].sort(),
     ["ANN11", "NOTE12"],
   );
-  const sharedDiscovery = await discovery.read(2, { shared: true });
-  assert.deepEqual([...sharedDiscovery.rows.map((r) => r.noteKey)], ["NOTE22"]);
+  assert.equal((await discovery.read(2)).rows.length, 0);
 
   // Subsequent color-only modification does not duplicate unchanged annotation text.
   await activities.record({

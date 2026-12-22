@@ -31,11 +31,16 @@
   padding-bottom: 2px;
 }
 
-/* Overview keeps its activity statistics in the page header, like milestones. */
+/* Keep the title width and toolbar position stable across activity sources.
+   Longer translations of the seven AI categories can fill three lines. */
+.page-header:has(.overview-total:not([hidden])) {
+  min-height: 94px;
+  margin-bottom: 12px;
+}
 .page-header .overview-total {
   flex-shrink: 0;
   min-width: 280px;
-  max-width: 440px;
+  width: 440px;
   text-align: right;
   align-self: flex-end;
   padding-bottom: 2px;
@@ -103,14 +108,15 @@
 }
 .page-header .overview-total .category-cards {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 14px;
+  gap: 4px 12px;
   min-height: 16px;
 }
 .page-header .overview-total .category-card {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 5px;
   padding: 0;

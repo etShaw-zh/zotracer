@@ -30,8 +30,14 @@ function setup() {
     appendChild(item) {
       this.append(item);
     },
-    addEventListener() {},
-    setAttribute() {},
+    listeners: {},
+    addEventListener(name, handler) {
+      this.listeners[name] = handler;
+    },
+    attributes: {},
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
     classList: { toggle() {} },
   });
   const byId = (id) => {
@@ -114,6 +120,7 @@ function setup() {
   return {
     ui,
     byId,
+    zotero: context.Zotero,
     advance: (hours) => {
       clock += hours * 3600000;
     },
@@ -365,4 +372,516 @@ test("group actions distinguish an attachment from the parent paper", () => {
     badges.map((b) => b.dataset.category),
     ["library", "attachments"],
   );
+});
+
+test("one timeline drives the AI research category, actions, scope, rankings and lifetime badges", async () => {
+  const { ui, byId } = setup();
+  const call = {
+    id: -1,
+    actor: "ai",
+    type: "mcp",
+    event: "fulltext",
+    activityType: "mcp_fulltext",
+    client: "codex",
+    tool: "zotero_get_item_fulltext",
+    articleId: 3,
+    articleKey: "KEY00003",
+    articleTitle: "Same paper",
+    libraryId: 1,
+    timestamp: "2026-12-20 09:02:00",
+  };
+  ui.activities.find((r) => r.articleId === 3).articleKey = call.articleKey;
+  const calls = [
+    call,
+    {
+      ...call,
+      id: -2,
+      libraryId: 2,
+      articleId: 22,
+      timestamp: "2026-12-18 10:00:00",
+    },
+    {
+      ...call,
+      id: -3,
+      libraryId: null,
+      articleKey: null,
+      articleId: null,
+      articleTitle: null,
+      event: "search",
+      activityType: "mcp_search",
+      tool: "search_items",
+      resultCount: 17,
+    },
+  ];
+  const load = ui.manager.getDashboardActivitiesPage;
+  const requests = [];
+  ui.manager.getDashboardActivitiesPage = async (options) => {
+    requests.push(options.actor);
+    return [...(await load(options)), ...calls];
+  };
+  await ui.loadData({ allTime: true });
+  assert.deepEqual(requests, ["all"]);
+  assert.equal(ui.activeActor(), "all");
+  assert.equal(byId("total-activities").textContent, "6");
+  assert.equal(byId("total-articles").textContent, "4");
+  assert.equal(byId("category-cards").children.length, 6);
+  assert.equal(ui.model.rankArticles(ui.rankingRows)[0].count, 2);
+  const badges = ui.getMilestones();
+  assert.equal(badges.find((b) => b.id === "papers").metric, 6);
+  assert.equal(badges.find((b) => b.id === "rhythm").metric, 4);
+  ui.switchView("activity");
+  const types = byId("activity-type-filters");
+  const choose = (label) =>
+    types.children
+      .find((chip) => chip.children[1].textContent === label)
+      .listeners.click();
+  choose("AI research");
+  assert.equal(ui.filtered.length, 3);
+  assert.equal(ui.activeFilterCount(), 1);
+  assert.equal(byId("filter-type").value, "ai");
+  assert.equal(byId("activity-colors-toggle").hidden, true);
+  assert.deepEqual(
+    types.children.map((chip) => chip.children[2].textContent),
+    ["6", "3", "1", "0", "2", "0", "0", "0", "0"],
+  );
+  ui.setScope("personal");
+  choose("All");
+  assert.equal(ui.scope, "personal");
+  assert.equal(byId("filter-type").value, "all");
+  assert.equal(byId("activity-colors-toggle").hidden, false);
+  assert.equal(ui.filtered.length, 3);
+  assert.equal(ui.rankingRows.length, 6);
+  choose("AI research");
+  assert.equal(ui.filtered.length, 1);
+  assert.equal(ui.filtered[0].id, -1);
+  assert.equal(byId("category-cards").children.length, 7);
+  assert.equal(types.children.length, 9);
+  assert.equal(ui.currentShareSelection().rows.length, 1);
+  ui.switchView("activity");
+  ui.setScope("collaborative", "2");
+  assert.equal(ui.filtered[0].id, -2);
+  ui.setScope("all");
+  choose("Search");
+  assert.equal(byId("filter-type").value, "mcp_search");
+  assert.equal(ui.activeFilterCount(), 1);
+  choose("AI research");
+  assert.equal(ui.filtered.length, 3);
+  choose("Search");
+  assert.equal(ui.filtered[0].id, -3);
+  assert.equal(byId("total-articles").textContent, "0");
+  ui.switchView("overview");
+  assert.equal(byId("total-activities").textContent, "6");
+  assert.equal(ui.currentShareSelection().actor, "all");
+  assert.equal(byId("focus-filter").hidden, true);
+  ui.switchView("activity");
+  assert.equal(ui.activeActor(), "ai");
+  assert.equal(ui.filtered[0].id, -3);
+  ui.switchView("rankings");
+  assert.equal(ui.currentShareSelection().actor, "all");
+  assert.equal(ui.rankingRows.length, 6);
+  assert.equal(ui.model.rankArticles(ui.rankingRows).length, 4);
+  assert.equal(ui.actionLabel(call), "Full text");
+  assert.equal(ui.getMilestones(), badges);
+  ui.focusArticles(["2:22"], "Same paper");
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.activeActor(), "all");
+  assert.equal(ui.filtered[0].id, -2);
+  assert.equal(ui.filtered.length, 1);
+  ui.resetFilters();
+  assert.equal(ui.activeActor(), "all");
+  assert.deepEqual(requests, ["all"]);
+});
+
+test("AI rankings and linked detail pages count one search and navigate every hit", async () => {
+  const { ui, byId, zotero } = setup();
+  const linkedArticles = Array.from({ length: 101 }, (_, index) => ({
+    libraryId: 1,
+    articleId: index ? index + 100 : null,
+    articleKey: "PAPER" + String(index).padStart(3, "0"),
+    articleTitle: "Paper " + index,
+  }));
+  const search = {
+    id: -1,
+    type: "mcp",
+    actor: "ai",
+    activityType: "mcp_search",
+    event: "search",
+    client: "codex",
+    timestamp: "2026-12-20 10:00:00",
+    resultCount: 101,
+    linkedArticles,
+  };
+  ui.manager.getDashboardActivitiesPage = async () => [
+    search,
+    { ...search, id: -2, resultCount: 0, linkedArticles: [] },
+  ];
+  await ui.loadData({ allTime: true });
+  ui.switchView("activity");
+  ui.setActivityType("ai");
+  assert.equal(byId("total-activities").textContent, "2");
+  assert.equal(byId("total-articles").textContent, "101");
+  const entry = ui.renderActivityGroup(
+    ui.model.groupActivities([ui.filtered[0]])[0],
+  );
+  const details = entry.children[1].children.at(-1);
+  const [summary, operations] = details.children;
+  assert.match(summary.textContent, /Linked articles.*101/);
+  assert.equal(operations.childElementCount, 0);
+  details.open = true;
+  await details.listeners.toggle();
+  assert.equal(operations.childElementCount, 1);
+  const [list, more] = operations.children[0].children.at(-1).children;
+  assert.equal(list.childElementCount, 20);
+  more.listeners.click();
+  assert.equal(list.childElementCount, 40);
+  await details.listeners.toggle();
+  assert.equal(list.childElementCount, 40);
+  const selected = [];
+  zotero.getActiveZoteroPane = () => ({
+    selectItem: (id) => selected.push(id),
+  });
+  zotero.Items = {
+    getByLibraryAndKeyAsync: async (libraryId, key) => {
+      assert.equal(libraryId, 1);
+      assert.equal(key, "PAPER000");
+      return { id: 100 };
+    },
+  };
+  await list.children[0].children[0].listeners.click();
+  await list.children[22].children[0].listeners.click();
+  assert.deepEqual(selected, [100, 122]);
+  ui.switchView("rankings");
+  assert.equal(byId("ranking-top3-percent").textContent, "50%");
+  const ranking = byId("ranking-rows").children;
+  const next = ranking.at(-1);
+  next.remove = () => ranking.pop();
+  next.children[0].children[0].listeners.click();
+  assert.equal(ranking.length, 101);
+  const title = ranking.at(-1).children[1].children[0].children[1].children[0];
+  title.listeners.click();
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.filtered.length, 1);
+  assert.equal(ui.filtered[0].linkedArticles.length, 1);
+  assert.equal(
+    ui.filtered[0].linkedArticles[0].articleTitle,
+    title.textContent,
+  );
+  assert.equal((await ui.fullRows(ui.filtered))[0].linkedArticles.length, 1);
+  assert.equal(
+    ui.workspaceRows("ai").find((r) => r.id === search.id).linkedArticles
+      .length,
+    101,
+  );
+});
+
+test("historical totals follow the AI category and a stale response cannot replace them", async () => {
+  const { ui, byId } = setup();
+  const pending = [];
+  ui.manager.getActivityHistory = (scope, group, actor) =>
+    new Promise((resolve) => pending.push({ actor, resolve }));
+  await ui.loadData();
+  ui.switchView("activity");
+  ui.setActivityType("ai");
+  ui.setActivityType("mcp_search");
+  assert.deepEqual(
+    pending.map((p) => p.actor),
+    ["all", "ai"],
+  );
+  pending[1].resolve({ first: "2026-10-01", activeDays: 2 });
+  pending[0].resolve({ first: "2020-10-01", activeDays: 4 });
+  await new Promise(setImmediate);
+  assert.equal(byId("first-activity").textContent, "2026-10-01");
+  assert.match(byId("all-active-days").textContent, /^2 /);
+});
+
+test("the shared detail renderer labels MCP clients, results and later opens within the period", () => {
+  const { ui } = setup();
+  const row = {
+    id: -1,
+    actor: "ai",
+    type: "mcp",
+    event: "metadata",
+    activityType: "mcp_metadata",
+    articleKey: "UNSEEN01",
+    client: "cursor",
+    tool: "get_item_metadata",
+    openedAfter: true,
+    firstOpenedAt: +new Date(2026, 11, 16),
+    timestamp: "2026-12-15 10:00:00",
+  };
+  ui.range = { end: new Date(2026, 11, 15, 23) };
+  assert.equal(ui.activityArticleTitle(row), "UNSEEN01");
+  assert.match(ui.originLabel(row), /Cursor.*get_item_metadata/);
+  assert.doesNotMatch(ui.originLabel(row), /Opened later/);
+  ui.range.end = new Date(2026, 11, 17);
+  assert.match(ui.originLabel(row), /Opened later/);
+  const search = {
+    ...row,
+    articleKey: null,
+    activityType: "mcp_search",
+    event: "search",
+    resultCount: 17,
+    tool: "search_items",
+  };
+  assert.match(ui.originLabel(search), /17/);
+  assert.doesNotMatch(ui.originLabel(search), /Opened later/);
+  const entry = ui.renderActivityGroup(ui.model.groupActivities([search])[0]);
+  assert.equal(entry.dataset.category, "ai");
+  assert.match(ui.actionLabel(search), /Search/i);
+});
+
+test("a new receipt refreshes a cached timeline without resetting the library or AI category", async () => {
+  const { ui } = setup();
+  const request = [];
+  const load = ui.manager.getDashboardActivitiesPage;
+  const extra = [];
+  ui.manager.getDashboardActivitiesPage = async (options) => {
+    request.push(options.actor);
+    return [...(await load(options)), ...extra];
+  };
+  await ui.loadData();
+  ui.setScope("collaborative", "2");
+  ui.switchView("activity");
+  ui.setActivityType("ai");
+  ui.switchView("connectors");
+  extra.push({
+    id: -1,
+    actor: "ai",
+    type: "mcp",
+    event: "metadata",
+    libraryId: 2,
+    articleKey: "ABCD1234",
+    timestamp: "2026-12-20 10:24:00",
+    activityType: "mcp_metadata",
+  });
+  ui.invalidateActivities();
+  assert.equal(request.length, 1);
+  ui.switchView("activity");
+  await new Promise(setImmediate);
+  assert.deepEqual(request, ["all", "all"]);
+  assert.equal(ui.activeActor(), "ai");
+  assert.equal(ui.groupId, "2");
+  assert.equal(ui.filtered[0].articleKey, "ABCD1234");
+  const rank = ui.model.rankArticles(ui.filtered)[0];
+  assert.equal(rank.title, "ABCD1234");
+  assert.equal(rank.untitled, false);
+});
+
+test("CSV uses the same selected rows and distinguishes AI and human sources", async () => {
+  const { ui, zotero } = setup();
+  let csv = "";
+  zotero.ZoTracer = {
+    data: {
+      ztoolkit: {
+        FilePicker: class {
+          async open() {
+            return "out.csv";
+          }
+        },
+      },
+    },
+  };
+  zotero.File = {
+    async putContentsAsync(_, data) {
+      csv = data;
+    },
+  };
+  ui.activities.push({
+    id: -3,
+    timestamp: "2026-12-20 09:00:00",
+    actor: "ai",
+    activityType: "mcp_search",
+    client: "local-api",
+    agent: "codex",
+    libraryId: 1,
+    linkedArticles: [
+      { libraryId: 1, articleTitle: "Alpha", articleKey: "AAAA1111" },
+      { libraryId: 1, articleTitle: "Beta", articleKey: "BBBB2222" },
+    ],
+  });
+  ui.manager.getDashboardDetails = async (ids) =>
+    ui.activities.filter((r) => ids.includes(r.id));
+  ui.render();
+  await ui.exportCSV();
+  assert.match(csv, /"Activity source"/);
+  assert.match(csv, /"Human"/);
+  assert.match(csv, /"Search","AI · Codex"/);
+  assert.match(csv, /"Alpha \| Beta","1 \| 1","AAAA1111 \| BBBB2222"/);
+  ui.switchView("activity");
+  ui.setActivityType("ai");
+  await ui.exportCSV();
+  assert.equal(csv.split("\r\n").length, 2);
+  assert.doesNotMatch(csv, /"Human"/);
+});
+
+test("Records lets people combine annotation colors without losing the other color counts", () => {
+  const { ui, byId } = setup();
+  for (const row of ui.activities.filter((row) => [3, 4, 5].includes(row.id))) {
+    row.activityType = "highlight_annotation";
+    row.annotationColor = row.id === 4 ? "#ff6666" : "#ffd400";
+  }
+  ui.switchView("activity");
+  ui.toggleActivityColors();
+  const palette = byId("color-filters");
+  const counts = () =>
+    palette.children.map((chip) => chip.children[1].textContent);
+  assert.deepEqual(counts(), ["2", "1"]);
+  assert.equal(byId("clear-colors").disabled, true);
+  palette.children[0].listeners.click();
+  assert.equal(ui.filtered.length, 2);
+  assert.equal(byId("clear-colors").disabled, false);
+  assert.deepEqual(counts(), ["2", "1"]);
+  assert.equal(palette.children[0].attributes["aria-pressed"], "true");
+  palette.children[1].listeners.click();
+  ui.toggleActivityTags();
+  assert.equal(byId("activity-color-panel").hidden, true);
+  assert.equal(ui.filtered.length, 3);
+  ui.toggleActivityColors();
+  ui.setActivityType("ai");
+  assert.equal(byId("activity-color-panel").hidden, true);
+  assert.equal(ui.colors.size, 0);
+});
+
+test("Records shows the top five sources and counts each source independently of client selection", () => {
+  const { ui, byId } = setup();
+  const clients = [
+    "codex",
+    "claude-code",
+    "cursor",
+    "antigravity",
+    "deepseek-harness",
+    "gemini-cli",
+    "grok-build",
+  ];
+  let id = -1;
+  for (const [index, client] of clients.entries()) {
+    for (let i = 7 - index; i > 0; i--)
+      ui.activities.push({
+        id: id--,
+        actor: "ai",
+        client,
+        activityType: "mcp_search",
+        type: "mcp",
+        event: "search",
+        libraryId: index === 6 ? 2 : 1,
+        timestamp: "2026-12-18 10:15:00",
+      });
+  }
+  ui.switchView("activity");
+  const top = byId("client-filters"),
+    more = byId("client-more-dropdown");
+  assert.equal(top.children.length, 5);
+  assert.equal(top.children[0].children[0].tag, "img");
+  assert.match(top.children[0].children[0].attributes.src, /codex\.svg$/);
+  assert.match(top.children[1].attributes["aria-label"], /Claude Code.*6/);
+  assert.deepEqual(
+    top.children.map((c) => c.children.at(-1).textContent),
+    ["7", "6", "5", "4", "3"],
+  );
+  assert.deepEqual(
+    more.children.map((c) => c.children[0].textContent),
+    ["Gemini CLI", "Grok Build"],
+  );
+  assert.deepEqual(
+    more.children.map((c) => c.children[1].textContent),
+    ["2", "1"],
+  );
+  assert.equal(more.hidden, true);
+  ui.setClientMoreOpen(true);
+  assert.equal(byId("client-more-toggle").attributes["aria-expanded"], "true");
+  more.children[0].listeners.click();
+  assert.equal(more.hidden, true);
+  assert.equal(ui.filtered.length, 2);
+  assert.match(byId("focus-label").textContent, /Gemini CLI/);
+  top.children[0].listeners.click();
+  assert.equal(ui.filtered.length, 9);
+  assert.equal(top.children.length, 5);
+  assert.equal(top.children[0].attributes["aria-pressed"], "true");
+  assert.equal(more.children[0].attributes["aria-pressed"], "true");
+  ui.switchView("overview");
+  assert.equal(ui.filtered.length, 31);
+  assert.equal(byId("focus-filter").hidden, true);
+  ui.switchView("rankings");
+  assert.equal(ui.rankingRows.length, 31);
+  ui.switchView("activity");
+  assert.equal(ui.filtered.length, 9);
+  ui.setScope("collaborative", "2");
+  assert.equal(ui.filtered.length, 0);
+  assert.equal(top.children.length, 3);
+  assert.equal(top.children[1].children[1].textContent, "0");
+  assert.equal(top.children[1].attributes["aria-pressed"], "true");
+  top.children[1].listeners.click();
+  assert.equal(top.children.length, 2);
+  ui.setScope("all");
+  ui.clearFocusFilters();
+  assert.equal(ui.filtered.length, 31);
+  ui.setScope("collaborative", "2");
+  assert.equal(top.children.length, 1);
+  assert.equal(byId("client-more-toggle").hidden, true);
+  ui.setActivityType("notes");
+  assert.equal(byId("client-filter-field").hidden, true);
+  ui.setActivityType("ai");
+  assert.equal(top.children[0].children[1].textContent, "Grok Build");
+  assert.equal(top.children[0].children.at(-1).textContent, "1");
+  assert.equal(byId("activity-colors-toggle").hidden, true);
+  ui.clearFocusFilters();
+  assert.equal(byId("activity-colors-toggle").hidden, false);
+  assert.equal(ui.activeActor(), "all");
+});
+
+test("Records filters by agent across transports, including unattributed historical requests", () => {
+  const { ui, byId } = setup();
+  const search = {
+    type: "mcp",
+    actor: "ai",
+    activityType: "mcp_search",
+    event: "search",
+    libraryId: 1,
+    client: "local-api",
+    tool: "list_items",
+    timestamp: "2026-12-18 10:15:00",
+  };
+  const local = {
+    ...search,
+    id: -1,
+    agent: "codex",
+    resultCount: 5,
+    linkedArticles: [
+      { libraryId: 1, articleKey: "KEY00001" },
+      { libraryId: 1, articleKey: "KEY00002" },
+    ],
+  };
+  ui.activities.push(
+    local,
+    { ...search, id: -2, client: "codex", tool: "zotero_search_items" },
+    { ...search, id: -3 },
+    { ...search, id: -4, agent: "cursor" },
+  );
+  ui.switchView("activity");
+  const top = byId("client-filters");
+  assert.equal(top.children.length, 3);
+  assert.match(top.children[0].children[0].attributes.src, /codex\.svg$/);
+  assert.equal(top.children[0].attributes["aria-label"], "Codex · 2");
+  assert.equal(top.children[2].children[0].textContent, "Unknown agent");
+  assert.match(ui.originLabel(local), /^Codex · list_items/);
+  assert.match(
+    ui.originLabel(search),
+    /^Unknown agent · Zotero Skill \/ Local API/,
+  );
+  top.children[0].listeners.click();
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [-1, -2],
+  );
+  ui.setActivityType("mcp_search");
+  assert.equal(ui.filtered.length, 2);
+  assert.match(byId("focus-label").textContent, /Codex/);
+  top.children[0].listeners.click();
+  top.children[2].listeners.click();
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [-3],
+  );
+  ui.clearFocusFilters();
+  assert.equal(ui.filtered.length, 7);
 });

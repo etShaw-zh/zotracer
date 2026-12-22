@@ -13,8 +13,6 @@ const FEATURE_NAMES = Object.freeze([
   "rankings",
   "milestones",
   "reports",
-  "rediscover",
-  "wander",
   "insights",
   "settings",
   "share",

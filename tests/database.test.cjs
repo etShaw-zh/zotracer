@@ -74,6 +74,8 @@ test("fresh schema contains current entities and no sessions or versions", async
     "radar_runs",
     "radar_recommendations",
     "radar_feedback",
+    "mcp_activities",
+    "mcp_activity_articles",
   ])
     assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => /versions|sessions|user_activities/.test(n)));
@@ -274,16 +276,21 @@ test("additive features upgrade a version-six database with one backup", async (
   await db.queryAsync("DROP TABLE IF EXISTS rediscover_dismissals");
   await db.queryAsync("DROP INDEX IF EXISTS notifications_unread");
   await db.queryAsync("DROP INDEX IF EXISTS activities_visible_time");
+  await db.queryAsync("DROP TABLE IF EXISTS mcp_activity_articles");
+  await db.queryAsync("DROP TABLE IF EXISTS mcp_activities");
+  await db.queryAsync("DROP INDEX IF EXISTS activities_reader_opens");
   const { initializeDatabase } = modules();
 
   await initializeDatabase(db);
   assert.equal(db.backups, 1, "an existing database is backed up");
-  assert.equal(await count(db, "feature_migrations"), 5);
+  assert.equal(await count(db, "feature_migrations"), 9);
   const indexes = (
     await db.queryAsync("SELECT name FROM sqlite_master WHERE type='index'")
   ).map((row) => row.name);
   assert.ok(indexes.includes("activities_visible_time"));
   assert.ok(indexes.includes("notifications_unread"));
+  assert.ok(indexes.includes("mcp_activities_time"));
+  assert.ok(indexes.includes("activities_reader_opens"));
   assert.equal(
     (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
     6,
@@ -341,7 +348,7 @@ test("a version-five database is backed up before upgrading", async () => {
     (await db.queryAsync("SELECT MAX(version) v FROM schema_migrations"))[0].v,
     6,
   );
-  assert.equal(await count(db, "feature_migrations"), 5);
+  assert.equal(await count(db, "feature_migrations"), 9);
 });
 
 test("a failed additive migration records nothing", async () => {
@@ -881,4 +888,30 @@ test("unchanged shared article snapshots avoid duplicate relation writes", async
       .length,
     0,
   );
+});
+
+test("an earlier MCP database gains the unified timeline index without replaying calls", async () => {
+  const { db, repo, initializeDatabase } = await setup();
+  await db.queryAsync("DROP INDEX IF EXISTS mcp_activities_local_time");
+  await db.queryAsync(
+    "DELETE FROM feature_migrations WHERE id='2026-12-mcp-timeline-order'",
+  );
+  await db.queryAsync(
+    "INSERT INTO mcp_activities(occurred_at,timestamp,client,call_id,tool,action) VALUES(1,'2026-12-01 09:10:00','codex','first','search_items','search')",
+  );
+  await initializeDatabase(db);
+  const index = await db.queryAsync(
+    "SELECT name FROM sqlite_master WHERE type='index' AND name='mcp_activities_local_time'",
+  );
+  assert.equal(index.length, 1);
+  await initializeDatabase(db);
+  assert.equal(db.backups, 1);
+  const rows = await repo.getActivities(undefined, 0, false, {
+    actor: "all",
+    summary: true,
+    visibleOnly: true,
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].activityType, "mcp_search");
+  assert.equal(await count(db, "activities"), 0);
 });

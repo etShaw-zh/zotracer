@@ -105,26 +105,6 @@ type="text/css"?>
           >
           <html:button
             class="nav-button"
-            data-view="rediscover"
-            aria-label="Rediscover"
-            title="Rediscover"
-            ><html:span data-icon="sparkles"></html:span
-            ><html:span class="nav-label" data-l10n-id="nav-rediscover"
-              >Rediscover</html:span
-            ></html:button
-          >
-          <html:button
-            class="nav-button"
-            data-view="wander"
-            aria-label="Wander"
-            title="Wander"
-            ><html:span data-icon="wander"></html:span
-            ><html:span class="nav-label" data-l10n-id="nav-wander"
-              >Wander</html:span
-            ></html:button
-          >
-          <html:button
-            class="nav-button"
             data-view="insights"
             aria-label="Literature Radar"
             title="Literature Radar"
@@ -133,6 +113,33 @@ type="text/css"?>
               >Literature Radar</html:span
             ></html:button
           >
+          <html:div
+            class="nav-caption discovery-caption"
+            data-l10n-id="nav-caption-tools"
+            >TOOLS</html:div
+          >
+          <html:button
+            class="nav-button"
+            data-view="connectors"
+            aria-label="MCP"
+            title="MCP"
+          >
+            <html:span data-icon="plug"></html:span>
+            <html:span class="nav-label" data-l10n-id="nav-connectors"
+              >MCP</html:span
+            >
+          </html:button>
+          <html:button
+            class="nav-button"
+            data-view="skills"
+            aria-label="Skill"
+            title="Skill"
+          >
+            <html:span data-icon="layers"></html:span>
+            <html:span class="nav-label" data-l10n-id="nav-skills"
+              >Skill</html:span
+            >
+          </html:button>
         </html:nav>
         <html:div class="account-block"
           ><html:div
@@ -764,21 +771,59 @@ type="text/css"?>
                     value="library"
                     data-l10n-id="filter-type-library"
                     >Library activity</html:option
+                  ><html:option value="ai" data-l10n-id="filter-type-ai"
+                    >AI research</html:option
                   ></html:select
                 >
-                <html:div class="filter-color-field"
-                  ><html:span
-                    class="field-label"
-                    data-l10n-id="filter-colors-label"
-                    >Annotation colors</html:span
-                  ><html:div
-                    id="color-filters"
-                    class="color-filters"
-                    role="group"
-                    aria-label="Annotation colors"
-                    data-l10n-aria-label="filter-colors-label"
-                  ></html:div
-                ></html:div>
+                <html:div
+                  id="client-filter-field"
+                  class="client-filter-field"
+                  role="group"
+                  aria-label="AI sources"
+                  data-l10n-aria-label="filter-clients-label"
+                  hidden="hidden"
+                >
+                  <html:div id="client-filters"></html:div>
+                  <html:div id="client-more-menu" class="activity-more-menu">
+                    <html:button
+                      id="client-more-toggle"
+                      type="button"
+                      class="text-button activity-more-toggle"
+                      aria-expanded="false"
+                      aria-controls="client-more-dropdown"
+                      aria-label="More AI sources"
+                      data-l10n-aria-label="filter-clients-more-title"
+                      title="More AI sources"
+                      data-l10n-title="filter-clients-more-title"
+                      hidden="hidden"
+                    >
+                      <html:span data-l10n-id="filter-clients-more"
+                        >More</html:span
+                      >
+                      <html:span
+                        data-icon="chevron"
+                        aria-hidden="true"
+                      ></html:span>
+                    </html:button>
+                    <html:div
+                      id="client-more-dropdown"
+                      class="activity-more-dropdown"
+                      hidden="hidden"
+                    ></html:div>
+                  </html:div>
+                </html:div>
+                <html:button
+                  id="activity-colors-toggle"
+                  type="button"
+                  class="text-button activity-tags-toggle"
+                  aria-expanded="false"
+                  aria-controls="activity-color-panel"
+                  title="Annotation colors"
+                  data-l10n-title="filter-colors-label"
+                  ><html:span data-l10n-id="filter-colors-short"
+                    >Colors</html:span
+                  ><html:span data-icon="chevron" aria-hidden="true"></html:span
+                ></html:button>
                 <html:button
                   id="activity-tags-toggle"
                   type="button"
@@ -833,6 +878,31 @@ type="text/css"?>
                     >
                   </html:div>
                 </html:div>
+              </html:div>
+              <html:div
+                id="activity-color-panel"
+                class="filter-tags-section"
+                hidden="hidden"
+              >
+                <html:span
+                  class="field-label"
+                  data-l10n-id="filter-colors-label"
+                  >Annotation colors</html:span
+                >
+                <html:div
+                  id="color-filters"
+                  class="color-filters"
+                  role="group"
+                  aria-label="Annotation colors"
+                  data-l10n-aria-label="filter-colors-label"
+                ></html:div>
+                <html:button
+                  id="clear-colors"
+                  type="button"
+                  class="text-button filter-reset"
+                  data-l10n-id="filter-reset"
+                  >Reset</html:button
+                >
               </html:div>
               <html:div
                 id="activity-tag-panel"
@@ -1017,13 +1087,6 @@ type="text/css"?>
           ><html:div id="reports-view" class="reports-view"></html:div
         ></html:section>
         <html:section
-          id="view-rediscover"
-          hidden="hidden"
-          aria-label="rediscover"
-          data-l10n-aria-label="view-rediscover-title"
-          ><html:div id="discovery-rediscover" class="discovery-view"></html:div
-        ></html:section>
-        <html:section
           id="view-insights"
           hidden="hidden"
           aria-label="insights"
@@ -1031,12 +1094,129 @@ type="text/css"?>
           ><html:div id="discovery-insights" class="discovery-view"></html:div
         ></html:section>
         <html:section
-          id="view-wander"
+          id="view-connectors"
+          class="view-panel"
           hidden="hidden"
-          aria-label="wander"
-          data-l10n-aria-label="view-wander-title"
-          ><html:div id="discovery-wander" class="discovery-view"></html:div
-        ></html:section>
+          data-l10n-aria-label="view-connectors-title"
+        >
+          <html:section class="card">
+            <html:div class="mcp-controls">
+              <html:span id="mcp-endpoint" role="status"></html:span>
+              <html:span id="mcp-api-state"></html:span>
+              <html:button id="mcp-history" class="text-button">
+                <html:span data-l10n-id="mcp-tab">AI research</html:span>
+                <html:span data-icon="arrow"></html:span>
+              </html:button>
+            </html:div>
+            <html:div id="mcp-local">
+              <html:div class="mcp-controls">
+                <html:label>
+                  <html:input
+                    id="mcp-local-enabled"
+                    type="checkbox"
+                    disabled="disabled"
+                    aria-describedby="mcp-local-info"
+                  />
+                  <html:span data-l10n-id="mcp-local-enabled"
+                    >Record Zotero Skill / Local API activity</html:span
+                  >
+                </html:label>
+                <html:span id="mcp-local-state" role="status"></html:span>
+                <html:span id="mcp-local-last"></html:span>
+              </html:div>
+              <html:p id="mcp-local-info" data-l10n-id="mcp-local-info"
+                >Successful item requests by other apps also count as AI
+                activity. ZoTracer saves no search terms or content for these
+                calls.</html:p
+              >
+              <html:p>
+                <html:span data-l10n-id="mcp-port-hint"
+                  >Use the same port for your MCP server and set this variable
+                  for Zotero Skill.</html:span
+                >
+                <html:code id="mcp-skill-url"></html:code>
+              </html:p>
+            </html:div>
+            <html:div class="mcp-controls">
+              <html:label>
+                <html:input
+                  id="mcp-enabled"
+                  type="checkbox"
+                  disabled="disabled"
+                />
+                <html:span data-l10n-id="mcp-enabled"
+                  >Receive MCP activity</html:span
+                >
+              </html:label>
+              <html:span id="mcp-sync-error" role="status"></html:span>
+            </html:div>
+            <html:p id="mcp-feedback" role="status"></html:p>
+            <html:div class="table-scroll">
+              <html:table class="data-table mcp-connections">
+                <html:thead
+                  ><html:tr>
+                    <html:th scope="col" data-l10n-id="mcp-client"
+                      >Client</html:th
+                    >
+                    <html:th scope="col" data-l10n-id="mcp-state"
+                      >Status</html:th
+                    >
+                    <html:th scope="col" data-l10n-id="mcp-last"
+                      >Last activity received</html:th
+                    >
+                    <html:th scope="col"
+                      ><html:button class="text-button" id="mcp-refresh">
+                        <html:span data-icon="refresh"></html:span>
+                        <html:span data-l10n-id="subs-refresh"
+                          >Refresh</html:span
+                        >
+                      </html:button></html:th
+                    >
+                  </html:tr></html:thead
+                >
+                <html:tbody id="mcp-clients"></html:tbody>
+              </html:table>
+            </html:div>
+            <html:p id="mcp-health" role="status"></html:p>
+            <html:details id="mcp-advanced">
+              <html:summary data-l10n-id="mcp-advanced"
+                >Advanced settings</html:summary
+              >
+              <html:p data-l10n-id="mcp-setup"
+                >For manual setup, enable receiving and copy the token.</html:p
+              >
+              <html:div class="mcp-manual-actions">
+                <html:button
+                  id="mcp-copy"
+                  class="text-button"
+                  disabled="disabled"
+                  ><html:span data-icon="copy"></html:span>
+                  <html:span data-l10n-id="mcp-copy">Copy token</html:span>
+                </html:button>
+                <html:button
+                  id="mcp-guide"
+                  class="text-button"
+                  data-l10n-id="mcp-guide"
+                  >Setup guide</html:button
+                >
+              </html:div>
+              <html:div id="mcp-manual-links"></html:div>
+            </html:details>
+          </html:section>
+        </html:section>
+        <html:section
+          id="view-skills"
+          class="view-panel"
+          hidden="hidden"
+          data-l10n-aria-label="view-skills-title"
+        >
+          <html:div class="card">
+            <html:span data-icon="layers" aria-hidden="true"></html:span>
+            <html:p data-l10n-id="skills-empty"
+              >No skills available yet.</html:p
+            >
+          </html:div>
+        </html:section>
         <html:section
           id="view-settings"
           class="view-panel"

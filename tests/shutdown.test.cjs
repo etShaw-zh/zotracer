@@ -74,6 +74,10 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
     {
       "../package.json": require("../package.json"),
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
+      "./modules/mcpReceiver": loadTS("src/modules/mcpReceiver.ts", {
+        Zotero,
+        ztoolkit,
+      }),
       "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
       "./modules/whatsNew": { prepareWhatsNew() {} },
@@ -442,4 +446,19 @@ test("startup exposes a safe diagnostic buffer without enabling verbose logging"
       ),
     ),
   );
+});
+
+test("an opted-in MCP receiver is registered during startup and retired before the database closes", async () => {
+  const env = setup(
+    {},
+    new Map([["extensions.zotero.zotracer.mcp.enabled", true]]),
+  );
+  env.Zotero.Server = { Endpoints: {} };
+  await env.hooks.onStartup();
+  assert.equal(env.Zotero.ZoTracer.Mcp?.isEnabled(), true);
+  assert.equal(typeof env.Zotero.Server.Endpoints["/zotracer/mcp"], "function");
+  const closing = env.listeners[0]();
+  assert.equal(env.Zotero.Server.Endpoints["/zotracer/mcp"], undefined);
+  env.finishClose();
+  await closing;
 });

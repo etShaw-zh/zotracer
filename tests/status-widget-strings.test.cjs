@@ -43,12 +43,14 @@ function setup({
   prefs = new Map(),
   catalog = true,
   notifications = [],
+  database = {},
 } = {}) {
   let currentLanguage = language;
   const captured = [],
     writes = [],
     marked = [],
     events = [],
+    activityListeners = new Set(),
     observers = new Map();
   const getString = catalog
     ? (id) => CATALOG[id] ?? `zotracer-${id}`
@@ -91,6 +93,7 @@ function setup({
             return true;
           },
           markAllNotificationsRead: async () => {},
+          ...database,
         }),
       },
     },
@@ -121,17 +124,26 @@ function setup({
           STATUS_WIDGET_SECONDARY_PREF: "statusWidget.secondary",
           installStatusWidget: (options) => {
             captured.push(options);
+            const unsubscribe = options.subscribe(() =>
+              events.push("scheduled"),
+            );
             return {
               refresh: async () => {},
               render: () => renders++,
               dispose() {
+                unsubscribe();
                 disposed++;
               },
             };
           },
         },
         "./activitiesLog": {
-          ActivityLog: { onChange: () => () => events.push("unsubscribed") },
+          ActivityLog: {
+            onChange(listener) {
+              activityListeners.add(listener);
+              return () => activityListeners.delete(listener);
+            },
+          },
         },
       },
     },
@@ -155,11 +167,13 @@ function setup({
     };
   }
   return {
+    Zotero,
     manager: UIManager.getInstance(),
     captured,
     marked,
     writes,
     events,
+    activityListeners,
     window,
     observers,
     ensureStatusWidgetDefaults,
@@ -359,6 +373,126 @@ test("annual curation, report snapshots, badge batches and review dates match al
       ),
     );
   }
+});
+
+async function reviewFixture(payload, database) {
+  const ui = setup({
+    notifications: [
+      {
+        id: "rediscover:PAPER001:100",
+        kind: "rediscover",
+        createdAt: 100,
+        readAt: null,
+        payload: { articleKey: "PAPER001", libraryID: 1, ...payload },
+      },
+    ],
+    database,
+  });
+  const calls = [];
+  const best = { id: 11, parentID: 1, isAttachment: () => true };
+  const article = {
+    id: 1,
+    key: "PAPER001",
+    getBestAttachment: async () => best,
+  };
+  const attachment = { id: 12, parentID: 1, isAttachment: () => true };
+  const annotation = { key: "ANN1", parentID: 12, isAnnotation: () => true };
+  ui.Zotero.Items = {
+    getByLibraryAndKeyAsync: async (library, key) => {
+      calls.push(["item", library, key]);
+      return { PAPER001: article, ANN1: annotation }[key] || false;
+    },
+    getAsync: async (id) => id === 12 && attachment,
+  };
+  const win = ui.window();
+  win.open = () => calls.push("dashboard");
+  win.ZoteroPane = {
+    viewAttachment: async (id, event, noLocate, options) =>
+      calls.push(["open", id, options?.location?.annotationID]),
+    selectItem: async (id) => calls.push(["select", id]),
+  };
+  await ui.manager.registerStatusWidget(win);
+  const { getUpdates, openUpdate } = ui.captured[0];
+  const { items } = await getUpdates();
+  return {
+    ui,
+    calls,
+    article,
+    annotation,
+    attachment,
+    open: () => openUpdate(items[0]),
+  };
+}
+
+test("clicking a review marks it read and opens the actual annotated attachment directly", async () => {
+  const f = await reviewFixture({ annotationKey: "ANN1" });
+  await f.open();
+  assert.deepEqual(f.ui.marked, ["rediscover:PAPER001:100"]);
+  assert.deepEqual(f.calls, [
+    ["item", 1, "PAPER001"],
+    ["item", 1, "ANN1"],
+    ["open", 12, "ANN1"],
+  ]);
+});
+
+test("reviews never resolve an unavailable paper in a different library", async () => {
+  const foreign = await reviewFixture({ libraryID: 7, annotationKey: "ANN1" });
+  await assert.rejects(foreign.open(), /unavailable/);
+  assert.deepEqual(foreign.calls, []);
+  const deleted = await reviewFixture({ annotationKey: "ANN1" });
+  deleted.article.deleted = true;
+  await assert.rejects(deleted.open(), /unavailable/);
+  assert.deepEqual(deleted.calls, [["item", 1, "PAPER001"]]);
+});
+
+test("a missing, deleted or reparented annotation opens the paper instead", async () => {
+  for (const key of ["MISSING", "deleted", "moved", "trashed"]) {
+    const f = await reviewFixture({
+      annotationKey: key === "MISSING" ? key : "ANN1",
+    });
+    if (key === "deleted") f.annotation.deleted = true;
+    if (key === "moved") f.attachment.parentID = 99;
+    if (key === "trashed") f.attachment.deleted = true;
+    await f.open();
+    assert.deepEqual(f.calls.at(-1), ["open", 11, undefined]);
+    assert.equal(f.calls.includes("dashboard"), false);
+  }
+});
+
+test("a note review opens the preferred attachment or selects an item without attachments", async () => {
+  const f = await reviewFixture({ annotationKey: null, summary: "A note" });
+  await f.open();
+  assert.deepEqual(f.calls, [
+    ["item", 1, "PAPER001"],
+    ["open", 11, undefined],
+  ]);
+  f.article.getBestAttachment = async () => false;
+  await f.open();
+  assert.deepEqual(f.calls.at(-1), ["select", 1]);
+});
+
+test("older reviews resolve their own excerpt only on click, even if marking read fails", async () => {
+  const f = await reviewFixture(
+    { summary: "Earlier quote", libraryID: undefined, articleKey: undefined },
+    {
+      markNotificationRead: async () => {
+        throw Error("read failed");
+      },
+      findReviewAnnotation: async (key, excerpt) => {
+        f.calls.push(["lookup", key, excerpt]);
+        return "ANN1";
+      },
+    },
+  );
+  assert.deepEqual(f.calls, []);
+  await f.open();
+  assert.ok(
+    f.calls.some(
+      (c) =>
+        c[0] === "lookup" && c[1] === "PAPER001" && c[2] === "Earlier quote",
+    ),
+  );
+  assert.deepEqual(f.calls.at(-1), ["open", 12, "ANN1"]);
 });
 
 const radarUpdate = {
@@ -608,13 +742,38 @@ test("slot changes are written to the matching preference", async () => {
   ]);
 });
 
-test("the widget is registered once per window and disposed with it", async () => {
+test("the widget still follows native activity when no MCP receiver is installed", async () => {
   const ui = setup();
   const win = ui.window();
   await ui.manager.registerStatusWidget(win);
   await ui.manager.registerStatusWidget(win);
   assert.equal(ui.captured.length, 1);
+  assert.equal(ui.activityListeners.size, 1);
+  for (const listener of ui.activityListeners) listener();
+  assert.deepEqual(ui.events, ["scheduled"]);
   await ui.manager.unregisterUI(win);
+  assert.equal(ui.activityListeners.size, 0);
+});
+
+test("MCP receipts use the same debounced refresh as native activity and unsubscribe with the widget", async () => {
+  const ui = setup();
+  const receipts = new Set();
+  ui.Zotero.ZoTracer.Mcp = {
+    onReceipt(listener) {
+      receipts.add(listener);
+      return () => receipts.delete(listener);
+    },
+  };
+  const win = ui.window();
+  await ui.manager.registerStatusWidget(win);
+  assert.equal(receipts.size, 1);
+  const [listener] = receipts;
+  assert.ok(ui.activityListeners.has(listener));
+  listener();
+  assert.deepEqual(ui.events, ["scheduled"]);
+  await ui.manager.unregisterUI(win);
+  assert.equal(receipts.size, 0);
+  assert.equal(ui.activityListeners.size, 0);
 });
 
 test("turning the summary off removes the pill and turning it back on restores it", async () => {

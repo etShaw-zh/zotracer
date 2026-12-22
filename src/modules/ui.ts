@@ -23,6 +23,7 @@ import {
   type MetricId,
 } from "./activitySummary";
 import { ActivityLog } from "./activitiesLog";
+import type { McpReceiver } from "./mcpReceiver";
 import type { NotificationRecord } from "./db/notifications";
 import type { ReportKind } from "./periodicReport";
 import { UPDATES_REVISION_PREF } from "./database";
@@ -863,12 +864,6 @@ function updateFromRecord(
         summary = label("summary", "");
       }
   }
-  let articleKey: string | undefined;
-  let libraryID: number | undefined;
-  if (row.kind === "rediscover") {
-    articleKey = String(payload.articleKey || "") || undefined;
-    libraryID = Number(payload.libraryID) || undefined;
-  }
   let time: string;
   try {
     time = new Date(row.createdAt).toLocaleDateString(locale, {
@@ -891,8 +886,16 @@ function updateFromRecord(
       row.kind === "system" && typeof payload.releaseVersion === "string"
         ? payload.releaseVersion
         : undefined,
-    articleKey,
-    libraryID,
+    ...(row.kind === "rediscover" && {
+      articleKey: label("articleKey", "") || undefined,
+      libraryID: Number(payload.libraryID) || undefined,
+      annotationKey: label("annotationKey", "") || undefined,
+      // A null key means this review deliberately points to the paper.
+      legacyExcerpt:
+        payload.annotationKey === undefined
+          ? label("summary", "") || undefined
+          : undefined,
+    }),
   };
 }
 
@@ -903,8 +906,6 @@ type DashboardRequest = {
   reportKind?: ReportKind;
   reportAnchor?: string;
   radarRun?: string;
-  rediscoverArticle?: string;
-  rediscoverLibrary?: number;
 };
 
 type RecoveryStatus = { status?: string };
@@ -919,6 +920,10 @@ type StatusDatabase = {
   countUnreadNotifications: () => Promise<number>;
   markNotificationRead: (id: string) => Promise<boolean>;
   markAllNotificationsRead: () => Promise<void>;
+  findReviewAnnotation: (
+    articleKey: string,
+    excerpt: string,
+  ) => Promise<string | null>;
   dismissRediscover: (
     articleKey: string,
     notificationId?: string,
@@ -927,6 +932,7 @@ type StatusDatabase = {
 
 type ZotracerNamespace = {
   DatabaseManager?: { getInstance: () => StatusDatabase };
+  Mcp?: Pick<McpReceiver, "onReceipt">;
 };
 
 type PrefsWithObservers = typeof Zotero.Prefs & {
@@ -1345,9 +1351,36 @@ export class UIManager {
             options.view = "insights";
             options.radarRun = update.id.slice("radar:".length);
           } else if (update.kind === "rediscover") {
-            options.view = "rediscover";
-            options.rediscoverArticle = update.articleKey;
-            options.rediscoverLibrary = update.libraryID;
+            const { libraryID, legacyExcerpt } = update;
+            // The stable review ID also contains the paper key.
+            const articleKey =
+              update.articleKey ||
+              /^rediscover:([a-z0-9]+):/i.exec(update.id)?.[1];
+            if (
+              !articleKey ||
+              (libraryID && libraryID !== Zotero.Libraries.userLibraryID)
+            )
+              throw Error("Review item unavailable");
+            let annotationKey = update.annotationKey;
+            if (legacyExcerpt) {
+              try {
+                annotationKey =
+                  (await database.findReviewAnnotation(
+                    articleKey,
+                    legacyExcerpt,
+                  )) ?? undefined;
+              } catch (error) {
+                ztoolkit.log(
+                  "[ZoTracer] Could not resolve old review excerpt",
+                  error,
+                );
+              }
+            }
+            return ResearchNavigation.getInstance().openReview(
+              win,
+              articleKey,
+              annotationKey,
+            );
           } else if (update.kind === "system") {
             options.view = "settings";
             if (update.releaseVersion)
@@ -1376,7 +1409,14 @@ export class UIManager {
             metric ?? "none",
           );
         },
-        subscribe: (listener) => ActivityLog.onChange(listener),
+        subscribe: (listener) => {
+          const offActivity = ActivityLog.onChange(listener);
+          const offReceipt = zotracerNamespace()?.Mcp?.onReceipt?.(listener);
+          return () => {
+            offActivity();
+            offReceipt?.();
+          };
+        },
         styleURL: `chrome://${config.addonRef}/content/statusWidget.css?v=${encodeURIComponent(version)}`,
         strings: {
           label: localizedString(
@@ -1512,14 +1552,6 @@ export class UIManager {
         params.push(`reportAnchor=${encodeURIComponent(options.reportAnchor)}`);
       if (options.radarRun)
         params.push(`radarRun=${encodeURIComponent(options.radarRun)}`);
-      if (options.rediscoverArticle)
-        params.push(
-          `rediscoverArticle=${encodeURIComponent(options.rediscoverArticle)}`,
-        );
-      if (options.rediscoverLibrary)
-        params.push(
-          `rediscoverLibrary=${encodeURIComponent(String(options.rediscoverLibrary))}`,
-        );
       const query = params.join("&");
       this.dashboard = win.open(
         `chrome://${config.addonRef}/content/activityLog.xhtml${query ? `?${query}` : ""}`,

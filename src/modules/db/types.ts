@@ -52,6 +52,8 @@ export interface ItemData {
     creators?: CreatorData[];
   };
 }
+export type ActivityActor = "human" | "ai" | "all";
+
 export interface ActivityData {
   event: string;
   sourceType: string;

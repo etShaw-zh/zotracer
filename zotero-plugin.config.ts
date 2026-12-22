@@ -1,3 +1,4 @@
+import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
@@ -27,6 +28,10 @@ export default defineConfig({
     // The dashboard scripts ship as one bundle built from src/dashboard.
     hooks: {
       "build:bundle": async (ctx) => {
+        await copyFile(
+          "scripts/mcp-activity.cjs",
+          join(ctx.dist, "addon/content/mcp-activity.cjs"),
+        );
         await buildDashboardBundle({
           root: process.cwd(),
           outfile: join(ctx.dist, "addon/content/dashboard.bundle.js"),

@@ -1,7 +1,9 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { loadTS } = require("./helpers/sqlite.cjs");
-const { selectRediscover } = loadTS("src/modules/rediscoverUpdates.ts");
+const { selectRediscover, matchReviewAnnotation } = loadTS(
+  "src/modules/rediscoverUpdates.ts",
+);
 
 const rows = [
   {
@@ -39,6 +41,7 @@ test("rediscover picks an unseen annotation or note with readable text", () => {
   assert.equal(candidate.articleKey, "PAPER001");
   assert.equal(candidate.libraryID, 1);
   assert.equal(candidate.excerpt, "Key idea");
+  assert.equal(candidate.annotationKey, null, "no synthetic Zotero keys");
 });
 
 test("rediscover skips seen articles, empty text and non-note activity", () => {
@@ -87,8 +90,7 @@ test("a candidate carries the signals that explain its recommendation", () => {
   );
 });
 
-test("an inbox review and its linked card use the same item keys, dates and featured fragment", async () => {
-  const discovery = await import("../src/dashboard/discovery-model.mjs");
+test("reviews target the featured item and count only its latest snapshot", () => {
   const now = new Date(2026, 11, 20);
   const events = [
     annotation("PAPER", "2026-06-15", { id: 1, annotationKey: "A1" }),
@@ -112,80 +114,91 @@ test("an inbox review and its linked card use the same item keys, dates and feat
       timestamp: "2026-06-19 09:00:00",
     },
   ];
-  function check(expectedKind, expectedDays, date) {
+  function check(expectedKind, expectedDays, date, annotationKey) {
     const notification = selectRediscover(events, new Set(), {
       now: +now,
       from: 0,
       to: +now,
     });
-    const [card] = discovery.reviewPicks(
-      discovery.buildEvidence(events).reverse(),
-      now,
-      1,
-      { includeAllDates: true },
-    );
-    for (const reason of [notification.reason, card.reason]) {
-      assert.equal(reason.kind, expectedKind);
-      assert.equal(reason.annotations, 2);
-      assert.equal(reason.notes, events.length - 3);
-      assert.equal(reason.days, expectedDays);
-    }
+    assert.equal(notification.reason.kind, expectedKind);
+    assert.equal(notification.reason.annotations, 2);
+    assert.equal(notification.reason.notes, events.length - 3);
+    assert.equal(notification.reason.days, expectedDays);
     assert.equal(notification.reason.recordedDate, date);
-    assert.equal(card.evidence[0].timestamp.slice(0, 10), date);
+    assert.equal(notification.annotationKey, annotationKey);
   }
-  check("annotations", 2, "2026-06-17");
+  check("annotations", 2, "2026-06-17", "A2");
   events.push(
     { ...events[3], id: 5, noteKey: "N2" },
     { ...events[3], id: 6, noteKey: "N3" },
   );
-  check("notes", 1, "2026-06-19");
+  check("notes", 1, "2026-06-19", null);
+  events[0].annotationComment = "Important";
+  check("comment", 2, "2026-06-15", "A1");
 });
 
-test("the weekly message and Rediscover rank the same article", async () => {
-  const discovery = (await import("../src/dashboard/discovery-model.mjs"))
-    .default;
-  const now = +new Date(2026, 11, 11);
-  const rows = [
-    {
-      articleKey: "A",
-      libraryId: 1,
-      articleTitle: "Commented",
-      activityType: "add_annotation",
-      annotationText: "quoted",
-      annotationComment: "my own comment",
-      timestamp: "2026-06-01 10:00:00",
-    },
-    {
-      articleKey: "B",
-      libraryId: 1,
-      articleTitle: "Marked",
-      activityType: "add_annotation",
-      annotationText: "another",
-      timestamp: "2026-06-02 10:00:00",
-    },
-  ];
-  const candidate = selectRediscover(rows, new Set(), {
-    from: now - 365 * 86400000,
-    to: now - 90 * 86400000,
-    now,
-  });
-  const evidence = discovery.buildEvidence(
-    rows.map((row, index) => ({
-      id: index + 1,
-      itemType: "annotation",
-      annotationKey: "K" + index,
-      articleKey: row.articleKey,
-      articleTitle: row.articleTitle,
-      libraryId: row.libraryId,
-      timestamp: row.timestamp,
-      annotationText: row.annotationText,
-      annotationComment: row.annotationComment || "",
-    })),
+test("review excerpts normalize note markup and skip empty or shared text", () => {
+  const note = {
+    articleKey: "ONE",
+    libraryId: 1,
+    noteKey: "NOTE",
+    activityType: "add_note",
+    noteText: "<p>Hello&nbsp;&amp; &#65;</p><script>bad()</script>",
+  };
+  const review = selectRediscover([note], new Set());
+  assert.equal(review.excerpt, "Hello & A");
+  assert.equal(review.annotationKey, null);
+  const citation = '<div data-schema-version="9" data-citation-items="%5B%7B';
+  assert.equal(
+    selectRediscover(
+      [
+        { ...note, noteText: citation },
+        { ...note, attribution: "shared-unattributed" },
+        { ...note, libraryId: 0 },
+      ],
+      new Set(),
+    ),
+    null,
   );
-  const pick = discovery.reviewPicks(evidence, new Date(now), 5)[0];
-  assert.equal(candidate.articleKey, pick.articleKey);
-  assert.equal(candidate.reason.kind, pick.reason.kind);
-  assert.equal(candidate.title, pick.title);
+});
+
+test("duplicate passages on distinct items count separately and keys are scoped by library", () => {
+  const row = annotation("PAPER", "2026-06-01", { annotationKey: "FIRST" });
+  const pick = selectRediscover(
+    [
+      row,
+      { ...row, libraryId: 2 },
+      {
+        ...row,
+        libraryId: 2,
+        annotationKey: "SECOND",
+        annotationComment: "Question",
+      },
+    ],
+    new Set(),
+  );
+  assert.equal(pick.libraryID, 2);
+  assert.equal(pick.reason.annotations, 2);
+  assert.equal(pick.annotationKey, "SECOND");
+  assert.equal(pick.excerpt, "Question");
+});
+
+test("legacy excerpts still resolve after generating or replacing a cached heading", () => {
+  const row = annotation("PAPER", "2026-06-01", {
+    annotationKey: "FIRST",
+    annotationText: "Original text ".repeat(20),
+  });
+  const plain = selectRediscover([row], new Set()).excerpt;
+  const headed = { ...row, annotationTitle: "Today's title" };
+  const summary = selectRediscover([headed], new Set()).excerpt;
+  assert.ok(summary.startsWith("AI · Today's title — "));
+  assert.equal(summary.length, 160);
+  assert.equal(matchReviewAnnotation([headed], plain), "FIRST");
+  assert.equal(matchReviewAnnotation([row], summary), "FIRST");
+  assert.equal(
+    matchReviewAnnotation([headed, { ...row, annotationKey: "OTHER" }], plain),
+    null,
+  );
 });
 
 test("the reader's own words outrank an equally marked-up article", () => {

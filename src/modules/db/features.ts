@@ -1,4 +1,5 @@
 import { TITLE_SCHEMA } from "./annotation-titles";
+import { createMcpArticleSchema, createMcpSchema } from "./mcp";
 import type { Connection } from "./types";
 
 export interface FeatureMigration {
@@ -76,6 +77,35 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
       await db.queryAsync(
         "CREATE TABLE IF NOT EXISTS radar_feedback (entry_id TEXT PRIMARY KEY, value TEXT NOT NULL CHECK(value IN ('dismiss','useful')), paper_json TEXT, updated_at INTEGER NOT NULL)",
       );
+    },
+  },
+  {
+    id: "2026-12-mcp-activities",
+    description: "Keep MCP calls separate from personal research activity",
+    apply: createMcpSchema,
+  },
+  {
+    id: "2026-12-mcp-timeline-order",
+    description: "Index existing MCP calls for dashboard activity ordering",
+    apply: async (db) => {
+      await db.queryAsync(
+        "CREATE INDEX IF NOT EXISTS mcp_activities_local_time ON mcp_activities(timestamp,id)",
+      );
+    },
+  },
+  {
+    id: "2026-12-mcp-activity-articles",
+    description:
+      "Associate searches and batch calls with each unique parent article",
+    apply: createMcpArticleSchema,
+  },
+  {
+    id: "2026-12-mcp-local-agent",
+    description: "Store the optional agent declared on local API calls",
+    apply: async (db) => {
+      const columns = await db.queryAsync("PRAGMA table_info(mcp_activities)");
+      if (!columns.some((column) => column.name === "agent"))
+        await db.queryAsync("ALTER TABLE mcp_activities ADD COLUMN agent TEXT");
     },
   },
 ];

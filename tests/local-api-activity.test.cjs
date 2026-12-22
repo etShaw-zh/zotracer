@@ -1,0 +1,691 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { webcrypto } = require("node:crypto");
+const { loadTS, Connection, hash } = require("./helpers/sqlite.cjs");
+
+const base = "/api/users/:userID/";
+const group = "/api/groups/:groupID/";
+const tick = () => new Promise(setImmediate);
+
+function setup(record) {
+  const prefs = new Map([["httpServer.localAPI.enabled", true]]);
+  const events = [];
+  const endpoints = {};
+  const items = new Map();
+  class Original {
+    supportedMethods = ["GET", "POST"];
+    init(request) {
+      assert.ok(this instanceof Original);
+      request.libraryID = request.pathParams.groupID ? 6 : 5;
+      request.headers = new global.Headers(request.headers);
+      return request.response;
+    }
+  }
+  for (const prefix of [base, group])
+    for (const path of [
+      "items",
+      "items/top",
+      "items/:itemKey",
+      "items/:itemKey/children",
+      "items/:itemKey/fulltext",
+      "items/:itemKey/file/view/url",
+      "collections/:collectionKey/items/top",
+      "searches/:searchKey/items",
+      "tags",
+      "collections",
+      "groups",
+      "fulltext",
+      "settings",
+    ])
+      endpoints[prefix + path] = Original;
+  for (const path of [
+    "/api/",
+    "/api/schema",
+    "/connector/ping",
+    "/connector/import",
+    "/beaver/mcp",
+  ])
+    endpoints[path] = Original;
+
+  const Zotero = {
+    getMainWindow: () => ({
+      crypto: webcrypto,
+      TextEncoder: global.TextEncoder,
+    }),
+    Prefs: { get: (k) => prefs.get(k), set: (k, v) => prefs.set(k, v) },
+    Server: { Endpoints: endpoints, port: 23124 },
+    Libraries: { userLibraryID: 5 },
+    Groups: { getLibraryIDFromGroupID: (id) => (id === 123 ? 6 : false) },
+    Items: {
+      getByLibraryAndKeyAsync: async (id, key) => items.get(id + ":" + key),
+      getAsync: async (id) => items.get(id),
+    },
+  };
+  const { McpReceiver, validMcpActivity } = loadTS(
+    "src/modules/mcpReceiver.ts",
+    { Zotero },
+  );
+  const create = () =>
+    new McpReceiver(
+      async (event) => {
+        if (record && !(await record(event))) return false;
+        events.push({ ...event });
+        return true;
+      },
+      { getMcpToken: async () => "", saveMcpToken: async () => {} },
+    );
+  const receiver = create();
+  function request(path, options = {}) {
+    const init = new endpoints[path]();
+    assert.equal(init.init.length, 1);
+    assert.deepEqual(init.supportedMethods, ["GET", "POST"]);
+    const response = options.response ?? [
+      200,
+      { "Total-Results": 99 },
+      "PRIVATE BODY",
+    ];
+    const result = init.init({
+      method: "GET",
+      headers: {
+        "user-agent": "Python-urllib/3.12",
+        "zotero-api-version": "3",
+      },
+      pathParams: path.startsWith(group) ? { groupID: "123" } : { userID: "0" },
+      searchParams: new global.URLSearchParams("q=PRIVATE&start=1&limit=5"),
+      ...options,
+      response,
+    });
+    assert.equal(result, response, "preserves original response/promise");
+    return result;
+  }
+  return {
+    receiver,
+    create,
+    endpoints,
+    events,
+    request,
+    prefs,
+    items,
+    Original,
+    Zotero,
+    validMcpActivity,
+  };
+}
+
+test("local API observation is an independent opt-in with reversible endpoint ownership", async () => {
+  const {
+    receiver,
+    create,
+    endpoints,
+    request,
+    events,
+    Original,
+    prefs,
+    Zotero,
+  } = setup();
+  assert.equal(receiver.diagnostics().port, 23124);
+  assert.equal(receiver.diagnostics().listening, true);
+  assert.equal(receiver.diagnostics().localEnabled, false);
+  assert.equal(endpoints[base + "items"], Original);
+  await receiver.setLocalEnabled(true);
+  assert.equal(receiver.diagnostics().observing, true);
+  assert.equal(receiver.isEnabled(), false);
+  assert.equal(endpoints["/zotracer/mcp"], undefined);
+  const installed = endpoints[base + "items"];
+  await receiver.setLocalEnabled(true);
+  assert.equal(endpoints[base + "items"], installed);
+  assert.notEqual(installed, Original);
+  for (const path of [
+    "/api/",
+    "/api/schema",
+    "/connector/ping",
+    "/beaver/mcp",
+    base + "settings",
+    base + "fulltext",
+  ])
+    assert.equal(endpoints[path], Original);
+  const replacement = class extends installed {};
+  endpoints[base + "items"] = replacement;
+  receiver.stop();
+  assert.equal(endpoints[base + "items/top"], Original);
+  assert.equal(endpoints[base + "items"], replacement);
+  request(base + "items");
+  await tick();
+  assert.deepEqual(events, []);
+  const next = create();
+  assert.equal(next.diagnostics().observing, true);
+  prefs.set("httpServer.localAPI.enabled", false);
+  assert.equal(next.diagnostics().apiEnabled, false);
+  Object.defineProperty(Zotero.Server, "port", {
+    get() {
+      throw new Error("offline");
+    },
+  });
+  assert.equal(next.diagnostics().listening, false);
+  await next.setLocalEnabled(false);
+  assert.equal(endpoints[base + "items/top"], Original);
+  next.stop();
+  assert.equal(create().diagnostics().localEnabled, false);
+  await assert.rejects(next.setLocalEnabled(true));
+});
+
+test("Skill and direct API requests count once per successful page and retain no inputs or content", async () => {
+  const { receiver, events, request, validMcpActivity } = setup();
+  await receiver.setLocalEnabled(true);
+  let count = 0;
+  receiver.onReceipt(() => count++);
+  request(base + "items/top", {
+    response: Promise.resolve([200, { "Total-Results": "18" }, "PRIVATE"]),
+  });
+  request(group + "collections/:collectionKey/items/top", {
+    headers: { "user-agent": "curl" },
+    searchParams: new global.URLSearchParams("start=98&limit=5"),
+  });
+  request(base + "items", { response: [200, { "Total-Results": "0" }] });
+  await tick();
+  assert.equal(events.length, 3);
+  assert.equal(count, 3);
+  assert.deepEqual(events.map((e) => e.resultCount).sort(), [0, 1, 5]);
+  assert.equal(events.find((e) => e.libraryId === 6).resultCount, 1);
+  assert.equal(new Set(events.map((e) => e.callId)).size, 3);
+  for (const event of events) {
+    assert.equal(event.client, "local-api");
+    assert.equal(event.action, "search");
+    assert.match(event.callId, /^[a-f0-9]{32}$/);
+    assert.equal(
+      validMcpActivity({
+        client: event.client,
+        action: "search",
+        tool: "zotero_search_items",
+        callId: event.callId,
+      }),
+      false,
+    );
+  }
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE|Python|curl|headers|q=/);
+});
+
+test("observes item metadata and full text against the parent without recording probes, failures or background sync", async () => {
+  const { receiver, events, request, items } = setup();
+  await receiver.setLocalEnabled(true);
+  items.set("6:PDF12345", { libraryID: 6, parentID: 10 });
+  items.set(10, { libraryID: 6, key: "PAPER123", isRegularItem: () => true });
+  const pathParams = { groupID: "123", itemKey: "PDF12345" };
+  for (const suffix of ["", "/children", "/fulltext", "/file/view/url"])
+    request(group + "items/:itemKey" + suffix, { pathParams });
+  request("/connector/import", {
+    method: "POST",
+    searchParams: new global.URLSearchParams("session=codex-PRIVATE"),
+    response: [201, "application/json", "PRIVATE"],
+  });
+  request(base + "items", { response: [403, "text/plain", "denied"] });
+  request(base + "items", { response: [304] });
+  request(base + "items", { headers: { origin: "https://example.com" } });
+  request(base + "items", { headers: { "user-agent": "Zotero-MCP/1.0" } });
+  request(base + "items", {
+    searchParams: new global.URLSearchParams("since=0&format=versions"),
+  });
+  request(base + "items", {
+    searchParams: new global.URLSearchParams("format=keys"),
+  });
+  request("/api/");
+  request("/connector/ping");
+  await assert.rejects(
+    request(base + "items", {
+      response: Promise.reject(new Error("original failure")),
+    }),
+  );
+  await tick();
+  assert.equal(events.length, 5);
+  assert.deepEqual(events.map((e) => e.action).sort(), [
+    "fulltext",
+    "metadata",
+    "metadata",
+    "metadata",
+    "write",
+  ]);
+  for (const event of events.filter((e) => e.action !== "write")) {
+    assert.equal(event.itemKey, "PAPER123");
+    assert.equal(event.libraryId, 6);
+  }
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+});
+
+test("disabling cancels in-flight requests and database failures cannot break Zotero responses", async () => {
+  let fail = true;
+  const { receiver, events, request } = setup(() => {
+    if (fail) throw new Error("PRIVATE");
+    return true;
+  });
+  await receiver.setLocalEnabled(true);
+  let finish;
+  const pending = request(base + "items", {
+    response: new Promise((resolve) => {
+      finish = resolve;
+    }),
+  });
+  await receiver.setLocalEnabled(false);
+  await receiver.setLocalEnabled(true);
+  finish([200]);
+  await pending;
+  await tick();
+  assert.equal(receiver.diagnostics().localError, undefined);
+  request(base + "items");
+  await tick();
+  assert.equal(receiver.diagnostics().localError, "storage");
+  assert.doesNotMatch(JSON.stringify(receiver.diagnostics()), /PRIVATE/);
+  assert.equal(events.length, 0);
+  fail = false;
+  request(base + "items");
+  await tick();
+  assert.equal(events.length, 1);
+  assert.equal(receiver.diagnostics().localError, undefined);
+});
+
+test("local API events are visible through the real SQLite activity and connector queries", async (t) => {
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      DBConnection: Connection,
+      Libraries: { getAll: () => [] },
+      Utilities: { Internal: { md5: hash } },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  t.after(() => manager.cleanup());
+  await manager.init();
+  const { receiver, request } = setup((event) =>
+    manager.recordMcpActivity(event),
+  );
+  await receiver.setLocalEnabled(true);
+  const received = new Promise((resolve) => receiver.onReceipt(resolve));
+  request(base + "items/top");
+  await received;
+  const rows = await manager.getDashboardActivitiesPage({ actor: "ai" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].client, "local-api");
+  assert.equal(rows[0].resultCount, 5);
+  assert.equal((await manager.getMcpConnectorStatus())[0].client, "local-api");
+  assert.equal((await manager.getDashboardSummary()).total, 0);
+});
+
+test("imports respect Zotero's API switch and cannot mask unavailable search endpoints", async () => {
+  const { receiver, endpoints, prefs, Original, events, request } = setup();
+  for (const path of Object.keys(endpoints)) {
+    if (path.includes("/items")) delete endpoints[path];
+  }
+  await receiver.setLocalEnabled(true);
+  assert.equal(receiver.diagnostics().observing, false);
+  assert.equal(receiver.diagnostics().localError, "unsupported");
+  assert.equal(endpoints["/connector/import"], Original);
+  endpoints[base + "items/top"] = Original;
+  await receiver.clientStates().catch(() => {}); // This mock has no platform I/O.
+  assert.equal(receiver.diagnostics().observing, true);
+  prefs.set("httpServer.localAPI.enabled", false);
+  request("/connector/import", { method: "POST", response: [201] });
+  await tick();
+  assert.deepEqual(events, []);
+});
+
+test("record successful item writes without exposing submitted fields or counting failed batches", async () => {
+  const { receiver, events, request, items } = setup();
+  await receiver.setLocalEnabled(true);
+  const pathParams = { itemKey: "PAPER123" };
+  items.set("5:PAPER123", {
+    libraryID: 5,
+    key: "PAPER123",
+    isRegularItem: () => true,
+  });
+  for (const method of ["PATCH", "PUT", "DELETE"])
+    request(base + "items/:itemKey", {
+      method,
+      pathParams,
+      data: { title: "PRIVATE" },
+      response: 204,
+    });
+  request(base + "items", {
+    method: "POST",
+    response: [
+      200,
+      {},
+      JSON.stringify({ successful: { 0: { title: "PRIVATE" } }, failed: {} }),
+    ],
+  });
+  request(base + "items", {
+    method: "POST",
+    response: [
+      200,
+      {},
+      JSON.stringify({ successful: {}, failed: { 0: "failure" } }),
+    ],
+  });
+  request(base + "items", { method: "POST", response: [401] });
+  request(base + "items", { method: "DELETE", response: [204] });
+  request(base + "items", { headers: { "x-zotracer-skip": "1" } });
+  request(base + "items", { headers: { "user-agent": "Beaver/1.0" } });
+  await tick();
+  assert.equal(events.length, 5);
+  assert.equal(events.filter((e) => e.itemKey === "PAPER123").length, 2);
+  assert.equal(events.filter((e) => e.action === "write").length, 5);
+  assert.equal(events.find((e) => e.tool === "write_items").resultCount, 1);
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+});
+
+test("one local search links every distinct returned parent in page order, even for a single hit", async () => {
+  const { receiver, events, items, request } = setup();
+  await receiver.setLocalEnabled(true);
+  const article = (key) => ({ libraryID: 5, key, isRegularItem: () => true });
+  items.set("5:PAPER001", article("PAPER001"));
+  items.set("5:PAPER002", article("PAPER002"));
+  items.set("5:FILE0001", { libraryID: 5, parentID: 24 });
+  items.set(24, items.get("5:PAPER001"));
+  items.set("5:MISSING1", Promise.resolve(false));
+  items.set("5:DELETED1", { ...article("DELETED1"), deleted: true });
+  items.set("5:STAND001", { libraryID: 5, isRegularItem: () => false });
+  const page = [
+    { key: "FILE0001", data: { title: "PRIVATE PDF" } },
+    { key: "PAPER002" },
+    { data: { key: "PAPER001" } },
+    { key: "STAND001" },
+    { key: "DELETED1" },
+    { key: "MISSING1" },
+  ];
+  request(base + "items/top", {
+    response: [200, { "Total-Results": 99 }, JSON.stringify(page)],
+    searchParams: new global.URLSearchParams("q=PRIVATE&limit=6&start=9"),
+  });
+  await tick();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].resultCount, 6);
+  assert.deepEqual(JSON.parse(JSON.stringify(events[0].articles)), [
+    { libraryId: 5, itemKey: "PAPER001" },
+    { libraryId: 5, itemKey: "PAPER002" },
+  ]);
+  assert.equal(events[0].itemKey, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /PRIVATE|FILE0001|DELETED1|MISSING1|STAND001|itemKeys/,
+  );
+  request(base + "items", { response: [200, {}, JSON.stringify([page[2]])] });
+  await tick();
+  assert.equal(events[1].articles[0].itemKey, "PAPER001");
+  assert.equal(events[1].resultCount, 1);
+  request(base + "collections", { response: [200, {}, JSON.stringify(page)] });
+  await tick();
+  assert.equal(events[2].articles, undefined);
+});
+
+test("Zotero's paged response formatter supplies actual keys for non-JSON exports, without extra API calls", async () => {
+  const { receiver, events, items, Original, endpoints } = setup();
+  const page = [{ key: "PAPER001" }, { key: "PAPER002" }];
+  for (const { key } of page)
+    items.set("5:" + key, { key, libraryID: 5, isRegularItem: () => true });
+  let formatted = 0;
+  class Export extends Original {
+    init(request) {
+      request.libraryID = 5;
+      return this.makeDataObjectResponse(request, page, {
+        "Total-Results": 14,
+      });
+    }
+    async makeDataObjectResponse(req, items, headers) {
+      assert.equal(items, page);
+      formatted++;
+      return [200, headers, "PRIVATE BIBTEX"];
+    }
+  }
+  endpoints[base + "items"] = Export;
+  await receiver.setLocalEnabled(true);
+  const response = await new endpoints[base + "items"]().init({
+    method: "GET",
+    headers: {},
+    pathParams: {},
+    searchParams: new global.URLSearchParams("format=bibtex&limit=2"),
+  });
+  assert.equal(response[2], "PRIVATE BIBTEX");
+  await tick();
+  assert.equal(formatted, 1);
+  assert.equal(events.length, 1);
+  assert.deepEqual(
+    Array.from(events[0].articles, (a) => a.itemKey),
+    ["PAPER001", "PAPER002"],
+  );
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+});
+
+test("batch writes link successful entries only and preserve ordinary call totals", async () => {
+  const { receiver, events, items, request } = setup();
+  await receiver.setLocalEnabled(true);
+  for (const key of ["PAPER001", "PAPER002", "PAPER003"])
+    items.set("5:" + key, { libraryID: 5, key, isRegularItem: () => true });
+  request(base + "items", {
+    method: "POST",
+    response: [
+      200,
+      {},
+      JSON.stringify({
+        successful: {
+          0: { key: "PAPER002", data: { title: "PRIVATE" } },
+          2: { key: "PAPER001" },
+        },
+        success: { 0: "PAPER002", 2: "PAPER001" },
+        failed: { 1: { key: "PAPER003" } },
+      }),
+    ],
+  });
+  await tick();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].resultCount, 2);
+  assert.deepEqual(
+    Array.from(events[0].articles, (a) => a.itemKey),
+    ["PAPER002", "PAPER001"],
+  );
+  assert.doesNotMatch(JSON.stringify(events), /PAPER003|PRIVATE/);
+});
+
+test("the Skill can link unambiguous Connector imports and filtered key-only searches", async () => {
+  const { receiver, events, items, request, Zotero } = setup();
+  Zotero.Libraries.getAll = () => [{ libraryID: 5 }, { libraryID: 6 }];
+  Zotero.Items.getIDFromLibraryAndKey = (id, key) => items.has(id + ":" + key);
+  await receiver.setLocalEnabled(true);
+  for (const [libraryID, key] of [
+    [5, "PAPER001"],
+    [6, "PAPER002"],
+    [5, "PAPER002"],
+  ])
+    items.set(libraryID + ":" + key, {
+      key,
+      libraryID,
+      isRegularItem: () => true,
+    });
+  const results = [{ key: "PAPER001" }, { key: "PAPER002" }];
+  request("/connector/import", {
+    method: "POST",
+    response: [201, "application/json", JSON.stringify(results)],
+  });
+  request(base + "items/top", {
+    searchParams: new global.URLSearchParams("format=keys&q=PRIVATE"),
+    response: [200, "text/plain", "PAPER001\nPAPER002\n"],
+  });
+  await tick();
+  assert.equal(events.length, 2);
+  const imported = events.find((e) => e.tool === "import_items");
+  assert.equal(imported.resultCount, 2);
+  assert.deepEqual(
+    Array.from(imported.articles, (a) => a.itemKey),
+    ["PAPER001"],
+  );
+  assert.deepEqual(
+    Array.from(
+      events.find((e) => e.action === "search").articles,
+      (a) => a.itemKey,
+    ),
+    ["PAPER001", "PAPER002"],
+  );
+});
+
+test("agent hints survive Zotero replacing the headers and cannot impersonate a signed receipt", async () => {
+  const { receiver, request, events } = setup();
+  await receiver.setLocalEnabled(true);
+  const path = base + "items/top";
+  for (const agent of [
+    "codex",
+    "claude-code",
+    "cursor",
+    "antigravity",
+    "deepseek-harness",
+    "grok-build",
+    "gemini-cli",
+  ]) {
+    request(path, {
+      headers: {
+        "x-zotracer-agent": agent,
+        "user-agent": "Python-urllib/3.14",
+      },
+    });
+  }
+  request(path, { headers: { "user-agent": "Codex/1.0" } });
+  request(path, {
+    headers: {
+      "user-agent": "Cursor/2.0",
+      "x-zotracer-agent": " Claude-Code ",
+    },
+  });
+  request(path, {
+    headers: {
+      "user-agent": "Python-urllib/3.14",
+      "x-zotracer-agent": "PRIVATE",
+    },
+  });
+  request(path, { headers: { "user-agent": "Python-urllib/3.14" } });
+  request(path, { headers: { "user-agent": "not-codex/1.2" } });
+  request(path, { headers: { "x-zotracer-agent": "proxy" } });
+  request(path, {
+    headers: { "x-zotracer-agent": "codex", "x-zotracer-skip": "1" },
+  });
+  request(path, {
+    headers: { "x-zotracer-agent": "codex", "user-agent": "Beaver-Zotero/1.0" },
+  });
+  request(path, {
+    headers: { "x-zotracer-agent": "codex", origin: "https://example.org" },
+  });
+  request("/connector/import", {
+    method: "POST",
+    searchParams: new global.URLSearchParams("session=codex-PRIVATE"),
+    response: [201],
+  });
+  request("/connector/import", {
+    method: "POST",
+    searchParams: new global.URLSearchParams("session=codex-PRIVATE"),
+    headers: { "x-zotracer-agent": "cursor" },
+    response: [201],
+  });
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.agent),
+    [
+      "codex",
+      "claude-code",
+      "cursor",
+      "antigravity",
+      "deepseek-harness",
+      "grok-build",
+      "gemini-cli",
+      "codex",
+      "claude-code",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "codex",
+      "cursor",
+    ],
+  );
+  assert.ok(events.every((e) => e.client === "local-api"));
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /PRIVATE|urllib|user-agent|x-zotracer/i,
+  );
+});
+
+test("the local Skill and signed MCP calls share a Codex filter, with independent connector status", async (t) => {
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      DBConnection: Connection,
+      Libraries: { getAll: () => [] },
+      Utilities: { Internal: { md5: hash } },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  t.after(() => manager.cleanup());
+  const { receiver, request } = setup((event) =>
+    manager.recordMcpActivity(event),
+  );
+  await receiver.setLocalEnabled(true);
+  const got = new Promise((resolve) => receiver.onReceipt(resolve));
+  request(base + "items/top", { headers: { "x-zotracer-agent": "codex" } });
+  await got;
+  assert.deepEqual(
+    Array.from(await manager.getMcpConnectorStatus(), (r) => r.client),
+    ["local-api"],
+  );
+  await manager.recordMcpActivity({
+    client: "codex",
+    callId: "a".repeat(32),
+    action: "search",
+    tool: "zotero_search_items",
+    libraryId: null,
+  });
+  const model = (await import("../src/dashboard/model.mjs")).default;
+  const rows = await manager.getDashboardActivitiesPage({ actor: "ai" });
+  assert.deepEqual([...model.clientActivityCounts(rows)], [["codex", 2]]);
+  assert.equal(model.filterActivities(rows, { clients: ["codex"] }).length, 2);
+  assert.equal((await manager.getMcpConnectorStatus()).length, 2);
+});
+
+test("the launcher labels a single Skill invocation without altering the installed helper", (t) => {
+  const { spawnSync } = require("node:child_process");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const os = require("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zo-skill-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const helper = path.join(dir, "zotero.py");
+  const source = `import json
+API_VERSION_HEADERS = {"Zotero-API-Version": "3"}
+CONNECTOR_HEADERS = {"X-Zotero-Connector-API-Version": "3"}
+def main(args):
+    print(json.dumps([args, API_VERSION_HEADERS, CONNECTOR_HEADERS]))
+    return 0
+`;
+  fs.writeFileSync(helper, source);
+  const launch = (agent, base = "http://127.0.0.1:23124") =>
+    spawnSync(
+      "python3",
+      [
+        "-B",
+        "scripts/zotero_skill.py",
+        "--agent",
+        agent,
+        helper,
+        "search",
+        "two words",
+        "--json",
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, ZOTERO_LOCAL_BASE_URL: base },
+      },
+    );
+  const run = launch("codex");
+  if (run.error?.code === "ENOENT")
+    return t.skip("Python 3 is required for the optional Skill launcher");
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), [
+    ["search", "two words", "--json"],
+    { "Zotero-API-Version": "3", "X-ZoTracer-Agent": "codex" },
+    { "X-Zotero-Connector-API-Version": "3", "X-ZoTracer-Agent": "codex" },
+  ]);
+  assert.notEqual(launch("proxy").status, 0);
+  assert.notEqual(launch("codex", "https://example.org").status, 0);
+  assert.equal(fs.readFileSync(helper, "utf8"), source);
+});

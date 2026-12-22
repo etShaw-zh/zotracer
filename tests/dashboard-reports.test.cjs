@@ -830,11 +830,13 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       label.textContent,
       count.textContent,
     ]),
-    model.categoryDefinitions.map(({ color, id }, i) => [
-      color,
-      l10n.t("category-" + id),
-      ["0", "3", "0", "1", "0"][i],
-    ]),
+    model
+      .categoriesFor({})
+      .map(({ color, id }, i) => [
+        color,
+        l10n.t("category-" + id),
+        ["0", "3", "0", "1", "0"][i],
+      ]),
   );
   const may = byClass("report-bars").children[4].firstChild;
   assert.equal(

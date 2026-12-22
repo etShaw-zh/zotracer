@@ -1,6 +1,6 @@
 # Research updates
 
-Click ZoTracer in the upper-right corner of Zotero and open **Updates** in the sidebar. Choose a Literature Radar digest, a monthly or annual report, a badge unlock or a suggestion for revisiting past work to open it in the dashboard.
+Click ZoTracer in the upper-right corner of Zotero and open **Updates** in the sidebar. Click a **Review** reminder to open the paper directly in Zotero. Literature Radar digests, monthly and annual reports and badge unlocks open in the dashboard.
 
 ## Goals and non-goals
 
@@ -19,7 +19,7 @@ Non-goals: OS notifications, a public feed, leaderboards, AI-generated messages,
 | --------------------- | ----------------------------------------------------------------------- |
 | Title-bar status icon | Shows the current metric, the unread state, and opens the updates panel |
 | Updates panel         | Headline stats and heatmap first, then a guided message list            |
-| Dashboard             | Literature Radar, Milestones, Rediscover and Settings                   |
+| Dashboard             | Literature Radar, Milestones and Settings                               |
 | Settings → Status bar | Title-bar controls and notification preferences                         |
 
 The status icon is drawn as a 16px brand mark. The unread indicator sits on that mark, not on the far edge of the whole pill.
@@ -28,13 +28,13 @@ The status icon is drawn as a 16px brand mark. The unread indicator sits on that
 
 There are five message kinds.
 
-| Kind                      | Trigger                                       | Frequency                   | Default | Primary action                    |
-| ------------------------- | --------------------------------------------- | --------------------------- | ------- | --------------------------------- |
-| `badge`                   | A milestone tier is reached                   | Once per badge tier         | On      | Open Milestones                   |
-| `report` (`month`/`year`) | A completed month or year has activity        | Once per period             | Both on | Open that month or year           |
-| `radar`                   | A scheduled digest has recommendations        | Once per scheduled date     | Manual  | Open that daily digest            |
-| `rediscover`              | An old annotation or note is worth revisiting | At most one every four days | On      | Open the personal Rediscover card |
-| `system`                  | Update, storage or one-time introduction      | Rare                        | On      | Open Settings                     |
+| Kind                      | Trigger                                       | Frequency                   | Default | Primary action           |
+| ------------------------- | --------------------------------------------- | --------------------------- | ------- | ------------------------ |
+| `badge`                   | A milestone tier is reached                   | Once per badge tier         | On      | Open Milestones          |
+| `report` (`month`/`year`) | A completed month or year has activity        | Once per period             | Both on | Open that month or year  |
+| `radar`                   | A scheduled digest has recommendations        | Once per scheduled date     | Manual  | Open that daily digest   |
+| `rediscover`              | An old annotation or note is worth revisiting | At most one every four days | On      | Open the paper in Zotero |
+| `system`                  | Update, storage or one-time introduction      | Rare                        | On      | Open Settings            |
 
 All messages appear inside ZoTracer. Monthly and annual reports have separate switches in **Settings → Status bar**. Choose when to scan feeds and whether to receive digest alerts under **Literature Radar → Schedule**.
 
@@ -93,19 +93,21 @@ With digest alerts off, scheduled reports with picks still appear as unread in t
 
 ### Research review
 
-ZoTracer groups personal annotations and notes by article. It skips articles active in the last 30 days, recent suggestions, dismissed articles and excluded or removed material. The message opens the matching article in the personal Rediscover view, even if a group or feed was previously selected. If the article falls outside the latest 2,000 candidates, ZoTracer looks it up by library and article key using the same visibility checks. The reader can then open the source from that card. The notification and card use the same item keys and evidence dates. Dismissing an article removes all its reminders from the inbox and unread count.
+ZoTracer groups personal annotations and notes by article. It skips articles active in the last 30 days, recent suggestions, dismissed articles and excluded or removed material. The ranking considers comments, the number of distinct annotations and notes, days with activity and recency. An optional preference gives priority to articles that share tags with recent reading.
+
+Click a **Review** reminder to open the paper in Zotero. The built-in reader jumps to the annotation behind the excerpt when available. External PDF readers may only jump to the page. For older reminders without an annotation key, ZoTracer looks for a unique match on that paper. If there is no match, ZoTracer opens the preferred attachment or selects the library item when there is no attachment. If the paper is gone, the reminder shows an error.
 
 ## Deep-link contract
 
-| Message      | Destination                                                 |
-| ------------ | ----------------------------------------------------------- |
-| `report`     | `view=reports`, `reportKind`, `reportAnchor`                |
-| `radar`      | `view=insights`, `radarRun=daily-YYYY-MM-DD`                |
-| `badge`      | `view=milestones`                                           |
-| `rediscover` | `view=rediscover`, `rediscoverArticle`, `rediscoverLibrary` |
-| `system`     | `view=settings`, `settingsTab=status`                       |
+| Message      | Destination                                        |
+| ------------ | -------------------------------------------------- |
+| `report`     | `view=reports`, `reportKind`, `reportAnchor`       |
+| `radar`      | `view=insights`, `radarRun=daily-YYYY-MM-DD`       |
+| `badge`      | `view=milestones`                                  |
+| `rediscover` | Zotero item or annotation, bypassing the dashboard |
+| `system`     | `view=settings`, `settingsTab=status`              |
 
-A new dashboard window receives every parameter in its URL. If the dashboard is already open, the same request goes through the window bridge `ZoTracerDashboardView` instead of opening a second window. Report anchors are local `YYYY-MM-DD` dates. Both routes interpret an older `reportKind=week` link as the month containing its anchor date.
+For dashboard destinations, a new window receives every parameter in its URL. If the dashboard is already open, the same request goes through the window bridge `ZoTracerDashboardView` instead of opening a second window. Report anchors are local `YYYY-MM-DD` dates. Both routes interpret an older `reportKind=week` link as the month containing its anchor date.
 
 ## Storage
 
@@ -124,7 +126,7 @@ CREATE TABLE notifications (
 CREATE INDEX notifications_unread ON notifications(read_at, created_at DESC);
 ```
 
-The payload is small and display-only: badge id/tier, period, article key, title and excerpt. Message bodies are never duplicated from the activity database.
+The payload stores a short summary and the fields needed to open the destination. Review reminders include the title, excerpt, reason, `libraryID`, `articleKey` and, when available, `annotationKey`.
 
 Dismissed articles live in a separate `rediscover_dismissals` table, so the exclusion outlives the retention pruning below.
 
@@ -147,8 +149,7 @@ Preferences live in the dashboard's **Settings → Status bar** category, separa
 
 **Messages**
 
-- Badge alerts: on by default;
-- Research review: on by default.
+**Badge alerts** and **Review reminder** are on by default.
 
 **Report reminders**
 

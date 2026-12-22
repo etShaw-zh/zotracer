@@ -239,7 +239,13 @@
   font-size: 12px;
 }
 
-@media (max-height: 760px) {
+@media (max-height: 850px) {
+  .sidebar .nav-list {
+    gap: 4px;
+  }
+  .sidebar .discovery-caption {
+    margin-block: 12px 4px;
+  }
   .sidebar .nav-button,
   .account-block .account-link {
     padding-top: 8px;

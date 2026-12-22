@@ -216,6 +216,7 @@ function setup({
     },
     openUpdate: async (update) => {
       state.openedUpdate = update;
+      if (state.unavailable) throw Error("Review item unavailable");
       state.updates = {
         items: state.updates.items.map((item) =>
           item.id === update.id ? { ...item, unread: false } : item,
@@ -455,6 +456,23 @@ const REVIEW = {
   articleKey: "PAPER001",
   libraryID: 1,
 };
+
+test("an unavailable paper explains why the review did not open and can be retried", async () => {
+  const ui = setup({ updates: { items: [REVIEW], unread: 1 } });
+  await ui.handle.refresh();
+  ui.button.fire("click", { preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  ui.state.unavailable = true;
+  ui.updateRows()[0].fire("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const alert = () =>
+    ui.updateRows()[0].find((node) => node.attrs.role === "alert");
+  assert.equal(alert().textContent, "Could not open this item.");
+  ui.state.unavailable = false;
+  ui.updateRows()[0].fire("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(alert(), undefined);
+});
 
 test("only a review row offers the dismiss action", async () => {
   const ui = setup({

@@ -1,0 +1,729 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createHmac } = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { Readable } = require("node:stream");
+const { spawnSync } = require("node:child_process");
+const { activityForHook, runHook } = require("../scripts/mcp-activity.cjs");
+
+const call = {
+  session_id: "private-session",
+  tool_use_id: "private-use",
+  hook_event_name: "PostToolUse",
+  tool_name: "mcp__beaver_zotero__search_by_topic",
+  tool_input: { topic_query: "private topic" },
+  tool_response: {
+    content: [{ type: "text", text: "private results" }],
+    structuredContent: { results: [{ title: "private paper" }], total: 400 },
+  },
+  transcript_path: "/private/session",
+};
+
+function event(tool_name, tool_input, tool_response = { content: [] }) {
+  return activityForHook("codex", {
+    ...call,
+    tool_name,
+    tool_input,
+    tool_response,
+  });
+}
+
+test("search redacts every payload and scopes retry IDs by session and client", () => {
+  const result = activityForHook("codex", call);
+  assert.match(result.callId, /^[0-9a-f]{32}$/);
+  assert.deepEqual(result, {
+    client: "codex",
+    callId: result.callId,
+    tool: "search_by_topic",
+    action: "search",
+    resultCount: 1,
+  });
+  assert.deepEqual(activityForHook("codex", call), result);
+  for (const field of ["session_id", "tool_use_id"]) {
+    assert.notEqual(
+      activityForHook("codex", { ...call, [field]: "other" }).callId,
+      result.callId,
+    );
+  }
+  assert.notEqual(activityForHook("claude-code", call).callId, result.callId);
+});
+
+test("Beaver target IDs distinguish personal, group, ambiguous and batch input", () => {
+  const read = (attachment_id) =>
+    event("mcp__beaver-zotero__read_attachment", { attachment_id });
+  assert.equal(read("u-ABCD1234").action, "pages");
+  assert.equal(read("u-ABCD1234").itemKey, "ABCD1234");
+  assert.equal(read("1-ABCD1234").itemKey, "ABCD1234");
+  assert.equal(read("g42-ABCD1234").groupId, 42);
+  assert.equal(read("g42-ABCD1234").itemKey, "ABCD1234");
+  for (const id of [
+    "9-ABCD1234",
+    "g0-ABCD1234",
+    "u-abcdefgh",
+    "u-ABCD1234/private",
+  ]) {
+    assert.equal(read(id).itemKey, undefined);
+    assert.equal(read(id).groupId, undefined);
+  }
+  const details = (item_ids) =>
+    event("mcp__beaver__get_item_details", { item_ids });
+  assert.equal(details(["u-1234ABCD"]).itemKey, "1234ABCD");
+  assert.equal(details(["u-1234ABCD", "g42-ABCD1234"]).itemKey, undefined);
+  assert.equal(
+    event("mcp__beaver__read_note", { note_id: "u-ABCD1234" }).action,
+    "notes",
+  );
+  assert.equal(
+    event("mcp__beaver__create_note", {
+      parent_id: "u-ABCD1234",
+      content: "private text",
+    }).itemKey,
+    "ABCD1234",
+  );
+  assert.equal(
+    event("mcp__beaver__find_annotations", {
+      attachment_id: "u-ABCD1234",
+      library: "g42",
+    }).itemKey,
+    undefined,
+  );
+});
+
+test("Beaver JSON text results count this page and preserve only a single explicit group", () => {
+  const result = (data) => ({
+    content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+  });
+  const page = result({
+    has_more: true,
+    next_offset: 12,
+    results: [
+      { item_id: "g42-ABCD1234", title: "private" },
+      { item_id: "g42-ABCD1235" },
+    ],
+  });
+  for (const name of ["search_by_topic", "search_by_metadata"]) {
+    const search = (libraries_filter) =>
+      event("mcp__beaver_zotero__" + name, { libraries_filter }, page);
+    const oneGroup = search(["g42"]);
+    assert.equal(oneGroup.groupId, 42);
+    assert.equal(oneGroup.itemKey, undefined);
+    assert.equal(oneGroup.resultCount, 2);
+    assert.deepEqual(oneGroup.targets, [
+      { itemKey: "ABCD1234", groupId: 42 },
+      { itemKey: "ABCD1235", groupId: 42 },
+    ]);
+    assert.doesNotMatch(JSON.stringify(oneGroup), /private|title|item_id/);
+    for (const scope of [
+      undefined,
+      ["u", "g42"],
+      ["42"],
+      ["g0"],
+      ["g9007199254740992"],
+      ["private"],
+    ]) {
+      assert.equal(search(scope).groupId, undefined);
+    }
+  }
+  const list = event(
+    "mcp__beaver-zotero__list_items",
+    { library: "g42" },
+    result({ total_count: 77, has_more: false, next_offset: null, items: [] }),
+  );
+  assert.equal(list.groupId, 42);
+  assert.equal(list.resultCount, 0);
+  assert.equal(
+    event(
+      "mcp__beaver__get_item_details",
+      { item_ids: ["u-ABCD1234"] },
+      result({ items: [], not_found: ["u-ABCD1234"] }),
+    ),
+    undefined,
+  );
+  assert.equal(
+    event(
+      "mcp__beaver__create_note_annotations",
+      { attachment_id: "g42-ABCD1234" },
+      result({
+        created: [],
+        failed: [{ error: "private" }],
+        total_created: 0,
+        total_failed: 1,
+      }),
+    ),
+    undefined,
+  );
+});
+
+test("Zotero fulltext reports truncated text, skipping missing items or failed extraction", () => {
+  const fulltext = (text) =>
+    event(
+      "mcp__zotero__zotero_get_item_fulltext",
+      { item_key: "ABCD1234" },
+      { content: [{ type: "text", text }] },
+    );
+  const ok = fulltext(
+    "# Private\n\n---\n\n## Full Text (pages 1-10 of 15 — TRUNCATED)\n\nprivate fulltext",
+  );
+  assert.equal(ok.itemKey, "ABCD1234");
+  assert.equal(ok.action, "fulltext");
+  assert.doesNotMatch(JSON.stringify(ok), /private/i);
+  for (const text of [
+    "No item found with key: ABCD1234",
+    "Error: File download failed.\n\n---\n\n# Private",
+    "# Private\n\n---\n\nNo suitable attachment found for this item.",
+  ]) {
+    assert.equal(fulltext(text), undefined);
+  }
+});
+
+test("Zotero MCP reports the input target only for a single unambiguous item", () => {
+  const item = { item_key: "ABCD1234" };
+  for (const [tool, action] of [
+    ["zotero_get_item_metadata", "metadata"],
+    ["zotero_get_item_fulltext", "fulltext"],
+    ["zotero_read_pdf_pages", "pages"],
+    ["zotero_get_annotations", "annotations"],
+    ["zotero_get_notes", "notes"],
+    ["zotero_manage_note", "write"],
+  ]) {
+    const result = event("mcp__zotero__" + tool, item);
+    assert.equal(result.action, action);
+    assert.equal(result.itemKey, item.item_key);
+  }
+  const details = (args) =>
+    event("mcp__zotero-mcp__zotero_get_item_children", args);
+  assert.equal(
+    details({ item_keys: ["ABCD1234", "ZZZZ1234"] }).itemKey,
+    undefined,
+  );
+  assert.equal(details({ ...item, library_id: 9 }).itemKey, undefined);
+  assert.equal(
+    details({ ...item, library_type: "group", library_id: "42" }).groupId,
+    42,
+  );
+  assert.equal(details({ ...item, library_type: "group" }).itemKey, undefined);
+  assert.equal(
+    details({ ...item, library_type: "group", library_id: [42] }).itemKey,
+    undefined,
+  );
+  assert.equal(
+    details({ item_key: ["ABCD1234", "ZZZZ1234"] }).itemKey,
+    undefined,
+  );
+});
+
+test("counts returned hits, never a search input key, limit, or total matches", () => {
+  const search = (result) =>
+    event(
+      "mcp__zotero_mcp__zotero_search_items",
+      { item_key: "ZZZZ1234", limit: 25 },
+      result,
+    );
+  const result = search([
+    {
+      type: "text",
+      text: "# Search Results for 'private'\n\n## 1. Private\n**Item Key:** ABCD1234\n\n## 2. Private\n**Item Key:** ABCD1235",
+    },
+  ]);
+  assert.equal(result.resultCount, 2);
+  assert.equal(result.itemKey, undefined);
+  assert.deepEqual(result.targets, [
+    { itemKey: "ABCD1234" },
+    { itemKey: "ABCD1235" },
+  ]);
+  assert.equal(
+    search("No items found matching query: 'private'").resultCount,
+    0,
+  );
+  assert.equal(
+    search({ content: [{ type: "text", text: '{"items":[],"total":55}' }] })
+      .resultCount,
+    0,
+  );
+  assert.equal(
+    search({ structuredContent: { count: -1, total: 50 } }).resultCount,
+    undefined,
+  );
+  assert.equal(
+    search({ structuredContent: { count: 2.5 } }).resultCount,
+    undefined,
+  );
+});
+
+test("Beaver scopes each returned hit and never includes nested references or missing batch items", () => {
+  const items = [
+    {
+      item_id: "u-FIRST123",
+      title: "PRIVATE",
+      attachments: [{ attachment_id: "u-SECRET22" }],
+    },
+    { item_id: "1-FIRST123" },
+    { item_id: "g7-FIRST123" },
+    { item_id: "g7-OTHER123", status: "failed" },
+    { item_id: "g7-BADGROUP", error: "PRIVATE" },
+    { item_id: "9-BADLOCAL" },
+    { item_id: "g0-BADGROUP" },
+    { item_id: "u-lowerkey" },
+    { item_id: "g3-THIRD123", notes: [{ item_id: "u-SECRET11" }] },
+  ];
+  const expected = [
+    { itemKey: "FIRST123", personal: true },
+    { itemKey: "FIRST123", groupId: 7 },
+    { itemKey: "THIRD123", groupId: 3 },
+  ];
+  const list = event(
+    "mcp__beaver__list_items",
+    { library: "Private Library" },
+    {
+      structuredContent: { items, total_count: 200 },
+      content: [{ type: "text", text: JSON.stringify({ items }) }],
+    },
+  );
+  assert.equal(list.resultCount, items.length);
+  assert.deepEqual(list.targets, expected);
+  assert.doesNotMatch(JSON.stringify(list), /PRIVATE|SECRET|OTHER|BAD/);
+  const details = event(
+    "mcp__beaver__get_item_details",
+    {
+      item_ids: [
+        "u-FIRST123",
+        "g7-FIRST123",
+        "g7-OTHER123",
+        "g3-THIRD123",
+        "g4-ABSENT12",
+      ],
+    },
+    {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ items, not_found: ["g4-ABSENT12"] }),
+        },
+      ],
+    },
+  );
+  assert.equal(details.itemKey, undefined);
+  assert.deepEqual(details.targets, expected);
+});
+
+test("Zotero search accepts only returned item fields, with library and stable deduplication", () => {
+  const search = (data) =>
+    event(
+      "mcp__zotero__zotero_search_items",
+      { query: "PRIVATE", item_keys: ["SECRET11"], search_all_libraries: true },
+      { structuredContent: data },
+    );
+  const items = [
+    {
+      key: "FIRST123",
+      library: { type: "user", id: 55 },
+      data: { title: "PRIVATE" },
+    },
+    { key: "FIRST123", library: { type: "group", id: "55" } },
+    { key: "FIRST123", library: { type: "group", id: 55 } },
+    { item_key: "SECOND12" },
+    { itemKey: "THIRD123" },
+    { data: { key: "FOURTH12" } },
+    {
+      title: "SECRET22",
+      citation_key: "SECRET33",
+      abstract: "**Item Key:** SECRET44",
+    },
+    { key: "SECRET55", library: { type: "group", id: "invalid" } },
+    { item_key: "SECRET66", status: "not_found" },
+    { item_key: "SECRET77", success: false },
+    { item_key: "private1" },
+  ];
+  const result = search({ results: items, total: 600 });
+  assert.equal(result.resultCount, items.length);
+  assert.deepEqual(result.targets, [
+    { itemKey: "FIRST123", personal: true },
+    { itemKey: "FIRST123", groupId: 55 },
+    { itemKey: "SECOND12" },
+    { itemKey: "THIRD123" },
+    { itemKey: "FOURTH12" },
+  ]);
+  assert.equal(search({ items: [] }).targets, undefined);
+  assert.doesNotMatch(JSON.stringify(result), /SECRET|PRIVATE/);
+  assert.deepEqual(search([{ key: "FIRST123" }]).targets, [
+    { itemKey: "FIRST123" },
+  ]);
+});
+
+test("Zotero Markdown results support mixed libraries, quoted keys and content split across blocks", () => {
+  const result = event(
+    "mcp__zotero__zotero_get_recent",
+    {},
+    {
+      content: [
+        {
+          type: "text",
+          text: "## 1. PRIVATE\n**Item Key:** FIRST123\n**Library:** Group (groupID=21)\n**Abstract:** SECRET11",
+        },
+        {
+          type: "text",
+          text: "## 2. PRIVATE\n**Item Key:** `FIRST123`\n**Library:** Library (personal)\n**Citation Key:** SECRET22\n**Item Key:** SECRET33more",
+        },
+      ],
+    },
+  );
+  assert.deepEqual(result.targets, [
+    { itemKey: "FIRST123", groupId: 21 },
+    { itemKey: "FIRST123", personal: true },
+  ]);
+  assert.equal(result.resultCount, 2);
+  assert.doesNotMatch(JSON.stringify(result), /SECRET|PRIVATE/);
+});
+
+test("batch keys preserve order and skip missing children, rejected updates and unrelated data", () => {
+  const keys = ["FIRST123", "SECOND12", "THIRD123"];
+  const children = event(
+    "mcp__zotero__zotero_get_item_children",
+    { item_key: keys, library_type: "group", library_id: 42 },
+    "## First (`FIRST123`)\n  - [SECRET11] Attachment: PRIVATE\n## Second (`SECOND12`)\n  Error fetching children for this key.\n## Third (`THIRD123`)\n  No child items.",
+  );
+  assert.deepEqual(children.targets, [
+    { itemKey: "FIRST123", groupId: 42 },
+    { itemKey: "THIRD123", groupId: 42 },
+  ]);
+  const update = (text) =>
+    event(
+      "mcp__zotero__zotero_batch_update",
+      { item_keys: keys, add_tags: ["PRIVATE"] },
+      text,
+    );
+  assert.deepEqual(
+    update("Items processed: 3\nItems updated: 3\nItems skipped: 0").targets,
+    keys.map((itemKey) => ({ itemKey })),
+  );
+  assert.equal(
+    update("Items processed: 3\nItems updated: 2\nItems skipped: 1").targets,
+    undefined,
+  );
+  assert.deepEqual(
+    update({
+      structuredContent: {
+        items: [{ key: "SECOND12", error: "PRIVATE" }, { key: "THIRD123" }],
+      },
+    }).targets,
+    [{ itemKey: "THIRD123" }],
+  );
+  const single = event(
+    "mcp__zotero__zotero_get_item_fulltext",
+    { item_key: "FIRST123" },
+    "**Item Key:** SECRET11",
+  );
+  assert.equal(single.itemKey, "FIRST123");
+  assert.equal(single.targets, undefined);
+});
+
+test("Zotero batches use returned IDs or verifiable successes, excluding failed entries", () => {
+  const add = (response) =>
+    event("mcp__zotero__zotero_add_item", { source: "PRIVATE" }, response);
+  const rows = [
+    { key: "FIRST123" },
+    { key: "SECRET11", error: "PRIVATE" },
+    { key: "THIRD123" },
+  ];
+  const expected = [{ itemKey: "FIRST123" }, { itemKey: "THIRD123" }];
+  assert.deepEqual(add(rows).targets, expected);
+  assert.deepEqual(
+    add(
+      "# zotero_add_item\nAdded 2/3 items.\n1. `FIRST123` — PRIVATE\n2. ❌ SECRET11\n3. `THIRD123` — PRIVATE",
+    ).targets,
+    expected,
+  );
+  const batch = (response) =>
+    event(
+      "mcp__zotero__zotero_batch_update",
+      { item_keys: '["FIRST123","SECRET11","THIRD123"]' },
+      response,
+    );
+  assert.deepEqual(
+    batch(
+      "Items processed: 3\nItems updated: 2\nItems skipped: 0\nItems failed: 1\n\n## Failed\n- SECRET11: PRIVATE",
+    ).targets,
+    expected,
+  );
+  assert.equal(
+    batch("Items processed: 2\nItems updated: 2\nItems skipped: 0").targets,
+    undefined,
+  );
+  assert.deepEqual(batch({ results: rows, total_failed: 1 }).targets, expected);
+  assert.deepEqual(batch({ not_found: ["SECRET11"] }).targets, expected);
+  assert.equal(batch({ items: [] }).targets, undefined);
+  assert.equal(batch({ returned_count: 1 }).targets, undefined);
+});
+
+test("scoped searches reject mismatched libraries and isolate JSON content blocks", () => {
+  const beaver = event(
+    "mcp__beaver__search_by_topic",
+    { libraries_filter: ["g42"] },
+    {
+      results: [
+        { item_id: "u-SECRET11" },
+        { item_id: "g7-SECRET22" },
+        { item_id: "g42-FIRST123" },
+      ],
+    },
+  );
+  assert.deepEqual(beaver.targets, [{ itemKey: "FIRST123", groupId: 42 }]);
+  const zotero = event(
+    "mcp__zotero__zotero_advanced_search",
+    {},
+    {
+      content: [
+        { type: "text", text: '{"item_key":"FIRST123","title":"PRIVATE"}' },
+        { type: "text", text: '{"item_key":"SECOND12"}' },
+      ],
+    },
+  );
+  assert.deepEqual(zotero.targets, [
+    { itemKey: "FIRST123" },
+    { itemKey: "SECOND12" },
+  ]);
+  assert.equal(zotero.resultCount, 2);
+});
+
+test("ignores non-MCP, background, unsuccessful, malformed and unknown calls", () => {
+  for (const tool_name of [
+    "read_attachment",
+    "mcp__other__read_attachment",
+    "mcp__zotero__zotero_update_search_database",
+    "mcp__zotero__toString",
+    "mcp__beaver__list_libraries",
+    "mcp__beaver__search_by_topic__spoof",
+  ])
+    assert.equal(event(tool_name, {}), undefined);
+  assert.equal(activityForHook("unknown", call), undefined);
+  for (const change of [
+    { hook_event_name: "PreToolUse" },
+    { hook_event_name: "PostToolUseFailure" },
+    { tool_use_id: "" },
+    { session_id: null },
+    { tool_input: "secret" },
+    { tool_response: null },
+    { tool_response: 42 },
+    { tool_response: true },
+    { tool_response: { isError: true } },
+    { tool_response: { is_error: true } },
+    { tool_response: { error: "private" } },
+    { tool_response: { structuredContent: { success: false } } },
+    { tool_response: [{ type: "text", text: '{"error":"secret"}' }] },
+    { tool_response: "Error fetching item full text: secret" },
+    { tool_response: "Input error: secret" },
+    { tool_response: "MCP error -32603: secret" },
+    { tool_response: "Search failed: secret" },
+    { tool_response: "MCP access unavailable" },
+    { tool_response: "Invalid arguments for search_by_topic: secret" },
+    {
+      tool_response: {
+        content: [
+          {
+            type: "text",
+            text: "# Title\n\n---\n\nNo suitable attachment found for this item.",
+          },
+        ],
+      },
+    },
+    {
+      tool_response: {
+        content: [{ type: "text", text: "No item found with key: ABCD1234" }],
+      },
+    },
+    { tool_response: { status: "async_launched" } },
+    { tool_input: { run_in_background: true } },
+  ])
+    assert.equal(activityForHook("codex", { ...call, ...change }), undefined);
+});
+
+test("stdin posts only the signed, compact activity to the fixed loopback endpoint", async (t) => {
+  const token = "0123456789abcdef".repeat(2);
+  const sent = [];
+  t.mock.method(http, "request", (options) => ({
+    on() {
+      return this;
+    },
+    end(body) {
+      sent.push({ options, body });
+    },
+  }));
+  const home = os.homedir();
+  t.mock.method(fs, "readFileSync", (file) => {
+    assert.equal(file, path.join(home, ".zotracer-mcp-token"));
+    return token + "\n";
+  });
+  const run = (env) =>
+    runHook(
+      "claude-code",
+      Readable.from([Buffer.from(JSON.stringify(call))]),
+      env,
+    );
+  await run({});
+  await run({ ZOTRACER_MCP_TOKEN: token });
+  await run({ ZOTRACER_MCP_TOKEN: "bad token" });
+  await runHook(
+    "codex",
+    Readable.from([
+      Buffer.from(JSON.stringify(call)),
+      Buffer.alloc(8 * 1024 * 1024, 32),
+    ]),
+    { ZOTRACER_MCP_TOKEN: token },
+  );
+  assert.equal(sent.length, 2);
+  for (const { options, body } of sent) {
+    assert.equal(body, JSON.stringify(activityForHook("claude-code", call)));
+    assert.equal(options.method, "POST");
+    assert.equal(options.hostname, "127.0.0.1");
+    assert.equal(options.port, 23119);
+    assert.equal(options.path, "/zotracer/mcp");
+    assert.equal(options.agent, false);
+    assert.ok(options.signal);
+    assert.deepEqual(options.headers, {
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength(body),
+      "X-ZoTracer-Signature": createHmac("sha256", token)
+        .update(body)
+        .digest("hex"),
+    });
+    assert.doesNotMatch(
+      JSON.stringify({ options, body }),
+      /private|0123456789abcdef/,
+    );
+  }
+});
+
+test("the CLI consumes invalid input quietly and cannot block the client on errors", () => {
+  for (const input of ["{broken", JSON.stringify(call)]) {
+    const result = spawnSync(
+      process.execPath,
+      [require.resolve("../scripts/mcp-activity.cjs"), "claude-code"],
+      {
+        input,
+        encoding: "utf8",
+        timeout: 3000,
+        env: { ...process.env, ZOTRACER_MCP_TOKEN: "invalid" },
+      },
+    );
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout + result.stderr, "");
+  }
+});
+
+test("manual loopback port overrides accept only valid decimal ports", async (t) => {
+  const sent = [];
+  t.mock.method(http, "request", (options) => ({
+    on() {},
+    end() {
+      sent.push([options.hostname, options.port]);
+    },
+  }));
+  for (const port of [
+    "23124",
+    "0",
+    "-1",
+    "2e4",
+    "80/path",
+    "65536",
+    "localhost:23124",
+    "",
+  ]) {
+    await runHook("codex", Readable.from([Buffer.from(JSON.stringify(call))]), {
+      ZOTRACER_MCP_TOKEN: "a".repeat(32),
+      ZOTRACER_MCP_PORT: port,
+    });
+  }
+  assert.deepEqual(sent, [["127.0.0.1", 23124]]);
+});
+
+test("managed failures persist only the time, port and a redacted reason", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "zotracer-managed-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const script = path.join(root, "mcp-activity.cjs");
+  fs.copyFileSync(require.resolve("../scripts/mcp-activity.cjs"), script);
+  const { runHook } = require(script);
+  const port = path.join(root, "port");
+  const token = path.join(root, "codex.token");
+  const diagnostic = path.join(root, "codex.failure.json");
+  let code,
+    attempts = 0;
+  t.mock.method(http, "request", (options) => {
+    attempts++;
+    assert.equal(options.hostname, "127.0.0.1");
+    assert.equal(options.port, 23124);
+    const listeners = {};
+    return {
+      on(type, fn) {
+        listeners[type] = fn;
+      },
+      end() {
+        if (typeof code === "number")
+          listeners.response({ statusCode: code, resume() {} });
+        else listeners.error({ code, message: "private" });
+      },
+    };
+  });
+  const check = async (expected, port = 23124) => {
+    await runHook(
+      "codex",
+      Readable.from([Buffer.from(JSON.stringify(call))]),
+      {},
+      true,
+    );
+    if (!expected) return assert.equal(fs.existsSync(diagnostic), false);
+    const record = JSON.parse(fs.readFileSync(diagnostic, "utf8"));
+    assert.ok(record.at > 0 && record.at <= Date.now());
+    assert.deepEqual(record, { at: record.at, port, error: expected });
+    if (process.platform !== "win32")
+      assert.equal(fs.statSync(diagnostic).mode & 0o777, 0o600);
+    fs.unlinkSync(diagnostic);
+  };
+  await check("port", 0);
+  fs.writeFileSync(port, "65536");
+  await check("port", 0);
+  fs.writeFileSync(port, "23124");
+  await check("token");
+  fs.writeFileSync(token, "not-a-token");
+  await check("token");
+  assert.equal(attempts, 0);
+  fs.writeFileSync(token, "b".repeat(32));
+  for (const [status, error] of [
+    [403, "auth"],
+    [400, "rejected"],
+    [404, "unavailable"],
+    [503, "unavailable"],
+    ["ABORT_ERR", "timeout"],
+    ["ECONNREFUSED", "network"],
+    [204, undefined],
+  ]) {
+    code = status;
+    await check(error);
+  }
+  assert.deepEqual(fs.readdirSync(root).sort(), [
+    "codex.token",
+    "mcp-activity.cjs",
+    "port",
+  ]);
+});
+
+test("one call collects JSON lists split between content blocks without duplicating a structured page", () => {
+  const search = (response) =>
+    event("mcp__zotero__zotero_search_items", {}, response);
+  const content = [
+    { type: "text", text: '{"items":[{"key":"PAPER001"}]}' },
+    { type: "text", text: '[{"key":"PAPER002"},{"key":"PAPER001"}]' },
+  ];
+  const call = search({ content });
+  assert.equal(call.resultCount, 3);
+  assert.deepEqual(call.targets, [
+    { itemKey: "PAPER001" },
+    { itemKey: "PAPER002" },
+  ]);
+  const structuredContent = {
+    items: [{ key: "PAPER001" }, { key: "PAPER002" }, { key: "PAPER001" }],
+  };
+  assert.deepEqual(search({ content, structuredContent }), call);
+});

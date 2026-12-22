@@ -458,6 +458,60 @@ export class ResearchNavigation {
     }
     return result.sort((a, b) => Number(b.current) - Number(a.current));
   }
+  async openReview(win: Window, articleKey: string, annotationKey?: string) {
+    const libraryID = Zotero.Libraries.userLibraryID;
+    const article = await Zotero.Items.getByLibraryAndKeyAsync(
+      libraryID,
+      articleKey,
+    );
+    if (!article || article.deleted) throw Error("Review item unavailable");
+    const pane =
+      (win as Window & { ZoteroPane?: _ZoteroTypes.ZoteroPane }).ZoteroPane ??
+      Zotero.getActiveZoteroPane();
+    if (!pane) throw Error("Zotero pane unavailable");
+    if (annotationKey) {
+      try {
+        const annotation = await Zotero.Items.getByLibraryAndKeyAsync(
+          libraryID,
+          annotationKey,
+        );
+        if (
+          annotation &&
+          !annotation.deleted &&
+          annotation.isAnnotation() &&
+          annotation.parentID
+        ) {
+          // The annotated PDF may differ from the item's preferred attachment.
+          // Recheck its current parent in case the file has since been moved.
+          const file = await Zotero.Items.getAsync(annotation.parentID);
+          if (
+            file &&
+            !file.deleted &&
+            file.isAttachment() &&
+            file.parentID === article.id
+          ) {
+            await pane.viewAttachment(file.id, null, false, {
+              location: { annotationID: annotation.key },
+            });
+            return;
+          }
+        }
+      } catch (error) {
+        ztoolkit.log("[ZoTracer] Could not open review annotation", error);
+      }
+    }
+    try {
+      const file = await article.getBestAttachment();
+      if (file && !file.deleted) {
+        await pane.viewAttachment(file.id);
+        return;
+      }
+    } catch (error) {
+      ztoolkit.log("[ZoTracer] Could not open review attachment", error);
+    }
+    if ((await pane.selectItem(article.id)) === false)
+      throw Error("Review item unavailable");
+  }
   async locate(win: Window, row: NavigationAnnotation) {
     const item = await Zotero.Items.getByLibraryAndKeyAsync(
       row.libraryId,

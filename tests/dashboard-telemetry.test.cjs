@@ -147,7 +147,13 @@ test("buildTelemetryPayload satisfies the worker schema without leaking secrets 
     },
     historyStatus: { ruleVersion: 4 },
     charteroStatus: { imported: 12 },
-    featuresUsed: ["overview", "reports", "unknown_feature"],
+    featuresUsed: [
+      "overview",
+      "reports",
+      "rediscover",
+      "wander",
+      "unknown_feature",
+    ],
     locale: "zh-CN",
     now,
   });

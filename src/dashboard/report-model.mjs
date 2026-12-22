@@ -1106,8 +1106,12 @@ function filterAnnualPublications(model, publications, range) {
 }
 
 function reportPool(model, options, scope) {
-  if (Array.isArray(options.scopedRows)) return options.scopedRows;
-  const rows = Array.isArray(options.allRows) ? options.allRows : [];
+  if (Array.isArray(options.scopedRows))
+    return defaultModel.filterActor(options.scopedRows, "human");
+  const rows = defaultModel.filterActor(
+    Array.isArray(options.allRows) ? options.allRows : [],
+    "human",
+  );
   const libraries = Array.isArray(options.libraries) ? options.libraries : [];
   const pool = libraries.length
     ? model.scopeActivities(rows, libraries, scope, options.groupId ?? null)
@@ -1400,13 +1404,23 @@ function buildPeriodicReport(options = {}) {
     relations,
     collections,
   );
+  // Cached dashboard badges may include MCP calls. Personal reports keep
+  // the achievement dates derived from human evidence alone.
+  const cachedMilestones = options.milestones?.some((badge) =>
+    badge.evidenceIDs?.some((id) => id < 0),
+  )
+    ? undefined
+    : options.milestones;
   const periodMilestones =
     scope === "collaborative"
       ? []
       : filterPeriodMilestones(
           model,
-          options.milestones ??
-            model.milestones(allRows, { publications, now }),
+          cachedMilestones ??
+            model.milestones(defaultModel.filterActor(allRows, "human"), {
+              publications,
+              now,
+            }),
           range,
         );
   const periodPublications =
@@ -1777,7 +1791,7 @@ function formatReportMarkdown(report, options = {}) {
 export function rhythmChart(report, tr, locale) {
   const buckets = report.rhythm.buckets;
   const fmt = new Intl.NumberFormat(locale).format;
-  const categories = defaultModel.categoryDefinitions.map(({ id, color }) => ({
+  const categories = defaultModel.categoriesFor({}).map(({ id, color }) => ({
     id,
     color,
     label: tr("category-" + id),

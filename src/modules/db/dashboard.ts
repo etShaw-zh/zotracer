@@ -8,10 +8,12 @@ import {
 } from "../readingSessions";
 // @ts-ignore - shared dashboard ESM
 import { category, positiveActivity } from "../../dashboard/model.mjs";
-import type { Connection } from "./types";
+import type { ActivityActor, Connection } from "./types";
+import { McpRepository } from "./mcp";
 import { activityTypeFor, timestampText } from "./model";
 
 export interface DashboardRange {
+  actor?: ActivityActor;
   /** Inclusive epoch-ms lower bound. */
   from?: number;
   /** Inclusive epoch-ms upper bound. */
@@ -26,6 +28,7 @@ export interface DashboardBucket {
   total: number;
   articles: number;
   reading: number;
+  ai: number;
   annotations: number;
   notes: number;
   library: number;
@@ -40,6 +43,7 @@ export interface DashboardSummary {
   articles: number;
   activeDays: number;
   reading: number;
+  ai: number;
   annotations: number;
   notes: number;
   library: number;
@@ -64,11 +68,37 @@ function rangeWhere(range: DashboardRange) {
   return { where: "WHERE " + conditions.join(" AND "), params };
 }
 
-/** Include enough prior events to distinguish a continuing session from a new one. */
 export async function readMetricRows(
   db: Connection,
   range: DashboardRange = {},
   excludedLibraryIDs: number[] = [],
+) {
+  const human =
+    range.actor === "ai"
+      ? []
+      : await readHumanMetricRows(db, range, excludedLibraryIDs);
+  if (range.actor !== "all" && range.actor !== "ai") return human;
+  const ai = await new McpRepository(db).metrics({
+    from: range.from,
+    to: range.to,
+    excludedItems: range.excludedItems,
+    excludedLibraryIDs,
+    includedLibraryIDs:
+      range.libraryId === undefined ? undefined : [range.libraryId],
+  });
+  if (!human.length) return ai;
+  if (!ai.length) return human;
+  return [...human, ...ai].sort(
+    (a, b) =>
+      a.timestamp.localeCompare(b.timestamp) || Number(a.id) - Number(b.id),
+  );
+}
+
+/** Include enough prior events to distinguish a continuing session from a new one. */
+async function readHumanMetricRows(
+  db: Connection,
+  range: DashboardRange,
+  excludedLibraryIDs: number[],
 ) {
   const { where, params } = rangeWhere({
     ...range,
@@ -96,13 +126,14 @@ export async function readMetricRows(
     params.push(...excludedLibraryIDs);
   }
   const rows = await db.queryAsync(
-    `SELECT json_object(${SESSION_FIELDS_SQL},'libraryId',${library},
+    `SELECT json_object(${SESSION_FIELDS_SQL},'libraryId',${library},'articleKey',p.zotero_key,
  'item_type',s.item_type,'details',json(a.details_json)) AS packed
  FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
  ${where}${filter} ORDER BY a.timestamp,a.id`,
     params,
   );
   type MetricEvent = ReadingSessionRow & {
+    articleKey: string | null;
     sourceType: string;
     sourceEvent: string;
     item_type: string;
@@ -115,8 +146,10 @@ export async function readMetricRows(
       const kind = d.itemType || r.item_type;
       return {
         id: r.id,
+        actor: "human" as const,
         timestamp: r.timestamp,
         articleId: r.articleId,
+        articleKey: r.articleKey,
         libraryId: r.libraryId,
         attribution: d.attribution,
         itemType: kind,
@@ -157,6 +190,7 @@ export async function readDashboardSummary(
   const rows = await readMetricRows(db, { ...range, to }, excludedLibraryIDs);
   const empty = () => ({
     reading: 0,
+    ai: 0,
     annotations: 0,
     notes: 0,
     library: 0,
@@ -164,8 +198,8 @@ export async function readDashboardSummary(
   });
   const counts = empty();
   const daily: DashboardBucket[] = [];
-  const articles = new Set<number>(),
-    dayArticles = new Set<number>();
+  const articles = new Set<number | string>(),
+    dayArticles = new Set<number | string>();
   let bucket: DashboardBucket | undefined;
   for (const row of rows) {
     const date = row.timestamp.slice(0, 10);
@@ -174,9 +208,17 @@ export async function readDashboardSummary(
       daily.push(bucket);
       dayArticles.clear();
     }
-    if (row.articleId != null) {
-      articles.add(row.articleId);
-      dayArticles.add(row.articleId);
+    const targets = row.actor === "ai" ? row.linkedArticles : undefined;
+    for (const paper of targets ?? [row]) {
+      const article =
+        paper.articleId ??
+        (row.actor === "ai" && paper.articleKey
+          ? `${paper.libraryId}:${paper.articleKey}`
+          : null);
+      if (article != null) {
+        articles.add(article);
+        dayArticles.add(article);
+      }
     }
     bucket.articles = dayArticles.size;
     const key = category(row) as keyof typeof counts;

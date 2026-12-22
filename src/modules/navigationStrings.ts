@@ -22,6 +22,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
       "Generation failed. Check your AI configuration and try again.",
 
     updates: "Updates",
+    reviewUnavailable: "Could not open this item.",
     counts: "{documents} documents · {annotations} annotations",
     hint: "Browse annotations, jump to their original locations, and view research updates.",
 
@@ -64,6 +65,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     generationError: "生成失败，请检查 AI 配置后重试。",
 
     updates: "动态",
+    reviewUnavailable: "无法打开这篇文献。",
     counts: "{documents} 篇 · {annotations} 条批注",
     hint: "浏览批注目录，直接定位原文，也可以切换查看研究动态。",
 
@@ -111,6 +113,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
       "Erstellung fehlgeschlagen. Prüfen Sie die KI-Konfiguration und versuchen Sie es erneut.",
 
     updates: "Neuigkeiten",
+    reviewUnavailable: "Dieser Eintrag konnte nicht geöffnet werden.",
     counts: "{documents} Dokumente · {annotations} Anmerkungen",
     hint: "Anmerkungen durchsuchen, zur Originalstelle springen und Neuigkeiten ansehen.",
 
@@ -157,6 +160,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
       "Error al generar. Revisa la configuración de IA e inténtalo de nuevo.",
 
     updates: "Novedades",
+    reviewUnavailable: "No se pudo abrir este elemento.",
     counts: "{documents} documentos · {annotations} anotaciones",
     hint: "Explora anotaciones, ve al texto original y consulta las novedades.",
 
@@ -203,6 +207,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
       "Échec de la génération. Vérifiez la configuration IA et réessayez.",
 
     updates: "Actualités",
+    reviewUnavailable: "Impossible d’ouvrir ce document.",
     counts: "{documents} documents · {annotations} annotations",
     hint: "Parcourez les annotations, retrouvez le passage original et consultez les actualités.",
 
@@ -248,6 +253,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
       "生成に失敗しました。AI 設定を確認して再試行してください。",
 
     updates: "更新",
+    reviewUnavailable: "この文献を開けませんでした。",
     counts: "{documents} 文献 · {annotations} 注釈",
     hint: "注釈から原文へ移動し、研究の更新情報も確認できます。",
 
@@ -291,6 +297,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     generationError: "생성하지 못했습니다. AI 설정을 확인하고 다시 시도하세요.",
 
     updates: "소식",
+    reviewUnavailable: "이 문헌을 열 수 없습니다.",
     counts: "문헌 {documents}개 · 주석 {annotations}개",
     hint: "주석을 살펴보고 원문으로 이동하거나 연구 소식을 확인하세요.",
 
@@ -336,6 +343,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
       "Falha na geração. Verifique a configuração de IA e tente novamente.",
 
     updates: "Novidades",
+    reviewUnavailable: "Não foi possível abrir este item.",
     counts: "{documents} documentos · {annotations} anotações",
     hint: "Explore anotações, vá ao trecho original e veja novidades da pesquisa.",
 

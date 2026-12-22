@@ -90,7 +90,20 @@ export class AIStorage {
     return JSON.stringify([text(provider, 80), canonicalAIEndpoint(endpoint)]);
   }
   async getAIKey(provider: string, endpoint: string): Promise<string> {
-    const realm = this.scope(provider, endpoint);
+    return this.readSecret(this.scope(provider, endpoint));
+  }
+  // Provider realms are JSON arrays. A separate realm keeps pairing tokens
+  // out of the model configuration, including user-defined providers.
+  getMcpToken(client?: string) {
+    return this.readSecret(client ? "mcp-connector/" + client : "mcp-receiver");
+  }
+  saveMcpToken(token: string, client?: string) {
+    return this.writeSecret(
+      client ? "mcp-connector/" + client : "mcp-receiver",
+      token,
+    );
+  }
+  private async readSecret(realm: string): Promise<string> {
     const manager = this.dependencies.getLoginManager();
     await manager.initializationPromise;
     const matches = manager.findLogins(VAULT_ORIGIN, null, realm);
@@ -103,7 +116,9 @@ export class AIStorage {
     endpoint: string,
     key: string,
   ): Promise<void> {
-    const realm = this.scope(provider, endpoint);
+    return this.writeSecret(this.scope(provider, endpoint), key);
+  }
+  private async writeSecret(realm: string, key: string): Promise<void> {
     if (
       typeof key !== "string" ||
       key.length > 16384 ||

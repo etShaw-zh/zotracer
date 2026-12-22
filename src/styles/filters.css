@@ -13,7 +13,8 @@
 #dashboard-app[data-sidebar="collapsed"] .discovery-caption {
   display: none;
 }
-#dashboard-app[data-sidebar="collapsed"] [data-view="rediscover"] {
+#dashboard-app[data-sidebar="collapsed"] [data-view="insights"],
+#dashboard-app[data-sidebar="collapsed"] [data-view="connectors"] {
   margin-top: 10px;
 }
 .filter-panel .workspace-scope {
@@ -119,11 +120,6 @@
 }
 .filter-primary .group-filter select {
   margin-top: 0;
-}
-.filter-color-field .color-filters {
-  height: 38px;
-  align-items: center;
-  margin-top: 8px;
 }
 .filter-reset {
   margin-left: auto;

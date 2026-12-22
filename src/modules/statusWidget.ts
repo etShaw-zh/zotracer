@@ -67,6 +67,8 @@ export interface StatusUpdate {
   releaseVersion?: string;
   articleKey?: string;
   libraryID?: number;
+  annotationKey?: string;
+  legacyExcerpt?: string;
 }
 
 export interface StatusUpdateStrings {
@@ -660,6 +662,7 @@ export function installStatusWidget(
   let active = true;
   let summary: ActivitySummary | null = null;
   let updates: StatusUpdate[] = [];
+  let unavailableReview: string | undefined;
   let unreadUpdates = 0;
   let failed = false;
   let recovering = false;
@@ -753,7 +756,13 @@ export function installStatusWidget(
       const summary = create(doc, HTML_NS, "span", {
         class: "zotracer-update-summary",
       });
-      summary.textContent = update.summary;
+      if (unavailableReview === update.id) {
+        summary.setAttribute("role", "alert");
+        summary.textContent = text(
+          "reviewUnavailable",
+          "Could not open this item.",
+        );
+      } else summary.textContent = update.summary;
       const meta = create(doc, HTML_NS, "span", {
         class: "zotracer-update-time",
       });
@@ -766,8 +775,11 @@ export function installStatusWidget(
       state.setAttribute("data-hidden", update.unread ? "false" : "true");
       row.append(kind, content, state);
       row.addEventListener("click", () => {
+        unavailableReview = undefined;
         void Promise.resolve(openUpdate?.(update))
-          .catch(() => {})
+          .catch(() => {
+            if (update.kind === "rediscover") unavailableReview = update.id;
+          })
           .finally(() => void loadUpdates());
       });
       if (!dismissUpdate || update.kind !== "rediscover" || !copy.dismiss) {

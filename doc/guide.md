@@ -14,12 +14,19 @@ Open a PDF, highlight a passage, then click **ZoTracer → Navigation**. Expand 
 
 ## Explore your reading history
 
-- **Records** helps you find a highlight when you forget which paper it came from. Select an approximate date and filter by tag or color.
+- **Records** helps you find a highlight when you forget which paper it came from. Select an approximate date, then expand **Tags** or **Colors**. Selecting several annotation colors shows records matching any of them.
+- **Tools → MCP** [records Zotero Skill and local API requests and connects seven MCP clients](mcp.md#english-setup). Check the listening port, latest receipt and delivery failures or expand **Advanced settings** for manual and proxy setup.
+- In **Records**, choose **AI research** to see all calls and filter by seven actions, including search and full-text retrieval. Choose **All** to return to the full set of activity types. **Overview** and **Top Focus** combine ordinary Zotero activity, MCP calls and local API requests.
+- The **AI sources** filter groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Choose **More** for the remaining sources. Selecting several agents includes calls from any of them.
+- Each search or batch counts as one AI call. Each distinct parent paper receives one hit in **Top Focus**, even if the results also include its attachments. Expand **Linked articles** in **Records → AI research** and click a title to locate the paper in Zotero.
+- The **records summary** in Zotero’s upper-right corner combines human and AI activity regardless of temporary dashboard filters, counting each successfully recorded call once and each active day once.
 - **Overview** shows daily, weekly, monthly and yearly trends. Click a day on the heatmap to see its records.
 - **Top Focus** ranks papers, authors and journals. Select an entry to see the activity behind it.
-- **Review** brings back papers you revisited. Open **Wander** to rediscover past highlights and notes.
+- In **ZoTracer → Updates**, click a **Review** reminder to open the paper in Zotero. If the excerpt comes from an annotation, the reader jumps to it.
 
-**Recorded days** include reading, annotations, notes, attachments and library work. **Research days** include only the first three. Adding a PDF on Monday and reading and annotating it on Tuesday gives you two recorded days and one research day.
+For **Milestones**, a day with an AI call counts as an active day. When a call identifies a paper, it can also advance paper and revisit badges. Badges use your full history regardless of the source filter. A call alone adds no reading session, annotation or note.
+
+Monthly and yearly reports use ordinary Zotero activity. Their **recorded days** include reading, annotations, notes, attachments and library work. **Research days** include only the first three. Adding a PDF on Monday and reading and annotating it on Tuesday gives you two recorded days and one research day.
 
 Missing older records? In **Settings → Data → History recovery**, recheck your library to recover the dates you added items, annotations and notes. You can import past reading times from Chartero.
 

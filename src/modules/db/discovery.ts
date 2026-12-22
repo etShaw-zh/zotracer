@@ -1,11 +1,10 @@
 import { collectionClause } from "../collectionScope";
+import { REDISCOVER_SCAN_LIMIT } from "../rediscoverUpdates";
 import type { Connection } from "./types";
 import { previewBody, timestampText } from "./model";
 import type { ActivityRepository } from "./repository";
 
-export const DISCOVERY_LIMIT = 2000;
 interface DiscoveryOptions {
-  shared?: boolean;
   excludedItems?: string;
   /** Resolve an inbox link using the article index before pagination. */
   articleKey?: string;
@@ -14,37 +13,36 @@ interface DiscoveryOptions {
   limit?: number;
 }
 
-/** Read only: selection uses current item/ancestor state, content stays on demand. */
+/** Read personal notes and annotations for new or previously delivered reviews. */
 export class DiscoveryRepository {
   constructor(
     private db: Connection,
     private activities: ActivityRepository,
   ) {}
   async read(
-    libraryIDs: number | number[],
+    libraryID: number,
     {
-      shared = false,
       excludedItems = "",
       articleKey,
       reviewCutoff,
-      limit = DISCOVERY_LIMIT,
+      limit = REDISCOVER_SCAN_LIMIT,
     }: DiscoveryOptions = {},
   ) {
-    const ids = [
-      ...new Set(Array.isArray(libraryIDs) ? libraryIDs : [libraryIDs]),
-    ];
-    if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0))
+    if (!Number.isSafeInteger(libraryID) || libraryID <= 0)
       throw new Error("Discovery library is unavailable");
-    if (!Number.isSafeInteger(limit) || limit < 0 || limit > DISCOVERY_LIMIT)
+    if (
+      !Number.isSafeInteger(limit) ||
+      limit < 0 ||
+      limit > REDISCOVER_SCAN_LIMIT
+    )
       throw new Error("Invalid discovery limit");
-    const params: unknown[] = [...ids];
+    const params: unknown[] = [libraryID];
     let filters = collectionClause(excludedItems, params);
     if (articleKey !== undefined) {
-      if (shared || ids.length !== 1 || !articleKey)
-        throw new Error("Invalid review target");
+      if (!articleKey) throw new Error("Invalid review target");
       filters +=
         " AND a.article_id=(SELECT id FROM items WHERE library_id=? AND zotero_key=?)";
-      params.push(ids[0], articleKey);
+      params.push(libraryID, articleKey);
     }
     if (reviewCutoff !== undefined) {
       const before = timestampText(reviewCutoff);
@@ -58,17 +56,16 @@ export class DiscoveryRepository {
     // for earlier rows. Article links should never scan unrelated activity.
     let scanned = 0;
     let cursor: [string, number] | null = null;
-    while (ids.length && scanned < limit) {
+    while (scanned < limit) {
       const batch = Math.min(200, limit - scanned);
       const candidates = await this.db.queryAsync(
-        `SELECT a.id,a.timestamp,s.item_type discovery_kind,s.title subject_title,s.library_id discovery_library_id,
-        ${previewBody("c.body", 16000)} body,${previewBody("cc.body", 16000)} comment,
-        (SELECT json_group_array(t.name) FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=s.id) discovery_tags
+        `SELECT a.id,a.timestamp,s.item_type discovery_kind,s.title subject_title,
+        ${previewBody("c.body", 16000)} body,${previewBody("cc.body", 16000)} comment
         FROM activities a ${articleKey ? "INDEXED BY activities_article_time" : ""} JOIN items s ON s.id=a.subject_item_id
         LEFT JOIN contents c ON c.id=a.content_id LEFT JOIN contents cc ON cc.id=a.comment_content_id
         WHERE a.visible=1 AND a.source_type='item' AND a.source_event IN ('add','modify')
-        AND s.item_type IN ('note','annotation') AND s.library_id IN (${ids.map(() => "?").join(",")})
-        AND ${shared ? "coalesce(json_extract(a.details_json,'$.attribution'),'shared-unattributed') ='shared-unattributed'" : "coalesce(json_extract(a.details_json,'$.attribution'),'personal')='personal'"}
+        AND s.item_type IN ('note','annotation') AND s.library_id=?
+        AND coalesce(json_extract(a.details_json,'$.attribution'),'personal')='personal'
         AND json_extract(a.details_json,'$.excludedReason') IS NULL${filters}
         ${cursor ? "AND (a.timestamp,a.id)<(?,?)" : ""}
         AND (trim(coalesce(c.body,''))<>'' OR trim(coalesce(cc.body,''))<>'')
@@ -100,16 +97,12 @@ export class DiscoveryRepository {
           const source = byID.get(row.id)!;
           rows.push({
             ...row,
-            attribution: shared ? "shared-unattributed" : "personal",
-            sourceType: shared ? "collaborative" : "personal",
             noteText: source.discovery_kind === "note" ? source.body : null,
             annotationText:
               source.discovery_kind === "annotation" ? source.body : null,
             annotationComment:
               source.discovery_kind === "annotation" ? source.comment : null,
-            libraryId: source.discovery_library_id,
             subjectTitle: source.subject_title,
-            subjectTags: JSON.parse(source.discovery_tags || "[]"),
           });
         }
       }
@@ -118,13 +111,7 @@ export class DiscoveryRepository {
       const last = candidates[candidates.length - 1];
       cursor = [last.timestamp, last.id];
     }
-    return {
-      rows,
-      total: rows.length,
-      limit,
-      scanned,
-      capReached: scanned >= limit,
-    };
+    return { rows };
   }
   private hasText(value: unknown, kind: string) {
     const text = String(value ?? "");

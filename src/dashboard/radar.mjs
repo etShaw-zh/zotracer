@@ -35,7 +35,7 @@ function dateText(day, full = false) {
   );
 }
 
-export function createRadar(ui, zotero, win) {
+export function attach(ui, zotero, win) {
   const node = (tag, cls, text) => ui.node(tag, cls, text);
   const div = (cls, text) => node("div", cls, text);
   const service = () => ui.manager.radar;
@@ -848,5 +848,14 @@ export function createRadar(ui, zotero, win) {
     buildToolbar();
     reader.scrollTop = 0;
   }
-  return { open, reset, dispose };
+  ui.resetRadar = reset;
+  ui.renderRadar = () => {
+    if (!active()) return;
+    const focus = ui.radarFocus;
+    delete ui.radarFocus;
+    return open(focus);
+  };
+  win.addEventListener?.("unload", dispose, { once: true });
 }
+
+export default { attach };

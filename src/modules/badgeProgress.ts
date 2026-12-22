@@ -35,7 +35,7 @@ export function badgeStates(
 }
 
 /** Retain distinct milestone keys only. Late events can merge old sessions,
- * so only chronological file/tab appends can extend the cached sets. */
+ * so only chronological appends can extend the cached sets. */
 export class BadgeProgressCache {
   private progress?: ReturnType<typeof createMilestoneProgress>;
   private scope = "";
@@ -74,14 +74,19 @@ export class BadgeProgressCache {
       return badgeStates([], publications, this.progress, now);
     const rows = await readMetricRows(
       db,
-      { from: this.from, to: +now, excludedItems },
+      { from: this.from, to: +now, excludedItems, actor: "all" },
       excluded,
     );
     const [last] = await db.queryAsync(
-      `SELECT MAX(timestamp) AS latest,
-         (SELECT MIN(timestamp) FROM activities WHERE visible=1 AND timestamp>?) AS pending
-         FROM activities WHERE visible=1`,
-      [cutoff],
+      `SELECT MAX(latest) AS latest, MIN(pending) AS pending FROM (
+         SELECT MAX(timestamp) AS latest,
+           (SELECT MIN(timestamp) FROM activities WHERE visible=1 AND timestamp>?) AS pending
+           FROM activities WHERE visible=1
+         UNION ALL
+         SELECT MAX(timestamp),
+           (SELECT MIN(timestamp) FROM mcp_activities WHERE timestamp>?)
+           FROM mcp_activities)`,
+      [cutoff, cutoff],
     );
     const progress = this.progress ?? createMilestoneProgress();
     const badges = badgeStates(rows, publications, progress, now);

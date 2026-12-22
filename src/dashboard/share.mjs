@@ -128,6 +128,7 @@ function buildShareCardData({
   model,
   allRows = [],
   currentRows = [],
+  actor = "all",
   relations = [],
   collections = [],
   publications = [],
@@ -145,7 +146,7 @@ function buildShareCardData({
   const recorded = (row) => model.dateOf(row.timestamp) <= cutoff;
   const history = allRows.filter(recorded);
   const rows = rangeMode === "current" ? currentRows.filter(recorded) : history;
-  const stats = model.summarize(rows);
+  const stats = model.summarize(rows, rangeMode === "current" ? actor : "all");
   const allMilestones = model.sortMilestones(
     model.milestones(history, { publications, now }),
   );
@@ -1083,7 +1084,7 @@ function renderShareCard(canvas, data, options = {}) {
 
   // Category legend row
   const legendY = barY + 21;
-  const legendStep = gridW / 4;
+  const legendStep = gridW / Math.max(1, data.stats.categories.length);
   data.stats.categories.forEach((cat, idx) => {
     const lx = pad + innerPad + idx * legendStep;
     ctx.beginPath();
@@ -1096,7 +1097,7 @@ function renderShareCard(canvas, data, options = {}) {
     const pct = Math.round(cat.percent);
     const label = truncateText(
       ctx,
-      `${tr("category-" + cat.id)} ${pct}%`,
+      `${tr(cat.labelId || "category-" + cat.id)} ${pct}%`,
       legendStep - 22,
     );
     ctx.fillText(label, lx + 15, legendY + 1);
@@ -2658,9 +2659,12 @@ function attach(ui, zotero, win) {
       const availableBadges = ui.model.sortMilestones(
         ui.getMilestones
           ? ui.getMilestones()
-          : ui.model.milestones(ui.workspaceRows ? ui.workspaceRows() : [], {
-              publications: ui.publications || [],
-            }),
+          : ui.model.milestones(
+              ui.workspaceRows ? ui.workspaceRows("all") : [],
+              {
+                publications: ui.publications || [],
+              },
+            ),
       );
       const validIds = new Set(availableBadges.map((m) => m.id));
       state.selectedBadgeIds = state.selectedBadgeIds.filter((id) =>
@@ -2968,12 +2972,13 @@ function attach(ui, zotero, win) {
       getFilename: (stamp) => `zotracer-card-${stamp}.png`,
       renderPoster: (canvas, state) => {
         const allRows = ui.workspaceRows
-          ? ui.workspaceRows()
+          ? ui.workspaceRows("all")
           : ui.activities || [];
         const data = buildShareCardData({
           model: ui.model,
           allRows,
           currentRows: state.selection.rows,
+          actor: state.selection.actor,
           relations: ui.relations || [],
           collections: ui.collections || [],
           publications: ui.publications || [],
@@ -2996,9 +3001,12 @@ function attach(ui, zotero, win) {
       getMilestonesForImages: () =>
         ui.getMilestones
           ? ui.getMilestones()
-          : ui.model.milestones(ui.workspaceRows ? ui.workspaceRows() : [], {
-              publications: ui.publications || [],
-            }),
+          : ui.model.milestones(
+              ui.workspaceRows ? ui.workspaceRows("all") : [],
+              {
+                publications: ui.publications || [],
+              },
+            ),
     });
   }
 

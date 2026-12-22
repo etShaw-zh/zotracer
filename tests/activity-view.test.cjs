@@ -63,7 +63,12 @@ test("an invalid custom range clears export selection instead of exporting stale
   const nodes = new Map();
   const byId = (id) => {
     if (!nodes.has(id))
-      nodes.set(id, { value: "", hidden: false, textContent: "" });
+      nodes.set(id, {
+        value: "",
+        hidden: false,
+        textContent: "",
+        setAttribute() {},
+      });
     return nodes.get(id);
   };
   byId("date-from").value = "2026-12-10";
@@ -668,6 +673,20 @@ test("Activity removes card header summary, moves sort to pagination, and puts e
   assert.equal(byId("activity-more-dropdown").hidden, false);
   view.switchView("overview");
   assert.equal(byId("activity-more-dropdown").hidden, true);
+});
+
+test("the toolbar keeps the library scope and refresh without a separate actor switch", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  assert.doesNotMatch(xhtml, /\sid="(?:activity-source|mcp-tab)"|data-actor=/);
+  assert.match(
+    xhtml,
+    /id="workspace-scope"[\s\S]*?data-scope="collaborative"[\s\S]*?id="refresh-btn"/,
+  );
+  assert.match(xhtml, /id="activity-type-filters"[\s\S]*?id="client-filters"/);
+  assert.doesNotMatch(
+    xhtml,
+    /id="(?:zotero-tab|zotero-panel|mcp-panel|mcp-list|mcp-summary|mcp-type)"/,
+  );
 });
 
 test("group-filter sits inline inside toolbar-actions directly to the left of workspace-scope", () => {

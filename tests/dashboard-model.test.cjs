@@ -285,3 +285,413 @@ test("summarizing already collapsed sessions preserves a fast reopen", () => {
   assert.equal(model.summarize(sessions).total, 2);
   assert.equal(model.daily(sessions)[0].total, 2);
 });
+
+const aiRows = [
+  "search",
+  "metadata",
+  "fulltext",
+  "pages",
+  "annotations",
+  "notes",
+  "write",
+].map((action, i) => ({
+  id: -(i + 1),
+  timestamp:
+    "2026-01-" + ["05", "06", "07", "12", "13", "14", "15"][i] + " 10:00:00",
+  actor: "ai",
+  type: "mcp",
+  activityType: "mcp_" + action,
+  event: action,
+  client: action === "search" ? "codex" : "claude-code",
+  tool: [
+    "search_by_topic",
+    "get_item_details",
+    "zotero_get_item_fulltext",
+    "read_attachment",
+    "find_annotations",
+    "read_note",
+    "create_note",
+  ][i],
+  ...(i
+    ? {
+        libraryId: 1,
+        articleId: 10,
+        articleKey: "SAMEKEY1",
+        articleTitle: "Networks",
+        topicTags: ["biology"],
+      }
+    : {}),
+}));
+
+test("actor and action filters compose with tag, client and tool search", () => {
+  const mixed = [...rows, ...aiRows];
+  assert.deepEqual(model.filterActor(mixed), mixed);
+  assert.deepEqual(model.filterActor(mixed, "all"), mixed);
+  assert.deepEqual(model.filterActor(mixed, "human"), rows);
+  assert.deepEqual(model.filterActor(mixed, "ai"), aiRows);
+  assert.equal(model.filterActivities(mixed, { type: "ai" }).length, 7);
+  assert.equal(
+    model.filterActivities(mixed, { actor: "human", type: "ai" }).length,
+    0,
+  );
+  for (const row of aiRows) {
+    assert.equal(model.category(row), "ai");
+    assert.deepEqual(
+      model.filterActivities(mixed, { type: row.activityType }),
+      [row],
+    );
+  }
+  assert.deepEqual(model.filterActivities(mixed, { search: "CoDeX" }), [
+    aiRows[0],
+  ]);
+  assert.deepEqual(
+    model.filterActivities(mixed, {
+      actor: "ai",
+      search: "Read_Note",
+      tags: ["biology"],
+    }),
+    [aiRows[5]],
+  );
+  assert.equal(model.tagActivityCounts(mixed).get("biology"), 6);
+  assert.deepEqual(model.filterActivities(mixed, { type: "annotations" }), [
+    rows[1],
+  ]);
+  assert.deepEqual(model.filterActivities(mixed, { type: "notes" }), [rows[2]]);
+});
+
+test("client filters select any chosen AI client and compose with other filters", () => {
+  const human = { ...rows[0], client: "codex" };
+  const other = { ...aiRows[2], client: "cursor" };
+  const mixed = [human, aiRows[0], aiRows[1], other];
+  const clients = ["codex", "claude-code"];
+  assert.deepEqual(
+    model.filterActivities(mixed, { clients: [] }),
+    model.filterActivities(mixed),
+  );
+  assert.deepEqual(model.filterActivities(mixed, { clients }), [
+    aiRows[1],
+    aiRows[0],
+  ]);
+  assert.deepEqual(
+    model.filterActivities(mixed, { actor: "human", clients }),
+    [],
+  );
+  assert.deepEqual(model.filterActivities(mixed, { clients: ["code"] }), []);
+  assert.deepEqual(
+    model.filterActivities(mixed, {
+      clients,
+      actor: "ai",
+      type: "mcp_metadata",
+      tags: ["biology"],
+      search: "Networks",
+    }),
+    [aiRows[1]],
+  );
+});
+
+test("client counts rank AI calls once per row with ties ordered by client ID", async () => {
+  const { clientActivityCounts } = await import("../src/dashboard/model.mjs");
+  assert.equal(clientActivityCounts, model.clientActivityCounts);
+  const calls = [
+    { ...rows[0], client: "codex" },
+    {
+      ...aiRows[0],
+      linkedArticles: [rows[0], rows[1], rows[0]],
+      resultCount: 100,
+    },
+    { ...aiRows[1], client: "cursor" },
+    aiRows[2],
+    { type: "mcp", client: "cursor" },
+    { actor: "ai" },
+    { actor: "ai", client: " " },
+  ];
+  assert.deepEqual(
+    [...model.clientActivityCounts(calls)],
+    [
+      ["cursor", 2],
+      ["claude-code", 1],
+      ["codex", 1],
+    ],
+  );
+  assert.equal(model.clientActivityCounts(rows).size, 0);
+});
+
+test("AI visits stay separate from reading sessions and contribute once to every time bucket", () => {
+  const first = {
+    ...rows[0],
+    type: "file",
+    event: "open",
+    activityType: "open_file",
+    timestamp: "2026-01-06 09:55:00",
+  };
+  const last = {
+    ...first,
+    id: 4,
+    actor: "human",
+    event: "pageChange",
+    activityType: "pageChange_file",
+    timestamp: "2026-01-06 10:05:00",
+  };
+  const timeline = [first, aiRows[1], last];
+  assert.equal(model.groupActivities(timeline).length, 3);
+  assert.equal(model.groupActivities([first, last]).length, 1);
+  const mixed = [...aiRows, first, last];
+  const summary = model.summarize(mixed);
+  assert.equal(summary.total, 8);
+  assert.equal(summary.ai, 7);
+  assert.equal(summary.reading, 1);
+  assert.equal(summary.notes + summary.annotations, 0);
+  assert.equal(summary.activeDays, 7);
+  assert.equal(summary.articles, 1);
+  assert.equal(summary.categories.length, 6);
+  assert.equal(summary.categories.find((c) => c.id === "ai").percent, 87.5);
+  assert.equal(model.summarize(rows).categories.length, 5);
+  assert.equal(model.categoriesFor({}).length, 5);
+  assert.equal(model.categoriesFor(summary).length, 6);
+  assert.ok(model.daily(mixed).every((day) => day.ai === 1));
+  const now = new Date(2026, 0, 31);
+  const start = new Date(2026, 0, 5);
+  for (const unit of ["day", "week", "month", "hour"]) {
+    const buckets = model.trendBuckets(mixed, { start, end: now }, unit, {
+      now,
+    });
+    assert.equal(
+      buckets.reduce((n, b) => n + b.ai, 0),
+      unit === "hour" ? 1 : 7,
+    );
+  }
+});
+
+test("only targeted calls count toward article, author and collection totals", () => {
+  const relations = [
+    {
+      libraryId: 1,
+      articleId: 10,
+      authors: [{ id: 1, name: "Smith" }],
+      collectionIDs: [1],
+    },
+  ];
+  const mixed = [rows[0], ...aiRows];
+  for (const ranks of [
+    model.rankArticles(mixed),
+    model.rankEntities(mixed, relations, "authors"),
+  ]) {
+    assert.equal(ranks.length, 1);
+    assert.equal(ranks[0].count, 7);
+    assert.equal(ranks[0].ai, 6);
+    assert.equal(ranks[0].mcp_fulltext, 1);
+    assert.equal(ranks[0].mcp_pages, 1);
+    assert.equal(ranks[0].notes + ranks[0].annotations, 0);
+  }
+  const groups = model.collectionBreakdown(mixed, relations, [
+    { id: 1, libraryId: 1, name: "Research" },
+  ]);
+  assert.equal(groups.find((g) => g.id === "1:1").ai, 6);
+  assert.deepEqual(groups.find((g) => g.id === "other").activityIDs, [-1]);
+});
+
+test("a search or batch contributes one call and one hit per distinct library article", () => {
+  const a = {
+    libraryId: 1,
+    articleId: 10,
+    articleKey: "SAMEKEY1",
+    articleTitle: "Networks",
+    topicTags: ["graph"],
+  };
+  const b = {
+    libraryId: 1,
+    articleId: 11,
+    articleKey: "UNIQUE02",
+    articleTitle: "Methods",
+    topicTags: ["graph", "new"],
+  };
+  const c = { libraryId: 2, articleKey: "SAMEKEY1", articleTitle: "Learning" };
+  const search = { ...aiRows[0], linkedArticles: [a, b, a, c], resultCount: 4 };
+  const batch = { ...aiRows[1], linkedArticles: [b, c] };
+  const calls = [search, batch];
+  const stats = model.summarize([...calls, rows[0]], "ai");
+  assert.equal(stats.total, 2);
+  assert.equal(stats.ai, 2);
+  assert.equal(stats.articles, 3);
+  assert.equal(stats.mcp_search, 1);
+  assert.equal(stats.mcp_metadata, 1);
+  assert.equal(model.summarize([...calls, rows[0]], "human").total, 1);
+  assert.deepEqual(
+    model.daily(calls).map((day) => [day.ai, day.articles]),
+    [
+      [1, 2],
+      [1, 3],
+    ],
+  );
+  const ranks = model.rankArticles(calls);
+  assert.deepEqual(
+    ranks.map((r) => [r.id, r.ai, r.mcp_search, r.mcp_metadata]),
+    [
+      ["1:11", 2, 1, 1],
+      ["2:SAMEKEY1", 2, 1, 1],
+      ["1:10", 1, 1, 0],
+    ],
+  );
+  assert.equal(
+    model.rankArticles([...calls, rows[0]]).find((r) => r.id === "1:10").count,
+    2,
+  );
+  assert.equal(model.tagActivityCounts(calls).get("graph"), 2);
+  const [byTitle] = model.filterActivities(calls, { search: "NETWORKS" });
+  assert.deepEqual(byTitle.linkedArticles, [a]);
+  assert.deepEqual(
+    model.filterActivities([search], { tags: ["new"] })[0].linkedArticles,
+    [b],
+  );
+  assert.deepEqual(
+    model.filterActivities([search], { tags: ["new"], search: "Networks" }),
+    [],
+  );
+  const libraries = [
+    { id: 1, type: "user" },
+    { id: 2, type: "group" },
+  ];
+  assert.deepEqual(
+    model.scopeActivities([search], libraries, "personal")[0].linkedArticles,
+    [a, b],
+  );
+  assert.deepEqual(
+    model.scopeActivities([search], libraries, "collaborative", "2")[0]
+      .linkedArticles,
+    [c],
+  );
+  assert.equal(search.linkedArticles.length, 4);
+
+  const relations = [a, b].map((article) => ({
+    ...article,
+    authors: [{ id: 1, name: "Smith" }],
+    journal: { id: 2, name: "Methods" },
+    collectionIDs: [1],
+  }));
+  for (const kind of ["authors", "journals"]) {
+    const [entity] = model.rankEntities(calls, relations, kind);
+    assert.equal(entity.articles, 2);
+    assert.equal(entity.ai, 2);
+    assert.equal(entity.mcp_search, 1);
+  }
+  const groups = model.collectionBreakdown(calls, relations, [
+    { id: 1, libraryId: 1, name: "Research" },
+  ]);
+  const group = groups.find((g) => g.id === "1:1");
+  assert.equal(group.articles, 2);
+  assert.equal(group.total, 2);
+  assert.deepEqual(group.activityIDs, [-1, -2]);
+  const badges = model.milestones(
+    [...calls, { ...aiRows[2], linkedArticles: [c] }],
+    { now: new Date(2026, 0, 31) },
+  );
+  assert.equal(badges.find((b) => b.id === "papers").metric, 3);
+  const revisited = badges.find((b) => b.id === "return");
+  assert.equal(revisited.metric, 1);
+  assert.deepEqual(revisited.evidenceIDs, [-1, -2, -3]);
+});
+
+test("AI-only views break down all seven actions without counting them twice", () => {
+  const ids = aiRows.map((row) => row.activityType);
+  assert.deepEqual(
+    model.aiCategoryDefinitions.map((c) => c.id),
+    ids,
+  );
+  assert.ok(
+    model.aiCategoryDefinitions.every((c) => /^#[0-9a-f]{6}$/i.test(c.color)),
+  );
+  assert.deepEqual(
+    model.categoryDefinitions.map((c) => c.id),
+    ["reading", "annotations", "notes", "attachments", "library", "ai"],
+  );
+  const empty = model.summarize([], "ai");
+  assert.deepEqual(
+    empty.categories.map((c) => c.id),
+    ids,
+  );
+  assert.ok(empty.categories.every((c) => c.count === 0 && c.percent === 0));
+  const summary = model.summarize([...aiRows, ...rows], "ai");
+  assert.equal(summary.total, 7);
+  assert.deepEqual(
+    summary.categories.map((c) => c.id),
+    ids,
+  );
+  assert.deepEqual(
+    summary.categories.map((c) => c.labelId),
+    ids.map((id) => id.replace("_", "-")),
+  );
+  assert.ok(summary.categories.every((c) => c.count === 1));
+  assert.equal(model.summarize(aiRows).categories.length, 6);
+  assert.equal(model.summarize([...aiRows, ...rows], "human").total, 3);
+  const now = new Date(2026, 0, 31);
+  const start = new Date(2026, 0, 5);
+  const groups = [
+    [summary],
+    model.daily(aiRows),
+    model.collectionBreakdown(aiRows, [], []),
+  ];
+  for (const unit of ["day", "week", "month", "hour"])
+    groups.push(model.trendBuckets(aiRows, { start, end: now }, unit, { now }));
+  for (const buckets of groups) {
+    for (const bucket of buckets) {
+      assert.equal(
+        bucket.ai,
+        ids.reduce((n, id) => n + bucket[id], 0),
+      );
+      assert.equal(bucket.ai, bucket.total);
+      assert.deepEqual(
+        model.categoriesFor(bucket, "ai").map((c) => c.id),
+        ids,
+      );
+      if (bucket.total > 0) assert.equal(model.categoriesFor(bucket).length, 6);
+    }
+  }
+});
+
+test("AI calls advance general milestones without claiming human notes or annotations", () => {
+  const badges = new Map(
+    model
+      .milestones(aiRows, { now: new Date(2026, 0, 31) })
+      .map((b) => [b.id, b]),
+  );
+  assert.equal(badges.get("rhythm").metric, 7);
+  assert.equal(badges.get("practice").metric, 2);
+  assert.equal(badges.get("papers").metric, 1);
+  assert.equal(badges.get("return").metric, 1);
+  assert.deepEqual(badges.get("papers").evidenceIDs, [-2, -3, -4, -5, -6, -7]);
+  assert.equal(badges.get("reading").metric, 0);
+  assert.equal(badges.get("ink").metric, 0);
+  assert.equal(
+    model.milestoneEvidence(aiRows, badges.get("rhythm")).evidence.length,
+    7,
+  );
+});
+
+test("monthly and annual reports and covers keep only human activity and badge dates", async () => {
+  const reports = (await import("../src/dashboard/report-model.mjs")).default;
+  const human = { ...rows[0], timestamp: "2026-01-05 09:55:00" };
+  const allRows = [human, ...aiRows];
+  const now = new Date(2026, 0, 31);
+  const options = {
+    now,
+    allRows,
+    milestones: model.milestones(allRows, { now }),
+  };
+  for (const kind of ["month", "year"]) {
+    for (const extra of [{}, { scopedRows: allRows }]) {
+      const report = reports.buildPeriodicReport({
+        ...options,
+        ...extra,
+        kind,
+      });
+      assert.equal(report.metrics.total, 1);
+      assert.equal(report.metrics.activeDays, 1);
+      assert.equal(report.metrics.categories.length, 5);
+      assert.deepEqual(report.periodMilestones, []);
+      assert.equal(
+        reports.reportCovers({ ...options, ...extra })[kind + "s"][0].total,
+        1,
+      );
+    }
+  }
+});
