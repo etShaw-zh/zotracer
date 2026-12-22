@@ -52,49 +52,12 @@ test("only credential-free labels, public project references and relative resour
 });
 
 const path = require("node:path");
-const { createHash, webcrypto } = require("node:crypto");
-const digest = async (s) => createHash("sha256").update(s).digest("hex");
+const { webcrypto } = require("node:crypto");
+const { toolFiles, digest } = require("./helpers/tool-files.cjs");
 function fixture() {
-  const disk = new Map();
-  const effects = [],
-    reads = [],
-    calls = [];
-  const forbidden = (...args) => effects.push(args);
-  const files = {
-    home: "/privateUser",
-    win: false,
-    mac: true,
-    join: path.posix.join,
-    env: () => "",
-    exists: async (file) =>
-      disk.has(file) || [...disk.keys()].some((x) => x.startsWith(file + "/")),
-    realPath: async (file) =>
-      file.replace("/.claude/skills/ref", "/.codex/skills/ref"),
-    children: async (dir) => {
-      reads.push(dir);
-      return [
-        ...new Set(
-          [...disk.keys()]
-            .filter((file) => file.startsWith(dir + "/"))
-            .map(
-              (file) => dir + "/" + file.slice(dir.length + 1).split("/")[0],
-            ),
-        ),
-      ];
-    },
-    read: async (file) => {
-      reads.push(file);
-      const data = disk.get(file);
-      if (data instanceof Error) throw data;
-      return data;
-    },
-    write: forbidden,
-    script: forbidden,
-    getMcpToken: forbidden,
-    digest,
-  };
-  const stored = new Map();
-  const prefs = { get: (k) => stored.get(k), set: (k, v) => stored.set(k, v) };
+  const local = toolFiles();
+  const { write } = local;
+  const calls = [];
   const catalog = {
     entries: () => [],
     async snapshot(...args) {
@@ -123,16 +86,6 @@ function fixture() {
     },
     onChange: () => () => {},
   };
-  const load = () => {
-    const { ToolInventory } = moduleUnderTest("inventory", {
-      URL,
-      fetch: forbidden,
-      console: { log: forbidden, error: forbidden, warn: forbidden },
-      ztoolkit: { log: forbidden },
-    });
-    return new ToolInventory(files, catalog, prefs);
-  };
-  const write = (name, data) => disk.set(files.join(files.home, name), data);
   const skill = (folder, name, project = "", desc = "General") =>
     write(
       folder + "/SKILL.md",
@@ -151,18 +104,7 @@ function fixture() {
         "PRIVATE BODY",
       ].join("\n"),
     );
-  return {
-    load,
-    write,
-    skill,
-    stored,
-    effects,
-    reads,
-    disk,
-    catalog,
-    calls,
-    files,
-  };
+  return { ...local, load: () => local.load(catalog), skill, catalog, calls };
 }
 
 test("two scans retain aliases, isolate unreadable clients and pass no local information to the catalog", async () => {

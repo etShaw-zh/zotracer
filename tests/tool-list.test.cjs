@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { toolPanel } = require("./helpers/tool-panel.cjs");
 async function tools() {
   assert.ok(fs.existsSync("src/dashboard/tool-list.mjs"), "Missing tool list");
   return import("../src/dashboard/tool-list.mjs");
@@ -109,57 +110,7 @@ test("agent statuses report local evidence and read errors independently from tr
   );
 });
 function panel(view) {
-  const nodes = new Map(),
-    actions = [];
-  const make = (tag, className = "", text = "") => ({
-    tag,
-    className,
-    children: [],
-    attrs: {},
-    textContent: text,
-    value: "",
-    events: {},
-    hidden: false,
-    dataset: {},
-    setAttribute(k, v) {
-      this.attrs[k] = String(v);
-    },
-    append(...nodes) {
-      this.children.push(...nodes);
-    },
-    replaceChildren(...nodes) {
-      this.children = nodes;
-    },
-    addEventListener(k, fn) {
-      this.events[k] = fn;
-    },
-    click() {
-      return this.events.click?.();
-    },
-    focus() {
-      ui.focused = this;
-    },
-  });
-  const ui = {
-    view,
-    node: make,
-    icon: () => make("svg"),
-    number: String,
-    byId(id) {
-      if (!nodes.has(id)) nodes.set(id, make("div"));
-      return nodes.get(id);
-    },
-  };
-  const walk = (node) =>
-    node.hidden ? [] : [node, ...node.children.flatMap(walk)];
-  const visible = () =>
-    [ui.byId(view + "-toolbar"), ui.byId(view + "-inventory")].flatMap(walk);
-  const find = (cls) =>
-    visible().find((n) => n.className.split(" ").includes(cls));
-  const text = () =>
-    visible()
-      .map((n) => [n.textContent, n.title, n.attrs["aria-label"]].join(" "))
-      .join(" ");
+  const actions = [];
   const api = {
     scan: async (kind) => {
       actions.push(kind);
@@ -174,7 +125,7 @@ function panel(view) {
       clients.map((c) => ({ client: c.client, enabled: true, extra: [] })),
     saveScope: (...args) => actions.push(args),
   };
-  return { ui, api, find, actions, text, visible };
+  return { ...toolPanel(view), api, actions };
 }
 test("opening, filtering, expanding, rescanning and browsing never save scope or start a hook", async () => {
   const { bindToolList } = await tools();
