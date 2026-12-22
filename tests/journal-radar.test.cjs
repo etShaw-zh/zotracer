@@ -398,6 +398,63 @@ test("large catalogs render in batches, with long names kept as text", async () 
   assert.equal(e.cls("summary").length, 107);
 });
 
+test("a tools-only catalog revision keeps the journal preview until its address changes", async () => {
+  const jobs = [];
+  const e = await setup(
+    view(),
+    (url, { signal }) =>
+      new Promise((resolve) => jobs.push({ url, signal, resolve })),
+  );
+  await e.cls("summary")[0].fire();
+  const preview = e.cls("preview")[1];
+  await preview.fire();
+  const [notify] = e.handlers;
+  // Another window refreshed the tools. All snapshots share one revision.
+  e.value = view(undefined, undefined, [], { revision: "tools-only" });
+  notify();
+  await tick();
+  assert.equal(jobs[0].signal.aborted, false);
+  assert.equal(e.cls("preview")[1], preview);
+  jobs[0].resolve([{ title: "Paper from the original address" }]);
+  await tick();
+  assert.match(e.root.textContent, /Paper from the original address/);
+
+  const updated = structuredClone(education);
+  updated.sources[0].adaptedUrl = "https://feeds.example/revised";
+  e.value = view([updated, research], undefined, [], { revision: "address" });
+  notify();
+  await tick();
+  assert.equal(jobs[0].signal.aborted, true);
+  assert.doesNotMatch(e.root.textContent, /Paper from the original address/);
+  assert.equal(jobs.length, 1);
+  await e.cls("preview")[1].fire();
+  assert.equal(jobs[1].url, updated.sources[0].adaptedUrl);
+});
+
+test("a revision changing only journal labels or taxonomy refreshes the controls", async () => {
+  const e = await setup();
+  const [notify] = e.handlers;
+  const updated = { ...education, title: "Revised journal" };
+  const entries = [updated, research];
+  e.value = view(entries, undefined, [], { revision: "name" });
+  notify();
+  await tick();
+  assert.match(e.cls("summary")[0].textContent, /Revised journal/);
+
+  const renamed = structuredClone(taxonomy);
+  const term = renamed.disciplines.entries.find(
+    (item) => item.id === "education",
+  );
+  term.name["en-US"] = "New subject label";
+  e.value = view(entries, undefined, [], {
+    revision: "terms",
+    taxonomy: renamed,
+  });
+  notify();
+  await tick();
+  assert.match(e.id("fields").textContent, /New subject label/);
+});
+
 test("an unchanged check leaves the preview in place, but a withdrawal with the same revision cancels it", async () => {
   let signal;
   const e = await setup(view(), (_url, options) => {

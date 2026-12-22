@@ -52,15 +52,24 @@ function filterRows(view, filters, unconfirmed) {
   return { rows: visible, counts };
 }
 
-// A background check can update checkedAt or issue without changing the list.
-// Withdrawals can also override a cached revision, independently of its ID.
+// A tools-only update changes the shared revision. Compare the visible
+// journal data before discarding an open preview. For the same revision,
+// only native matches and locally retained withdrawals can have changed.
 function sameSources(before, after, rows) {
-  if (!before || before.revision !== after.revision) return false;
+  if (!before) return false;
+  const changed = before.revision !== after.revision;
+  if (
+    changed &&
+    JSON.stringify(before.options) !== JSON.stringify(after.options)
+  )
+    return false;
   const previous = before.filter().rows;
   return (
     previous.length === rows.length &&
     rows.every((row, i) => {
       const old = previous[i];
+      if (changed || row.source.status === "withdrawn")
+        return JSON.stringify(row) === JSON.stringify(old);
       return (
         row.source.sourceId === old.source.sourceId &&
         row.source.status === old.source.status &&
@@ -593,7 +602,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         if (cancelled()) return;
         if (next.origin === "none") return unavailable();
         const { rows } = next.filter();
-        const unchanged = sameSources(view, next, rows);
+        const unchanged =
+          !force && !recheckStatus && sameSources(view, next, rows);
         if (recheckStatus) unconfirmed.clear();
         for (const row of rows)
           if (row.matches.length) unconfirmed.delete(row.source.sourceId);
@@ -604,7 +614,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
             })
           : tr("refresh");
         warn();
-        if (unchanged && !force && !recheckStatus) return;
+        if (unchanged) return;
         const focused = win.document.activeElement;
         const restore = list.contains(focused) && focused?.id;
         total = rows.length;
