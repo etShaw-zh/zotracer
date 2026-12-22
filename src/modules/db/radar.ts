@@ -1,4 +1,4 @@
-import { radarFeedAlias, radarTitleAlias } from "../radarEngine";
+import { radarFeedAliases, radarTitleAlias } from "../radarEngine";
 import {
   effectiveOrderedReadingRows,
   READING_SESSION_GAP_MS,
@@ -50,15 +50,21 @@ function delivery(run: RadarRun) {
   };
 }
 
-function feedAlias(entry: RadarEntry) {
-  return /^(title|year|rss):/.test(entry.id) ? radarFeedAlias(entry.paper) : "";
+function feedAliases(entry: RadarEntry) {
+  return /^(doi|title|year|rss):/.test(entry.id)
+    ? radarFeedAliases(entry.paper)
+    : [];
 }
 
 function dismissalHint(entry: RadarEntry) {
   const titleAlias = radarTitleAlias(entry.paper);
-  if (titleAlias) return JSON.stringify({ titleAlias });
-  const alias = feedAlias(entry);
-  return alias ? JSON.stringify({ feedAlias: alias }) : null;
+  const aliases = feedAliases(entry);
+  return aliases.length || titleAlias
+    ? JSON.stringify({
+        titleAlias: titleAlias || undefined,
+        feedAliases: aliases,
+      })
+    : null;
 }
 
 /** All operations here are local. The service does feed/model work outside
@@ -206,7 +212,9 @@ export class RadarRepository {
     return Object.fromEntries(rows.map((row) => [row.entry_id, row.value]));
   }
 
-  async context() {
+  // A same-day regeneration can replace every field used to identify a pick.
+  // Ignore that issue's entire recommendation history, but retain feedback.
+  async context(regenerating = "") {
     const sources = await this.db.queryAsync(
       "SELECT library_id,scanned_at FROM radar_sources",
     );
@@ -215,11 +223,14 @@ export class RadarRepository {
     );
     const feedback = await this.feedbackMap();
     const seen = await this.db.queryAsync(
-      `SELECT entry_id FROM radar_recommendations UNION SELECT entry_id FROM radar_feedback
+      `SELECT entry_id FROM radar_recommendations WHERE run_id<>? UNION SELECT entry_id FROM radar_feedback
         UNION SELECT json_extract(paper_json,'$.titleAlias') FROM radar_feedback
           WHERE value='dismiss' AND json_type(paper_json,'$.titleAlias')='text'
         UNION SELECT json_extract(paper_json,'$.feedAlias') FROM radar_feedback
-          WHERE value='dismiss' AND json_type(paper_json,'$.feedAlias')='text'`,
+          WHERE value='dismiss' AND json_type(paper_json,'$.feedAlias')='text'
+        UNION SELECT alias.value FROM radar_feedback f, json_each(f.paper_json,'$.feedAliases') alias
+          WHERE f.value='dismiss' AND alias.type='text'`,
+      [regenerating],
     );
     const identities = new Set<string>(seen.map((row) => row.entry_id));
     // Recover missing secondary identities from retained issues without
@@ -228,11 +239,17 @@ export class RadarRepository {
       `SELECT json_extract(item.value,'$.paper.title') AS title,
         json_extract(item.value,'$.paper.doi') AS doi,
         json_extract(item.value,'$.paper.authors[0]') AS author,
-        json_extract(item.value,'$.paper.date') AS date
+        json_extract(item.value,'$.paper.date') AS date,
+        json_extract(item.value,'$.paper.libraryId') AS libraryId,
+        json_extract(item.value,'$.paper.key') AS key,
+        json_extract(item.value,'$.paper.feedKeys') AS feedKeys
       FROM radar_runs r, json_each(r.snapshot_json,'$.items') item
-      WHERE EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'doi:*')
-        AND NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'fallback:*')
+      WHERE r.id<>? AND EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'doi:*')
+        AND (NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'fallback:feed:*')
+          OR NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id
+            AND (rec.entry_id GLOB 'fallback:title:*' OR rec.entry_id GLOB 'fallback:year:*')))
         AND json_extract(item.value,'$.id') GLOB 'doi:*'`,
+      [regenerating],
     );
     for (const row of legacy) {
       const alias = radarTitleAlias({
@@ -247,19 +264,29 @@ export class RadarRepository {
     // while only the latest 200 full papers contribute to the profile.
     const local = await this.db.queryAsync(
       `SELECT json_extract(item.value,'$.paper.libraryId') AS libraryId,
-        json_extract(item.value,'$.paper.key') AS key
+        json_extract(item.value,'$.paper.key') AS key, NULL AS doi,
+        json_extract(item.value,'$.paper.feedKeys') AS feedKeys
       FROM radar_runs r, json_each(r.snapshot_json,'$.items') item
-      WHERE NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'feed:*')
+      WHERE r.id<>? AND NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'feed:*')
         AND EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id
           AND (rec.entry_id GLOB 'title:*' OR rec.entry_id GLOB 'year:*' OR rec.entry_id GLOB 'rss:*'))
         AND json_extract(item.value,'$.id') NOT GLOB 'doi:*'
       UNION ALL
-      SELECT json_extract(paper_json,'$.libraryId'),json_extract(paper_json,'$.key')
+      SELECT json_extract(paper_json,'$.libraryId'),json_extract(paper_json,'$.key'),
+        json_extract(paper_json,'$.doi'),json_extract(paper_json,'$.feedKeys')
       FROM radar_feedback WHERE value='useful'
-        AND (entry_id GLOB 'title:*' OR entry_id GLOB 'year:*' OR entry_id GLOB 'rss:*')`,
+        AND (entry_id GLOB 'doi:*' OR entry_id GLOB 'title:*' OR entry_id GLOB 'year:*' OR entry_id GLOB 'rss:*')`,
+      [regenerating],
     );
-    for (const row of local) {
-      if (row.libraryId && row.key) identities.add(radarFeedAlias(row));
+    for (const { libraryId, key, doi, feedKeys } of [...legacy, ...local]) {
+      if (!libraryId || !key) continue;
+      const aliases = radarFeedAliases({
+        libraryId,
+        key,
+        doi,
+        feedKeys: feedKeys ? JSON.parse(feedKeys) : undefined,
+      });
+      for (const alias of aliases) identities.add(alias);
     }
     const useful = await this.db.queryAsync(
       "SELECT paper_json FROM radar_feedback WHERE value='useful' ORDER BY updated_at DESC LIMIT 200",
@@ -342,7 +369,7 @@ export class RadarRepository {
         run.id,
         JSON.stringify(
           run.items.flatMap((e) =>
-            [e.id, radarTitleAlias(e.paper), feedAlias(e)].filter(Boolean),
+            [e.id, radarTitleAlias(e.paper), ...feedAliases(e)].filter(Boolean),
           ),
         ),
       ],

@@ -119,6 +119,25 @@ test("a corrected title in the overlap matches the same native feed item across 
   );
 });
 
+test("a corrected DOI-less copy cannot suppress a different DOI by borrowing its title", () => {
+  const raw = paper("RAW", "Networks across classrooms");
+  const prior = paper("RICH", raw.title, { doi: "10.1234/old", libraryId: 6 });
+  const useful = rank([raw, prior]).shortlist[0].paper;
+  const changed = { ...raw, title: "Networks across multiple classrooms" };
+  assert.equal(rank([changed], { useful: [useful] }).eligible, 0);
+  const other = paper("NEW", changed.title, { doi: "10.1234/new" });
+  for (const candidates of [
+    [changed, other],
+    [other, changed],
+  ]) {
+    assert.deepEqual(ids(rank(candidates, { useful: [useful] })), ["NEW"]);
+  }
+  assert.equal(
+    rank([{ ...changed, doi: other.doi }], { useful: [useful] }).eligible,
+    1,
+  );
+});
+
 test("A cold start offers a small cross-feed selection. Pinned topics and muted keywords override it", () => {
   const candidates = Array.from({ length: 9 }, (_, i) =>
     paper(String(i), "Fossils from layer " + i),

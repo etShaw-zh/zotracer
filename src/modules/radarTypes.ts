@@ -51,6 +51,8 @@ export interface RadarPaper {
   tags: string[];
   collections: string[];
   sources: string[];
+  // Local identities of all copies in a merged recommendation.
+  feedKeys?: string[];
 }
 export type RadarCursors = Record<string, number>;
 export interface RadarScan {

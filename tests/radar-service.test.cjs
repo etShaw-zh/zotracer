@@ -477,6 +477,126 @@ test("a title correction across midnight keeps the previous issue and only recom
   assert.equal(state.requests.length, 0);
 });
 
+for (const [publisher, change] of [
+  ["springer", "official first"],
+  ["springer", "only official selected"],
+  ["frontiers", "official first"],
+  ["npj", "DOI removed"],
+]) {
+  test(
+    "cross-day correction in " + publisher + " with " + change,
+    async (t) => {
+      const { pilotCases } = await import(
+        "../services/feeds/fixtures/pilot.mjs"
+      );
+      const { expected } = pilotCases().find((c) => c.id === publisher);
+      const { service, state, repo } = await fixture(t);
+      state.now = +new Date(2026, 0, 5, 23, 55);
+      const official = {
+        ...paper(1),
+        ...expected.official[0],
+        addedAt: state.now - 60000,
+      };
+      state.papers = [official];
+      if (expected.adapted) {
+        state.feeds.push({ libraryId: 8, name: "Adapted" });
+        state.papers.push({
+          ...paper(2),
+          ...expected.adapted[0],
+          libraryId: 8,
+          sources: ["Adapted"],
+          addedAt: official.addedAt,
+        });
+      }
+      const settings = { ...daily, pinned: [official.title] };
+      await service.configure(settings);
+      const first = await service.refresh();
+      assert.equal(first.items.length, 1);
+      const pick = first.items[0];
+      assert.equal(pick.paper.sources.length, state.feeds.length);
+      if (publisher === "springer") assert.equal(pick.paper.libraryId, 8);
+      else assert.match(pick.id, /^doi:/);
+      // All copies must remain available to a same-day regeneration.
+      const same = await service.refresh();
+      assert.deepEqual(
+        Array.from(same.items, (e) => e.id),
+        [pick.id],
+      );
+
+      state.now += 10 * 60000;
+      const title = official.title + " revisited";
+      state.papers[0] = { ...official, title, doi: "" };
+      if (change === "only official selected") {
+        state.papers[1] = { ...state.papers[1], title };
+        await service.configure({ ...settings, feedIds: [7] });
+      }
+      const next = await service.refresh();
+      assert.equal(next.id, "daily-2026-01-06");
+      assert.equal(next.initialCursors[7], first.createdAt);
+      assert.equal(next.total, change === "official first" ? 2 : 1);
+      assert.equal(next.eligible, 0);
+      assert.equal(next.items.length, 0);
+      assert.equal(
+        (await repo.get(first.id)).items[0].paper.title,
+        official.title,
+      );
+    },
+  );
+}
+
+for (const change of ["DOI lost", "official only", "official first"]) {
+  test("same-day regeneration keeps one paper after " + change, async (t) => {
+    const { service, state } = await fixture(t);
+    const raw = { ...paper(1), doi: change === "DOI lost" ? paper(1).doi : "" };
+    state.papers = [raw];
+    if (!raw.doi) {
+      state.feeds.push({ libraryId: 8, name: "Adapted" });
+      state.papers.push({
+        ...raw,
+        itemId: 2,
+        key: "COPY",
+        libraryId: 8,
+        sources: ["Adapted"],
+        abstract: "The adapted edition has a longer abstract.",
+      });
+    }
+    await service.configure(daily);
+    const first = await service.refresh();
+    assert.equal(first.items.length, 1);
+    assert.equal(first.items[0].paper.libraryId, raw.doi ? 7 : 8);
+    state.papers[0] = { ...raw, doi: "", title: "Networks in new classrooms" };
+    if (change === "official only")
+      await service.configure({ ...daily, feedIds: [7] });
+    for (let i = 0; i < 2; i++) {
+      const run = await service.refresh();
+      assert.equal(run.id, first.id);
+      assert.equal(run.eligible, 1);
+      assert.equal(run.items.length, 1);
+      assert.deepEqual(
+        [...run.items[0].paper.sources].sort(),
+        change === "official first" ? ["Adapted", "Feed"] : ["Feed"],
+      );
+    }
+    state.now += 86400000;
+    assert.equal((await service.refresh()).eligible, 0);
+  });
+}
+
+test("two known DOIs split a formerly merged pair on a same-day rescan", async (t) => {
+  const { service, state } = await fixture(t);
+  state.feeds.push({ libraryId: 8, name: "Adapted" });
+  state.papers.push({
+    ...paper(2),
+    title: paper(1).title,
+    doi: "",
+    libraryId: 8,
+  });
+  await service.configure(daily);
+  assert.equal((await service.refresh()).items.length, 1);
+  state.papers[1].doi = "10.1234/another";
+  assert.equal((await service.refresh()).items.length, 2);
+});
+
 test("Changing the model, pinned topics or abstract invalidates a same-day guide", async (t) => {
   const { service, state } = await fixture(t);
   const options = { ...daily, mode: "confirm" };

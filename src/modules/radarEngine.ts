@@ -54,12 +54,68 @@ export function radarFeedAlias(paper: Pick<RadarPaper, "libraryId" | "key">) {
   return "feed:" + paper.libraryId + ":" + paper.key;
 }
 
+type FeedIdentity = Pick<RadarPaper, "libraryId" | "key" | "feedKeys" | "doi">;
+function feedKeys(paper: FeedIdentity) {
+  return paper.feedKeys ?? [radarFeedAlias(paper)];
+}
+
+// As with title aliases, a known DOI takes precedence over a local fallback.
+// Older issues and single-source recommendations have only the primary key.
+export function radarFeedAliases(paper: FeedIdentity) {
+  const keys = feedKeys(paper);
+  return doiOf(paper) ? keys.map((key) => "fallback:" + key) : keys;
+}
+
 export function radarIdentity(paper: RadarPaper): string {
   return (
     doiOf(paper) ||
     titleKey(paper) ||
     "rss:" + paper.libraryId + ":" + paper.key
   );
+}
+
+function mergeCopies(prev: RadarPaper, p: RadarPaper): RadarPaper {
+  const [a, b] =
+    p.abstract.length > prev.abstract.length ? [p, prev] : [prev, p];
+  return {
+    ...a,
+    doi: doiOf(a) ? a.doi : b.doi,
+    url: a.url || b.url,
+    journal: a.journal || b.journal,
+    authors: a.authors.length ? a.authors : b.authors,
+    sources: [...new Set([...prev.sources, ...p.sources])],
+    feedKeys: [...new Set([...feedKeys(prev), ...feedKeys(p)])],
+    addedAt: Math.max(prev.addedAt, p.addedAt),
+  };
+}
+
+// Only rejoin current copies known to have appeared together in this issue.
+// Their titles can change at different times. Never import old metadata from
+// a deselected feed or use the link to override two distinct DOIs.
+export function regroupRadarCopies(papers: RadarPaper[], prior: RadarEntry[]) {
+  const links = new Map<string, string>();
+  for (const { paper, id } of prior) {
+    for (const key of paper.feedKeys ?? []) links.set(key, id);
+  }
+  if (!links.size) return papers;
+  const groups = new Map<string, RadarPaper>();
+  for (const paper of papers) {
+    const key = radarFeedAlias(paper);
+    const id = links.get(key);
+    if (!id) {
+      groups.set(key, paper);
+      continue;
+    }
+    const prev = groups.get(id);
+    const doi = doiOf(paper);
+    const known = id.startsWith("doi:") ? id : prev && doiOf(prev);
+    if (doi && known && known !== doi) {
+      groups.set(key, paper);
+    } else {
+      groups.set(id, prev ? mergeCopies(prev, paper) : paper);
+    }
+  }
+  return [...groups.values()];
 }
 
 // A title-only version can arrive from a second subscription, or precede a
@@ -79,7 +135,7 @@ function eligiblePapers(
     excluded.add(doi || title || radarIdentity(paper));
   }
   for (const paper of useful)
-    if (!doiOf(paper)) excluded.add(radarFeedAlias(paper));
+    for (const alias of radarFeedAliases(paper)) excluded.add(alias);
   const groups = new Map<string, RadarPaper>();
   const aliases = new Map<string, string>();
   const blocked = new Set<string>();
@@ -89,9 +145,16 @@ function eligiblePapers(
   for (const { doi, title } of rows) if (doi && title) aliases.set(title, doi);
   for (const { p, doi, title } of rows) {
     const id = doi || aliases.get(title) || title || radarIdentity(p);
+    const keys = feedKeys(p);
+    // A title match may have borrowed the DOI of a different paper.
+    // Drop the known copy without blocking that explicit DOI.
+    if (!doi && keys.some((key) => excluded.has("fallback:" + key))) {
+      if (!id.startsWith("doi:")) blocked.add(id);
+      continue;
+    }
     if (
       excluded.has(id) ||
-      excluded.has(radarFeedAlias(p)) ||
+      keys.some((key) => excluded.has(key)) ||
       excluded.has(title) ||
       (!id.startsWith("doi:") &&
         (libraryTitles.has(title) || excluded.has("fallback:" + title)))
@@ -100,21 +163,7 @@ function eligiblePapers(
       continue;
     }
     const prev = groups.get(id);
-    if (!prev) {
-      groups.set(id, p);
-      continue;
-    }
-    const [a, b] =
-      p.abstract.length > prev.abstract.length ? [p, prev] : [prev, p];
-    groups.set(id, {
-      ...a,
-      doi: doiOf(a) ? a.doi : b.doi,
-      url: a.url || b.url,
-      journal: a.journal || b.journal,
-      authors: a.authors.length ? a.authors : b.authors,
-      sources: [...new Set([...prev.sources, ...p.sources])],
-      addedAt: Math.max(prev.addedAt, p.addedAt),
-    });
+    groups.set(id, prev ? mergeCopies(prev, p) : p);
   }
   for (const id of blocked) groups.delete(id);
   return groups;

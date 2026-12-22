@@ -566,6 +566,87 @@ test("an older useful paper stays excluded after its issue is deleted and 200 ne
   assert.equal(result.eligible, 0);
 });
 
+test("a mixed legacy issue recovers a DOI item's native key even with other feed aliases", async (t) => {
+  const { repo, db } = await setup();
+  t.after(() => db.closeDatabase());
+  const { radarIdentity, rankRadar } = loadTS("src/modules/radarEngine.ts");
+  const items = [entry("PLAIN"), entry("DOI")];
+  items[1].paper.doi = "10.1234/old";
+  for (const e of items) e.id = radarIdentity(e.paper);
+  await repo.save(sample(undefined, { items }), {}, false);
+  // S3.5 only recorded the plain article's native key and the DOI's title.
+  await db.queryAsync(
+    "DELETE FROM radar_recommendations WHERE entry_id GLOB 'fallback:feed:*'",
+  );
+  const ctx = await new RadarRepository(db).context();
+  const changed = {
+    ...items[1].paper,
+    title: "New title after correction",
+    doi: "",
+  };
+  const result = rankRadar(
+    { candidates: [changed], library: [] },
+    [],
+    radarDefaults,
+    new Set(ctx.seen),
+    [],
+    now + day,
+  );
+  assert.equal(result.eligible, 0);
+});
+
+for (const value of ["dismiss", "useful"]) {
+  test(
+    value +
+      " keeps all native identities of a merged DOI paper after issue removal",
+    async (t) => {
+      const { repo, db } = await setup();
+      t.after(() => db.closeDatabase());
+      const { rankRadar } = loadTS("src/modules/radarEngine.ts");
+      const raw = entry("RAW").paper;
+      const rich = {
+        ...raw,
+        libraryId: 8,
+        key: "RICH",
+        doi: "10.1234/pilot",
+        abstract: "Longer version of the paper abstract",
+      };
+      const third = { ...rich, libraryId: 9, key: "THIRD" };
+      const rank = (candidates, seen = []) =>
+        rankRadar(
+          { candidates, library: [] },
+          [],
+          radarDefaults,
+          new Set(seen),
+          [],
+          now,
+        );
+      const { shortlist } = rank([raw, rich, third]);
+      assert.equal(shortlist.length, 1);
+      const run = sample(undefined, { items: shortlist, shortlist });
+      await repo.save(run, {}, false);
+      await repo.feedback(run.id, shortlist[0].id, value);
+      await repo.remove(run.id);
+      const { seen } = await new RadarRepository(db).context();
+      for (const p of [raw, rich, third]) {
+        const corrected = {
+          ...p,
+          title: "The corrected article title",
+          doi: "",
+        };
+        assert.equal(rank([corrected], seen).eligible, 0);
+        assert.equal(rank([{ ...corrected, libraryId: 10 }], seen).eligible, 1);
+      }
+      if (value === "dismiss") {
+        const [row] = await db.queryAsync(
+          "SELECT paper_json FROM radar_feedback",
+        );
+        assert.doesNotMatch(row.paper_json, /abstract|Paper abstract/);
+      }
+    },
+  );
+}
+
 test("previous DOI recommendations also suppress a later title-only copy without blocking other DOIs", async () => {
   const { repo, db } = await setup();
   const { rankRadar } = loadTS("src/modules/radarEngine.ts");

@@ -2,7 +2,13 @@ import { config } from "../../package.json";
 import { excludedItemKeys, filterMembers } from "./collectionScope";
 import { readSubscriptionSources } from "./subscriptions";
 import { scanRadarSources, safeRadarURL } from "./radarSources";
-import { buildRadarProfile, radarFeedAlias, rankRadar } from "./radarEngine";
+import {
+  buildRadarProfile,
+  radarFeedAliases,
+  radarTitleAlias,
+  rankRadar,
+  regroupRadarCopies,
+} from "./radarEngine";
 import {
   radarPreview,
   radarRequestCount,
@@ -582,7 +588,7 @@ export class RadarService {
     const now = Date.now();
     const cancelled = () => this.stopped || Zotero.closing;
     const [ctx, metadata, excluded] = await Promise.all([
-      this.store((r) => r.context()),
+      this.store((r) => r.context(previous?.id)),
       readSubscriptionSources(cancelled),
       excludedItemKeys(),
     ]);
@@ -623,21 +629,22 @@ export class RadarService {
     const seen = new Set(ctx.seen);
     const sourceIds = new Set(sources.map((s) => s.libraryId));
     const papers = new Map(scan.candidates.map((p) => [p.itemId, p]));
-    for (const entry of [
-      ...(previous?.items || []),
-      ...(previous?.shortlist || []),
-    ]) {
+    const prior = [...(previous?.items || []), ...(previous?.shortlist || [])];
+    for (const entry of prior) {
       if (
         !sourceIds.has(entry.paper.libraryId) ||
         ctx.feedback[entry.id] === "dismiss"
       )
         continue;
-      seen.delete(entry.id);
-      seen.delete(radarFeedAlias(entry.paper));
+      if (ctx.feedback[entry.id] === "useful") {
+        seen.delete(entry.id);
+        seen.delete(radarTitleAlias(entry.paper));
+        for (const alias of radarFeedAliases(entry.paper)) seen.delete(alias);
+      }
       if (!papers.has(entry.paper.itemId))
         papers.set(entry.paper.itemId, entry.paper);
     }
-    scan.candidates = [...papers.values()];
+    scan.candidates = regroupRadarCopies([...papers.values()], prior);
     const useful = ctx.useful.filter(
       (p) => !previous?.items.some((e) => e.paper.itemId === p.itemId),
     );
@@ -671,7 +678,7 @@ export class RadarService {
       createdAt: now,
       scheduled,
       feedCount: scan.scanned,
-      total: scan.candidates.length,
+      total: papers.size,
       eligible: ranked.eligible,
       failed: scan.failed,
       profile: { ...generated, ...settings.profileEdits },
