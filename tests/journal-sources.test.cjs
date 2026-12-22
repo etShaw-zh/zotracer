@@ -506,3 +506,259 @@ test("a repeated library or unreadable health flag cannot erase a confirmed URL"
   assert.deepEqual(matches(row(next, online)), [[8, "official"]]);
   assert.doesNotMatch(JSON.stringify(next.filter()), /private health/);
 });
+
+const only = { recommendedOnly: true };
+const library = {
+  state: "ready",
+  counts: new Map([
+    [education.journalId, { collected: 2, read: 0 }],
+    [research.journalId, { collected: 1, read: 1 }],
+  ]),
+};
+const { matchJournalSources } = readModule();
+function recommended(
+  entries = [education, research],
+  sources = [],
+  issues = [],
+) {
+  return matchJournalSources(
+    snapshot(entries),
+    { sources, issues },
+    [],
+    library,
+  );
+}
+
+test("one recommended scope per journal, ranked by recent reads, holdings and original order", () => {
+  const counts = new Map();
+  const entries = [
+    [1, 0],
+    [9, 0],
+    [1, 1],
+    [4, 1],
+    [4, 1],
+    [2, 0],
+  ].map(([collected, read], i) => {
+    const journalId = "journal-" + i;
+    counts.set(journalId, { collected, read });
+    return {
+      ...education,
+      journalId,
+      sources: [
+        {
+          ...issue,
+          sourceId: journalId,
+          officialUrl: issue.officialUrl + "?journal=" + i,
+        },
+      ],
+    };
+  });
+  const view = matchJournalSources(
+    snapshot([...entries, entries[1]]),
+    { sources: [], issues: [] },
+    [],
+    { state: "ready", counts },
+  );
+  const expected = [3, 4, 2, 1, 5].map((i) => "journal-" + i);
+  assert.deepEqual(ids(view, only), expected);
+  assert.deepEqual(ids(view), [...expected, "journal-0"]);
+  assert.deepEqual(
+    { ...view.filter().rows[0].recommendation },
+    { collected: 4, read: 1 },
+  );
+  assert.equal(view.filter().rows.at(-1).recommendation, undefined);
+  assert.equal(view.filter().counts.all, entries.length);
+});
+
+test("scope priority applies within the filtered candidates, leaving non-recommendations in catalog order", () => {
+  const other = {
+    ...all,
+    sourceId: "another-all",
+    officialUrl: "https://publisher.example/another.xml",
+  };
+  const view = recommended([
+    { ...education, sources: [issue, online, all, other] },
+  ]);
+  assert.deepEqual(ids(view), [
+    all.sourceId,
+    issue.sourceId,
+    online.sourceId,
+    other.sourceId,
+  ]);
+  assert.deepEqual(ids(view, only), [all.sourceId]);
+  const unavailable = new Set([all.sourceId, other.sourceId]);
+  assert.deepEqual(ids(view, { ...only, unavailable }), [online.sourceId]);
+  assert.deepEqual(
+    ids(view, {
+      ...only,
+      unavailable,
+      unconfirmed: new Set([online.sourceId]),
+    }),
+    [issue.sourceId],
+  );
+  assert.deepEqual(ids(view, only), [all.sourceId]);
+
+  const catalog = recommended();
+  assert.deepEqual(ids(catalog), [
+    all.sourceId,
+    online.sourceId,
+    issue.sourceId,
+    topic.sourceId,
+    archive.sourceId,
+  ]);
+  assert.deepEqual(
+    ids(catalog, {
+      ...only,
+      search: "Example Research",
+      disciplines: ["education"],
+    }),
+    [],
+  );
+  assert.deepEqual(
+    ids(catalog, {
+      ...only,
+      domains: ["social-sciences"],
+      topics: ["learning-analytics"],
+      search: "Example Research",
+    }),
+    [topic.sourceId],
+  );
+  assert.deepEqual(
+    ids(catalog, { ...only, topics: ["educational-technology"] }),
+    [online.sourceId],
+  );
+  assert.deepEqual(ids(catalog, { search: "Example Education" }), [
+    online.sourceId,
+    issue.sourceId,
+  ]);
+});
+
+test("S2 positives, legacy aliases, uncertain and pending writes precede recommendation choice and counts", () => {
+  const pending = { unconfirmed: new Set([online.sourceId]) };
+  const view = recommended([education]);
+  assert.deepEqual(ids(view, { ...only, ...pending }), [issue.sourceId]);
+  assert.deepEqual(ids(view, { ...pending, status: "unknown" }), [
+    online.sourceId,
+  ]);
+  assert.deepEqual(
+    { ...view.filter(pending).counts },
+    { all: 2, subscribed: 0, unsubscribed: 1, unknown: 1 },
+  );
+  for (const url of [
+    online.officialUrl,
+    online.adaptedUrl,
+    online.aliases[0],
+  ]) {
+    const after = recommended([education], [native(4, url)]);
+    assert.deepEqual(ids(after, { ...only, ...pending }), [issue.sourceId]);
+    assert.deepEqual(ids(after, { ...pending, status: "subscribed" }), [
+      online.sourceId,
+    ]);
+    const result = after.filter({ ...only, status: "subscribed" });
+    assert.equal(result.rows.length, 0);
+    assert.deepEqual(
+      { ...result.counts },
+      { all: 1, subscribed: 0, unsubscribed: 1, unknown: 0 },
+    );
+  }
+  assert.deepEqual(
+    ids(recommended([education], [], ["unavailable"]), only),
+    [],
+  );
+  assert.deepEqual(
+    ids(
+      recommended(
+        [education],
+        [native(9, online.aliases[0]), native(4, issue.officialUrl)],
+      ),
+      only,
+    ),
+    [],
+  );
+});
+
+test("recommendations require a verified, safe preferred address and active or degraded status", () => {
+  const evidence = online.verification.adapted;
+  for (const patch of [
+    { status: "deprecated" },
+    { status: "withdrawn" },
+    { preferred: undefined },
+    { adaptedUrl: undefined },
+    { adaptedUrl: "http://publisher.example/rss" },
+    { adaptedUrl: "https://publisher.example/feed?token=private" },
+    { verification: { official: online.verification.official } },
+    { verification: { adapted: { ...evidence, stableIds: false } } },
+    { verification: { adapted: { ...evidence, deduplicated: false } } },
+    {
+      verification: {
+        adapted: { ...evidence, fields: { title: "invalid", url: "native" } },
+      },
+    },
+  ]) {
+    const variant = { ...education, sources: [{ ...online, ...patch }, issue] };
+    assert.deepEqual(ids(recommended([variant]), only), [issue.sourceId]);
+  }
+});
+
+test("a local view reuses recommendation counts, forwards invalidation and degrades independently of subscriptions", async () => {
+  const state = snapshot([education]);
+  const registry = { snapshot: async () => state };
+  const Zotero = {
+    Libraries: { getAll: () => [] },
+    Feeds: { getAll: () => [] },
+  };
+  let scans = 0;
+  const listeners = new Set();
+  const recommendations = {
+    async read(snapshot) {
+      assert.equal(snapshot, state);
+      scans++;
+      if (scans === 2) throw Error("private item title");
+      return scans === 1 ? library : { state: "disabled", counts: new Map() };
+    },
+    onChange(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+  const service = readModule({ Zotero }).createJournalSources(registry, {
+    recommendations,
+  });
+  const view = await service.read();
+  assert.equal(view.recommendationState, "ready");
+  assert.deepEqual(ids(view, only), [online.sourceId]);
+  assert.deepEqual(ids(view, { ...only, search: "education" }), [
+    online.sourceId,
+  ]);
+  assert.equal(scans, 1);
+  let events = 0;
+  const off = service.onChange(() => events++);
+  for (const fn of listeners) fn();
+  assert.equal(events, 1);
+  off();
+  assert.equal(listeners.size, 0);
+  const failed = await service.read();
+  assert.equal(failed.recommendationState, "error");
+  assert.deepEqual(ids(failed), [online.sourceId, issue.sourceId]);
+  assert.deepEqual(ids(failed, only), [online.sourceId, issue.sourceId]);
+  assert.equal(failed.incomplete, false);
+  assert.doesNotMatch(JSON.stringify(failed), /private/);
+  const disabled = await service.read();
+  assert.equal(disabled.recommendationState, "disabled");
+  assert.deepEqual(ids(disabled, { ...only, search: "education" }), [
+    online.sourceId,
+    issue.sourceId,
+  ]);
+});
+
+test("search can address a particular scope before choosing a single recommendation", () => {
+  const view = recommended([education]);
+  for (const source of [online, issue]) {
+    for (const search of [source.sourceId, source.scope])
+      assert.deepEqual(ids(view, { ...only, search }), [source.sourceId]);
+  }
+  view.clearRecommendations();
+  assert.equal(view.recommendationState, "disabled");
+  assert.deepEqual(ids(view, only), [online.sourceId, issue.sourceId]);
+  assert.ok(view.filter().rows.every((row) => !row.recommendation));
+});

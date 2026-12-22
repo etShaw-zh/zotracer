@@ -158,6 +158,7 @@ async function onStartup() {
     adapter: localAdapter,
     selectedFeedIds: () => dbManager.radar.selectedFeedIds(),
     stopped: () => storageStopped,
+    recommendations: dbManager.journalRecommendations,
   });
   plugin.JournalSubscriptions = createJournalSubscriptions(registry, {
     stopped: () => storageStopped,
@@ -301,6 +302,11 @@ function registerActivityNotifier() {
         if (notifierID) Zotero.Notifier.unregisterObserver(notifierID);
         return;
       }
+      DatabaseManager.getInstance().journalRecommendations.libraryChanged(
+        event,
+        type,
+        ids,
+      );
       // Only call onNotify for supported activity types
       if (
         type === "item" ||
@@ -320,6 +326,7 @@ function registerActivityNotifier() {
     "tab",
     "item-tag",
     "collection-item",
+    "collection",
   ]);
 }
 

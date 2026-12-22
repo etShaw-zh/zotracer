@@ -93,6 +93,8 @@ Under **Schedule**, check your feed sources, recommendation mode and local time.
 
 Open **Discovery → Journal Radar** to browse community-maintained RSS and Atom feeds. Each row covers one part of a journal. For example, articles published online first and the current issue can have separate rows.
 
+**Recommend journals based on my library.** Journal Radar prioritizes eligible feeds you haven’t subscribed to. A journal can qualify if your personal library contains at least two of its articles or you’ve read at least one in the past 90 days. Select **Recommended only** to narrow the list or expand a journal to see why it appears. All counts stay on your device. Turning off recommendations under **Settings → Updates → Community catalog** clears the results and keeps your subscriptions and field settings.
+
 1. Open **All fields** to select fields and disciplines. Narrow the list by research topic or subscription status, or search by journal name, alias, ISSN or publisher.
 2. Expand a journal to check its scope, address, verification date and metadata coverage. **Preview articles** requests up to five articles from a public HTTPS feed. Previewing leaves your library and read status unchanged and uses no AI. Some publishers redirect requests, so a feed may work in Zotero even when its preview fails.
 3. Check whether the row shows an official or community feed. Select **Subscribe in Zotero** to create the subscription and fetch its first items. Select **View in Zotero** to open the feed. Articles stay in the feed until you choose to save them to your library.

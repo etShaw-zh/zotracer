@@ -134,7 +134,7 @@ function frontend(options = {}) {
     Collections: options.collections,
     Prefs: {
       get: (key) => prefs.get(key),
-      set: (key, value) => prefs.set(key, value),
+      set: options.setPref ?? ((key, value) => prefs.set(key, value)),
     },
     HTTP: {
       request: async () => {
@@ -410,6 +410,51 @@ test("community updates default on and remain independent of plugin updates", as
   f.ui.renderSettings();
   await flush();
   assert.equal(f.find("settings-registry-auto").checked, false);
+});
+
+test("library recommendations default on and only change their own preference", async () => {
+  const key = "extensions.zotero.zotracer.dashboard.journalRecommendations";
+  const f = frontend({
+    prefs: [
+      ["extensions.zotero.zotracer.dashboard.registryAutoUpdate", false],
+      ["extensions.zotero.zotracer.dashboard.excludedCollections", '["1:ABC"]'],
+    ],
+  });
+  f.ui.renderSettings();
+  await flush();
+  const before = [...f.prefs];
+  const toggle = f.find("settings-journal-recommendations");
+  assert.ok(toggle);
+  assert.equal(toggle.attributes.role, "switch");
+  assert.equal(toggle.checked, true);
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.deepEqual([...f.prefs], [...before, [key, false]]);
+
+  f.ui.renderSettings();
+  await flush();
+  const restored = f.find("settings-journal-recommendations");
+  assert.equal(restored.checked, false);
+  restored.checked = true;
+  restored.listeners.change();
+  assert.deepEqual([...f.prefs], [...before, [key, true]]);
+  assert.deepEqual(f.loaded, []);
+});
+
+test("a failed preference write does not claim recommendations are off", async () => {
+  const f = frontend({
+    setPref() {
+      throw Error("Preferences unavailable");
+    },
+  });
+  f.ui.renderSettings();
+  await flush();
+  const toggle = f.find("settings-journal-recommendations");
+  assert.ok(toggle);
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.equal(toggle.checked, true);
+  assert.deepEqual(f.loaded, [["notice", "Could not update", "error"]]);
 });
 
 test("toggles persist the automatic update and debug preferences", async () => {

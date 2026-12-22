@@ -563,7 +563,7 @@ function attach(ui, zotero, win) {
 
   function settingSwitch(parent, labelId, checked, onChange, id, noteId = "") {
     const controls = settingRow(parent, labelId, noteId);
-    switchRow(controls, labelId, checked, onChange, id, false);
+    return switchRow(controls, labelId, checked, onChange, id, false);
   }
 
   function settingSelect(
@@ -729,6 +729,19 @@ function attach(ui, zotero, win) {
       (checked) => writePref(zotero, "registryAutoUpdate", checked),
       "settings-registry-auto",
       "settings-registry-auto-description",
+    );
+    const recommendations = settingSwitch(
+      panel,
+      "settings-journal-recommendations",
+      readPref(zotero, "journalRecommendations", true) !== false,
+      (checked) => {
+        if (writePref(zotero, "journalRecommendations", checked)) return;
+        recommendations.checked =
+          readPref(zotero, "journalRecommendations", true) !== false;
+        ui.notice?.(tr("settings-updates-failed"), "error");
+      },
+      "settings-journal-recommendations",
+      "settings-journal-recommendations-description",
     );
     sectionHeading(panel, "settings-section-update");
     const update = card(panel, "settings-update-auto", null);

@@ -27,6 +27,7 @@ const view = (
   sources = [native],
   issues = [],
   info = {},
+  recommendations,
 ) =>
   matchJournalSources(
     {
@@ -38,6 +39,8 @@ const view = (
       ...info,
     },
     { sources, issues },
+    [],
+    recommendations,
   );
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -146,6 +149,12 @@ async function setup(
   };
   const JournalSources = {
     adaptation,
+    onChange(fn) {
+      env.localChange = fn;
+      return () => {
+        env.localChange = null;
+      };
+    },
     async read(stop) {
       env.reads++;
       return typeof env.value === "function" ? env.value(stop) : env.value;
@@ -1006,4 +1015,670 @@ test("failed opt-in stays off and a withdrawn rule cannot trigger another previe
   assert.deepEqual(fallback, []);
   assert.equal(e.cls("optimize").length, 0);
   assert.equal(e.cls("paper").length, 0);
+});
+
+const recommended = (
+  entries,
+  sources = [],
+  state = "ready",
+  info = {},
+  counts = { collected: 12, read: 4 },
+) =>
+  view(entries, sources, [], info, {
+    state,
+    counts: new Map([[entries.at(-1).journalId, counts]]),
+  });
+async function only(e, checked = true) {
+  const box = e.id("recommended-only");
+  assert.ok(box);
+  box.checked = checked;
+  await box.fire("change");
+}
+const single = { ...education, sources: [online] };
+
+test("turning off recommendations keeps the feed's Radar supplement choice without fetching a preview", async () => {
+  const calls = [];
+  let enabled = false;
+  const e = await setup(
+    recommended([single]),
+    undefined,
+    undefined,
+    async (id, url, action) => {
+      calls.push([id, url, action]);
+      if (action === "enable") enabled = true;
+      return { ...localRule, enabled };
+    },
+  );
+  await only(e);
+  await e.cls("summary")[0].fire();
+  assert.match(e.cls("reason")[0].textContent, /12 in your library/);
+  const toggle = e.cls("optimize")[0];
+  assert.equal(toggle.checked, false);
+  toggle.checked = true;
+  await toggle.fire("change");
+
+  e.value = recommended([single], [], "disabled");
+  e.localChange("disabled");
+  await tick();
+  assert.equal(e.cls("reason").length, 0);
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.cls("optimize")[0].checked, true);
+  assert.deepEqual(
+    calls,
+    ["status", "enable", "status"].map((action) => [
+      online.sourceId,
+      online.officialUrl,
+      action,
+    ]),
+  );
+});
+
+test("the 51st feed is promoted before batching, with a local reason and no duplicate or outgoing library data", async () => {
+  const entries = Array.from({ length: 51 }, (_, i) => ({
+    ...single,
+    journalId: "journal-" + i,
+    title: "Journal " + i,
+    sources: [
+      {
+        ...issue,
+        sourceId: "feed-" + i,
+        officialUrl: issue.officialUrl + "?id=" + i,
+      },
+    ],
+  }));
+  const e = await setup(recommended(entries));
+  assert.equal(e.cls("summary").length, 50);
+  assert.equal(e.cls("summary")[0].id, "journal-summary-feed-50");
+  assert.match(e.id("count").textContent, /51/);
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.cls("recommended").length, 1);
+  await e.cls("summary")[0].fire();
+  assert.match(
+    e.cls("details")[0].textContent,
+    /12 in your library, 4 read in the past 90 days/,
+  );
+  assert.deepEqual(e.links, []);
+  await e.cls("feedback")[0].fire();
+  assert.doesNotMatch(
+    decodeURIComponent(e.links[0]),
+    /library|collected|90 days|Journal 50|0000-0019/,
+  );
+  await e.id("more").fire();
+  assert.equal(e.cls("summary").length, 51);
+  assert.equal(new Set(e.cls("summary").map((el) => el.id)).size, 51);
+  assert.equal(e.reads, 1);
+});
+
+test("recommendations intersect with fields, topics, status and search, with a single-condition escape and a full reset", async () => {
+  const e = await setup(
+    recommended([research, education], [{ ...native, url: online.aliases[0] }]),
+  );
+  assert.equal(e.cls("summary")[0].id, "journal-summary-" + issue.sourceId);
+  const box = e.cls("field").find((x) => x.value === "social-sciences");
+  box.checked = true;
+  await box.fire("change");
+  await e.cls("topic")[0].fire();
+  e.id("search").value = "00000019";
+  await e.id("search").fire("input");
+  await only(e);
+  assert.equal(e.cls("summary").length, 1);
+  assert.equal(e.cls("summary")[0].id, "journal-summary-" + issue.sourceId);
+  const status = e.id("status");
+  assert.match(
+    status.children.find((o) => o.value === "subscribed").textContent,
+    /0/,
+  );
+  status.value = "subscribed";
+  await status.fire("change");
+  assert.match(e.id("list").textContent, /haven’t subscribed/);
+  assert.equal(e.cls("summary").length, 0);
+  assert.equal(e.reads, 1);
+  assert.deepEqual(e.refreshes, ["enter"]);
+  await e.id("refresh").fire();
+  assert.equal(e.id("recommended-only").checked, true);
+  assert.equal(status.value, "subscribed");
+  await e.id("clear-recommended").fire();
+  assert.equal(e.cls("summary").length, 1);
+  assert.equal(e.id("search").value, "00000019");
+  assert.equal(status.value, "subscribed");
+  assert.equal(
+    e.cls("field").find((x) => x.value === "social-sciences").checked,
+    true,
+  );
+  assert.equal(e.cls("topic")[0].getAttribute("aria-pressed"), "true");
+  await only(e);
+  await e.id("reset").fire();
+  assert.equal(e.id("search").value, "");
+  assert.equal(status.value, "all");
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.cls("summary").length, 5);
+  assert.equal(e.cls("summary")[0].id, "journal-summary-" + issue.sourceId);
+  await only(e);
+  e.id("search").value = "no match";
+  await e.id("search").fire("input");
+  assert.match(e.id("list").textContent, /No recommendations match/);
+  assert.equal(e.reads, 2);
+});
+
+test("a successful or first-refresh-failed subscription remains actionable after leaving recommended only", async () => {
+  for (const updateFailed of [false, true]) {
+    const calls = [];
+    const feed = { ...native, url: online.adaptedUrl, updateFailed };
+    const e = await setup(
+      recommended([single]),
+      undefined,
+      actions({
+        async subscribe(...args) {
+          calls.push(args);
+          e.value = recommended([single], [feed]);
+          return {
+            status: updateFailed ? "refresh-failed" : "created",
+            libraryId: 11,
+            selection: "excluded",
+          };
+        },
+        async open(...args) {
+          calls.push(args);
+          return { status: "opened" };
+        },
+        async retry(...args) {
+          calls.push(args);
+          e.value = recommended([single], [{ ...feed, updateFailed: false }]);
+          return { status: "refreshed", libraryId: 11 };
+        },
+      }),
+    );
+    await only(e);
+    e.win.document.activeElement = e.cls("subscribe")[0];
+    await e.cls("subscribe")[0].fire();
+    assert.equal(e.cls("summary").length, 0);
+    assert.equal(e.id("recommended-only").checked, true);
+    assert.ok(e.id("recommended-only").focused || e.id("search").focused);
+    assert.match(
+      e.id("notice").textContent,
+      updateFailed ? /update/i : /Schedule/,
+    );
+    assert.ok(e.id("notice").contains(e.cls("open")[0]));
+    await e.cls("open")[0].fire();
+    assert.equal(e.cls("retry").length, Number(updateFailed));
+    if (updateFailed) {
+      await e.cls("retry")[0].fire();
+      assert.equal(e.cls("retry").length, 0);
+      assert.equal(e.cls("open").length, 1);
+    }
+    assert.deepEqual(calls, [
+      [online.sourceId, online.adaptedUrl],
+      [online.sourceId, 11],
+      ...(updateFailed ? [[online.sourceId, 11]] : []),
+    ]);
+    await only(e, false);
+    assert.equal(e.cls("open").length, 1);
+    assert.equal(e.cls("recommended").length, 0);
+  }
+});
+
+test("two windows exclude locked saves before scope choice, even on recheck, and show late confirmation", async () => {
+  const pending = new Set(),
+    starts = new Set(),
+    changes = new Set();
+  let calls = 0;
+  const service = actions({
+    onPending(fn) {
+      starts.add(fn);
+      return () => starts.delete(fn);
+    },
+    onChange(fn) {
+      changes.add(fn);
+      return () => changes.delete(fn);
+    },
+    pendingSources: () => new Set(pending),
+    async subscribe(id) {
+      calls++;
+      pending.add(id);
+      starts.forEach((fn) => fn());
+      return { status: "unknown" };
+    },
+  });
+  const a = await setup(recommended([education]), undefined, service);
+  const b = await setup(recommended([education]), undefined, service);
+  await only(a);
+  await only(b);
+  const original = b.cls("subscribe")[0];
+  await a.cls("subscribe")[0].fire();
+  assert.match(a.id("notice").textContent, /confirm/i);
+  for (const e of [a, b]) {
+    assert.equal(e.cls("summary")[0].id, "journal-summary-" + issue.sourceId);
+    await e.id("recheck").fire();
+    assert.equal(e.cls("summary")[0].id, "journal-summary-" + issue.sourceId);
+    e.value = recommended([education], [{ ...native, url: online.adaptedUrl }]);
+  }
+  await original.fire();
+  assert.equal(calls, 1);
+  pending.clear();
+  changes.forEach((fn) => fn());
+  await tick();
+  assert.ok(a.id("notice").contains(a.cls("open")[0]));
+  assert.doesNotMatch(a.id("notice").textContent, /couldn.t confirm/i);
+  assert.equal(a.cls("retry").length, 1);
+  a.value = recommended(
+    [education],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  changes.forEach((fn) => fn());
+  await tick();
+  assert.equal(a.cls("retry").length, 0);
+  assert.doesNotMatch(a.id("notice").textContent, /Retry the update/i);
+  for (const e of [a, b]) e.ui.closeJournalRadar();
+  assert.equal(starts.size + changes.size, 0);
+});
+
+test("local updates change reasons and fallback states, while tool-only revisions preserve open previews", async () => {
+  let signal;
+  const e = await setup(recommended([research, education]), (_url, options) => {
+    signal = options.signal;
+    return new Promise(() => {});
+  });
+  await only(e);
+  e.id("search").value = "00000019";
+  await e.id("search").fire("input");
+  await e.cls("summary")[0].fire();
+  await e.cls("preview")[0].fire();
+  e.value = recommended([research, education], [], "ready", {
+    revision: "tools",
+  });
+  e.handlers.forEach((fn) => fn());
+  await tick();
+  assert.equal(signal.aborted, false);
+  e.localChange();
+  await tick();
+  assert.equal(signal.aborted, false);
+  e.value = recommended(
+    [research, education],
+    [],
+    "ready",
+    { revision: "tools" },
+    { collected: 13, read: 5 },
+  );
+  e.localChange();
+  await tick();
+  assert.match(e.cls("details")[0].textContent, /13 in your library, 5 read/);
+  for (const [state, message] of [
+    ["disabled", /recommendations are off/],
+    ["empty", /enough information/],
+    ["error", /load recommendations/],
+  ]) {
+    e.value = recommended([research, education], [], state);
+    e.localChange();
+    await tick();
+    assert.equal(e.id("recommended-only").checked, false);
+    assert.equal(
+      e.id("recommended-only").disabled,
+      state === "disabled" || state === "error",
+    );
+    assert.equal(e.id("search").value, "00000019");
+    assert.equal(e.cls("summary").length, 2);
+    assert.equal(e.cls("recommended").length, 0);
+    assert.match(e.root.textContent, message);
+    assert.doesNotMatch(e.root.textContent, /13 in your library/);
+  }
+  e.ui.closeJournalRadar();
+  assert.equal(e.localChange, null);
+});
+
+test("a confirmed unavailable preferred address is skipped without probing alternate addresses", async () => {
+  const e = await setup(
+    recommended([education]),
+    undefined,
+    actions({ subscribe: async () => ({ status: "unavailable" }) }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  assert.equal(e.cls("summary")[0].id, "journal-summary-" + issue.sourceId);
+  assert.deepEqual(e.refreshes, ["enter"]);
+});
+
+test("a second window can clear a settled unknown result and disabling the original action preserves keyboard focus", async () => {
+  const pending = new Set(),
+    changes = new Set(),
+    starts = new Set();
+  const service = actions({
+    onChange(fn) {
+      changes.add(fn);
+      return () => changes.delete(fn);
+    },
+    onPending(fn) {
+      starts.add(fn);
+      return () => starts.delete(fn);
+    },
+    pendingSources: () => new Set(pending),
+    acknowledge(id) {
+      if (pending.delete(id)) changes.forEach((fn) => fn());
+    },
+    async subscribe(id) {
+      a.win.document.activeElement = a.win.document.body;
+      pending.add(id);
+      starts.forEach((fn) => fn());
+      return { status: "unknown" };
+    },
+  });
+  const a = await setup(recommended([single]), undefined, service);
+  const b = await setup(recommended([single]), undefined, service);
+  await only(a);
+  await only(b);
+  a.win.document.body = new Element("body");
+  a.win.document.activeElement = a.cls("subscribe")[0];
+  await a.cls("subscribe")[0].fire();
+  assert.equal(a.id("recommended-only").focused, true);
+  assert.equal(a.cls("summary").length, 0);
+  await b.id("recheck").fire();
+  await tick();
+  assert.equal(a.cls("subscribe").length, 1);
+  assert.equal(b.cls("subscribe").length, 1);
+  assert.equal(a.id("notice").textContent, "");
+});
+
+test("filtering in another window cannot promote a settled save before its metadata arrives", async () => {
+  const pending = new Set(),
+    starts = new Set(),
+    changes = new Set();
+  const save = Promise.withResolvers();
+  const readback = Promise.withResolvers();
+  const service = actions({
+    onPending(fn) {
+      starts.add(fn);
+      return () => starts.delete(fn);
+    },
+    onChange(fn) {
+      changes.add(fn);
+      return () => changes.delete(fn);
+    },
+    pendingSources: () => new Set(pending),
+    pendingRevision: () => 0,
+    async subscribe(id) {
+      pending.add(id);
+      starts.forEach((fn) => fn(id));
+      await save.promise;
+      pending.delete(id);
+      changes.forEach((fn) => fn(id));
+      return { status: "created", libraryId: 11 };
+    },
+  });
+  const a = await setup(recommended([single]), undefined, service);
+  const b = await setup(recommended([single]), undefined, service);
+  await only(b);
+  await a.cls("subscribe")[0].fire();
+  assert.equal(b.cls("summary").length, 0);
+  a.value = recommended(
+    [single],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  b.value = () => readback.promise;
+  save.resolve();
+  await tick();
+  b.id("search").value = "00000019";
+  await b.id("search").fire("input");
+  assert.equal(b.cls("recommended").length, 0);
+  await only(b, false);
+  assert.equal(b.cls("subscribe").length, 0);
+  readback.resolve(a.value);
+  await tick();
+  assert.equal(b.cls("open").length, 1);
+  assert.equal(b.cls("subscribe").length, 0);
+  a.ui.closeJournalRadar();
+  b.ui.closeJournalRadar();
+});
+
+test("an unchanged local update overtaking an action readback keeps the unconfirmed result", async () => {
+  const first = recommended([single]);
+  const readback = Promise.withResolvers();
+  const e = await setup(
+    first,
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = () => readback.promise;
+        return { status: "unknown" };
+      },
+    }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  e.value = first;
+  e.localChange();
+  await tick();
+  readback.resolve(first);
+  await tick();
+  assert.equal(e.cls("recommended").length, 0);
+  assert.equal(e.cls("subscribe").length, 0);
+  assert.match(e.id("notice").textContent, /confirm/i);
+  await only(e, false);
+  assert.equal(e.cls("check").length, 1);
+  await e.id("recheck").fire();
+  assert.equal(e.cls("subscribe").length, 1);
+});
+
+for (const failure of ["unavailable", "incomplete"]) {
+  test(`a confirmed first-refresh failure keeps its native actions after an ${failure} readback`, async () => {
+    const calls = [];
+    const e = await setup(
+      recommended([single]),
+      undefined,
+      actions({
+        async subscribe() {
+          e.value =
+            failure === "unavailable"
+              ? () => Promise.reject(Error("private subscription"))
+              : view(
+                  [single],
+                  [],
+                  ["incomplete"],
+                  {},
+                  {
+                    state: "ready",
+                    counts: new Map([
+                      [single.journalId, { collected: 2, read: 0 }],
+                    ]),
+                  },
+                );
+          return { status: "refresh-failed", libraryId: 11 };
+        },
+        async open(...args) {
+          calls.push(args);
+          return { status: "opened" };
+        },
+        async retry(...args) {
+          calls.push(args);
+          e.value = recommended(
+            [single],
+            [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+          );
+          return { status: "refreshed", libraryId: 11 };
+        },
+      }),
+    );
+    await only(e);
+    await e.cls("subscribe")[0].fire();
+    assert.equal(e.cls("summary").length, 0);
+    assert.doesNotMatch(e.root.textContent, /private subscription/);
+    assert.ok(e.id("notice").contains(e.cls("open")[0]));
+    assert.ok(e.id("notice").contains(e.cls("retry")[0]));
+    await e.cls("open")[0].fire();
+    await e.cls("retry")[0].fire();
+    assert.deepEqual(calls, [
+      [online.sourceId, 11],
+      [online.sourceId, 11],
+    ]);
+    assert.equal(e.cls("retry").length, 0);
+    assert.equal(e.cls("open").length, 1);
+  });
+}
+
+test("a complete read after native unsubscription clears the old result before recommending again", async () => {
+  const first = recommended([single]);
+  const e = await setup(
+    first,
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = recommended(
+          [single],
+          [{ ...native, url: online.adaptedUrl }],
+        );
+        return { status: "refresh-failed", libraryId: 11 };
+      },
+    }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  assert.ok(e.id("notice").contains(e.cls("retry")[0]));
+  e.value = first;
+  await e.id("recheck").fire();
+  assert.equal(e.cls("recommended").length, 1);
+  assert.equal(e.cls("subscribe").length, 1);
+  assert.equal(e.id("notice").textContent, "");
+});
+
+test("opt-out drops visible reasons and the recommendation filter immediately even if the next read fails", async () => {
+  const e = await setup(recommended([research, education]));
+  e.id("search").value = "00000019";
+  await e.id("search").fire("input");
+  await only(e);
+  await e.cls("summary")[0].fire();
+  assert.match(e.root.textContent, /12 in your library/);
+  let reject;
+  e.value = () => new Promise((_, fail) => (reject = fail));
+  e.localChange("disabled");
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.id("recommended-only").disabled, true);
+  assert.equal(e.cls("recommended").length, 0);
+  assert.doesNotMatch(e.root.textContent, /12 in your library/);
+  assert.equal(e.cls("summary").length, 2);
+  reject?.(Error("private subscription"));
+  await tick();
+  assert.equal(e.id("search").value, "00000019");
+  assert.equal(e.id("recommended-only").checked, false);
+  assert.equal(e.id("recommended-only").disabled, true);
+  assert.equal(e.cls("summary").length, 2);
+  assert.match(e.root.textContent, /recommendations are off/);
+  assert.doesNotMatch(
+    e.root.textContent,
+    /12 in your library|private subscription/,
+  );
+});
+
+test("a status check carries the write revision seen before its asynchronous read", async () => {
+  const waiting = Promise.withResolvers();
+  const pending = new Set([online.sourceId]);
+  const checks = [];
+  let revision = 1;
+  const e = await setup(
+    recommended([single]),
+    undefined,
+    actions({
+      pendingSources: () => new Set(pending),
+      pendingRevision: () => revision,
+      acknowledge(id, at = revision) {
+        checks.push(at);
+        if (at === revision) pending.delete(id);
+      },
+    }),
+  );
+  e.value = () => waiting.promise;
+  await e.id("recheck").fire();
+  revision++;
+  waiting.resolve(recommended([single]));
+  await tick();
+  assert.deepEqual(checks, [1]);
+  assert.equal(e.cls("subscribe").length, 0);
+  await e.id("recheck").fire();
+  assert.deepEqual(checks, [1, 2]);
+  assert.equal(e.cls("subscribe").length, 1);
+});
+
+test("another scope settling while this window is busy still refreshes its native match", async () => {
+  const waiting = Promise.withResolvers();
+  let changed;
+  const e = await setup(
+    recommended([education]),
+    undefined,
+    actions({
+      onChange(fn) {
+        changed = fn;
+      },
+      subscribe: () => waiting.promise,
+    }),
+  );
+  await e.cls("subscribe")[0].fire();
+  e.value = recommended(
+    [education],
+    [{ ...native, url: issue.officialUrl, updateFailed: false }],
+  );
+  changed(issue.sourceId);
+  await tick();
+  assert.equal(e.cls("open").length, 1);
+  waiting.resolve({ status: "failed" });
+  await tick();
+});
+
+test("a good local read recovers stale negatives without clearing actual unresolved saves", async () => {
+  const good = recommended([single]);
+  const e = await setup(good, undefined, actions());
+  e.value = () => Promise.reject(Error("private"));
+  e.localChange();
+  await tick();
+  assert.equal(e.cls("subscribe").length, 0);
+  e.value = good;
+  e.localChange();
+  await tick();
+  assert.equal(e.cls("subscribe").length, 1);
+  assert.equal(e.cls("recommended").length, 1);
+});
+
+test("an S2-confirmed failure stays actionable through stalled metadata, partial positives and an inconclusive retry", async () => {
+  const waiting = Promise.withResolvers();
+  const partial = view(
+    [single],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+    ["unavailable"],
+    {},
+    {
+      state: "ready",
+      counts: new Map([[single.journalId, { collected: 2, read: 0 }]]),
+    },
+  );
+  const e = await setup(
+    recommended([single]),
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = () => waiting.promise;
+        return { status: "refresh-failed", libraryId: 11 };
+      },
+      async retry() {
+        e.value = partial;
+        return { status: "unknown" };
+      },
+    }),
+  );
+  await only(e);
+  await e.cls("subscribe")[0].fire();
+  const check = () => {
+    assert.equal(e.cls("subscribe").length, 0);
+    assert.equal(e.cls("retry").length, 1);
+    assert.ok(e.id("notice").contains(e.cls("open")[0]));
+    assert.match(e.id("notice").textContent, /retry/i);
+  };
+  check();
+  waiting.resolve(partial);
+  await tick();
+  check();
+  await e.cls("retry")[0].fire();
+  check();
+  e.value = recommended(
+    [single],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  await e.id("recheck").fire();
+  assert.equal(e.cls("retry").length, 0);
+  assert.equal(e.cls("open").length, 1);
 });

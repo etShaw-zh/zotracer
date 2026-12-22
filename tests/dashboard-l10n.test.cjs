@@ -137,6 +137,29 @@ test("the video dialog includes its actions and music controls in every locale",
   }
 });
 
+test("journal recommendations have localized filters, reasons and fallback states", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    for (const key of [
+      "settings-journal-recommendations",
+      "settings-journal-recommendations-description",
+      "journal-recommended-only",
+      "journal-recommended",
+      "journal-no-recommendations",
+      "journal-recommendations-unsubscribed",
+      "journal-clear-recommended",
+      "journal-recommendations-empty",
+      "journal-recommendations-error",
+      "journal-recommendations-disabled",
+    ]) {
+      assert.ok(table.get(key), locale + " missing " + key);
+    }
+    const reason = table.get("journal-reason");
+    assert.deepEqual(placeholders(reason), ["collected", "read"], locale);
+    assert.match(reason, /90/, locale);
+  }
+});
+
 test("the embedded fallback mirrors the en-US dashboard locale", () => {
   const en = messages("en-US");
   assert.deepEqual(Object.keys(l10n.fallback).sort(), [...en.keys()].sort());

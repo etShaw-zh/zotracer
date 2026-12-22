@@ -1,4 +1,10 @@
 import type {
+  JournalCounts,
+  JournalRecommendations,
+} from "./journalRecommendations";
+// @ts-ignore Same preferred-address policy as the S2 subscription action.
+import { safeFeedURL } from "../dashboard/journal-preview.mjs";
+import type {
   Classification,
   JournalEntry,
   JournalSnapshot,
@@ -17,6 +23,7 @@ export type JournalRow = Readonly<{
   classification?: Classification;
   status: "subscribed" | "official-only" | "unsubscribed" | "unknown";
   matches: readonly NativeMatch[];
+  recommendation?: Readonly<JournalCounts>;
 }>;
 export type JournalFilters = Readonly<{
   domains?: readonly string[];
@@ -24,6 +31,9 @@ export type JournalFilters = Readonly<{
   topics?: readonly string[];
   status?: "all" | "subscribed" | "unsubscribed" | "unknown";
   search?: string;
+  recommendedOnly?: boolean;
+  unconfirmed?: ReadonlySet<string>;
+  unavailable?: ReadonlySet<string>;
 }>;
 
 type Term = Vocabulary["entries"][number];
@@ -46,13 +56,48 @@ function selected(ids: readonly string[], vocabulary: readonly Term[]) {
   return result;
 }
 
+const priority = { all: 0, "online-first": 1, "current-issue": 2, topic: 3 };
+
+export function qualifiesForRecommendation({
+  collected,
+  read,
+}: Readonly<JournalCounts>) {
+  return collected >= 2 || read >= 1;
+}
+
+function verified(source: JournalSource) {
+  const { status, preferred } = source;
+  if ((status !== "active" && status !== "degraded") || !preferred)
+    return false;
+  const evidence = source.verification?.[preferred] as
+    | {
+        stableIds?: boolean;
+        deduplicated?: boolean;
+        fields?: { title?: string; url?: string };
+      }
+    | undefined;
+  const usable = (value?: string) =>
+    value === "native" || value === "corrected";
+  return (
+    evidence?.stableIds === true &&
+    evidence.deduplicated === true &&
+    usable(evidence.fields?.title) &&
+    usable(evidence.fields?.url) &&
+    !!safeFeedURL(
+      preferred === "official" ? source.officialUrl : source.adaptedUrl,
+    )
+  );
+}
+
 // Precompute search text once per list read. Changing filters never reads
 // Zotero, downloads a catalog or examines the contents of a feed.
 export function createJournalView(
   snapshot: JournalSnapshot,
   rows: JournalRow[],
   incomplete: boolean,
+  recommendations?: JournalRecommendations,
 ) {
+  let recommendationState = recommendations?.state ?? "disabled";
   const taxonomy = snapshot.taxonomy;
   const subjects = terms(taxonomy?.disciplines.entries ?? []);
   const topics = terms(taxonomy?.topics.entries ?? []);
@@ -74,6 +119,8 @@ export function createJournalView(
       areas.add("multidisciplinary");
     const directions = classification?.topics ?? [];
     const keywords = [
+      source.sourceId,
+      source.scope,
       journal.title,
       ...(journal.aliases ?? []),
       journal.publisher,
@@ -87,7 +134,18 @@ export function createJournalView(
       if (term) keywords.push(...names(term));
     }
     const text = normalizeText(keywords.join("\n"));
-    return { row, areas: [...areas], directions, text };
+    const signal =
+      recommendations?.state === "ready"
+        ? recommendations.counts.get(journal.journalId)
+        : undefined;
+    const recommendation =
+      signal &&
+      qualifiesForRecommendation(signal) &&
+      row.status === "unsubscribed" &&
+      verified(source)
+        ? { collected: signal.collected, read: signal.read }
+        : undefined;
+    return { row, areas: [...areas], directions, text, recommendation };
   });
   const available = Array.from(subjects.values()).filter((t) => used.has(t.id));
   const abbreviations = new Set(
@@ -122,15 +180,47 @@ export function createJournalView(
     );
     const directions = selected(filters.topics ?? [], options.topics);
     const query = normalizeText(filters.search ?? "");
-    const result: JournalRow[] = [];
-    const counts = { all: 0, subscribed: 0, unsubscribed: 0, unknown: 0 };
+    const matching: JournalRow[] = [];
+    const best = new Map<string, JournalRow>();
     for (const item of indexed) {
       if (areas.size && !item.areas.some((id) => areas.has(id))) continue;
       if (directions.size && !item.directions.some((id) => directions.has(id)))
         continue;
       if (query && !matchesText(item.text, query)) continue;
-      const status =
-        item.row.status === "official-only" ? "subscribed" : item.row.status;
+      const { row, recommendation } = item;
+      const { journal, source } = row;
+      // A native positive supersedes a pending save. Otherwise reserve the
+      // scope before picking a recommendation so another range can qualify.
+      if (
+        row.status === "unsubscribed" &&
+        filters.unconfirmed?.has(source.sourceId)
+      ) {
+        matching.push({ ...row, status: "unknown" });
+        continue;
+      }
+      matching.push(row);
+      if (
+        !recommendation ||
+        filters.unavailable?.has(source.sourceId) ||
+        (source.scope === "topic" && !directions.size)
+      )
+        continue;
+      const previous = best.get(journal.journalId);
+      if (!previous || priority[source.scope] < priority[previous.source.scope])
+        best.set(journal.journalId, { ...row, recommendation });
+    }
+    const result: JournalRow[] = [];
+    const counts = { all: 0, subscribed: 0, unsubscribed: 0, unknown: 0 };
+    for (let row of matching) {
+      const pick = best.get(row.journal.journalId);
+      if (pick?.source === row.source) row = pick;
+      else if (
+        filters.recommendedOnly &&
+        recommendationState !== "disabled" &&
+        recommendationState !== "error"
+      )
+        continue;
+      const status = row.status === "official-only" ? "subscribed" : row.status;
       counts.all++;
       counts[status]++;
       if (
@@ -138,8 +228,16 @@ export function createJournalView(
         filters.status === "all" ||
         filters.status === status
       )
-        result.push(item.row);
+        result.push(row);
     }
+    // Stable ties preserve catalog order, including all ordinary rows.
+    if (best.size)
+      result.sort(
+        (a, b) =>
+          (b.recommendation?.read ?? -1) - (a.recommendation?.read ?? -1) ||
+          (b.recommendation?.collected ?? 0) -
+            (a.recommendation?.collected ?? 0),
+      );
     return { rows: result, counts };
   }
   const info =
@@ -151,5 +249,18 @@ export function createJournalView(
           checkedAt: snapshot.checkedAt,
           issue: snapshot.issue,
         };
-  return { ...info, incomplete, options, matchesTerm, filter };
+  return {
+    ...info,
+    incomplete,
+    get recommendationState() {
+      return recommendationState;
+    },
+    clearRecommendations() {
+      recommendationState = "disabled";
+      for (const item of indexed) item.recommendation = undefined;
+    },
+    options,
+    matchesTerm,
+    filter,
+  };
 }

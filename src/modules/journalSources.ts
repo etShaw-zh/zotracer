@@ -1,3 +1,7 @@
+import type {
+  JournalRecommendations,
+  RecommendationListener,
+} from "./journalRecommendations";
 import {
   readSubscriptionSources,
   type SubscriptionSources,
@@ -162,15 +166,16 @@ export function matchJournalSources(
   snapshot: JournalSnapshot,
   metadata: SubscriptionSources,
   confirmed: readonly ConfirmedLink[] = [],
+  recommendations?: JournalRecommendations,
 ) {
   const { entries, incomplete } = matchSubscriptions(
     catalogRows(snapshot),
     metadata,
     confirmed,
   );
-  // The view holds only public fields, library IDs and match outcomes. Raw
-  // native URLs, names and error messages never enter a dashboard closure.
-  return createJournalView(snapshot, entries, incomplete);
+  // Only aggregate counts supplement public fields and native match results.
+  // Raw item metadata, native URLs and errors stay outside the dashboard.
+  return createJournalView(snapshot, entries, incomplete, recommendations);
 }
 
 export function createJournalSources(
@@ -180,6 +185,10 @@ export function createJournalSources(
     stopped?: () => boolean;
     adapter?: LocalAdapter;
     selectedFeedIds?: () => Promise<number[] | null>;
+    recommendations?: {
+      read(snapshot: JournalSnapshot): Promise<JournalRecommendations>;
+      onChange(listener: RecommendationListener): () => void;
+    };
   } = {},
 ) {
   const { adapter } = options;
@@ -258,12 +267,25 @@ export function createJournalSources(
   return {
     adaptation: adapter?.adaptation,
     supplement,
+    onChange(listener: RecommendationListener) {
+      return options.recommendations?.onChange(listener) ?? (() => {});
+    },
     async read(cancelled = () => false) {
       const stop = () => cancelled() || !!options.stopped?.();
       const snapshot = await registry.snapshot("journals");
       if (stop()) throw Error("Journal source read cancelled");
       let metadata: SubscriptionSources = { sources: [], issues: [] };
+      let recommendations: JournalRecommendations | undefined;
       if (snapshot.origin !== "none" && snapshot.entries.length) {
+        if (options.recommendations) {
+          try {
+            recommendations = await options.recommendations.read(snapshot);
+          } catch {
+            // Local errors can contain item metadata. Keep the directory usable.
+            recommendations = { state: "error", counts: new Map() };
+          }
+          if (stop()) throw Error("Journal source read cancelled");
+        }
         try {
           metadata = await readSubscriptionSources(stop);
         } catch {
@@ -271,7 +293,12 @@ export function createJournalSources(
         }
       }
       if (stop()) throw Error("Journal source read cancelled");
-      return matchJournalSources(snapshot, metadata, options.confirmed?.());
+      return matchJournalSources(
+        snapshot,
+        metadata,
+        options.confirmed?.(),
+        recommendations,
+      );
     },
   };
 }

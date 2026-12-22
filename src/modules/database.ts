@@ -3,6 +3,10 @@ import { AIStorage, type AIUsageEvent } from "./aiStorage";
 import { DiscoveryRepository } from "./db/discovery";
 import { RadarRepository } from "./db/radar";
 import { RadarService } from "./radarService";
+import {
+  createJournalRecommendations,
+  readJournalKeys,
+} from "./journalRecommendations";
 import { CharteroImportRepository } from "./db/chartero-import";
 import { ZoteroCharteroSource, CHARTERO_RULE_VERSION } from "./charteroImport";
 import { runImportJob } from "./importJob";
@@ -146,6 +150,10 @@ export class DatabaseManager {
     () => this.bumpUpdatesRevision(),
   );
 
+  public readonly journalRecommendations = createJournalRecommendations(
+    (...args) => this.run(() => readJournalKeys(this.db, ...args)),
+  );
+
   public getAIKey(provider: string, endpoint: string): Promise<string> {
     return this.run(() => this.aiStorage.getAIKey(provider, endpoint));
   }
@@ -246,7 +254,22 @@ export class DatabaseManager {
     return this.mutateActivities(
       () => this.repository.record(data),
       append ? new Date(data.timestamp ?? Date.now()) : undefined,
-    );
+    ).then(() => {
+      if (
+        data.article?.itemType !== "journalArticle" ||
+        data.article.libraryID !== Zotero.Libraries?.userLibraryID
+      )
+        return;
+      if (append && data.event !== "close" && data.record !== false)
+        this.journalRecommendations.invalidateReading(data.article.key);
+      // The notifier can precede the transaction by an entire activity
+      // batch. Changes to visibility may also subtract an earlier read.
+      if (
+        data.sourceType === "item" &&
+        ["trash", "restore", "delete"].includes(data.event)
+      )
+        this.journalRecommendations.invalidateReading();
+    });
   }
 
   public syncItem(data: ItemData) {
@@ -898,6 +921,7 @@ export class DatabaseManager {
   public importDatabase(sourcePath: string): Promise<DatabaseImportResult> {
     return this.mutateActivities(async () => {
       const result = await importDatabase(this.db, sourcePath);
+      this.journalRecommendations.invalidateReading();
       // The merged rows have to be read again by the panels.
       this.subscriptionEpoch++;
       return result;
@@ -973,14 +997,16 @@ export class DatabaseManager {
           read: () => this.run(() => repository.read()),
           save: (state) => this.run(() => repository.save(state)),
           commit: (entries) =>
-            this.mutateActivities(() =>
-              repository.commit(
+            this.mutateActivities(async () => {
+              const result = await repository.commit(
                 entries.map((entry) => ({
                   cursor: entry.cursor,
                   ...entry.value,
                 })),
-              ),
-            ),
+              );
+              this.journalRecommendations.invalidateReading();
+              return result;
+            }),
         },
         source,
         { force, isStopped: stopped, ruleVersion: CHARTERO_RULE_VERSION },
@@ -1000,6 +1026,7 @@ export class DatabaseManager {
 
   public async cleanup() {
     this.radar.stop();
+    this.journalRecommendations.stop();
     this.stopping = true;
     this.historyEpoch++;
     // Native reads may still be resolving. Invalidate them without delaying quit;
