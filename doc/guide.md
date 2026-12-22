@@ -87,6 +87,18 @@ Under **Schedule**, check your feed sources, recommendation mode and local time.
 
 **Scheduled scans** start after you generate your first digest or save your Radar settings. Scans run daily at 08:30 local time by default. Adjust the time in **Schedule**. Zotero catches up on missed scans at the next launch. Find new picks in **ZoTracer → Updates**.
 
+<!-- guide:journal-radar -->
+
+## Journal Radar
+
+Open **Discovery → Journal Radar** to browse community-maintained RSS and Atom feeds. Each row covers one part of a journal. For example, articles published online first and the current issue can have separate rows.
+
+1. Open **All fields** to select fields and disciplines. Narrow the list by research topic or subscription status, or search by journal name, alias, ISSN or publisher.
+2. Expand a journal to compare addresses, verification dates and metadata coverage. Only **Preview articles** contacts the selected public HTTPS feed. Previewing leaves your library and read status unchanged and uses no AI.
+3. Select **Copy address** and paste it into a new feed in Zotero. Return to the list and choose **Recheck subscriptions**. The official and community versions of the same feed share one row. An existing official subscription counts as subscribed.
+
+**Refresh catalog** checks for community updates and keeps valid filters. You can keep using a previously saved catalog when an update fails. Check Zotero before adding a feed with an unknown status. A failed feed update still counts as a subscription. Searches and subscription details stay on your device. Remove private links and account information before submitting public feedback.
+
 <!-- guide:reports #view-and-share-recaps -->
 
 ## View and share recaps

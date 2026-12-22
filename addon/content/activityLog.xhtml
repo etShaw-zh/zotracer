@@ -111,6 +111,16 @@ type="text/css"?>
               >Literature Radar</html:span
             ></html:button
           >
+          <html:button
+            class="nav-button"
+            data-view="journal-radar"
+            aria-label="Journal Radar"
+            title="Journal Radar"
+            ><html:span data-icon="rss"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-journal-radar"
+              >Journal Radar</html:span
+            ></html:button
+          >
           <html:div
             class="nav-caption discovery-caption"
             data-l10n-id="nav-caption-tools"
@@ -1148,6 +1158,14 @@ type="text/css"?>
           data-l10n-aria-label="view-insights-title"
           ><html:div id="discovery-insights" class="discovery-view"></html:div
         ></html:section>
+        <html:section
+          id="view-journal-radar"
+          class="view-panel"
+          hidden="hidden"
+          data-l10n-aria-label="view-journal-radar-title"
+        >
+          <html:div id="journal-radar"></html:div>
+        </html:section>
         <html:section
           id="view-connectors"
           class="view-panel"

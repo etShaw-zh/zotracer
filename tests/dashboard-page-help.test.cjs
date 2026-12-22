@@ -13,6 +13,7 @@ const routes = [
   ["insights", "latest", "radar"],
   ["insights", "profile", "radar-profile"],
   ["insights", "settings", "radar-settings"],
+  ["journal-radar", null, "journal-radar"],
   ["connectors", null, "connectors"],
   ["skills", null, "skills"],
   ["settings", "personal", "settings-general"],

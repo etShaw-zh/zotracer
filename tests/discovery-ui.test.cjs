@@ -872,6 +872,17 @@ test("an unavailable radar offers retry without opening the retired insight gene
   assert.ok(host.querySelector(".radar-reader"));
 });
 
+test("switching to Journal Radar stops pending digest rendering and read receipts", async () => {
+  const f = radarFixture();
+  const pending = f.ui.renderRadar();
+  f.ui.resetRadar();
+  f.ui.view = "journal-radar";
+  await pending;
+  assert.deepEqual(f.marked, []);
+  assert.equal(f.hosts.get("discovery-insights").children.length, 0);
+  assert.equal(f.hosts.get("discovery-toolbar").children.length, 0);
+});
+
 test("unloading while Radar loads prevents late rendering and read receipts", async () => {
   const f = radarFixture();
   const pending = f.ui.renderRadar();

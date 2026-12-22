@@ -10,6 +10,7 @@ const chapters = new Map([
   ["milestones", "milestones"],
   ["reports", "reports"],
   ["insights", "radar"],
+  ["journal-radar", "journal-radar"],
   ["connectors", "connectors"],
   ["skills", "skills"],
   ["settings", "settings"],

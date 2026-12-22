@@ -1,0 +1,460 @@
+const { test } = require("node:test");
+const { EventTarget, Event, AbortController, structuredClone } = globalThis;
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { parse } = require("yaml");
+const { loadTS } = require("./helpers/sqlite.cjs");
+const { matchJournalSources } = loadTS("src/modules/journalSources.ts", {
+  URL,
+});
+const read = (path) =>
+  parse(readFileSync("registry/" + path + ".yaml", "utf8"));
+const taxonomy = {
+  disciplines: read("taxonomy/disciplines"),
+  topics: read("taxonomy/topics"),
+};
+const education = read("fixtures/journals/example-education");
+const research = read("fixtures/journals/example-multidisciplinary");
+const [online, issue] = education.sources;
+const native = {
+  libraryId: 11,
+  name: "private",
+  url: online.officialUrl,
+  updateFailed: true,
+};
+const view = (
+  entries = [education, research],
+  sources = [native],
+  issues = [],
+  info = {},
+) =>
+  matchJournalSources(
+    {
+      origin: "cache",
+      revision: "r1",
+      checkedAt: "2026-11-18T12:00:00Z",
+      entries,
+      taxonomy,
+      ...info,
+    },
+    { sources, issues },
+  );
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+class Element extends EventTarget {
+  constructor(tag, className = "", text = "") {
+    super();
+    Object.assign(this, {
+      tag,
+      className,
+      children: [],
+      attributes: {},
+      value: "",
+      hidden: false,
+      scrollTop: 0,
+    });
+    this.textContent = text;
+  }
+  set textContent(text) {
+    this.label = String(text);
+    this.children = [];
+  }
+  get textContent() {
+    return this.label + this.children.map((el) => el.textContent).join("");
+  }
+  append(...nodes) {
+    for (const el of nodes) {
+      el.parentElement = this;
+      this.children.push(el);
+    }
+  }
+  replaceChildren(...nodes) {
+    this.textContent = "";
+    this.append(...nodes);
+  }
+  setAttribute(name, val) {
+    this.attributes[name] = String(val);
+  }
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+  all() {
+    return [this, ...this.children.flatMap((el) => el.all())];
+  }
+  contains(el) {
+    return this.all().includes(el);
+  }
+  remove() {
+    this.parentElement.children = this.parentElement.children.filter(
+      (item) => item !== this,
+    );
+  }
+  focus() {
+    this.focused = true;
+  }
+  async fire(type = "click", props = {}) {
+    this.dispatchEvent(
+      Object.assign(new Event(type, { cancelable: true }), props),
+    );
+    await tick();
+  }
+}
+async function setup(
+  initial = view(),
+  preview = () => assert.fail("unexpected preview"),
+) {
+  const { attach } = require("../src/dashboard/journal-radar.mjs");
+  const root = new Element("div");
+  root.id = "journal-radar";
+  const id = (name) => root.all().find((el) => el.id === "journal-" + name);
+  const cls = (name) =>
+    root
+      .all()
+      .filter((el) => el.className.split(" ").includes("journal-" + name));
+  const handlers = new Set(),
+    refreshes = [],
+    links = [],
+    copies = [];
+  const env = {
+    value: initial,
+    root,
+    id,
+    cls,
+    handlers,
+    refreshes,
+    links,
+    copies,
+    reads: 0,
+  };
+  const Registry = {
+    onChange(fn) {
+      handlers.add(fn);
+      return () => handlers.delete(fn);
+    },
+    async refresh(trigger) {
+      refreshes.push(trigger);
+      if (trigger === "manual") {
+        await env.manual?.();
+        for (const fn of handlers) fn();
+      }
+    },
+  };
+  const JournalSources = {
+    async read(stop) {
+      env.reads++;
+      return typeof env.value === "function" ? env.value(stop) : env.value;
+    },
+  };
+  const ui = (env.ui = {
+    view: "journal-radar",
+    byId: (key) => (key === root.id ? root : null),
+    node: (...args) => new Element(...args),
+    icon: (name) => new Element("svg", name),
+    number: String,
+  });
+  const win = Object.assign(new EventTarget(), {
+    AbortController,
+    document: new EventTarget(),
+    navigator: { clipboard: { writeText: (t) => copies.push(t) } },
+  });
+  attach(
+    ui,
+    {
+      ZoTracer: { Registry, JournalSources },
+      launchURL: (url) => links.push(url),
+    },
+    win,
+    { preview },
+  );
+  await ui.renderJournalRadar();
+  await tick();
+  return env;
+}
+test("entering shows one row per feed scope and does not access articles, write subscriptions or leak private details", async () => {
+  const { cls, id, refreshes, root, handlers, ui } = await setup();
+  assert.deepEqual(refreshes, ["enter"]);
+  assert.equal(handlers.size, 1);
+  assert.equal(cls("summary").length, 5);
+  assert.match(cls("summary")[0].textContent, /Official feed subscribed/);
+  assert.match(cls("summary")[0].textContent, /failed/i);
+  assert.doesNotMatch(root.textContent, /private|https:/);
+  assert.match(id("refresh").title, /2026/);
+  await cls("summary")[0].fire();
+  assert.equal(cls("summary")[0].getAttribute("aria-expanded"), "true");
+  assert.match(root.textContent, /0000-0019/);
+  assert.match(root.textContent, /Corrected/);
+  assert.match(root.textContent, /Invalid/);
+  assert.match(root.textContent, /Verified/);
+  assert.equal(cls("copy").length, 2);
+  await cls("summary")[0].fire();
+  assert.equal(cls("copy").length, 0);
+  ui.closeJournalRadar();
+  assert.equal(handlers.size, 0);
+});
+
+test("keyboard field selection, topics, status counts, search and reset share a local view", async () => {
+  const e = await setup(),
+    { cls, id } = e;
+  const input = id("search");
+  await id("domains").fire();
+  const find = id("find-field");
+  find.value = "ed";
+  await find.fire("input");
+  assert.ok(cls("field").some((b) => b.value === "education"));
+  find.value = "CS";
+  await find.fire("input");
+  const box = cls("field").find((b) => b.value === "computer-science");
+  box.checked = true;
+  await box.fire("change");
+  assert.equal(cls("summary").length, 2);
+  await id("fields").fire("keydown", { key: "Escape" });
+  assert.equal(id("fields").hidden, true);
+  assert.equal(id("domains").focused, true);
+  await cls("topic")[0].fire();
+  const status = id("status");
+  assert.match(
+    status.children.find((el) => el.value === "subscribed").textContent,
+    /1/,
+  );
+  status.value = "subscribed";
+  await status.fire("change");
+  assert.equal(cls("summary").length, 1);
+  assert.equal(
+    status.children.find((el) => el.value === "subscribed").textContent,
+    "Subscribed",
+  );
+  input.value = "no such title";
+  await input.fire("input");
+  assert.equal(cls("summary").length, 0);
+  assert.match(id("list").textContent, /No feeds match/);
+  input.value = "00000019";
+  await input.fire("input");
+  assert.equal(cls("summary").length, 1);
+  assert.equal(e.reads, 1);
+  await id("reset").fire();
+  assert.equal(cls("summary").length, 5);
+  assert.equal(input.value, "");
+  assert.equal(status.value, "all");
+});
+
+test("manual refresh keeps valid filters, drops retired options and preserves a useful stale catalog", async () => {
+  const e = await setup(),
+    { cls, id } = e;
+  const box = cls("field").find((b) => b.value === "computer-science");
+  box.checked = true;
+  await box.fire("change");
+  id("search").value = "learning";
+  await id("search").fire("input");
+  let release;
+  e.manual = () => new Promise((done) => (release = done));
+  e.value = view([research], [], ["private"], { issue: "offline" });
+  await id("refresh").fire();
+  assert.equal(id("refresh").disabled, true);
+  release();
+  await tick();
+  assert.deepEqual(e.refreshes, ["enter", "manual"]);
+  assert.equal(e.reads, 2);
+  assert.equal(id("search").value, "learning");
+  assert.equal(cls("summary").length, 1);
+  assert.match(e.root.textContent, /Refresh failed/);
+  assert.match(e.root.textContent, /Status unknown/);
+  e.value = view([research], []);
+  await id("recheck").fire();
+  assert.equal(e.reads, 3);
+  assert.equal(e.refreshes.length, 2);
+  assert.match(cls("summary")[0].textContent, /Not subscribed/);
+  assert.doesNotMatch(e.root.textContent, /private/);
+});
+
+test("an empty catalog differs from an unavailable copy and a failed refresh remains retryable", async () => {
+  const e = await setup(view([]));
+  assert.match(e.root.textContent, /No feeds in the catalog/);
+  await e.id("suggest").fire();
+  assert.match(e.links[0], /template=registry-journal.yml/);
+  e.value = view([], [], [], { origin: "none", issue: "offline" });
+  await e.id("refresh").fire();
+  assert.match(e.root.textContent, /catalog is unavailable/i);
+  e.value = view();
+  await e.id("refresh").fire();
+  assert.equal(e.cls("summary").length, 5);
+  e.manual = () => Promise.reject(Error("untrusted"));
+  await e.id("refresh").fire();
+  assert.equal(e.cls("summary").length, 5);
+  assert.match(e.root.textContent, /Refresh failed/);
+  assert.doesNotMatch(e.root.textContent, /untrusted/);
+});
+
+test("details copy only usable addresses and issue drafts never include local or search data", async () => {
+  const e = await setup();
+  e.id("search").value = "00000019";
+  await e.id("search").fire("input");
+  await e.cls("summary")[0].fire();
+  for (const copy of e.cls("copy")) await copy.fire();
+  assert.deepEqual(
+    e.copies.sort(),
+    [online.officialUrl, online.adaptedUrl].sort(),
+  );
+  await e.cls("feedback")[0].fire();
+  assert.match(e.links[0], /template=registry-problem.yml/);
+  assert.doesNotMatch(e.links[0], /00000019|private|libraryId/);
+  await e.id("reset").fire();
+  await e.cls("summary").at(-1).fire();
+  assert.match(e.root.textContent, /no longer updates/);
+  assert.equal(e.cls("copy").length, 0);
+  assert.equal(e.cls("preview").length, 0);
+});
+
+test("only explicit previews request the chosen URL, abort superseded work and discard late replies", async () => {
+  const jobs = [];
+  const e = await setup(
+    view(),
+    (url, { signal }) =>
+      new Promise((resolve, reject) =>
+        jobs.push({ url, signal, resolve, reject }),
+      ),
+  );
+  await e.cls("summary")[0].fire();
+  assert.equal(jobs.length, 0);
+  const [first, second] = e.cls("preview");
+  await first.fire();
+  await second.fire();
+  assert.deepEqual(
+    jobs.map((j) => j.url).sort(),
+    [online.officialUrl, online.adaptedUrl].sort(),
+  );
+  assert.equal(jobs[0].signal.aborted, true);
+  jobs[1].resolve([
+    {
+      title: "New article",
+      authors: "A Author",
+      date: "2026",
+      abstract: "<b>text</b>",
+      url: "https://publisher.example/paper",
+    },
+  ]);
+  await tick();
+  jobs[0].resolve([{ title: "Stale article" }]);
+  await tick();
+  assert.match(e.root.textContent, /New article/);
+  assert.match(e.root.textContent, /A Author/);
+  assert.doesNotMatch(e.root.textContent, /Stale article/);
+  await e.cls("article")[0].fire();
+  assert.deepEqual(e.links, ["https://publisher.example/paper"]);
+  await first.fire();
+  jobs[2].reject(Error("sensitive"));
+  await tick();
+  assert.match(e.root.textContent, /Could not load/);
+  assert.doesNotMatch(e.root.textContent, /sensitive/);
+  await first.fire();
+  await e.cls("summary")[1].fire();
+  assert.equal(jobs[3].signal.aborted, true);
+  await e.cls("preview")[0].fire();
+  e.ui.closeJournalRadar();
+  assert.equal(jobs[4].signal.aborted, true);
+  jobs[4].resolve([{ title: "After leaving" }]);
+  await tick();
+  assert.doesNotMatch(e.root.textContent, /After leaving/);
+});
+
+test("late reads cannot replace a newer catalog or a reopened page", async () => {
+  const e = await setup();
+  const pending = [];
+  e.value = (stop) => new Promise((resolve) => pending.push({ resolve, stop }));
+  const [change] = e.handlers;
+  change();
+  change();
+  assert.equal(pending[0].stop(), true);
+  pending[1].resolve(view([research]));
+  await tick();
+  pending[0].resolve(view([education]));
+  await tick();
+  assert.equal(e.cls("summary").length, 3);
+  change();
+  e.ui.closeJournalRadar();
+  assert.equal(pending[2].stop(), true);
+  e.value = view();
+  await e.ui.renderJournalRadar();
+  pending[2].resolve(view([]));
+  await tick();
+  assert.equal(e.cls("summary").length, 5);
+  assert.equal(e.handlers.size, 1);
+});
+
+test("large catalogs render in batches, with long names kept as text", async () => {
+  const entries = Array.from({ length: 107 }, (_, i) => ({
+    ...education,
+    title: "<img>" + "期刊".repeat(120) + i,
+    sources: [{ ...issue, sourceId: "batch-" + i }],
+  }));
+  const e = await setup(view(entries));
+  assert.ok(e.cls("summary").length > 0 && e.cls("summary").length < 107);
+  assert.match(e.cls("summary")[0].textContent, /<img>/);
+  assert.match(e.id("count").textContent, /107/);
+  while (e.id("more")) await e.id("more").fire();
+  assert.equal(e.cls("summary").length, 107);
+});
+
+test("an unchanged check leaves the preview in place, but a withdrawal with the same revision cancels it", async () => {
+  let signal;
+  const e = await setup(view(), (_url, options) => {
+    signal = options.signal;
+    return new Promise(() => {});
+  });
+  await e.cls("summary")[0].fire();
+  const preview = e.cls("preview")[0];
+  await preview.fire();
+  const [notify] = e.handlers;
+  e.value = view(undefined, undefined, [], { issue: "offline" });
+  notify();
+  await tick();
+  assert.equal(signal.aborted, false);
+  assert.equal(e.cls("preview")[0], preview);
+  assert.match(e.root.textContent, /Refresh failed/);
+  const entry = structuredClone(education);
+  entry.sources[0] = {
+    sourceId: online.sourceId,
+    scope: online.scope,
+    status: "withdrawn",
+    statusReason: "Retired",
+  };
+  e.value = view([entry, research]);
+  notify();
+  await tick();
+  assert.equal(signal.aborted, true);
+  assert.equal(e.cls("copy").length, 0);
+  assert.doesNotMatch(e.root.textContent, /Refresh failed/);
+});
+
+test("CS in the field picker cannot match the end of mathematics or physics", async () => {
+  const entry = {
+    ...education,
+    classification: {
+      primary: "mathematics",
+      secondary: ["physics", "computer-science"],
+    },
+  };
+  const e = await setup(view([entry]));
+  e.id("find-field").value = "cs";
+  await e.id("find-field").fire("input");
+  assert.deepEqual(
+    e.cls("field").map((el) => el.value),
+    ["natural-sciences", "computer-science"],
+  );
+});
+
+test("HTTP is copy-only, unsafe feeds and discontinued sources have no actionable address", async () => {
+  const entry = structuredClone(education);
+  entry.sources[0].officialUrl = "http://publisher.example/rss";
+  entry.sources[0].adaptedUrl = "https://127.0.0.1/rss";
+  const e = await setup(view([entry, research]));
+  await e.cls("summary")[0].fire();
+  assert.equal(e.cls("address").length, 1);
+  assert.equal(e.cls("preview").length, 0);
+  await e.cls("copy")[0].fire();
+  assert.deepEqual(e.copies, ["http://publisher.example/rss"]);
+  await e.cls("summary").at(-1).fire();
+  assert.equal(e.cls("address").length, 0);
+});

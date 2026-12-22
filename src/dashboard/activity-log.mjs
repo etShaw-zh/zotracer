@@ -20,6 +20,7 @@ const DASHBOARD_VIEWS = [
   "milestones",
   "reports",
   "insights",
+  "journal-radar",
   "connectors",
   "skills",
   "settings",
@@ -352,8 +353,8 @@ const ZoTracerActivityLog = {
         Zotero.uiReadyPromise,
       ]);
       this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
-      // A user can select Radar before Zotero finishes starting up.
-      if (this.isDiscoveryView()) void this.renderRadar?.();
+      // A user can select either Discovery page before Zotero is ready.
+      this.renderDiscovery();
       await this.loadData({
         allTime: ["milestones", "reports"].includes(this.pendingView?.view),
       });
@@ -816,7 +817,12 @@ const ZoTracerActivityLog = {
     }
   },
   isDiscoveryView(view = this.view) {
-    return view === "insights";
+    return view === "insights" || view === "journal-radar";
+  },
+  renderDiscovery() {
+    if (!this.manager || globalThis.window?.closed) return;
+    if (this.view === "insights") void this.renderRadar?.();
+    if (this.view === "journal-radar") void this.renderJournalRadar?.();
   },
   isRankingView(view = this.view) {
     return view === "rankings";
@@ -1203,6 +1209,8 @@ const ZoTracerActivityLog = {
     );
   },
   switchView(view) {
+    if (this.view === "journal-radar" && view !== "journal-radar")
+      this.closeJournalRadar?.();
     if (this.view === "insights" && view !== "insights") {
       if (view === "settings") this.suspendRadar?.();
       else this.resetRadar?.();
@@ -1261,7 +1269,7 @@ const ZoTracerActivityLog = {
       if (bar) bar.hidden = view !== destination;
     }
     const discoveryToolbar = this.byId("discovery-toolbar");
-    if (discoveryToolbar) discoveryToolbar.hidden = !this.isDiscoveryView(view);
+    if (discoveryToolbar) discoveryToolbar.hidden = view !== "insights";
     this.updateFilterPanel();
     this.setActivityMoreOpen(false);
     this.renderFocusBanner(view);
@@ -1284,7 +1292,7 @@ const ZoTracerActivityLog = {
       }
       if (view === "reports") this.renderReports?.({ entering: true });
     }
-    if (this.manager && this.isDiscoveryView(view)) void this.renderRadar?.();
+    this.renderDiscovery();
     if (view === "settings") this.renderSettings?.();
     if (view === "connectors") void this.refreshConnectors?.();
     const workspaceScroll =
@@ -3445,4 +3453,9 @@ export function start() {
   globalThis.window.addEventListener("load", () => {
     void ZoTracerActivityLog.init();
   });
+  globalThis.window.addEventListener(
+    "unload",
+    () => ZoTracerActivityLog.closeJournalRadar?.(),
+    { once: true },
+  );
 }

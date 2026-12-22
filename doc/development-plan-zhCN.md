@@ -225,9 +225,11 @@ export interface ToolRegistry {
 
 ### S1.5 期刊雷达页面
 
-- [ ] **拆分路由。** 在 `addon/content/activityLog.xhtml` 和 `src/dashboard/activity-log.mjs` 新增 `journal-radar`。分开“属于发现分组”和“需加载文献雷达”两个判断。更新 `tests/discovery-navigation.test.cjs`、`tests/discovery-ui.test.cjs`。验证打开期刊页不渲染日报、不标记已读，旧 `insights + radarRun` 仍直达日报，已退役页面保持关闭。
-- [ ] **接入 S0。** 新增 `src/dashboard/journal-radar.mjs`、`src/styles/journal-radar.css`，接入构建、样式、`src/dashboard/page-help.mjs` 和双语指南。依次验证领域多选、方向标签、订阅状态、搜索、刷新目录、筛选计数、失效说明和重试。覆盖八语、键盘、窄窗口、长刊名、长列表及空结果。手动刷新保留有效条件。
-- [ ] **按需展示。** 详情列出来源、范围、逐地址字段覆盖、最近验证和反馈入口。仅用户展开预览后请求选定的公开源，限制预览数量、超时和响应体积，以纯文本展示。仅对可用地址开放复制。`tests/journal-radar.test.cjs` 验证列表加载不逐刊请求，切页、关闭和快速切换来源后旧结果不覆盖新内容。无订阅创建、入库、已读、AI 调用或选源变更。
+**本地进度。** 已接入[期刊雷达列表](../src/dashboard/journal-radar.mjs)、[来源详情](../src/dashboard/journal-details.mjs)、[预览读取器](../src/dashboard/journal-preview.mjs)、双语手册和页面引导。使用合成目录和模拟订阅在本地 Chromium 中检查八语布局、窄窗口、深浅主题、长刊名、键盘操作与预览。每批展示 50 个来源。仅在用户请求预览时访问选定的公开 HTTPS 地址，最多读取 5 篇、1 MiB，超时 10 秒。公开 HTTP 地址仅可复制。正式目录仍为空，真实期刊和 Zotero 实机联调留在 S1.6，原生订阅写入留在 S2。
+
+- [x] **拆分路由。** 在 `addon/content/activityLog.xhtml` 和 `src/dashboard/activity-log.mjs` 新增 `journal-radar`。分开“属于发现分组”和“需加载文献雷达”两个判断。更新 `tests/discovery-navigation.test.cjs`、`tests/discovery-ui.test.cjs`。验证打开期刊页不渲染日报、不标记已读，旧 `insights + radarRun` 仍直达日报，已退役页面保持关闭。
+- [x] **接入 S0。** 新增 `src/dashboard/journal-radar.mjs`、`src/styles/journal-radar.css`，接入构建、样式、`src/dashboard/page-help.mjs` 和双语指南。依次验证领域多选、方向标签、订阅状态、搜索、刷新目录、筛选计数、失效说明和重试。覆盖八语、键盘、窄窗口、长刊名、长列表及空结果。手动刷新保留有效条件。
+- [x] **按需展示。** 详情列出来源、范围、逐地址字段覆盖、最近验证和反馈入口。仅用户展开预览后请求选定的公开源，限制预览数量、超时和响应体积，以纯文本展示。仅对可用地址开放复制。`tests/journal-radar.test.cjs` 验证列表加载不逐刊请求，切页、关闭和快速切换来源后旧结果不覆盖新内容。无订阅创建、入库、已读、AI 调用或选源变更。
 
 ### S1.6 试点与联调
 
@@ -250,7 +252,7 @@ node --test tests/registry-contract.test.cjs tests/registry-build.test.cjs
 npm run build:site
 node --test tests/registry.test.cjs tests/shutdown.test.cjs
 node --test tests/journal-sources.test.cjs tests/subscriptions.test.cjs
-node --test tests/journal-radar.test.cjs tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-help.test.cjs tests/site-guide.test.cjs
+node --test tests/journal-radar.test.cjs tests/journal-preview.test.cjs tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-help.test.cjs tests/dashboard-page-tour.test.cjs tests/site-guide.test.cjs
 node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-connector-view.test.cjs
 ```
 
@@ -403,4 +405,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S1.5 接入期刊雷达页面，展示本地订阅状态并支持筛选、按需预览和复制地址。S4 可按只读接口接入目录服务，继续保留离线测试替身。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。
+**下一步。** S1.6 建设试点期刊目录，使用隔离的 Zotero 环境核验原生字段、订阅识别、预览和复制流程。S4 可按只读接口接入目录服务，继续保留离线测试替身。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。

@@ -65,6 +65,14 @@ function steps(ui, doc) {
         ["share", "#share-milestones", "#share-dashboard"],
       ];
     }
+    case "journal-radar":
+      return [
+        ["journal-search", "#journal-search", "#journal-domains"],
+        ["journal-status", "#journal-status"],
+        doc.querySelector(".journal-summary")
+          ? ["journal-details", ".journal-summary", "#journal-list"]
+          : ["journal-refresh", "#journal-refresh"],
+      ];
     case "insights": {
       // Read a snapshot only. Opening a report, even just to demonstrate it,
       // would mark it as read and could discard a work-in-progress profile.

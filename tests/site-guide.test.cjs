@@ -44,6 +44,7 @@ for (const [name, legacy] of Object.entries(aliases)) {
       "radar",
       "radar-profile",
       "radar-settings",
+      "journal-radar",
       "settings",
       "settings-general",
       "settings-status",

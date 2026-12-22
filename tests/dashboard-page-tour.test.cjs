@@ -13,6 +13,11 @@ test("every dashboard language offers an independent, dismissible page tour", as
       "category",
       "activity",
       "insights",
+      "journal-radar",
+      "journal-search",
+      "journal-status",
+      "journal-details",
+      "journal-refresh",
       "rankings",
       "milestones",
     ]) {
@@ -306,6 +311,29 @@ test("the digest tour follows feed and model availability without fetching, savi
   assert.equal(observers.size, 0);
   assert.equal(ui.draft, draft);
   assert.equal(ui.draft.topic, "Research methods");
+});
+
+test("the journal tour never refreshes or previews a feed, even with an empty catalog", async () => {
+  const { entry, put, click, find, overlays } =
+    await dashboard("journal-radar");
+  assert.equal(entry.hidden, false);
+  for (const id of ["#journal-search", "#journal-status", "#journal-refresh"])
+    put(id).addEventListener("click", () => assert.fail("unexpected action"));
+  click();
+  click("next");
+  click("next");
+  assert.match(find("page-tour-message").textContent, /refresh/i);
+  click("next");
+  assert.equal(overlays.length, 0);
+  put(".journal-summary").addEventListener("click", () =>
+    assert.fail("opened feed"),
+  );
+  click();
+  click("next");
+  click("next");
+  assert.match(find("page-tour-message").textContent, /preview/i);
+  click("next");
+  assert.equal(overlays.length, 0);
 });
 
 test("switching page, entering a modal and closing the window remove all transient UI", async () => {

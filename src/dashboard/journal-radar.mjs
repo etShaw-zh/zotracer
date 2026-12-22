@@ -1,0 +1,499 @@
+import l10n from "./l10n.mjs";
+import { previewFeed } from "./journal-preview.mjs";
+import { journalDetails } from "./journal-details.mjs";
+
+const tr = (key, args) => l10n.t("journal-" + key, args);
+const batch = 50;
+const statuses = ["all", "subscribed", "unsubscribed", "unknown"];
+const name = (term) =>
+  term.name[l10n.locale()] || term.name["en-US"] || term.id;
+const emptyFilters = () => ({
+  domains: [],
+  disciplines: [],
+  topics: [],
+  status: "all",
+  search: "",
+});
+
+// A background check can update checkedAt or issue without changing the list.
+// Withdrawals can also override a cached revision, independently of its ID.
+function sameSources(before, after, rows) {
+  if (!before || before.revision !== after.revision) return false;
+  const previous = before.filter().rows;
+  return (
+    previous.length === rows.length &&
+    rows.every((row, i) => {
+      const old = previous[i];
+      return (
+        row.source.sourceId === old.source.sourceId &&
+        row.source.status === old.source.status &&
+        row.status === old.status &&
+        JSON.stringify(row.matches) === JSON.stringify(old.matches)
+      );
+    })
+  );
+}
+
+// Public taxonomy IDs may be renamed between catalog releases.
+function reconcile(filters, options) {
+  for (const key of ["domains", "disciplines", "topics"]) {
+    const selected = new Set(filters[key]);
+    filters[key] = options[key]
+      .filter(
+        (term) =>
+          selected.has(term.id) ||
+          term.previousIds?.some((id) => selected.has(id)),
+      )
+      .map((term) => term.id);
+  }
+}
+
+export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
+  const node = (...args) => ui.node(...args);
+  const div = (cls, text) => node("div", cls, text);
+  function button(text, action, cls = "button", icon) {
+    const el = node("button", cls);
+    el.type = "button";
+    if (icon) el.append(ui.icon(icon));
+    if (text) el.append(node("span", "", text));
+    el.addEventListener("click", action);
+    return el;
+  }
+  function control(key, el) {
+    el.id = "journal-" + key;
+    return el;
+  }
+  function search(key) {
+    const input = control(key, node("input"));
+    input.type = "search";
+    input.placeholder = tr(key);
+    input.setAttribute("aria-label", input.placeholder);
+    input.maxLength = 160;
+    return input;
+  }
+  const details = journalDetails({ node, button, zotero, win, preview });
+  let filters = emptyFilters();
+  let leave;
+  ui.closeJournalRadar = () => {
+    leave?.();
+    leave = null;
+  };
+
+  ui.renderJournalRadar = async () => {
+    const host = ui.byId("journal-radar");
+    if (!host || ui.view !== "journal-radar") return;
+    ui.closeJournalRadar();
+    const registry = zotero.ZoTracer?.Registry;
+    const service = zotero.ZoTracer?.JournalSources;
+    let stopped = false,
+      sequence = 0,
+      view,
+      expanded,
+      off;
+    let limit = batch;
+    let terms = new Map();
+    const active = () => !stopped && !win.closed && ui.view === "journal-radar";
+
+    const toolbar = div("journal-toolbar");
+    const picker = div("journal-picker");
+    const domains = control(
+      "domains",
+      button("", () => toggle(fields.hidden), "button", "filter"),
+    );
+    const caption = node("span", "", tr("domains"));
+    domains.append(caption, ui.icon("chevron"));
+    domains.setAttribute("aria-controls", "journal-fields");
+    domains.setAttribute("aria-expanded", "false");
+    const fields = control("fields", div("journal-fields"));
+    fields.hidden = true;
+    fields.setAttribute("role", "group");
+    fields.setAttribute("aria-label", tr("disciplines"));
+    const find = search("find-field");
+    const tree = div("journal-tree");
+    fields.append(find, tree);
+    picker.append(domains, fields);
+    const status = control("status", node("select"));
+    status.setAttribute("aria-label", tr("status"));
+    const choices = statuses.map((value) => {
+      const option = node("option", "", tr(value));
+      option.value = value;
+      status.append(option);
+      return option;
+    });
+    const query = search("search");
+    const searchBox = node("label", "journal-search");
+    searchBox.append(ui.icon("search"), query);
+    const reset = control("reset", button("", clear, "icon-button", "reset"));
+    reset.title = l10n.t("filter-reset");
+    reset.setAttribute("aria-label", reset.title);
+    const refresh = control(
+      "refresh",
+      button(tr("refresh"), () => update("manual"), "button", "refresh"),
+    );
+    toolbar.append(picker, status, searchBox, reset, refresh);
+    const topics = div("journal-topics");
+    topics.setAttribute("role", "group");
+    topics.setAttribute("aria-label", tr("topics"));
+    const alert = div("journal-alert");
+    alert.setAttribute("role", "status");
+    const panel = div("journal-panel");
+    const summary = div("journal-line journal-info");
+    const count = control("count", node("strong"));
+    count.setAttribute("aria-live", "polite");
+    const recheck = control(
+      "recheck",
+      button(tr("recheck"), () => read(), "journal-link", "refresh"),
+    );
+    const suggest = control("suggest", details.contribution());
+    summary.append(count, recheck, suggest);
+    const list = control("list", div("journal-list"));
+    panel.append(summary, list);
+    host.replaceChildren(toolbar, topics, alert, panel);
+    topics.hidden = alert.hidden = true;
+    domains.disabled =
+      status.disabled =
+      query.disabled =
+      reset.disabled =
+      recheck.disabled =
+        true;
+    list.textContent = l10n.t("settings-stats-loading");
+
+    function toggle(show) {
+      fields.hidden = !show;
+      domains.setAttribute("aria-expanded", String(show));
+      if (show) find.focus();
+    }
+    function outside(event) {
+      if (!fields.hidden && !picker.contains(event.target)) toggle(false);
+    }
+    fields.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggle(false);
+        domains.focus();
+      }
+    });
+    win.document.addEventListener("pointerdown", outside);
+    win.document.addEventListener("focusin", outside);
+    function choose(key, id, checked) {
+      filters[key] = checked
+        ? [...filters[key], id]
+        : filters[key].filter((value) => value !== id);
+      render();
+    }
+    function hierarchy() {
+      const accepts = (term) => view.matchesTerm(term, find.value);
+      const option = (term, key) => {
+        const label = node("label", key === "domains" ? "journal-parent" : "");
+        const box = node("input", "journal-field");
+        box.type = "checkbox";
+        box.value = term.id;
+        box.checked = filters[key].includes(term.id);
+        box.addEventListener("change", () => choose(key, term.id, box.checked));
+        label.append(box, node("span", "", name(term)));
+        return label;
+      };
+      tree.replaceChildren();
+      for (const group of view.options.domains) {
+        const all = accepts(group);
+        const children = view.options.disciplines.filter(
+          (d) => d.parent === group.id && (all || accepts(d)),
+        );
+        if (!all && !children.length) continue;
+        tree.append(option(group, "domains"));
+        for (const item of children) tree.append(option(item, "disciplines"));
+      }
+      if (!tree.children.length) tree.textContent = tr("no-results");
+    }
+    function topicButtons() {
+      topics.replaceChildren();
+      const items = view.options.topics;
+      topics.hidden = !items.length;
+      if (!items.length) return;
+      topics.append(node("span", "journal-meta", tr("topics")));
+      const extra = [];
+      for (const term of items) {
+        const chip = button(
+          name(term),
+          () => {
+            const pressed = !filters.topics.includes(term.id);
+            chip.setAttribute("aria-pressed", String(pressed));
+            choose("topics", term.id, pressed);
+          },
+          "journal-topic",
+        );
+        chip.setAttribute(
+          "aria-pressed",
+          String(filters.topics.includes(term.id)),
+        );
+        if (topics.children.length > 4) {
+          extra.push(chip);
+          chip.hidden = !filters.topics.includes(term.id);
+        }
+        topics.append(chip);
+      }
+      if (extra.length) {
+        const more = button(
+          l10n.t("filter-show-more"),
+          () => {
+            const open = more.getAttribute("aria-expanded") !== "true";
+            more.setAttribute("aria-expanded", String(open));
+            more.textContent = l10n.t(
+              open ? "filter-show-fewer" : "filter-show-more",
+            );
+            for (const chip of extra)
+              chip.hidden =
+                !open && chip.getAttribute("aria-pressed") !== "true";
+          },
+          "journal-link",
+        );
+        more.setAttribute("aria-expanded", "false");
+        topics.append(more);
+      }
+    }
+    function clear() {
+      toggle(false);
+      filters = emptyFilters();
+      query.value = find.value = "";
+      status.value = "all";
+      hierarchy();
+      topicButtons();
+      render();
+      query.focus();
+    }
+    find.addEventListener("input", hierarchy);
+    status.addEventListener("change", () => {
+      filters.status = status.value;
+      render();
+    });
+    query.addEventListener("input", () => {
+      filters.search = query.value;
+      render();
+    });
+
+    function collapse() {
+      details.cancel();
+      if (expanded) {
+        expanded.trigger.setAttribute("aria-expanded", "false");
+        expanded.container.replaceChildren();
+        expanded = null;
+      }
+    }
+    function rowElement(row) {
+      const { journal, source, classification, status: state } = row;
+      const article = node("article", "journal-row");
+      const container = div("journal-body");
+      const expand = () => {
+        const open = expanded?.trigger !== trigger;
+        collapse();
+        if (open) {
+          expanded = { trigger, container, id: source.sourceId };
+          trigger.setAttribute("aria-expanded", "true");
+          container.append(details.render(row));
+        }
+      };
+      const trigger = button("", expand, "journal-summary");
+      container.id = "journal-detail-" + source.sourceId;
+      trigger.setAttribute("aria-controls", container.id);
+      trigger.setAttribute("aria-expanded", "false");
+      const description = node("span", "journal-description");
+      const scope = tr(source.scope === "all" ? "scope-all" : source.scope);
+      const term = terms.get(classification?.primary ?? "multidisciplinary");
+      const subject =
+        classification?.topics?.[0] && terms.get(classification.topics[0]);
+      const meta = [
+        scope,
+        subject ? name(subject) : term && name(term),
+        journal.publisher,
+      ].filter(Boolean);
+      description.append(
+        node("strong", "", journal.title),
+        node("span", "journal-meta", meta.join(" · ")),
+      );
+      const kind = node("span", "journal-kind");
+      if (source.preferred) kind.append(node("span", "", tr(source.preferred)));
+      if (source.status !== "active")
+        kind.append(node("span", "journal-warning", tr(source.status)));
+      const subscription = node("span", "journal-state journal-" + state);
+      subscription.append(node("span", "", tr(state)));
+      if (row.matches.some((hit) => hit.updateFailed))
+        subscription.append(node("span", "journal-warning", tr("failed")));
+      trigger.append(description, kind, subscription, ui.icon("chevron"));
+      article.append(trigger, container);
+      return { article, trigger, expand };
+    }
+    function render(keep = false) {
+      const scroll = keep ? list.scrollTop : 0;
+      const open = keep && expanded?.id;
+      collapse();
+      if (!keep) limit = batch;
+      const selected = [...filters.domains, ...filters.disciplines];
+      caption.textContent =
+        selected.length === 1
+          ? name(terms.get(selected[0]))
+          : selected.length
+            ? tr("disciplines") + " · " + selected.length
+            : tr("domains");
+      domains.title =
+        selected.map((id) => name(terms.get(id))).join(" · ") ||
+        tr("disciplines");
+      reset.disabled = !(
+        selected.length ||
+        filters.topics.length ||
+        filters.search ||
+        filters.status !== "all"
+      );
+      const { rows, counts } = view.filter(filters);
+      for (const option of choices)
+        option.textContent =
+          option.value === filters.status
+            ? tr(option.value)
+            : tr(option.value) + " · " + ui.number(counts[option.value]);
+      status.value = filters.status;
+      count.textContent = tr("count", { count: ui.number(rows.length) });
+      list.replaceChildren();
+      if (!rows.length) {
+        const empty = div("journal-empty");
+        empty.append(
+          ui.icon("rss"),
+          node("p", "", tr(total ? "no-results" : "empty")),
+        );
+        if (total) empty.append(button(tr("clear"), clear, "button"));
+        list.append(empty);
+        return;
+      }
+      function append(start) {
+        for (let index = start; index < Math.min(rows.length, limit); index++) {
+          const row = rows[index];
+          const { article, trigger, expand } = rowElement(row);
+          list.append(article);
+          if (open === row.source.sourceId) expand();
+          if (start > 0 && index === start)
+            trigger.focus({ preventScroll: true });
+        }
+        if (limit < rows.length) {
+          const more = control(
+            "more",
+            button(
+              tr("more"),
+              () => {
+                const start = limit;
+                limit += batch;
+                more.remove();
+                append(start);
+              },
+              "button",
+            ),
+          );
+          list.append(more);
+        }
+      }
+      append(0);
+      list.scrollTop = scroll;
+    }
+
+    let total = 0;
+    function warn(failed = false) {
+      const messages = [];
+      if (failed || view?.issue) messages.push(tr("stale"));
+      if (view?.incomplete) messages.push(tr("incomplete"));
+      alert.hidden = !messages.length;
+      alert.textContent = messages.join(" ");
+    }
+    function unavailable() {
+      collapse();
+      toggle(false);
+      view = null;
+      topics.hidden = alert.hidden = true;
+      domains.disabled =
+        status.disabled =
+        query.disabled =
+        reset.disabled =
+        recheck.disabled =
+          true;
+      count.textContent = "";
+      refresh.title = tr("refresh");
+      const empty = div("journal-empty");
+      empty.append(
+        ui.icon("rss"),
+        node("p", "", tr("unavailable")),
+        button(l10n.t("discovery-retry"), () => update("manual"), "button"),
+      );
+      list.replaceChildren(empty);
+    }
+
+    async function read() {
+      const ticket = ++sequence;
+      const cancelled = () => !active() || ticket !== sequence;
+      recheck.disabled = true;
+      try {
+        const next = await service.read(cancelled);
+        if (cancelled()) return;
+        if (next.origin === "none") return unavailable();
+        const { rows } = next.filter();
+        const unchanged = sameSources(view, next, rows);
+        view = next;
+        refresh.title = view.checkedAt
+          ? tr("checked", {
+              date: new Date(view.checkedAt).toLocaleString(l10n.locale()),
+            })
+          : tr("refresh");
+        warn();
+        if (unchanged) return;
+        total = rows.length;
+        reconcile(filters, view.options);
+        terms = new Map(
+          Object.values(view.options)
+            .flat()
+            .map((term) => [term.id, term]),
+        );
+        domains.disabled = !view.options.domains.length;
+        status.disabled = query.disabled = !total;
+        query.value = filters.search;
+        hierarchy();
+        topicButtons();
+        render(true);
+      } catch {
+        if (!cancelled()) {
+          if (view) warn(true);
+          else unavailable();
+        }
+      } finally {
+        if (!cancelled()) recheck.disabled = !view || !total;
+      }
+    }
+    async function update(reason) {
+      if (!active() || refresh.disabled) return;
+      refresh.disabled = true;
+      refresh.setAttribute("aria-busy", "true");
+      const before = sequence;
+      try {
+        // A completed registry check calls onChange. A throttled entry check
+        // leaves the initial local view intact and performs no second scan.
+        await registry.refresh(reason);
+        if (active() && reason === "manual" && before === sequence)
+          await read();
+      } catch {
+        if (active() && view) warn(true);
+      } finally {
+        refresh.disabled = false;
+        refresh.setAttribute("aria-busy", "false");
+      }
+    }
+    leave = () => {
+      stopped = true;
+      off?.();
+      collapse();
+      win.document.removeEventListener("pointerdown", outside);
+      win.document.removeEventListener("focusin", outside);
+      host.replaceChildren();
+    };
+    off = registry?.onChange(() => {
+      if (active()) void read();
+    });
+    await read();
+    if (active() && registry) void update("enter");
+  };
+}
+export default { attach };

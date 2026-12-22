@@ -101,6 +101,20 @@ export function createJournalView(
     disciplines: available.filter((t) => t.parent),
     topics: Array.from(topics.values()).filter((t) => used.has(t.id)),
   };
+  // Use the same vocabulary for the picker and the feed list. CS is a
+  // distinct abbreviation, while "ed" can still find "education".
+  function matchesText(text: string, query: string) {
+    return abbreviations.has(query)
+      ? text.split(/[^a-z0-9]+/).includes(query)
+      : text.includes(query);
+  }
+  function matchesTerm(term: Term, search: string) {
+    const query = normalizeText(search);
+    return (
+      !query ||
+      names(term).some((name) => matchesText(normalizeText(name), query))
+    );
+  }
   function filter(filters: JournalFilters = {}) {
     const areas = selected(
       [...(filters.domains ?? []), ...(filters.disciplines ?? [])],
@@ -108,21 +122,13 @@ export function createJournalView(
     );
     const directions = selected(filters.topics ?? [], options.topics);
     const query = normalizeText(filters.search ?? "");
-    // A short abbreviation such as CS must not match the end of "analytics".
-    const short = abbreviations.has(query);
     const result: JournalRow[] = [];
     const counts = { all: 0, subscribed: 0, unsubscribed: 0, unknown: 0 };
     for (const item of indexed) {
       if (areas.size && !item.areas.some((id) => areas.has(id))) continue;
       if (directions.size && !item.directions.some((id) => directions.has(id)))
         continue;
-      if (
-        query &&
-        !(short
-          ? item.text.split(/[^a-z0-9]+/).includes(query)
-          : item.text.includes(query))
-      )
-        continue;
+      if (query && !matchesText(item.text, query)) continue;
       const status =
         item.row.status === "official-only" ? "subscribed" : item.row.status;
       counts.all++;
@@ -145,5 +151,5 @@ export function createJournalView(
           checkedAt: snapshot.checkedAt,
           issue: snapshot.issue,
         };
-  return { ...info, incomplete, options, filter };
+  return { ...info, incomplete, options, matchesTerm, filter };
 }

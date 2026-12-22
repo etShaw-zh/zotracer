@@ -1,0 +1,213 @@
+/* global URL */
+const maxBytes = 1024 * 1024;
+const maxPapers = 5;
+
+// Apply the catalog's public-address rules again before network or UI use.
+// Only the user's clipboard and explicit article links may use plain HTTP.
+function webURL(raw, allowHttp, article = false) {
+  if (
+    typeof raw !== "string" ||
+    raw.length > 4096 ||
+    !/^https?:\/\/[^/\\\s]/i.test(raw) ||
+    /[\\\s\p{Cc}]/u.test(raw) ||
+    (!article && raw.includes("#"))
+  )
+    return "";
+  try {
+    const url = new URL(raw);
+    if (
+      (!allowHttp && url.protocol !== "https:") ||
+      url.username ||
+      url.password ||
+      url.port ||
+      !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(url.hostname) ||
+      /\.(?:localhost|local|internal|lan|home|home\.arpa|onion)$/i.test(
+        url.hostname,
+      )
+    )
+      return "";
+    for (const key of url.searchParams.keys()) {
+      if (
+        /^(?:(?:access[_-]?)?token|api[_-]?key|auth|password|secret|signature|x-amz-signature)$/i.test(
+          key,
+        )
+      )
+        return "";
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+export function safeFeedURL(raw, { allowHttp = false } = {}) {
+  return webURL(raw, allowHttp);
+}
+
+// RSS descriptions often contain escaped HTML or CDATA. Never parse that
+// markup as HTML, load its resources or pass nodes to the dashboard.
+const entities = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+function plain(value, limit) {
+  return value
+    .slice(0, limit * 8)
+    .replace(
+      /&(amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi,
+      (_, code) => {
+        if (code[0] !== "#") return entities[code.toLowerCase()];
+        const n = Number(code.slice(1).replace(/^x/i, "0x"));
+        return n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff)
+          ? String.fromCodePoint(n)
+          : " ";
+      },
+    )
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, limit);
+}
+
+function paper(item) {
+  const fields = Array.from(item.children);
+  function text(limit, ...names) {
+    for (const name of names) {
+      const node = fields.find((field) => field.localName === name);
+      if (node?.textContent.trim()) return plain(node.textContent, limit);
+    }
+    return "";
+  }
+  const authors = fields
+    .filter((field) => ["creator", "author"].includes(field.localName))
+    .slice(0, 12)
+    .map((author) => {
+      const name = Array.from(author.children).find(
+        (c) => c.localName === "name",
+      );
+      return plain((name ?? author).textContent, 120);
+    })
+    .filter(Boolean);
+  let url = "";
+  for (const link of fields) {
+    if (link.localName !== "link") continue;
+    const rel = link.getAttribute("rel");
+    if (rel && rel !== "alternate") continue;
+    url = webURL(
+      link.getAttribute("href") || link.textContent.trim(),
+      true,
+      true,
+    );
+    if (url) break;
+  }
+  return {
+    title: text(300, "title"),
+    authors: authors.join(", ").slice(0, 300),
+    date: text(
+      80,
+      "published",
+      "pubDate",
+      "date",
+      "publicationDate",
+      "updated",
+    ),
+    abstract: text(
+      600,
+      "summary",
+      "description",
+      "abstract",
+      "encoded",
+      "content",
+    ),
+    url,
+  };
+}
+
+function parse(xml, win) {
+  if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(xml)) throw Error();
+  const doc = new win.DOMParser().parseFromString(xml, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw Error();
+  const root = doc.documentElement;
+  let parent = root;
+  if (root.localName === "rss")
+    parent = Array.from(root.children).find(
+      (node) => node.localName === "channel",
+    );
+  else if (root.localName !== "feed" && root.localName !== "RDF") throw Error();
+  if (!parent) throw Error();
+  const itemName = root.localName === "feed" ? "entry" : "item";
+  const rows = [];
+  for (const item of parent.children) {
+    if (item.localName === itemName) rows.push(paper(item));
+    if (rows.length === maxPapers) break;
+  }
+  return rows;
+}
+
+async function readXML(response, url, win, signal) {
+  if (
+    response.status !== 200 ||
+    response.redirected ||
+    (response.url && response.url !== url) ||
+    !response.body ||
+    Number(response.headers.get("content-length")) > maxBytes
+  )
+    throw Error();
+  // Count decoded response bytes even for compressed or chunked feeds.
+  const reader = response.body.getReader();
+  const cancel = () => void reader.cancel().catch(() => {});
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const bytes = new Uint8Array(maxBytes);
+    let size = 0;
+    while (!signal.aborted) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > maxBytes) {
+        cancel();
+        throw Error();
+      }
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    if (signal.aborted) throw Error();
+    return new win.TextDecoder("utf-8", { fatal: true }).decode(
+      bytes.subarray(0, size),
+    );
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+export async function previewFeed(raw, { win, signal }) {
+  const url = safeFeedURL(raw);
+  if (!url || signal?.aborted) throw Error("Preview unavailable");
+  const controller = new win.AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener("abort", cancel, { once: true });
+  const timer = win.setTimeout(cancel, 10_000);
+  try {
+    const response = await win.fetch(url, {
+      method: "GET",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      redirect: "error",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    const xml = await readXML(response, url, win, controller.signal);
+    if (!controller.signal.aborted) return parse(xml, win);
+  } catch {
+    // Do not surface URLs, XML content or native errors to the dashboard.
+  } finally {
+    win.clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+    cancel();
+  }
+  throw Error("Preview unavailable");
+}
