@@ -1,0 +1,140 @@
+[
+  {
+    "meta": {
+      "cursor": "*",
+      "next_cursor": "page-two"
+    },
+    "results": [
+      {
+        "id": "https://openalex.org/S1001",
+        "type": "journal",
+        "display_name": "Frontiers in Computer Science",
+        "issn_l": "2624-9898",
+        "issn": ["2624-9898"],
+        "homepage_url": "https://www.frontiersin.org/journals/computer-science",
+        "host_organization": "https://openalex.org/P1001",
+        "host_organization_name": "Frontiers",
+        "topics": []
+      },
+      {
+        "id": "https://openalex.org/S1002",
+        "type": "journal",
+        "display_name": "Example Journal of Applied Intelligence",
+        "issn_l": "2624-8212",
+        "issn": ["2624-8212"],
+        "homepage_url": "https://press.example/applied-intelligence",
+        "host_organization": "https://openalex.org/P1002",
+        "host_organization_name": "Example Press",
+        "topics": []
+      },
+      {
+        "id": "https://openalex.org/S1003",
+        "type": "journal",
+        "display_name": "Frontiers in Big Data",
+        "issn_l": "2624-909X",
+        "issn": ["2624-909X"],
+        "homepage_url": "https://www.frontiersin.org/journals/big-data",
+        "host_organization": "https://openalex.org/P1001",
+        "host_organization_name": "Frontiers",
+        "topics": []
+      },
+      {
+        "id": "https://openalex.org/S1004",
+        "type": "journal",
+        "display_name": "Example Education Journal",
+        "issn_l": "0000-0019",
+        "issn": ["0000-0019", "0000-0027"],
+        "homepage_url": "https://press.example/education",
+        "host_organization": "https://openalex.org/P1002",
+        "host_organization_name": "Example Press",
+        "topics": [
+          {
+            "subfield": {
+              "id": "https://openalex.org/subfields/3304"
+            }
+          }
+        ]
+      },
+      {
+        "id": "https://openalex.org/S1005",
+        "type": "journal",
+        "display_name": "Example Learning Review",
+        "issn_l": "0000-0035",
+        "issn": ["0000-0035"],
+        "homepage_url": "https://press.example/learning",
+        "host_organization": "https://openalex.org/P1002",
+        "host_organization_name": "Example Press",
+        "topics": []
+      }
+    ]
+  },
+  {
+    "meta": {
+      "cursor": "page-two",
+      "next_cursor": null
+    },
+    "results": [
+      {
+        "id": "https://openalex.org/S1004",
+        "type": "journal",
+        "display_name": "Example Education Journal",
+        "issn_l": "0000-0019",
+        "issn": ["0000-0019", "0000-0027"],
+        "homepage_url": "https://press.example/education",
+        "host_organization": "https://openalex.org/P1002",
+        "host_organization_name": "Example Press",
+        "topics": [
+          {
+            "subfield": {
+              "id": "https://openalex.org/subfields/3304"
+            }
+          }
+        ]
+      },
+      {
+        "id": "https://openalex.org/S1006",
+        "type": "journal",
+        "display_name": "Example Learning Review",
+        "issn_l": "0000-0043",
+        "issn": ["0000-0043"],
+        "homepage_url": "https://publisher.example/learning",
+        "host_organization": "https://openalex.org/P1003",
+        "host_organization_name": "Example Publisher",
+        "topics": []
+      },
+      {
+        "id": "https://openalex.org/S1007",
+        "type": "journal",
+        "display_name": "Example Journal of Teaching",
+        "issn_l": "0000-0051",
+        "issn": ["0000-0051"],
+        "homepage_url": null,
+        "host_organization": "https://openalex.org/P1002",
+        "host_organization_name": "Example Press",
+        "topics": []
+      },
+      {
+        "id": "https://openalex.org/S1008",
+        "type": "journal",
+        "display_name": null,
+        "issn_l": null,
+        "issn": null,
+        "homepage_url": "https://press.example/untitled",
+        "host_organization": "https://openalex.org/P1002",
+        "host_organization_name": "Example Press",
+        "topics": []
+      },
+      {
+        "id": "https://openalex.org/S1009",
+        "type": "repository",
+        "display_name": "Example University Repository",
+        "issn_l": null,
+        "issn": null,
+        "homepage_url": "https://repository.example/",
+        "host_organization": null,
+        "host_organization_name": null,
+        "topics": []
+      }
+    ]
+  }
+]

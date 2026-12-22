@@ -7,8 +7,30 @@ import { checkPublicUrl } from "./validate.mjs";
 
 import { normalizeIssn } from "./issn.mjs";
 export { normalizeIssn };
-const titleKey = (title) =>
+export const titleKey = (title) =>
   title.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+export function sourceMetadata(item, taxonomy) {
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const identifiers = [item.issn_l, ...list(item.issn)]
+    .filter((raw) => raw != null)
+    .map(normalizeIssn);
+  const issns = [...new Set(identifiers.filter(Boolean))];
+  const invalidIssn =
+    identifiers.includes(null) ||
+    (item.issn != null && !Array.isArray(item.issn));
+  const topics = [...list(item.topics), ...list(item.topic_share)].filter(
+    Boolean,
+  );
+  const codes = new Set(
+    topics.map((t) => String(t.subfield?.id).split("/").pop()),
+  );
+  const disciplines = taxonomy.entries
+    .filter((d) => d.parent && d.openalex?.some((code) => codes.has(code)))
+    .map((d) => d.id);
+  return { issns, invalidIssn, topics, disciplines };
+}
+
 export function suggestJournal(journal, response = { results: [] }) {
   for (const key of ["title", "homepage", "feedUrl", "scope"]) {
     if (typeof journal?.[key] !== "string" || !journal[key].trim())
@@ -34,25 +56,13 @@ export function suggestJournal(journal, response = { results: [] }) {
       !/^https:\/\/openalex\.org\/S\d+$/.test(item.id)
     )
       continue;
-    const issns = [
-      ...new Set(
-        [item.issn_l, ...(item.issn ?? [])].map(normalizeIssn).filter(Boolean),
-      ),
-    ];
+    const { issns, disciplines } = sourceMetadata(item, taxonomy);
     if (
       issn
         ? !issns.includes(issn)
         : titleKey(journal.title) !== titleKey(item.display_name)
     )
       continue;
-    const codes = new Set(
-      [...(item.topics ?? []), ...(item.topic_share ?? [])].map((t) =>
-        String(t.subfield?.id).split("/").pop(),
-      ),
-    );
-    const disciplines = taxonomy.entries
-      .filter((d) => d.parent && d.openalex?.some((code) => codes.has(code)))
-      .map((d) => d.id);
     candidates.push({
       id: item.id,
       title: item.display_name,

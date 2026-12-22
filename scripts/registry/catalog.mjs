@@ -1,4 +1,4 @@
-import { journals, tools, projectKey } from "./integrity.mjs";
+import { journalInventory, journals, tools, projectKey } from "./integrity.mjs";
 // S1.1 reads source data only. Packaging and publishing use the result, never
 // a recursive copy of registry/ (which also contains untrusted test fixtures).
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
@@ -91,13 +91,26 @@ export function checkContinuity(previous, current) {
   }
 }
 
-export function readCatalog(root = directory, previous) {
+function readTaxonomy(root) {
   const taxonomy = {};
   for (const kind of ["disciplines", "topics", "tasks", "agents"]) {
     const file = "taxonomy/" + kind + ".yaml";
     taxonomy[kind] = load(root, file, "taxonomy");
   }
-  const ids = validateTaxonomy(taxonomy);
+  return { taxonomy, ids: validateTaxonomy(taxonomy) };
+}
+
+// For maintainer comparisons only. Pending sources reserve identities too.
+export function readJournalInventory(root = directory) {
+  const { taxonomy, ids } = readTaxonomy(root);
+  return {
+    taxonomy,
+    journals: journalInventory(records(root, "journal"), ids),
+  };
+}
+
+export function readCatalog(root = directory, previous) {
+  const { taxonomy, ids } = readTaxonomy(root);
   const current = {
     taxonomy,
     journals: journals(records(root, "journal"), ids),

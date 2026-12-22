@@ -18,7 +18,7 @@ function classification(ids, value, field) {
     reference(ids.topics, topic, field + ".topics");
 }
 
-export function journals(items, ids) {
+export function journalInventory(items, ids) {
   const records = [];
   const journalIds = new Map(),
     sourceIds = new Map(),
@@ -40,10 +40,18 @@ export function journals(items, ids) {
         claim(addresses, new URL(url).href, location + ".aliases[" + j + "]"),
       );
     }
-    journal.sources = journal.sources.filter((s) => s.status !== "pending");
-    if (journal.sources.length) records.push(journal);
+    records.push(journal);
   }
   return records;
+}
+
+export function journals(items, ids) {
+  return journalInventory(items, ids)
+    .map((journal) => ({
+      ...journal,
+      sources: journal.sources.filter((s) => s.status !== "pending"),
+    }))
+    .filter((journal) => journal.sources.length);
 }
 
 // Match S4's source comparison, including GitHub's case-insensitive repo paths.
