@@ -1,26 +1,3 @@
-.hero-recap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 48px;
-  padding: 0 22px;
-  border-radius: 99px;
-  background: var(--glass);
-  border: 1px solid var(--hairline-strong);
-  font-size: 15px;
-  font-weight: 600;
-  transition:
-    background 0.2s,
-    border-color 0.2s;
-}
-.hero-recap svg {
-  color: var(--emerald);
-}
-.hero-recap:hover {
-  background: var(--glow-emerald);
-  border-color: var(--emerald);
-}
-
 #year-in-review {
   padding-top: 30px;
 }
@@ -551,28 +528,5 @@
   }
   .year-extras {
     margin-top: 32px;
-  }
-  .hero-actions .pill-cta--lg,
-  .hero-recap {
-    font-size: 14px;
-    padding: 0 16px;
-    height: 44px;
-  }
-}
-@media (max-width: 540px) {
-  .hero-actions .pill-cta--lg,
-  .hero-recap {
-    padding-inline: 12px;
-    font-size: 13px;
-  }
-  .hero-actions {
-    column-gap: 10px;
-  }
-}
-@media (max-width: 359px) {
-  .hero-actions .pill-cta--lg,
-  .hero-recap {
-    padding-inline: 8px;
-    gap: 5px;
   }
 }

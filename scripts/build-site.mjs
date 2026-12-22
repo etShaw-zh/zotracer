@@ -349,6 +349,14 @@ writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
 writeFileSync(join(outDir, "year.js"), yearBundle);
 
+for (const file of [
+  "promo-landscape.mp4",
+  "promo-portrait.mp4",
+  "promo-en.vtt",
+]) {
+  copyChecked(join(siteSrcDir, "media", file), join(outDir, "media", file));
+}
+
 for (const art of Object.values(emblems)) {
   await copyImage(
     join(rootDir, "addon", "content", art),

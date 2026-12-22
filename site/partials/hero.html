@@ -22,19 +22,29 @@
         ><span data-download-label>{{t:heroDownload}}</span
         ><span class="cta-version" data-version-label hidden></span
       ></a>
-      <a href="#year-in-review" class="hero-recap" id="play-recap">
+      <a
+        class="hero-promo"
+        href="./media/promo-landscape.mp4"
+        data-portrait="./media/promo-portrait.mp4"
+        aria-haspopup="dialog"
+        aria-controls="promo-player"
+      >
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path
             d="M4 2.8a.8.8 0 0 1 1.2-.7l8.1 5.2a.8.8 0 0 1 0 1.4l-8.1 5.2A.8.8 0 0 1 4 13.2Z"
             fill="currentColor"
           />
         </svg>
-        {{t:yearTry}}
+        {{t:promoWatch}}
+        <span class="promo-duration">0:28</span>
       </a>
     </div>
     <div class="hero-meta">
       <span>{{t:heroDetails}}</span>
-      <a href="./{{GUIDE}}" data-i18n="heroDocs">{{t:heroDocs}}</a>
+      <span class="hero-links">
+        <a href="#year-in-review" id="play-recap">{{t:yearTry}}</a>
+        <a href="./{{GUIDE}}" data-i18n="heroDocs">{{t:heroDocs}}</a>
+      </span>
     </div>
     <div class="sources">
       <div class="paper-node" data-color="reading">
@@ -159,3 +169,25 @@
     </div>
   </div>
 </section>
+
+<dialog id="promo-player" class="promo-player" aria-label="{{t:promoTitle}}">
+  <button type="button" aria-label="{{t:promoClose}}">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        d="m5 5 10 10M15 5 5 15"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </svg>
+  </button>
+  <video controls playsinline preload="none" aria-label="{{t:promoTitle}}">
+    <track
+      kind="subtitles"
+      src="./media/promo-en.vtt"
+      srclang="en"
+      label="English"
+    />
+  </video>
+  <p role="status" hidden>{{t:promoError}}</p>
+</dialog>

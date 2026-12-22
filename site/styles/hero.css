@@ -61,26 +61,114 @@ html:lang(en) .hero-title {
 .hero-actions .pill-cta {
   min-width: 182px;
 }
+.hero-promo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: var(--glass);
+  border: 1px solid var(--hairline-strong);
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.hero-promo svg {
+  color: var(--emerald);
+}
+.hero-promo:hover {
+  background: var(--glow-emerald);
+  border-color: var(--emerald);
+}
+.promo-duration {
+  font-size: 0.87em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
 .hero-meta {
+  --link-gap: 12px;
   display: flex;
   align-items: center;
-  text-wrap: balance;
-  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px calc(2 * var(--link-gap));
   margin-top: 12px;
   color: var(--muted);
   font-size: 13px;
 }
-.hero-meta a {
-  border-left: 1px solid var(--hairline-strong);
-  line-height: 1.1;
-  padding-left: 12px;
+.hero-links {
+  display: flex;
+  gap: var(--link-gap);
   white-space: nowrap;
+}
+.hero-links a + a {
+  border-left: 1px solid var(--hairline-strong);
+  padding-left: var(--link-gap);
+}
+.hero-links a {
   text-decoration: underline;
   text-decoration-color: var(--hairline-strong);
   text-underline-offset: 3px;
 }
 .hero-meta a:hover {
   color: var(--ink);
+}
+html:has(.promo-player[open]) {
+  overflow: hidden;
+}
+.promo-player {
+  --ratio: 16 / 9;
+  color-scheme: dark;
+  background: #040e0c;
+  color: white;
+  border: 0;
+  border-radius: 16px;
+  padding: 0;
+  overflow: visible;
+  width: min(1120px, 94vw, calc((100dvh - 128px) * var(--ratio)));
+  max-width: none;
+  box-shadow: 0 24px 90px #0009;
+}
+.promo-player.is-portrait {
+  --ratio: 9 / 16;
+}
+.promo-player::backdrop {
+  background: #010b09cf;
+  backdrop-filter: blur(12px);
+}
+.promo-player video {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ratio);
+  border-radius: inherit;
+  outline: 1px solid #ffffff21;
+}
+.promo-player button {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #ffffff30;
+  background: #ffffff15;
+}
+.promo-player button:hover {
+  background: #ffffff30;
+}
+.promo-player p {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  margin: 0;
+  padding: 0 16px;
 }
 .hero-title__accent {
   color: var(--mint);
@@ -400,6 +488,12 @@ html[data-theme="light"] .hero-card {
   .hero-actions .pill-cta {
     min-width: 148px;
   }
+  .hero-actions .pill-cta--lg,
+  .hero-promo {
+    font-size: 14px;
+    padding: 0 16px;
+    height: 44px;
+  }
 }
 @media (max-width: 660px) {
   .hero {
@@ -482,10 +576,27 @@ html[data-theme="light"] .hero-card {
     margin-top: 18px;
   }
   .hero-meta {
+    --link-gap: 8px;
     font-size: 12px;
-    gap: 8px;
   }
-  .hero-meta a {
-    padding-left: 8px;
+}
+@media (max-width: 540px) {
+  .hero-actions .pill-cta--lg,
+  .hero-promo {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .hero-actions {
+    column-gap: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .promo-duration:lang(en) {
+    display: none;
+  }
+  .hero-actions .pill-cta--lg,
+  .hero-promo {
+    padding-inline: 8px;
+    gap: 5px;
   }
 }
