@@ -248,6 +248,8 @@
     [data-status="absent"],
     [data-status="missing"],
     [data-status="disabled"],
+    [data-status="plugin-disabled"],
+    [data-status="plugin-unknown"],
     [data-status="skipped"]
   )
   img {
@@ -269,6 +271,8 @@
     [data-status="absent"],
     [data-status="missing"],
     [data-status="disabled"],
+    [data-status="plugin-disabled"],
+    [data-status="plugin-unknown"],
     [data-status="skipped"]
   )
   .tool-marker {
@@ -319,7 +323,8 @@
 .tool-details .tool-note {
   font-size: 11px;
 }
-.tool-actions .text-button {
+.tool-actions .text-button,
+.tool-pending {
   font-size: 12px;
   color: var(--green);
 }

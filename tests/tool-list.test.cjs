@@ -592,3 +592,97 @@ test("Discover listens only while visible and reprojects updates without a resca
   assert.equal(actions.at(-1), "off");
   assert.equal(actions.filter((x) => x === "connectors").length, 1);
 });
+
+test("plugin switches and instance health stay distinct on both pages and in search", async () => {
+  const { agentStatus, bindToolList, filterTools } = await tools();
+  for (const kind of ["connectors", "skills"]) {
+    const { ui, api, find, text } = panel(kind);
+    const plugin = {
+      name: "citation-pack",
+      marketplace: "academic-market",
+      version: "2.4.1",
+      state: "disabled",
+    };
+    const copy = { client: "codex", scope: "plugin", name: "Review", plugin };
+    const row = {
+      ...local[0],
+      instances: [copy],
+      duplicate: kind === "skills",
+    };
+    const result = { ...data, local: [row] };
+    assert.equal(agentStatus(kind, row, clients[0]), "plugin-disabled");
+    assert.equal(
+      agentStatus(
+        kind,
+        { ...row, instances: [copy, local[0].instances[0]] },
+        clients[0],
+      ),
+      kind === "skills" ? "found" : "configured",
+    );
+    assert.equal(
+      filterTools(result, { kind, search: "academic-market" }).rows.length,
+      1,
+    );
+    api.scan = async () => result;
+    await bindToolList(ui, api, kind).enter();
+    assert.match(text(), /Plugin disabled/);
+    assert.match(text(), /academic-market/);
+    assert.equal(find("tool-marker").textContent, "–");
+    assert.doesNotMatch(text(), /Configured/);
+    find("tool-main").click();
+    assert.match(text(), /citation-pack/);
+    assert.match(text(), /2\.4\.1/);
+    if (kind === "skills") {
+      assert.match(text(), /Matching SKILL.md/);
+      assert.match(text(), /Other files may differ/);
+    }
+    plugin.state = "unknown";
+    await find("tool-rescan").click();
+    assert.equal(find("tool-marker").textContent, "?");
+    assert.match(text(), /Plugin status unknown/);
+    plugin.state = "enabled";
+    await find("tool-rescan").click();
+    assert.equal(find("tool-marker").textContent, "✓");
+    assert.match(text(), /Plugin enabled/);
+    if (kind === "connectors") assert.match(text(), /Configured/);
+    copy.disabled = true;
+    await find("tool-rescan").click();
+    assert.match(text(), /Plugin enabled/);
+    assert.match(text(), /Disabled/);
+    assert.equal(find("tool-marker").textContent, "–");
+  }
+});
+
+test("an empty skills filter links to pending items without changing scope or losing filters", async () => {
+  const { bindToolList } = await tools();
+  const { ui, api, find, actions, text } = panel("skills");
+  api.scan = async (kind) => {
+    actions.push(kind);
+    return {
+      ...data,
+      local: [
+        { ...local[0], instances: [local[0].instances[0]] },
+        { ...local[3], classification: "pending" },
+      ],
+    };
+  };
+  await bindToolList(ui, api, "skills").enter();
+  assert.equal(find("tool-pending"), undefined);
+  const agent = find("tool-filter");
+  agent.value = "claude-code";
+  agent.events.change();
+  const input = find("tool-search-input");
+  input.value = "absent";
+  input.events.input();
+  assert.equal(find("tool-pending"), undefined);
+  input.value = "test";
+  input.events.input();
+  assert.match(text(), /View items needing review \(1\)/);
+  find("tool-pending").click();
+  assert.equal(find("tool-category").value, "pending");
+  assert.equal(agent.value, "claude-code");
+  assert.equal(input.value, "test");
+  assert.ok(find("tool-include"));
+  assert.equal(ui.focused, find("tool-main"));
+  assert.deepEqual(actions, ["skills"]);
+});

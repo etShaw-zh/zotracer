@@ -41,7 +41,12 @@ export function filterTools(
         row.reason,
         row.source,
         row.maintainer,
-        ...row.instances.flatMap((item) => [item.name, item.description]),
+        ...row.instances.flatMap((item) => [
+          item.name,
+          item.description,
+          item.plugin?.name,
+          item.plugin?.marketplace,
+        ]),
       ].some((value) => value?.toLocaleLowerCase().includes(query))
     );
   });
@@ -50,6 +55,8 @@ export function filterTools(
 
 function instanceStatus(kind, item, shared) {
   if (item.disabled) return "disabled";
+  if (item.plugin && item.plugin.state !== "enabled")
+    return "plugin-" + item.plugin.state;
   if (item.runtimeMissing) return "runtime";
   if (kind === "connectors") return "configured";
   return (item.shared ?? shared)
@@ -59,12 +66,51 @@ function instanceStatus(kind, item, shared) {
       : "found";
 }
 
+function statusLabels(kind, instances, shared) {
+  const keys = new Set();
+  for (const item of instances) {
+    const status = instanceStatus(kind, item, shared);
+    if (status !== "shared" && !(status === "plugin" && item.plugin))
+      keys.add(status);
+    if (item.plugin) keys.add("plugin-" + item.plugin.state);
+  }
+  return [...keys].map((key) => tr(key));
+}
+
+function pluginName({ plugin }) {
+  return plugin && plugin.name + "@" + plugin.marketplace;
+}
+
 export function agentStatus(kind, row, device) {
   const instances = row.instances.filter((x) => x.client === device.client);
-  const item = instances.find((x) => !x.disabled) || instances[0];
+  const item =
+    instances.find(
+      (x) => !x.disabled && (!x.plugin || x.plugin.state === "enabled"),
+    ) ??
+    instances.find((x) => !x.disabled && x.plugin?.state === "unknown") ??
+    instances[0];
   if (item) return instanceStatus(kind, item, row.shared);
   if (device.skipped) return "skipped";
   return device.issues[0] || (device.detected ? "absent" : "missing");
+}
+
+function statusMarker(status, count) {
+  if (count > 1) return "×" + count;
+  if (status === "plugin-unknown") return "?";
+  if (
+    [
+      "runtime",
+      "permission",
+      "invalid",
+      "path",
+      "limit",
+      "unsupported",
+    ].includes(status)
+  )
+    return "!";
+  if (!count || status === "disabled" || status === "plugin-disabled")
+    return "–";
+  return "✓";
 }
 
 function options(ui, select, labels, value) {
@@ -174,6 +220,7 @@ function toolRow(ui, kind, row, devices, mode, choose) {
   const title = node("span", "tool-title");
   title.append(node("strong", "", row.name));
   if (row.shared) title.append(node("span", "tool-tag", tr("shared")));
+  if (row.duplicate) title.append(node("span", "tool-tag", tr("duplicate")));
   if (manage && row.classification)
     title.append(node("span", "tool-tag", tr(row.classification)));
   if (row.status && row.status !== "active")
@@ -186,15 +233,15 @@ function toolRow(ui, kind, row, devices, mode, choose) {
   if (summary) main.append(node("span", "tool-description", summary));
   if (row.statusReason)
     main.append(node("span", "tool-description", row.statusReason));
+  const plugins = [...new Set(row.instances.map(pluginName).filter(Boolean))];
   const source =
-    row.source || (!discover && tr(kind === "skills" ? "installed" : "local"));
-  const statuses = [
-    ...new Set(
-      row.instances.map((item) => instanceStatus(kind, item, row.shared)),
-    ),
-  ];
+    row.source ||
+    (!discover &&
+      !plugins.length &&
+      tr(kind === "skills" ? "installed" : "local"));
   const meta = join(
-    ...statuses.filter((key) => key !== "shared").map((key) => tr(key)),
+    ...statusLabels(kind, row.instances, row.shared),
+    ...plugins,
     source,
     row.resourcePath,
     version,
@@ -267,21 +314,7 @@ function toolRow(ui, kind, row, devices, mode, choose) {
     const icon = node("img");
     icon.src = clientIcon(id);
     icon.alt = "";
-    const marker =
-      instances.length > 1
-        ? "×" + instances.length
-        : [
-              "runtime",
-              "permission",
-              "invalid",
-              "path",
-              "limit",
-              "unsupported",
-            ].includes(status)
-          ? "!"
-          : instances.length && !instances[0].disabled
-            ? "✓"
-            : "–";
+    const marker = statusMarker(status, instances.length);
     agent.append(icon, node("span", "tool-marker", marker));
     agent.addEventListener("click", () => toggle(id));
     agents.append(agent);
@@ -296,7 +329,10 @@ function toolRow(ui, kind, row, devices, mode, choose) {
         tr(item.scope),
         item.transport?.toUpperCase(),
         item.version,
-        tr(instanceStatus(kind, item, row.shared)),
+        pluginName(item),
+        item.plugin?.version,
+        (item.shared ?? row.shared) && tr("shared"),
+        ...statusLabels(kind, [item], row.shared),
       );
       values.append(node("p", "", text));
       if (item.description && item.description !== row.description)
@@ -306,6 +342,8 @@ function toolRow(ui, kind, row, devices, mode, choose) {
     groups.set(id, group);
     details.append(group);
   }
+  if (row.duplicate)
+    details.append(node("p", "tool-note", tr("duplicate-note")));
   if (kind === "skills" && row.instances.length)
     details.append(node("p", "tool-note", tr("unverified")));
   details.append(node("p", "tool-note", tr("read-only")));
@@ -403,9 +441,9 @@ export function bindToolList(ui, api, kind) {
     );
     scope.append(editor.panel);
   }
-  function setManage(value) {
+  function setManage(value, category = "") {
     mode.manage = value;
-    mode.category = "";
+    mode.category = category;
     mode.limit = pageSize;
     resetEditor();
     render();
@@ -518,6 +556,31 @@ export function bindToolList(ui, api, kind) {
         load(mode.discover ? "refresh" : "scan"),
       );
       empty.append(retry);
+    }
+    if (
+      !busy &&
+      !failure &&
+      kind === "skills" &&
+      !mode.manage &&
+      !mode.discover
+    ) {
+      const pending = filterTools(data, {
+        ...mode,
+        manage: true,
+        category: "pending",
+      }).rows.length;
+      if (pending) {
+        const review = node(
+          "button",
+          "text-button tool-pending",
+          tr("pending-hint", { count: ui.number(pending) }),
+        );
+        review.addEventListener("click", () => {
+          setManage(true, "pending");
+          buttons.values().next().value?.focus();
+        });
+        empty.append(review);
+      }
     }
     rows.replaceChildren(empty);
   }
