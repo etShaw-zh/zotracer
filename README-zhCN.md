@@ -7,8 +7,11 @@
 [![Zotero 7+](https://img.shields.io/badge/Zotero-7%2B-green)](https://www.zotero.org)
 
 <p align="center">
-  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape.mp4">
-    <img src="doc/imgs/readme/promo-cover-zhCN.jpg" width="760" alt="观看 ZoTracer 功能演示（28 秒），了解阅读轨迹、文献雷达和状态栏导航。">
+  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape.mp4" title="播放有声演示（28 秒）">
+    <picture>
+      <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="doc/imgs/readme/promo-preview-zhCN.webp">
+      <img src="doc/imgs/readme/promo-cover-zhCN.jpg" width="760" alt="观看 ZoTracer 有声演示（28 秒），了解阅读轨迹、文献雷达和状态栏导航。">
+    </picture>
   </a>
 </p>
 

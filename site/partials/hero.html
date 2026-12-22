@@ -24,17 +24,26 @@
       ></a>
       <a
         class="hero-promo"
-        href="./media/{{PROMO_LANDSCAPE}}"
-        data-portrait="./media/{{PROMO_PORTRAIT}}"
+        href="./media/{{PROMO_LANDSCAPE}}.mp4"
+        data-portrait="./media/{{PROMO_PORTRAIT}}.mp4"
         aria-haspopup="dialog"
         aria-controls="promo-player"
       >
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path
-            d="M4 2.8a.8.8 0 0 1 1.2-.7l8.1 5.2a.8.8 0 0 1 0 1.4l-8.1 5.2A.8.8 0 0 1 4 13.2Z"
-            fill="currentColor"
-          />
-        </svg>
+        <span class="promo-cover" aria-hidden="true">
+          <picture>
+            <source
+              media="(max-width: 740px), (pointer: coarse) and (max-width: 1024px)"
+              srcset="./media/{{PROMO_PORTRAIT}}.jpg"
+            />
+            <img src="./media/{{PROMO_LANDSCAPE}}.jpg" alt="" />
+          </picture>
+          <svg width="16" height="16" viewBox="0 0 16 16">
+            <path
+              d="M4 2.8a.8.8 0 0 1 1.2-.7l8.1 5.2a.8.8 0 0 1 0 1.4l-8.1 5.2A.8.8 0 0 1 4 13.2Z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
         {{t:promoWatch}}
         <span class="promo-duration">0:28</span>
       </a>

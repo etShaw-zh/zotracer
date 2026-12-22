@@ -7,8 +7,11 @@ English | [简体中文](README-zhCN.md)
 [![Zotero 7+](https://img.shields.io/badge/Zotero-7%2B-green)](https://www.zotero.org)
 
 <p align="center">
-  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4">
-    <img src="doc/imgs/readme/promo-cover.jpg" width="760" alt="Watch the 28-second ZoTracer demo featuring reading history, Literature Radar and the status bar.">
+  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4" title="Play the 28-second demo with sound">
+    <picture>
+      <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="doc/imgs/readme/promo-preview.webp">
+      <img src="doc/imgs/readme/promo-cover.jpg" width="760" alt="Watch the 28-second ZoTracer demo with sound, featuring reading history, Literature Radar and the status bar.">
+    </picture>
   </a>
 </p>
 

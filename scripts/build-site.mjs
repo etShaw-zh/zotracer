@@ -193,8 +193,8 @@ const PAGES = [
     htmlLang: "en",
     ogLocale: "en_US",
     socialImage: "social-preview.jpg",
-    promoLandscape: "promo-landscape-en.mp4",
-    promoPortrait: "promo-portrait-en.mp4",
+    promoLandscape: "promo-landscape-en",
+    promoPortrait: "promo-portrait-en",
     file: "index.html",
     guide: "guide.html",
     guideSource: "guide.md",
@@ -205,8 +205,8 @@ const PAGES = [
     htmlLang: "zh-CN",
     ogLocale: "zh_CN",
     socialImage: "social-preview-zhCN.jpg",
-    promoLandscape: "promo-landscape.mp4",
-    promoPortrait: "promo-portrait.mp4",
+    promoLandscape: "promo-landscape",
+    promoPortrait: "promo-portrait",
     file: "zh.html",
     guide: "guide-zh.html",
     guideSource: "guide-zhCN.md",
@@ -355,12 +355,17 @@ writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
 writeFileSync(join(outDir, "year.js"), yearBundle);
 
-for (const file of [
-  ...PAGES.flatMap((page) => [page.promoLandscape, page.promoPortrait]),
-  "promo-en.vtt",
-]) {
+function copyMedia(file) {
   copyChecked(join(siteSrcDir, "media", file), join(outDir, "media", file));
 }
+
+for (const { promoLandscape, promoPortrait } of PAGES) {
+  for (const name of [promoLandscape, promoPortrait]) {
+    copyMedia(`${name}.mp4`);
+    copyMedia(`${name}.jpg`);
+  }
+}
+copyMedia("promo-en.vtt");
 
 for (const art of Object.values(emblems)) {
   await copyImage(

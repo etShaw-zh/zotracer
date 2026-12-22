@@ -152,9 +152,9 @@
     if (!link || !dialog || !dialog.showModal) return;
     var video = dialog.querySelector("video");
     var error = dialog.querySelector('[role="status"]');
-    var mobile = window.matchMedia(
-      "(max-width: 740px), (pointer: coarse) and (max-width: 1024px)",
-    );
+    var portraitCover = link.querySelector("source");
+    var landscapeCover = link.querySelector("img");
+    var mobile = window.matchMedia(portraitCover.media);
 
     link.addEventListener("click", function (event) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -163,6 +163,7 @@
       // Pick once per viewing so rotating the device never restarts the film.
       var portrait = mobile.matches;
       dialog.classList.toggle("is-portrait", portrait);
+      video.poster = portrait ? portraitCover.srcset : landscapeCover.src;
       dialog.showModal();
       video.src = portrait ? link.dataset.portrait : link.href;
       video.play().catch(function () {
