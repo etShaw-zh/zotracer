@@ -29,6 +29,9 @@ export function inventoryFiles(base = localConnectorFiles()): InventoryFiles {
       file.normalize();
       return file.path;
     },
+    async isDirectory(path) {
+      return (await io.stat(path)).type === "directory";
+    },
     async children(path) {
       if (!(await exists(path)) || (await io.stat(path)).type !== "directory")
         return [];
@@ -44,7 +47,7 @@ export function inventoryFiles(base = localConnectorFiles()): InventoryFiles {
         throw new Error("Invalid skill file");
       // Read at most the front matter budget and one byte for truncation.
       const head = await io.read(path, { maxBytes: 16 * 1024 + 1 });
-      return new win.TextDecoder().decode(head);
+      return new win.TextDecoder("utf-8", { ignoreBOM: true }).decode(head);
     },
     async digest(value) {
       const bytes = new win.TextEncoder().encode(value);

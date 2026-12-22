@@ -14,6 +14,7 @@ export type InventoryFiles = Pick<
   | "nodeVersions"
   | "read"
 > & {
+  isDirectory?(path: string): Promise<boolean>;
   children(path: string): Promise<string[]>;
   realPath(path: string): Promise<string>;
   digest(value: string): Promise<string>;
@@ -25,7 +26,16 @@ export type ScanIssue =
   | "unsupported"
   | "limit"
   | "path";
+export interface PluginInfo {
+  name: string;
+  marketplace: string;
+  version: string;
+  state: "enabled" | "disabled" | "unknown";
+}
+
 export interface LocalInstance {
+  plugin?: PluginInfo;
+  contentId?: string;
   id: string;
   client: Client;
   name: string;
