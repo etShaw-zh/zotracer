@@ -160,9 +160,10 @@ node --test tests/feed-adapters.test.cjs tests/feed-service.test.cjs tests/journ
 - [ ] **S4.3 合并与范围。** 按可验证来源区分同名不同项目，保留同一客户端的多个实例和本地自建项。先匹配社区技能，再在本机用名称、说明和学术关键词筛选。增加待确认、手动纳入、排除、恢复和扫描范围设置。单独保存人工偏好，缓存重建后仍有效。
 - [ ] **S4.4 工具页面。** 复用 S0 的操作区和帮助入口，实现“我的 / 发现”、搜索、列表计数、Agent 状态列、详情和重扫。在“我的”中保留社区未收录的本地连接器和相关技能，在“发现”中展示推荐依据和已有状态。未开放写入前只显示可用操作。将现有追踪设置归入独立区域。
 - [ ] **S4.5 回归与脱敏。** 新增 `tests/agent-inventory.test.cjs`、`tests/skill-inventory.test.cjs`、`tests/tool-list.test.cjs`。注入伪凭据，断言界面数据、日志、诊断和网络请求均不含凭据。关闭一个客户端目录权限后，其余结果、已有记录开关和修复功能继续可用。
+- [x] **S4.6 真实环境验收改进。** 对照本机 Codex 与 Claude Code 的主配置和插件缓存，补扫插件托管的 MCP 声明。分开显示插件开关、服务配置和活动追踪状态。排除投资论点等学术误判，允许从空列表查看待确认项。标记不同位置的同文本技能，保留独立实例及人工选择。核对首次进入、重扫和筛选的耗时，验证文件未变。
 
 ```sh
-node --test tests/agent-inventory.test.cjs tests/skill-inventory.test.cjs tests/tool-list.test.cjs tests/mcp-clients.test.cjs tests/mcp-installer.test.cjs tests/mcp-connector-view.test.cjs tests/local-api-activity.test.cjs
+node --test tests/agent-inventory.test.cjs tests/agent-plugins.test.cjs tests/plugin-mcp.test.cjs tests/skill-inventory.test.cjs tests/local-tools.test.cjs tests/tool-list.test.cjs tests/mcp-clients.test.cjs tests/mcp-installer.test.cjs tests/mcp-connector-view.test.cjs tests/local-api-activity.test.cjs
 ```
 
 **验收。** 准备两个 Agent、一个自建连接器、一个共享技能、一个无关技能和两份同名不同来源的技能。核对筛选、归类和人工修正，比较扫描前后客户端文件，内容必须不变。**回退。** 关闭新扫描与目录页，恢复既有追踪界面，不改任何客户端配置。

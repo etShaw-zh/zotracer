@@ -6,6 +6,8 @@
 
 打开 **工具 → 连接器 → 我的**，按 Agent 筛选或搜索服务，展开一行查看各实例的别名和配置范围。**已配置，待测试** 表示找到了配置。扫描不会启动服务、测试连接、安装或卸载服务，也不会改写客户端文件、读取密钥库或上传清单。**发现** 的社区目录默认没有条目，本地扫描仍可使用。
 
+Codex 和 Claude Code 的清单也包含本机缓存中由插件托管的 MCP 服务。可以搜索插件名和市场名。插件开关来自客户端设置。找不到明确的开关时显示“插件启用状态未知”。即使插件已启用，某个服务仍可能单独停用。
+
 在 **扫描范围** 选择要检查的 Agent，必要时为指定 Agent 补充 MCP 配置文件的绝对路径。选择 **重新扫描** 可核对修改后的配置。若某个客户端的配置文件不可读或格式不受支持，其他客户端的结果和追踪设置仍可用。扫描范围也适用于 **工具 → 技能**，额外的技能目录在技能页单独填写。
 
 展开 **活动追踪与本地 API**，查看 Zotero 的实际监听地址和本地 API 状态。页面会区分运行中的端口和离线时的配置值。两个记录开关默认关闭，可分别使用。调整扫描范围不会改变活动追踪设置。
@@ -67,6 +69,8 @@ AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部�
 ## English setup
 
 Open **Tools → MCP → Mine**. Filter by agent or search for a service, then open a row to check the name and scope of each instance. **Configured · untested** means ZoTracer found a configuration. Scans leave client files untouched, skip the credential vault and keep the inventory on this device. They never launch, test, install or remove services. The community catalog in **Discover** is empty by default. Local scans work independently.
+
+For Codex and Claude Code, the list also includes services declared in the local plugin cache. Search by plugin name or marketplace. Plugin status comes from explicit client settings and remains unknown when the switch is missing. An enabled plugin can have an individually disabled service.
 
 In **Scan scope**, select the agents to check. If needed, enter the absolute path to an extra MCP configuration file for a specific agent. Choose **Rescan** to pick up changes. If a client’s configuration is unreadable or unsupported, you can still check the other clients and manage tracking. The agent selection also applies to **Tools → Skill**, where you can specify extra skills folders separately.
 

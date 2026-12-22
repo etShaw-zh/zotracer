@@ -106,6 +106,8 @@ Monthly and yearly reports use ordinary Zotero activity. Their **recorded days**
 
 Open **Tools → MCP → Mine** to see which agents have an MCP service configured. Select an agent and enter a search term to narrow the list. Open a row or select an agent icon to check each instance, including its local name and scope. **Configured · untested** means ZoTracer found a configuration. It has not contacted the service.
 
+For Codex and Claude Code, ZoTracer looks for **Plugin-managed** services in a limited set of declarations in the local plugin cache. Search by plugin or marketplace name to find them. **Plugin enabled**, **Plugin disabled** and **Plugin status unknown** refer only to the plugin setting. They do not tell you whether the service is enabled or running, or whether activity tracking is on.
+
 In **Scan scope**, choose the agents to check on both tool pages. For an extra MCP configuration file, enter its absolute path under the corresponding agent. Use **Rescan** after changing a client’s settings. If one file is unreadable, check its permissions or format and rescan. You can still view results from other agents.
 
 Opening the list and rescanning leave client files untouched. ZoTracer keeps the inventory on this device and never runs the configured commands. Installation, removal and connection tests are unavailable. The community catalog in **Discover** is empty by default. **Mine** also lists local services you configured yourself.
@@ -121,7 +123,11 @@ Select **AI research** to review calls. For manual setup, a custom port or a pro
 
 ## Skills
 
-Open **Tools → Skill → Mine** to find skills for Zotero, literature reviews, academic writing and research analysis. Search by name or description and filter by agent. Open a row to compare sources and versions. Two skills with the same name can come from different projects. **Shared** means agents use the same files. Finding files alone does not establish that a client recognizes the skill or has its dependencies.
+Open **Tools → Skill → Mine** to find skills for Zotero, literature reviews, academic writing and research analysis. Search by skill name, description, plugin or marketplace and filter by agent. Open a row to compare sources and versions. Two skills with the same name can come from different projects. **Shared** means agents use the same files. Finding files alone cannot confirm that the client loaded a skill or that its dependencies are available.
+
+**Matching SKILL.md** means the text matches at different locations. ZoTracer compares only complete `SKILL.md` files up to 16 KiB. Other files may differ, so each entry keeps its own display preference.
+
+If **Mine** shows no results, select **View items needing review** when available to see pending skills that match your current filters.
 
 Open **Manage scope** to review the agents included on both tool pages or enter the absolute path of an extra skills folder. If a skill is missing from the list, check **Needs review** and **Other**. Choose **Include** to show it or **Exclude** to hide it. To undo a manual choice, find the skill under **Included manually** or **Excluded**. Choose **Restore automatic classification** to let ZoTracer use the skill’s source, name and description again.
 

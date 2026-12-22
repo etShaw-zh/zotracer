@@ -61,7 +61,13 @@ A row in Discover uses `catalog:<id>`. A local row uses `local:<digest>` and ret
 
 ### Scan limits and rollback
 
-The read-only file adapter searches known locations and up to eight explicit paths per agent and view. It reads at most 512 static MCP declarations per agent and avoids traversing project directories. Skill detection uses the first 16 KiB of `SKILL.md`, with a budget of 1,024 visits per agent and four levels below each skill root. For Codex and Claude Code the scanner selects one version directory per cached plugin by name. File evidence alone cannot confirm activation. Capability records list verified system and version pairs only after live validation. The current compatibility tests use fixtures.
+The read-only file adapter searches known locations and up to eight explicit paths per agent and view. It reads at most 512 static MCP declarations per agent and avoids traversing project directories. Skill detection uses the first 16 KiB of `SKILL.md`, with a budget of 1,024 visits per agent and four levels below each skill root. For two different files, a matching digest of complete UTF-8 text within this budget adds a hint. The comparison ignores one initial BOM. A shared path or verified source and resource path still determines grouping. The digest stays inside the inventory.
+
+[Plugin discovery](../src/modules/agents/plugins.ts) checks up to 1,024 cache entries per client across the marketplace, package and version levels. It selects one version directory per package, preferring higher numbers. An explicit boolean under Codex `plugins."<package>@<marketplace>".enabled` or Claude Code `enabledPlugins["<package>@<marketplace>"]` supplies the plugin state. Missing switches remain unknown. These settings do not identify the running version.
+
+The connector scan checks the corresponding `.codex-plugin/plugin.json` or `.claude-plugin/plugin.json` and accepts up to eight inline maps or literal JSON references under `mcpServers` per plugin. Without that field it checks the plugin's root `.mcp.json`. It skips links and nested references. The 512 declaration limit covers the main file, plugins and extra files together. Plugin locations take precedence over overlapping extra paths. The skills scan reads plugin switches and skill files without opening MCP manifests.
+
+Capability records list verified system and version pairs only after live validation. The current compatibility tests use fixtures.
 
 Only explicit edits write the ZoTracer preferences `extensions.zotero.zotracer.tools.scope` and `extensions.zotero.zotracer.tools.skillChoices`. No database migration is needed. To roll back the inventory, remove the tool view bindings and restore the previous tracking controls and refresh entry point. Older builds ignore both preferences. Leave client settings and managed hooks in place.
 
