@@ -96,10 +96,32 @@ function fixture() {
   const stored = new Map();
   const prefs = { get: (k) => stored.get(k), set: (k, v) => stored.set(k, v) };
   const catalog = {
-    entries(...args) {
+    entries: () => [],
+    async snapshot(...args) {
       calls.push(args);
-      return [];
+      const entries = this.entries().map((entry) => ({
+        status: "active",
+        source: "",
+        description: "",
+        maintainer: "",
+        homepage: "",
+        agents: entry.clients ?? [],
+        tasks: [],
+        recommendation: entry.reason ?? "",
+        permissions: [],
+        dependencies: [],
+        verification: "",
+        verifiedAt: "",
+        ...entry,
+      }));
+      return {
+        origin: "bundled",
+        revision: "fixture",
+        checkedAt: null,
+        entries,
+      };
     },
+    onChange: () => () => {},
   };
   const load = () => {
     const { ToolInventory } = moduleUnderTest("inventory", {
@@ -172,7 +194,7 @@ test("two scans retain aliases, isolate unreadable clients and pass no local inf
     "b",
     "second",
   ]);
-  assert.equal(new Set(match.instances.map((x) => x.id)).size, 3);
+  assert.equal(new Set(match.instances.map((x) => x.instanceId)).size, 3);
   assert.equal(first.local.length, 2);
   assert.ok(
     first.clients
@@ -422,7 +444,7 @@ test("refreshing Discover does not rescan local files or pass private data to th
     ];
   };
   const second = await service.view("connectors", true);
-  assert.deepEqual(calls, [["connectors"], ["connectors"]]);
+  assert.deepEqual(calls, [["connectors"], ["manual"], ["connectors"]]);
   assert.equal(reads.length, count);
   assert.equal(second.scannedAt, first.scannedAt);
   assert.equal(second.catalog[0].instances[0].name, "mine");
@@ -546,4 +568,96 @@ test("invalid stored scope does not silently expand the scan to every client", a
   await assert.rejects(service.scan("skills"), /scope/i);
   assert.deepEqual(reads, []);
   assert.ok(service.scope("skills").every((row) => !row.enabled));
+});
+
+test("root skills survive withdrawal and stale snapshots without becoming recommendations", async () => {
+  const { load, catalog, reads, write } = fixture();
+  const source = "https://github.com/team/papers";
+  write(
+    ".codex/skills/one/SKILL.md",
+    "---\nname: index\nsource: " + source + "\nresourcePath: .\n---",
+  );
+  const key = { id: "public-1", source, resourcePath: "." };
+  catalog.entries = () => [
+    {
+      ...key,
+      name: "index",
+      status: "degraded",
+      affected: ["Claude Code"],
+      statusReason: "Requires a new version",
+      tasks: [{ id: "bib", label: "Bibliography" }],
+    },
+  ];
+  const service = load();
+  const first = await service.open("skills");
+  const row = first.local[0];
+  assert.equal(row.communityId, key.id);
+  assert.equal(row.status, "degraded");
+  assert.equal(
+    first.catalog[0].instances[0].instanceId,
+    row.instances[0].instanceId,
+  );
+  assert.ok(row.instances[0].instanceId);
+  assert.equal(row.classification, "academic");
+  const count = reads.length;
+  for (const status of ["deprecated", "withdrawn"]) {
+    catalog.snapshot = async () => ({
+      origin: "cache",
+      revision: "new",
+      checkedAt: null,
+      issue: "offline",
+      entries: [{ ...key, status, statusReason: "No longer maintained" }],
+    });
+    const next = await service.open("skills");
+    assert.equal(next.local[0].id, row.id);
+    assert.equal(next.local[0].status, status);
+    assert.equal(next.local[0].statusReason, "No longer maintained");
+    assert.equal(next.catalog.length, 0);
+    assert.equal(next.offline, true);
+    assert.equal(reads.length, count);
+  }
+  catalog.snapshot = async () => ({ origin: "none", issue: "unavailable" });
+  const missing = await service.view("skills");
+  assert.equal(missing.unavailable, true);
+  assert.equal(missing.catalog.length, 0);
+  assert.equal(missing.local.length, 1);
+  catalog.snapshot = async () => ({
+    origin: "bundled",
+    revision: "empty",
+    entries: [],
+    checkedAt: null,
+  });
+  const empty = await service.view("skills");
+  assert.equal(empty.unavailable, false);
+  assert.equal(empty.offline, false);
+  assert.equal(empty.catalog.length, 0);
+});
+
+test("only Discover can check the catalog, and a scope change invalidates cached scans", async () => {
+  const { load, reads, catalog, skill } = fixture();
+  const events = [];
+  catalog.refresh = async (...args) => events.push(args);
+  catalog.onChange = (listener) => {
+    events.push("listen");
+    listener();
+    return () => events.push("off");
+  };
+  skill(".codex/skills/one", "Zotero");
+  const service = load();
+  await service.open("skills");
+  await service.open("connectors");
+  const count = reads.length;
+  await service.open("skills");
+  assert.equal(reads.length, count);
+  assert.deepEqual(events, []);
+  const off = service.onChange(() => events.push("change"));
+  await service.checkCatalog();
+  off();
+  assert.deepEqual(events, ["listen", "change", ["enter"], "off"]);
+  assert.equal(reads.length, count);
+  service.saveScope("connectors", [
+    { client: "codex", enabled: false, extra: [] },
+  ]);
+  assert.equal((await service.open("skills")).local.length, 0);
+  assert.ok(reads.length > count);
 });

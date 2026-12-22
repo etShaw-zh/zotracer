@@ -89,6 +89,7 @@ export function safeText(value: unknown): string {
 }
 
 export function resourcePath(value: unknown): string {
+  if (value === ".") return ".";
   if (typeof value !== "string" || value.length > 300) return "";
   const path = value.replace(/^\.\//, "").replace(/\/$/, "");
   return path

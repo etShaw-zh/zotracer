@@ -2,6 +2,7 @@ import type { Client } from "../mcpConfig";
 import { isMcpAgent } from "../db/mcp";
 import { agentClients, detectClient } from "./clients";
 import { inventoryFiles } from "./files";
+import { projectCatalog, type CatalogTool, type ToolRegistry } from "./catalog";
 import { scanServers, serverIdentity } from "./mcpServers";
 import { academicScope, scanSkills } from "./skills";
 import {
@@ -18,29 +19,6 @@ type Kind = "skills" | "connectors";
 type Choice = "include" | "exclude" | "auto";
 type Scope = { client: Client; enabled: boolean; extra: string[] };
 
-// S1 adapter boundary. Read the last validated in-memory snapshot. Only a
-// deliberate Discover refresh can ask the provider for a newer snapshot.
-export interface CatalogTool {
-  id: string;
-  name: string;
-  clients?: Client[];
-  source?: string;
-  resourcePath?: string;
-  target?: string;
-  description?: string;
-  category?: string;
-  version?: string;
-  reason?: string;
-  maintainer?: string;
-  verified?: string;
-  permissions?: string;
-  dependencies?: string;
-}
-export interface ToolCatalog {
-  entries(kind: Kind): readonly CatalogTool[];
-  refresh?(kind: Kind): Promise<void>;
-}
-const emptyCatalog: ToolCatalog = { entries: () => [] };
 const prefix = "extensions.zotero.zotracer.tools.";
 const skillKey = (source?: string, path?: string) =>
   source && path ? JSON.stringify([source, path]) : undefined;
@@ -48,11 +26,11 @@ const skillKey = (source?: string, path?: string) =>
 async function normalizeCatalog(
   files: InventoryFiles,
   kind: Kind,
-  catalog: ToolCatalog,
+  catalog: CatalogTool[],
 ) {
   const seen = new Set<string>();
   return Promise.all(
-    catalog.entries(kind).map(async (item) => {
+    catalog.map(async (item) => {
       const id = safeText(item.id);
       const name = safeText(item.name);
       if (!id || !name || seen.has(id))
@@ -74,7 +52,15 @@ async function normalizeCatalog(
           resourcePath: path,
           clients: item.clients?.filter(isMcpAgent) ?? [],
           description: safeText(item.description),
-          category: safeText(item.category),
+          tasks: item.tasks
+            ?.map((task) => ({
+              id: safeText(task.id),
+              label: safeText(task.label),
+            }))
+            .filter((task) => task.id && task.label),
+          status: item.status,
+          statusReason: safeText(item.statusReason),
+          affected: safeText(item.affected),
           version: safeText(item.version),
           reason: safeText(item.reason),
           maintainer: safeText(item.maintainer),
@@ -137,7 +123,7 @@ async function groupInstances(
             runtimeMissing,
           }) => ({
             shared: !!physicalId && shared.has(physicalId),
-            id,
+            instanceId: id,
             client,
             scope,
             name,
@@ -178,7 +164,7 @@ export class ToolInventory {
 
   constructor(
     private adapter?: InventoryFiles,
-    private catalog: ToolCatalog = emptyCatalog,
+    private catalog?: ToolRegistry,
     private prefs: Pick<typeof Zotero.Prefs, "get" | "set"> = Zotero.Prefs,
   ) {}
 
@@ -268,6 +254,20 @@ export class ToolInventory {
     this.prefs.set(prefix + "skillChoices", JSON.stringify(choices), true);
   }
 
+  open(kind: Kind, cancelled: () => boolean = () => false) {
+    return this.snapshots.has(kind)
+      ? this.view(kind, false, cancelled)
+      : this.scan(kind, cancelled);
+  }
+
+  onChange(listener: () => void) {
+    return this.catalog?.onChange(listener);
+  }
+
+  checkCatalog() {
+    return this.catalog?.refresh("enter");
+  }
+
   async scan(kind: Kind, stopped: () => boolean = () => false) {
     if (stopped()) return;
     const revision = Symbol(kind);
@@ -336,13 +336,31 @@ export class ToolInventory {
     cancelled: () => boolean,
   ) {
     let offline = false;
-    try {
-      if (refresh) await this.catalog.refresh?.(kind);
-      const next = await normalizeCatalog(this.files(), kind, this.catalog);
+    let unavailable = false;
+    if (this.catalog) {
+      if (refresh) {
+        try {
+          await this.catalog.refresh("manual");
+        } catch {
+          offline = true;
+        }
+      }
       if (cancelled()) return;
-      this.catalogs.set(kind, next);
-    } catch {
-      offline = true;
+      try {
+        const projection = projectCatalog(await this.catalog.snapshot(kind));
+        const next = await normalizeCatalog(
+          this.files(),
+          kind,
+          projection.entries,
+        );
+        if (cancelled()) return;
+        this.catalogs.set(kind, next);
+        unavailable = projection.unavailable;
+        offline = !unavailable && (offline || projection.offline);
+      } catch {
+        unavailable = !this.catalogs.has(kind);
+        offline = !unavailable;
+      }
     }
     if (cancelled()) return;
     const catalog = this.catalogs.get(kind) ?? [];
@@ -368,6 +386,9 @@ export class ToolInventory {
       return {
         ...group,
         communityId: match?.communityId,
+        status: match?.status,
+        statusReason: match?.statusReason,
+        affected: match?.affected,
         classification,
         description: group.description || match?.description,
         source: group.source || match?.source,
@@ -381,15 +402,20 @@ export class ToolInventory {
       scannedAt: snapshot?.scannedAt,
       local,
       offline,
-      canRefresh: !!this.catalog.refresh,
-      catalog: catalog.map(({ data }) => {
-        const row = byCommunityId.get(data.communityId);
-        return {
-          ...data,
-          instances: row?.instances ?? [],
-          shared: row?.shared ?? false,
-        };
-      }),
+      unavailable,
+      canRefresh: !!this.catalog,
+      catalog: catalog
+        .filter(
+          ({ data }) => data.status === "active" || data.status === "degraded",
+        )
+        .map(({ data }) => {
+          const row = byCommunityId.get(data.communityId);
+          return {
+            ...data,
+            instances: row?.instances ?? [],
+            shared: row?.shared ?? false,
+          };
+        }),
     };
   }
 }
