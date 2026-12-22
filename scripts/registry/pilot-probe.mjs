@@ -107,6 +107,9 @@ export async function run(config, api) {
       marker: Services.prefs.getStringPref("zotracer.pilot.marker", ""),
     });
   guard();
+  const local = config.mode === "--local-adapters";
+  const restart =
+    local && (await IOUtils.exists(config.root + "/disabled.xpi"));
   const report = {
     mode: config.mode,
     version: Zotero.version,
@@ -115,7 +118,7 @@ export async function run(config, api) {
   };
   const save = () =>
     IOUtils.writeUTF8(
-      config.root + "/report.json",
+      config.root + (restart ? "/restart.json" : "/report.json"),
       JSON.stringify(report, null, 2),
     );
   const common = [
@@ -143,6 +146,7 @@ export async function run(config, api) {
       const field = (key) => item.getField(key);
       items.push({
         id,
+        ...(local && { read: item.isRead }),
         guid: item.guid,
         key: item.key,
         title: field("title"),
@@ -163,10 +167,27 @@ export async function run(config, api) {
   try {
     await Zotero.uiReadyPromise;
     guard();
-    if (Zotero.Feeds.getAll().length) throw Error("Expected an empty profile");
+    if (!restart && Zotero.Feeds.getAll().length)
+      throw Error("Expected an empty profile");
     // The first save can schedule a global check, racing the two manual
     // updates. Keep the scheduler paused for this disposable process only.
     await Zotero.Feeds.pause();
+    if (restart) {
+      const prior = JSON.parse(
+        await IOUtils.readUTF8(config.root + "/report.json"),
+      );
+      if (!prior.complete || prior.localAdapters?.stage !== "verified")
+        throw Error("Missing isolated baseline");
+      report.localAdapters = {};
+      await api.checkLocalAdapters(
+        config,
+        report.localAdapters,
+        { ...api, guard, save, refresh },
+        prior.localAdapters,
+      );
+      report.complete = true;
+      return;
+    }
     for (
       let attempt = 0;
       attempt < 100 && !Zotero.ZoTracer?.JournalSources;
@@ -177,6 +198,17 @@ export async function run(config, api) {
     if (!plugin?.JournalSources) throw Error("XPI startup");
     const view = await plugin.JournalSources.read();
     report.xpi = { origin: view.origin, rows: view.filter().counts.all };
+    if (local) {
+      report.localAdapters = {};
+      await api.checkLocalAdapters(config, report.localAdapters, {
+        ...api,
+        guard,
+        save,
+        refresh,
+      });
+      report.complete = true;
+      return;
+    }
     if (config.mode === "--adapters") {
       report.adapters = {};
       await checkAdapters(config, report.adapters, {

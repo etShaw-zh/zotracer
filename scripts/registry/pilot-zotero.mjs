@@ -10,6 +10,7 @@ import {
   openSync,
   closeSync,
   readFileSync,
+  renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -23,6 +24,7 @@ import { readCatalog } from "./catalog.mjs";
 const [mode, ...args] = process.argv.slice(2);
 const subscriptions = mode === "--subscriptions";
 const adapters = mode === "--adapters";
+const local = mode === "--local-adapters";
 if (subscriptions && (args.length !== 2 || args[0] === args[1]))
   throw Error(
     "Provide two public source IDs to exercise all and selected feeds",
@@ -43,24 +45,35 @@ if (mode === "--catalog" || subscriptions) {
   }
 }
 if (
-  adapters
+  adapters || local
     ? args.length
     : !["--live", "--replay", "--catalog", "--subscriptions"].includes(mode) ||
       !args.length ||
       args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --adapters OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --local-adapters OR --adapters OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
 const fixtures = new Map();
-if (adapters) {
+if (adapters || local) {
   // No paths or URLs from the command line. Only these synthetic fixtures
   // may include actual item metadata in the diagnostic output.
   const { pilotCases } = await import(
     "../../services/feeds/fixtures/pilot.mjs"
   );
   for (const sample of pilotCases()) {
+    if (local) {
+      inputs.set(sample.id, sample.official);
+      fixtures.set(sample.id, {
+        expected: sample.expected.official,
+        optimized: sample.expected.adapted,
+        revision: sample.expected.revised,
+        revisedOfficial: sample.expected.revisedOfficial,
+        xml: sample.revisedOfficial,
+      });
+      continue;
+    }
     for (const kind of sample.adapted
       ? ["official", "adapted"]
       : ["official"]) {
@@ -137,7 +150,8 @@ const prefs = {
   "extensions.zotero.zotracer.mcp.enabled": false,
 };
 let server;
-if (mode === "--replay" || adapters) {
+const counts = Object.create(null);
+if (mode === "--replay" || adapters || local) {
   Object.assign(prefs, {
     "network.proxy.type": 1,
     "network.proxy.http": "127.0.0.1",
@@ -150,12 +164,15 @@ if (mode === "--replay" || adapters) {
   server = createServer((req, res) => {
     const id = req.url.slice(1);
     const content =
-      (adapters && existsSync(root + "/revised") && fixtures.get(id)?.xml) ||
+      ((adapters || local) &&
+        existsSync(root + "/revised") &&
+        fixtures.get(id)?.xml) ||
       inputs.get(id);
     if (!content) {
       res.writeHead(404).end();
       return;
     }
+    if (local) counts[id] = (counts[id] || 0) + 1;
     res
       .writeHead(200, {
         "Content-Type": "application/rss+xml; charset=utf-8",
@@ -170,6 +187,10 @@ try {
     id,
     expected: fixtures.get(id)?.expected,
     revision: fixtures.get(id)?.revision,
+    ...(local && {
+      optimized: fixtures.get(id)?.optimized,
+      revisedOfficial: fixtures.get(id)?.revisedOfficial,
+    }),
     url: server
       ? "http://127.0.0.1:" + server.address().port + "/" + id
       : value,
@@ -216,6 +237,7 @@ try {
       contents:
         `
  import {run} from "./scripts/registry/pilot-probe.mjs";
+ ${local ? 'import {checkLocalAdapters} from "./scripts/registry/local-adapter-probe.mjs";' : ""}
  import {checkSubscriptions} from "./scripts/registry/subscription-probe.mjs";
  import {scanRadarSources} from "./src/modules/radarSources.ts";
  import {previewFeed} from "./src/dashboard/journal-preview.mjs";
@@ -223,8 +245,14 @@ try {
  import {matchJournalSources} from "./src/modules/journalSources.ts";
  import {readSubscriptionSources} from "./src/modules/subscriptions.ts";
  export function start(){return run(` +
-        JSON.stringify({ root, marker, mode, sources }) +
-        `,{scanRadarSources,matchJournalSources,readSubscriptionSources,previewFeed,journalDetails,checkSubscriptions})}
+        JSON.stringify({
+          root,
+          marker,
+          mode,
+          sources,
+          endpointXML: local ? inputs.get("npj") : undefined,
+        }) +
+        `,{${local ? "checkLocalAdapters," : ""}scanRadarSources,matchJournalSources,readSubscriptionSources,previewFeed,journalDetails,checkSubscriptions})}
  `,
     },
     bundle: true,
@@ -239,67 +267,108 @@ try {
     bundle.outputFiles[0].text +
       "\nfunction install(){}\nfunction uninstall(){}\nfunction shutdown(){}\nasync function startup(){await Pilot.start()}\n",
   );
-  const log = openSync(root + "/client.log", "wx");
-  const child = spawn(
-    "/Applications/Zotero.app/Contents/MacOS/zotero",
-    ["-headless", "-no-remote", "-profile", profile, "-datadir", data],
-    {
-      cwd: root,
-      env: {
-        HOME: home,
-        CFFIXED_USER_HOME: home,
-        TMPDIR: root + "/tmp/",
-        PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-        MOZ_HEADLESS: "1",
-        MOZ_NO_REMOTE: "1",
-        MOZ_CRASHREPORTER_DISABLE: "1",
-      },
-      stdio: ["ignore", log, log],
-      timeout: 45000 + sources.length * 45000,
-    },
-  );
-  closeSync(log);
-  const [code, signal] = await once(child, "exit");
-  if (code !== 0) throw Error("Isolated Zotero exited: " + (signal || code));
-  const report = JSON.parse(readFileSync(root + "/report.json", "utf8"));
-  if (
-    !report.complete ||
-    (adapters
-      ? report.adapters?.stage !== "verified" ||
-        report.adapters.feeds.length !== sources.length
-      : !subscriptions && report.feeds.length !== sources.length)
-  )
-    throw Error(report.failure || "Incomplete pilot");
-  if (subscriptions) console.log(report.subscriptions);
-  if (adapters) console.log(report.adapters.first, report.adapters.second);
-  if (
-    (mode === "--catalog" || subscriptions) &&
-    report.xpi.origin !== "bundled"
-  )
-    throw Error("Expected an offline XPI catalog");
-  for (const row of report.feeds)
-    console.log(
-      row.id,
-      row.stage,
-      row.first,
-      row.second,
-      row.candidates,
-      row.preview,
+  async function launch(restart) {
+    const log = openSync(
+      root + (restart ? "/restart.log" : "/client.log"),
+      "wx",
     );
-  if (
-    report.feeds.some(
-      (row) =>
-        row.failed ||
-        !row.stableIds ||
-        !row.deduplicated ||
-        !row.matched ||
-        !row.unreadPreserved ||
-        !row.sameTitlesAndLinks ||
-        row.candidates !== row.second ||
-        (mode === "--catalog" && (!row.bundledMatch || !row.copied)),
+    const child = spawn(
+      "/Applications/Zotero.app/Contents/MacOS/zotero",
+      ["-headless", "-no-remote", "-profile", profile, "-datadir", data],
+      {
+        cwd: root,
+        env: {
+          HOME: home,
+          CFFIXED_USER_HOME: home,
+          TMPDIR: root + "/tmp/",
+          PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+          MOZ_HEADLESS: "1",
+          MOZ_NO_REMOTE: "1",
+          MOZ_CRASHREPORTER_DISABLE: "1",
+        },
+        stdio: ["ignore", log, log],
+        timeout: 45000 + sources.length * 45000,
+      },
+    );
+    closeSync(log);
+    const [code, signal] = await once(child, "exit");
+    if (code !== 0) throw Error("Isolated Zotero exited: " + (signal || code));
+    return JSON.parse(
+      readFileSync(root + (restart ? "/restart.json" : "/report.json"), "utf8"),
+    );
+  }
+  const report = await launch(false);
+  if (local) {
+    const { verifyRequests } = await import("./local-adapter-probe.mjs");
+    function verify(run, restart) {
+      if (!run.complete || run.localAdapters?.stage !== "verified")
+        throw Error(
+          (run.localAdapters?.stage ?? "startup") +
+            " " +
+            (run.failure ?? "Incomplete local adapter trial"),
+        );
+      verifyRequests(counts, restart);
+      run.localAdapters.requests = { ...counts };
+      writeFileSync(
+        root + (restart ? "/restart.json" : "/report.json"),
+        JSON.stringify(run, null, 2),
+      );
+    }
+    verify(report, false);
+    // Remove only the copy in the private fixture profile. A separate
+    // headless process reuses these synthetic subscriptions without ZoTracer.
+    renameSync(
+      profile + "/extensions/zotracer@euclpts.com.xpi",
+      root + "/disabled.xpi",
+    );
+    const restart = await launch(true);
+    verify(restart, true);
+    console.log(
+      "Local adapter trial verified",
+      report.version,
+      counts,
+      report.localAdapters.endpoint,
+    );
+  } else {
+    if (
+      !report.complete ||
+      (adapters
+        ? report.adapters?.stage !== "verified" ||
+          report.adapters.feeds.length !== sources.length
+        : !subscriptions && report.feeds.length !== sources.length)
     )
-  )
-    process.exitCode = 1;
+      throw Error(report.failure || "Incomplete pilot");
+    if (subscriptions) console.log(report.subscriptions);
+    if (adapters) console.log(report.adapters.first, report.adapters.second);
+    if (
+      (mode === "--catalog" || subscriptions) &&
+      report.xpi.origin !== "bundled"
+    )
+      throw Error("Expected an offline XPI catalog");
+    for (const row of report.feeds)
+      console.log(
+        row.id,
+        row.stage,
+        row.first,
+        row.second,
+        row.candidates,
+        row.preview,
+      );
+    if (
+      report.feeds.some(
+        (row) =>
+          row.failed ||
+          !row.stableIds ||
+          !row.deduplicated ||
+          !row.matched ||
+          !row.unreadPreserved ||
+          !row.sameTitlesAndLinks ||
+          row.candidates !== row.second ||
+          (mode === "--catalog" && (!row.bundledMatch || !row.copied)),
+      )
+    )
+      process.exitCode = 1;
+  }
 } finally {
   server?.close();
 }

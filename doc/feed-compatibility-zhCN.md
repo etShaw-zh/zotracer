@@ -31,6 +31,52 @@ node scripts/registry/pilot-zotero.mjs --subscriptions npj-science-of-learning-a
 
 在命令输出的临时目录中检查 `report.json`。通过时 `complete` 和 `subscriptions.retryPreservedId` 均为 `true`，`subscriptions.stage` 为 `verified`。条目数与推荐数会随公开源变化，复测关注是否有条目进入筛选、是否生成本地推荐及两次扫描的来源范围。
 
+## S3.7 原生刷新接入试验
+
+**结论。** 2026-12-22，在 macOS 26.6.2 arm64、Zotero 10.0.11（Build 20261216160235）、ZoTracer 2.3.0 本地构建上，临时探针能在原生保存前修正合成 RSS，正常刷新只有一次上游请求。但同址竞争会把修正交给错误的读取器，默认本机端点也无法提供 Feed。**正式插件保留官方直订，不启用共享解析器钩子或本机订阅地址。** S3.12 先评估仅在文献雷达中补充可核实的字段。暂不承诺修改原生条目。
+
+### 在线对照
+
+使用独立空文库和内置目录。只运行 Zotero 原生刷新和插件匿名预览，未在真实出版商流量上安装试验钩子。下表记录同一次运行，文章数会随时间变化。预览最多展示 5 篇。
+
+| 官方来源                                                 | 两次原生刷新 | 匿名预览     | 原生条目和文献雷达的字段                         | 后续选择                                                                               |
+| -------------------------------------------------------- | ------------ | ------------ | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Frontiers in Computer Science                            | 20 → 20      | 5 篇均有日期 | 作者、摘要各 20 篇，日期、DOI、刊名各 0 篇       | 官方直订。可在雷达中验证链接提取 DOI、目录补刊名。日期需要取得文章级原始字段           |
+| Education and Information Technologies（Springer 10639） | 20 → 20      | 0 篇         | 20 篇有日期。独立作者、摘要、DOI 和刊名均为 0 篇 | 官方直订。只补可核实字段。匿名预览失败不能推断无订阅权限，不能仅凭已丢失的摘要恢复正文 |
+| npj Science of Learning                                  | 8 → 8        | 5 篇         | 作者、日期、摘要或简介、DOI、刊名各 8 篇         | 保持官方直订，不启用修正                                                               |
+
+三源在两次刷新中均无重复，GUID 对应的原生 ID 稳定。雷达读取 48 篇，标题和链接一致，未读数不变。本轮没有测试机构登录、代理、全文授权或其他系统。
+
+### 在同一订阅上回放
+
+[启动器](../scripts/registry/pilot-zotero.mjs)仅在 `--local-adapters` 模式下把[试验代码](../scripts/registry/local-adapter-probe.mjs)打包到临时扩展。它校验临时主目录、配置目录、数据目录和随机标记，关闭同步与外网访问，固定使用[合成样例](../services/feeds/fixtures/pilot.mjs)。本机随机端口模拟上游，地址在两次启动间不变。预览复用匿名选项和解析逻辑，仅替换传输目标。正式 XPI 不包含试验钩子。
+
+1. **原生基线。** 建立三个来源，每源标记一篇已读。记录 URL、订阅文库 ID、文章 GUID、原生 ID、条目键、已读状态和雷达字段。冷启动后按 Zotero 自身的调度顺序先等待 `feed.waitForDataLoad("item")`，再调用 `updateFeed()`，避免已存在条目的 `itemData` 尚未加载。
+2. **修正与恢复。** 在目标订阅的 `feed/statusChanged` 开始时，临时接入内部 `FeedProcessor.prototype.parseAsync`。匹配一次后立即还原原型，只在该处理器上读取响应副本。通过[共享解析器](../services/feeds/render.mjs)校验和规范化字段，保留原始 GUID。失败时仍能交还未消费的响应。独立服务的 `urn:zotracer:` 命名空间不用于此路径。
+3. **重复与增量。** 正常修正、重复刷新、卸载并重新注册探针后改题新增三轮，两个目标源各收到 3 次通知、处理 3 份响应，npj 为 0。Springer 两篇中恢复 1 条摘要、1 个 DOI 和 2 条刊名及电子 ISSN，作者保持缺失。Frontiers 一篇恢复日期、DOI、刊名和电子 ISSN。两个来源分别改题并新增一篇，三源总数从 4 变为 6。用原生条目和雷达分别核对字段，旧条目的标识与已读状态不变，新增条目未读。
+4. **停用与再次启动。** 移除观察器后刷新，再将临时配置中的 XPI 副本移出扩展目录，用同一试验数据启动无 ZoTracer 的第二个无界面进程。三份订阅均可继续刷新，6 篇条目和已读标记保留。上游缺失的修正字段回到原生结果。这里验证了探针重挂与无插件恢复，未验证正式 XPI 跨版本升级。
+
+### 阻止上线的两个反例
+
+- **同一 URL 不能唯一指向一次刷新。** 在原生刷新通知与订阅读取器创建之间，额外创建一个读取同 URL 的 `Zotero.FeedReader`。先到的读取器得到了 DOI，真正的 Frontiers 订阅保持未修正。即使严格核对 URL、订阅正在更新并在匹配后立即还原共享方法，仍不能证明调用者身份。只有取得绑定到具体订阅与请求的可靠接入点并通过竞争回归，才能重新考虑原生修正。
+- **默认本机端点拒绝读取。** 在独立随机回环端口仅注册合成 XML 的 GET 路径，交由 `Zotero.Server.handleRequest` 处理。一次 `FeedReader` 读取观察到 10 次请求及端点构造，处理函数进入 0 次，解析失败。没有开启浏览器访问豁免、添加特权请求头或修改用户的 Connector 服务。这一结果只适用于本次同进程默认处理路径。独立回环服务器可以正常回放。端点未通过首项检查，未创建此类订阅，端口迁移、跨设备同步与无插件设备恢复仍未验证。
+
+### 复测与报告
+
+```sh
+npm run build
+node --test tests/registry-zotero.test.cjs tests/feed-adapters.test.cjs tests/feed-service.test.cjs
+node scripts/registry/pilot-zotero.mjs --local-adapters
+```
+
+两轮报告分别为打印的临时目录中的 `report.json` 和 `restart.json`。两份 `complete` 均为 `true` 且 `localAdapters.stage` 为 `verified` 表示复现了试验，包含上述竞争反例。`sameURL.competitorAdapted` 和 `sameURL.subscriptionStayedRaw` 应同时为真。检查 `endpoint.served` 和 `endpoint.parsed` 判断端点是否可用。每源请求数包括 1 次预览和 6 次刷新（原生、修正、重复、修订、停用、无插件）。Frontiers 另有同址对照的 2 次请求，最终累计为 9 / 7 / 7。仅使用合成数据的回放报告包含条目值。
+
+另行运行在线对照时只使用公开来源，报告仅含统计和状态。此命令不启用本地适配探针。
+
+```sh
+node scripts/registry/pilot-zotero.mjs --catalog frontiers-in-computer-science-all springer-10639-all npj-science-of-learning-all
+```
+
 ## 实测过程与判定
 
 | 操作                             | 原生调用                                                                                              | 观察结果                                                                                                                                                             |

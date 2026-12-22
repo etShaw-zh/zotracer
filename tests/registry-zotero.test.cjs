@@ -1,6 +1,185 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+test("local replay rejects lost read flags, a different subscription and extra upstream requests", async () => {
+  const { verifyContinuity, verifyRequests } = await import(
+    "../scripts/registry/local-adapter-probe.mjs"
+  );
+  const article = {
+    id: 1,
+    key: "ABC",
+    guid: "A",
+    url: "https://example.org/a",
+    read: true,
+  };
+  const initial = {
+    libraryID: 4,
+    url: "http://127.0.0.1:1234/frontiers",
+    items: [article],
+  };
+  assert.doesNotThrow(() => verifyContinuity(initial, initial));
+  for (const edits of [
+    { libraryID: 7 },
+    { url: initial.url + "-other" },
+    { items: [{ ...article, read: false }] },
+    { items: [] },
+  ]) {
+    assert.throws(() => verifyContinuity(initial, { ...initial, ...edits }));
+  }
+  assert.doesNotThrow(() =>
+    verifyRequests({ frontiers: 9, springer: 7, npj: 7 }, true),
+  );
+  for (const counts of [
+    { frontiers: 8, springer: 7, npj: 7 },
+    { frontiers: 10, springer: 7, npj: 7 },
+    { frontiers: 9, springer: 7 },
+    { frontiers: 9, springer: 7, npj: 7, extra: 1 },
+  ]) {
+    assert.throws(() => verifyRequests(counts, true));
+  }
+});
+
+test("a matching URL alone cannot distinguish a competing reader from a subscribed feed", async () => {
+  const { armProcessor } = await import(
+    "../scripts/registry/local-adapter-probe.mjs"
+  );
+  const url = "http://127.0.0.1:49152/frontiers";
+  const proto = {
+    parseAsync() {},
+    onResponseAvailable: (response) => response,
+  };
+  const stop = armProcessor(
+    proto,
+    url,
+    () => true,
+    () => "adapted",
+  );
+  const competitor = Object.create(proto),
+    feed = Object.create(proto);
+  competitor.parseAsync(null, new URL(url));
+  feed.parseAsync(null, new URL(url));
+  assert.equal(await competitor.onResponseAvailable("raw"), "adapted");
+  assert.equal(await feed.onResponseAvailable("raw"), "raw");
+  stop();
+});
+
+test("in-place replay keeps publisher GUIDs across corrected titles and arrivals", async () => {
+  const { pilotCases } = await import("../services/feeds/fixtures/pilot.mjs");
+  const { adaptReplay } = await import(
+    "../scripts/registry/local-adapter-probe.mjs"
+  );
+  const guids = (xml) =>
+    Array.from(xml.matchAll(/<guid[^>]*>([^<]+)<\/guid>/g), (m) => m[1]);
+  for (const sample of pilotCases()) {
+    if (!sample.adapted) continue;
+    for (const raw of [sample.official, sample.revisedOfficial]) {
+      const xml = adaptReplay(sample.id, raw);
+      assert.deepEqual(guids(xml), guids(raw));
+      assert.match(xml, /prism:publicationName/);
+      assert.doesNotMatch(xml, /urn:zotracer:/);
+    }
+    assert.match(sample.adapted, /urn:zotracer:/);
+  }
+  assert.throws(() => adaptReplay("npj", "<rss/>"));
+});
+
+test("only one exact synthetic refresh can claim the response and release the hook", async () => {
+  const { armProcessor } = await import(
+    "../scripts/registry/local-adapter-probe.mjs"
+  );
+  const url = "http://127.0.0.1:49152/frontiers";
+  const original = function () {
+    return 17;
+  };
+  const deliver = function (response) {
+    return response;
+  };
+  const proto = { parseAsync: original, onResponseAvailable: deliver };
+  const next = () => Object.create(proto);
+  const seen = [];
+  for (const bad of [
+    "https://publisher.example/rss",
+    url + "?other",
+    url.replace("127.0.0.1", "localhost"),
+  ]) {
+    assert.throws(() =>
+      armProcessor(
+        proto,
+        bad,
+        () => true,
+        () => {},
+      ),
+    );
+    assert.equal(proto.parseAsync, original);
+  }
+  let live = true;
+  const stop = armProcessor(
+    proto,
+    url,
+    () => live,
+    async (response) => {
+      seen.push(response);
+      return "fixed";
+    },
+  );
+  const other = next();
+  assert.equal(other.parseAsync(null, new URL(url + "-other")), 17);
+  assert.equal(other.onResponseAvailable, deliver);
+  const target = next();
+  assert.equal(target.parseAsync(null, new URL(url)), 17);
+  assert.equal(proto.parseAsync, original);
+  assert.equal(await target.onResponseAvailable("raw"), "fixed");
+  assert.equal(target.onResponseAvailable, deliver);
+  assert.deepEqual(seen, ["raw"]);
+  stop();
+  const late = next();
+  const cancel = armProcessor(
+    proto,
+    url,
+    () => live,
+    () => "wrong",
+  );
+  late.parseAsync(null, new URL(url));
+  live = false;
+  assert.equal(await late.onResponseAvailable("raw"), "raw");
+  cancel();
+  const cleanup = armProcessor(
+    proto,
+    url,
+    () => true,
+    () => "wrong",
+  );
+  const peer = () => 42;
+  proto.parseAsync = peer;
+  cleanup();
+  assert.equal(proto.parseAsync, peer);
+});
+
+test("a failed adapter preserves the untouched native response and detaches", async () => {
+  const { armProcessor } = await import(
+    "../scripts/registry/local-adapter-probe.mjs"
+  );
+  const url = "http://127.0.0.1:49152/springer";
+  const original = () => {};
+  const proto = {
+    parseAsync: original,
+    onResponseAvailable: (response) => response,
+  };
+  const stop = armProcessor(
+    proto,
+    url,
+    () => true,
+    () => {
+      throw Error("field mismatch");
+    },
+  );
+  const target = Object.create(proto);
+  target.parseAsync(null, new URL(url));
+  assert.equal(await target.onResponseAvailable("original"), "original");
+  stop();
+  assert.equal(proto.parseAsync, original);
+});
+
 test("the pilot refuses a normal home, data directory, profile or missing marker before creating feeds", async () => {
   const { verifyIsolation } = await import(
     "../scripts/registry/pilot-probe.mjs"

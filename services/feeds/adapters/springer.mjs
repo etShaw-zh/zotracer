@@ -1,4 +1,4 @@
-import { URL } from "node:url";
+/* global URL */
 
 // Springer search RSS identifies the journal in the request, not in the
 // generic channel title. A DOI in the GUID must agree with the article URL.

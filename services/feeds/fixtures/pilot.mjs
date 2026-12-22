@@ -74,10 +74,22 @@ function trial(id, raw, fixed) {
   return {
     id,
     official,
+    revisedOfficial: updated,
     adapted: normalizeFeed(source, official).xml,
     revised: normalizeFeed(source, updated).xml,
     expected: {
       official: raw,
+      revisedOfficial: [
+        { ...raw[0], title: corrected.title },
+        ...raw.slice(1),
+        {
+          ...added,
+          journal: "",
+          issn: "",
+          doi: "",
+          date: id === "springer" ? added.date : "",
+        },
+      ],
       adapted: fixed,
       revised: [corrected, ...fixed.slice(1), added],
     },
