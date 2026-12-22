@@ -139,6 +139,7 @@ async function onStartup() {
   plugin.Tools = new ToolInventory(undefined, registry);
   plugin.JournalSources = createJournalSources(registry, {
     stopped: () => storageStopped,
+    recommendations: dbManager.journalRecommendations,
   });
   plugin.JournalSubscriptions = createJournalSubscriptions(registry, {
     stopped: () => storageStopped,
@@ -282,6 +283,15 @@ function registerActivityNotifier() {
         if (notifierID) Zotero.Notifier.unregisterObserver(notifierID);
         return;
       }
+      // A moved collection can change the scope without producing an item
+      // activity. A change to a previously untracked article matters too.
+      if (
+        type === "collection" ||
+        type === "collection-item" ||
+        (type === "item" &&
+          !["redraw", "refresh", "index", "download"].includes(event))
+      )
+        DatabaseManager.getInstance().journalRecommendations.invalidate();
       // Only call onNotify for supported activity types
       if (
         type === "item" ||
@@ -301,6 +311,7 @@ function registerActivityNotifier() {
     "tab",
     "item-tag",
     "collection-item",
+    "collection",
   ]);
 }
 

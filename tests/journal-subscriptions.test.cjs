@@ -419,3 +419,35 @@ test("reads that do not return cannot hang a submission or trigger a deferred wr
   assert.equal(result.status, "unknown");
   assert.equal(s.saves, 0);
 });
+
+test("the shared pending view reveals only source IDs and keeps uncertain saves out of recommendations until checked", async () => {
+  const s = setup();
+  let finish;
+  const seen = [];
+  let changes = 0;
+  s.service.onChange(() => changes++);
+  const off = s.service.onPending(() =>
+    seen.push([...s.service.pendingSources()]),
+  );
+  s.save = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const saving = s.submit();
+  await next();
+  assert.deepEqual(seen, [[id]]);
+  s.service.acknowledge(id);
+  assert.deepEqual([...s.service.pendingSources()], [id]);
+  finish();
+  assert.equal((await saving).status, "unknown");
+  assert.deepEqual([...s.service.pendingSources()], [id]);
+  assert.equal(changes, 1);
+  s.service.acknowledge(id);
+  assert.equal(changes, 2);
+  assert.deepEqual([...s.service.pendingSources()], []);
+  off();
+  s.save = undefined;
+  assert.equal((await s.submit()).status, "created");
+  assert.deepEqual([...s.service.pendingSources()], []);
+  assert.deepEqual(seen, [[id]]);
+});

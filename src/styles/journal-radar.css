@@ -164,6 +164,36 @@
   padding: 10px 18px;
   column-gap: 16px;
 }
+.journal-only {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+#journal-recommended-only {
+  margin: 0;
+  accent-color: var(--green);
+}
+.journal-library-info:not(:empty) {
+  padding: 8px 18px;
+  font-size: 12px;
+  color: var(--journal-secondary);
+  border-bottom: 1px solid var(--line);
+}
+.journal-recommended {
+  display: inline-block;
+  margin-inline-start: 8px;
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--green);
+  background: var(--journal-accent);
+  font-size: 11px;
+  vertical-align: middle;
+}
+.journal-reason {
+  color: var(--green);
+  margin: 0;
+}
 #journal-privacy {
   flex-basis: 100%;
   overflow-wrap: anywhere;
@@ -195,6 +225,10 @@
   scrollbar-width: thin;
 }
 .journal-notice:not(:empty) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   padding: 9px 18px;
   border-bottom: 1px solid var(--line);
   background: var(--journal-accent);

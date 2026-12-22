@@ -3,6 +3,10 @@ import { AIStorage, type AIUsageEvent } from "./aiStorage";
 import { DiscoveryRepository } from "./db/discovery";
 import { RadarRepository } from "./db/radar";
 import { RadarService } from "./radarService";
+import {
+  createJournalRecommendations,
+  readJournalKeys,
+} from "./journalRecommendations";
 import { CharteroImportRepository } from "./db/chartero-import";
 import { ZoteroCharteroSource, CHARTERO_RULE_VERSION } from "./charteroImport";
 import { runImportJob } from "./importJob";
@@ -146,6 +150,11 @@ export class DatabaseManager {
     () => this.bumpUpdatesRevision(),
   );
 
+  public readonly journalRecommendations = createJournalRecommendations(
+    (libraryId, from, to) =>
+      this.run(() => readJournalKeys(this.db, libraryId, from, to)),
+  );
+
   public getAIKey(provider: string, endpoint: string): Promise<string> {
     return this.run(() => this.aiStorage.getAIKey(provider, endpoint));
   }
@@ -246,7 +255,16 @@ export class DatabaseManager {
     return this.mutateActivities(
       () => this.repository.record(data),
       append ? new Date(data.timestamp ?? Date.now()) : undefined,
-    );
+    ).then(() => {
+      if (
+        append &&
+        data.event !== "close" &&
+        data.record !== false &&
+        data.article?.itemType === "journalArticle" &&
+        data.article.libraryID === Zotero.Libraries?.userLibraryID
+      )
+        this.journalRecommendations.invalidate();
+    });
   }
 
   public syncItem(data: ItemData) {
@@ -898,6 +916,7 @@ export class DatabaseManager {
   public importDatabase(sourcePath: string): Promise<DatabaseImportResult> {
     return this.mutateActivities(async () => {
       const result = await importDatabase(this.db, sourcePath);
+      this.journalRecommendations.invalidate();
       // The merged rows have to be read again by the panels.
       this.subscriptionEpoch++;
       return result;
@@ -973,14 +992,16 @@ export class DatabaseManager {
           read: () => this.run(() => repository.read()),
           save: (state) => this.run(() => repository.save(state)),
           commit: (entries) =>
-            this.mutateActivities(() =>
-              repository.commit(
+            this.mutateActivities(async () => {
+              const result = await repository.commit(
                 entries.map((entry) => ({
                   cursor: entry.cursor,
                   ...entry.value,
                 })),
-              ),
-            ),
+              );
+              this.journalRecommendations.invalidate();
+              return result;
+            }),
         },
         source,
         { force, isStopped: stopped, ruleVersion: CHARTERO_RULE_VERSION },
@@ -1000,6 +1021,7 @@ export class DatabaseManager {
 
   public async cleanup() {
     this.radar.stop();
+    this.journalRecommendations.stop();
     this.stopping = true;
     this.historyEpoch++;
     // Native reads may still be resolving. Invalidate them without delaying quit;

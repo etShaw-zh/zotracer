@@ -154,8 +154,13 @@ export function journalDetails({ node, button, zotero, win, preview }) {
     return section;
   }
 
-  function render({ source, journal, matches }, { manual, controls } = {}) {
+  function render(
+    { source, journal, matches, recommendation },
+    { manual, controls } = {},
+  ) {
     const body = node("div", "journal-details");
+    if (recommendation)
+      body.append(node("p", "journal-reason", tr("reason", recommendation)));
     const identifiers = [
       journal.issn && "ISSN " + journal.issn,
       journal.eissn && "eISSN " + journal.eissn,

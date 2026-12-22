@@ -72,6 +72,19 @@ export function createJournalSubscriptions(
   const read = options.read ?? readSubscriptionSources;
   const listeners = new Set<() => void>();
   const pending = new Map<string, Promise<Result>>();
+  const pendingListeners = new Set<() => void>();
+  const unconfirmed = new Set<string>();
+
+  function notify(observers: Set<() => void>) {
+    if (stopped()) return;
+    for (const listener of observers) {
+      try {
+        listener();
+      } catch {
+        /* A closing window cannot invalidate a save. */
+      }
+    }
+  }
 
   function supported() {
     return (
@@ -265,20 +278,20 @@ export function createJournalSubscriptions(
       // Keep the reservation until the actual operation settles.
       const work = perform(target, keys, () => expired)
         .catch(() => unknown)
-        .finally(() => {
+        .then((outcome) => {
           clearTimeout(timer);
           for (const key of locks) pending.delete(key);
-          if (!stopped())
-            for (const listener of listeners) {
-              try {
-                listener();
-              } catch {
-                /* A closing window cannot invalidate a save. */
-              }
-            }
+          if ("url" in target && outcome.status !== "unknown")
+            unconfirmed.delete(target.sourceId);
+          notify(listeners);
+          return outcome;
         });
       const result = Promise.race([work, timeout]);
       for (const key of locks) pending.set(key, result);
+      if ("url" in target) {
+        unconfirmed.add(target.sourceId);
+        notify(pendingListeners);
+      }
       return result;
     } catch {
       return unknown;
@@ -313,6 +326,17 @@ export function createJournalSubscriptions(
     retry: (sourceId: string, libraryId: number) =>
       submit({ sourceId, libraryId }),
     open,
+    // Expose only catalog IDs. An explicit recheck cannot release a lock
+    // while Zotero still owns a pending transaction.
+    pendingSources: () => new Set(unconfirmed),
+    acknowledge(sourceId: string) {
+      if (!pending.has(sourceId) && unconfirmed.delete(sourceId))
+        notify(listeners);
+    },
+    onPending(listener: () => void) {
+      pendingListeners.add(listener);
+      return () => pendingListeners.delete(listener);
+    },
     onChange(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);

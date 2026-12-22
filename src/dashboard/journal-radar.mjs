@@ -13,6 +13,7 @@ const emptyFilters = () => ({
   topics: [],
   status: "all",
   search: "",
+  recommendedOnly: false,
 });
 
 function resultMessage({ status, selection }, method) {
@@ -33,30 +34,12 @@ function resultMessage({ status, selection }, method) {
   return tr("action-failed");
 }
 
-// A timed-out save may still be pending even if a read returns no matches.
-// Keep both the row and status picker conservative until an explicit check.
-function filterRows(view, filters, unconfirmed) {
-  if (!unconfirmed.size) return view.filter(filters);
-  const { rows, counts } = view.filter({ ...filters, status: "all" });
-  const visible = [];
-  for (let row of rows) {
-    if (row.status === "unsubscribed" && unconfirmed.has(row.source.sourceId)) {
-      counts.unsubscribed--;
-      counts.unknown++;
-      row = { ...row, status: "unknown" };
-    }
-    const status = row.status === "official-only" ? "subscribed" : row.status;
-    if (filters.status === "all" || filters.status === status)
-      visible.push(row);
-  }
-  return { rows: visible, counts };
-}
-
 // A tools-only update changes the shared revision. Compare the visible
-// journal data before discarding an open preview. For the same revision,
-// only native matches and locally retained withdrawals can have changed.
-function sameSources(before, after, rows) {
-  if (!before) return false;
+// journal data before discarding an open preview. Native matches, reading
+// counts and locally retained withdrawals can change at the same revision.
+function sameSources(before, after, rows, topics) {
+  if (!before || before.recommendationState !== after.recommendationState)
+    return false;
   const changed = before.revision !== after.revision;
   if (
     changed &&
@@ -64,6 +47,15 @@ function sameSources(before, after, rows) {
   )
     return false;
   const previous = before.filter().rows;
+  // Topic feeds cannot be recommended in the default (unfiltered) view.
+  if (topics.length) {
+    const reasons = (view) =>
+      view
+        .filter({ topics, recommendedOnly: true })
+        .rows.map((r) => [r.source.sourceId, r.recommendation]);
+    if (JSON.stringify(reasons(before)) !== JSON.stringify(reasons(after)))
+      return false;
+  }
   return (
     previous.length === rows.length &&
     rows.every((row, i) => {
@@ -74,6 +66,8 @@ function sameSources(before, after, rows) {
         row.source.sourceId === old.source.sourceId &&
         row.source.status === old.source.status &&
         row.status === old.status &&
+        row.recommendation?.collected === old.recommendation?.collected &&
+        row.recommendation?.read === old.recommendation?.read &&
         JSON.stringify(row.matches) === JSON.stringify(old.matches)
       );
     })
@@ -134,10 +128,12 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     const subscriptions = zotero.ZoTracer?.JournalSubscriptions;
     const busy = new Map(),
       unconfirmed = new Set(),
+      unavailableAddresses = new Map(),
       manualOnly = new Set();
     let stopped = false,
       sequence = 0,
       view,
+      lastAction,
       expanded,
       off;
     let limit = batch;
@@ -190,6 +186,15 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     const summary = div("journal-line journal-info");
     const count = control("count", node("strong"));
     count.setAttribute("aria-live", "polite");
+    const onlyLabel = node("label", "journal-only");
+    const only = control("recommended-only", node("input"));
+    only.type = "checkbox";
+    only.disabled = true;
+    only.addEventListener("change", () => {
+      filters.recommendedOnly = only.checked;
+      render();
+    });
+    onlyLabel.append(only, node("span", "", tr("recommended-only")));
     const recheck = control(
       "recheck",
       button(tr("recheck"), check, "journal-link", "refresh"),
@@ -200,11 +205,13 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       node("span", "journal-meta", tr("privacy")),
     );
     privacy.hidden = true;
-    summary.append(count, recheck, suggest, privacy);
+    summary.append(count, onlyLabel, recheck, suggest, privacy);
+    const libraryInfo = div("journal-library-info");
+    libraryInfo.setAttribute("role", "status");
     const notice = control("notice", div("journal-notice"));
     notice.setAttribute("role", "status");
     const list = control("list", div("journal-list"));
-    panel.append(summary, notice, list);
+    panel.append(summary, libraryInfo, notice, list);
     host.replaceChildren(toolbar, topics, alert, panel);
     topics.hidden = alert.hidden = true;
     domains.disabled =
@@ -330,19 +337,90 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     });
 
     function check() {
-      notice.textContent = "";
       return read({ recheckStatus: true });
+    }
+
+    function filterRows() {
+      // A timed-out transaction can outlive both its caller and a recheck.
+      return view.filter({
+        ...filters,
+        unconfirmed: new Set([
+          ...unconfirmed,
+          ...(subscriptions?.pendingSources?.() ?? []),
+        ]),
+        unavailable: new Set(unavailableAddresses.keys()),
+      });
+    }
+
+    // The source may no longer be in the filtered batch. Route actions back
+    // through S2 with the exact native ID confirmed by the latest local read.
+    function showResult() {
+      notice.replaceChildren();
+      if (!lastAction) return;
+      const { id, title, method, result } = lastAction;
+      const row = view.filter().rows.find((r) => r.source.sourceId === id);
+      const match =
+        result.libraryId != null
+          ? row?.matches.find((m) => m.libraryId === result.libraryId)
+          : row?.matches.length === 1
+            ? row.matches[0]
+            : undefined;
+      if (method === "subscribe" && result.status === "unknown" && match) {
+        result.status = match.updateFailed ? "refresh-failed" : "existing";
+        result.libraryId = match.libraryId;
+      }
+      if (
+        match &&
+        ["created", "existing", "refreshed", "refresh-failed"].includes(
+          result.status,
+        )
+      ) {
+        if (match.updateFailed) result.status = "refresh-failed";
+        else if (result.status === "refresh-failed")
+          result.status = "refreshed";
+      }
+      notice.append(
+        node("span", "", title + " · " + resultMessage(result, method)),
+      );
+      if (!match || ui.byId("journal-summary-" + id)) return;
+      const add = (action) => {
+        const el = button(
+          tr(action),
+          () => perform(row, action, match.libraryId, el),
+          "journal-link journal-" + action,
+        );
+        el.disabled = busy.has(id);
+        notice.append(el);
+      };
+      if (subscriptions?.open) add("open");
+      if (
+        match.updateFailed &&
+        ["active", "degraded"].includes(row.source.status) &&
+        subscriptions?.supported?.() &&
+        subscriptions.retry
+      )
+        add("retry");
     }
 
     async function perform(row, method, value, control) {
       const id = row.source.sourceId;
-      if (!active() || !list.contains(control) || busy.has(id)) return;
+      if (
+        !active() ||
+        busy.has(id) ||
+        (!list.contains(control) && !notice.contains(control))
+      )
+        return;
       const focused = win.document.activeElement === control;
+      if (focused && method === "subscribe" && filters.recommendedOnly)
+        only.focus({ preventScroll: true });
       busy.set(id, method);
       control.disabled = true;
       control.setAttribute("aria-busy", "true");
       control.textContent = tr("busy");
-      notice.textContent = "";
+      if (method !== "open" && list.contains(control)) {
+        lastAction = undefined;
+        notice.textContent = "";
+      }
       let result;
       try {
         result = await subscriptions[method](id, value);
@@ -358,11 +436,12 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       }
       if (!active()) return;
       if (result.status === "opened") {
-        if (view && !list.contains(control)) render(true);
+        if (view && !host.contains(control)) render(true);
         return;
       }
       if (
         method === "subscribe" &&
+        !subscriptions.pendingSources?.().has(id) &&
         ["unknown", "created", "existing", "refresh-failed"].includes(
           result.status,
         )
@@ -370,8 +449,14 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         unconfirmed.add(id);
       if (result.status === "unsupported" && method !== "open")
         manualOnly.add(id);
-      notice.textContent =
-        row.journal.title + " · " + resultMessage(result, method);
+      if (method === "subscribe" && result.status === "unavailable")
+        unavailableAddresses.set(id, value);
+      lastAction = {
+        id,
+        title: row.journal.title,
+        method,
+        result: { ...result },
+      };
       if (
         focused &&
         win.document.activeElement === win.document.body &&
@@ -465,10 +550,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         subject ? name(subject) : term && name(term),
         journal.publisher,
       ].filter(Boolean);
-      description.append(
-        node("strong", "", journal.title),
-        node("span", "journal-meta", meta.join(" · ")),
-      );
+      const title = node("strong", "", journal.title);
+      if (row.recommendation)
+        title.append(node("span", "journal-recommended", tr("recommended")));
+      description.append(title, node("span", "journal-meta", meta.join(" · ")));
       const kind = node("span", "journal-kind");
       if (source.preferred) kind.append(node("span", "", tr(source.preferred)));
       if (source.status !== "active")
@@ -517,11 +602,13 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         tr("disciplines");
       reset.disabled = !(
         selected.length ||
+        filters.recommendedOnly ||
         filters.topics.length ||
         filters.search ||
         filters.status !== "all"
       );
-      const { rows, counts } = filterRows(view, filters, unconfirmed);
+      only.checked = filters.recommendedOnly;
+      const { rows, counts } = filterRows();
       privacy.hidden = !rows.some(
         ({ source }) =>
           source.adaptedUrl &&
@@ -538,12 +625,28 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       list.replaceChildren();
       if (!rows.length) {
         const empty = div("journal-empty");
-        empty.append(
-          ui.icon("rss"),
-          node("p", "", tr(total ? "no-results" : "empty")),
-        );
-        if (total) empty.append(button(tr("clear"), clear, "button"));
+        const message = filters.recommendedOnly
+          ? filters.status === "subscribed"
+            ? "recommendations-unsubscribed"
+            : "no-recommendations"
+          : total
+            ? "no-results"
+            : "empty";
+        empty.append(ui.icon("rss"), node("p", "", tr(message)));
+        if (filters.recommendedOnly)
+          empty.append(
+            control(
+              "clear-recommended",
+              button(tr("clear-recommended"), () => {
+                filters.recommendedOnly = false;
+                render();
+                only.focus();
+              }),
+            ),
+          );
+        else if (total) empty.append(button(tr("clear"), clear, "button"));
         list.append(empty);
+        showResult();
         return;
       }
       function append(start) {
@@ -571,6 +674,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
           );
           list.append(more);
         }
+        showResult();
       }
       append(0);
       list.scrollTop = scroll;
@@ -588,6 +692,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       collapse();
       toggle(false);
       view = null;
+      only.disabled = true;
+      libraryInfo.textContent = notice.textContent = "";
       topics.hidden = alert.hidden = true;
       domains.disabled =
         status.disabled =
@@ -617,10 +723,29 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         if (next.origin === "none") return unavailable();
         const { rows } = next.filter();
         const unchanged =
-          !force && !recheckStatus && sameSources(view, next, rows);
-        if (recheckStatus) unconfirmed.clear();
-        for (const row of rows)
-          if (row.matches.length) unconfirmed.delete(row.source.sourceId);
+          !force &&
+          !recheckStatus &&
+          sameSources(view, next, rows, filters.topics);
+        for (const { source, matches, status } of rows) {
+          const id = source.sourceId;
+          if (matches.length || (recheckStatus && status === "unsubscribed")) {
+            subscriptions?.acknowledge?.(id);
+            unconfirmed.delete(id);
+          }
+          if (unavailableAddresses.get(id) !== source[source.preferred + "Url"])
+            unavailableAddresses.delete(id);
+        }
+        if (
+          lastAction?.result.status === "unknown" &&
+          !unconfirmed.has(lastAction.id) &&
+          !subscriptions?.pendingSources?.().has(lastAction.id) &&
+          rows.some(
+            (r) =>
+              r.source.sourceId === lastAction.id &&
+              r.status === "unsubscribed",
+          )
+        )
+          lastAction = undefined;
         view = next;
         refresh.title = view.checkedAt
           ? tr("checked", {
@@ -632,6 +757,11 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         const focused = win.document.activeElement;
         const restore = list.contains(focused) && focused?.id;
         total = rows.length;
+        const state = view.recommendationState;
+        only.disabled = !total || state === "disabled" || state === "error";
+        if (only.disabled) filters.recommendedOnly = false;
+        libraryInfo.textContent =
+          total && state !== "ready" ? tr("recommendations-" + state) : "";
         reconcile(filters, view.options);
         terms = new Map(
           Object.values(view.options)
@@ -644,7 +774,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         hierarchy();
         topicButtons();
         render(true);
-        if (restore) (ui.byId(restore) ?? query).focus({ preventScroll: true });
+        if (restore)
+          (ui.byId(restore) ?? (filters.recommendedOnly ? only : query)).focus({
+            preventScroll: true,
+          });
       } catch {
         if (!cancelled()) {
           if (view) {
@@ -678,14 +811,26 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         refresh.setAttribute("aria-busy", "false");
       }
     }
+    const offLocal = service?.onChange?.(() => {
+      if (active()) void read();
+    });
+    const offPending = subscriptions?.onPending?.(() => {
+      if (!active() || !view) return;
+      const focused = list.contains(win.document.activeElement);
+      render(true);
+      if (focused)
+        (filters.recommendedOnly ? only : query).focus({ preventScroll: true });
+    });
     const offSubscriptions = subscriptions?.onChange?.(() => {
       // A write also notifies its originating window. Its completion handler
       // already rechecks the whole list and restores the focused action.
       if (active() && ![...busy.values()].some((method) => method !== "open"))
-        void read();
+        void read({ force: true });
     });
     leave = () => {
       stopped = true;
+      offLocal?.();
+      offPending?.();
       offSubscriptions?.();
       off?.();
       collapse();
