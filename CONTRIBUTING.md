@@ -106,6 +106,10 @@ The release workflow (`.github/workflows/release.yml`) publishes a tagged build,
 
 The notes are bundled with the plugin, so they remain available offline. Do not rely on the GitHub release body for the in-app notice.
 
+## Product direction
+
+The [product design](doc/product-design-zhCN.md) and [phased development plan](doc/development-plan-zhCN.md) describe the proposed journal feed directory, MCP connector management, and academic skill sync. Both documents are in Simplified Chinese and distinguish planned features from the current development baseline.
+
 ## Dashboard frontend
 
 The dashboard stylesheet is split by view under `src/styles/`. `src/styles/dashboard.css` is the only entry: it imports the fragments in cascade order, and the esbuild build bundles them into `content/dashboard.css` inside the XPI. Edit the fragments and add any new fragment to the import list; a test checks that every fragment is imported and that the entry stays in sync. The bundled stylesheet is generated, not committed.
