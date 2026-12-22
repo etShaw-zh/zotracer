@@ -491,16 +491,16 @@ type="text/css"?>
           <html:span data-l10n-id="share-button">Share card</html:span>
         </html:button>
       </html:div>
-      <html:div id="connectors-toolbar" class="page-tools" hidden="hidden">
-        <html:button id="mcp-history" class="page-help-button">
-          <html:span data-l10n-id="mcp-tab">AI research</html:span>
-          <html:span data-icon="arrow"></html:span>
-        </html:button>
-        <html:button class="page-help-button" id="mcp-refresh">
-          <html:span data-icon="refresh"></html:span>
-          <html:span data-l10n-id="subs-refresh">Refresh</html:span>
-        </html:button>
-      </html:div>
+      <html:div
+        id="connectors-toolbar"
+        class="page-tools tool-toolbar"
+        hidden="hidden"
+      ></html:div>
+      <html:div
+        id="skills-toolbar"
+        class="page-tools tool-toolbar"
+        hidden="hidden"
+      ></html:div>
       <html:div id="report-tools" hidden="hidden">
         <html:div id="recap-actions" hidden="hidden"></html:div>
         <html:div
@@ -1154,7 +1154,23 @@ type="text/css"?>
           hidden="hidden"
           data-l10n-aria-label="view-connectors-title"
         >
-          <html:section class="card">
+          <html:details id="mcp-tracking" class="tool-tracking">
+            <html:summary data-l10n-id="tools-tracking"
+              >Activity tracking and local API</html:summary
+            >
+            <html:p class="tool-note" data-l10n-id="tools-tracking-note"
+              >Receipts only reflect activity reporting.</html:p
+            >
+            <html:div class="tool-actions">
+              <html:button id="mcp-history" class="page-help-button">
+                <html:span data-l10n-id="mcp-tab">AI research</html:span>
+                <html:span data-icon="arrow"></html:span>
+              </html:button>
+              <html:button class="page-help-button" id="mcp-refresh">
+                <html:span data-icon="refresh"></html:span>
+                <html:span data-l10n-id="subs-refresh">Refresh</html:span>
+              </html:button>
+            </html:div>
             <html:div class="mcp-controls">
               <html:span id="mcp-endpoint" role="status"></html:span>
               <html:span id="mcp-api-state"></html:span>
@@ -1248,7 +1264,8 @@ type="text/css"?>
               </html:div>
               <html:div id="mcp-manual-links"></html:div>
             </html:details>
-          </html:section>
+          </html:details>
+          <html:div id="connectors-inventory"></html:div>
         </html:section>
         <html:section
           id="view-skills"
@@ -1256,12 +1273,7 @@ type="text/css"?>
           hidden="hidden"
           data-l10n-aria-label="view-skills-title"
         >
-          <html:div class="card">
-            <html:span data-icon="layers" aria-hidden="true"></html:span>
-            <html:p data-l10n-id="skills-empty"
-              >No skills available yet.</html:p
-            >
-          </html:div>
+          <html:div id="skills-inventory"></html:div>
         </html:section>
         <html:section
           id="view-settings"

@@ -1256,6 +1256,7 @@ const ZoTracerActivityLog = {
       ["settings-tools", "settings"],
       ["milestones-toolbar", "milestones"],
       ["connectors-toolbar", "connectors"],
+      ["skills-toolbar", "skills"],
     ]) {
       const bar = this.byId(id);
       if (bar) bar.hidden = view !== destination;
@@ -1286,7 +1287,7 @@ const ZoTracerActivityLog = {
     }
     if (this.manager && this.isDiscoveryView(view)) void this.renderRadar?.();
     if (view === "settings") this.renderSettings?.();
-    if (view === "connectors") void this.refreshConnectors?.();
+    void this.activateTools?.(view);
     const workspaceScroll =
       globalThis.document.querySelector(".workspace-scroll");
     if (workspaceScroll) workspaceScroll.scrollTop = 0;

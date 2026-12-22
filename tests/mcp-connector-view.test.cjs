@@ -149,7 +149,7 @@ test("one-click setup sorts detected clients first, shows trust and isolates ear
   assert.equal(cell(1).textContent, "Not connected");
   assert.equal(rows()[1].children[1].textContent, "Node.js required");
   assert.equal(rows()[2].children[1].textContent, "Not detected");
-  assert.equal(cell(3).children[0].textContent, "Connect");
+  assert.equal(cell(3).children[0].textContent, "Connect tracking");
   await cell(3).children[0].click();
   assert.equal(cell(1).textContent, "Waiting for a call");
   assert.equal(ui.byId("mcp-enabled").checked, true);

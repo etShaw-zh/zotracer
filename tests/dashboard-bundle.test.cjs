@@ -54,6 +54,7 @@ test("the bundle keeps load order and runs in a window context", async () => {
       "src/dashboard/ai-client.mjs",
       "src/dashboard/ai-config.mjs",
       "src/dashboard/radar.mjs",
+      "src/dashboard/skills.mjs",
       "src/dashboard/telemetry.mjs",
       "src/dashboard/settings.mjs",
       "src/dashboard/feedback.mjs",
