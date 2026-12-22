@@ -509,3 +509,41 @@ test("academic evidence from any instance outranks ambiguity unless the user ove
     "excluded",
   );
 });
+
+test("a separately copied skill in a shared project retains distinct physical status", async () => {
+  const { skill, load } = fixture();
+  for (const dir of [".codex", ".claude", ".cursor"])
+    skill(dir + "/skills/ref", "Zotero", "Team/ref");
+  const { local } = await load().scan("skills");
+  assert.equal(local.length, 1);
+  assert.equal(local[0].shared, true);
+  const copies = local[0].instances;
+  assert.equal(copies.find((item) => item.client === "cursor").shared, false);
+  assert.equal(copies.find((item) => item.client === "codex").shared, true);
+  assert.ok(copies.every((item) => !("physicalId" in item)));
+});
+
+test("a cancelled replacement scan cannot publish a stale scope or supersede a later scan", async () => {
+  const { load, skill, catalog } = fixture();
+  skill(".codex/skills/one", "Zotero");
+  const service = load();
+  const first = await service.scan("skills");
+  assert.equal(first.local.length, 1);
+  let stopped = false;
+  skill(".codex/skills/two", "Zotero bibliography");
+  catalog.entries = () => {
+    stopped = true;
+    return [];
+  };
+  assert.equal(await service.scan("skills", () => stopped), undefined);
+  assert.equal((await service.view("skills")).local.length, 1);
+});
+
+test("invalid stored scope does not silently expand the scan to every client", async () => {
+  const { load, reads, stored } = fixture();
+  stored.set("extensions.zotero.zotracer.tools.scope", "{INVALID");
+  const service = load();
+  await assert.rejects(service.scan("skills"), /scope/i);
+  assert.deepEqual(reads, []);
+  assert.ok(service.scope("skills").every((row) => !row.enabled));
+});

@@ -107,7 +107,13 @@ async function groupInstances(
   return Promise.all(
     Array.from(groups, async ([key, group]) => {
       const first = group[0];
-      const physical = group.map((item) => item.physicalId).filter(Boolean);
+      const seen = new Set<string>();
+      const shared = new Set<string>();
+      for (const { physicalId } of group) {
+        if (!physicalId) continue;
+        if (seen.has(physicalId)) shared.add(physicalId);
+        seen.add(physicalId);
+      }
       return {
         key,
         id: "local:" + (await files.digest(kind + ":" + key)),
@@ -115,10 +121,11 @@ async function groupInstances(
         description: first.description,
         source: first.source,
         resourcePath: first.resourcePath,
-        shared: new Set(physical).size < physical.length,
+        shared: shared.size > 0,
         // Keep identity evidence local. Expose the instance ID and display fields only.
         instances: group.map(
           ({
+            physicalId,
             id,
             client,
             scope,
@@ -129,6 +136,7 @@ async function groupInstances(
             disabled,
             runtimeMissing,
           }) => ({
+            shared: !!physicalId && shared.has(physicalId),
             id,
             client,
             scope,
@@ -166,6 +174,7 @@ type Snapshot = { clients: ClientState[]; groups: Groups; scannedAt: number };
 export class ToolInventory {
   private snapshots = new Map<Kind, Snapshot>();
   private catalogs = new Map<Kind, Catalog>();
+  private revisions = new Map<Kind, symbol>();
 
   constructor(
     private adapter?: InventoryFiles,
@@ -187,7 +196,7 @@ export class ToolInventory {
     } catch {
       // Never log preferences containing personal directories.
     }
-    return {};
+    return undefined;
   }
 
   private validPath(kind: Kind, path: string) {
@@ -208,13 +217,14 @@ export class ToolInventory {
     return kind === "skills" || /\.(toml|jsonc?|ya?ml)$/i.test(path);
   }
 
-  scope(kind: Kind): Scope[] {
+  scope(kind: Kind, scanning = false): Scope[] {
     const settings = this.read("scope");
+    if (!settings && scanning) throw new Error("Invalid scope");
     return agentClients.map((client) => {
-      const paths = settings[client]?.[kind];
+      const paths = settings?.[client]?.[kind];
       return {
         client,
-        enabled: settings[client]?.enabled !== false,
+        enabled: !!settings && settings[client]?.enabled !== false,
         extra: Array.isArray(paths)
           ? paths.slice(0, 8).filter((p) => this.validPath(kind, p))
           : [],
@@ -223,7 +233,7 @@ export class ToolInventory {
   }
 
   saveScope(kind: Kind, rows: Scope[]) {
-    const settings = this.read("scope");
+    const settings = this.read("scope") ?? {};
     if (kind !== "skills" && kind !== "connectors")
       throw new Error("Invalid view");
     for (const { client, enabled, extra } of rows) {
@@ -243,6 +253,7 @@ export class ToolInventory {
     }
     this.prefs.set(prefix + "scope", JSON.stringify(settings), true);
     this.snapshots.clear();
+    this.revisions.clear();
   }
 
   setChoice(id: string, choice: Choice) {
@@ -251,17 +262,20 @@ export class ToolInventory {
       !["include", "exclude", "auto"].includes(choice)
     )
       throw new Error("Invalid choice");
-    const choices = this.read("skillChoices");
+    const choices = this.read("skillChoices") ?? {};
     if (choice === "auto") delete choices[id];
     else choices[id] = choice;
     this.prefs.set(prefix + "skillChoices", JSON.stringify(choices), true);
   }
 
-  async scan(kind: Kind, cancelled: () => boolean = () => false) {
-    if (cancelled()) return;
+  async scan(kind: Kind, stopped: () => boolean = () => false) {
+    if (stopped()) return;
+    const revision = Symbol(kind);
+    this.revisions.set(kind, revision);
+    const cancelled = () => stopped() || this.revisions.get(kind) !== revision;
     const files = this.files();
     const results = await Promise.all(
-      this.scope(kind).map(async ({ client, enabled, extra }) => {
+      this.scope(kind, true).map(async ({ client, enabled, extra }) => {
         if (!enabled || cancelled())
           return {
             state: { client, skipped: true, issues: [] },
@@ -296,18 +310,30 @@ export class ToolInventory {
       results.flatMap((r) => r.instances),
     );
     if (cancelled()) return;
-    this.snapshots.set(kind, {
+    const snapshot = {
       clients: results.map((r) => r.state),
       groups,
       scannedAt: Date.now(),
-    });
-    return this.view(kind, false, cancelled);
+    };
+    const result = await this.project(kind, snapshot, false, cancelled);
+    if (cancelled()) return;
+    this.snapshots.set(kind, snapshot);
+    return result;
   }
 
   async view(
     kind: Kind,
     refresh = false,
     cancelled: () => boolean = () => false,
+  ) {
+    return this.project(kind, this.snapshots.get(kind), refresh, cancelled);
+  }
+
+  private async project(
+    kind: Kind,
+    snapshot: Snapshot | undefined,
+    refresh: boolean,
+    cancelled: () => boolean,
   ) {
     let offline = false;
     try {
@@ -320,8 +346,7 @@ export class ToolInventory {
     }
     if (cancelled()) return;
     const catalog = this.catalogs.get(kind) ?? [];
-    const snapshot = this.snapshots.get(kind);
-    const choices = this.read("skillChoices");
+    const choices = this.read("skillChoices") ?? {};
     // Ambiguous catalog evidence must not assign an arbitrary community ID.
     const matches = new Map<string, Catalog[number] | null>();
     for (const item of catalog)
