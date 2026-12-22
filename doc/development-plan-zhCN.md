@@ -2,20 +2,20 @@
 
 **计划草案 · 2026-12-22**　配套文档为 [ZoTracer 产品设计](product-design-zhCN.md)。这里的阶段是可单独验证、可回退的交付范围。阶段编号用于跟踪依赖，不等同于发行版本号或交付日期。
 
-**S0 先交付现有用户可以独立使用的 Dashboard 改版。** 统一页面布局、官网操作手册和分步引导，打通从活动概览到明细的查看路径。S1 至 S2 再让首次接触 RSS 的用户从文献雷达找到期刊，在 Zotero 建立订阅，随后使用本地筛选生成日报。优化源服务、连接器安装、技能同步都可以独立开发。每个阶段先做能复现问题的测试，再实现最小改动，用各阶段的验收条件决定是否开放给用户。
+**S0 已完成 Dashboard 改版的本地验证，S1 和 S4 可以并行开发。** S1 让用户从社区目录找到期刊并确认订阅状态，S4 先展示本机已有的科研工具。两边按[只读接口和样例](#s1-与-s4-的分工和只读接口)联调。S2 再把订阅接入 Zotero 和文献雷达。S0.4 的其余平台实测并行推进，原生写入只在已验证的环境开放。
 
 ## 从哪里开始
 
-核对基线为 `main` 的 `cccf6ea0e8` 加 2026-12-22 工作区修订，包含尚未提交的活动、AI 记录和 MCP 接入代码。单独检出该提交不能复现全部状态。在 S0 开发前复核，Node.js 24.13.1 下 `npm test` 通过 926 项，`./node_modules/.bin/tsc --noEmit --pretty false` 无诊断，`npm run build` 成功。下表记录开发起点，交付与验收进度见各阶段。
+本地开发基线为 `764bf84`，已包含活动与 MCP 追踪、热重载修复及 Dashboard 改版。S0 前的 `cedbf75` 在 Node.js 24.13.1 下通过 926 项测试，S0 改版提交 `cd24449` 的验证结果见[本地进度](#s0-统一-dashboard-页面与活动视图)。下表列出下一阶段可复用的实现。
 
 | 基线位置                                                                                                                          | 可复用内容                                   | 开工前应了解的约束                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | [面板结构](../addon/content/activityLog.xhtml)、[控制器](../src/dashboard/activity-log.mjs)、[前端说明](frontend.md)              | 视图路由、筛选、工具栏、构建与多语言         | `insights` 是文献雷达的现有路由。当前“发现”判断还会触发日报渲染                                       |
 | [活动模型](../src/dashboard/model.mjs)、[明细与排行](dashboard.md#workspace-and-discovery)                                        | 明细已有七类 AI 操作、Agent 多选和跨渠道汇总 | 概览与排行合并统计常规和 AI 活动。仅在明细按 AI 操作和 Agent 筛选，改版时保留这套行为                 |
-| [首次使用向导](../src/dashboard/onboarding.mjs)、[中文手册](guide-zhCN.md)、[英文手册](guide.md)                                  | 已有初始化流程和双语手册来源                 | 首次向导涉及数据准备和偏好写入。官网目前按二级标题文本生成锚点，改名后旧链接可能失效                  |
+| [首次使用向导](../src/dashboard/onboarding.mjs)、[中文手册](guide-zhCN.md)、[英文手册](guide.md)                                  | 已有初始化流程和双语手册来源                 | 首次向导涉及数据准备和偏好写入。新增页面复用固定章节映射，保留旧链接与英文回退                        |
 | [订阅读取](../src/modules/subscriptions.ts)、[文献雷达](../src/modules/radarService.ts)、[扫描器](../src/modules/radarSources.ts) | 读取原生 Feed、按文库 ID 选源、增量扫描      | `radar.overview()` 省略 URL。`src/modules/db/subscriptions.ts` 对应活动投影，不能用来判断用户是否订阅 |
 | [状态栏](../src/modules/statusWidget.ts)、[导航](../src/modules/researchNavigation.ts)、[动态规则](notifications.md)              | 未读、回顾定位、日报和报告入口               | 保留 `insights + radarRun`、历史批注定位和已读规则                                                    |
-| 工作区中的 `src/modules/mcpConnectors.ts`、`mcpConfig.ts`、`mcpFiles.ts`、`src/dashboard/mcp-connectors.mjs` 及 `doc/mcp.md`      | 客户端探测、追踪钩子、条件写入、失败恢复     | 钩子路径、运行时要求和解析器面向追踪。MCP 服务与 Skill 需要独立探测、适配和测试                       |
+| `src/modules/mcpConnectors.ts`、`mcpConfig.ts`、`mcpFiles.ts`、`src/dashboard/mcp-connectors.mjs` 及 `doc/mcp.md`                 | 客户端探测、追踪钩子、条件写入、失败恢复     | 钩子路径、运行时要求和解析器面向追踪。MCP 服务与 Skill 需要独立探测、适配和测试                       |
 | [站点构建](../scripts/build-site.mjs)、[Pages 流程](../.github/workflows/pages.yml)                                               | 静态内容发布到 `dist/site`                   | 现有路径触发条件不含 `registry/`。目录文件复制、验证与发布触发都要补齐                                |
 
 ### 建议交付顺序
@@ -24,18 +24,18 @@
 
 | 阶段                                                     | 主要成果                                       | 前置条件                   | 可向用户演示的结果                             |
 | -------------------------------------------------------- | ---------------------------------------------- | -------------------------- | ---------------------------------------------- |
-| [S0](#s0-统一-dashboard-页面与活动视图) · Dashboard 改版 | 统一布局、手册与引导、概览和明细调整、兼容验证 | 当前工作区                 | 从概览筛到明细，按需启动引导或直达官网对应章节 |
-| [S1](#s1-先让用户找到正确的源) · 社区目录与期刊列表      | 版本化目录、订阅匹配和只读页面                 | S0                         | 搜索同刊多个源，看到实际订阅状态               |
+| [S0](#s0-统一-dashboard-页面与活动视图) · Dashboard 改版 | 统一布局、手册与引导、概览和明细调整、兼容验证 | 已完成本地改版             | 从概览筛到明细，按需启动引导或直达官网对应章节 |
+| [S1](#s1-先让用户找到正确的源) · 社区目录与期刊列表      | 版本化目录、订阅匹配和只读页面                 | S0 界面已就绪              | 搜索同刊多个源，看到实际订阅状态               |
 | [S2](#s2-从订阅源列表走到第一份日报) · 原生订阅          | 创建、查重、异常恢复和日报衔接                 | S1                         | 从无订阅走到第一份本地日报                     |
 | [S3](#s3-用真实字段问题验证优化源服务) · RSS 适配服务    | 解决实际字段缺失，独立发布规则                 | S1 可开工，接入验收依赖 S2 | 同一篇论文的官方与优化解析结果可对照           |
-| [S4](#s4-让用户先看清本机有什么) · 本地工具清单          | 跨 Agent 扫描、“我的 / 发现”、学术范围         | S0 可开工，社区联调依赖 S1 | 发现已有连接器和自建技能，零写入               |
+| [S4](#s4-让用户先看清本机有什么) · 本地工具清单          | 跨 Agent 扫描、“我的 / 发现”、学术范围         | S0 后可开工，S1.3 接实装   | 发现已有连接器和自建技能，不改客户端文件       |
 | [S5](#s5-管理-mcp-服务并保留活动追踪) · 连接器管理       | 精选、安装、验证、维护与可选追踪               | S1、S4、W1 至 W4           | 安装一个受支持的 MCP 服务并独立检验连接和追踪  |
 | [S6](#s6-学术技能安装与跨-agent-同步) · 技能管理         | 精选安装、单向同步、冲突与批量处理             | S1、S4、W1 至 W4           | 自建技能从一个 Agent 同步到另一个              |
 | [S7](#s7-按试点反馈扩展关联入口) · 关联入口与扩展        | 试点复盘、跨页跳转、可控动态和适配扩展         | 相关功能先稳定             | 从期刊排行查源，从故障消息回到具体目标         |
 
-建议优先完成 S0 → S1 → S2。S3 解决上游字段问题，S4 可在另一条开发线上推进。S5 与 S6 先共用一套经测试的写入保护，再分别开放。单人开发可按表中顺序进行。S7 的个性化和 AI 探索不影响 S0 至 S6 的交付。
+**两条开发线。** S1 → S2 优先打通订阅与日报，S3 按已复现的字段问题开展。S4 并行开发，S5 与 S6 共用 W1–W4 的写入保护，彼此独立。S7 的个性化和 AI 探索不影响前序交付。
 
-**变更边界。** 以下路径中注明“新增”的是建议文件。一个阶段可拆成若干独立 PR，每个 PR 包含对应测试、文案和使用说明。仅将为该改动准备好的文件纳入提交。已有未提交修订需单独确认归属，特别是尚未跟踪的 MCP 文件和测试，不要顺带提交或清理。
+**变更边界。** 以下未落地的路径是拟新增文件。每个阶段可拆成独立 PR，各自携带测试、文案和说明。共享文件的整合方式见[分工约定](#s1-与-s4-的分工和只读接口)。
 
 ## S0 统一 Dashboard 页面与活动视图
 
@@ -43,7 +43,7 @@
 
 **本地进度**　页面实现与自动化回归已完成，S0.4 仍需补齐其他客户端的实测。以下勾选表示在当前工作区完成开发验证，官网和插件均未发布。
 
-- Node.js 24.13.1 下 `npm test` 通过 960 项，TypeScript 无诊断，插件和站点构建通过。两份手册共享 18 个固定章节标识，构建测试同时检查旧链接、子页回退和锚点唯一性。
+- Node.js 24.13.1 下 `npm test` 通过 967 项，TypeScript 无诊断，插件和站点构建通过。两份手册共享 18 个固定章节标识，构建测试同时检查旧链接、子页回退和锚点唯一性。
 - 将打包的样式和脚本加载到浏览器测试页，使用模拟数据走查八种语言、浅色与深色主题，窗口从 900 × 640 到 1350 × 865。检查九个页面的页头和操作区、五个页面的引导步骤、手册目标及雷达设置往返。
 - 在 macOS arm64、Zotero 10.0.11 的隔离配置中加载打包后的面板。用模拟活动复核 20 条活动涉及 6 篇文献、分类跳转、刷新保留条件、重置、失败重试、页面引导和雷达草稿往返。未访问用户文库。
 - [原生 Feed 兼容性实测](feed-compatibility-zhCN.md)记录了独立空文库中的成功、重复、失败和恢复路径。其他版本在验证前只规划手动订阅入口。
@@ -102,21 +102,149 @@ node --test tests/site-guide.test.cjs tests/dashboard-page-help.test.cjs tests/d
 
 ## S1 先让用户找到正确的源
 
-**新增**　`registry/journals/`、`registry/connectors/`、`registry/skills/`、`registry/schemas/`、`scripts/build-registry.mjs`、`src/modules/registry.ts`、`src/modules/journalSources.ts`、`src/dashboard/journal-radar.mjs`、`src/styles/journal-radar.css`。修改现有站点发布流程、面板和[前端构建入口](../scripts/build-dashboard.mjs)。
+**交付目标。** 用户能按学科和研究方向找到社区维护的订阅源，核对 Zotero 的实际订阅状态，预览或复制可用地址。S1 只读 Zotero，原生订阅写入留给 S2，优化源服务留给 S3。工具目录可为空，S4 的本机功能不依赖第一批推荐上线。
 
-- [ ] **S1.1 目录约定。** 以产品设计第 8 节为起点，定义稳定 ID、语言与领域、来源别名、适配方式、状态、验证日期和最低客户端能力。先建立同刊两个独立源、官方与优化等价源、已停用源三组测试数据。连接器和技能先允许空集合。
-- [ ] **S1.2 校验与发布。** 新增 `tests/registry-build.test.cjs`，覆盖重复 ID、冲突别名、不合法 URL、缺失资源、不兼容版本和越界路径。构建脚本产出带版本的索引和数据文件。修改 `scripts/build-site.mjs` 和 `.github/workflows/pages.yml`，检查仅改目录时也能触发构建，旧索引引用的有效分片在过渡期仍可用。补 `registry/README.md` 贡献模板。
-- [ ] **S1.3 更新与缓存。** 用注入的网络、时钟、文件接口测试首次启动、已经最新、离线、过期、手动刷新、检查并发、下载中断和校验失败。先验证全部相关文件，再替换本地有效版本。用户可在设置中关闭定期检查。关闭插件后取消未完成任务。
-- [ ] **S1.4 本地状态。** 调用 `readSubscriptionSources()`，在本地按 `sourceId`、URL 和明确的等价关系计算状态。原生 URL 仅用于匹配，不把私人源暴露在目录或日志里。只有可靠的未匹配结果才标记“未订阅”。用 `tests/journal-sources.test.cjs` 验证同刊不同源、官方版已订、双版本共存、改名、未知和歧义。
-- [ ] **S1.5 列表与路由。** 新增 `journal-radar` 视图，接入 S0 的标题、操作区和手册映射，拆开“发现分组”和“加载文献雷达”的判断。检查初始化、切页、返回、工具栏、窗口关闭和异步结果过期。更新 `tests/discovery-navigation.test.cjs` 原有“仅文献雷达”的假设，保持旧 `subscriptions`、`wander` 和 `rediscover` 页面退役。
-- [ ] **S1.6 试点目录。** 先上可复核的官方兼容源。完成领域、状态与搜索交集、计数、详情、按需预览、复制地址、失效提示。补 `tests/journal-radar.test.cjs` 和 `tests/registry.test.cjs`，在缓存不可用、网络离线和长列表情形下走查。
+**执行顺序。** 先交付 S1.1 的类型、样例与词表。S1.2 → S1.3 负责发布和获取，S1.4 可同时用样例做本地匹配。S1.5 先接样例，再接真实目录。S1.6 验收期刊试点并与 S4 联调。各小项先写失败用例，再实现并复测，按可独立验证的改动分别提交。技术栈沿用 Node.js 24、`yaml`、TypeScript、Dashboard ES 模块和 GitHub Pages。
 
-```sh
-node --test tests/registry-build.test.cjs tests/registry.test.cjs tests/journal-sources.test.cjs tests/journal-radar.test.cjs tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs
-npm run build:site
+[分工与接口](#s1-与-s4-的分工和只读接口) · [数据约定](#s11-数据约定与共享样例) · [发布](#s12-贡献校验与发布) · [更新](#s13-更新与缓存) · [匹配](#s14-本地订阅匹配) · [页面](#s15-期刊雷达页面) · [验收](#s16-试点与联调)
+
+### S1 与 S4 的分工和只读接口
+
+两条开发线从已含 S0 的同一基线开始，使用独立分支和工作树。S4 现在即可做只读扫描。S1.1 合入前，S4 通过构造参数注入空目录或测试替身，不依赖未落地的模块。S1.1 合入后共同使用同一组样例。S1.3 完成后替换为真实服务。
+
+| 责任       | S1 社区目录与期刊                                                                                                                       | S4 本地工具清单                                                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 文件归属   | `registry/`、`scripts/build-registry.mjs`、站点发布、`src/modules/registryTypes.ts`、`registry.ts`、`journalSources.ts`、期刊页面及测试 | `src/modules/agents/`、`src/dashboard/mcp-connectors.mjs`、`tool-list.mjs`、`skills.mjs`、`src/styles/tool-list.css` 及对应测试 |
+| 数据与操作 | 定义三类资源、词表、校验、更新、缓存和停用规则。读取 Zotero 原生来源并匹配期刊                                                          | 读取 Agent 能力、连接器实例与学术技能。合并本地清单、目录说明和用户纳入或排除偏好                                               |
+| 页面       | 侧栏“发现”分组、期刊雷达、目录自动检查设置                                                                                              | 工具页“我的 / 发现”、扫描范围设置、独立的追踪管理区。仅调用 S1 的公共接口                                                       |
+| 共同集成   | 维护接口版本、脱敏样例和目录端测试。负责目录服务注册与停止                                                                              | 维护清单端测试和联调场景。负责清单服务注册与停止。接口变化先更新约定和双方测试                                                  |
+
+**公共文件。** 两边各自把 `src/hooks.ts`、`addon/content/activityLog.xhtml`、`src/dashboard/activity-log.mjs`、`scripts/build-dashboard.mjs`、`src/styles/dashboard.css`、帮助映射、八语文案和手册中的接线改动集中提交。合并时保留双方入口，重新执行 `npm run l10n`，检查入口顺序和生成结果。S4 不复制目录下载器，S1 不解析 Agent 配置。
+
+**S1.1 先交付以下只读接口。** S1 将完整目录转换成供工具页展示和本地匹配的视图。`McpAgent` 沿用 `src/modules/db/mcp.ts`。`source` 是经审核的公开项目标识，不含下载地址、凭据或启动参数。`resourcePath` 是项目内相对路径，技能必填，项目根目录用 `.` 表示。`tasks` 由 S1 解析为稳定 ID 和本地化名称。
+
+```ts
+import type { McpAgent } from "./db/mcp";
+
+export type ToolKind = "connectors" | "skills";
+type ToolKey = Readonly<{
+  id: string;
+  source: string;
+  resourcePath?: string;
+}>;
+type Recommendation = Readonly<{
+  name: string;
+  description: string;
+  maintainer: string;
+  homepage: string;
+  version?: string;
+  agents: readonly McpAgent[];
+  tasks: readonly Readonly<{ id: string; label: string }>[];
+  permissions: readonly string[];
+  dependencies: readonly string[];
+  recommendation: string;
+  verifiedAt: string;
+  verification: string;
+}>;
+export type ToolEntry = ToolKey &
+  (
+    | (Recommendation & { readonly status: "active" })
+    | (Recommendation &
+        Readonly<{
+          status: "degraded";
+          statusReason: string;
+          affected: readonly string[];
+        }>)
+    | Readonly<{
+        status: "deprecated";
+        statusReason: string;
+        replacementId?: string;
+      }>
+    | Readonly<{ status: "withdrawn"; statusReason: string }>
+  );
+
+type RegistryIssue = "offline" | "invalid" | "incompatible" | "unavailable";
+export type ToolSnapshot =
+  | {
+      origin: "bundled" | "cache" | "remote";
+      revision: string;
+      checkedAt: string | null;
+      entries: readonly ToolEntry[];
+      issue?: RegistryIssue;
+    }
+  | { origin: "none"; issue: RegistryIssue };
+
+export interface ToolRegistry {
+  snapshot(kind: ToolKind): Promise<ToolSnapshot>;
+  refresh(trigger: "enter" | "manual"): Promise<void>;
+  onChange(listener: () => void): () => void;
+}
 ```
 
-**验收。** 同一期刊的在线优先和最新一期可分别查找。已订官方版不被误报为未订。切到期刊雷达不会标记日报已读。发布一份测试目录后，旧插件可以刷新展示。破坏新版目录后仍能使用上一版。**回退。** 恢复上一份有效目录，必要时隐藏新视图，保留原生订阅和文献雷达。
+- `snapshot(kind)` 只读取已校验的本地数据，不联网、不重扫。`revision` 是目录发布版本。`verifiedAt`、`checkedAt` 分别记录推荐条目验证时间和最近成功检查时间，使用 ISO 8601。内置数据尚未联网检查时 `checkedAt` 为 `null`。`entries: []` 为有效空目录，`origin: "none"` 表示无可用副本。刷新失败仍有副本时保留版本、条目和上次成功时间并返回 `issue`。
+- 工具“发现”先渲染快照，进入时调用 `refresh("enter")`，手动点击调用 `refresh("manual")`。S1 负责到期、并发和网络错误，完成后通过 `onChange` 通知各窗口重读快照，包括错误状态变化。切页或关闭时执行返回的取消函数并忽略过期结果。“我的”可读取快照，进入和重扫不发起目录检查。
+- S4 在本地按可信的 `kind + id` 或可验证的项目来源和资源路径关联。只有名称、存在冲突或缺少证据时保持独立。每个本地实例有独立 `instanceId`，一个目录项可关联多个实例。共享实际目录只展示一份技能并列出使用方。目录兼容声明与本机是否配置、依赖是否满足、能否追踪分别判断。
+- 目录刷新只用已有清单重新匹配，重扫只用现有快照重新匹配。接口不接收本地路径、清单、密钥、搜索词或正文。工具页先按 `status` 分支。正常项展示 `recommendation` 和验证摘要，受限项还显示 `affected` 和 `statusReason`。停用、撤回项只匹配本地项并说明原因，不依赖推荐字段。没有目录时仍展示本地自建项，保留用户手动选择。
+
+### S1.1 数据约定与共享样例
+
+- [ ] **定义字段和身份。** 按[产品设计 8.1](product-design-zhCN.md#81-仓库和运行时的分工)建立三类 YAML 目录和 `registry/schemas/{journal,connector,skill,taxonomy,manifest}.schema.json`。区分 `journalId`、`sourceId`、官方和优化地址、经验证的历史别名、首选地址、范围、状态及逐地址验证记录。工具定义来源、兼容性、任务、权限、依赖、许可与固定版本。验证 ID 不复用、资源路径不越界，目录不得声明任意命令。
+- [ ] **建立公共词表。** 在 `registry/taxonomy/` 建立 `disciplines.yaml`、`topics.yaml`、`tasks.yaml`、`agents.yaml`。对照[学科与研究方向](product-design-zhCN.md#44-学科与研究方向)核对 CRDC-FOR 的 6 个领域、43 个学科组和来源版本。另建综合刊入口、试点方向、中英文别名及可核实的外部映射。测试孤立引用、循环父级、重复 ID、旧别名、跨学科方向、专题覆盖与语言回退。
+- [ ] **交接 S4。** 新增 `src/modules/registryTypes.ts` 和 `registry/fixtures/tools/`。为两类工具提供同名不同源、同仓不同技能路径、两个兼容 Agent、升级、部分受限、停用和最小撤回记录样例。`tests/registry-contract.test.cjs` 验证上述接口、可用空目录、无快照、旧缓存带错误和移除变更监听。S4 直接复用这些样例，测试用的本地配置另存于 S4 测试目录。
+- [ ] **冻结期刊样例。** 在 `registry/fixtures/journals/` 建立同刊两个独立源、官方与优化等价地址、历史地址、停用源、综合刊及其专题、字段不完整和歧义反例。`tests/registry-build.test.cjs` 分别断言合法样例通过、冲突给出文件和字段位置、正式分片不含任何样例。
+
+### S1.2 贡献、校验与发布
+
+- [ ] **贡献流程。** 补齐 `registry/README.md`、`registry/CONTRIBUTING.md` 和 `.github/ISSUE_TEMPLATE/` 中的期刊、工具和异常反馈表单。模拟只填刊名、官网、Feed 地址、内容范围的投稿。维护者按[收录标准](product-design-zhCN.md#45-期刊和订阅源的收录标准)补齐核验依据。用离线样例验证 ISSN 和 OpenAlex 候选，外部查询可选，人工审核决定分类。
+- [ ] **构建校验。** 新增 `scripts/build-registry.mjs`，在 `.github/workflows/ci.yml` 的 PR 检查中覆盖真实目录。拒绝重复键、跨源地址冲突、非法 URL、缺失资源、失效词表引用、未知操作类型、版本不兼容和越界路径。跳过 `pending` 及测试目录，撤回项只保留识别和警示信息。外部健康检查与确定性构建分开。
+- [ ] **分片发布。** 将构建接到 `scripts/build-site.mjs` 清空输出目录之后。在 `.github/workflows/pages.yml` 加入 `registry/**` 和构建脚本触发条件。先生成 `taxonomy`、`journals`、`connectors`、`skills` 四类分片，再生成 `/registry/manifest.json`。约定 `schemaVersion`、`revision`、`generatedAt`、`minPluginVersion`、`files`，每个文件记录相对路径、字节数和 SHA-256。相同输入生成相同分片，空工具目录也有合法空数组。
+- [ ] **验证升级与回退。** 发布流程的主分支推送、发布标签和手动触发均使用当前 `main` 已审核的目录。仅在当前主分支工作流部署完整站点，旧标签或旧分支触发时跳过部署或转交主分支。上次成功发布的索引和分片随 CI 构建产物持久化，后续构建取回并验证过渡期分片后再打包。过渡期内无法恢复旧文件时暂停覆盖站点。
+- [ ] **复演两次发布。** 从 A 到 B 仅改一个期刊，验证两版索引均可读取对应文件、未变分片路径不变、只改目录触发发布。再撤回一项并模拟旧标签发布、手动选择旧分支和主动回退。回退时由主分支以旧内容加最新撤回记录生成新索引，确认线上目录仍在且撤回项不会重新出现。
+
+### S1.3 更新与缓存
+
+- [ ] **实现服务。** 新增 `src/modules/registry.ts`，注入网络、时钟和文件接口。首次读取顺序为已验证缓存、随插件打包的快照、不可用状态。将内置快照生成接入插件构建并检查打包结果。`src/hooks.ts` 在打开面板前挂载 `Zotero.ZoTracer.Registry`，关闭和热重载时取消请求、定时器及监听，补齐 `tests/shutdown.test.cjs` 的替身。
+- [ ] **验证刷新。** 在 `src/dashboard/settings.mjs` 加入通用自动检查开关。首次无成功记录时允许检查，默认间隔 24 小时，进入页面和定时器共用到期判断。关闭后仅手动检查。用 `tests/registry.test.cjs` 验证多窗口同时进入只查一次，强制刷新跳过间隔、复用在途请求，版本未变不下载分片。
+- [ ] **验证故障。** 拒绝非预期来源、越界路径和不兼容版本。只下载变化分片，校验大小、摘要、结构和跨文件引用后整体切换。模拟断网、半包、损坏、过期响应、存储失败和切换前退出，旧版本保持完整。撤回记录独立于可回退内容保存，不因降级恢复推荐。日志、错误和网络请求均不含本机清单或私人地址。
+
+### S1.4 本地订阅匹配
+
+- [ ] **实现只读匹配。** `src/modules/journalSources.ts` 调用 [readSubscriptionSources()](../src/modules/subscriptions.ts)，返回供页面显示的状态与原生文库 ID。先核对确切 URL，再核对验证过的等价地址、旧地址及已有的明确关联。保留有意义的参数、路径和大小写。只在本机使用私人 URL，禁止按刊名、ISSN 或活动投影推断订阅。
+- [ ] **验证歧义与更新。** `tests/journal-sources.test.cjs` 覆盖同刊不同范围、已订官方源、官方和优化版共存、改名、退订、失效、重复候选及 `issues`。已确认的匹配保留，证据不足时标“状态未知”并允许重查。只有完整读取且可靠排除匹配才标“未订阅”。重新进入列表或重查状态时反映 Zotero 变更。
+- [ ] **验证筛选语义。** 用同一批样例测试主学科和关联学科、多选并集、方向与状态及搜索交集、中英文缩写、ISSN 连字符、专题覆盖和 `sourceId` 去重。断言“一刊两源、其中一个有两种地址”仍为两行，已订官方源计入已订阅。
+
+### S1.5 期刊雷达页面
+
+- [ ] **拆分路由。** 在 `addon/content/activityLog.xhtml` 和 `src/dashboard/activity-log.mjs` 新增 `journal-radar`。分开“属于发现分组”和“需加载文献雷达”两个判断。更新 `tests/discovery-navigation.test.cjs`、`tests/discovery-ui.test.cjs`。验证打开期刊页不渲染日报、不标记已读，旧 `insights + radarRun` 仍直达日报，已退役页面保持关闭。
+- [ ] **接入 S0。** 新增 `src/dashboard/journal-radar.mjs`、`src/styles/journal-radar.css`，接入构建、样式、`src/dashboard/page-help.mjs` 和双语指南。依次验证领域多选、方向标签、订阅状态、搜索、刷新目录、筛选计数、失效说明和重试。覆盖八语、键盘、窄窗口、长刊名、长列表及空结果。手动刷新保留有效条件。
+- [ ] **按需展示。** 详情列出来源、范围、逐地址字段覆盖、最近验证和反馈入口。仅用户展开预览后请求选定的公开源，限制预览数量、超时和响应体积，以纯文本展示。仅对可用地址开放复制。`tests/journal-radar.test.cjs` 验证列表加载不逐刊请求，切页、关闭和快速切换来源后旧结果不覆盖新内容。无订阅创建、入库、已读、AI 调用或选源变更。
+
+### S1.6 试点与联调
+
+- [ ] **试点目录。** 以 30–50 本为首批目标，覆盖教育学、教育技术、学习科学、人工智能教育和计算机科学。先收录可复核的官方源。在隔离 Zotero 中重复刷新，检查稳定标识、去重和卷期页码等原生字段。对照原生条目和[文献雷达实际读取的字段](../src/modules/radarSources.ts)，核对标题、原文链接、作者、日期、摘要、DOI 和刊名。记录分版本结果、字段缺失与待适配清单。未通过的候选留待复核，适配源按 S3 验收后上线。
+- [ ] **验收 S1。** 用试点目录和一个旧版兼容客户端复演“提交 → 构建 → 更新 → 筛选 → 识别订阅 → 复制”。再破坏新版分片，断言旧目录、状态和原生订阅仍可用。核对官网入口及反馈表单不自动附加本地数据。工具目录为空时也应独立通过。
+- [ ] **与 S4 联调。** S4 负责 `tests/registry-tools.test.cjs`，结合双方样例逐行验证下表，S1 配合检查目录服务及请求次数。S4 尚未合入时以替身验证 S1，联调项保持未勾选，不阻塞只读期刊功能。只有双方实装通过后才能标记工具页社区联调完成。
+
+| 场景                             | S1 的可观察结果                            | S4 的可观察结果                                      |
+| -------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| 无副本离线 / 有效空目录          | 分别返回 `origin: "none"` 和 `entries: []` | “我的”都能重扫，“发现”分别提示暂不可用和暂无推荐     |
+| 同名不同源、同源多实例、共享技能 | 返回独立资源键和可核实来源                 | 不凭名称合并，保留多个实例，标出共享目录             |
+| 只刷新目录 / 只重扫本机          | 前者合并在途请求，后者不访问网络           | 前者不触发扫描，后者不改配置。两个动作均保留范围偏好 |
+| 撤回、坏包与回退                 | 旧副本可读，已知撤回仍生效                 | 停止新推荐，保留本地实例和原因，不自动卸载           |
+| 目录在线但某 Agent 无权限        | 推荐可浏览，未收到本地信息                 | 局部提示受限，其他 Agent、自建技能和原有追踪仍可用   |
+
+**复测命令。** 对应新测试落地后按行执行，预期各组均无失败。站点构建还需核对索引与新旧分片。最后一组在 S4 接线后运行，另执行[每阶段共同检查](#每个阶段的共同检查)。
+
+```sh
+node --test tests/registry-contract.test.cjs tests/registry-build.test.cjs
+npm run build:site
+node --test tests/registry.test.cjs tests/shutdown.test.cjs
+node --test tests/journal-sources.test.cjs tests/subscriptions.test.cjs
+node --test tests/journal-radar.test.cjs tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-help.test.cjs tests/site-guide.test.cjs
+node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-connector-view.test.cjs
+```
+
+**回退。** 恢复最近通过验证的目录内容并保留撤回信息，必要时单独停用远程检查或隐藏期刊视图。保留 Zotero 原生订阅、文献雷达、S4 本地扫描和用户偏好。
 
 ## S2 从订阅源列表走到第一份日报
 
@@ -153,13 +281,15 @@ node --test tests/feed-adapters.test.cjs tests/feed-service.test.cjs tests/journ
 
 ## S4 让用户先看清本机有什么
 
+**独立交付。** S4.1–S4.3 先做只读扫描和本地合并。S4.4 使用[共享样例和只读接口](#s1-与-s4-的分工和只读接口)接入工具页，S4.5 先做离线回归，再按 [S1.6](#s16-试点与联调) 完成真实目录联调。S4 不安装、同步、移除或测试外部服务。S5、S6 在 W1–W4 通过后分别开放对应操作。
+
 **新增**　`src/modules/agents/clients.ts`、`src/modules/agents/inventory.ts`、`src/modules/agents/skills.ts`、`src/dashboard/tool-list.mjs`、`src/dashboard/skills.mjs`、`src/styles/tool-list.css`。复用 `src/modules/mcpConnectors.ts` 的客户端线索与 `src/modules/mcpFiles.ts` 的可注入文件访问方式。调整 `src/dashboard/mcp-connectors.mjs`，保留既有活动接收和手动接入。
 
 - [ ] **S4.1 兼容清单。** 复用现有 Agent 标识、名称和图标。为每个 Agent 分开记录客户端发现、MCP 读取、MCP 写入、握手测试、技能读取、技能写入、活动追踪七项能力，以及验证过的系统和版本。优先试验 Codex 与 Claude Code，保留七种现有客户端和通用代理的追踪能力。通用代理、本地 API 和“未识别的 Agent”不列作安装目标。未验证的操作显示限制原因。
-- [ ] **S4.2 只读扫描。** 以临时主目录测试环境变量、自定义路径、共享目录、残留配置、无权限、格式损坏、运行时缺失和结果取消。按 Agent 实际配置格式分别读取 MCP 服务与技能元数据。扫描不得运行外部命令、写文件、读取密钥库或发送清单。只复用客户端探测逻辑，避开 `mcpReceiver.ts` 中可能同步端口和追踪脚本的 `clientStates()`。权限、配置解析和路径错误按 Agent 隔离。
+- [ ] **S4.2 只读扫描。** 以临时主目录测试环境变量、自定义路径、共享目录、残留配置、无权限、格式损坏、运行时缺失和结果取消。按 Agent 实际配置格式分别读取 MCP 服务与技能元数据。扫描不得运行外部命令、写文件、读取密钥库或发送清单。从 `mcpConnectors.ts` 抽取纯路径探测，仅注入 `mcpFiles.ts` 的只读子集。覆盖 `activity-log.mjs` 进入工具页和 `mcp-connectors.mjs` 的默认刷新。扫描与进入页面不得调用可能同步追踪脚本或重启监听的 `clientStates()`，隔离已有追踪管理入口。权限、配置解析和路径错误按 Agent 隔离。
 - [ ] **S4.3 合并与范围。** 按可验证来源区分同名不同项目，保留同一客户端的多个实例和本地自建项。先匹配社区技能，再在本机用名称、说明和学术关键词筛选。增加待确认、手动纳入、排除、恢复和扫描范围设置。单独保存人工偏好，缓存重建后仍有效。
 - [ ] **S4.4 工具页面。** 复用 S0 的操作区和帮助入口，实现“我的 / 发现”、搜索、列表计数、Agent 状态列、详情和重扫。在“我的”中保留社区未收录的本地连接器和相关技能，在“发现”中展示推荐依据和已有状态。未开放写入前只显示可用操作。将现有追踪设置归入独立区域。
-- [ ] **S4.5 回归与脱敏。** 新增 `tests/agent-inventory.test.cjs`、`tests/skill-inventory.test.cjs`、`tests/tool-list.test.cjs`。注入伪凭据，断言界面数据、日志、诊断和网络请求均不含凭据。关闭一个客户端目录权限后，其余结果、已有记录开关和修复功能继续可用。
+- [ ] **S4.5 回归与脱敏。** 新增 `tests/agent-inventory.test.cjs`、`tests/skill-inventory.test.cjs`、`tests/tool-list.test.cjs`。注入伪凭据，断言界面数据、日志、诊断和网络请求均不含凭据。关闭一个客户端目录权限后，其余结果、已有记录开关和修复功能继续可用。进入页面、重扫、目录刷新和追踪回执分别断言扫描次数与写入次数。两个工具页共享同一范围的扫描结果，切页或关闭后忽略旧请求。
 
 ```sh
 node --test tests/agent-inventory.test.cjs tests/skill-inventory.test.cjs tests/tool-list.test.cjs tests/mcp-clients.test.cjs tests/mcp-installer.test.cjs tests/mcp-connector-view.test.cjs tests/local-api-activity.test.cjs
@@ -263,4 +393,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** 发布 S0 前先部署双语手册，逐页核对官网链接，再发布对应插件。S1 从目录约定、同刊多源样例和本地只读匹配开始。S0.4 继续补充支持矩阵，S2 仅在已经验证的环境中启用原生写入。
+**下一步。** S1.1 优先交付 `registryTypes.ts`、工具样例和期刊边界样例。S4 同步开始 S4.1 与 S4.2。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。
