@@ -2,6 +2,7 @@ import { parse as parseToml } from "smol-toml";
 import { isMap, isSeq, isScalar, parseDocument } from "yaml";
 import { type Client, parseClientSettings } from "../mcpConfig";
 import { clientPaths } from "./clients";
+import { scanPlugins } from "./plugins";
 import {
   type InventoryFiles,
   type LocalInstance,
@@ -112,17 +113,10 @@ function* cordis(source: string): Iterable<Declaration> {
 
 function* declarations(
   client: Client,
-  source: string,
+  root: RecordValue,
   issues: Set<ScanIssue>,
 ): Iterable<Declaration> {
-  if (client === "deepseek-harness") {
-    yield* cordis(source);
-    return;
-  }
   const toml = client === "codex" || client === "grok-build";
-  const root: RecordValue = toml
-    ? parseToml(source, { maxDepth: 64, unsafeKeyBehaviour: "throw" })
-    : parseClientSettings(source);
   function* group(settings: RecordValue, project?: string) {
     const servers = settings[toml ? "mcp_servers" : "mcpServers"];
     if (servers === undefined) return;
@@ -150,6 +144,37 @@ function* declarations(
   }
 }
 
+// Manifest references are literals relative to the verified plugin root.
+// Check each ancestor before resolving its children, including on Windows.
+async function pluginFile(
+  files: InventoryFiles,
+  root: string,
+  ref: string,
+  stopped: () => boolean,
+) {
+  const parts = ref.replace(/^\.\//, "").split("/");
+  if (
+    ref.length > 256 ||
+    parts.length > 8 ||
+    !ref.endsWith(".json") ||
+    parts.some(
+      (part, i) =>
+        !(i === parts.length - 1 && part === ".mcp.json") &&
+        !/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(part),
+    )
+  )
+    throw new Error("Invalid plugin reference");
+  let path = root;
+  for (const part of parts) {
+    path = files.join(path, part);
+    if (stopped() || !(await files.exists(path))) return;
+    if (stopped()) return;
+    if ((await files.realPath(path)) !== path)
+      throw new Error("Linked plugin reference");
+  }
+  return path;
+}
+
 const runtimes = new Set([
   "node",
   "npx",
@@ -175,7 +200,16 @@ export async function scanServers(
   const missing = new Map<string, boolean>();
   let count = 0;
 
-  async function add(entry: Declaration, path: string, custom: boolean) {
+  // A malformed or oversized manifest does not cancel other plugins.
+  const maxServers = 512;
+  const stopped = () => cancelled() || count > maxServers;
+  async function add(
+    entry: Declaration,
+    path: string,
+    custom: boolean,
+    plugin?: LocalInstance["plugin"],
+  ) {
+    if (++count > maxServers) return issues.add("limit");
     const { config: settings, alias, project, index } = entry;
     const name = safeText(alias);
     if (!name || !object(settings)) return issues.add("invalid");
@@ -209,11 +243,17 @@ export async function scanServers(
         : typeof url !== "string" ||
           !/^(?:https?:\/\/\S+|\$\{[^}]+\}\S*)$/i.test(url) ||
           type === "stdio" ||
-          (client === "claude-code" && !type)
+          (client === "claude-code" && !type && !plugin)
     )
       return issues.add("invalid");
 
-    const scope = project !== undefined ? "project" : custom ? "extra" : "user";
+    const scope = plugin
+      ? "plugin"
+      : project !== undefined
+        ? "project"
+        : custom
+          ? "extra"
+          : "user";
     const instance: LocalInstance = {
       id: await files.digest(
         JSON.stringify([
@@ -234,6 +274,7 @@ export async function scanServers(
         settings.enabled === false ||
         settings.disabled === true,
     };
+    if (plugin) instance.plugin = plugin;
     if (stdio) {
       instance.transport = "stdio";
       // Only look for known runtimes in the bounded client search path.
@@ -259,14 +300,16 @@ export async function scanServers(
     instances.push(instance);
   }
 
+  let codexSettings: RecordValue | null = null;
   const primary = paths.serverFile(client);
-  const locations = new Set([primary, ...extra]);
-  for (let path of locations) {
-    if (cancelled()) break;
+  const locations = new Set<string>();
+  async function scanConfig(path: string) {
+    if (stopped() || locations.has(path)) return;
+    locations.add(path);
     const custom = path !== primary;
     if (!paths.absolute(path)) {
       issues.add("path");
-      continue;
+      return;
     }
     let source;
     try {
@@ -283,32 +326,113 @@ export async function scanServers(
           "antigravity",
           "mcp_config.json",
         );
-        locations.delete(path);
+        locations.add(path);
         source = await files.read(path);
       }
     } catch (error) {
       issues.add(scanIssue(error));
-      continue;
+      return;
     }
     if (source === undefined) {
       if (custom) issues.add("path");
-      continue;
+      return;
     }
-    if (cancelled()) break;
+    if (cancelled()) return;
     try {
-      for (const entry of declarations(client, source, issues)) {
-        if (cancelled()) break;
-        if (++count > 512) {
-          issues.add("limit");
-          break;
-        }
+      let entries: Iterable<Declaration>;
+      if (client === "deepseek-harness") entries = cordis(source);
+      else {
+        const root =
+          client === "codex" || client === "grok-build"
+            ? parseToml(source, { maxDepth: 64, unsafeKeyBehaviour: "throw" })
+            : parseClientSettings(source);
+        if (!custom && client === "codex") codexSettings = root;
+        entries = declarations(client, root, issues);
+      }
+      for (const entry of entries) {
+        if (stopped()) break;
         await add(entry, path, custom);
       }
     } catch {
       // Parser errors can contain entire lines from the user's configuration.
       issues.add("invalid");
     }
-    if (issues.has("limit")) break;
+  }
+  // A plugin file may also be selected as an extra. Its native parser
+  // and owner take precedence over a generic client configuration.
+  await scanConfig(primary);
+  if (!stopped() && (client === "codex" || client === "claude-code")) {
+    await scanPlugins(
+      files,
+      client,
+      stopped,
+      issues,
+      async ({ root, info, mcp }) => {
+        // An absent declaration falls back to .mcp.json. Explicit declarations
+        // never cause discovery of siblings, nested references or project files.
+        const refs = Array.isArray(mcp)
+          ? mcp
+          : [mcp === undefined ? ".mcp.json" : mcp];
+        const inline = new Set<string>();
+        for (const ref of refs.slice(0, 8)) {
+          if (stopped()) return;
+          let path = root;
+          let config: unknown = ref;
+          if (typeof ref === "string") {
+            let source;
+            try {
+              const file = await pluginFile(files, root, ref, stopped);
+              if (!file) {
+                if (mcp !== undefined && !stopped()) issues.add("path");
+                continue;
+              }
+              if (locations.has(file) || stopped()) continue;
+              locations.add(file);
+              path = file;
+              source = await files.read(path);
+            } catch (error) {
+              issues.add(scanIssue(error));
+              continue;
+            }
+            if (stopped()) return;
+            try {
+              config =
+                source === undefined ? undefined : parseClientSettings(source);
+            } catch {
+              issues.add("invalid");
+              continue;
+            }
+          }
+          // A manifest's inline map is already unwrapped. Any key, even
+          // "mcpServers", names an individual server there.
+          const servers =
+            typeof ref === "string" && object(config) && "mcpServers" in config
+              ? config.mcpServers
+              : config;
+          if (!object(servers)) {
+            issues.add("invalid");
+            continue;
+          }
+          for (const [alias, entry] of Object.entries(servers)) {
+            if (stopped()) return;
+            if (path === root) {
+              if (inline.has(alias)) {
+                issues.add("invalid");
+                continue;
+              }
+              inline.add(alias);
+            }
+            await add({ alias, config: entry }, path, false, info);
+          }
+        }
+        if (refs.length > 8) issues.add("limit");
+      },
+      client === "codex" ? codexSettings : undefined,
+    );
+  }
+  for (const path of extra) {
+    if (stopped()) break;
+    await scanConfig(path);
   }
   return { instances, issues: [...issues] };
 }

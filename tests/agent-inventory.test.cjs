@@ -487,3 +487,75 @@ ${prefix}
   const b = await scanServers(files, "deepseek-harness");
   assert.deepEqual(b.instances.slice(1), a.instances);
 });
+
+test("plugin cache metadata and explicitly declared MCP files are read exactly once", async (t) => {
+  const { files, load, put, reads, logs } = fixture(t);
+  const { scanServers } = load("mcpServers");
+  files.children = async (p) =>
+    fs.readdirSync(p).map((name) => path.join(p, name));
+  files.realPath = async (p) =>
+    fs.lstatSync(p).isSymbolicLink() ? fs.realpathSync(p) : p;
+  for (const client of ["codex", "claude-code"]) {
+    const codex = client === "codex";
+    const root = codex ? ".codex" : ".claude";
+    const primary = codex
+      ? put(".codex/config.toml", '[plugins."library@lab"]\nenabled=false')
+      : put(
+          ".claude.json",
+          '{"projects":{"/PRIVATE":{"mcpServers":{"project":{"command":"local"}}}}}',
+        );
+    const expected = [primary];
+    if (!codex)
+      expected.push(
+        put(".claude/settings.json", '{"enabledPlugins":{"library@lab":true}}'),
+      );
+    const folder = root + "/plugins/cache/lab/library/1.0";
+    const meta = codex ? ".codex-plugin" : ".claude-plugin";
+    expected.push(
+      put(
+        folder + "/" + meta + "/plugin.json",
+        JSON.stringify({ mcpServers: "./tools/mcp.json" }),
+      ),
+    );
+    expected.push(
+      put(
+        folder + "/tools/mcp.json",
+        JSON.stringify({
+          mcpServers: {
+            papers: {
+              url: "https://mcp.example/PRIVATE",
+              headers: { Authorization: "Bearer PRIVATE" },
+            },
+          },
+        }),
+      ),
+    );
+    put(folder + "/.mcp.json", "PRIVATE");
+    const before = expected.map((p) => fs.statSync(p).mtimeMs);
+    reads.length = 0;
+    const result = await scanServers(files, client);
+    assert.deepEqual(Array.from(result.issues), []);
+    assert.deepEqual(reads, expected);
+    assert.deepEqual(
+      expected.map((p) => fs.statSync(p).mtimeMs),
+      before,
+    );
+    assert.deepEqual(
+      Array.from(result.instances, (i) => i.scope),
+      codex ? ["plugin"] : ["project", "plugin"],
+    );
+    const item = result.instances.at(-1);
+    assert.equal(item.name, "papers");
+    assert.deepEqual(
+      { ...item.plugin },
+      {
+        name: "library",
+        marketplace: "lab",
+        version: "1.0",
+        state: codex ? "disabled" : "enabled",
+      },
+    );
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE|mcp\.example|Bearer/);
+    assert.deepEqual(logs, []);
+  }
+});
