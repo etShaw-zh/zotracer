@@ -159,6 +159,31 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   };
 }
 
+test("the tool pages use the application registry for checks and subscriptions", async () => {
+  const env = setup();
+  const events = [];
+  env.registry.refresh = async (reason) => events.push(reason);
+  env.registry.onChange = (listener) => {
+    events.push("listen");
+    listener();
+    return () => events.push("detach");
+  };
+  await env.hooks.onStartup();
+  try {
+    const { Tools } = env.Zotero.ZoTracer;
+    assert.deepEqual(events, []);
+    await Tools.checkCatalog();
+    assert.deepEqual(events, ["enter"]);
+    const off = Tools.onChange(() => events.push("changed"));
+    off();
+    assert.deepEqual(events, ["enter", "listen", "changed", "detach"]);
+  } finally {
+    env.finishClose();
+    await env.hooks.onShutdown();
+  }
+  assert.equal(env.registry.stopped, true);
+});
+
 test("application quit closes the plugin database and waits for it", async () => {
   const env = setup();
   await env.hooks.onStartup();

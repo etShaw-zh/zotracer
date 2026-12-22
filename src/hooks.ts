@@ -115,7 +115,6 @@ async function onStartup() {
   plugin.DatabaseManager = DatabaseManager;
   mcpReceiver = new McpReceiver((event) => dbManager.recordMcpActivity(event));
   plugin.Mcp = mcpReceiver;
-  plugin.Tools = new ToolInventory();
   plugin.ResearchNavigation = ResearchNavigation.getInstance();
   if (typeof __env__ !== "undefined" && __env__ === "development") {
     try {
@@ -135,6 +134,7 @@ async function onStartup() {
   if (Zotero.closing || storageStopped) return;
   registry = createRegistry(createRegistryPlatform());
   plugin.Registry = registry;
+  plugin.Tools = new ToolInventory(undefined, registry);
   plugin.JournalSources = createJournalSources(registry, {
     stopped: () => storageStopped,
   });
