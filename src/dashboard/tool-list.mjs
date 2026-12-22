@@ -448,22 +448,38 @@ export function bindToolList(ui, api, kind) {
     resetEditor();
     render();
   }
-  let unsubscribe;
+  let unsubscribe, checkOnEntry;
+  let catalogChanged = false;
   function stopWatching() {
     unsubscribe?.();
-    unsubscribe = undefined;
+    unsubscribe = checkOnEntry = undefined;
+    catalogChanged = false;
   }
   function watchCatalog() {
-    if (!mode.discover || !data.canRefresh || unsubscribe || !api?.onChange)
-      return;
+    if (!mode.discover || unsubscribe || !api?.onChange) return;
     let live = true;
     try {
-      const off = api.onChange(() => live && load("view"));
+      const off = api.onChange(() => {
+        if (!live) return;
+        // A check started in Journal Radar may finish while the tool page
+        // is matching local instances. Coalesce notifications until idle.
+        if (busy) {
+          catalogChanged = true;
+          return;
+        }
+        return load("view");
+      });
       unsubscribe = () => {
         live = false;
         off?.();
       };
-      Promise.resolve(api.checkCatalog()).catch(failed);
+      checkOnEntry = () => {
+        try {
+          Promise.resolve(api.checkCatalog()).catch(failed);
+        } catch {
+          failed();
+        }
+      };
     } catch {
       failed();
     }
@@ -487,9 +503,11 @@ export function bindToolList(ui, api, kind) {
     // Another window can refresh the shared registry while Mine is open.
     // A throttled enter check won't notify us, so read the local snapshot
     // before requesting an update. Agent files stay untouched.
-    const projection =
-      mode.discover && data.canRefresh && api?.onChange && !busy;
-    const pending = projection ? load("view") : render();
+    watchCatalog();
+    const pending =
+      mode.discover && data.canRefresh && !busy && unsubscribe
+        ? load("view")
+        : render();
     ui.updatePageTour?.();
     return pending;
   }
@@ -645,14 +663,19 @@ export function bindToolList(ui, api, kind) {
     const cancelled = () => request !== revision || ui.view !== kind;
     busy = operation;
     failure = "";
+    watchCatalog();
     render();
     try {
-      const result =
+      let result =
         operation === "open" && api.open
           ? await api.open(kind, cancelled)
           : operation === "scan" || operation === "open"
             ? await api.scan(kind, cancelled)
             : await api.view(kind, operation === "refresh", cancelled);
+      while (!cancelled() && catalogChanged) {
+        catalogChanged = false;
+        result = await api.view(kind, false, cancelled);
+      }
       if (!cancelled() && result) data = result;
     } catch {
       if (!cancelled())
@@ -661,7 +684,9 @@ export function bindToolList(ui, api, kind) {
       if (!cancelled()) {
         busy = false;
         render();
-        watchCatalog();
+        const check = checkOnEntry;
+        checkOnEntry = undefined;
+        if (data.canRefresh) check?.();
       }
     }
   }

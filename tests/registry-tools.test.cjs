@@ -207,6 +207,81 @@ for (const kind of ["connectors", "skills"]) {
 
   test(
     kind +
+      ": an update during snapshot projection cannot reinstate a withdrawn tool",
+    async (t) => {
+      const env = setup({ auto: false });
+      const { inventory, reads } = clients(t, env.registry);
+      const { tab, text } = await openPage(t, inventory, kind);
+      const before = reads.length;
+      const started = Promise.withResolvers(),
+        finish = Promise.withResolvers();
+      const snapshot = env.registry.snapshot;
+      t.mock.method(
+        env.registry,
+        "snapshot",
+        async (k) => {
+          const stale = await snapshot(k);
+          started.resolve();
+          await finish.promise;
+          return stale;
+        },
+        { times: 1 },
+      );
+      const opening = tab("discover");
+      await started.promise;
+      env.remote = pack({ [kind]: [] }, 2);
+      await env.registry.refresh("manual");
+      finish.resolve();
+      await opening;
+      assert.match(text(), /No recommendations yet/);
+      assert.equal(reads.length, before);
+      assert.equal(env.calls.length, 2);
+    },
+  );
+
+  test(
+    kind +
+      ": a filtered display label cannot discard a valid withdrawal in the same snapshot",
+    async (t) => {
+      const env = setup();
+      const { inventory } = clients(t, env.registry);
+      await inventory.scan(kind);
+      const retired = {
+        id: entry.id,
+        source: entry.source,
+        ...(entry.resourcePath ? { resourcePath: entry.resourcePath } : {}),
+        status: "withdrawn",
+        statusReason: "Retired by maintainer",
+      };
+      const other = {
+        ...entry,
+        id: "other-tool",
+        source: "https://code.test/editors/academic",
+        name: "Research https://lab.test/private",
+        ...(kind === "connectors" ? { target: "npm:other-tool" } : {}),
+      };
+      const filtered = {
+        ...other,
+        id: "s".repeat(64),
+        source: "https://code.test/tools/third",
+        ...(kind === "connectors" ? { target: "npm:third-tool" } : {}),
+      };
+      env.remote = pack({ [kind]: [retired, other, filtered] }, 2);
+      const fresh = await inventory.view(kind, true);
+      assert.equal((await env.registry.snapshot(kind)).origin, "remote");
+      assert.equal(fresh.offline, false);
+      assert.equal(fresh.catalog.length, 1);
+      assert.equal(fresh.catalog[0].name, "other-tool");
+      assert.equal(
+        fresh.local.find((row) => row.communityId === entry.id).status,
+        "withdrawn",
+      );
+      assert.doesNotMatch(JSON.stringify(fresh), /lab\.test|s{64}/);
+    },
+  );
+
+  test(
+    kind +
       ": withdrawal hides recommendations through a bad delta, outage and cache rollback",
     async (t) => {
       const env = setup();

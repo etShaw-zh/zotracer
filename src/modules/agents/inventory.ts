@@ -29,12 +29,14 @@ async function normalizeCatalog(
   catalog: CatalogTool[],
 ) {
   const seen = new Set<string>();
-  return Promise.all(
+  const rows = await Promise.all(
     catalog.map(async (item) => {
       const id = safeText(item.id);
-      const name = safeText(item.name);
-      if (!id || !name || seen.has(id))
-        throw new Error("Invalid catalog entry");
+      // Display filters are stricter than the catalog schema. A blocked
+      // label must not roll back valid withdrawals in the same snapshot.
+      if (!id) return;
+      const name = safeText(item.name) || id;
+      if (seen.has(id)) throw new Error("Invalid catalog entry");
       seen.add(id);
       const source = projectSource(item.source);
       const path = resourcePath(item.resourcePath);
@@ -77,6 +79,7 @@ async function normalizeCatalog(
       };
     }),
   );
+  return rows.filter((item) => item !== undefined);
 }
 type Catalog = Awaited<ReturnType<typeof normalizeCatalog>>;
 
