@@ -81,6 +81,65 @@ async function openPage(t, inventory, kind) {
 for (const kind of ["connectors", "skills"]) {
   const entry = data[kind][0];
   test(
+    kind + ": two dashboards share a first scan and both render the results",
+    async (t) => {
+      const env = setup({ auto: false });
+      const { inventory, reads } = clients(t, env.registry);
+      const [a, b] = await Promise.all([
+        openPage(t, inventory, kind),
+        openPage(t, inventory, kind),
+      ]);
+      assert.ok(a.find("tool-row"));
+      assert.equal(a.text(), b.text());
+      const count = reads.length;
+      assert.ok(count > 0);
+      await a.find("tool-rescan").click();
+      assert.equal(reads.length, count * 2);
+      await Promise.all([a.tab("discover"), b.tab("discover")]);
+      assert.ok(a.find("tool-row"));
+      assert.equal(a.text(), b.text());
+      assert.equal(env.calls.length, 0);
+    },
+  );
+
+  test(
+    kind +
+      ": entering Discover during a rescan sees an earlier withdrawal from Journal Radar",
+    async (t) => {
+      const env = setup({ auto: false });
+      const { inventory, reads } = clients(t, env.registry);
+      const { find, tab, text } = await openPage(t, inventory, kind);
+      const started = Promise.withResolvers();
+      const finish = Promise.withResolvers();
+      const snapshot = env.registry.snapshot;
+      t.mock.method(
+        env.registry,
+        "snapshot",
+        async (k) => {
+          const old = await snapshot(k);
+          started.resolve();
+          await finish.promise;
+          return old;
+        },
+        { times: 1 },
+      );
+      const rescanning = find("tool-rescan").click();
+      await started.promise;
+      const before = reads.length;
+      env.remote = pack({ [kind]: [] }, 2);
+      await env.registry.refresh("manual");
+      await tab("discover");
+      const stale = find("tool-row");
+      finish.resolve();
+      await rescanning;
+      assert.ok(!stale, "must not flash the old recommendation while busy");
+      assert.match(text(), /No recommendations yet/);
+      assert.equal(reads.length, before);
+      assert.equal(env.calls.length, 2);
+    },
+  );
+
+  test(
     kind +
       ": Mine rescans offline and Discover distinguishes missing and empty snapshots",
     async (t) => {

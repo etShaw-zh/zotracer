@@ -504,6 +504,9 @@ export function bindToolList(ui, api, kind) {
     // A throttled enter check won't notify us, so read the local snapshot
     // before requesting an update. Agent files stay untouched.
     watchCatalog();
+    // An in-flight Mine scan may already hold a snapshot from before we
+    // subscribed. Recheck it after the scan just like a live notification.
+    if (mode.discover && busy && unsubscribe) catalogChanged = true;
     const pending =
       mode.discover && data.canRefresh && !busy && unsubscribe
         ? load("view")
@@ -512,7 +515,12 @@ export function bindToolList(ui, api, kind) {
     return pending;
   }
   function renderRows() {
-    const { rows: items, total } = filterTools(data, mode);
+    // On entry, never render cached recommendations before the current
+    // snapshot has confirmed they are still available.
+    const { rows: items, total } =
+      busy && checkOnEntry && data.canRefresh
+        ? { rows: [], total: 0 }
+        : filterTools(data, mode);
     count.textContent = tr("count", {
       shown: ui.number(items.length),
       total: ui.number(total),

@@ -191,7 +191,13 @@ export class ToolInventory {
     { key: string; source: string; resourcePath: string }
   >();
   private catalogs = new Map<Kind, Catalog>();
-  private revisions = new Map<Kind, symbol>();
+  private scans = new Map<
+    Kind,
+    {
+      readers: Array<() => boolean>;
+      result: ReturnType<ToolInventory["collect"]>;
+    }
+  >();
 
   constructor(
     private adapter?: InventoryFiles,
@@ -271,7 +277,7 @@ export class ToolInventory {
     this.prefs.set(prefix + "scope", JSON.stringify(settings), true);
     this.snapshots.clear();
     this.connectorMatches.clear();
-    this.revisions.clear();
+    this.scans.clear();
   }
 
   setChoice(id: string, choice: Choice) {
@@ -302,9 +308,32 @@ export class ToolInventory {
 
   async scan(kind: Kind, stopped: () => boolean = () => false) {
     if (stopped()) return;
-    const revision = Symbol(kind);
-    this.revisions.set(kind, revision);
-    const cancelled = () => stopped() || this.revisions.get(kind) !== revision;
+    // Dashboard windows share a scope. Only abandon a scan when the scope
+    // changes or every window waiting for that scan has left the page.
+    let scan = this.scans.get(kind);
+    if (scan && !scan.readers.every((left) => left())) {
+      scan.readers.push(stopped);
+    } else {
+      const readers = [stopped];
+      const cancelled = () =>
+        this.scans.get(kind)?.readers !== readers ||
+        readers.every((left) => left());
+      scan = {
+        readers,
+        result: Promise.resolve().then(() => this.collect(kind, cancelled)),
+      };
+      this.scans.set(kind, scan);
+    }
+    try {
+      const result = await scan.result;
+      return stopped() ? undefined : result;
+    } finally {
+      if (this.scans.get(kind) === scan) this.scans.delete(kind);
+    }
+  }
+
+  private async collect(kind: Kind, cancelled: () => boolean) {
+    if (cancelled()) return;
     const files = this.files();
     const results = await Promise.all(
       this.scope(kind, true).map(async ({ client, enabled, extra }) => {

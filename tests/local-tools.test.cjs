@@ -508,6 +508,45 @@ test("a cancelled replacement scan cannot publish a stale scope or supersede a l
   assert.equal((await service.view("skills")).local.length, 1);
 });
 
+test("closing one window during the first scan leaves the other window's scan intact", async () => {
+  const { load, skill, calls } = fixture();
+  skill(".codex/skills/one", "Zotero");
+  const service = load();
+  let closed = false;
+  const first = service.open("skills");
+  const second = service.open("skills", () => closed);
+  closed = true;
+  assert.equal(await second, undefined);
+  assert.equal((await first).local.length, 1);
+  assert.equal(calls.length, 1);
+});
+
+test("changing the shared scope invalidates in-flight scans in both windows", async () => {
+  const { load, skill, catalog } = fixture();
+  skill(".codex/skills/one", "Zotero");
+  const service = load();
+  const entered = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const original = catalog.snapshot.bind(catalog);
+  catalog.snapshot = async (...args) => {
+    entered.resolve();
+    await resume.promise;
+    return original(...args);
+  };
+  const first = service.open("skills");
+  const second = service.open("skills");
+  await entered.promise;
+  service.saveScope("connectors", [
+    { client: "codex", enabled: false, extra: [] },
+  ]);
+  const fresh = service.open("skills");
+  resume.resolve();
+  assert.equal(await first, undefined);
+  assert.equal(await second, undefined);
+  assert.equal((await fresh).local.length, 0);
+  assert.equal((await service.view("skills")).local.length, 0);
+});
+
 test("invalid stored scope does not silently expand the scan to every client", async () => {
   const { load, reads, stored } = fixture();
   stored.set("extensions.zotero.zotracer.tools.scope", "{INVALID");
