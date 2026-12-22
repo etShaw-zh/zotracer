@@ -129,6 +129,8 @@ Reading history stays on your device. Anonymous statistics are off by default. O
 
 Choose your appearance and interface language. Reload the dashboard to apply a new language. This tab also shows your version and lets you check for updates.
 
+**Community catalog** checks the ZoTracer website for journals, connectors and skills every 24 hours by default. Turn off **Check for community catalog updates automatically** to keep using the local copy. This setting is independent of plugin updates. Catalog checks leave Zotero feeds and local tools alone and never upload your library contents.
+
 <!-- guide:settings-status -->
 
 ### Status bar

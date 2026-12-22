@@ -721,6 +721,15 @@ function attach(ui, zotero, win) {
   }
 
   function buildUpdate(panel) {
+    sectionHeading(panel, "settings-section-registry");
+    settingSwitch(
+      panel,
+      "settings-registry-auto",
+      readPref(zotero, "registryAutoUpdate", true) !== false,
+      (checked) => writePref(zotero, "registryAutoUpdate", checked),
+      "settings-registry-auto",
+      "settings-registry-auto-description",
+    );
     sectionHeading(panel, "settings-section-update");
     const update = card(panel, "settings-update-auto", null);
     switchRow(

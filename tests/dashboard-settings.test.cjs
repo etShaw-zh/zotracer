@@ -393,6 +393,25 @@ test("the updates section honours stored notification preferences", async () => 
   assert.equal(f.find("settings-updates-related").checked, false);
 });
 
+test("community updates default on and remain independent of plugin updates", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  const toggle = f.find("settings-registry-auto");
+  assert.equal(toggle.checked, true);
+  assert.equal(toggle.attributes.role, "switch");
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.dashboard.registryAutoUpdate"),
+    false,
+  );
+  assert.equal(f.find("settings-auto-update").checked, false);
+  f.ui.renderSettings();
+  await flush();
+  assert.equal(f.find("settings-registry-auto").checked, false);
+});
+
 test("toggles persist the automatic update and debug preferences", async () => {
   const f = frontend();
   f.ui.renderSettings();

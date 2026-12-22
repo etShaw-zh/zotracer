@@ -27,6 +27,16 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   const events = [];
   const listeners = [];
   const connections = [];
+  const registry = {
+    started: false,
+    stopped: false,
+    async start() {
+      this.started = true;
+    },
+    stop() {
+      this.stopped = true;
+    },
+  };
   let finishClose;
   const closed = new Promise((resolve) => {
     finishClose = resolve;
@@ -75,6 +85,8 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
     },
     {
       "../package.json": require("../package.json"),
+      "./modules/registry": { createRegistry: () => registry },
+      "./modules/registryPlatform": { createRegistryPlatform: () => ({}) },
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/mcpReceiver": loadTS("src/modules/mcpReceiver.ts", {
         Zotero,
@@ -115,6 +127,8 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
             },
             async openActivityLogWindow() {
               assert.ok(Zotero.ZoTracer.DatabaseManager);
+              assert.equal(Zotero.ZoTracer.Registry, registry);
+              assert.ok(registry.started);
               events.push("dashboard-opened");
             },
           }),
@@ -124,6 +138,7 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   );
   return {
     hooks,
+    registry,
     Zotero,
     DatabaseManager,
     events,
@@ -142,6 +157,7 @@ test("application quit closes the plugin database and waits for it", async () =>
     "must register application shutdown cleanup",
   );
   const closing = env.listeners[0]();
+  assert.equal(env.registry.stopped, true);
   await new Promise(setImmediate);
   assert.equal(typeof closing?.then, "function");
   assert.deepEqual(env.events, ["closing"]);
@@ -156,6 +172,7 @@ test("addon shutdown waits for database closure before removing resources", asyn
   const env = setup();
   await env.hooks.onStartup();
   const closing = env.hooks.onShutdown();
+  assert.equal(env.registry.stopped, true);
   await new Promise(setImmediate);
   assert.deepEqual(env.events, ["closing"]);
   env.finishClose();

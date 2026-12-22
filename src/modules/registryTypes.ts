@@ -45,19 +45,72 @@ export type ToolEntry = ToolKey &
     | Readonly<{ status: "withdrawn"; statusReason: string }>
   );
 
-type RegistryIssue = "offline" | "invalid" | "incompatible" | "unavailable";
+export type RegistryIssue =
+  | "offline"
+  | "invalid"
+  | "incompatible"
+  | "unavailable";
 
-export type ToolSnapshot =
+export type Snapshot<Entry> =
   | {
       origin: "bundled" | "cache" | "remote";
       revision: string;
       /** Time of the last successful check, null before the first check. */
       checkedAt: string | null;
-      entries: readonly ToolEntry[];
+      entries: readonly Entry[];
       /** A failed refresh can leave a usable snapshot. */
       issue?: RegistryIssue;
     }
   | { origin: "none"; issue: RegistryIssue };
+
+export type ToolSnapshot = Snapshot<ToolEntry>;
+
+export type Classification = Readonly<{
+  primary: string;
+  secondary?: readonly string[];
+  topics?: readonly string[];
+}>;
+
+export type JournalSource = Readonly<{
+  sourceId: string;
+  scope: "online-first" | "current-issue" | "all" | "topic";
+  status: "active" | "degraded" | "deprecated" | "withdrawn";
+  statusReason?: string;
+  officialUrl?: string;
+  adaptedUrl?: string;
+  preferred?: "official" | "adapted";
+  aliases?: readonly string[];
+  classification?: Classification;
+  verification?: Readonly<Record<string, unknown>>;
+}>;
+
+export type JournalEntry = Readonly<{
+  journalId: string;
+  title: string;
+  publisher: string;
+  homepage: string;
+  issn?: string;
+  eissn?: string;
+  languages: readonly string[];
+  aliases?: readonly string[];
+  classification?: Classification;
+  classificationBasis: string;
+  multidisciplinary?: boolean;
+  sources: readonly JournalSource[];
+}>;
+
+export type Vocabulary = Readonly<{
+  entries: readonly Readonly<{
+    id: string;
+    name: Readonly<Record<string, string>>;
+    parent?: string;
+    aliases?: readonly string[];
+    disciplines?: readonly string[];
+  }>[];
+}>;
+export type JournalSnapshot = Snapshot<JournalEntry> & {
+  taxonomy?: Readonly<{ disciplines: Vocabulary; topics: Vocabulary }>;
+};
 
 export interface ToolRegistry {
   /** Read the local snapshot without checking the network or scanning clients. */

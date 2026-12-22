@@ -77,6 +77,26 @@ function verify(outDir, manifest) {
   return data;
 }
 
+test("the plugin embeds exactly the verified live shards without Pages history", async (t) => {
+  const { run, item, save, outDir, root } = repo(t);
+  save();
+  const manifest = await run();
+  const { bundledRegistry } = await pipeline();
+  const payload = bundledRegistry(root, new Date(start));
+  assert.deepEqual(payload.manifest, manifest);
+  assert.deepEqual(Object.keys(payload).sort(), ["manifest", "shards"]);
+  for (const [key, file] of Object.entries(manifest.files)) {
+    assert.equal(
+      payload.shards[key],
+      fs.readFileSync(path.join(outDir, file.path), "utf8"),
+    );
+  }
+  assert.equal(
+    JSON.parse(payload.shards.journals)[0].journalId,
+    item.journalId,
+  );
+});
+
 test("empty registry publishes real vocabulary and three empty arrays, no fixtures or staging files", async (t) => {
   const { run, outDir } = repo(t);
   const first = await run();

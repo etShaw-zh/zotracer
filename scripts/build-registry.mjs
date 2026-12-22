@@ -108,15 +108,7 @@ function writeJSON(path, data) {
   renameSync(temp, path);
 }
 
-export function buildRegistry({
-  root = join(project, "registry"),
-  baseRoot,
-  outDir = join(project, "dist/site/registry"),
-  history = join(project, "dist/registry-history.json"),
-  previous,
-  now = new Date(),
-} = {}) {
-  const prior = previous ? restore(previous) : undefined;
+function prepare(root, now, prior, baseRoot) {
   for (const folder of ["", ...kinds]) {
     const dir = join(root, folder);
     if (!lstatSync(dir).isDirectory())
@@ -129,7 +121,32 @@ export function buildRegistry({
   if (manifest.revision === prior?.manifest.revision)
     manifest.generatedAt = prior.manifest.generatedAt;
   validateRecord("manifest", manifest);
+  return { manifest, catalog };
+}
 
+// The XPI is built from reviewed sources only. Local Pages history must never
+// change what is shipped to a fresh installation.
+export function bundledRegistry(
+  root = join(project, "registry"),
+  now = new Date(),
+) {
+  const { manifest, catalog } = prepare(root, now);
+  return {
+    manifest,
+    shards: Object.fromEntries(kinds.map((k) => [k, json(catalog[k])])),
+  };
+}
+
+export function buildRegistry({
+  root = join(project, "registry"),
+  baseRoot,
+  outDir = join(project, "dist/site/registry"),
+  history = join(project, "dist/registry-history.json"),
+  previous,
+  now = new Date(),
+} = {}) {
+  const prior = previous ? restore(previous) : undefined;
+  const { manifest, catalog } = prepare(root, now, prior, baseRoot);
   const contents = new Map();
   for (const kind of kinds)
     contents.set(manifest.files[kind].path, json(catalog[kind]));

@@ -2,6 +2,8 @@ import { ResearchNavigation } from "./modules/researchNavigation";
 import { DiagnosticLog } from "./modules/diagnostics";
 import { config, version } from "../package.json";
 import { PluginUpdater } from "./modules/pluginUpdater";
+import { createRegistry, type CommunityRegistry } from "./modules/registry";
+import { createRegistryPlatform } from "./modules/registryPlatform";
 import { getString, initLocale } from "./utils/locale";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -21,10 +23,13 @@ let notifierID: string | undefined;
 let storageStopped = false;
 let updateScheduler: UpdateScheduler | undefined;
 let mcpReceiver: McpReceiver | undefined;
+let registry: CommunityRegistry | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
+  registry?.stop();
+  registry = undefined;
   diagnostics.record("storage.stopping");
   mcpReceiver?.stop();
   mcpReceiver = undefined;
@@ -57,6 +62,7 @@ async function onStartup() {
       Diagnostics?: DiagnosticLog;
       version?: string;
       Updater?: PluginUpdater;
+      Registry?: CommunityRegistry;
     };
   };
   const plugin = (host.ZoTracer ??= {});
@@ -121,6 +127,11 @@ async function onStartup() {
     }
   }
   plugin.HttpClient = HttpClient;
+  if (Zotero.closing || storageStopped) return;
+  registry = createRegistry(createRegistryPlatform());
+  plugin.Registry = registry;
+  // Windows read the same initialization promise. Profile I/O never delays startup.
+  void registry.start().catch(() => diagnostics.record("registry.failed"));
   const updater = new PluginUpdater({
     get manager() {
       return ChromeUtils.importESModule(

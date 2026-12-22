@@ -1,8 +1,10 @@
-import { copyFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
 import { buildDashboardBundle } from "./scripts/build-dashboard.mjs";
+import { bundledRegistry } from "./scripts/build-registry.mjs";
+import { registryValidatorPlugin } from "./scripts/registry/plugin.mjs";
 
 export default defineConfig({
   source: ["src", "addon"],
@@ -28,6 +30,10 @@ export default defineConfig({
     // The dashboard scripts ship as one bundle built from src/dashboard.
     hooks: {
       "build:bundle": async (ctx) => {
+        await writeFile(
+          join(ctx.dist, "addon/content/registry.json"),
+          JSON.stringify(bundledRegistry()),
+        );
         await copyFile(
           "scripts/mcp-activity.cjs",
           join(ctx.dist, "addon/content/mcp-activity.cjs"),
@@ -49,6 +55,7 @@ export default defineConfig({
     esbuildOptions: [
       {
         entryPoints: ["src/index.ts"],
+        plugins: [registryValidatorPlugin],
         define: {
           __env__: `"${process.env.NODE_ENV}"`,
         },
