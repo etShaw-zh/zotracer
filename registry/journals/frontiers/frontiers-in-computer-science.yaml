@@ -1,0 +1,38 @@
+journalId: frontiers-in-computer-science
+title: Frontiers in Computer Science
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/computer-science
+eissn: 2624-9898
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: computer-science
+classificationBasis: Computer science, including software, networks and human-computer interaction.
+sources:
+  - sourceId: frontiers-in-computer-science-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/computer-science/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目可读作者和摘要，但日期未被识别，缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:41:13.530Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 20 条、DOI 0 条、刊名 0 条。作者按每篇前 8 位读取，共 74 人次，原生 76 人次。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: invalid
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

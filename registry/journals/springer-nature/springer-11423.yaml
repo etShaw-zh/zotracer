@@ -1,0 +1,47 @@
+journalId: springer-11423
+title: Educational Technology Research and Development
+aliases:
+  - ETR&D
+publisher: springer-nature
+homepage: https://link.springer.com/journal/11423
+issn: 1042-1629
+eissn: 1556-6501
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  secondary:
+    - computer-science
+  topics:
+    - educational-technology
+classificationBasis: Educational technology research, instructional design and practical development are its central concerns.
+sources:
+  - sourceId: springer-11423-all
+    scope: all
+    officialUrl: https://link.springer.com/search.rss?facet-journal-id=11423
+    aliases:
+      - https://link.springer.com/search.rss?query=&content-type=Article&sortBy=newestFirst&search-within=Journal&facet-journal-id=11423
+    preferred: official
+    status: degraded
+    statusReason: 原生条目可读标题、链接和日期。未读到作者、有效摘要、DOI 或刊名。出版社跳转可能阻止预览。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:39:33.107Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 0 条、日期 20 条、摘要 0 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: missing
+          date: native
+          abstract: invalid
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

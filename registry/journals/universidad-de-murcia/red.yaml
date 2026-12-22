@@ -1,0 +1,44 @@
+journalId: red
+title: Revista de Educación a Distancia (RED)
+aliases:
+  - RED
+publisher: universidad-de-murcia
+homepage: https://revistas.um.es/red
+eissn: 1578-7680
+languages:
+  - es
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+    - educational-technology
+classificationBasis: The journal examines digital teaching and distance education.
+sources:
+  - sourceId: red-current-issue
+    scope: current-issue
+    officialUrl: https://revistas.um.es/red/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:37.288Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: 雷达读取 7 条，标题与链接均与原生条目一致。含作者 7 条、日期 7 条、摘要 7 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

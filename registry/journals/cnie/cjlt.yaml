@@ -1,0 +1,22 @@
+journalId: cjlt
+title: Canadian Journal of Learning and Technology
+aliases:
+  - CJLT
+publisher: cnie
+homepage: https://cjlt.ca/index.php/cjlt/en
+eissn: 1499-6685
+languages:
+  - en
+  - fr
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - educational-technology
+classificationBasis: The journal studies educational technology and learning in both Canadian official languages.
+sources:
+  - sourceId: cjlt-all
+    scope: all
+    officialUrl: https://cjlt.ca/index.php/cjlt/en/gateway/plugin/WebFeedGatewayPlugin/rss2
+    status: pending
+    statusReason: 2026-12-22 两次独立在线检查均返回 No Feed，本地 XML 回放可读，待复测。

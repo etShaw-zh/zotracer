@@ -1,0 +1,42 @@
+journalId: rlt
+title: Research in Learning Technology
+aliases:
+  - RLT
+publisher: association-for-learning-technology
+homepage: https://journal.alt.ac.uk/index.php/rlt
+eissn: 2156-7077
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - educational-technology
+classificationBasis: The journal publishes research on digital resources and the use of technology in teaching and learning.
+sources:
+  - sourceId: rlt-current-issue
+    scope: current-issue
+    officialUrl: https://journal.alt.ac.uk/index.php/rlt/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:27.723Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 27 条，标题与链接均与原生条目一致。含作者 27 条、日期 27 条、摘要 27 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

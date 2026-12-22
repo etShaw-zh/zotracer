@@ -1,0 +1,41 @@
+journalId: olj
+title: Online Learning
+publisher: online-learning-consortium
+homepage: https://olj.onlinelearningconsortium.org/index.php/olj
+eissn: 2472-5730
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+    - educational-technology
+classificationBasis: The journal covers blended learning and the design of online instruction.
+sources:
+  - sourceId: olj-all
+    scope: all
+    officialUrl: https://olj.onlinelearningconsortium.org/index.php/olj/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:23.537Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 3 条，标题与链接均与原生条目一致。含作者 3 条、日期 3 条、摘要 3 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

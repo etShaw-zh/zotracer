@@ -1,0 +1,17 @@
+journalId: frontiers-in-education
+title: Frontiers in Education
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/education
+eissn: 2504-284X
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+classificationBasis: Teaching practices, educational policy and learning across levels.
+sources:
+  - sourceId: frontiers-in-education-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/education/rss
+    status: pending
+    statusReason: 2026-12-22 原生刷新成功，但抽查的原文链接多次超时或返回 504，待复测。

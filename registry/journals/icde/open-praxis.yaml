@@ -1,0 +1,41 @@
+journalId: open-praxis
+title: Open Praxis
+publisher: icde
+homepage: https://openpraxis.org/
+issn: 1369-9997
+eissn: 2304-070X
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+classificationBasis: The journal publishes studies of open, flexible and distance education.
+sources:
+  - sourceId: open-praxis-all
+    scope: all
+    officialUrl: https://account.openpraxis.org/index.php/up-j-op/gateway/plugin/WebFeedGatewayPlugin/atom
+    preferred: official
+    status: degraded
+    statusReason: 实测曾间歇性获取失败，稍后重试成功。原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:43.014Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: updated
+        radar: 雷达读取 25 条，标题与链接均与原生条目一致。含作者 25 条、日期 25 条、摘要 25 条、DOI 0 条、刊名 0 条。作者按每篇前 8 位读取，共 65 人次，原生 72 人次。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

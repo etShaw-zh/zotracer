@@ -1,0 +1,20 @@
+journalId: springer-11092
+title: Educational Assessment, Evaluation and Accountability
+publisher: springer-nature
+homepage: https://link.springer.com/journal/11092
+issn: 1874-8597
+eissn: 1874-8600
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - educational-assessment
+classificationBasis: The journal covers the assessment, evaluation and accountability of education.
+sources:
+  - sourceId: springer-11092-all
+    scope: all
+    officialUrl: https://link.springer.com/search.rss?facet-journal-id=11092
+    status: pending
+    statusReason: 2026-12-22 抽查 20 条中有 1 条标题含嵌套标签，Zotero 和雷达均读为 null。待复核标题。

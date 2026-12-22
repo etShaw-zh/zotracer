@@ -1,0 +1,39 @@
+journalId: npj-science-of-learning
+title: npj Science of Learning
+publisher: springer-nature
+homepage: https://www.nature.com/npjscilearn/
+eissn: 2056-7936
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - learning-sciences
+classificationBasis: Learning processes across education, cognition and neuroscience.
+sources:
+  - sourceId: npj-science-of-learning-all
+    scope: all
+    officialUrl: https://www.nature.com/npjscilearn.rss
+    preferred: official
+    status: active
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:41:20.407Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 8 条，标题与链接均与原生条目一致。含作者 8 条、日期 8 条、摘要 8 条、DOI 8 条、刊名 8 条。作者按每篇前 8 位读取，共 35 人次，原生 47 人次。摘要字段为出版社简介。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: native
+          journal: native
+          volume: missing
+          issue: missing
+          pages: missing

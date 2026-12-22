@@ -122,6 +122,23 @@ test("RSS preview is one anonymous, bounded, text-only request", async () => {
   assert.equal(env.timers.size, 0);
 });
 
+test("Frontiers lowercase pubdate is a preview fallback after RSS pubDate", async () => {
+  const date = element("pubdate", "2026-12-22T00:00:00Z");
+  const rows = await previewFeed(
+    address,
+    setup(
+      rss(
+        element("item", [date]),
+        element("item", [date, element("pubDate", "2026-12-21")]),
+      ),
+    ),
+  );
+  assert.deepEqual(
+    rows.map((paper) => paper.date),
+    ["2026-12-22T00:00:00Z", "2026-12-21"],
+  );
+});
+
 test("Atom entries prefer alternate links and dates and limit abstract text", async () => {
   const env = setup(
     element("feed", [

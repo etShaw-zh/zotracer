@@ -1,0 +1,22 @@
+journalId: ajet
+title: Australasian Journal of Educational Technology
+aliases:
+  - AJET
+publisher: ascilite
+homepage: https://ajet.org.au/index.php/AJET
+eissn: 1449-5554
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - educational-technology
+    - higher-education
+classificationBasis: The journal studies how technology is integrated into tertiary education.
+sources:
+  - sourceId: ajet-all
+    scope: all
+    officialUrl: https://ajet.org.au/index.php/AJET/gateway/plugin/WebFeedGatewayPlugin/rss2
+    status: pending
+    statusReason: 2026-12-22 两次独立在线检查均返回 No Feed，本地 XML 回放可读，待复测。

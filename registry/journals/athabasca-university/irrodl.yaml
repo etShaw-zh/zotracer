@@ -1,0 +1,43 @@
+journalId: irrodl
+title: The International Review of Research in Open and Distributed Learning
+aliases:
+  - IRRODL
+publisher: athabasca-university
+homepage: https://www.irrodl.org/index.php/irrodl
+eissn: 1492-3831
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+    - educational-technology
+classificationBasis: The current issue covers virtual learning, open educational practices and self-regulated online learning.
+sources:
+  - sourceId: irrodl-current-issue
+    scope: current-issue
+    officialUrl: https://www.irrodl.org/index.php/irrodl/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 部分作者姓名解析不完整。原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:22.329Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: 雷达读取 18 条，标题与链接均与原生条目一致。含作者 18 条、日期 18 条、摘要 15 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: invalid
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -1,0 +1,43 @@
+journalId: jofdl
+title: Journal of Open, Flexible and Distance Learning
+aliases:
+  - JOFDL
+publisher: flanz
+homepage: https://jofdl.nz/index.php/JOFDL
+issn: 1179-7665
+eissn: 1179-7673
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+classificationBasis: The journal studies open, flexible and distance education across teaching and training sectors.
+sources:
+  - sourceId: jofdl-current-issue
+    scope: current-issue
+    officialUrl: https://jofdl.nz/index.php/JOFDL/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 抽查最新一期为 2025 年 12 月。原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:35.509Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: 雷达读取 6 条，标题与链接均与原生条目一致。含作者 6 条、日期 6 条、摘要 6 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

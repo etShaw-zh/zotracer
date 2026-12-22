@@ -1,0 +1,43 @@
+journalId: springer-11162
+title: Research in Higher Education
+publisher: springer-nature
+homepage: https://link.springer.com/journal/11162
+issn: 0361-0365
+eissn: 1573-188X
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - higher-education
+classificationBasis: The journal publishes empirical research on postsecondary education.
+sources:
+  - sourceId: springer-11162-all
+    scope: all
+    officialUrl: https://link.springer.com/search.rss?facet-journal-id=11162
+    aliases:
+      - https://link.springer.com/search.rss?query=&content-type=Article&sortBy=newestFirst&search-within=Journal&facet-journal-id=11162
+    preferred: official
+    status: degraded
+    statusReason: 原生条目可读标题、链接和日期。未读到作者、有效摘要、DOI 或刊名。出版社跳转可能阻止预览。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:39:52.982Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 0 条、日期 20 条、摘要 0 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: missing
+          date: native
+          abstract: invalid
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -1,0 +1,17 @@
+journalId: frontiers-in-big-data
+title: Frontiers in Big Data
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/big-data
+eissn: 2624-909X
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: computer-science
+classificationBasis: Large-scale data processing, analysis and machine learning.
+sources:
+  - sourceId: frontiers-in-big-data-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/big-data/rss
+    status: pending
+    statusReason: 2026-12-22 原生刷新成功，但抽查的原文链接多次超时或返回 504，待复测。

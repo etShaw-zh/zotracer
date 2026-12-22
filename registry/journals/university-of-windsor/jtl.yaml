@@ -1,0 +1,40 @@
+journalId: jtl
+title: Journal of Teaching and Learning
+aliases:
+  - JTL
+publisher: university-of-windsor
+homepage: https://jtl.uwindsor.ca/index.php/jtl
+eissn: 1911-8279
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+classificationBasis: The journal examines teaching practice and student learning in educational settings.
+sources:
+  - sourceId: jtl-current-issue
+    scope: current-issue
+    officialUrl: https://jtl.uwindsor.ca/index.php/jtl/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:34.049Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: 雷达读取 28 条，标题与链接均与原生条目一致。含作者 28 条、日期 28 条、摘要 26 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

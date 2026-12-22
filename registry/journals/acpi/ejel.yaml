@@ -1,0 +1,43 @@
+journalId: ejel
+title: Electronic Journal of e-Learning
+aliases:
+  - EJEL
+publisher: acpi
+homepage: https://academic-publishing.org/index.php/ejel
+eissn: 1479-4403
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+    - educational-technology
+classificationBasis: The journal evaluates the pedagogy, implementation and management of e-learning.
+sources:
+  - sourceId: ejel-current-issue
+    scope: current-issue
+    officialUrl: https://academic-publishing.org/index.php/ejel/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:26.104Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 7 条，标题与链接均与原生条目一致。含作者 7 条、日期 7 条、摘要 7 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -112,6 +112,7 @@ function paper(item) {
       80,
       "published",
       "pubDate",
+      "pubdate",
       "date",
       "publicationDate",
       "updated",

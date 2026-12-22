@@ -1,0 +1,18 @@
+journalId: springer-10994
+title: Machine Learning
+publisher: springer-nature
+homepage: https://link.springer.com/journal/10994
+issn: 0885-6125
+eissn: 1573-0565
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: computer-science
+classificationBasis: The journal focuses on computational learning methods and their applications.
+sources:
+  - sourceId: springer-10994-all
+    scope: all
+    officialUrl: https://link.springer.com/search.rss?facet-journal-id=10994
+    status: pending
+    statusReason: 2026-12-22 抽查 20 条中有 1 条标题含嵌套标签，Zotero 和雷达均读为 null。待复核标题。

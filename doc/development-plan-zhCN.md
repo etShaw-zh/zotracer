@@ -2,7 +2,7 @@
 
 **计划草案 · 2026-12-22**　配套文档为 [ZoTracer 产品设计](product-design-zhCN.md)。这里的阶段是可单独验证、可回退的交付范围。阶段编号用于跟踪依赖，不等同于发行版本号或交付日期。
 
-**S0 已完成 Dashboard 改版的本地验证，S1 和 S4 可以并行开发。** S1 让用户从社区目录找到期刊并确认订阅状态，S4 先展示本机已有的科研工具。两边按[只读接口和样例](#s1-与-s4-的分工和只读接口)联调。S2 再把订阅接入 Zotero 和文献雷达。S0.4 的其余平台实测并行推进，原生写入只在已验证的环境开放。
+**S1 已完成只读期刊试点的本地验证，S4 启动接线和联合验收仍待完成。** S1 让用户从社区目录找到期刊并确认订阅状态，S4 先展示本机已有的科研工具。两边按[只读接口和样例](#s1-与-s4-的分工和只读接口)联调。S2 再把订阅接入 Zotero 和文献雷达。S0.4 的其余平台实测并行推进，原生写入只在已验证的环境开放。
 
 ## 从哪里开始
 
@@ -189,7 +189,7 @@ export interface ToolRegistry {
 
 ### S1.1 数据约定与共享样例
 
-**本地进度。** 已交付[目录规范与离线用法](../registry/README.md)、[校验入口](../scripts/registry/catalog.mjs)和 [S4 测试替身](../tests/helpers/registry.cjs)。正式目录为空。S1.1 仅验证分片输入，生成 JSON 文件、发布和在线刷新由 S1.2–S1.3 实现。
+**本地进度。** 已交付[目录规范与离线用法](../registry/README.md)、[校验入口](../scripts/registry/catalog.mjs)和 [S4 测试替身](../tests/helpers/registry.cjs)。S1.1 交付时正式目录为空。S1.1 仅验证分片输入，生成 JSON 文件、发布和在线刷新由 S1.2–S1.3 实现。
 
 - [x] **定义字段和身份。** 按[产品设计 8.1](product-design-zhCN.md#81-仓库和运行时的分工)建立三类 YAML 目录和 `registry/schemas/{journal,connector,skill,taxonomy,manifest}.schema.json`。区分 `journalId`、`sourceId`、官方和优化地址、经验证的历史别名、首选地址、范围、状态及逐地址验证记录。工具定义来源、兼容性、任务、权限、依赖、许可与固定版本。验证 ID 不复用、资源路径不越界，目录不得声明任意命令。
 - [x] **建立公共词表。** 在 `registry/taxonomy/` 建立 `disciplines.yaml`、`topics.yaml`、`tasks.yaml`、`agents.yaml`。对照[学科与研究方向](product-design-zhCN.md#44-学科与研究方向)核对 CRDC-FOR 的 6 个领域、43 个学科组和来源版本。另建综合刊入口、试点方向、中英文别名及可核实的外部映射。测试孤立引用、循环父级、重复 ID、旧别名、跨学科方向、专题覆盖与语言回退。
@@ -198,7 +198,7 @@ export interface ToolRegistry {
 
 ### S1.2 贡献、校验与发布
 
-**本地进度。** 已完成[投稿与审核指南](../registry/CONTRIBUTING.md)、[离线构建](../scripts/build-registry.mjs)、[PR 校验](../.github/workflows/ci.yml)和 [Pages 发布流程](../.github/workflows/pages.yml)。[发布复演](../tests/registry-publish.test.cjs)与[工作流检查](../tests/registry-pages.test.cjs)使用本地样例，正式目录尚无推荐。旧分片保留 7 天，独立历史产物申请保留 90 天。详见[发布与回退说明](../registry/README.md#构建发布与回退)。
+**本地进度。** 已完成[投稿与审核指南](../registry/CONTRIBUTING.md)、[离线构建](../scripts/build-registry.mjs)、[PR 校验](../.github/workflows/ci.yml)和 [Pages 发布流程](../.github/workflows/pages.yml)。[发布复演](../tests/registry-publish.test.cjs)与[工作流检查](../tests/registry-pages.test.cjs)使用本地样例，S1.2 交付时尚无正式推荐。旧分片保留 7 天，独立历史产物申请保留 90 天。详见[发布与回退说明](../registry/README.md#构建发布与回退)。
 
 - [x] **贡献流程。** 补齐 `registry/README.md`、`registry/CONTRIBUTING.md` 和 `.github/ISSUE_TEMPLATE/` 中的期刊、工具和异常反馈表单。模拟只填刊名、官网、Feed 地址、内容范围的投稿。维护者按[收录标准](product-design-zhCN.md#45-期刊和订阅源的收录标准)补齐核验依据。用离线样例验证 ISSN 和 OpenAlex 候选，外部查询可选，人工审核决定分类。
 - [x] **构建校验。** 新增 `scripts/build-registry.mjs`，在 `.github/workflows/ci.yml` 的 PR 检查中覆盖真实目录。拒绝重复键、跨源地址冲突、非法 URL、缺失资源、失效词表引用、未知操作类型、版本不兼容和越界路径。跳过 `pending` 及测试目录，撤回项只保留识别和警示信息。外部健康检查与确定性构建分开。
@@ -225,7 +225,7 @@ export interface ToolRegistry {
 
 ### S1.5 期刊雷达页面
 
-**本地进度。** 已接入[期刊雷达列表](../src/dashboard/journal-radar.mjs)、[来源详情](../src/dashboard/journal-details.mjs)、[预览读取器](../src/dashboard/journal-preview.mjs)、双语手册和页面引导。使用合成目录和模拟订阅在本地 Chromium 中检查八语布局、窄窗口、深浅主题、长刊名、键盘操作与预览。每批展示 50 个来源。仅在用户请求预览时访问选定的公开 HTTPS 地址，最多读取 5 篇、1 MiB，超时 10 秒。公开 HTTP 地址仅可复制。正式目录仍为空，真实期刊和 Zotero 实机联调留在 S1.6，原生订阅写入留在 S2。
+**本地进度。** 已接入[期刊雷达列表](../src/dashboard/journal-radar.mjs)、[来源详情](../src/dashboard/journal-details.mjs)、[预览读取器](../src/dashboard/journal-preview.mjs)、双语手册和页面引导。使用合成目录和模拟订阅在本地 Chromium 中检查八语布局、窄窗口、深浅主题、长刊名、键盘操作与预览。每批展示 50 个来源。仅在用户请求预览时访问选定的公开 HTTPS 地址，最多读取 5 篇、1 MiB，超时 10 秒。公开 HTTP 地址仅可复制。S1.6 使用正式目录复测，原生订阅写入留在 S2。
 
 - [x] **拆分路由。** 在 `addon/content/activityLog.xhtml` 和 `src/dashboard/activity-log.mjs` 新增 `journal-radar`。分开“属于发现分组”和“需加载文献雷达”两个判断。更新 `tests/discovery-navigation.test.cjs`、`tests/discovery-ui.test.cjs`。验证打开期刊页不渲染日报、不标记已读，旧 `insights + radarRun` 仍直达日报，已退役页面保持关闭。
 - [x] **接入 S0。** 新增 `src/dashboard/journal-radar.mjs`、`src/styles/journal-radar.css`，接入构建、样式、`src/dashboard/page-help.mjs` 和双语指南。依次验证领域多选、方向标签、订阅状态、搜索、刷新目录、筛选计数、失效说明和重试。覆盖八语、键盘、窄窗口、长刊名、长列表及空结果。手动刷新保留有效条件。
@@ -233,8 +233,12 @@ export interface ToolRegistry {
 
 ### S1.6 试点与联调
 
-- [ ] **试点目录。** 以 30–50 本为首批目标，覆盖教育学、教育技术、学习科学、人工智能教育和计算机科学。先收录可复核的官方源。在隔离 Zotero 中重复刷新，检查稳定标识、去重和卷期页码等原生字段。对照原生条目和[文献雷达实际读取的字段](../src/modules/radarSources.ts)，核对标题、原文链接、作者、日期、摘要、DOI 和刊名。记录分版本结果、字段缺失与待适配清单。未通过的候选留待复核，适配源按 S3 验收后上线。
-- [ ] **验收 S1。** 用试点目录和一个旧版兼容客户端复演“提交 → 构建 → 更新 → 筛选 → 识别订阅 → 复制”。再破坏新版分片，断言旧目录、状态和原生订阅仍可用。核对官网入口及反馈表单不自动附加本地数据。工具目录为空时也应独立通过。
+**本地进度。** [试点记录与复测方法](../registry/pilot-2026-12-22.md)覆盖 46 本期刊。macOS 26.6.2、Zotero 10.0.11 上，40 个官方源通过订阅、连续刷新、匹配和复制检查，6 个待复核源不分发。文献雷达读取 707 条记录。20 个源可预览，另 20 个 Springer 源受页面跳转限制。旧版兼容性用 S1.5 提交 `ac0e46a` 在本地复演，工具分片可为空。尚未部署线上目录。
+
+S4 分支 `b7c5e5e` 的工具清单已通过临时注入目录服务的离线检查。真实启动钩子和跨模块回归仍待 S4 接入，本阶段未改动 S4 工作树。
+
+- [x] **试点目录。** 以 30–50 本为首批目标，覆盖教育学、教育技术、学习科学、人工智能教育和计算机科学。先收录可复核的官方源。在隔离 Zotero 中重复刷新，检查稳定标识、去重和卷期页码等原生字段。对照原生条目和[文献雷达实际读取的字段](../src/modules/radarSources.ts)，核对标题、原文链接、作者、日期、摘要、DOI 和刊名。记录分版本结果、字段缺失与待适配清单。未通过的候选留待复核，适配源按 S3 验收后上线。
+- [x] **验收 S1。** 用试点目录和一个旧版兼容客户端复演“提交 → 构建 → 更新 → 筛选 → 识别订阅 → 复制”。再破坏新版分片，断言旧目录、状态和原生订阅仍可用。核对官网入口及反馈表单不自动附加本地数据。工具目录为空时也应独立通过。
 - [ ] **与 S4 联调。** S4 负责 `tests/registry-tools.test.cjs`，结合双方样例逐行验证下表，S1 配合检查目录服务及请求次数。S4 尚未合入时以替身验证 S1，联调项保持未勾选，不阻塞只读期刊功能。只有双方实装通过后才能标记工具页社区联调完成。
 
 | 场景                             | S1 的可观察结果                            | S4 的可观察结果                                      |
@@ -253,6 +257,7 @@ npm run build:site
 node --test tests/registry.test.cjs tests/shutdown.test.cjs
 node --test tests/journal-sources.test.cjs tests/subscriptions.test.cjs
 node --test tests/journal-radar.test.cjs tests/journal-preview.test.cjs tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-help.test.cjs tests/dashboard-page-tour.test.cjs tests/site-guide.test.cjs
+node --test tests/registry-pilot.test.cjs tests/registry-zotero.test.cjs
 node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-connector-view.test.cjs
 ```
 
@@ -405,4 +410,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S1.6 建设试点期刊目录，使用隔离的 Zotero 环境核验原生字段、订阅识别、预览和复制流程。S4 可按只读接口接入目录服务，继续保留离线测试替身。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。
+**下一步。** S2.1 用模拟 Feed 接口验证订阅写入前的并发与重复检查。S4 按只读接口接入目录服务并补齐联调测试。S3 依照试点证据复核摘要、作者和日期异常。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。

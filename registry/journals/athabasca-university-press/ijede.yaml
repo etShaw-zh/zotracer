@@ -1,0 +1,43 @@
+journalId: ijede
+title: International Journal of E-Learning & Distance Education / Revue internationale du e-learning et la formation à distance
+aliases:
+  - IJEDE
+publisher: athabasca-university-press
+homepage: https://www.ijede.ca/index.php/jde
+eissn: 2292-8588
+languages:
+  - en
+  - fr
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+  topics:
+    - online-learning
+classificationBasis: The journal publishes bilingual research on distance education and online student engagement.
+sources:
+  - sourceId: ijede-all
+    scope: all
+    officialUrl: https://www.ijede.ca/index.php/jde/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:49.328Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: issue
+        radar: 雷达读取 5 条，标题与链接均与原生条目一致。含作者 5 条、日期 5 条、摘要 5 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

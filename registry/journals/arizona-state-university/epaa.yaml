@@ -1,0 +1,42 @@
+journalId: epaa
+title: Education Policy Analysis Archives
+aliases:
+  - EPAA
+publisher: arizona-state-university
+homepage: https://epaa.asu.edu/index.php/epaa
+eissn: 1068-2341
+languages:
+  - en
+  - es
+  - pt
+minPluginVersion: 2.3.0
+classification:
+  primary: education
+classificationBasis: The journal publishes international research on education policy and its implementation.
+sources:
+  - sourceId: epaa-all
+    scope: all
+    officialUrl: https://epaa.asu.edu/index.php/epaa/gateway/plugin/WebFeedGatewayPlugin/rss2
+    preferred: official
+    status: degraded
+    statusReason: 原生条目缺少独立的 DOI 和刊名字段。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T13:40:31.911Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 10 条，标题与链接均与原生条目一致。含作者 10 条、日期 10 条、摘要 10 条、DOI 0 条、刊名 0 条。作者按每篇前 8 位读取，共 29 人次，原生 37 人次。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing
