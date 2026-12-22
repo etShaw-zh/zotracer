@@ -2,7 +2,7 @@
 
 **计划草案 · 2026-12-22**　配套文档为 [ZoTracer 产品设计](product-design-zhCN.md)。这里的阶段是可单独验证、可回退的交付范围。阶段编号用于跟踪依赖，不等同于发行版本号或交付日期。
 
-**S1 期刊试点和 S2 原生订阅已通过本地验收。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S1 与 S4 已通过[只读接口联调](#s16-试点与联调)，期刊雷达、连接器和技能共用目录服务。
+**S1 社区目录、S2 原生订阅与 S4 本地工具已通过三方隔离联调。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S1 与 S4 已通过[只读接口联调](#s16-试点与联调)，期刊雷达、连接器和技能共用目录服务。
 
 ## 从哪里开始
 
@@ -241,7 +241,7 @@ export interface ToolRegistry {
 
 - [x] **试点目录。** 以 30–50 本为首批目标，覆盖教育学、教育技术、学习科学、人工智能教育和计算机科学。先收录可复核的官方源。在隔离 Zotero 中重复刷新，检查稳定标识、去重和卷期页码等原生字段。对照原生条目和[文献雷达实际读取的字段](../src/modules/radarSources.ts)，核对标题、原文链接、作者、日期、摘要、DOI 和刊名。记录分版本结果、字段缺失与待适配清单。未通过的候选留待复核，适配源按 S3 验收后上线。
 - [x] **验收 S1。** 用试点目录和一个旧版兼容客户端复演“提交 → 构建 → 更新 → 筛选 → 识别订阅 → 复制”。再破坏新版分片，断言旧目录、状态和原生订阅仍可用。核对官网入口及反馈表单不自动附加本地数据。工具目录为空时也应独立通过。
-- [x] **与 S4 联调。** [跨模块回归](../tests/registry-tools.test.cjs)使用实际目录服务、工具清单与页面逻辑，对两类工具分别验证下表，另覆盖跨窗口刷新、读取期间的撤回和显示名称被过滤的情况，共 16 项。[生命周期测试](../tests/shutdown.test.cjs)检查服务共享与退出清理。
+- [x] **与 S4 联调。** [跨模块回归](../tests/registry-tools.test.cjs)使用实际目录服务、工具清单与页面逻辑，对两类工具分别验证下表，另覆盖双窗口共享首次扫描、重扫时切换到“发现”、跨窗口刷新、读取期间的撤回和显示名称被过滤的情况，共 20 项。[生命周期测试](../tests/shutdown.test.cjs)检查服务共享与退出清理。
 
 | 场景                             | S1 的可观察结果                            | S4 的可观察结果                                      |
 | -------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
@@ -267,7 +267,14 @@ node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-con
 
 ## S2 从订阅源列表走到第一份日报
 
-**本地进度。** 2026-12-22，[共享订阅服务](../src/modules/journalSubscriptions.ts)已接入期刊雷达和文献雷达。[隔离实机验证](feed-compatibility-zhCN.md#s2-订阅与日报联调)中，两个窗口同时订阅只创建了一条记录。手动生成本地日报时，8 条进入筛选，生成 1 条推荐。改为指定来源后，第二个源首刷失败，重试沿用原订阅，日报仍只读取选定的第一个源。全量 1,106 项测试、类型检查、站点和插件构建通过。
+**本地进度。** 2026-12-22，[共享订阅服务](../src/modules/journalSubscriptions.ts)已接入期刊雷达和文献雷达。[隔离实机验证](feed-compatibility-zhCN.md#s2-订阅与日报联调)中，两个窗口同时订阅只创建了一条记录。手动生成本地日报时，8 条进入筛选，生成 1 条推荐。改为指定来源后，第二个源首刷失败，重试沿用原订阅，日报仍只读取选定的第一个源。S2 单独验收时，1,106 项测试、类型检查、站点和插件构建通过。
+
+**三方联调。** `codex/s1-s2-s4-integration` 基于 S2 `34f554a` 与 S1 × S4 `b5513be`。在 macOS 26.6.2 的隔离 Zotero 10.0.11 中加载同一份 XPI。使用两本期刊的公开源、临时 Agent 文件和本地模拟的目录更新响应，未部署线上目录。
+
+- 两个窗口同时首次打开同类工具时共用一次扫描。工具目录更新期间，另一窗口的期刊预览可以继续。重扫中从期刊页撤回推荐，切换到工具“发现”时不会重新显示旧条目。
+- 两个期刊窗口并发订阅，第三个窗口在订阅成功后及第二本期刊等待重试时重扫连接器。重扫和目录离线回退均未改变原生订阅、日报设置或历史。重试后订阅 ID 不变，日报继续只读取选定来源。
+- 8 种语言、深浅主题和宽窄窗口下测量期刊详情及两个工具页的“我的”和“发现”，共 160 组。最窄 900 × 640，所测容器未发现超过 4 像素的横向溢出。采用无界面宿主的 DOM 测量。
+- [三方回归](../tests/registry-subscriptions-tools.test.cjs)另外验证技能目录刷新在原生保存前撤回期刊源时停止创建，并保留本地技能实例。
 
 - [x] **S2.1** 用可注入的原生 Feed 接口模拟创建前已存在、双击、两个窗口同时提交、超时后实际已创建、权限不足、无效源和首次刷新失败。断言对同一来源最多产生一个原生订阅。另测“初查未订，提交前重查失败、元数据缺失或别名冲突”，断言创建调用数为零。
 - [x] **S2.2** 根据 S0 验证记录实现原生写入。按等价来源共享进行中的操作，提交前重查。检查 `readSubscriptionSources()` 返回的 `issues` 和 URL，无法排除重复时停止创建，显示“状态未知”并允许重查。创建后回读，区分“未创建”“无法确认”“已创建但更新失败”。在 `await feed.updateFeed()` 后检查 `feed.lastCheckError`，HTTP 503 时该调用仍可能正常返回。刷新失败只重试拉取，不能再次创建。
@@ -275,6 +282,7 @@ node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-con
 - [x] **S2.4** 验证 `feedIds === null` 与指定 ID 数组两条路径。订阅不得调用雷达设置保存、触发付费请求或改写待确认预览。首扫以本地加入时间回看七天，后续保留两小时重叠，失败的来源不推进扫描进度。日报保存和通知沿用既有事务。
 
 ```sh
+node --test tests/registry-subscriptions-tools.test.cjs tests/registry-tools.test.cjs tests/local-tools.test.cjs tests/tool-list.test.cjs
 node --test tests/journal-subscriptions.test.cjs tests/journal-radar.test.cjs tests/subscriptions.test.cjs tests/radar-sources.test.cjs tests/radar-service.test.cjs tests/radar-engine.test.cjs tests/radar-store.test.cjs
 node --test tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-tour.test.cjs tests/site-guide.test.cjs tests/shutdown.test.cjs
 ```
