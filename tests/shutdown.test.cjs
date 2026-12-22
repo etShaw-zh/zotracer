@@ -69,7 +69,9 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
       Zotero,
       ztoolkit,
       rootURI: "mock://",
-      addon: { data: { alive: true, config: { addonInstance: "ZoTracer" } } },
+      addon: {
+        data: { alive: true, config: require("../package.json").config },
+      },
     },
     {
       "../package.json": require("../package.json"),
@@ -161,38 +163,39 @@ test("addon shutdown waits for database closure before removing resources", asyn
   assert.deepEqual(env.events, ["closing", "closed", "unregistered"]);
 });
 
-test("bootstrap waits for addon cleanup before unloading scripts", async () => {
-  const events = [];
-  let finish;
-  const pending = new Promise((resolve) => {
-    finish = resolve;
-  });
-  const context = {
+function loadBootstrap(onShutdown, Cu) {
+  const context = vm.createContext({
     APP_SHUTDOWN: 2,
-    Zotero: {
-      __addonInstance__: {
-        hooks: {
-          async onShutdown() {
-            await pending;
-            events.push("closed");
-          },
-        },
-      },
-    },
+    Zotero: { __addonInstance__: { hooks: { onShutdown } } },
     Cc: {
       "@mozilla.org/intl/stringbundle;1": {
         getService: () => ({ flushBundles() {} }),
       },
     },
     Components: { interfaces: {} },
-    Cu: {
+    Cu,
+  });
+  vm.runInContext(fs.readFileSync("addon/bootstrap.js", "utf8"), context);
+  return context;
+}
+
+test("bootstrap waits for addon cleanup before unloading scripts", async () => {
+  const events = [];
+  let finish;
+  const pending = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const context = loadBootstrap(
+    async () => {
+      await pending;
+      events.push("closed");
+    },
+    {
       unload() {
         events.push("unloaded");
       },
     },
-  };
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync("addon/bootstrap.js", "utf8"), context);
+  );
   await context.shutdown({}, 2);
   assert.deepEqual(events, []);
   const stopping = context.shutdown({}, 4);
@@ -200,6 +203,35 @@ test("bootstrap waits for addon cleanup before unloading scripts", async () => {
   finish();
   await stopping;
   assert.deepEqual(events, ["closed", "unloaded"]);
+});
+
+test("hot reload releases the chrome registration without Cu.unload", async () => {
+  const events = [];
+  const context = loadBootstrap(async () => {
+    events.push("closed");
+  }, {});
+  context.chromeHandle = {
+    destruct() {
+      events.push("released");
+    },
+  };
+  await context.shutdown({}, 4);
+  assert.deepEqual(events, ["closed", "released"]);
+  assert.equal(context.chromeHandle, null);
+});
+
+test("the main window does not retain template localization across hot reloads", async () => {
+  const resources = new Set();
+  const win = {
+    closed: false,
+    MozXULElement: { insertFTLIfNeeded: (file) => resources.add(file) },
+  };
+  const env = setup({}, new Map(), [win]);
+  await env.hooks.onStartup();
+  assert.ok(env.events.includes("entry-ready"));
+  env.finishClose();
+  await env.hooks.onShutdown();
+  assert.equal(resources.has("zotracer-mainWindow.ftl"), false);
 });
 
 test("opening activity log repeatedly reuses the startup connection", async () => {

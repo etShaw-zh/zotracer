@@ -69,7 +69,10 @@ async function shutdown({ id, version, resourceURI, rootURI }, reason) {
     .getService(Components.interfaces.nsIStringBundleService)
     .flushBundles();
 
-  Cu.unload(`${rootURI}/content/scripts/__addonRef__.js`);
+  // Zotero 10 removed Cu.unload. The chrome registration still needs cleanup.
+  if (typeof Cu !== "undefined" && typeof Cu.unload === "function") {
+    Cu.unload(`${rootURI}/content/scripts/__addonRef__.js`);
+  }
 
   if (chromeHandle) {
     chromeHandle.destruct();

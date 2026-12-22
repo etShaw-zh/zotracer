@@ -181,8 +181,6 @@ async function onMainWindowLoad(win: Window): Promise<void> {
       UIManager.getInstance().registerReadingHistory(win),
     ]);
 
-    // Initialize window-specific resources
-    await initializeWindowResources(win);
     const updater = (Zotero as any).ZoTracer?.Updater as
       | PluginUpdater
       | undefined;
@@ -191,17 +189,6 @@ async function onMainWindowLoad(win: Window): Promise<void> {
     }
   } catch (error) {
     ztoolkit.log("[ZoTracer] Error in onMainWindowLoad:", error);
-  }
-}
-
-async function initializeWindowResources(win: Window) {
-  try {
-    // @ts-ignore This is a moz feature
-    win.MozXULElement.insertFTLIfNeeded(
-      `${addon.data.config.addonRef}-mainWindow.ftl`,
-    );
-  } catch (error) {
-    ztoolkit.log("[ZoTracer] Error initializing window resources:", error);
   }
 }
 
