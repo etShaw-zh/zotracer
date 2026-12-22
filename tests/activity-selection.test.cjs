@@ -8,13 +8,24 @@ before(async () => {
   script = await controllerScript();
 });
 
-function setup() {
+const headline = (byId) =>
+  byId("overview-headline")
+    .children.map((part) => part.textContent ?? part)
+    .join("");
+
+function setup(locale = "en-US") {
   const nodes = new Map();
   const node = (tag, className, textContent) => ({
     tag,
     className,
     textContent,
-    style: {},
+    style: {
+      setProperty(name, value) {
+        this[name] = value;
+      },
+    },
+    clientWidth: 258,
+    clientHeight: 175,
     dataset: {},
     value: "",
     children: [],
@@ -61,7 +72,7 @@ function setup() {
       querySelector: () => ({}),
       querySelectorAll: () => [],
     },
-    Zotero: { locale: "en-US", Prefs: { get: () => "en-US" } },
+    Zotero: { locale, Prefs: { get: () => locale } },
   };
   vm.runInNewContext(script, context);
   const ui = context.ZoTracerActivityModule.default;
@@ -120,12 +131,59 @@ function setup() {
   return {
     ui,
     byId,
+    win: context.window,
     zotero: context.Zotero,
     advance: (hours) => {
       clock += hours * 3600000;
     },
   };
 }
+
+test("a failed activity reload stays actionable until a retry succeeds and never covers other tools", async () => {
+  const { ui, byId } = setup();
+  await ui.loadData();
+  const stamp = byId("refresh-btn").title;
+  const init = ui.manager.init;
+  const pending = Promise.withResolvers();
+  ui.manager.init = () => pending.promise;
+  const loading = ui.refreshDashboard();
+  ui.switchView("settings");
+  pending.reject(new Error("Cannot read timeline"));
+  await loading;
+  const banner = byId("activity-load-error");
+  assert.equal(banner.hidden, true);
+  assert.equal(byId("dashboard-status").hidden, true);
+  assert.equal(byId("refresh-btn").title, stamp);
+  ui.switchView("activity");
+  ui.setActivityType("annotations");
+  assert.equal(banner.hidden, false);
+  assert.match(
+    byId("activity-load-message").textContent,
+    /Cannot read timeline/,
+  );
+  ui.switchView("connectors");
+  assert.equal(banner.hidden, true);
+  ui.switchView("overview");
+  assert.equal(banner.hidden, false);
+  ui.manager.init = init;
+  await ui.refreshDashboard();
+  assert.equal(banner.hidden, true);
+});
+
+test("a late timeline refresh does not reopen Radar over an active draft", async () => {
+  const { ui } = setup();
+  await ui.loadData();
+  const pending = Promise.withResolvers();
+  ui.manager.init = () => pending.promise;
+  const loading = ui.refreshDashboard();
+  let opened = 0;
+  ui.renderRadar = () => opened++;
+  ui.switchView("insights");
+  assert.equal(opened, 1);
+  pending.resolve();
+  await loading;
+  assert.equal(opened, 1);
+});
 
 test("history uses a separate scoped total, ignores stale replies and reuses complete rows", async () => {
   const { ui, byId } = setup();
@@ -165,10 +223,10 @@ test("rankings share the displayed month without changing the filtered Records c
   const { ui, byId } = setup();
   byId("filter-type").value = "notes";
   ui.setScope("personal");
-  assert.equal(byId("nav-activity-count").textContent, "1");
+  assert.equal(ui.currentShareSelection().rows.length, 1);
   ui.switchView("rankings");
   ui.shiftSelectedPeriod(-1);
-  assert.equal(byId("nav-activity-count").textContent, "1");
+  assert.equal(byId("filter-type").value, "notes");
   const selection = ui.currentShareSelection();
   assert.equal(selection.valid, true);
   assert.match(selection.periodLabel, /Nov/);
@@ -191,7 +249,7 @@ test("custom ranges stay independent and a ranking drilldown carries its own dat
   byId("date-to").value = "";
   ui.setPeriod("custom");
   assert.equal(ui.currentShareSelection().valid, false);
-  assert.equal(byId("nav-activity-count").textContent, "2");
+  assert.equal(ui.hourFocus, 9);
   assert.equal(byId("ranking-total-count").textContent, "—");
   assert.equal(byId("ranking-top3-percent").textContent, "—");
   ui.switchView("activity");
@@ -336,11 +394,11 @@ test("hour filters use the same local-clock buckets as the trend, including midn
 test("invalid custom dates remove stale counts, charts and the share selection", () => {
   const { ui, byId } = setup();
   ui.render();
-  assert.equal(byId("total-activities").textContent, "3");
+  assert.equal(headline(byId), "3 records across 3 articles");
   byId("date-from").value = "2026-12-21";
   byId("date-to").value = "2026-12-19";
   ui.setPeriod("custom");
-  assert.equal(byId("total-activities").textContent, "—");
+  assert.equal(headline(byId), "—");
   assert.equal(byId("daily-rows").children.length, 0);
   assert.equal(ui.currentShareSelection().valid, false);
   assert.equal(ui.filtered.length, 0);
@@ -348,7 +406,7 @@ test("invalid custom dates remove stale counts, charts and the share selection",
   assert.equal(byId("stat-week").textContent, "2");
   assert.match(byId("activity-grid").children.at(-1).title, /2 activities/);
   ui.setPeriod("today");
-  assert.equal(byId("total-activities").textContent, "2");
+  assert.equal(headline(byId), "2 records across 2 articles");
   assert.equal(ui.currentShareSelection().valid, true);
 });
 
@@ -422,9 +480,11 @@ test("one timeline drives the AI research category, actions, scope, rankings and
   await ui.loadData({ allTime: true });
   assert.deepEqual(requests, ["all"]);
   assert.equal(ui.activeActor(), "all");
-  assert.equal(byId("total-activities").textContent, "6");
-  assert.equal(byId("total-articles").textContent, "4");
-  assert.equal(byId("category-cards").children.length, 6);
+  assert.equal(headline(byId), "6 records across 4 articles");
+  assert.deepEqual(
+    byId("category-cards").children.map((c) => c.attributes["data-category"]),
+    ["ai", "notes", "annotations"],
+  );
   assert.equal(ui.model.rankArticles(ui.rankingRows)[0].count, 2);
   const badges = ui.getMilestones();
   assert.equal(badges.find((b) => b.id === "papers").metric, 6);
@@ -454,7 +514,7 @@ test("one timeline drives the AI research category, actions, scope, rankings and
   choose("AI research");
   assert.equal(ui.filtered.length, 1);
   assert.equal(ui.filtered[0].id, -1);
-  assert.equal(byId("category-cards").children.length, 7);
+  assert.equal(types.children[1].children.at(-1).textContent, "1");
   assert.equal(types.children.length, 9);
   assert.equal(ui.currentShareSelection().rows.length, 1);
   ui.switchView("activity");
@@ -468,9 +528,9 @@ test("one timeline drives the AI research category, actions, scope, rankings and
   assert.equal(ui.filtered.length, 3);
   choose("Search");
   assert.equal(ui.filtered[0].id, -3);
-  assert.equal(byId("total-articles").textContent, "0");
+  assert.equal(types.children[2].children.at(-1).textContent, "1");
   ui.switchView("overview");
-  assert.equal(byId("total-activities").textContent, "6");
+  assert.equal(headline(byId), "6 records across 4 articles");
   assert.equal(ui.currentShareSelection().actor, "all");
   assert.equal(byId("focus-filter").hidden, true);
   ui.switchView("activity");
@@ -516,10 +576,9 @@ test("AI rankings and linked detail pages count one search and navigate every hi
     { ...search, id: -2, resultCount: 0, linkedArticles: [] },
   ];
   await ui.loadData({ allTime: true });
+  assert.equal(headline(byId), "2 records across 101 articles");
   ui.switchView("activity");
   ui.setActivityType("ai");
-  assert.equal(byId("total-activities").textContent, "2");
-  assert.equal(byId("total-articles").textContent, "101");
   const entry = ui.renderActivityGroup(
     ui.model.groupActivities([ui.filtered[0]])[0],
   );
@@ -574,7 +633,7 @@ test("AI rankings and linked detail pages count one search and navigate every hi
   );
 });
 
-test("historical totals follow the AI category and a stale response cannot replace them", async () => {
+test("detail-only AI selections neither fetch nor overwrite historical overview totals", async () => {
   const { ui, byId } = setup();
   const pending = [];
   ui.manager.getActivityHistory = (scope, group, actor) =>
@@ -583,15 +642,19 @@ test("historical totals follow the AI category and a stale response cannot repla
   ui.switchView("activity");
   ui.setActivityType("ai");
   ui.setActivityType("mcp_search");
+  byId("date-from").value = "2026-12-21";
+  byId("date-to").value = "2026-12-19";
+  ui.setPeriod("custom");
+  ui.setPeriod("month");
   assert.deepEqual(
     pending.map((p) => p.actor),
-    ["all", "ai"],
+    ["all"],
   );
-  pending[1].resolve({ first: "2026-10-01", activeDays: 2 });
   pending[0].resolve({ first: "2020-10-01", activeDays: 4 });
   await new Promise(setImmediate);
-  assert.equal(byId("first-activity").textContent, "2026-10-01");
-  assert.match(byId("all-active-days").textContent, /^2 /);
+  ui.switchView("overview");
+  assert.equal(byId("first-activity").textContent, "2020-10-01");
+  assert.match(byId("all-active-days").textContent, /^4 /);
 });
 
 test("the shared detail renderer labels MCP clients, results and later opens within the period", () => {
@@ -884,4 +947,169 @@ test("Records filters by agent across transports, including unattributed histori
   );
   ui.clearFocusFilters();
   assert.equal(ui.filtered.length, 7);
+});
+
+test("the localized summary emphasizes both counts and recomputes on scope changes", () => {
+  const { ui, byId } = setup("zh-CN");
+  ui.activities = Array.from({ length: 20 }, (_, i) => ({
+    id: i + 1,
+    articleId: 1 + (i % 6),
+    libraryId: 1,
+    timestamp: "2026-12-20 10:00:00",
+    activityType: "add_note",
+  }));
+  ui.render();
+  assert.equal(headline(byId), "20 条活动涉及 6 篇文献");
+  assert.deepEqual(
+    byId("overview-headline")
+      .children.filter((n) => n.tag === "strong")
+      .map((n) => n.textContent),
+    ["20", "6"],
+  );
+  ui.setScope("collaborative", "2");
+  assert.equal(headline(byId), "0 条活动涉及 0 篇文献");
+  assert.equal(byId("category-cards").children.length, 1);
+  assert.equal(byId("category-cards").children[0].className, "empty-inline");
+});
+
+test("explicit category navigation resets stale AI facets but sidebar navigation retains them", async () => {
+  const { ui, byId } = setup();
+  ui.activities.push({
+    id: -1,
+    client: "codex",
+    type: "mcp",
+    actor: "ai",
+    activityType: "mcp_search",
+    event: "search",
+    libraryId: 1,
+    timestamp: "2026-12-20 10:00:00",
+  });
+  ui.switchView("activity");
+  ui.setScope("personal");
+  ui.setPeriod("today");
+  ui.setActivityType("mcp_search");
+  byId("client-filters").children[0].listeners.click();
+  const list = byId("activity-list");
+  ui.renderActivity = () => {
+    list.scrollTop = 0;
+  };
+  list.scrollTop = 65;
+  await ui.refreshDashboard();
+  assert.equal(list.scrollTop, 65);
+  assert.equal(ui.selectedClients.has("codex"), true);
+  assert.equal(ui.filtered[0].id, -1);
+  ui.switchView("overview");
+  assert.equal(ui.filtered.length, 3);
+  ui.switchView("activity");
+  assert.equal(ui.selectedClients.has("codex"), true);
+  assert.equal(byId("filter-type").value, "mcp_search");
+  ui.switchView("overview");
+  const clickCategory = (id) =>
+    byId("category-cards")
+      .children.find((el) => el.attributes["data-category"] === id)
+      .listeners.click();
+  ui.page = 4;
+  clickCategory("annotations");
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.period, "today");
+  assert.equal(ui.scope, "personal");
+  assert.equal(ui.page, 0);
+  assert.equal(ui.selectedClients.size, 0);
+  assert.equal(byId("filter-type").value, "annotations");
+  assert.deepEqual(
+    Array.from(ui.filtered, (row) => row.id),
+    [5],
+  );
+  ui.clearFocusFilters();
+  ui.switchView("overview");
+  clickCategory("ai");
+  assert.equal(byId("filter-type").value, "ai");
+  assert.equal(byId("activity-type-filters").children.length, 9);
+  assert.equal(ui.filtered[0].id, -1);
+});
+
+test("treemap keys follow measured space, stay linked to their tiles and leave no pending resize on reset", () => {
+  const { ui, byId, win } = setup("zh-CN");
+  const plot = byId("category-cards"),
+    keys = byId("category-keys");
+  let resized,
+    nextFrame,
+    disconnected = false;
+  win.ResizeObserver = class {
+    constructor(callback) {
+      resized = callback;
+    }
+    observe(target) {
+      assert.equal(target, plot);
+    }
+    disconnect() {
+      disconnected = true;
+    }
+  };
+  win.requestAnimationFrame = (fn) => {
+    nextFrame = fn;
+    return 1;
+  };
+  win.cancelAnimationFrame = () => {
+    nextFrame = null;
+  };
+  const counts = [281, 791, 9, 1055, 82, 10];
+  ui.renderCategoryMap(
+    ui.model.categoryDefinitions.map((c, i) => ({
+      ...c,
+      count: counts[i],
+      percent: (counts[i] * 100) / 2228,
+    })),
+  );
+  const labels = (card) => card.children.map((child) => child.textContent);
+  assert.deepEqual(labels(plot.children[0]), ["附件", "1,055", "47.4%"]);
+  const notes = plot.children.at(-1);
+  notes.clientWidth = 18;
+  const library = plot.children[3];
+  library.scrollHeight = library.clientHeight + 1;
+  resized();
+  assert.equal(
+    keys.children.length,
+    0,
+    "defer DOM changes outside ResizeObserver delivery",
+  );
+  nextFrame();
+  assert.equal(keys.children.length, 2);
+  assert.equal(keys.children.at(-1).attributes.for, notes.id);
+  assert.deepEqual(labels(keys.children.at(-1)), ["笔记", "9", "0.4%"]);
+  assert.match(notes.className, /keyed/);
+  notes.clientWidth = 128;
+  library.scrollHeight = 50;
+  resized();
+  nextFrame();
+  assert.equal(keys.children.length, 0);
+  assert.equal(
+    plot.children.at(-1),
+    notes,
+    "resizing keeps the same focus target",
+  );
+  assert.doesNotMatch(notes.className, /keyed/);
+  resized();
+  ui.renderCategoryMap([]);
+  assert.equal(disconnected, true);
+  assert.equal(nextFrame, null);
+  assert.equal(plot.children[0].className, "empty-inline");
+});
+
+test("overview category hints receive the same totals as the visible controls", () => {
+  const { ui, byId } = setup();
+  const hints = [];
+  ui.categoryHint = (target, name, count, share) =>
+    hints.push([target, name, count, share]);
+  ui.render();
+  const row = byId("category-cards").children.find(
+    (c) => c.attributes["data-category"] === "annotations",
+  );
+  assert.equal(row.attributes["aria-label"], "Annotations: 1 record, 33.3%");
+  assert.deepEqual(
+    hints.find((h) => h[0] === row),
+    [row, "Annotations", "1 record", "33.3%"],
+  );
+  ui.setScope("collaborative", "2");
+  assert.equal(headline(byId), "1 record across 1 article");
 });

@@ -33,17 +33,17 @@ ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。
     </td>
     <td width="50%" align="center" valign="bottom">
       <a href="doc/imgs/readme/activity-zhCN.png"><img src="doc/imgs/readme/activity-zhCN.png" width="100%" alt="按文献分组的活动记录，以及活动类型、批注颜色和标签筛选"></a><br>
-      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>活动记录</strong></a>
+      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>活动明细</strong></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="bottom">
-      <a href="doc/imgs/readme/overview-zhCN.png"><img src="doc/imgs/readme/overview-zhCN.png" width="100%" alt="研究概览中的活动热力图、趋势图和常读文献"></a><br>
-      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>研究概览</strong></a>
+      <a href="doc/imgs/readme/overview-zhCN.png"><img src="doc/imgs/readme/overview-zhCN.png" width="100%" alt="活动概览中的活动热力图、趋势图和常读文献"></a><br>
+      <a href="doc/guide-zhCN.md#活动概览"><strong>活动概览</strong></a>
     </td>
     <td width="50%" align="center" valign="bottom">
       <a href="doc/imgs/readme/rankings-zhCN.png"><img src="doc/imgs/readme/rankings-zhCN.png" width="100%" alt="高频关注中的文献排行，以及切换到作者和期刊的选项"></a><br>
-      <a href="doc/guide-zhCN.md#查看阅读记录"><strong>高频关注</strong></a>
+      <a href="doc/guide-zhCN.md#高频关注"><strong>高频关注</strong></a>
     </td>
   </tr>
   <tr>
@@ -68,7 +68,7 @@ ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。
   </tr>
 </table>
 
-- **找回批注**　从 Zotero 右上角的 ZoTracer 打开「导航」，点击批注标题跳回原文。记不清是哪篇论文时，在「活动记录」中按日期、标签或颜色筛选。
+- **找回批注**　从 Zotero 右上角的 ZoTracer 打开「导航」，点击批注标题跳回原文。记不清是哪篇论文时，在「活动明细」中按日期、标签或颜色筛选。
 - **挑选论文**　文献雷达根据研究画像，从 Zotero 的 RSS 订阅生成日报。AI 会说明推荐理由，并列出文库里的相关论文。你也可以选择仅在本机筛选。
 - **回顾研究**　在「里程碑」翻开月报和年报，查看年度纪念章。年报会告诉你何时最活跃、哪些论文跨年重读过、哪篇陪伴你最久。[体验示例年报](https://zotracer.xiaojianjun.cn/zh.html#year-in-review)
 - **分享报告**　在本机将月报或年报保存为 PNG 卡片或竖屏 MP4 短片。播放和导出可分别开关配乐。

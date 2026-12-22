@@ -59,6 +59,8 @@ test("the bundle keeps load order and runs in a window context", async () => {
       "src/dashboard/feedback.mjs",
       "src/dashboard/share.mjs",
       "src/dashboard/reports.mjs",
+      "src/dashboard/page-help.mjs",
+      "src/dashboard/page-tour.mjs",
       "src/dashboard/onboarding.mjs",
     ]);
 

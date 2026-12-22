@@ -17,7 +17,7 @@
    python3 scripts/zotero_skill.py --agent codex /path/to/zotero.py search "learning" --json
    ```
 
-3. 状态检查不会计数。检索后查看最近接收时间，或在 **活动记录 → AI 科研** 中按 Agent 查看调用。一次成功请求计一次，列表按当前页统计返回数量。跨页导出或先检索再逐条取详情会产生多条记录。
+3. 状态检查不会计数。检索后查看最近接收时间，或在 **活动明细 → AI 科研** 中按 Agent 查看调用。一次成功请求计一次，列表按当前页统计返回数量。跨页导出或先检索再逐条取详情会产生多条记录。
 
 支持个人库与群组库的条目列表、检索、单条详情、子条目、全文、附件地址、集合、标签、群组列表、条目的新增、修改和删除，以及 Skill 通过 Connector 发起的导入。批量写入只统计成功的条目，全部失败时不记入。记录会保留操作类型、时间、可识别的 Agent、可用的结果数和文献标识。ZoTracer 不保存请求地址、搜索词、正文或附件路径。直接读取 SQLite、状态检查、失败请求和版本同步不会记入。关闭开关会停止观察，保留历史。
 
@@ -32,7 +32,7 @@
 1. 打开 **ZoTracer → 工具 → 连接器**。页面根据本机的可执行文件、应用目录和配置文件识别客户端，优先显示已检测到的项目。仅打开页面不会改动客户端设置。
 2. 在目标客户端旁点击 **一键接入**。ZoTracer 会启用本机接收，部署内置脚本和客户端专用令牌，并向用户级配置添加追踪钩子。已有手动接入请勿重复配置。
 3. 若提示需要 Node.js，请先安装 [Node.js](https://nodejs.org/en/download) 并刷新。若配置文件格式不兼容、已自行修改追踪钩子或安装在特殊位置，请查看 **高级设置**。DeepSeek Harness 使用实验性桥接插件，需要客户端提供该插件。
-4. 重新打开客户端，按提示检查并信任钩子。保持 Zotero 主窗口打开，让客户端通过 MCP 检索一次，再调阅一篇已收录论文的附件。在 **连接器** 中确认对应客户端从 **等待调用** 变为 **已收到活动**。最近接收时间包含历史记录，无法推断客户端当前是否在线。进入 **活动记录**，点击刷新，选择 **全部** 文库和相应日期，点击 **AI 科研**。两次调用都应出现在时间线中。
+4. 重新打开客户端，按提示检查并信任钩子。保持 Zotero 主窗口打开，让客户端通过 MCP 检索一次，再调阅一篇已收录论文的附件。在 **连接器** 中确认对应客户端从 **等待调用** 变为 **已收到活动**。最近接收时间包含历史记录，无法推断客户端当前是否在线。进入 **活动明细**，点击刷新，选择 **全部** 文库和相应日期，点击 **AI 科研**。两次调用都应出现在时间线中。
 5. 在 Zotero 中打开同一篇论文，再刷新。选择涵盖调阅和打开操作的日期范围，查看调阅记录上的 **随后打开** 标记。
 
 **管理连接**　点击 **断开连接** 会移除该客户端的追踪钩子并撤销专用令牌，其他客户端和历史活动不受影响。关闭 **接收 MCP 活动** 可暂停 MCP 接收，重新开启后自动接入的客户端可继续使用。若已接入的客户端丢失脚本或令牌文件，点击 **修复接入**。
@@ -42,13 +42,13 @@
 1. 把令牌单独保存为主目录下的纯文本文件 `~/.zotracer-mcp-token`，限制为仅本人可读写。也可以给客户端进程设置环境变量 `ZOTRACER_MCP_TOKEN`，它优先于文件。令牌可以签发活动记录，请勿放进聊天、项目或共享配置。
 2. 将 [mcp-activity.cjs](../scripts/mcp-activity.cjs) 下载到本机的固定位置。此脚本无需安装 npm 包，可用 Node.js 24 运行。按下方[客户端配置](#client-configuration)添加钩子。请保留已有设置，把示例里的脚本路径换成本机绝对路径。
 
-在 **活动记录** 中选择 **AI 科研**，可按检索文献、获取全文等七种操作筛选。点击类型栏的 **全部** 返回所有活动类型。**研究概览** 和 **高频关注** 合并统计 Zotero 常规活动、MCP 调用和本地 API 活动。
+在 **活动明细** 中选择 **AI 科研**，可按检索文献、获取全文等七种操作筛选。点击类型栏的 **全部** 返回所有活动类型。**活动概览** 和 **高频关注** 合并统计 Zotero 常规活动、MCP 调用和本地 API 活动。
 
 **AI 来源**　按 Agent 汇总调用次数。例如，Codex 发起的 MCP 调用和注明 Codex 来源的本地请求共用一个筛选项。缺少来源标识的调用显示为 **未识别的 Agent**。前五个来源按次数降序显示，展开 **更多** 查看其他来源。可同时选择多个 Agent。导出 CSV 和分享时沿用筛选结果。CSV 的 **活动来源** 列标明 Agent。筛选不影响接收设置。
 
 **调用和文献怎样计数？** 一次检索或批量请求只记一次 AI 调用。每篇能识别的文献在 **高频关注** 中各加一次。同一请求同时返回论文、它的 PDF 和批注时，三条结果只关联一篇文献。一次检索命中 5 篇，随后再次调阅其中 1 篇，合计 2 次调用。这篇文献累计 2 次关注，其余 4 篇各 1 次。
 
-在 **活动记录 → AI 科研** 中展开 **关联文献**，按返回顺序查看文章，点击标题可在 Zotero 中定位。筛选文库时，跨库调用只列出所选范围内的文献。同一次调用仍只显示一条记录。未返回可识别条目标识、条目标识对应多个文库且无法判断归属，或只有结果数的旧记录，都无法补出对应文献。手动接入 MCP 的用户需要更新 [上报脚本](../scripts/mcp-activity.cjs)，一键接入的脚本随插件自动更新。
+在 **活动明细 → AI 科研** 中展开 **关联文献**，按返回顺序查看文章，点击标题可在 Zotero 中定位。筛选文库时，跨库调用只列出所选范围内的文献。同一次调用仍只显示一条记录。未返回可识别条目标识、条目标识对应多个文库且无法判断归属，或只有结果数的旧记录，都无法补出对应文献。手动接入 MCP 的用户需要更新 [上报脚本](../scripts/mcp-activity.cjs)，一键接入的脚本随插件自动更新。
 
 AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部历史计算。调用本身不增加阅读、笔记或批注次数，也不进入月报和年报。
 
@@ -74,7 +74,7 @@ python3 /path/to/zotero.py status --json
 python3 scripts/zotero_skill.py --agent codex /path/to/zotero.py search "learning" --json
 ```
 
-Check **Records → AI research** for the calling agent. Each successful request counts once. A paginated export or a search followed by several item lookups can produce multiple calls. The count reflects the returned page when available. Supported requests include item lists, searches, metadata, children, full text, attachment URL lookups, collection, tag and group lists, item creation, edits, deletions and Skill imports via the Connector. For batch writes, ZoTracer counts only successful changes and skips batches with none. Status checks, failed requests, version sync and direct SQLite reads do not count.
+Check **Activity Details → AI research** for the calling agent. Each successful request counts once. A paginated export or a search followed by several item lookups can produce multiple calls. The count reflects the returned page when available. Supported requests include item lists, searches, metadata, children, full text, attachment URL lookups, collection, tag and group lists, item creation, edits, deletions and Skill imports via the Connector. For batch writes, ZoTracer counts only successful changes and skips batches with none. Status checks, failed requests, version sync and direct SQLite reads do not count.
 
 The [launcher](../scripts/zotero_skill.py) calls the installed Skill with the header `X-ZoTracer-Agent: codex` and leaves the installed plugin intact. Use the ID of the calling agent. Supported IDs are `codex`, `claude-code`, `cursor`, `antigravity`, `deepseek-harness`, `grok-build` and `gemini-cli`. Custom local clients may send the same header. This is a display label and has no effect on signed MCP receipts. A generic Python user agent, the port, or an installed client cannot identify the caller.
 
@@ -87,16 +87,16 @@ Use one of the seven clients below or the [proxy adapter](#proxy) on the same co
 1. Open **ZoTracer → Tools → MCP**. The dashboard checks known binaries, app directories and configuration files locally. Viewing the list leaves client settings untouched.
 2. Choose **Connect** beside a detected client. ZoTracer enables local receipt, deploys the bundled script and a client-specific token and adds a user-level hook. Avoid configuring a second hook if one is already installed manually.
 3. Install [Node.js](https://nodejs.org/en/download) if prompted and refresh. For unusual locations or customized settings, use **Advanced settings**. DeepSeek Harness requires its experimental Claude Code bridge.
-4. Restart the client and review the hook. With Zotero open, ask for one MCP search and one attachment retrieval. Under **Tools → MCP**, check that **Waiting for a call** changes to **Activity received**. The time shows the latest delivery across all pairings. Clients may have gone offline since then. Refresh **Records**, choose **All** libraries and the current period, then choose **AI research**. Look for both calls in the timeline.
+4. Restart the client and review the hook. With Zotero open, ask for one MCP search and one attachment retrieval. Under **Tools → MCP**, check that **Waiting for a call** changes to **Activity received**. The time shows the latest delivery across all pairings. Clients may have gone offline since then. Refresh **Activity Details**, choose **All** libraries and the current period, then choose **AI research**. Look for both calls in the timeline.
 5. Open the same paper in Zotero and refresh. Choose a period that includes both actions. Look for **Opened later** on the retrieval.
 
-In **Records**, choose **AI research** to see all calls and filter by seven actions, including search and full-text retrieval. Choose **All** to return to the full set of activity types. **Overview** and **Top Focus** combine ordinary Zotero activity, MCP calls and local API requests.
+In **Activity Details**, choose **AI research** to see all calls and filter by seven actions, including search and full-text retrieval. Choose **All** to return to the full set of activity types. **Activity Overview** and **Top Focus** combine ordinary Zotero activity, MCP calls and local API requests.
 
 The **AI sources** filter groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Choose **More** for the remaining sources. Selecting several agents includes calls from any of them. CSV exports and sharing follow the selection. The **Activity source** column identifies the agent. Changing the selection leaves recording settings unchanged.
 
 A search or batch counts as one AI call. Each distinct paper identified in the returned page or successful batch contributes once to **Top Focus**. A paper, its PDF and its annotations all count toward the same paper. For example, a search returning five papers followed by a lookup of one of them gives two calls. That paper receives two hits and the other four receive one each.
 
-Expand **Linked articles** under **Records → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
+Expand **Linked articles** under **Activity Details → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
 
 AI activity contributes to badges for active days, distinct papers and revisits. Badges use the full history regardless of the filter. A call alone adds no reading session, note or annotation. Monthly and annual reports exclude MCP calls.
 

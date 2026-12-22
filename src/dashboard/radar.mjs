@@ -54,9 +54,19 @@ export function attach(ui, zotero, win) {
     status,
     reader;
   const active = () => !disposed && ui.view === "insights";
+  let suspended,
+    updateDestination,
+    visit = 0;
+  ui.radarTab = () => panel;
+  ui.radarTourState = () => ({
+    panel,
+    hasSources: data && data.sources.length > 0,
+    hasModel: data && !!data.target,
+  });
   function reset() {
     sequence++;
     revision++;
+    suspended = updateDestination = null;
     panel = "latest";
     data = issue = list = reader = status = null;
   }
@@ -106,6 +116,7 @@ export function attach(ui, zotero, win) {
         { latest: "calendar", profile: "insights", settings: "settings" }[key],
       );
       tab.setAttribute("aria-pressed", String(panel === key));
+      tab.setAttribute("data-radar-tab", key);
       tabs.append(tab);
     }
     tools.append(tabs);
@@ -127,6 +138,7 @@ export function attach(ui, zotero, win) {
     }
     toolbar().hidden = false;
     toolbar().replaceChildren(tools);
+    ui.updatePageTour?.();
   }
   function shell(actions) {
     list = reader = null;
@@ -141,11 +153,13 @@ export function attach(ui, zotero, win) {
   }
   async function open(focus) {
     const ticket = ++sequence;
+    const started = visit;
+    const current = () => active() && ticket === sequence && started === visit;
     revision++;
     panel = "latest";
     try {
       const info = await service().overview();
-      if (!active() || ticket !== sequence) return;
+      if (!current()) return;
       data = info;
       more = data.history.length === 30;
       const id = focus || data.history[0]?.id;
@@ -153,24 +167,24 @@ export function attach(ui, zotero, win) {
       if (focus && !data.history.some((row) => row.id === focus)) {
         while (more && data.history.at(-1).id > focus) {
           const rows = await service().list(data.history.length);
-          if (!active() || ticket !== sequence) return;
+          if (!current()) return;
           more = rows.length === 30;
           data.history.push(...rows);
         }
       }
       const run = id ? await service().get(id) : null;
-      if (!active() || ticket !== sequence) return;
+      if (!current()) return;
       issue = run;
       render();
       if (id && !issue) message(label("unavailable"), true);
       else if (data.error) failed(new Error(data.error));
       if (issue) await markRead(issue.id);
-      if (!data.busy) return;
+      if (!data?.busy) return;
       win.setTimeout?.(() => {
-        if (active() && ticket === sequence) void open(focus);
+        if (current()) void open(focus);
       }, 2000);
     } catch (error) {
-      if (!active() || ticket !== sequence) return;
+      if (!current()) return;
       data = null;
       shell().append(
         empty("failed", "feeds-tip", tr("discovery-retry"), () => open(focus)),
@@ -189,7 +203,7 @@ export function attach(ui, zotero, win) {
     panel = key;
     const controls = div("radar-option-actions");
     const container = shell(controls);
-    renderRadarOptions(
+    updateDestination = renderRadarOptions(
       {
         ui,
         div,
@@ -252,11 +266,17 @@ export function attach(ui, zotero, win) {
     const container = shell();
     if (!data.history.length) {
       const hasSources = !!data.sources.length;
-      container.append(
-        hasSources
-          ? empty("start", "start-copy", label("run"), scanNow)
-          : empty("no-feeds", "feeds-tip", label("check"), () => open()),
-      );
+      const box = hasSources
+        ? empty(
+            "start",
+            "start-copy",
+            label(data.busy ? "running" : "run"),
+            scanNow,
+          )
+        : empty("no-feeds", "feeds-tip", label("check"), () => open());
+      if (hasSources && data.busy)
+        box.querySelector(".radar-primary").disabled = true;
+      container.append(box);
       return;
     }
     const spread = div("radar-spread");
@@ -347,7 +367,7 @@ export function attach(ui, zotero, win) {
       current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
   // Keep a reader's place when the background task delivers a new issue.
-  async function syncDates() {
+  async function syncDates(firstPage) {
     if (!active() || panel !== "latest" || !data || busy) return;
     const ticket = ++revision;
     try {
@@ -355,7 +375,10 @@ export function attach(ui, zotero, win) {
       const previousLength = data.history.length;
       let hasMore;
       do {
-        const page = await service().list(rows.length);
+        const page =
+          !rows.length && Array.isArray(firstPage)
+            ? firstPage
+            : await service().list(rows.length);
         if (ticket !== revision || !active() || panel !== "latest") return;
         rows.push(...page);
         hasMore = page.length === 30;
@@ -848,11 +871,90 @@ export function attach(ui, zotero, win) {
     buildToolbar();
     reader.scrollTop = 0;
   }
+  // The hidden Radar panel owns the draft. Keep its inputs and selection alive
+  // during a visit to Settings, without saving or replaying any user actions.
+  ui.suspendRadar = () => {
+    if (!data || busy) return reset();
+    // Retire polls that would otherwise open the newest issue on our return.
+    visit++;
+    revision++;
+    const send = reader
+      ?.querySelector(".radar-preview")
+      ?.querySelector(".radar-primary");
+    if (send) send.disabled = true;
+    suspended = {
+      send,
+      options: host().querySelector(".radar-options")?.scrollTop,
+      article: reader?.scrollTop,
+      dates: list?.scrollTop,
+      dateOffset: list?.scrollLeft,
+    };
+  };
+  ui.hasSuspendedRadar = () => !!suspended;
+  async function resume() {
+    const saved = suspended;
+    suspended = null;
+    const started = visit;
+    const original = data;
+    const current = () => active() && started === visit && original === data;
+    try {
+      const {
+        target,
+        approvalNeeded,
+        busy: scanning,
+        history,
+      } = await service().overview();
+      if (!current()) return;
+      const changed =
+        data.target?.model !== target?.model ||
+        data.target?.endpoint !== target?.endpoint ||
+        data.target?.provider !== target?.provider;
+      data.target = target;
+      data.approvalNeeded = approvalNeeded;
+      if (panel === "latest") {
+        data.busy = scanning;
+        if (reader && changed) {
+          drawIssue();
+          if (saved?.send)
+            message(
+              target
+                ? target.model + " · " + label("review")
+                : tr("ai-not-configured"),
+              true,
+            );
+        } else if (saved?.send) saved.send.disabled = false;
+        else if (reader) buildToolbar();
+        else if (!history.length) render();
+        if (saved && reader) reader.scrollTop = saved.article;
+        if (saved && list) {
+          list.scrollTop = saved.dates;
+          list.scrollLeft = saved.dateOffset;
+        }
+        // Resume the date list and busy indicator without opening or marking
+        // a new issue read. The user may still be reading an older issue.
+        await syncDates(history);
+        if (!current()) return;
+        if (scanning)
+          win.setTimeout?.(() => {
+            if (current() && !busy) void resume();
+          }, 2000);
+      } else {
+        updateDestination?.(changed);
+        const options = host().querySelector(".radar-options");
+        if (options) options.scrollTop = saved.options;
+      }
+      ui.updatePageTour?.();
+    } catch (error) {
+      if (current()) failed(error);
+    }
+  }
   ui.resetRadar = reset;
   ui.renderRadar = () => {
     if (!active()) return;
     const focus = ui.radarFocus;
     delete ui.radarFocus;
+    if (suspended && !focus) return resume();
+    suspended = updateDestination = null;
     return open(focus);
   };
   win.addEventListener?.("unload", dispose, { once: true });

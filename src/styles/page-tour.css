@@ -1,0 +1,73 @@
+/* Keep the highlighted control usable. Dialogs still open above the tour. */
+.page-tour-highlight {
+  position: fixed;
+  pointer-events: none;
+  z-index: 950;
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 8px #07886614;
+}
+.page-tour {
+  position: fixed;
+  z-index: 951;
+  width: min(320px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  overflow: auto;
+  padding: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 6px 26px #102c2026,
+    0 1px 5px #102c2012;
+  border-radius: 15px;
+  overflow-wrap: anywhere;
+}
+.page-tour-header,
+.page-tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-tour-header {
+  justify-content: space-between;
+}
+.page-tour-header h2 {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.page-tour-progress {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 100px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  color: var(--green);
+  background: var(--tone-eaf2ed, #eaf2ed);
+}
+.page-tour p {
+  margin: 10px 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.page-tour-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.page-tour-actions .text-button {
+  margin-inline-end: auto;
+  color: var(--ink);
+  font-size: 12px;
+}
+.page-tour-actions .text-button:hover {
+  color: var(--green);
+}
+.page-tour-actions .button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 6px 12px;
+}
+.page-tour-actions .primary {
+  color: #fff;
+}

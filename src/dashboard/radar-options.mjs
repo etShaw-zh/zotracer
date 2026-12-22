@@ -98,6 +98,7 @@ export function renderRadarOptions(
     return el;
   }
 
+  let updateProvider;
   function destination(parent) {
     const section = group(
       parent,
@@ -111,14 +112,16 @@ export function renderRadarOptions(
       ),
     );
     const provider = div("radar-destination");
-    if (data.target) {
-      provider.append(
-        node("strong", "", data.target.model),
-        node("span", "radar-hint", data.target.endpoint),
-      );
-    } else {
-      provider.append(node("span", "", l10n.t("ai-not-configured")));
-    }
+    updateProvider = () => {
+      if (data.target)
+        provider.replaceChildren(
+          node("strong", "", data.target.model),
+          node("span", "radar-hint", data.target.endpoint),
+        );
+      else
+        provider.replaceChildren(node("span", "", l10n.t("ai-not-configured")));
+    };
+    updateProvider();
     section.append(provider, hint("ai-data"));
     return section;
   }
@@ -237,10 +240,12 @@ export function renderRadarOptions(
     pinned.className = "radar-pinned";
     muted.className = "radar-muted";
     topics.append(hint("terms"));
+    let warning;
     if (settings.mode !== "local") {
       const scope = destination(secondary);
-      if (data.approvalNeeded)
-        scope.append(node("p", "radar-warning", label("ai-change")));
+      warning = node("p", "radar-warning", label("ai-change"));
+      warning.hidden = !data.approvalNeeded;
+      scope.append(warning);
     }
     const pending = node("span", "radar-hint", label("save-first"));
     pending.setAttribute("role", "status");
@@ -289,7 +294,10 @@ export function renderRadarOptions(
       // Saving a profile never approves a provider or a broader sharing scope.
       return [{ ...data.settings, ...options }, null];
     };
-    return;
+    return () => {
+      updateProvider?.();
+      if (warning) warning.hidden = !data.approvalNeeded;
+    };
   }
 
   controls.append(commit);
@@ -310,13 +318,12 @@ export function renderRadarOptions(
     settings.mode === "auto" && !!data.target && !data.approvalNeeded,
   );
   accept.disabled = !data.target;
-  if (data.approvalNeeded) {
-    const warning = node("p", "radar-warning", label("ai-change"));
-    approval.append(warning);
-    onSave = () => {
-      warning.hidden = true;
-    };
-  }
+  const warning = node("p", "radar-warning", label("ai-change"));
+  warning.hidden = !data.approvalNeeded;
+  approval.append(warning);
+  onSave = () => {
+    warning.hidden = true;
+  };
   scope.append(approval);
   let mode = settings.mode;
   function selectMode(key) {
@@ -436,5 +443,11 @@ export function renderRadarOptions(
       },
       mode === "auto" ? data.target : null,
     ];
+  };
+  return (changed) => {
+    updateProvider();
+    accept.disabled = !data.target;
+    if (changed || data.approvalNeeded || !data.target) accept.checked = false;
+    warning.hidden = !(changed || data.approvalNeeded);
   };
 }

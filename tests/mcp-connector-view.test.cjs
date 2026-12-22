@@ -67,6 +67,48 @@ function fixture() {
   return ui;
 }
 
+test("connector refresh announces only the last successful, current update", async (t) => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const ui = fixture();
+  const reload = ui.byId("mcp-refresh");
+  const receiver = { isEnabled: () => true, clientStates: async () => [] };
+  bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  let time = "10:15";
+  t.mock.method(Date.prototype, "toLocaleTimeString", () => time);
+  const check = (expected) => {
+    assert.equal(reload.title, "Refresh · Updated " + expected);
+    assert.equal(reload.attrs["aria-label"], reload.title);
+  };
+  await reload.click();
+  check("10:15");
+
+  time = "10:16";
+  receiver.clientStates = async () => {
+    throw new Error("scan failed");
+  };
+  await reload.click();
+  check("10:15");
+  receiver.clientStates = async () => [];
+  ui.manager.getMcpConnectorStatus = async () => {
+    throw new Error("status failed");
+  };
+  await reload.click();
+  check("10:15");
+
+  const pending = Promise.withResolvers();
+  ui.manager.getMcpConnectorStatus = () => pending.promise;
+  const stale = reload.click();
+  ui.manager.getMcpConnectorStatus = async () => [];
+  await reload.click();
+  check("10:16");
+  time = "10:17";
+  pending.resolve([]);
+  await stale;
+  check("10:16");
+});
+
 test("one-click setup sorts detected clients first, shows trust and isolates earlier receipts", async () => {
   const { bindConnectors } = await import(
     "../src/dashboard/mcp-connectors.mjs"

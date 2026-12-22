@@ -22,6 +22,8 @@ The build strips the individual dashboard scripts from the packaged plugin, so o
 - `{ module, install: true }` gets a shim that calls `install(controller)`.
 - `{ start: true }` calls the controller's `start()` last, registering the window load hook.
 
+Attach `page-help.mjs` and `page-tour.mjs` before `onboarding.mjs`. A new view needs a [guide mapping](dashboard.md#workspace-and-discovery) in both languages. Only add a tour for a task that the user can complete on that page.
+
 The build strips nothing else: `addon/content/activityLog.xhtml` loads only `content/dashboard.bundle.js`. The bundle test checks the manifest, that no dashboard source ships separately, and that the bundle executes in a stub window with the expected globals.
 
 ### Adding a view module
@@ -39,7 +41,7 @@ The dashboard document, its bundle, the stylesheet, and the injected status-widg
 
 ## Styles
 
-`src/styles/dashboard.css` is the only entry and imports the fragments in cascade order: `base`, `workspace`, `overlays`, `calendar`, `collections`, `navigation`, `filters`, `overview`, `settings`, `activity`, `discovery`, `insight`, `onboarding`. Add new fragments to the entry; a test checks that every fragment is imported. The generated stylesheet is not committed.
+`src/styles/dashboard.css` is the only entry and imports the fragments in cascade order: `base`, `workspace`, `overlays`, `calendar`, `collections`, `navigation`, `filters`, `overview`, `settings`, `activity`, `discovery`, `insight`, `radar`, `radar-options`, `onboarding`, `recap`, `page-tour`. Add new fragments to the entry. A test checks that every fragment is imported. The generated stylesheet is not committed.
 
 ## Data flow
 

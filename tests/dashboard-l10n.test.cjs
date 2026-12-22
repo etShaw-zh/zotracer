@@ -45,6 +45,28 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   assert.ok(!xhtml.includes('data-view="reports"'));
 });
 
+test("the Activity section uses the same localized names on the rail and on each page", () => {
+  const keys = ["nav-caption-workspace", "nav-overview", "nav-activity"];
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    const labels = keys.map((key) => table.get(key));
+    if (locale === "zh-CN")
+      assert.deepEqual(labels, ["活动", "活动概览", "活动明细"]);
+    if (locale === "en-US")
+      assert.deepEqual(labels, [
+        "ACTIVITY",
+        "Activity Overview",
+        "Activity Details",
+      ]);
+    assert.equal(table.get("view-overview-title"), labels[1]);
+    assert.equal(table.get("view-activity-title"), labels[2]);
+    assert.ok(table.get("page-manual-button"));
+    assert.ok(table.get("page-tour-button"));
+    if (!["en-US", "zh-CN"].includes(locale))
+      assert.match(table.get("page-manual-button"), /EN/);
+  }
+});
+
 test("Tools navigation uses short Chinese labels or MCP and Skill", () => {
   for (const locale of LOCALES) {
     const table = messages(locale);

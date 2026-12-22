@@ -67,6 +67,9 @@ test("an invalid custom range clears export selection instead of exporting stale
         value: "",
         hidden: false,
         textContent: "",
+        replaceChildren(...children) {
+          this.children = children;
+        },
         setAttribute() {},
       });
     return nodes.get(id);
@@ -441,7 +444,25 @@ test("Activity details defaults to 5 per page and supports 10, 20, and custom si
   assert.ok(renders >= 3);
 });
 
-test("Activity view displays the header summary instead of the updated status", () => {
+test("the overview card owns the only activity summary and page navigation keeps it private", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const summary = xhtml.indexOf('id="overview-summary"');
+  assert.ok(summary > xhtml.indexOf('id="view-overview"'));
+  assert.ok(summary > xhtml.indexOf('id="stat-days"'));
+  assert.ok(summary < xhtml.indexOf('id="first-activity"'));
+  assert.equal(xhtml.match(/id="overview-summary"/g).length, 1);
+  assert.doesNotMatch(
+    xhtml,
+    /id="(?:top-articles|nav-activity-count|period-caption|range-caption|header-status)"/,
+  );
+  assert.match(xhtml, /id="reset-btn"[\s\S]*?id="refresh-btn"/);
+  for (const script of ["activity-log", "interactions"]) {
+    const source = fs.readFileSync("src/dashboard/" + script + ".mjs", "utf8");
+    assert.doesNotMatch(
+      source,
+      /"(?:nav-activity-count|top-articles|period-caption|range-caption)"/,
+    );
+  }
   const nodes = new Map();
   const byId = (id) => {
     if (!nodes.has(id)) {
@@ -483,21 +504,17 @@ test("Activity view displays the header summary instead of the updated status", 
   view.updateFilterPanel = () => {};
 
   view.switchView("overview");
-  assert.equal(byId("overview-summary").hidden, false);
-  assert.equal(byId("header-status").hidden, true);
+  assert.equal(byId("view-overview").hidden, false);
 
   view.switchView("activity");
-  assert.equal(byId("overview-summary").hidden, false);
-  assert.equal(byId("header-status").hidden, true);
+  assert.equal(byId("view-overview").hidden, true);
 
   view.switchView("rankings");
-  assert.equal(byId("overview-summary").hidden, true);
-  assert.equal(byId("header-status").hidden, true);
+  assert.equal(byId("view-overview").hidden, true);
   assert.equal(byId("ranking-summary").hidden, false);
 
   view.switchView("milestones");
-  assert.equal(byId("overview-summary").hidden, true);
-  assert.equal(byId("header-status").hidden, true);
+  assert.equal(byId("view-overview").hidden, true);
   assert.equal(byId("milestone-summary").hidden, false);
 });
 
@@ -689,28 +706,47 @@ test("the toolbar keeps the library scope and refresh without a separate actor s
   );
 });
 
-test("group-filter sits inline inside toolbar-actions directly to the left of workspace-scope", () => {
+test("the activity toolbar keeps dates on the left, then group selection, mode, reset and refresh", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
-  const toolbarActionsStart = xhtml.indexOf('class="toolbar-actions"');
-  const workspaceScrollStart = xhtml.indexOf('class="workspace-scroll"');
-  const groupFilterIndex = xhtml.indexOf('id="group-filter"');
-  const scopeIndex = xhtml.indexOf('id="workspace-scope"');
-  const groupSearchIndex = xhtml.indexOf('id="group-search"');
-  const groupSelectIndex = xhtml.indexOf('id="group-select"');
-
-  assert.ok(
-    toolbarActionsStart > 0 && workspaceScrollStart > toolbarActionsStart,
+  const toolbar = xhtml.slice(
+    xhtml.indexOf('class="toolbar"'),
+    xhtml.indexOf('id="discovery-toolbar"'),
   );
-  assert.ok(groupFilterIndex > toolbarActionsStart);
-  assert.ok(scopeIndex > groupFilterIndex);
-  assert.ok(workspaceScrollStart > scopeIndex);
-  assert.ok(
-    groupSearchIndex > groupFilterIndex && groupSelectIndex > groupSearchIndex,
-  );
-  assert.ok(groupSelectIndex < scopeIndex);
+  let previous = -1;
+  for (const selector of [
+    'class="period-control"',
+    'class="toolbar-dates"',
+    'class="toolbar-actions"',
+    'id="group-filter"',
+    'id="group-search"',
+    'id="group-select"',
+    'id="workspace-scope"',
+    'id="ranking-control"',
+    'id="reset-btn"',
+    'id="refresh-btn"',
+  ]) {
+    const index = toolbar.indexOf(selector);
+    assert.ok(
+      index > previous,
+      selector + " should follow the previous control",
+    );
+    previous = index;
+  }
 });
 
-test("refreshDashboard resets filters, scope, sort, and period in Overview, Activity, and Rankings", async () => {
+test("toolbar reset has its own icon, translated tooltip and accessible name", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const reset = xhtml.match(
+    /<html:button[^>]*id="reset-btn"[\s\S]*?<\/html:button\s*>/,
+  )[0];
+  assert.match(reset, /class="icon-button"/);
+  assert.match(reset, /data-icon="reset"/);
+  assert.match(reset, /data-l10n-title="filter-reset"/);
+  assert.match(reset, /data-l10n-aria-label="filter-reset"/);
+  assert.doesNotMatch(reset, /data-l10n-id=|>\s*Reset\s*</);
+});
+
+test("refresh preserves filters, scope, sort and period until an explicit reset", async () => {
   const nodes = new Map();
   const makeNode = (id) => ({
     id,
@@ -798,8 +834,19 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     view.viewedDays = new Map([["2026-12", "2026-12-01"]]);
     view.rankingPeriod = "all";
 
+    view.selectedClients.add("codex");
     await view.refreshDashboard();
-
+    assert.equal(view.tags.has("AI"), true);
+    assert.equal(view.colors.has("#ff0"), true);
+    assert.equal(view.selectedClients.has("codex"), true);
+    assert.equal(byId("filter-type").value, "annotations");
+    assert.equal(view.scope, "collaborative");
+    assert.equal(view.groupId, 9);
+    assert.equal(view.page, 3);
+    assert.equal(byId("activity-sort").value, "oldest");
+    assert.equal(view.period, "custom");
+    view.resetDashboard();
+    assert.equal(view.selectedClients.size, 0);
     assert.equal(view.tags.size, 0);
     assert.equal(view.tagsExpanded, false);
     assert.equal(view.activityTagsOpen, false);
@@ -822,7 +869,7 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
     assert.equal(view.rankingPeriod, "all");
   }
 
-  // Refreshing in Top Focus resets only ranking filters/period, keeping workspace state intact.
+  // Resetting Top Focus should leave the workspace selection intact.
   view.view = "rankings";
   view.tags = new Set(["AI"]);
   view.scope = "personal";
@@ -831,6 +878,10 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
   view.rankingViewedDays = new Map([["2026-12", "2026-12-02"]]);
   view.rankSort = { key: "title", direction: "ascending" };
   await view.refreshDashboard();
+  assert.equal(view.rankingPeriod, "all");
+  assert.equal(view.rankingViewedDays.size, 1);
+  assert.equal(view.rankSort.key, "title");
+  view.resetDashboard();
   assert.equal(view.rankingPeriod, "month");
   assert.equal(view.rankingViewedDays.size, 0);
   assert.equal(view.rankSort, null);
@@ -840,10 +891,12 @@ test("refreshDashboard resets filters, scope, sort, and period in Overview, Acti
   assert.equal(loadCalls, 3);
 });
 
-test("overview category cards are static divs without filter click handlers", () => {
+test("a single active category fills the treemap with one accessible button", () => {
   const nodes = new Map();
   const makeNode = (tag, cls, text) => ({
     tag,
+    clientWidth: 258,
+    clientHeight: 175,
     className: cls || "",
     textContent: text ?? "",
     style: { setProperty() {} },
@@ -912,10 +965,14 @@ test("overview category cards are static divs without filter click handlers", ()
 
   view.renderOverview();
   const cards = byId("category-cards").children;
-  assert.equal(cards.length, 5);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].style.width, "100%");
+  assert.equal(cards[0].style.height, "100%");
   for (const card of cards) {
-    assert.equal(card.tag, "div");
-    assert.equal(card.listeners.click, undefined);
+    assert.equal(card.tag, "button");
+    assert.equal(card.type, "button");
+    assert.equal(typeof card.listeners.click, "function");
+    assert.equal(card.children.at(-1).textContent, "100%");
   }
 });
 
@@ -1143,17 +1200,12 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
     if (!nodes.has(id)) nodes.set(id, makeNode("div"));
     return nodes.get(id);
   };
-  const eyebrow = { textContent: "" };
   const toolbar = { hidden: false };
   const context = {
     window: { addEventListener() {} },
     document: {
       querySelector: (sel) =>
-        sel === ".eyebrow"
-          ? eyebrow
-          : sel === ".toolbar"
-            ? toolbar
-            : { textContent: "", scrollTop: 0 },
+        sel === ".toolbar" ? toolbar : { textContent: "", scrollTop: 0 },
       querySelectorAll: () => [],
       createTextNode: (t) => ({ nodeType: 3, textContent: t }),
     },
@@ -1204,10 +1256,9 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   view.libraries = [{ id: 1, type: "user", name: "My Library" }];
   view.ready = true;
 
-  // Switching to rankings uses Workspace eyebrow and hides activity focus banner.
+  // Switching to rankings hides activity focus banner.
   view.focusedArticles = new Set(["1:10"]);
   view.switchView("rankings");
-  assert.equal(eyebrow.textContent, "YOUR RESEARCH WORKSPACE");
   assert.equal(byId("focus-filter").hidden, true);
   assert.equal(toolbar.hidden, false);
 
@@ -1218,7 +1269,6 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
 
   // Workspace activity/tag filters do not narrow Top Focus rankingRows.
   view.switchView("activity");
-  assert.equal(eyebrow.textContent, "YOUR RESEARCH WORKSPACE");
   byId("filter-type").value = "notes";
   view.tags.add("NLP");
   view.render();
@@ -1551,10 +1601,8 @@ test("initial load keeps toolbar controls stable and floats status notice out of
   assert.match(css, /\.workspace-scroll\s*\{[^}]*position:\s*relative;/);
   assert.match(css, /#dashboard-status\.notice\s*\{[^}]*position:\s*absolute;/);
   assert.match(css, /\.toolbar-dates\s*\{[^}]*overflow-y:\s*hidden;/);
-  assert.match(
-    css,
-    /\.page-header \.overview-total \.category-cards\s*\{[^}]*min-height:\s*16px;/,
-  );
+  assert.doesNotMatch(css, /\.page-header .*\.overview-total|\.top-article\b/);
+  assert.match(css, /\.category-card:focus-visible/);
   assert.match(css, /\.heatmap\s*\{[^}]*min-height:\s*100px;/);
   const overviewPanelMatch = css.match(
     /#view-overview:not\(\[hidden\]\)\s*\{[^}]*\}/,
@@ -2082,7 +2130,7 @@ test("year period switcher and trend navigation support Overview, Activity, and 
     Zotero: { locale: "en-US", Prefs: { get: () => "en-US" } },
     document: {
       querySelector: (sel) =>
-        sel === ".eyebrow" || sel === ".toolbar"
+        sel === ".toolbar"
           ? { hidden: false, textContent: "" }
           : { textContent: "", scrollTop: 0 },
       querySelectorAll: (sel) => (sel === "[data-period]" ? periodButtons : []),
@@ -2337,6 +2385,9 @@ test("loadData only asks SQL for the window the current view needs", async () =>
         disabled: false,
         hidden: false,
         textContent: "",
+        setAttribute(name, value) {
+          this[name] = value;
+        },
         className: "",
       });
     return nodes.get(id);
@@ -2386,6 +2437,9 @@ test("loadData only asks SQL for the window the current view needs", async () =>
   view.view = "overview";
   await view.loadData();
   assert.equal(summaries, 0);
+  const refresh = view.byId("refresh-btn");
+  assert.match(refresh.title, /Refresh data/);
+  assert.equal(refresh["aria-label"], refresh.title);
   assert.equal(requests.length, 1);
   assert.equal(typeof requests[0], "number");
   assert.ok(requests[0] > 0, "a recent view narrows the SQL range");
@@ -2413,7 +2467,7 @@ test("report loads publish complete snapshots and ignore superseded collections"
   const context = { Zotero: {}, window: {} };
   vm.runInNewContext(CONTROLLER, context);
   const view = context.ZoTracerActivityModule.default;
-  const refresh = {};
+  const refresh = { setAttribute() {} };
   const errors = [];
   const rendered = [];
   let revision = 0;
@@ -2495,8 +2549,10 @@ test("a failed full load cannot paint recent rows as a complete report", async (
     loadedFrom: windowStart,
     byId: (id) =>
       id === "reports-view" ? host : id === "refresh-btn" ? {} : null,
-    notice(message, kind) {
-      if (kind === "error") errors++;
+    notice() {},
+    syncActivityError(message) {
+      assert.match(message, /collections unavailable/);
+      errors++;
     },
     manager: {
       async init() {},
@@ -2581,6 +2637,7 @@ test("entering milestones from a windowed dashboard loads the full timeline", as
         disabled: false,
         hidden: false,
         textContent: "",
+        setAttribute() {},
         className: "",
         dataset: {},
         children: [],

@@ -153,3 +153,51 @@ test("color filters use a collapsed panel alongside tags and retain selections w
   assert.equal(byId("activity-tag-panel").hidden, true);
   assert.ok(view.colors.has(color));
 });
+
+test("pagination shows the current group page without repeating result totals", () => {
+  const { view, byId } = setup("zh-CN");
+  view.filtered = [1, 1, 2, 3].map((id, i) => ({
+    articleId: id,
+    libraryId: 1,
+    id: i + 1,
+    timestamp: "2025-12-20 10:00:00",
+    activityType: "add_note",
+  }));
+  view.activities = view.filtered;
+  view.pageSize = 2;
+  view.renderActivityGroup = (group) => group;
+  view.renderActivity();
+  assert.equal(byId("activity-page-label").textContent, "第 1 / 2 页");
+  assert.equal(byId("activity-list").children.length, 2);
+  view.page = 1;
+  view.renderActivity();
+  assert.equal(byId("activity-page-label").textContent, "第 2 / 2 页");
+  assert.equal(byId("activity-list").children.length, 1);
+  assert.equal(byId("next-page").disabled, true);
+  view.filtered = [];
+  view.renderActivity();
+  assert.equal(byId("activity-page-label").textContent, "");
+});
+
+test("an empty filtered timeline offers a reset without claiming there is no activity", () => {
+  const { view, byId } = setup();
+  view.activities = [
+    {
+      articleId: 1,
+      libraryId: 1,
+      id: 1,
+      timestamp: "2025-12-20 10:00:00",
+      activityType: "add_note",
+    },
+  ];
+  view.filtered = [];
+  byId("filter-type").value = "annotations";
+  view.renderActivity();
+  const [title, , reset] = byId("activity-list").children[0].children;
+  assert.equal(title.textContent, "No matching records");
+  assert.equal(reset.tag, "button");
+  let resets = 0;
+  view.resetDashboard = () => resets++;
+  reset.listeners.click();
+  assert.equal(resets, 1);
+});

@@ -1,6 +1,47 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+test("dashboard pages keep help in the header and metrics next to their content", () => {
+  const markup = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const header = markup.match(
+    /<html:header class="page-header"[\s\S]+?<\/html:header>/,
+  )[0];
+  assert.match(
+    header,
+    /id="page-title"[\s\S]*id="page-subtitle"[\s\S]*id="page-tour-button"[\s\S]*id="page-manual-button"/,
+  );
+  assert.doesNotMatch(
+    header,
+    /eyebrow|summary|recap-actions|header-status|settings-header-version/,
+  );
+  assert.doesNotMatch(
+    markup,
+    /id="(?:updated-at|header-status|settings-header-version|nav-activity-count)"/,
+  );
+  const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  const before = (id, next) =>
+    assert.ok(
+      ids.includes(id) && ids.indexOf(id) < ids.indexOf(next),
+      id + " before " + next,
+    );
+  for (const id of [
+    "milestones-toolbar",
+    "recap-actions",
+    "reports-toolbar",
+    "connectors-toolbar",
+    "mcp-refresh",
+    "settings-toolbar",
+    "discovery-toolbar",
+  ])
+    before(id, "workspace-scroll");
+  before("view-rankings", "ranking-summary");
+  before("ranking-summary", "ranking-rows");
+  before("view-milestones", "milestone-summary");
+  before("milestone-summary", "milestone-grid");
+  assert.match(markup, /id="dashboard-version"\s+hidden="hidden"/);
+});
+
 test("Literature Radar is the only Discovery destination", () => {
   const s = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const at = (x) => s.indexOf(x);

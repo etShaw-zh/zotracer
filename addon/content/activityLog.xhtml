@@ -46,30 +46,28 @@ type="text/css"?>
       </html:div>
       <html:div id="sidebar-content" class="sidebar-content">
         <html:div class="nav-caption" data-l10n-id="nav-caption-workspace"
-          >WORKSPACE</html:div
+          >ACTIVITY</html:div
         >
         <html:nav class="nav-list">
           <html:button
             class="nav-button selected"
             data-view="overview"
-            aria-label="Overview"
-            title="Overview"
+            aria-label="Activity Overview"
+            title="Activity Overview"
             aria-current="page"
             ><html:span data-icon="chart"></html:span
             ><html:span class="nav-label" data-l10n-id="nav-overview"
-              >Overview</html:span
+              >Activity Overview</html:span
             ></html:button
           >
           <html:button
             class="nav-button"
             data-view="activity"
-            aria-label="Activity"
-            title="Activity"
+            aria-label="Activity Details"
+            title="Activity Details"
             ><html:span data-icon="history"></html:span
             ><html:span class="nav-label" data-l10n-id="nav-activity"
-              >Activity</html:span
-            ><html:span id="nav-activity-count" class="nav-count"
-              >—</html:span
+              >Activity Details</html:span
             ></html:button
           >
           <html:button
@@ -210,107 +208,38 @@ type="text/css"?>
       </html:div>
     </html:aside>
     <html:main class="workspace">
-      <html:header class="page-header"
-        ><html:div
-          ><html:div class="eyebrow" data-l10n-id="eyebrow-workspace"
-            >YOUR RESEARCH WORKSPACE</html:div
-          ><html:h1 id="page-title" data-l10n-id="view-overview-title"
-            >Overview</html:h1
-          ><html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
-            >A little perspective on the work behind your ideas.</html:p
-          ></html:div
-        ><html:div id="recap-actions" hidden="hidden"></html:div
-        ><html:div id="header-status" class="header-status" hidden="hidden"
-          ><html:span class="status-dot"></html:span
-          ><html:span id="updated-at" data-l10n-id="status-ready"
-            >Ready when you are</html:span
-          ></html:div
-        ><html:span
-          id="settings-header-version"
-          class="settings-header-version"
-          hidden="hidden"
-        ></html:span
-        ><html:div
-          id="ranking-summary"
-          class="ranking-total"
-          hidden="hidden"
-          aria-live="polite"
-          ><html:div class="ranking-headline"
-            ><html:div class="ranking-ratio"
-              ><html:strong id="ranking-total-count">0</html:strong></html:div
-            ><html:div class="ranking-secondary"
-              ><html:span data-l10n-id="ranking-top3-prefix"
-                >Top 3 share</html:span
-              >
-              <html:strong id="ranking-top3-percent">0%</html:strong></html:div
-            ></html:div
-          ><html:div
-            class="progress-track ranking-meter"
-            id="ranking-meter"
-            aria-label="Top 3 concentration"
-            data-l10n-aria-label="ranking-meter-aria"
-          ></html:div
-          ><html:div
-            id="ranking-dimension-counts"
-            class="ranking-dimension-counts"
-          ></html:div></html:div
-        ><html:div id="overview-summary" class="overview-total"
-          ><html:div class="overview-heading"
-            ><html:span class="section-kicker" data-l10n-id="hero-kicker"
-              >RESEARCH ACTIVITY</html:span
-            ><html:span class="subtle" id="period-caption"
-              >This month</html:span
-            ></html:div
-          ><html:div class="overview-headline"
-            ><html:div class="overview-ratio"
-              ><html:strong id="total-activities">—</html:strong
-              ><html:span
-                class="overview-ratio-label"
-                data-l10n-id="hero-metric-label"
-                >RECORDED ACTIVITIES</html:span
-              ></html:div
-            ><html:div class="overview-secondary"
-              ><html:span data-l10n-id="hero-across-prefix">Across</html:span>
-              <html:strong id="total-articles">—</html:strong>
-              <html:span data-l10n-id="hero-across-suffix"
-                >distinct articles</html:span
-              ><html:span id="range-caption" class="range-caption"
-                >—</html:span
-              ></html:div
-            ></html:div
-          ><html:div
-            id="category-meter"
-            class="category-meter"
-            aria-label="Activity distribution"
-            data-l10n-aria-label="category-meter-aria"
-          ></html:div
-          ><html:div
-            id="category-cards"
-            class="category-cards"
-          ></html:div></html:div
-        ><html:div
-          id="milestone-summary"
-          class="milestone-total"
-          hidden="hidden"
-          ><html:div class="milestone-headline"
-            ><html:div class="milestone-ratio"
-              ><html:strong id="milestones-unlocked">0</html:strong
-              ><html:span id="milestones-total">/9</html:span></html:div
-            ><html:div class="milestone-secondary"
-              ><html:span data-l10n-id="milestones-summary-prefix"
-                >Unlocked</html:span
-              >
-              <html:strong id="milestones-percent">0%</html:strong></html:div
-            ></html:div
-          ><html:div class="progress-track milestone-meter" id="milestone-meter"
-            ><html:span id="milestones-progress"></html:span></html:div
-          ><html:div
-            id="milestone-tier-counts"
-            class="milestone-tier-counts"
-          ></html:div></html:div
-      ></html:header>
-      <html:div class="toolbar"
-        ><html:div
+      <html:header class="page-header">
+        <html:div class="page-heading">
+          <html:h1 id="page-title" data-l10n-id="view-overview-title"
+            >Activity Overview</html:h1
+          >
+          <html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
+            >Explore patterns and trends in your research activity.</html:p
+          >
+        </html:div>
+        <html:div class="page-help">
+          <html:button
+            id="page-tour-button"
+            class="page-help-button"
+            type="button"
+            hidden="hidden"
+          >
+            <html:span data-icon="route" aria-hidden="true"></html:span>
+            <html:span data-l10n-id="page-tour-button">Page tour</html:span>
+          </html:button>
+          <html:button
+            id="page-manual-button"
+            class="page-help-button"
+            type="button"
+          >
+            <html:span data-icon="book" aria-hidden="true"></html:span>
+            <html:span data-l10n-id="page-manual-button">User guide</html:span>
+            <html:span data-icon="external" aria-hidden="true"></html:span>
+          </html:button>
+        </html:div>
+      </html:header>
+      <html:div class="toolbar">
+        <html:div
           class="period-control"
           aria-label="Time period"
           data-l10n-aria-label="period-control-label"
@@ -391,56 +320,7 @@ type="text/css"?>
                 >To</html:span
               ><html:input type="date" id="date-to" /></html:label
           ></html:div> </html:div
-        ><html:div class="toolbar-actions"
-          ><html:div
-            id="ranking-control"
-            class="scope-control toolbar-switch"
-            role="group"
-            aria-label="Rank by"
-            data-l10n-aria-label="rankings-by-label"
-            hidden="hidden"
-          >
-            <html:button
-              type="button"
-              data-ranking="articles"
-              class="selected"
-              aria-pressed="true"
-              title="Articles"
-              data-l10n-title="rankings-articles"
-              aria-label="Articles"
-              data-l10n-aria-label="rankings-articles"
-              ><html:span data-icon="book" aria-hidden="true"></html:span
-              ><html:span data-l10n-id="rankings-articles"
-                >Articles</html:span
-              ></html:button
-            >
-            <html:button
-              type="button"
-              data-ranking="authors"
-              aria-pressed="false"
-              title="Authors"
-              data-l10n-title="rankings-authors"
-              aria-label="Authors"
-              data-l10n-aria-label="rankings-authors"
-              ><html:span data-icon="people" aria-hidden="true"></html:span
-              ><html:span data-l10n-id="rankings-authors"
-                >Authors</html:span
-              ></html:button
-            >
-            <html:button
-              type="button"
-              data-ranking="journals"
-              aria-pressed="false"
-              title="Journals"
-              data-l10n-title="rankings-journals"
-              aria-label="Journals"
-              data-l10n-aria-label="rankings-journals"
-              ><html:span data-icon="journal" aria-hidden="true"></html:span
-              ><html:span data-l10n-id="rankings-journals"
-                >Journals</html:span
-              ></html:button
-            >
-          </html:div>
+        ><html:div class="toolbar-actions">
           <html:div id="group-filter" class="group-filter" hidden="hidden">
             <html:input
               id="group-search"
@@ -460,52 +340,113 @@ type="text/css"?>
             >
             <html:span id="group-count" class="subtle"></html:span>
           </html:div>
-          <html:div id="workspace-scope" class="workspace-scope">
+          <html:div class="toolbar-modes">
+            <html:div id="workspace-scope" class="workspace-scope">
+              <html:div
+                class="scope-control toolbar-switch"
+                role="group"
+                aria-label="Research activity scope"
+                data-l10n-aria-label="filter-scope-group-label"
+              >
+                <html:button
+                  data-scope="all"
+                  class="selected"
+                  aria-pressed="true"
+                  title="All"
+                  data-l10n-title="scope-all"
+                  aria-label="All"
+                  data-l10n-aria-label="scope-all"
+                  ><html:span data-icon="layers" aria-hidden="true"></html:span
+                  ><html:span data-l10n-id="scope-all"
+                    >All</html:span
+                  ></html:button
+                >
+                <html:button
+                  data-scope="personal"
+                  aria-pressed="false"
+                  title="Personal Study"
+                  data-l10n-title="scope-personal"
+                  aria-label="Personal Study"
+                  data-l10n-aria-label="scope-personal"
+                  ><html:span data-icon="book" aria-hidden="true"></html:span
+                  ><html:span data-l10n-id="scope-personal-short"
+                    >Personal</html:span
+                  ></html:button
+                >
+                <html:button
+                  data-scope="collaborative"
+                  aria-pressed="false"
+                  title="Collaborative Research"
+                  data-l10n-title="scope-collaborative"
+                  aria-label="Collaborative Research"
+                  data-l10n-aria-label="scope-collaborative"
+                  ><html:span data-icon="people" aria-hidden="true"></html:span
+                  ><html:span data-l10n-id="scope-collaborative-short"
+                    >Group</html:span
+                  ></html:button
+                >
+              </html:div>
+            </html:div>
             <html:div
+              id="ranking-control"
               class="scope-control toolbar-switch"
               role="group"
-              aria-label="Research activity scope"
-              data-l10n-aria-label="filter-scope-group-label"
+              aria-label="Rank by"
+              data-l10n-aria-label="rankings-by-label"
+              hidden="hidden"
             >
               <html:button
-                data-scope="all"
+                type="button"
+                data-ranking="articles"
                 class="selected"
                 aria-pressed="true"
-                title="All"
-                data-l10n-title="scope-all"
-                aria-label="All"
-                data-l10n-aria-label="scope-all"
-                ><html:span data-icon="layers" aria-hidden="true"></html:span
-                ><html:span data-l10n-id="scope-all"
-                  >All</html:span
-                ></html:button
-              >
-              <html:button
-                data-scope="personal"
-                aria-pressed="false"
-                title="Personal Study"
-                data-l10n-title="scope-personal"
-                aria-label="Personal Study"
-                data-l10n-aria-label="scope-personal"
+                title="Articles"
+                data-l10n-title="rankings-articles"
+                aria-label="Articles"
+                data-l10n-aria-label="rankings-articles"
                 ><html:span data-icon="book" aria-hidden="true"></html:span
-                ><html:span data-l10n-id="scope-personal-short"
-                  >Personal</html:span
+                ><html:span data-l10n-id="rankings-articles"
+                  >Articles</html:span
                 ></html:button
               >
               <html:button
-                data-scope="collaborative"
+                type="button"
+                data-ranking="authors"
                 aria-pressed="false"
-                title="Collaborative Research"
-                data-l10n-title="scope-collaborative"
-                aria-label="Collaborative Research"
-                data-l10n-aria-label="scope-collaborative"
+                title="Authors"
+                data-l10n-title="rankings-authors"
+                aria-label="Authors"
+                data-l10n-aria-label="rankings-authors"
                 ><html:span data-icon="people" aria-hidden="true"></html:span
-                ><html:span data-l10n-id="scope-collaborative-short"
-                  >Group</html:span
+                ><html:span data-l10n-id="rankings-authors"
+                  >Authors</html:span
+                ></html:button
+              >
+              <html:button
+                type="button"
+                data-ranking="journals"
+                aria-pressed="false"
+                title="Journals"
+                data-l10n-title="rankings-journals"
+                aria-label="Journals"
+                data-l10n-aria-label="rankings-journals"
+                ><html:span data-icon="journal" aria-hidden="true"></html:span
+                ><html:span data-l10n-id="rankings-journals"
+                  >Journals</html:span
                 ></html:button
               >
             </html:div>
           </html:div>
+          <html:button
+            id="reset-btn"
+            type="button"
+            class="icon-button"
+            title="Reset"
+            data-l10n-title="filter-reset"
+            aria-label="Reset"
+            data-l10n-aria-label="filter-reset"
+            ><html:span data-icon="reset" aria-hidden="true"></html:span
+          ></html:button>
           <html:button
             id="refresh-btn"
             class="icon-button"
@@ -520,16 +461,69 @@ type="text/css"?>
         class="discovery-top-toolbar"
         hidden="hidden"
       ></html:div>
+      <html:div id="settings-tools" class="page-tools" hidden="hidden">
+        <html:div
+          id="settings-toolbar"
+          class="settings-tabs"
+          hidden="hidden"
+        ></html:div>
+        <html:button
+          id="return-to-radar"
+          type="button"
+          class="page-help-button"
+          hidden="hidden"
+          data-go="insights"
+        >
+          <html:span data-icon="arrow" aria-hidden="true"></html:span>
+          <html:span data-l10n-id="radar-return"
+            >Return to Literature Radar</html:span
+          >
+        </html:button>
+      </html:div>
+      <html:div id="milestones-toolbar" class="page-tools" hidden="hidden">
+        <html:div id="milestone-years"></html:div>
+        <html:button
+          id="share-milestones"
+          class="page-help-button"
+          type="button"
+        >
+          <html:span data-icon="shareCard" aria-hidden="true"></html:span>
+          <html:span data-l10n-id="share-button">Share card</html:span>
+        </html:button>
+      </html:div>
+      <html:div id="connectors-toolbar" class="page-tools" hidden="hidden">
+        <html:button id="mcp-history" class="page-help-button">
+          <html:span data-l10n-id="mcp-tab">AI research</html:span>
+          <html:span data-icon="arrow"></html:span>
+        </html:button>
+        <html:button class="page-help-button" id="mcp-refresh">
+          <html:span data-icon="refresh"></html:span>
+          <html:span data-l10n-id="subs-refresh">Refresh</html:span>
+        </html:button>
+      </html:div>
+      <html:div id="report-tools" hidden="hidden">
+        <html:div id="recap-actions" hidden="hidden"></html:div>
+        <html:div
+          id="reports-toolbar"
+          class="reports-toolbar"
+          hidden="hidden"
+        ></html:div>
+      </html:div>
       <html:div
-        id="settings-toolbar"
-        class="settings-tabs"
+        id="activity-load-error"
+        class="notice error"
+        role="alert"
         hidden="hidden"
-      ></html:div>
-      <html:div
-        id="reports-toolbar"
-        class="reports-toolbar"
-        hidden="hidden"
-      ></html:div>
+      >
+        <html:span id="activity-load-message"></html:span>
+        <html:button
+          type="button"
+          class="text-button"
+          id="activity-retry"
+          data-l10n-id="discovery-retry"
+          >Retry</html:button
+        >
+      </html:div>
       <html:div class="workspace-scroll" id="workspace-scroll">
         <html:div class="focus-banner" id="focus-filter" hidden="hidden"
           ><html:span id="focus-label"></html:span
@@ -551,7 +545,7 @@ type="text/css"?>
         <html:section
           id="view-overview"
           class="view-panel"
-          aria-label="Overview"
+          aria-label="Activity Overview"
           data-l10n-aria-label="nav-overview"
         >
           <html:div class="overview-grid">
@@ -580,13 +574,19 @@ type="text/css"?>
                     >Active days</html:span
                   ></html:div
                 ></html:div
-              ><html:div class="card-heading"
-                ><html:h2 data-l10n-id="overview-top-articles"
-                  >Most focused articles</html:h2
-                ><html:span class="subtle" data-l10n-id="overview-this-period"
-                  >This period</html:span
-                ></html:div
-              ><html:div id="top-articles" class="top-list"></html:div
+              ><html:div id="overview-summary" class="overview-total">
+                <html:h2 id="overview-headline" aria-live="polite">—</html:h2>
+                <html:div
+                  id="category-cards"
+                  class="category-cards"
+                  role="group"
+                  aria-label="Activity treemap"
+                  data-l10n-aria-label="category-meter-aria"
+                ></html:div>
+                <html:div
+                  id="category-keys"
+                  class="category-keys"
+                ></html:div> </html:div
               ><html:div class="summary-footer"
                 ><html:span
                   ><html:span data-l10n-id="overview-first-activity"
@@ -955,7 +955,10 @@ type="text/css"?>
               </html:div>
             </html:section>
             <html:div class="pagination activity-pagination"
-              ><html:span id="activity-page-label"></html:span
+              ><html:span
+                id="activity-page-label"
+                aria-live="polite"
+              ></html:span
               ><html:div class="pagination-controls"
                 ><html:div class="activity-sort-control"
                   ><html:select
@@ -1026,6 +1029,34 @@ type="text/css"?>
           aria-label="Personal rankings"
           data-l10n-aria-label="view-rankings-title"
           ><html:section class="card ranking-card"
+            ><html:div
+              id="ranking-summary"
+              class="ranking-total"
+              hidden="hidden"
+              aria-live="polite"
+              ><html:div class="ranking-headline"
+                ><html:div class="ranking-ratio"
+                  ><html:strong id="ranking-total-count"
+                    >0</html:strong
+                  ></html:div
+                ><html:div class="ranking-secondary"
+                  ><html:span data-l10n-id="ranking-top3-prefix"
+                    >Top 3 share</html:span
+                  >
+                  <html:strong id="ranking-top3-percent"
+                    >0%</html:strong
+                  ></html:div
+                ></html:div
+              ><html:div
+                class="progress-track ranking-meter"
+                id="ranking-meter"
+                aria-label="Top 3 concentration"
+                data-l10n-aria-label="ranking-meter-aria"
+              ></html:div
+              ><html:div
+                id="ranking-dimension-counts"
+                class="ranking-dimension-counts"
+              ></html:div></html:div
             ><html:div class="table-scroll"
               ><html:table class="data-table ranking-table"
                 ><html:thead
@@ -1062,6 +1093,30 @@ type="text/css"?>
           data-l10n-aria-label="view-milestones-title"
           ><html:div class="milestone-shell"
             ><html:div id="recap-cover"></html:div
+            ><html:div
+              id="milestone-summary"
+              class="milestone-total"
+              hidden="hidden"
+              ><html:div class="milestone-headline"
+                ><html:div class="milestone-ratio"
+                  ><html:strong id="milestones-unlocked">0</html:strong
+                  ><html:span id="milestones-total">/9</html:span></html:div
+                ><html:div class="milestone-secondary"
+                  ><html:span data-l10n-id="milestones-summary-prefix"
+                    >Unlocked</html:span
+                  >
+                  <html:strong id="milestones-percent"
+                    >0%</html:strong
+                  ></html:div
+                ></html:div
+              ><html:div
+                class="progress-track milestone-meter"
+                id="milestone-meter"
+                ><html:span id="milestones-progress"></html:span></html:div
+              ><html:div
+                id="milestone-tier-counts"
+                class="milestone-tier-counts"
+              ></html:div></html:div
             ><html:div id="milestone-grid" class="milestone-grid"></html:div
             ><html:div class="milestone-footer">
               <html:p class="milestone-suggestion"
@@ -1103,10 +1158,6 @@ type="text/css"?>
             <html:div class="mcp-controls">
               <html:span id="mcp-endpoint" role="status"></html:span>
               <html:span id="mcp-api-state"></html:span>
-              <html:button id="mcp-history" class="text-button">
-                <html:span data-l10n-id="mcp-tab">AI research</html:span>
-                <html:span data-icon="arrow"></html:span>
-              </html:button>
             </html:div>
             <html:div id="mcp-local">
               <html:div class="mcp-controls">
@@ -1164,16 +1215,11 @@ type="text/css"?>
                     <html:th scope="col" data-l10n-id="mcp-last"
                       >Last activity received</html:th
                     >
-                    <html:th scope="col"
-                      ><html:button class="text-button" id="mcp-refresh">
-                        <html:span data-icon="refresh"></html:span>
-                        <html:span data-l10n-id="subs-refresh"
-                          >Refresh</html:span
-                        >
-                      </html:button></html:th
-                    >
-                  </html:tr></html:thead
-                >
+                    <html:th
+                      scope="col"
+                      data-l10n-aria-label="activity-more-actions"
+                    ></html:th> </html:tr
+                ></html:thead>
                 <html:tbody id="mcp-clients"></html:tbody>
               </html:table>
             </html:div>
@@ -1229,7 +1275,7 @@ type="text/css"?>
       <html:footer class="workspace-footer"
         ><html:span
           >ZoTracer
-          <html:small id="dashboard-version"
+          <html:small id="dashboard-version" hidden="hidden"
             >v__buildVersion__</html:small
           ></html:span
         ><html:span data-l10n-id="footer-tagline"

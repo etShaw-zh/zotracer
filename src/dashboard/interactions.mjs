@@ -24,8 +24,6 @@ export function install(ui) {
           tier: tier(m.nextTier),
         })
       : tr("milestone-highest-tier");
-  const articleLabel = (rank) =>
-    rank.untitled ? tr("article-untitled") : rank.title;
   const root = doc.documentElement;
   let tooltip,
     pinned = false,
@@ -905,48 +903,8 @@ export function install(ui) {
       }),
     ]);
   };
-  const overview = ui.renderOverview;
-  ui.renderOverview = function () {
-    overview.call(this);
-    const ranked = this.model.rankArticles(this.filtered);
-    [...this.byId("top-articles").querySelectorAll(".top-article")].forEach(
-      (button, index) => {
-        const rank = ranked[index],
-          label = articleLabel(rank);
-        hint(button, label, [
-          activities(rank.count),
-          tr("ranking-last-activity", { date: this.date(rank.lastSeen) }),
-        ]);
-        const wrapper = make("div", "top-article-row"),
-          open = make("button", "open-article", "↗");
-        open.setAttribute(
-          "aria-label",
-          tr("open-article-aria", { title: label }),
-        );
-        open.disabled = !rank.articleId && !(rank.articleKey && rank.libraryId);
-        hint(open, tr("open-in-zotero"), [label]);
-        open.addEventListener("click", () => this.openArticle(rank));
-        button.replaceWith(wrapper);
-        wrapper.append(button, open);
-      },
-    );
-    const stats = this.model.summarize(this.filtered, this.activeActor());
-    [...this.byId("category-meter").children].forEach((segment, index) => {
-      const c = stats.categories[index];
-      const name = tr(c.labelId || "category-" + c.id);
-      segment.setAttribute(
-        "aria-label",
-        tr("category-card-aria", {
-          name,
-          count: c.count,
-          percent: c.percent.toFixed(1),
-        }),
-      );
-      hint(segment, name, [
-        activities(c.count),
-        tr("category-share", { percent: c.percent.toFixed(1) }),
-      ]);
-    });
+  ui.categoryHint = function (segment, name, count, percent) {
+    hint(segment, name, [count, tr("category-share", { percent })]);
   };
   const heatmap = ui.renderHeatmap;
   ui.renderHeatmap = function () {

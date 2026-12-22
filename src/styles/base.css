@@ -156,16 +156,6 @@ button {
   background: var(--tone-f6f8f6, #f6f8f6);
   color: var(--tone-253c30, #253c30);
 }
-.nav-count {
-  font-size: 10px;
-  color: var(--tone-7e8d82, #7e8d82);
-  background: var(--tone-edf1ed, #edf1ed);
-  border: 1px solid var(--tone-e0e6e1, #e0e6e1);
-  border-radius: 6px;
-  padding: 1px 5px;
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 30px;
@@ -236,11 +226,57 @@ button {
   align-items: center;
   margin-bottom: 25px;
 }
-.eyebrow {
-  font-size: 9px;
-  letter-spacing: 1.8px;
-  color: var(--tone-8d9990, #8d9990);
-  margin-bottom: 8px;
+.page-heading {
+  min-width: 0;
+}
+.page-help,
+.page-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.page-help {
+  justify-content: flex-end;
+  flex: none;
+}
+.page-help-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: var(--ink);
+  background: var(--tone-ffffff, #fff);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+.page-help-button:is(:hover, :focus-visible) {
+  color: var(--green);
+  border-color: currentColor;
+}
+.page-help-button [data-icon] {
+  display: inline-flex;
+}
+.page-help-button svg {
+  width: 15px;
+  height: 15px;
+}
+.page-help-button [data-icon="external"] svg {
+  width: 12px;
+  height: 12px;
+}
+#return-to-radar svg {
+  transform: rotate(180deg);
+}
+.page-tools {
+  justify-content: space-between;
+  min-height: 38px;
+  margin-bottom: 14px;
 }
 h1 {
   font-size: 32px;
@@ -253,14 +289,6 @@ h1 {
   line-height: 1.6;
   color: var(--tone-8b938e, #8b938e);
   margin-top: 8px;
-}
-.header-status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--tone-98a099, #98a099);
-  font-size: 10px;
-  white-space: nowrap;
 }
 .toolbar {
   display: flex;
@@ -458,17 +486,14 @@ select {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
   grid-template-areas:
-    "articles breakdown"
+    "summary breakdown"
     "map trend";
   gap: 22px;
 }
 .summary-card {
-  grid-area: articles;
+  grid-area: summary;
   display: flex;
   flex-direction: column;
-}
-.summary-card .top-list {
-  flex: 1;
 }
 .daily-card {
   grid-area: breakdown;

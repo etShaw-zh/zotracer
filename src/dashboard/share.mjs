@@ -3085,12 +3085,14 @@ function attach(ui, zotero, win) {
   ui.closeShareDialog = closeShareDialog;
 
   const bindShare = () => {
-    const btn = ui.byId("share-dashboard");
-    if (!btn || btn.dataset.shareBound) return;
-    btn.dataset.shareBound = "1";
-    btn.addEventListener("click", () => {
-      void openShareDialog();
-    });
+    for (const id of ["share-dashboard", "share-milestones"]) {
+      const btn = ui.byId(id);
+      if (!btn || btn.dataset.shareBound) continue;
+      btn.dataset.shareBound = "1";
+      btn.addEventListener("click", () => {
+        void openShareDialog();
+      });
+    }
   };
   if (doc.readyState === "loading") {
     win.addEventListener("DOMContentLoaded", bindShare);

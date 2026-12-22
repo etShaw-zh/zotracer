@@ -178,24 +178,37 @@
   letter-spacing: 0.055em;
 }
 .rc-years {
-  justify-content: flex-end;
-  gap: 2px 18px;
-  flex-wrap: wrap;
-  max-width: 70%;
+  padding: 3px;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
 }
-.rc-skin .rc-year {
-  font: 500 13px var(--rc-mono);
+#milestone-years {
+  min-width: 0;
+  max-width: 75%;
+}
+.rc-years:empty {
+  display: none;
+}
+.rc-year {
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 7px;
+  padding: 5px 12px;
   min-height: 30px;
-  color: #ffffffa8;
-  border-bottom: 1.5px solid transparent;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .rc-year:hover,
 .rc-year[aria-pressed="true"] {
-  color: var(--rc-paper);
+  color: var(--green);
 }
 .rc-year[aria-pressed="true"] {
-  border-color: var(--rc-gold);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
 }
 .rc-feature {
   gap: clamp(20px, 3cqw, 44px);
@@ -406,9 +419,6 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   .rc-feature .rc-primary {
     margin: 0;
   }
-  .rc-years {
-    gap: 2px 12px;
-  }
   .rc-edition img {
     width: min(10cqw, 60px);
   }
@@ -417,8 +427,15 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
     gap: 12px 4px;
   }
 }
+#report-tools {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 14px;
+}
 #recap-actions {
-  gap: 16px;
+  gap: 10px;
   font-size: 13px;
 }
 .rc-back {
@@ -426,6 +443,9 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
 }
 #reports-toolbar {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
   flex-wrap: wrap;
   gap: 8px 12px;
 }

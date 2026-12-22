@@ -277,12 +277,6 @@
 .milestone-suggestion a:hover {
   color: var(--green);
 }
-#dashboard-version {
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--muted);
-  margin-left: 5px;
-}
 
 /* Keep statistics compact so article titles get the remaining table width. */
 .ranking-table {
@@ -371,10 +365,49 @@
 
 /* Inline time controls replace the standalone search and date row. */
 .toolbar {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  gap: 12px;
+  container: activity-toolbar / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px 10px;
   min-height: 38px;
+}
+.toolbar > .toolbar-actions {
+  flex: 1 1 0;
+  min-width: min-content;
+  flex-wrap: nowrap;
+  margin-inline-start: auto;
+}
+.toolbar-modes {
+  display: grid;
+  flex: none;
+}
+.toolbar-modes > * {
+  grid-area: 1 / 1;
+  display: flex;
+}
+/* Keep the wrap point independent of the active view and library selection. */
+.toolbar > .toolbar-actions > #group-filter[hidden],
+.toolbar-modes > [hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+.toolbar-modes .toolbar-switch,
+.toolbar-modes button {
+  flex: auto;
+}
+.toolbar > .toolbar-actions > .icon-button {
+  flex: none;
+}
+.toolbar > .toolbar-actions > .icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+.toolbar > .toolbar-dates {
+  /* Keep space for translated ranges and both date inputs even in All time. */
+  flex: 0 0 266px;
+  min-height: 34px;
+  max-width: 100%;
 }
 .toolbar > .period-control {
   padding: 3px;
@@ -383,6 +416,21 @@
 .toolbar > .period-control button {
   padding: 6px 9px;
   font-size: 10px;
+  /* Selecting a longer label must not move the adjacent date controls. */
+  font-weight: 500;
+}
+@container activity-toolbar (min-width: 750px) and (max-width: 1049px) {
+  .toolbar > .period-control button {
+    padding-inline: 5px;
+  }
+  .toolbar-modes .toolbar-switch button {
+    padding-inline: 6px;
+  }
+}
+@container activity-toolbar (min-width: 750px) and (max-width: 960px) {
+  .toolbar-modes .toolbar-switch [data-icon] {
+    display: none;
+  }
 }
 .toolbar-dates {
   min-width: 0;

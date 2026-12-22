@@ -1,4 +1,5 @@
 import defaultModel from "./model.mjs";
+import { mountTreemap } from "./treemap.mjs";
 import { releaseNotesFor, releaseNotesVersions } from "./release-notes.mjs";
 import { bindConnectors, clientIcon, clientName } from "./mcp-connectors.mjs";
 /* global Zotero, URLSearchParams */
@@ -8,14 +9,10 @@ const appLocale = () => (l10n ? l10n.locale() : "en-US");
 // Older weekly links open the calendar month containing their anchor.
 const reportKindForLink = (kind) => (kind === "year" ? "year" : "month");
 const countId = (id, count) => id + (count === 1 ? "-one" : "-other");
-const countActivities = (count) =>
-  msg(countId("count-activities", count), {
-    count: ZoTracerActivityLog.compact(count),
-  });
-const countArticles = (count) =>
-  msg(countId("count-articles", count), {
-    count: ZoTracerActivityLog.compact(count),
-  });
+const countActivities = (count, value = ZoTracerActivityLog.compact(count)) =>
+  msg(countId("count-activities", count), { count: value });
+const countArticles = (count, value = ZoTracerActivityLog.compact(count)) =>
+  msg(countId("count-articles", count), { count: value });
 const DASHBOARD_VIEWS = [
   "overview",
   "activity",
@@ -119,6 +116,9 @@ const ZoTracerActivityLog = {
   },
   icon(name) {
     const paths = {
+      route:
+        "M7 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm14 14a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM7 5h9a3.5 3.5 0 1 1 0 7H8a3.5 3.5 0 1 0 0 7h9",
+      external: "M6 18 18 6M7 6h11v11",
       check: "m5 12 4 4L19 6",
       upload: "M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5",
       eye: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
@@ -148,6 +148,7 @@ const ZoTracerActivityLog = {
         "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.23.48-2.69-.94-2.69-.94-.36-.92-.89-1.16-.89-1.16-.73-.5.06-.49.06-.49.8.06 1.22.82 1.22.82.71 1.21 1.87.86 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.74.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z",
       search: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 6 6",
       filter: "M4 6h16M7 12h10m-7 6h4",
+      reset: "M3 4h18l-7 8v7l-4 2v-9L3 4Zm14 11 5 5m0-5-5 5",
       refresh:
         "M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5m-4 6a8 8 0 0 0 14 5l3-3m0 5v-5h-5",
       download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
@@ -351,6 +352,8 @@ const ZoTracerActivityLog = {
         Zotero.uiReadyPromise,
       ]);
       this.manager = Zotero.ZoTracer.DatabaseManager.getInstance();
+      // A user can select Radar before Zotero finishes starting up.
+      if (this.isDiscoveryView()) void this.renderRadar?.();
       await this.loadData({
         allTime: ["milestones", "reports"].includes(this.pendingView?.view),
       });
@@ -363,7 +366,10 @@ const ZoTracerActivityLog = {
       Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
         code: error?.result,
       });
-      this.notice(msg("status-load-failed", { error: error.message }), "error");
+      this.notice("");
+      this.syncActivityError(
+        msg("status-load-failed", { error: error.message }),
+      );
     }
   },
   bind() {
@@ -371,15 +377,8 @@ const ZoTracerActivityLog = {
     l10n?.applyAttributes();
     l10n?.applyMarkup?.();
     globalThis.document.title = msg("window-title");
-    const showSummary = this.view === "overview" || this.view === "activity";
-    const headerStatus = this.byId("header-status");
-    if (headerStatus)
-      headerStatus.hidden =
-        ["milestones", "rankings"].includes(this.view) || showSummary;
     if (this.byId("ranking-summary"))
       this.byId("ranking-summary").hidden = this.view !== "rankings";
-    const overviewSummary = this.byId("overview-summary");
-    if (overviewSummary) overviewSummary.hidden = !showSummary;
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = this.view !== "milestones";
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
@@ -448,7 +447,13 @@ const ZoTracerActivityLog = {
         this.renderRankings();
       }),
     );
+    this.byId("reset-btn").addEventListener("click", () =>
+      this.resetDashboard(),
+    );
     this.byId("refresh-btn").addEventListener("click", () =>
+      this.refreshDashboard(),
+    );
+    this.byId("activity-retry").addEventListener("click", () =>
       this.refreshDashboard(),
     );
     this.refreshConnectors = bindConnectors(this, globalThis.Zotero);
@@ -570,9 +575,29 @@ const ZoTracerActivityLog = {
   },
   notice(message, kind = "") {
     const notice = this.byId("dashboard-status");
-    notice.hidden = !message || this.isDiscoveryView();
+    notice.hidden =
+      !message ||
+      this.isDiscoveryView() ||
+      (kind === "loading" && !this.usesTimeline());
     notice.className = "notice" + (kind ? " " + kind : "");
     notice.textContent = message;
+  },
+  usesTimeline() {
+    return [
+      "overview",
+      "activity",
+      "rankings",
+      "milestones",
+      "reports",
+    ].includes(this.view);
+  },
+  // Keep load failures separate from temporary messages and filter validation.
+  syncActivityError(message) {
+    const banner = this.byId("activity-load-error");
+    if (!banner) return;
+    const label = this.byId("activity-load-message");
+    if (message !== undefined) label.textContent = message;
+    banner.hidden = !this.usesTimeline() || !label.textContent;
   },
   selectedRange(view, now) {
     const ranking = this.isRankingView(view);
@@ -631,6 +656,8 @@ const ZoTracerActivityLog = {
     if (!this.manager) return this.init();
     const refresh = this.byId("refresh-btn");
     refresh.disabled = true;
+    const retry = this.byId("activity-retry");
+    if (retry) retry.disabled = true;
     this.notice(msg("status-loading"), "loading");
     const requestId = ++this.loadRequestId;
     const revision = this.activityRevision;
@@ -710,31 +737,39 @@ const ZoTracerActivityLog = {
         this.collectionParent = null;
       this.ready = true;
       void this.refreshReportIndicator?.();
-      if (this.isDiscoveryView()) void this.renderRadar?.();
       if (!keepPage) this.page = 0;
+      const list =
+        keepPage && this.view === "activity"
+          ? this.byId("activity-list")
+          : null;
+      const scrollTop = list?.scrollTop;
+      this.syncActivityError("");
       this.notice("");
       this.render();
+      if (scrollTop) list.scrollTop = scrollTop;
       this.maybeShowWhatsNew();
-      this.text(
-        "updated-at",
-        msg("status-updated", {
-          time: new Date().toLocaleTimeString(appLocale(), {
-            hour: "numeric",
-            minute: "2-digit",
-          }),
+      const updated = msg("status-updated", {
+        time: new Date().toLocaleTimeString(appLocale(), {
+          hour: "numeric",
+          minute: "2-digit",
         }),
-      );
+      });
+      refresh.title = msg("toolbar-refresh") + " · " + updated;
+      refresh.setAttribute("aria-label", refresh.title);
     } catch (error) {
       if (requestId !== this.loadRequestId) return;
       Zotero.ZoTracer?.Diagnostics?.record("dashboard.failed", {
         code: error?.result,
       });
-      this.notice(
+      this.notice("");
+      this.syncActivityError(
         msg("status-refresh-failed", { error: error.message }),
-        "error",
       );
     } finally {
-      if (requestId === this.loadRequestId) refresh.disabled = false;
+      if (requestId === this.loadRequestId) {
+        refresh.disabled = false;
+        if (retry) retry.disabled = false;
+      }
     }
   },
   publicationsEqual(a, b) {
@@ -1102,12 +1137,15 @@ const ZoTracerActivityLog = {
     }
   },
   refreshDashboard() {
+    return this.loadData({ keepPage: true });
+  },
+  resetDashboard() {
     if (this.isRankingView()) {
       this.resetRankingFilters();
     } else if (["overview", "activity"].includes(this.view)) {
       this.resetFilters({ resetPeriod: true, collapseTags: true });
     }
-    return this.loadData();
+    this.render();
   },
   activeFilterCount() {
     return (
@@ -1165,7 +1203,12 @@ const ZoTracerActivityLog = {
     );
   },
   switchView(view) {
-    if (this.view === "insights" && view !== "insights") this.resetRadar?.();
+    if (this.view === "insights" && view !== "insights") {
+      if (view === "settings") this.suspendRadar?.();
+      else this.resetRadar?.();
+    }
+    if (this.view === "settings" && view !== "insights" && view !== "settings")
+      this.resetRadar?.();
     if (this.view === "reports" && view !== "reports") this.resetRecap?.();
     if (["overview", "activity", "rankings"].includes(this.view))
       this.saveCustomDateInputs(this.view);
@@ -1173,32 +1216,14 @@ const ZoTracerActivityLog = {
     this.debug?.("switch view", view);
     this.recordTelemetryFeature?.(view);
     this.text("page-title", msg("view-" + view + "-title"));
-    const tools = view === "connectors" || view === "skills";
-    globalThis.document.querySelector(".eyebrow").textContent = msg(
-      tools
-        ? "nav-caption-tools"
-        : view === "settings"
-          ? "eyebrow-settings"
-          : this.isDiscoveryView(view)
-            ? "eyebrow-discovery"
-            : "eyebrow-workspace",
-    );
-    this.byId("dashboard-status").hidden =
-      tools ||
-      this.isDiscoveryView(view) ||
-      !this.byId("dashboard-status").textContent;
+    this.syncActivityError();
+    const status = this.byId("dashboard-status");
+    status.hidden = !this.usesTimeline() || !status.textContent;
     this.text("page-subtitle", msg("view-" + view + "-subtitle"));
-    const showSummary = view === "overview" || view === "activity";
-    const headerStatus = this.byId("header-status");
-    if (headerStatus)
-      headerStatus.hidden =
-        this.isStaticView(view) || view === "rankings" || showSummary;
     if (this.byId("ranking-summary"))
       this.byId("ranking-summary").hidden = view !== "rankings";
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = view !== "milestones";
-    const overviewSummary = this.byId("overview-summary");
-    if (overviewSummary) overviewSummary.hidden = !showSummary;
     const rankingControl = this.byId("ranking-control");
     if (rankingControl) rankingControl.hidden = view !== "rankings";
     for (const name of DASHBOARD_VIEWS) {
@@ -1226,8 +1251,15 @@ const ZoTracerActivityLog = {
     if (recapActions) recapActions.hidden = view !== "reports";
     const reportsToolbar = this.byId("reports-toolbar");
     if (reportsToolbar) reportsToolbar.hidden = view !== "reports";
-    const settingsVersion = this.byId("settings-header-version");
-    if (settingsVersion) settingsVersion.hidden = view !== "settings";
+    for (const [id, destination] of [
+      ["report-tools", "reports"],
+      ["settings-tools", "settings"],
+      ["milestones-toolbar", "milestones"],
+      ["connectors-toolbar", "connectors"],
+    ]) {
+      const bar = this.byId(id);
+      if (bar) bar.hidden = view !== destination;
+    }
     const discoveryToolbar = this.byId("discovery-toolbar");
     if (discoveryToolbar) discoveryToolbar.hidden = !this.isDiscoveryView(view);
     this.updateFilterPanel();
@@ -1252,7 +1284,7 @@ const ZoTracerActivityLog = {
       }
       if (view === "reports") this.renderReports?.({ entering: true });
     }
-    if (this.isDiscoveryView(view)) void this.renderRadar?.();
+    if (this.manager && this.isDiscoveryView(view)) void this.renderRadar?.();
     if (view === "settings") this.renderSettings?.();
     if (view === "connectors") void this.refreshConnectors?.();
     const workspaceScroll =
@@ -1260,6 +1292,7 @@ const ZoTracerActivityLog = {
     if (workspaceScroll) workspaceScroll.scrollTop = 0;
     const workspace = globalThis.document.querySelector(".workspace");
     if (workspace) workspace.scrollTop = 0;
+    this.updatePageTour?.();
   },
   setPeriod(period) {
     const now = new Date();
@@ -1597,17 +1630,18 @@ const ZoTracerActivityLog = {
     this.setClientMoreOpen(false);
     this.availableTags = new Set();
     this.renderFocusBanner();
-    this.renderRollingStats();
+    if (this.view === "overview") {
+      this.renderRollingStats();
+      this.renderCollections();
+    }
     this.renderActivity();
-    this.renderCollections();
     this.byId("tag-show-more").hidden = true;
-    this.text("period-caption", msg("period-caption-custom"));
+    this.byId("overview-headline").replaceChildren("—");
+    this.stopCategoryMap?.();
+    this.stopCategoryMap = null;
     for (const id of [
-      "total-activities",
-      "total-articles",
       "stat-days",
       "stat-average",
-      "range-caption",
       "trend-start",
       "trend-end",
       "trend-caption",
@@ -1617,9 +1651,8 @@ const ZoTracerActivityLog = {
       this.byId(id)?.removeAttribute?.("title");
     }
     for (const id of [
-      "category-meter",
+      "category-keys",
       "category-cards",
-      "top-articles",
       "activity-trend",
       "daily-rows",
       "activity-type-filters",
@@ -1673,10 +1706,6 @@ const ZoTracerActivityLog = {
     this.filtered = this.range
       ? this.model.filterActivities(this.nonPeriodFiltered, this.range)
       : [];
-    this.text(
-      "nav-activity-count",
-      this.range ? this.compact(this.filtered.length) : "—",
-    );
     // Independent pages should still load when a custom workspace date is missing.
     if (this.view === "milestones") this.renderMilestones();
     if (this.view === "reports") this.renderReports?.();
@@ -1698,7 +1727,7 @@ const ZoTracerActivityLog = {
     this.byId("clear-filters").disabled = !this.activeFilterCount();
     this.renderFocusBanner();
     this.renderFilters(focused, options);
-    this.renderOverview();
+    if (this.view === "overview") this.renderOverview();
     this.renderActivity();
     this.renderRankings();
   },
@@ -1836,6 +1865,7 @@ const ZoTracerActivityLog = {
       );
       button.type = "button";
       button.setAttribute("aria-pressed", String(selected));
+      button.setAttribute("data-activity-type", choice.id);
       const dot = this.node("i", "category-dot");
       dot.style.backgroundColor = choice.color || "var(--muted)";
       button.append(
@@ -1939,7 +1969,7 @@ const ZoTracerActivityLog = {
     );
   },
   renderHistory() {
-    const rows = this.workspaceRows(this.activeActor());
+    const rows = this.workspaceRows("all");
     const { scope, groupId, loadedFrom } = this;
     const cached = this.historyRequest;
     if (
@@ -1948,12 +1978,11 @@ const ZoTracerActivityLog = {
       cached.groupId === groupId &&
       cached.loadedFrom === loadedFrom
     )
-      return cached.first;
+      return;
     const request = { rows, scope, groupId, loadedFrom };
     this.historyRequest = request;
     const paint = ({ first, activeDays }) => {
       if (request !== this.historyRequest || globalThis.window?.closed) return;
-      request.first = first;
       this.text(
         "all-active-days",
         msg("overview-all-active-days", { count: this.compact(activeDays) }),
@@ -1970,16 +1999,16 @@ const ZoTracerActivityLog = {
       );
     };
     if (loadedFrom === null) {
-      const days = this.model.daily(this.scopedRows(this.activeActor()));
+      const days = this.model.daily(this.scopedRows());
       paint({ first: days.at(-1)?.date || null, activeDays: days.length });
-      return request.first;
+      return;
     }
     // A recent activity page cannot establish the first date or lifetime
     // total. Keep the page usable while the smaller scoped query runs.
     this.text("all-active-days", "—");
     this.text("first-activity", "—");
     this.manager
-      ?.getActivityHistory?.(scope, groupId, this.activeActor())
+      ?.getActivityHistory?.(scope, groupId, "all")
       .then(paint)
       .catch((error) => {
         if (request === this.historyRequest) this.historyRequest = null;
@@ -2005,102 +2034,92 @@ const ZoTracerActivityLog = {
     this.text("stat-week", this.compact(model.summarize(week).total));
     this.text("stat-month", this.compact(model.summarize(month).total));
     this.renderHeatmap();
-    return this.renderHistory();
+    this.renderHistory();
   },
   renderOverview() {
-    const model = this.model,
-      rows = this.filtered,
-      stats = model.summarize(rows, this.activeActor()),
-      first = this.renderRollingStats();
+    const stats = this.model.summarize(this.filtered);
+    this.renderRollingStats();
     this.text(
       "stat-average",
       stats.activeDays ? (stats.total / stats.activeDays).toFixed(1) : "0",
     );
     this.text("stat-days", this.compact(stats.activeDays));
-    this.text("total-activities", this.compact(stats.total));
-    this.text("total-articles", this.compact(stats.articles));
-    const totalActivities = this.byId?.("total-activities");
-    if (totalActivities) totalActivities.title = this.number(stats.total);
-    const totalArticles = this.byId?.("total-articles");
-    if (totalArticles) totalArticles.title = this.number(stats.articles);
-    this.text("period-caption", msg("period-caption-" + this.period));
-    this.text(
-      "range-caption",
-      this.period === "all"
-        ? first
-          ? msg("range-caption-today", {
-              date: this.date(first, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              }),
-            })
-          : msg("range-caption-empty")
-        : this.date(this.range.start) +
-            " — " +
-            this.date(this.range.end, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            }),
+    // Keep locale-specific word order and plurals while emphasizing only
+    // the two counts. Translations are inserted as text, never as markup.
+    const headline = msg("overview-summary", {
+      activities: countActivities(stats.total, "{activities}"),
+      articles: countArticles(stats.articles, "{articles}"),
+    });
+    this.byId("overview-headline").replaceChildren(
+      ...headline.split(/(\{activities\}|\{articles\})/).map((part) => {
+        if (part === "{activities}")
+          return this.node("strong", "", this.number(stats.total));
+        if (part === "{articles}")
+          return this.node("strong", "", this.number(stats.articles));
+        return part;
+      }),
     );
-    const top = this.byId("top-articles");
-    top.replaceChildren();
-    model
-      .rankArticles(rows)
-      .slice(0, 7)
-      .forEach((r, index) => {
-        const label = r.untitled ? msg("article-untitled") : r.title,
-          button = this.node("button", "top-article");
-        button.title = label;
-        button.append(
-          this.node("span", "rank-number", index + 1),
-          this.node("span", "top-title", label),
-          this.node("span", "top-count", this.compact(r.count)),
-        );
-        button.addEventListener("click", () =>
-          this.focusArticles([r.id], label),
-        );
-        top.appendChild(button);
-      });
-    if (!top.childElementCount)
-      top.appendChild(
-        this.node("div", "empty-inline", msg("overview-top-articles-empty")),
-      );
-    const meter = this.byId("category-meter"),
-      cards = this.byId("category-cards");
-    meter.replaceChildren();
-    cards.replaceChildren();
-    for (const c of stats.categories) {
-      const segment = this.node("span");
-      segment.style.width = c.percent + "%";
-      segment.style.backgroundColor = c.color;
-      segment.title = msg(c.labelId || "category-" + c.id) + ": " + c.count;
-      meter.appendChild(segment);
-      const card = this.node("div", "category-card");
-      const label = this.node("span", "category-label"),
-        dot = this.node("i", "category-dot");
-      dot.style.backgroundColor = c.color;
-      label.append(
-        dot,
-        globalThis.document.createTextNode(
-          msg(c.labelId || "category-" + c.id),
-        ),
-      );
-      card.append(
-        label,
-        this.node("strong", "category-value", this.compact(c.count)),
-        this.node(
-          "span",
-          "category-share",
-          msg("category-share", { percent: c.percent.toFixed(1) }),
-        ),
-      );
-      cards.appendChild(card);
-    }
+    this.renderCategoryMap(stats.categories);
     this.renderTrend();
     this.renderDaily();
     this.renderCollections();
+  },
+  renderCategoryMap(categories) {
+    const cards = this.byId("category-cards");
+    const keys = this.byId("category-keys");
+    this.stopCategoryMap?.();
+    this.stopCategoryMap = null;
+    cards.replaceChildren();
+    keys.replaceChildren();
+    if (!categories.some((c) => c.count > 0)) {
+      cards.appendChild(
+        this.node("div", "empty-inline", msg("activity-no-match")),
+      );
+      return;
+    }
+    const percent = new Intl.NumberFormat(appLocale(), {
+      style: "percent",
+      maximumFractionDigits: 1,
+    });
+    const create = (c) => {
+      const name = msg("category-" + c.id);
+      const value = this.number(c.count);
+      const count = countActivities(c.count, value);
+      const share =
+        c.percent < 0.05
+          ? "<" + percent.format(0.001)
+          : percent.format(c.percent / 100);
+      const description = msg("category-card-aria", {
+        name,
+        count,
+        percent: share,
+      });
+      const card = this.node("button", "category-card");
+      card.id = "overview-category-" + c.id;
+      card.type = "button";
+      card.setAttribute("data-category", c.id);
+      card.setAttribute("aria-label", description);
+      card.addEventListener("click", () => this.openActivityDetails(c.id));
+      this.categoryHint?.(card, name, count, share);
+      const key = this.node("label", "category-key");
+      key.setAttribute("for", card.id);
+      for (const el of [card, key]) {
+        el.style.setProperty("--category-color", c.color);
+        el.append(
+          this.node("span", "category-label", name),
+          this.node("strong", "category-value", value),
+          this.node("span", "category-share", share),
+        );
+      }
+      card.addEventListener("focus", () =>
+        key.classList.toggle("focused", true),
+      );
+      card.addEventListener("blur", () =>
+        key.classList.toggle("focused", false),
+      );
+      return { card, key };
+    };
+    this.stopCategoryMap = mountTreemap(cards, keys, categories, create);
   },
   renderHeatmap() {
     const model = this.model,
@@ -2326,13 +2345,19 @@ const ZoTracerActivityLog = {
     if (!groups.length)
       chart.append(this.node("div", "empty-inline", msg("collections-empty")));
   },
-  openActivityDetails() {
+  openActivityDetails(category) {
     if (this.view !== "activity") {
       this.selectedClients.clear();
       const type = this.byId("filter-type");
-      if (type) type.value = this.activeType();
+      if (type) type.value = category ?? this.activeType();
     }
+    if (category) this.page = 0;
     this.switchView("activity");
+    if (category) {
+      this.byId("activity-type-filters")
+        .querySelector?.('[aria-pressed="true"]')
+        ?.focus();
+    }
   },
   focusDay(day) {
     this.periodAnchor = this.model.dateOf(day);
@@ -2866,29 +2891,42 @@ const ZoTracerActivityLog = {
     );
     for (const group of selected)
       parent.appendChild(this.renderActivityGroup(group));
-    if (!ordered.length) {
+    if (!ordered.length && this.filterValid !== false) {
       const empty = this.node("div", "empty-state");
+      const noAI =
+        this.activeActor() === "ai" && !this.workspaceRows("ai").length;
+      const noMatch =
+        this.loadedFrom !== null || this.workspaceRows("all").length > 0;
       empty.append(
-        this.node("strong", "", msg("activity-empty-title")),
+        this.node(
+          "strong",
+          "",
+          msg(noMatch ? "activity-no-match" : "activity-empty-title"),
+        ),
         this.node(
           "span",
           "",
-          this.activeActor() === "ai" && !this.workspaceRows("ai").length
+          noAI
             ? msg("mcp-empty", { connector: msg("nav-connectors") })
             : msg("activity-empty-hint"),
         ),
       );
+      if (noMatch) {
+        const reset = this.node("button", "text-button", msg("filter-reset"));
+        reset.type = "button";
+        reset.addEventListener("click", () => this.resetDashboard());
+        empty.append(reset);
+      }
       parent.appendChild(empty);
     }
     this.text(
       "activity-page-label",
       ordered.length
-        ? msg("activity-group-page-range", {
-            from: this.page * this.pageSize + 1,
-            to: Math.min((this.page + 1) * this.pageSize, groups.length),
-            total: this.compact(groups.length),
+        ? msg("activity-page-number", {
+            page: this.number(this.page + 1),
+            pages: this.number(pages),
           })
-        : msg("activity-page-empty"),
+        : "",
     );
     this.byId("previous-page").disabled = this.page === 0;
     this.byId("next-page").disabled = this.page >= pages - 1;

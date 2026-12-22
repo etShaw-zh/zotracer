@@ -2,33 +2,63 @@
 
 ZoTracer records your reading, annotations and notes on your device. You can find highlights, explore your history and open recaps without an AI model.
 
+<!-- guide:dashboard #install-and-open-the-dashboard -->
+
 ## Install and open the dashboard
 
 1. Download the `.xpi` file from the [latest release](https://github.com/etShaw-zh/zotracer/releases/latest). Keep it zipped.
 2. In Zotero 7 or later, open **Tools → Plugins**, click the gear, choose **Install Plugin From File…** and select the file.
 3. Click **ZoTracer** in the upper-right corner of Zotero and select **Open dashboard** at the bottom of the sidebar. You can also click **Reading History** under **Recently Read** in your personal library.
 
+Select **User guide** at the top right to open the section for the current page. Where available, select **Page tour** to follow a task step by step. Press Esc to exit. You can replay a tour at any time.
+
+<!-- guide:navigation #find-a-highlight -->
+
 ## Find a highlight
 
 Open a PDF, highlight a passage, then click **ZoTracer → Navigation**. Expand the highlight to preview the passage and your comment. Click its title to jump back to the original text. If several papers are open, choose **Current document** to narrow the list.
 
+In **ZoTracer → Updates**, click a **Review** reminder to open the paper in Zotero. If the excerpt comes from an annotation, the reader jumps to it.
+
+<!-- guide:overview -->
+
+## Activity Overview
+
+In **Activity → Activity Overview**, choose dates on the left and **All**, **Personal** or **Group** on the right. Choosing **Group** reveals a library selector to the left of the switch. The upper-left card counts activities and distinct papers in that selection. For example, three highlights in one paper count as three activities involving one paper. The rolling 7-day and 30-day totals always end today.
+
+The treemap shows categories with activity. Larger rectangles represent a greater share of the total. Each label shows the category name, exact count and percentage. If a rectangle is too small for its label, look for the matching color below the chart.
+
+Click a rectangle or its label to see the records for a category such as **Annotations**. You can also use Tab to focus a category and press Enter or Space to open it. Select a day on the heatmap or a time interval on the chart to see activity during that period. The overview combines ordinary Zotero activity, MCP calls and recorded local API requests.
+
+<!-- guide:activity #explore-your-reading-history -->
+
 ## Explore your reading history
 
-- **Records** helps you find a highlight when you forget which paper it came from. Select an approximate date, then expand **Tags** or **Colors**. Selecting several annotation colors shows records matching any of them.
-- **Tools → MCP** [records Zotero Skill and local API requests and connects seven MCP clients](mcp.md#english-setup). Check the listening port, latest receipt and delivery failures or expand **Advanced settings** for manual and proxy setup.
-- In **Records**, choose **AI research** to see all calls and filter by seven actions, including search and full-text retrieval. Choose **All** to return to the full set of activity types. **Overview** and **Top Focus** combine ordinary Zotero activity, MCP calls and local API requests.
-- The **AI sources** filter groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Choose **More** for the remaining sources. Selecting several agents includes calls from any of them.
-- Each search or batch counts as one AI call. Each distinct parent paper receives one hit in **Top Focus**, even if the results also include its attachments. Expand **Linked articles** in **Records → AI research** and click a title to locate the paper in Zotero.
-- The **records summary** in Zotero’s upper-right corner combines human and AI activity regardless of temporary dashboard filters, counting each successfully recorded call once and each active day once.
-- **Overview** shows daily, weekly, monthly and yearly trends. Click a day on the heatmap to see its records.
-- **Top Focus** ranks papers, authors and journals. Select an entry to see the activity behind it.
-- In **ZoTracer → Updates**, click a **Review** reminder to open the paper in Zotero. If the excerpt comes from an annotation, the reader jumps to it.
+In **Activity → Activity Details**, choose a period and library. Select **Annotations**, then expand **Colors** or **Tags**. Multiple colors match any selected color. Adding a tag narrows those results to records with that tag. Expand a record and select the annotation to find the passage in Zotero. The **Refresh** icon at the far right keeps your filters. The **Reset** icon beside it restores the default period, filters and sort order.
 
-For **Milestones**, a day with an AI call counts as an active day. When a call identifies a paper, it can also advance paper and revisit badges. Badges use your full history regardless of the source filter. A call alone adds no reading session, annotation or note.
+- **AI research** shows seven actions, including search and full-text retrieval. Select **All** to return to the full set of activity types.
+- **AI sources** groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Select **More** for the remaining sources. You can select several agents.
+- Expand **Linked articles** and select a title to locate the paper in Zotero. CSV exports and sharing use your current selection.
 
-Monthly and yearly reports use ordinary Zotero activity. Their **recorded days** include reading, annotations, notes, attachments and library work. **Research days** include only the first three. Adding a PDF on Monday and reading and annotating it on Tuesday gives you two recorded days and one research day.
+Returning via the sidebar keeps your agent filters. Selecting a category in Activity Overview opens that category in Activity Details and clears the previous agent and AI action filters.
 
-Missing older records? In **Settings → Data → History recovery**, recheck your library to recover the dates you added items, annotations and notes. You can import past reading times from Chartero.
+<!-- guide:rankings -->
+
+## Top Focus
+
+Choose dates on the left and switch between **Articles**, **Authors** and **Journals** on the right. The ranking period is independent of Activity Details. Rankings combine ordinary and AI activity across personal and group libraries, excluding RSS feeds. Select an entry to see the activity behind it for that period.
+
+Each search or batch counts as one AI call. Each distinct parent paper receives one hit, even if the results also include its attachments.
+
+<!-- guide:milestones -->
+
+## Milestones
+
+Badges use your full history regardless of temporary filters. A day with an AI call counts as an active day. When a call identifies a paper, it can also advance paper and revisit badges. A call alone adds no reading session, annotation or note.
+
+Choose a year and select **Open year in review**. Click a book spine in **Calendar** for a monthly recap or browse **Past recaps**. Expand **Annual collection** and select a medal to see how to earn it and the years you earned it.
+
+<!-- guide:radar #generate-a-daily-digest -->
 
 ## Generate a daily digest
 
@@ -43,11 +73,25 @@ Missing older records? In **Settings → Data → History recovery**, recheck yo
 
 Select a date on the left and click a linked title to open the paper in your browser. Scanning again updates the same day’s issue.
 
+<!-- guide:radar-profile -->
+
+### Research profile
+
+Under **Research profile**, enter one topic, method or representative paper per line and select **Save changes**. ZoTracer refreshes suggestions locally each week using the past year of library activity. Fields you edit stay as you left them until you restore automatic updates.
+
+<!-- guide:radar-settings -->
+
+### Schedule
+
+Under **Schedule**, check your feed sources, recommendation mode and local time. **Local only** works without a model. For AI recommendations, you can confirm each issue or review the model and data before allowing automatic recommendations. Select **Save changes** to apply.
+
 **Scheduled scans** start after you generate your first digest or save your Radar settings. Scans run daily at 08:30 local time by default. Adjust the time in **Schedule**. Zotero catches up on missed scans at the next launch. Find new picks in **ZoTracer → Updates**.
+
+<!-- guide:reports #view-and-share-recaps -->
 
 ## View and share recaps
 
-In **Milestones**, choose a year and select **Open year in review**. Click a book spine in **Calendar** for a monthly recap or browse **Past recaps**. Expand **Annual collection** and select a medal to see how to earn it and the years you earned it.
+Monthly and yearly reports use ordinary Zotero activity. Their **recorded days** include reading, annotations, notes, attachments and library work. **Research days** include only the first three. Adding a PDF on Monday and reading and annotating it on Tuesday gives you two recorded days and one research day.
 
 - **Library growth** shows new papers and attachments. Gold spines show the share of new papers you read, annotated or took notes on that year.
 - **Curation** counts papers with changes to tags, collections or item details. Each paper counts once in the total.
@@ -56,9 +100,58 @@ In **Milestones**, choose a year and select **Open year in review**. Click a boo
 - To **save a video**, open a recap, select **Save video**, choose the soundtrack setting and click **Create and save**. Videos are made on your device and omit titles, names, tags and excerpts. Annual clips also omit specific dates.
 - To **share an image**, select **Share PNG card** in the report toolbar. During annual playback, open **Report details** first. To share your heatmap and badges, use the share icon at the bottom left of the dashboard.
 
+<!-- guide:connectors -->
+
+## MCP and local API
+
+Open **Tools → MCP** to check Zotero’s listening address. You can enable the two recording options independently.
+
+- **Zotero Skill and the local API** Allow local API access in Zotero’s settings, enable **Record Zotero Skill / Local API activity**, and point the Skill to the address shown here. Other applications using these endpoints may also generate records.
+- **MCP** First verify that your client can already search via Zotero MCP or Beaver. Choose **Connect** next to the client to set up activity tracking. Complete any authorization steps and try another search. The latest receipt shows when ZoTracer last received a call.
+
+Select **AI research** to review calls. For manual setup, a custom port or a proxy, expand **Advanced settings** and follow the [detailed setup instructions](mcp.md#english-setup).
+
+<!-- guide:skills -->
+
+## Skills
+
+The Skill page is reserved for future workflows. If you already use Zotero Skill, open **Tools → MCP** to configure local API recording. Skill installation and sync are not yet available.
+
+<!-- guide:settings #data-and-privacy -->
+
 ## Data and privacy
 
-Reading history stays on your device. Anonymous statistics are off by default. Back up your records with **Settings → Data → Export**.
+Reading history stays on your device. Anonymous statistics are off by default. Open **Settings** and choose a category below.
+
+<!-- guide:settings-general -->
+
+### General
+
+Choose your appearance and interface language. Reload the dashboard to apply a new language. This tab also shows your version and lets you check for updates.
+
+<!-- guide:settings-status -->
+
+### Status bar
+
+Choose the metrics shown at the top right of Zotero and adjust badge, report and review reminders. The records summary combines human and AI activity regardless of temporary dashboard filters, counting each successfully recorded call once and each active day once.
+
+<!-- guide:settings-data -->
+
+### Data
+
+Select **Export** to back up records. Missing older records? Select **Recheck library history** to recover the dates you added items, annotations and notes. You can import past reading times from Chartero.
+
+<!-- guide:settings-ai -->
+
+### AI
+
+Select a provider, enter an API key if required, and choose a model. Review what you will share before choosing **Save configuration**. If you arrived from Radar, select **Return to Literature Radar** to resume.
 
 - **Literature Radar** asks before sending each issue, including scheduled ones, unless you authorize **Automatic AI recommendations** in **Schedule**. The model receives your profile, candidate titles and journals, shortlisted abstract excerpts and related library titles. Radar keeps notes, annotations and PDFs local. Each issue may involve several paid requests.
 - **Annotation titles** have a separate setting. Once configured, the model automatically receives highlights and comments, sometimes with nearby highlights on the same page. Turn this off in **Settings → AI**.
+
+<!-- guide:settings-advanced -->
+
+### Advanced
+
+Enable debug logging when troubleshooting, inspect database details or reopen the initial setup guide.

@@ -24,6 +24,8 @@ export const DASHBOARD_ENTRIES = [
   { module: "src/dashboard/feedback.mjs", attach: true },
   { module: "src/dashboard/share.mjs", attach: true },
   { module: "src/dashboard/reports.mjs", attach: true },
+  { module: "src/dashboard/page-help.mjs", attach: true },
+  { module: "src/dashboard/page-tour.mjs", attach: true },
   { module: "src/dashboard/onboarding.mjs", attach: true },
   { start: true },
 ];

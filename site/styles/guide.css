@@ -27,6 +27,8 @@
 .guide nav {
   position: sticky;
   top: 36px;
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
   font-size: 14px;
 }
 .guide nav h2 {
@@ -48,7 +50,7 @@
   font-family: var(--font-mono);
   font-size: 0.88em;
 }
-.guide main :is(h1, h2, strong) {
+.guide main :is(h1, h2, h3, strong) {
   color: var(--ink);
 }
 .guide main h1 {
@@ -64,6 +66,11 @@
   font-size: 22px;
   line-height: 1.35;
 }
+.guide main h3 {
+  margin: 24px 0 8px;
+  font-size: 18px;
+  line-height: 1.35;
+}
 .guide main p {
   margin: 12px 0;
 }
@@ -76,7 +83,7 @@
 }
 .guide main a,
 .guide a:hover,
-.guide main h2:target {
+.guide main :is(h2, h3, h2 span):target {
   color: var(--emerald);
 }
 .guide main a {
@@ -97,6 +104,8 @@
   }
   .guide nav {
     position: static;
+    max-height: none;
+    overflow: visible;
     margin-bottom: 28px;
   }
   .guide nav ol {

@@ -11,7 +11,7 @@ import {
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { Marked } from "marked";
+import { renderGuideBody } from "../site/scripts/guide.mjs";
 import sharp from "sharp";
 import model from "../src/dashboard/model.mjs";
 import l10n from "../src/dashboard/l10n.mjs";
@@ -275,26 +275,13 @@ function renderPage(page, template = html) {
 // the task headings so changes to the Markdown need no template edits.
 function renderGuide(page) {
   const other = PAGES.find((p) => p.lang !== page.lang);
-  const headings = [];
-  const markdown = new Marked({
-    renderer: {
-      heading({ depth, text }) {
-        if (depth !== 2) return false;
-        const id = text.toLowerCase().replace(/\s+/g, "-");
-        headings.push(
-          `<li><a href="#${escapeHtml(id)}">${escapeHtml(text)}</a></li>`,
-        );
-        return `<h2 id="${escapeHtml(id)}">${escapeHtml(text)}</h2>\n`;
-      },
-    },
-  });
-  const body = markdown.parse(
+  const { body, nav } = renderGuideBody(
     readFileSync(join(rootDir, "doc", page.guideSource), "utf8"),
   );
   const template = guideTemplate
     .replaceAll("{{HOME}}", page.file)
     .replaceAll("{{OTHER_GUIDE}}", other.guide)
-    .replace("{{GUIDE_NAV}}", () => headings.join("\n"))
+    .replace("{{GUIDE_NAV}}", () => nav)
     .replace("{{GUIDE_BODY}}", () => body);
   return renderPage(
     { ...page, file: page.guide, path: "/" + page.guide },

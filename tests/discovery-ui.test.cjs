@@ -79,6 +79,7 @@ function setup({ radar, launchURL } = {}) {
     ["discovery-toolbar", new Element("div")],
   ]);
   const listeners = {};
+  const timers = new Set();
   const requests = [];
   const ui = {
     view: "insights",
@@ -96,8 +97,20 @@ function setup({ radar, launchURL } = {}) {
   };
   api.attach(ui, zotero, {
     addEventListener: (k, fn) => (listeners[k] = fn),
+    setTimeout(callback) {
+      timers.add(callback);
+      return callback;
+    },
+    clearTimeout: (callback) => timers.delete(callback),
   });
-  return { ui, hosts, listeners, requests };
+  const tick = async () => {
+    for (const callback of [...timers]) {
+      timers.delete(callback);
+      callback();
+    }
+    await flush();
+  };
+  return { ui, hosts, listeners, requests, tick };
 }
 const all = (f) => [...f.hosts.values()].flatMap((h) => h.all());
 const find = (f, id) => all(f).find((n) => n.id === id);
@@ -663,6 +676,181 @@ test("radar is the only insights route, even if the previous generation API rema
   assert.ok(f.story());
   assert.deepEqual(calls, []);
   assert.equal(f.requests.length, 0);
+});
+
+test("returning from AI settings preserves the Radar form without authorizing a new destination", async () => {
+  const f = radarFixture();
+  const { ui } = f;
+  const service = ui.manager.radar;
+  const overview = service.overview;
+  let model = "first";
+  service.overview = async () => {
+    const info = await overview();
+    info.settings.mode = "auto";
+    return { ...info, target: { model, endpoint: "https://example.test" } };
+  };
+  let writes = 0;
+  service.configure = () => writes++;
+  await ui.renderRadar();
+  await f.button("radar-settings").listeners.click();
+  const host = f.hosts.get("discovery-insights");
+  const options = host.querySelector(".radar-options");
+  const field = options.all().find((item) => item.type === "number");
+  field.value = "3";
+  options.scrollTop = 183;
+  const accept = host
+    .querySelector(".radar-approval")
+    .all()
+    .find((n) => n.type === "checkbox");
+  assert.equal(accept.checked, true);
+  ui.suspendRadar();
+  ui.view = "settings";
+  model = "second";
+  ui.view = "insights";
+  await ui.renderRadar();
+  assert.equal(ui.radarTab(), "settings");
+  assert.equal(host.querySelector(".radar-options"), options);
+  assert.equal(options.scrollTop, 183);
+  assert.equal(field.value, "3");
+  assert.equal(accept.checked, false);
+  assert.ok(
+    host
+      .querySelector(".radar-destination")
+      .all()
+      .some((n) => n.textContent === "second"),
+  );
+  assert.equal(writes, 0);
+  assert.equal(f.marked.length, 1);
+});
+
+test("a direct Radar round trip keeps the selected issue and scroll but a deep link takes precedence", async () => {
+  const f = radarFixture();
+  const { ui } = f;
+  await ui.renderRadar();
+  await f.days()[1].listeners.click();
+  const host = f.hosts.get("discovery-insights");
+  host.querySelector(".radar-reader").scrollTop = 470;
+  ui.suspendRadar();
+  await ui.renderRadar();
+  assert.equal(host.querySelector(".radar-reader").scrollTop, 470);
+  assert.equal(f.marked.length, 2);
+  ui.suspendRadar();
+  ui.radarFocus = f.runs[2].id;
+  await ui.renderRadar();
+  assert.equal(f.marked.at(-1), f.runs[2].id);
+});
+
+for (const finishesWhileAway of [true, false])
+  test(
+    "a background scan finishing " +
+      (finishesWhileAway ? "in Settings" : "after returning") +
+      " refreshes dates without opening the new issue",
+    async () => {
+      const f = radarFixture();
+      const { ui } = f;
+      const service = ui.manager.radar;
+      const overview = service.overview;
+      let busy = true;
+      service.overview = async () => ({ ...(await overview()), busy });
+      await ui.renderRadar();
+      const original = f.runs[0];
+      const host = ui.byId("discovery-insights");
+      const reader = host.querySelector(".radar-reader");
+      reader.scrollTop = 310;
+      ui.suspendRadar();
+      ui.view = "settings";
+      if (!finishesWhileAway) await f.tick();
+      const finish = () => {
+        busy = false;
+        f.runs.unshift({
+          ...original,
+          id: "daily-2026-12-19",
+          day: "2026-12-19",
+        });
+      };
+      if (finishesWhileAway) finish();
+      ui.view = "insights";
+      await ui.renderRadar();
+      if (!finishesWhileAway) {
+        assert.equal(f.button("radar-running").disabled, true);
+        finish();
+      }
+      // A quick round trip can leave the original poll scheduled.
+      await f.tick();
+      assert.equal(f.button("radar-run")?.disabled, false);
+      assert.equal(f.days().length, 4);
+      assert.equal(f.days()[1].getAttribute("aria-current"), "date");
+      assert.equal(host.querySelector(".radar-reader").scrollTop, 310);
+      assert.deepEqual(f.marked, [original.id]);
+    },
+  );
+
+test("a first digest arriving during a settings visit stays unread until selected", async () => {
+  const f = radarFixture(1);
+  const first = f.runs.pop();
+  const service = f.ui.manager.radar;
+  const overview = service.overview;
+  service.overview = async () => ({
+    ...(await overview()),
+    busy: !f.runs.length,
+  });
+  await f.ui.renderRadar();
+  assert.equal(f.button("radar-running")?.disabled, true);
+  f.ui.suspendRadar();
+  f.runs.push(first);
+  await f.ui.renderRadar();
+  await f.tick();
+  assert.equal(f.days().length, 1);
+  assert.equal(f.button("radar-run")?.disabled, false);
+  assert.deepEqual(f.marked, []);
+  await f.days()[0].listeners.click();
+  assert.deepEqual(f.marked, [first.id]);
+});
+
+test("returning with a different model invalidates a pending preview before the user can send it", async () => {
+  const f = radarFixture();
+  const { ui } = f;
+  const service = ui.manager.radar;
+  const overview = service.overview;
+  let model = "first";
+  service.overview = async () => {
+    const info = await overview();
+    info.settings.mode = "confirm";
+    return { ...info, target: { model, endpoint: "https://example.test" } };
+  };
+  service.prepare = async () => ({
+    target: { model, endpoint: "https://example.test" },
+    requests: 1,
+    token: 1,
+    content: JSON.stringify({ profile: {}, papers: [] }),
+  });
+  let sends = 0;
+  service.confirm = () => sends++;
+  await ui.renderRadar();
+  await f.button("radar-review").listeners.click();
+  const send = f.button("radar-send");
+  assert.ok(send);
+  ui.suspendRadar();
+  await ui.renderRadar();
+  assert.equal(
+    f.button("radar-send"),
+    send,
+    "unchanged model keeps the preview",
+  );
+  assert.ok(!send.disabled);
+  ui.suspendRadar();
+  model = "second";
+  const resuming = ui.renderRadar();
+  assert.equal(send.disabled, true, "check the target before enabling send");
+  await resuming;
+  assert.equal(f.button("radar-send"), undefined);
+  assert.ok(f.button("radar-review"));
+  assert.equal(
+    ui.byId("discovery-insights").querySelector(".radar-notice").hidden,
+    false,
+  );
+  assert.equal(sends, 0);
+  assert.deepEqual(f.marked, [f.runs[0].id]);
 });
 
 test("an unavailable radar offers retry without opening the retired insight generator", async () => {

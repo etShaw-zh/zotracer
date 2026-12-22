@@ -213,7 +213,6 @@
 #dashboard-app[data-sidebar="collapsed"] .brand-copy,
 #dashboard-app[data-sidebar="collapsed"] .nav-caption,
 #dashboard-app[data-sidebar="collapsed"] .nav-label,
-#dashboard-app[data-sidebar="collapsed"] .nav-count,
 #dashboard-app[data-sidebar="collapsed"] .github-label,
 #dashboard-app[data-sidebar="collapsed"] .github-count {
   display: none;

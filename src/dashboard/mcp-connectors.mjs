@@ -245,6 +245,16 @@ export function bindConnectors(ui, zotero) {
       list.replaceChildren(
         ...order.map((id) => renderClient(id, last.get(id), since, date)),
       );
+      if (states !== null) {
+        const updated = l10n.t("status-updated", {
+          time: new Date().toLocaleTimeString(l10n.locale(), {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+        });
+        reload.title = l10n.t("subs-refresh") + " · " + updated;
+        reload.setAttribute("aria-label", reload.title);
+      }
     } catch {
       if (request !== revision) return;
       list.replaceChildren();

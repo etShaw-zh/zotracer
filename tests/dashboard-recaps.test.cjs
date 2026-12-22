@@ -649,6 +649,9 @@ function annualCover(rows) {
     };
   }
   const cover = element();
+  const toolbar = element();
+  const album = element();
+  cover.append(toolbar, album);
   const ui = {
     model,
     view: "milestones",
@@ -658,7 +661,8 @@ function annualCover(rows) {
       { id: 1, type: "user" },
       { id: 2, type: "group" },
     ],
-    byId: (id) => (id === "recap-cover" ? cover : null),
+    byId: (id) =>
+      ({ "recap-cover": album, "milestone-years": toolbar })[id] || null,
     workspaceRows: () => rows,
     switchView(view) {
       this.view = view;
@@ -667,8 +671,16 @@ function annualCover(rows) {
   const doc = { createElementNS: element };
   recaps.createRecaps(ui, { document: doc }, {});
   ui.renderRecapCover();
-  return { ui, cover, doc };
+  return { ui, cover, doc, toolbar, album };
 }
+
+test("milestone years live in the pinned toolbar and are rebuilt only once per refresh", () => {
+  const { toolbar, album, ui } = annualCover(medalHistory());
+  assert.ok(toolbar.find("rc-years"));
+  assert.equal(album.find("rc-years"), undefined);
+  ui.renderRecapCover();
+  assert.equal(toolbar.children.length, 1);
+});
 
 function medalHistory() {
   return [

@@ -33,17 +33,17 @@ Select a screenshot to enlarge it or a feature name to see how it works.
     </td>
     <td width="50%" align="center" valign="bottom">
       <a href="doc/imgs/readme/activity.png"><img src="doc/imgs/readme/activity.png" width="100%" alt="Zotero activity grouped by article with filters for activity type, annotation color and tags"></a><br>
-      <a href="doc/guide.md#explore-your-reading-history"><strong>Records</strong></a>
+      <a href="doc/guide.md#explore-your-reading-history"><strong>Activity Details</strong></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="bottom">
       <a href="doc/imgs/readme/overview.png"><img src="doc/imgs/readme/overview.png" width="100%" alt="Research overview with an activity heatmap, trends and frequently visited papers"></a><br>
-      <a href="doc/guide.md#explore-your-reading-history"><strong>Overview</strong></a>
+      <a href="doc/guide.md#activity-overview"><strong>Activity Overview</strong></a>
     </td>
     <td width="50%" align="center" valign="bottom">
       <a href="doc/imgs/readme/rankings.png"><img src="doc/imgs/readme/rankings.png" width="100%" alt="Top Focus ranking papers by activity with tabs for authors and journals"></a><br>
-      <a href="doc/guide.md#explore-your-reading-history"><strong>Top Focus</strong></a>
+      <a href="doc/guide.md#top-focus"><strong>Top Focus</strong></a>
     </td>
   </tr>
   <tr>
@@ -68,7 +68,7 @@ Select a screenshot to enlarge it or a feature name to see how it works.
   </tr>
 </table>
 
-- **Find a highlight.** Open **ZoTracer → Navigation** in the upper-right corner of Zotero. Click a title to jump to the passage, or search **Records** by date, tag or color.
+- **Find a highlight.** Open **ZoTracer → Navigation** in the upper-right corner of Zotero. Click a title to jump to the passage, or search **Activity Details** by date, tag or color.
 - **Pick a paper.** Literature Radar uses your research profile to turn Zotero RSS feeds into a daily digest. Get AI explanations and links to related papers in your library, or screen locally.
 - **Look back.** Open **Milestones** for monthly and annual recaps and medals. See your most active hour, papers you revisited from earlier years and the one you kept returning to longest. [Try the interactive year in review](https://zotracer.xiaojianjun.cn/#year-in-review)
 - **Share a recap.** Save a PNG card or a vertical MP4 on your device. Choose music separately for playback and export.

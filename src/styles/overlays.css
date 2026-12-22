@@ -199,16 +199,6 @@
   z-index: 2;
   background: var(--surface);
 }
-.top-article-row {
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-}
-.top-article-row .top-article {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-}
 .open-article {
   padding: 10px;
   color: var(--muted);

@@ -320,7 +320,7 @@ export function createRecaps(ui, win, zotero) {
     const cover = div(
       "rc-skin rc-cover",
       engraving,
-      div("rc-cover-head", node("h2", "", tr("recap-gallery")), switches),
+      div("rc-cover-head", node("h2", "", tr("recap-gallery"))),
       content,
     );
     function renderYear(year) {
@@ -427,6 +427,7 @@ export function createRecaps(ui, win, zotero) {
       renderYear(null);
       showCondition(coverSelection.id || medalOrder[0]);
     }
+    ui.byId("milestone-years")?.replaceChildren(switches);
     root.replaceChildren(div("rc-album", cover, gallery));
   };
 

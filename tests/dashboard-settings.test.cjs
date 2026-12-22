@@ -708,6 +708,8 @@ test("status bar and updates live in their own category, not General", async () 
   f.ui.renderSettings();
   await flush();
   const personal = f.find("settings-panel-personal").all();
+  assert.equal(f.ui.currentSettingsTab(), "personal");
+  assert.ok(personal.some((n) => n.textContent === "ZoTracer v1.0.6"));
   const status = f.find("settings-panel-status").all();
   assert.ok(!personal.some((n) => n.id === "settings-status-enabled"));
   assert.ok(!personal.some((n) => n.id === "settings-updates-badges"));

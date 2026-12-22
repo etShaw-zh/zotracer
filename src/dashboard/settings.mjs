@@ -1351,8 +1351,8 @@ function attach(ui, zotero, win) {
       if (!panel.hidden)
         panel.scrollTop = scrollPositions.get(panel.dataset.settingsPanel) || 0;
     }
-    const version = ui.byId("settings-header-version");
-    if (version) version.textContent = "ZoTracer v" + currentVersion();
+    const back = ui.byId("return-to-radar");
+    if (back) back.hidden = !ui.hasSuspendedRadar?.();
   }
 
   async function checkUpdate({ silent = false } = {}) {
@@ -1609,6 +1609,7 @@ function attach(ui, zotero, win) {
       /* logging must never break the dashboard */
     }
   };
+  ui.currentSettingsTab = () => state.tab;
   ui.openAISettings = function () {
     state.tab = "ai";
     ui.switchView("settings");
