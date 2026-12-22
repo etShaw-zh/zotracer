@@ -341,3 +341,25 @@ test("tool catalogs distinguish unavailable snapshots, empty results and recomme
     );
   }
 });
+
+test("skill evidence separates plugin status, matching files and pending review in every language", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    const states = ["enabled", "disabled", "unknown"].map((state) =>
+      table.get("tools-plugin-" + state),
+    );
+    assert.ok(states.every(Boolean), locale + " missing plugin status");
+    assert.equal(new Set(states).size, states.length, locale);
+    for (const key of ["tools-duplicate", "tools-duplicate-note"])
+      assert.match(table.get(key), /SKILL\.md/, locale + " " + key);
+    assert.deepEqual(
+      placeholders(table.get("tools-pending-hint")),
+      ["count"],
+      locale,
+    );
+    assert.ok(
+      table.get("tools-no-skills").includes(table.get("tools-range")),
+      locale,
+    );
+  }
+});
