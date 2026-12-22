@@ -234,6 +234,80 @@ function radarFixture(count = 3) {
   });
 }
 
+test("empty Radar can find journals, recheck, and show the first scan without running it", async () => {
+  const f = radarFixture(0);
+  const { ui } = f;
+  const radar = ui.manager.radar;
+  const overview = radar.overview;
+  const sources = [];
+  radar.overview = async () => ({
+    ...(await overview()),
+    sources: [...sources],
+  });
+  let scans = 0;
+  radar.refresh = () => scans++;
+  ui.switchView = (view) => {
+    ui.suspendRadar();
+    ui.view = view;
+  };
+  await ui.renderRadar();
+  await f.button("radar-check").listeners.click();
+  const box = ui.byId("discovery-insights").querySelector(".radar-empty");
+  assert.equal(
+    box.querySelector(".radar-primary"),
+    f.button("radar-find-journals"),
+  );
+  await f.button("radar-find-journals").listeners.click();
+  assert.equal(ui.view, "journal-radar");
+  sources.push({ libraryId: 22, name: "New journal" });
+  ui.view = "insights";
+  await ui.renderRadar();
+  assert.equal(f.button("radar-find-journals"), undefined);
+  assert.ok(f.button("radar-run"));
+  assert.equal(scans, 0);
+  assert.deepEqual(f.marked, []);
+  assert.deepEqual(f.requests, []);
+});
+
+test("incomplete source metadata offers retry without claiming a new user has no subscriptions", async () => {
+  const f = radarFixture(0);
+  const radar = f.ui.manager.radar;
+  const overview = radar.overview;
+  radar.overview = async () => ({
+    ...(await overview()),
+    sources: [],
+    issues: 1,
+  });
+  await f.ui.renderRadar();
+  assert.ok(f.button("radar-check"));
+  assert.equal(f.button("radar-find-journals"), undefined);
+  assert.equal(
+    all(f).some((el) => el.textContent === l10n.t("radar-no-feeds")),
+    false,
+  );
+});
+
+test("an older issue stays open while finding the next feed after the last subscription was removed", async () => {
+  const f = radarFixture();
+  const { ui } = f;
+  const radar = ui.manager.radar;
+  const overview = radar.overview;
+  radar.overview = async () => ({ ...(await overview()), sources: [] });
+  await ui.renderRadar();
+  await f.days()[1].listeners.click();
+  const issue = f.story();
+  assert.ok(f.button("radar-find-journals"));
+  ui.suspendRadar();
+  radar.overview = overview;
+  await ui.renderRadar();
+  assert.equal(f.story(), issue);
+  assert.ok(f.button("radar-run"));
+  assert.deepEqual(
+    f.marked,
+    f.runs.slice(0, 2).map((run) => run.id),
+  );
+});
+
 test("radar reads just the selected issue and opens its paper only in the browser", async () => {
   const f = radarFixture();
   await f.ui.renderRadar();
@@ -678,6 +752,61 @@ test("radar is the only insights route, even if the previous generation API rema
   assert.equal(f.requests.length, 0);
 });
 
+test("returning from Journal Radar refreshes source choices without saving or changing an explicit draft", async () => {
+  const f = radarFixture();
+  const { ui } = f;
+  const service = ui.manager.radar;
+  const overview = service.overview;
+  let sources = [
+    { libraryId: 21, name: "Learning" },
+    { libraryId: 22, name: "Network" },
+  ];
+  service.overview = async () => {
+    const info = await overview();
+    info.settings.feedIds = [21];
+    return { ...info, sources };
+  };
+  const saved = [];
+  service.configure = async (settings) => {
+    saved.push(settings);
+    return settings;
+  };
+  await ui.renderRadar();
+  await f.button("radar-settings").listeners.click();
+  const host = ui.byId("discovery-insights");
+  const picker = host.querySelector(".radar-picker");
+  const search = picker.all().find((el) => el.type === "search");
+  const choices = () =>
+    picker.querySelector(".radar-sources").querySelectorAll(".radar-check");
+  const field = host.all().find((el) => el.type === "number");
+  field.value = "3";
+  choices()[0].children[0].checked = false;
+  choices()[1].children[0].checked = true;
+  search.value = "new";
+  search.listeners.input();
+  ui.suspendRadar();
+  ui.view = "journal-radar";
+  sources = [...sources, { libraryId: 23, name: "New journal" }];
+  ui.view = "insights";
+  await ui.renderRadar();
+  assert.equal(ui.radarTab(), "settings");
+  assert.equal(host.querySelector(".radar-picker"), picker);
+  assert.equal(field.value, "3");
+  assert.equal(search.value, "new");
+  assert.deepEqual(
+    choices().map((row) => row.children[0].checked),
+    [false, true, false],
+  );
+  assert.deepEqual(
+    choices().map((row) => row.hidden),
+    [true, true, false],
+  );
+  assert.equal(saved.length, 0);
+  await f.button("radar-save").listeners.click();
+  assert.deepEqual(saved[0].feedIds, [22]);
+  assert.equal(saved[0].limit, 3);
+});
+
 test("returning from AI settings preserves the Radar form without authorizing a new destination", async () => {
   const f = radarFixture();
   const { ui } = f;
@@ -807,15 +936,17 @@ test("a first digest arriving during a settings visit stays unread until selecte
   assert.deepEqual(f.marked, [first.id]);
 });
 
-test("returning with a different model invalidates a pending preview before the user can send it", async () => {
+test("a journal subscription preserves the preview but changing model invalidates it before sending", async () => {
   const f = radarFixture();
   const { ui } = f;
   const service = ui.manager.radar;
   const overview = service.overview;
   let model = "first";
+  const added = [];
   service.overview = async () => {
     const info = await overview();
     info.settings.mode = "confirm";
+    info.sources.push(...added);
     return { ...info, target: { model, endpoint: "https://example.test" } };
   };
   service.prepare = async () => ({
@@ -831,6 +962,9 @@ test("returning with a different model invalidates a pending preview before the 
   const send = f.button("radar-send");
   assert.ok(send);
   ui.suspendRadar();
+  ui.view = "journal-radar";
+  added.push({ libraryId: 22, name: "New journal" });
+  ui.view = "insights";
   await ui.renderRadar();
   assert.equal(
     f.button("radar-send"),
@@ -875,7 +1009,7 @@ test("an unavailable radar offers retry without opening the retired insight gene
 test("switching to Journal Radar stops pending digest rendering and read receipts", async () => {
   const f = radarFixture();
   const pending = f.ui.renderRadar();
-  f.ui.resetRadar();
+  f.ui.suspendRadar();
   f.ui.view = "journal-radar";
   await pending;
   assert.deepEqual(f.marked, []);

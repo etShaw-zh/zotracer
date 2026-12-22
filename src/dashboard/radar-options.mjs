@@ -384,14 +384,8 @@ export function renderRadarOptions(
   query.setAttribute("aria-label", query.placeholder);
   const filters = div("radar-row");
   const choices = div("radar-sources");
-  const boxes = data.sources.map((source) => [
-    source,
-    check(
-      choices,
-      source.name,
-      settings.feedIds === null || settings.feedIds.includes(source.libraryId),
-    ),
-  ]);
+  const empty = hint("feeds-tip");
+  let boxes = [];
   const syncSources = () => {
     picker.hidden = all.checked || !boxes.length;
     count.textContent = l10n.t("discovery-selected-sources", {
@@ -410,18 +404,36 @@ export function renderRadarOptions(
     button(l10n.t("discovery-select-all"), () => toggle(true)),
     button(label("clear"), () => toggle(false)),
   );
-  query.addEventListener("input", () => {
+  const filterSources = () => {
     for (const [source, box] of boxes)
       box.parentElement.hidden = !source.name
         .toLowerCase()
         .includes(query.value.trim().toLowerCase());
-  });
+  };
+  function refreshSources() {
+    // Keep the user's checkbox edits when a new feed appears during a visit
+    // to Journal Radar. An explicit selection never expands automatically.
+    const draft = new Map(
+      boxes.map(([source, box]) => [source.libraryId, box.checked]),
+    );
+    choices.replaceChildren();
+    boxes = data.sources.map((source) => {
+      const selected =
+        draft.get(source.libraryId) ??
+        (all.checked || !!settings.feedIds?.includes(source.libraryId));
+      const box = check(choices, source.name, selected);
+      box.addEventListener("change", syncSources);
+      return [source, box];
+    });
+    empty.hidden = !!boxes.length;
+    filterSources();
+    syncSources();
+  }
+  query.addEventListener("input", filterSources);
   all.addEventListener("change", syncSources);
-  for (const [, box] of boxes) box.addEventListener("change", syncSources);
-  syncSources();
+  refreshSources();
   picker.append(filters, choices);
-  feeds.append(picker);
-  if (!boxes.length) feeds.append(node("p", "radar-hint", label("feeds-tip")));
+  feeds.append(picker, empty);
   read = () => {
     if (mode === "auto" && (!accept.checked || !data.target))
       throw new Error("approval");
@@ -445,6 +457,7 @@ export function renderRadarOptions(
     ];
   };
   return (changed) => {
+    if (!data.issues) refreshSources();
     updateProvider();
     accept.disabled = !data.target;
     if (changed || data.approvalNeeded || !data.target) accept.checked = false;

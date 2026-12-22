@@ -154,7 +154,7 @@ export function journalDetails({ node, button, zotero, win, preview }) {
     return section;
   }
 
-  function render({ source, journal, matches }) {
+  function render({ source, journal, matches }, { manual, controls } = {}) {
     const body = node("div", "journal-details");
     const identifiers = [
       journal.issn && "ISSN " + journal.issn,
@@ -168,29 +168,34 @@ export function journalDetails({ node, button, zotero, win, preview }) {
     );
     body.append(header);
     if (matches.length) {
-      const local = node("div", "journal-line");
+      const local = node("div", "journal-native-feeds");
       local.append(
         node("strong", "", tr("matches", { count: matches.length })),
       );
       for (const match of matches) {
+        const entry = node("div", "journal-line");
         const label =
           tr(match.via) +
           " #" +
           match.libraryId +
           (match.updateFailed ? " · " + tr("failed") : "");
-        local.append(
+        entry.append(
           node(
             "span",
             match.updateFailed ? "journal-warning" : "journal-meta",
             label,
           ),
         );
+        if (controls) entry.append(...controls(match));
+        local.append(entry);
       }
       body.append(local);
     }
     if (source.statusReason)
       body.append(node("p", "journal-warning", source.statusReason));
     if (["active", "degraded"].includes(source.status)) {
+      if (manual)
+        body.append(node("p", "journal-manual-help", tr("manual-help")));
       const variants = node("div", "journal-variants");
       for (const kind of ["official", "adapted"]) {
         const variant = address(source, kind);

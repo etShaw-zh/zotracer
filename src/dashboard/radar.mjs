@@ -39,6 +39,7 @@ export function attach(ui, zotero, win) {
   const node = (tag, cls, text) => ui.node(tag, cls, text);
   const div = (cls, text) => node("div", cls, text);
   const service = () => ui.manager.radar;
+  const findJournals = () => ui.switchView("journal-radar");
   const host = () => ui.byId("discovery-insights");
   const toolbar = () => ui.byId("discovery-toolbar");
   let data,
@@ -124,17 +125,22 @@ export function attach(ui, zotero, win) {
     if (
       panel === "latest" &&
       !reader?.querySelector(".radar-preview") &&
-      data?.sources.length &&
-      data.history.length
+      data?.history.length
     ) {
-      const scan = button(
-        label(busy || data.busy ? "running" : "run"),
-        scanNow,
-        "radar-primary",
-        "refresh",
-      );
-      scan.disabled = busy || data.busy;
-      tools.append(scan);
+      if (data.sources.length) {
+        const scan = button(
+          label(busy || data.busy ? "running" : "run"),
+          scanNow,
+          "radar-primary",
+          "refresh",
+        );
+        scan.disabled = busy || data.busy;
+        tools.append(scan);
+      } else if (!data.issues) {
+        tools.append(
+          button(label("find-journals"), findJournals, "radar-primary"),
+        );
+      }
     }
     toolbar().hidden = false;
     toolbar().replaceChildren(tools);
@@ -273,7 +279,18 @@ export function attach(ui, zotero, win) {
             label(data.busy ? "running" : "run"),
             scanNow,
           )
-        : empty("no-feeds", "feeds-tip", label("check"), () => open());
+        : data.issues
+          ? empty("failed", "feeds-tip", label("check"), () => open())
+          : empty(
+              "no-feeds",
+              "feeds-tip",
+              label("find-journals"),
+              findJournals,
+            );
+      if (!hasSources && !data.issues)
+        box.append(
+          button(label("check"), () => open(), "radar-link", "refresh"),
+        );
       if (hasSources && data.busy)
         box.querySelector(".radar-primary").disabled = true;
       container.append(box);
@@ -872,7 +889,7 @@ export function attach(ui, zotero, win) {
     reader.scrollTop = 0;
   }
   // The hidden Radar panel owns the draft. Keep its inputs and selection alive
-  // during a visit to Settings, without saving or replaying any user actions.
+  // during a visit to Settings or Journal Radar, without replaying user actions.
   ui.suspendRadar = () => {
     if (!data || busy) return reset();
     // Retire polls that would otherwise open the newest issue on our return.
@@ -903,6 +920,8 @@ export function attach(ui, zotero, win) {
         approvalNeeded,
         busy: scanning,
         history,
+        sources,
+        issues,
       } = await service().overview();
       if (!current()) return;
       const changed =
@@ -911,6 +930,9 @@ export function attach(ui, zotero, win) {
         data.target?.provider !== target?.provider;
       data.target = target;
       data.approvalNeeded = approvalNeeded;
+      data.issues = issues;
+      // Never prune a draft selection based on a partial enumeration.
+      if (panel === "latest" || !issues) data.sources = sources;
       if (panel === "latest") {
         data.busy = scanning;
         if (reader && changed) {

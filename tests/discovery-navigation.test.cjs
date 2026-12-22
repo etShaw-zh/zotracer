@@ -127,6 +127,8 @@ test("Journal Radar owns its render and cleanup during startup, navigation and u
       this.ready = true;
     },
     renderRadar: () => events.push(ui.radarFocus ?? "latest"),
+    suspendRadar: () => events.push("suspend"),
+    resetRadar: () => events.push("reset"),
     renderJournalRadar: () => events.push("journals"),
     closeJournalRadar: () => events.push("close"),
   });
@@ -154,5 +156,5 @@ test("Journal Radar owns its render and cleanup during startup, navigation and u
   assert.equal(byId("discovery-toolbar").hidden, true);
   assert.equal(ui.view, "journal-radar");
   listeners.unload();
-  assert.deepEqual(events.slice(3), ["journals", "close"]);
+  assert.deepEqual(events.slice(3), ["suspend", "journals", "close"]);
 });

@@ -90,6 +90,13 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
         Zotero,
         URL,
       }),
+      "./modules/journalSubscriptions": loadTS(
+        "src/modules/journalSubscriptions.ts",
+        {
+          Zotero,
+          URL,
+        },
+      ),
       "./modules/registryPlatform": { createRegistryPlatform: () => ({}) },
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/mcpReceiver": loadTS("src/modules/mcpReceiver.ts", {
@@ -134,6 +141,10 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
               assert.equal(Zotero.ZoTracer.Registry, registry);
               assert.equal(
                 typeof Zotero.ZoTracer.JournalSources.read,
+                "function",
+              );
+              assert.equal(
+                typeof Zotero.ZoTracer.JournalSubscriptions.subscribe,
                 "function",
               );
               assert.ok(registry.started);

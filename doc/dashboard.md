@@ -147,7 +147,11 @@ Application settings includes a Chartero history card with progress, status and 
 
 Open **Discovery → Journal Radar** to compare community-maintained feeds. The page reads [local catalog and subscription data](../registry/README.md#期刊订阅匹配与筛选) before checking for updates. Filters run locally. **Recheck subscriptions** rereads Zotero without a network check. **Refresh catalog** checks the public catalog and retains filters that still apply. A failed refresh keeps the last available snapshot visible. An unknown subscription status calls for a recheck.
 
-Each row represents one content scope. Expand it to compare available addresses, metadata coverage and verification dates. **Preview articles** requests only the selected HTTPS address, without credentials or redirects. The preview stops after 10 seconds or 1 MiB and shows up to five articles as plain text. Closing the row or leaving the page cancels the request. Public HTTP feeds allow copying only. Use the copied address to add a feed in Zotero. Journal Radar does not add subscriptions, change selections, call AI or mark digests as read.
+Each row represents one content scope. Expand it to compare available addresses, metadata coverage and verification dates. **Preview articles** requests only the selected HTTPS address, without credentials or redirects. The preview stops after 10 seconds or 1 MiB and shows up to five articles as plain text. Closing the row or leaving the page cancels the request.
+
+**Subscribe in Zotero** creates a native feed and requests its first update. This action currently requires Zotero 10.0.11 on macOS, working native APIs and a verified, preferred public HTTPS feed. On other platforms or for HTTP feeds, copy the address and use **File → New Feed → From URL**. The [shared subscription service](../src/modules/journalSubscriptions.ts) checks equivalent addresses across windows and rechecks the catalog and local feeds before saving. **Retry update** refreshes the saved feed by its library ID. **View in Zotero** selects that feed in the main window.
+
+**Find journals** opens this list from an empty Literature Radar. The next scan includes a new subscription when all feeds are selected. With an explicit selection, add the feed under **Schedule → Feed sources** and save. Subscribing leaves settings, pending previews and digest read status intact. It never starts a scan or calls AI. See the [isolated subscription test](feed-compatibility-zhCN.md#s2-订阅与日报联调).
 
 ### Literature Radar
 

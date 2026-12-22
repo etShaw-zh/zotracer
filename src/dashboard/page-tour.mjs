@@ -65,14 +65,28 @@ function steps(ui, doc) {
         ["share", "#share-milestones", "#share-dashboard"],
       ];
     }
-    case "journal-radar":
+    case "journal-radar": {
+      const hasFeeds = doc.querySelector(".journal-summary");
+      const canAdd =
+        doc.querySelector(".journal-subscribe") ||
+        doc.querySelector(".journal-manual");
       return [
-        ["journal-search", "#journal-search", "#journal-domains"],
+        ["journal-search", "#journal-domains", "#journal-search"],
         ["journal-status", "#journal-status"],
-        doc.querySelector(".journal-summary")
+        hasFeeds
           ? ["journal-details", ".journal-summary", "#journal-list"]
+          : ["journal-reset", "#journal-reset", "#journal-search"],
+        hasFeeds
+          ? [
+              canAdd ? "journal-subscribe" : "journal-review",
+              ".journal-subscribe",
+              ".journal-manual",
+              ".journal-actions",
+              "#journal-list",
+            ]
           : ["journal-refresh", "#journal-refresh"],
       ];
+    }
     case "insights": {
       // Read a snapshot only. Opening a report, even just to demonstrate it,
       // would mark it as read and could discard a work-in-progress profile.

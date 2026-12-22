@@ -64,7 +64,7 @@ Choose a year and select **Open year in review**. Click a book spine in **Calend
 
 > Literature Radar replaces Insights in v2.3.0. Earlier AI analyses remain in your local database. The dashboard no longer opens or creates them.
 
-1. Add or refresh RSS feeds in Zotero. The first scan covers items added to your feeds in the past seven days.
+1. If you have no feeds, select **Find journals** in Literature Radar to open Journal Radar. Subscribe to a feed and let Zotero refresh it. If you already subscribe, select **Check again**. The first scan covers items added to your feeds in the past seven days.
 2. Open **Literature Radar → Research profile**. Review your topics, methods and representative papers. Select **Save changes** after editing. Weekly updates run locally and preserve fields you edit.
 3. Choose how to screen papers.
    - For **AI picks**, open **Settings → AI**, choose a provider, enter your API key and select a model. To use AI only for Radar, turn off **Automatic annotation titles** before clicking **Save configuration**.
@@ -94,10 +94,16 @@ Under **Schedule**, check your feed sources, recommendation mode and local time.
 Open **Discovery → Journal Radar** to browse community-maintained RSS and Atom feeds. Each row covers one part of a journal. For example, articles published online first and the current issue can have separate rows.
 
 1. Open **All fields** to select fields and disciplines. Narrow the list by research topic or subscription status, or search by journal name, alias, ISSN or publisher.
-2. Expand a journal to compare addresses, verification dates and metadata coverage. Only **Preview articles** contacts the selected public HTTPS feed. Previewing leaves your library and read status unchanged and uses no AI.
-3. Select **Copy address** and paste it into a new feed in Zotero. Return to the list and choose **Recheck subscriptions**. The official and community versions of the same feed share one row. An existing official subscription counts as subscribed.
+2. Expand a journal to check its scope, address, verification date and metadata coverage. **Preview articles** requests up to five articles from a public HTTPS feed. Previewing leaves your library and read status unchanged and uses no AI. Some publishers redirect requests, so a feed may work in Zotero even when its preview fails.
+3. Check whether the row shows an official or community feed. Select **Subscribe in Zotero** to create the subscription and fetch its first items. Select **View in Zotero** to open the feed. Articles stay in the feed until you choose to save them to your library.
 
-**Refresh catalog** checks for community updates and keeps valid filters. You can keep using a previously saved catalog when an update fails. Check Zotero before adding a feed with an unknown status. A failed feed update still counts as a subscription. Searches and subscription details stay on your device. Remove private links and account information before submitting public feedback.
+**Choose feeds for your digest.** With **All subscriptions** enabled, Literature Radar includes the feed in the next regular scan. If you select individual feeds, open **Literature Radar → Schedule → Feed sources**, select the new feed and save. Subscribing leaves your selection, schedule, AI permissions and pending previews unchanged. It does not start a scan.
+
+- **Add manually** is available when one-click subscription is unavailable. Direct subscription currently supports public HTTPS feeds on Zotero 10.0.11 for macOS. Choose **Copy address**, select **File → New Feed → From URL** in Zotero, paste the address and finish adding the feed. Return and select **Recheck subscriptions**.
+- **Retry update** refreshes an existing subscription when a fetch fails. If the status is unknown, check Zotero and select **Recheck subscriptions** before adding the feed.
+- **Compare feeds** shows the variants for the same coverage. An existing official subscription counts as subscribed. Comparing addresses leaves it in place.
+
+**Refresh catalog** checks for community updates and keeps valid filters. You can keep using a previously saved catalog when an update fails. Searches and subscription matching stay on your device. Remove private links and account information before submitting public feedback.
 
 <!-- guide:reports #view-and-share-recaps -->
 

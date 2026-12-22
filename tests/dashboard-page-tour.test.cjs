@@ -17,6 +17,9 @@ test("every dashboard language offers an independent, dismissible page tour", as
       "journal-search",
       "journal-status",
       "journal-details",
+      "journal-subscribe",
+      "journal-review",
+      "journal-reset",
       "journal-refresh",
       "rankings",
       "milestones",
@@ -313,25 +316,54 @@ test("the digest tour follows feed and model availability without fetching, savi
   assert.equal(ui.draft.topic, "Research methods");
 });
 
-test("the journal tour never refreshes or previews a feed, even with an empty catalog", async () => {
-  const { entry, put, click, find, overlays } =
+test("the journal tour explains subscription without changing filters, opening feeds or writing to Zotero", async () => {
+  const { entry, put, click, find, overlays, redraw, controls } =
     await dashboard("journal-radar");
   assert.equal(entry.hidden, false);
-  for (const id of ["#journal-search", "#journal-status", "#journal-refresh"])
-    put(id).addEventListener("click", () => assert.fail("unexpected action"));
+  for (const id of [
+    "#journal-domains",
+    "#journal-search",
+    "#journal-status",
+    "#journal-reset",
+    "#journal-refresh",
+    ".journal-summary",
+    ".journal-actions",
+    ".journal-subscribe",
+    ".journal-manual",
+  ]) {
+    put(id).addEventListener("click", () =>
+      assert.fail("unexpected action " + id),
+    );
+  }
+  controls.get("#journal-domains").box = rect(145, 65);
+  controls.get(".journal-actions").box = rect(644, 270);
+  controls.get(".journal-subscribe").box = rect(562, 270);
+  controls.get(".journal-manual").box = rect(601, 270);
   click();
+  assert.match(find("page-tour-message").textContent, /fields/i);
+  assert.equal(find("page-tour-highlight").style.left, "145px");
   click("next");
-  click("next");
-  assert.match(find("page-tour-message").textContent, /refresh/i);
-  click("next");
-  assert.equal(overlays.length, 0);
-  put(".journal-summary").addEventListener("click", () =>
-    assert.fail("opened feed"),
-  );
-  click();
-  click("next");
+  assert.match(find("page-tour-message").textContent, /status/i);
   click("next");
   assert.match(find("page-tour-message").textContent, /preview/i);
+  click("next");
+  assert.match(find("page-tour-message").textContent, /Subscribe in Zotero/);
+  assert.match(find("page-tour-message").textContent, /manually/i);
+  assert.equal(find("page-tour-highlight").style.left, "562px");
+  controls.delete(".journal-subscribe");
+  redraw();
+  assert.equal(find("page-tour-highlight").style.left, "601px");
+  controls.delete(".journal-manual");
+  redraw();
+  assert.match(find("page-tour-message").textContent, /recheck/i);
+  assert.equal(find("page-tour-highlight").style.left, "644px");
+  controls.delete(".journal-summary");
+  controls.delete(".journal-actions");
+  redraw();
+  assert.match(find("page-tour-message").textContent, /refresh/i);
+  click("back");
+  assert.match(find("page-tour-message").textContent, /filters/i);
+  click("next");
   click("next");
   assert.equal(overlays.length, 0);
 });
@@ -381,14 +413,17 @@ test("a missing year directs the reader to record activity and the final step hi
   assert.equal(find("page-tour-highlight").style.left, "412px");
 });
 
-test("the first digest tour points back to checking feeds if no subscriptions are available", async () => {
+test("the first digest tour explains finding journals and checking existing feeds without activating either", async () => {
   const { click, find, put, radar } = await dashboard("insights");
   radar.hasSources = false;
-  put(".radar-empty .radar-primary").box = rect(280, 340);
+  const action = put(".radar-empty .radar-primary");
+  action.box = rect(280, 340);
+  action.addEventListener("click", () => assert.fail("unexpected navigation"));
   click();
   click("next");
   click("next");
   click("next");
-  assert.match(find("page-tour-message").textContent, /check the feeds again/i);
+  assert.match(find("page-tour-message").textContent, /Find journals/);
+  assert.match(find("page-tour-message").textContent, /Check again/);
   assert.equal(find("page-tour-highlight").style.top, "340px");
 });

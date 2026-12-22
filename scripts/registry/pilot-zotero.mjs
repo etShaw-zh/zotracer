@@ -20,25 +20,33 @@ import { safeFeedURL } from "../../src/dashboard/journal-preview.mjs";
 import { readCatalog } from "./catalog.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
-if (mode === "--catalog") {
-  const selected = new Set(args.splice(0));
-  const all = selected.size === 0;
+const subscriptions = mode === "--subscriptions";
+if (subscriptions && (args.length !== 2 || args[0] === args[1]))
+  throw Error(
+    "Provide two public source IDs to exercise all and selected feeds",
+  );
+if (mode === "--catalog" || subscriptions) {
+  const selected = args.splice(0);
+  const urls = new Map();
   for (const journal of readCatalog().journals) {
     for (const source of journal.sources) {
       if (!["active", "degraded"].includes(source.status)) continue;
-      if (all || selected.delete(source.sourceId))
-        args.push(source.sourceId, source.officialUrl);
+      if (subscriptions && source.preferred !== "official") continue;
+      urls.set(source.sourceId, source.officialUrl);
     }
   }
-  if (selected.size) throw Error("Unknown or unavailable source");
+  for (const id of selected.length ? selected : urls.keys()) {
+    if (!urls.has(id)) throw Error("Unknown or unavailable source");
+    args.push(id, urls.get(id));
+  }
 }
 if (
-  !["--live", "--replay", "--catalog"].includes(mode) ||
+  !["--live", "--replay", "--catalog", "--subscriptions"].includes(mode) ||
   !args.length ||
   args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --catalog [sourceId ...] OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
 for (let i = 0; i < args.length; i += 2) {
@@ -97,6 +105,8 @@ const prefs = {
   "extensions.zotero.useDataDir": true,
   "extensions.zotero.dataDir": data,
   "extensions.zotero.zotracer.dashboard.registryAutoUpdate": false,
+  "extensions.zotero.zotracer.dashboard.onboardingCompleted": true,
+  "extensions.zotero.zotracer.mcp.enabled": false,
 };
 let server;
 if (mode === "--replay") {
@@ -172,6 +182,7 @@ try {
       contents:
         `
  import {run} from "./scripts/registry/pilot-probe.mjs";
+ import {checkSubscriptions} from "./scripts/registry/subscription-probe.mjs";
  import {scanRadarSources} from "./src/modules/radarSources.ts";
  import {previewFeed} from "./src/dashboard/journal-preview.mjs";
  import {journalDetails} from "./src/dashboard/journal-details.mjs";
@@ -179,7 +190,7 @@ try {
  import {readSubscriptionSources} from "./src/modules/subscriptions.ts";
  export function start(){return run(` +
         JSON.stringify({ root, marker, mode, sources }) +
-        `,{scanRadarSources,matchJournalSources,readSubscriptionSources,previewFeed,journalDetails})}
+        `,{scanRadarSources,matchJournalSources,readSubscriptionSources,previewFeed,journalDetails,checkSubscriptions})}
  `,
     },
     bundle: true,
@@ -217,9 +228,16 @@ try {
   const [code, signal] = await once(child, "exit");
   if (code !== 0) throw Error("Isolated Zotero exited: " + (signal || code));
   const report = JSON.parse(readFileSync(root + "/report.json", "utf8"));
-  if (!report.complete || report.feeds.length !== sources.length)
+  if (
+    !report.complete ||
+    (!subscriptions && report.feeds.length !== sources.length)
+  )
     throw Error(report.failure || "Incomplete pilot");
-  if (mode === "--catalog" && report.xpi.origin !== "bundled")
+  if (subscriptions) console.log(report.subscriptions);
+  if (
+    (mode === "--catalog" || subscriptions) &&
+    report.xpi.origin !== "bundled"
+  )
     throw Error("Expected an offline XPI catalog");
   for (const row of report.feeds)
     console.log(

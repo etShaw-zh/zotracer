@@ -1212,10 +1212,15 @@ const ZoTracerActivityLog = {
     if (this.view === "journal-radar" && view !== "journal-radar")
       this.closeJournalRadar?.();
     if (this.view === "insights" && view !== "insights") {
-      if (view === "settings") this.suspendRadar?.();
+      if (view === "settings" || view === "journal-radar")
+        this.suspendRadar?.();
       else this.resetRadar?.();
     }
-    if (this.view === "settings" && view !== "insights" && view !== "settings")
+    if (
+      (this.view === "settings" || this.view === "journal-radar") &&
+      view !== "insights" &&
+      view !== this.view
+    )
       this.resetRadar?.();
     if (this.view === "reports" && view !== "reports") this.resetRecap?.();
     if (["overview", "activity", "rankings"].includes(this.view))

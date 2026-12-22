@@ -174,6 +174,17 @@ export async function run(config, api) {
     if (!plugin?.JournalSources) throw Error("XPI startup");
     const view = await plugin.JournalSources.read();
     report.xpi = { origin: view.origin, rows: view.filter().counts.all };
+    if (config.mode === "--subscriptions") {
+      report.subscriptions = {};
+      await api.checkSubscriptions(
+        config.sources,
+        report.subscriptions,
+        guard,
+        save,
+      );
+      report.complete = true;
+      return;
+    }
     for (const { id, url } of config.sources) {
       const row = { id, stage: "create" };
       report.feeds.push(row);

@@ -15,6 +15,40 @@ export interface SubscriptionSources {
   }[];
   issues: string[];
 }
+
+// An exception before Zotero records lastCheckError must still offer retry.
+// Discard this in-memory hint on a native check, URL edit or object replacement.
+interface NativeFeed {
+  readonly url: string;
+  readonly lastCheck?: unknown;
+  readonly lastCheckError?: string;
+  updateFeed(): Promise<void>;
+}
+const failedChecks = new WeakMap<
+  NativeFeed,
+  { url: string; checked: string }
+>();
+function updateFailed(feed: NativeFeed) {
+  if (feed.lastCheckError) return true;
+  const hint = failedChecks.get(feed);
+  if (!hint) return false;
+  if (hint.url === feed.url && hint.checked === String(feed.lastCheck))
+    return true;
+  failedChecks.delete(feed);
+  return false;
+}
+
+export async function refreshSubscription(feed: NativeFeed): Promise<boolean> {
+  try {
+    await feed.updateFeed();
+    failedChecks.delete(feed);
+    return !feed.lastCheckError;
+  } catch {
+    failedChecks.set(feed, { url: feed.url, checked: String(feed.lastCheck) });
+    return false;
+  }
+}
+
 // Shared source metadata only. The caller chooses recorded activity or a feed scan.
 export async function readSubscriptionSources(
   cancelled: () => boolean = () => false,
@@ -52,7 +86,7 @@ export async function readSubscriptionSources(
         const record = { name: "", url, updateFailed: false };
         metadata.set(id, record);
         record.name = String(feed.name || "");
-        record.updateFailed = !!feed.lastCheckError;
+        record.updateFailed = updateFailed(feed);
       } catch {
         result.issues.push("Unable to read RSS source metadata");
       }

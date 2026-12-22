@@ -134,6 +134,8 @@ async function fixture(t) {
   const state = {
     now: +monday - 1000,
     target: { ...target },
+    feeds: [{ libraryId: 7, name: "Feed" }],
+    failed: new Set(),
     papers: [paper(1)],
     library: [],
     excluded: "",
@@ -199,7 +201,7 @@ async function fixture(t) {
     __imports: {
       "./subscriptions": {
         readSubscriptionSources: async () => ({
-          sources: [{ libraryId: 7, name: "Feed" }],
+          sources: state.feeds,
           issues: [],
         }),
       },
@@ -211,12 +213,18 @@ async function fixture(t) {
         scanRadarSources: async (sources, cursors) => {
           state.scans++;
           state.cursors.push(cursors[7]);
+          const ids = sources.map((s) => s.libraryId);
+          const successful = ids.filter((id) => !state.failed.has(id));
           return {
-            scanned: sources.length,
-            candidates: state.papers,
+            scanned: successful.length,
+            candidates: state.papers.filter((p) =>
+              successful.includes(p.libraryId),
+            ),
             library: state.library,
-            cursors: { 7: state.now },
-            failed: [],
+            cursors: Object.fromEntries(
+              successful.map((id) => [id, state.now]),
+            ),
+            failed: ids.filter((id) => state.failed.has(id)),
           };
         },
       },
@@ -236,6 +244,79 @@ async function fixture(t) {
   });
   return { service, state, repo };
 }
+
+for (const scope of ["all", "selected"]) {
+  test(`adding a journal respects the ${scope} scope and only affects the next normal scan`, async (t) => {
+    const { service, state, repo } = await fixture(t);
+    const all = scope === "all";
+    await service.configure({ ...daily, feedIds: all ? null : [7] });
+    const original = await service.refresh();
+    const settings = await repo.settings();
+    state.feeds.push({ libraryId: 8, name: "New journal" });
+    state.papers.push({ ...paper(2), libraryId: 8, sources: ["New journal"] });
+    const selected = await service.selectedFeedIds();
+    if (all) assert.equal(selected, null);
+    else assert.deepEqual([...selected], [7]);
+    assert.deepEqual(await repo.settings(), settings);
+    assert.equal(state.scans, 1);
+    assert.equal((await service.get(original.id)).feedCount, 1);
+    assert.equal((await repo.context()).cursors[8], undefined);
+    state.now += 1000;
+    const updated = await service.refresh(true);
+    assert.equal(updated.feedCount, all ? 2 : 1);
+    assert.equal(
+      updated.items.some((e) => e.paper.libraryId === 8),
+      all,
+    );
+    assert.equal(updated.initialCursors[8], all ? 0 : undefined);
+    assert.equal(
+      (await repo.context()).cursors[8],
+      all ? state.now : undefined,
+    );
+    assert.equal(state.requests.length, 0);
+  });
+}
+
+test("reading the journal selection leaves the pending confirmation intact and the new paper out of the approved request", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  await service.configure({ ...daily, mode: "confirm" });
+  const issue = await service.refresh(true);
+  const settings = await repo.settings();
+  const original = await service.get(issue.id);
+  const saves = [];
+  repo.saveSettings = (s) => saves.push(s);
+  state.feeds.push({ libraryId: 8, name: "New journal" });
+  state.papers.push({ ...paper(2), title: "NEW JOURNAL ENTRY", libraryId: 8 });
+  assert.equal(await service.selectedFeedIds(), null);
+  assert.deepEqual(saves, []);
+  assert.deepEqual(await repo.settings(), settings);
+  assert.deepEqual(await service.get(issue.id), original);
+  assert.equal(state.scans, 1);
+  assert.equal(state.requests.length, 0);
+  await service.confirm(issue.id, issue.preview.token);
+  assert.equal(state.requests.length, 1);
+  assert.doesNotMatch(JSON.stringify(state.requests), /NEW JOURNAL ENTRY/);
+});
+
+test("failed initial journal refresh preserves its cursor until recovery", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  await service.configure(daily);
+  state.feeds.push({ libraryId: 8, name: "New journal" });
+  state.papers.push({ ...paper(2), libraryId: 8, sources: ["New journal"] });
+  state.failed.add(8);
+  const partial = await service.refresh();
+  assert.deepEqual([...partial.failed], [8]);
+  assert.deepEqual({ ...(await repo.context()).cursors }, { 7: state.now });
+  state.failed.clear();
+  state.now += 1000;
+  const recovered = await service.refresh();
+  assert.equal(recovered.initialCursors[8], 0);
+  assert.equal(
+    recovered.items.some((e) => e.paper.libraryId === 8),
+    true,
+  );
+  assert.equal((await repo.context()).cursors[8], state.now);
+});
 
 test("Manual and scheduled scans merge the same local day's issue and exclude dismissed papers", async (t) => {
   const { service, state } = await fixture(t);

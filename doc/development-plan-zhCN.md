@@ -2,7 +2,7 @@
 
 **计划草案 · 2026-12-22**　配套文档为 [ZoTracer 产品设计](product-design-zhCN.md)。这里的阶段是可单独验证、可回退的交付范围。阶段编号用于跟踪依赖，不等同于发行版本号或交付日期。
 
-**S1 已完成只读期刊试点的本地验证，S4 启动接线和联合验收仍待完成。** S1 让用户从社区目录找到期刊并确认订阅状态，S4 先展示本机已有的科研工具。两边按[只读接口和样例](#s1-与-s4-的分工和只读接口)联调。S2 再把订阅接入 Zotero 和文献雷达。S0.4 的其余平台实测并行推进，原生写入只在已验证的环境开放。
+**S1 期刊试点和 S2 原生订阅已通过本地验收。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S4 的启动接线和[只读接口联调](#s1-与-s4-的分工和只读接口)仍待完成。
 
 ## 从哪里开始
 
@@ -265,15 +265,16 @@ node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-con
 
 ## S2 从订阅源列表走到第一份日报
 
-**新增**　`src/modules/journalSubscriptions.ts`、`tests/journal-subscriptions.test.cjs`。修改 `src/dashboard/journal-radar.mjs`、`src/dashboard/radar.mjs`、`src/modules/subscriptions.ts` 和必要的插件服务注册。沿用现有 `radarService.ts`、`radarSources.ts` 和 `radarEngine.ts` 的选源、游标和论文去重规则。
+**本地进度。** 2026-12-22，[共享订阅服务](../src/modules/journalSubscriptions.ts)已接入期刊雷达和文献雷达。[隔离实机验证](feed-compatibility-zhCN.md#s2-订阅与日报联调)中，两个窗口同时订阅只创建了一条记录。手动生成本地日报时，8 条进入筛选，生成 1 条推荐。改为指定来源后，第二个源首刷失败，重试沿用原订阅，日报仍只读取选定的第一个源。全量 1,106 项测试、类型检查、站点和插件构建通过。
 
-- [ ] **S2.1** 用可注入的原生 Feed 接口模拟创建前已存在、双击、两个窗口同时提交、超时后实际已创建、权限不足、无效源和首次刷新失败。断言对同一来源最多产生一个原生订阅。另测“初查未订，提交前重查失败、元数据缺失或别名冲突”，断言创建调用数为零。
-- [ ] **S2.2** 根据 S0 验证记录实现原生写入。按等价来源共享进行中的操作，提交前重查。检查 `readSubscriptionSources()` 返回的 `issues` 和 URL，无法排除重复时停止创建，显示“状态未知”并允许重查。创建后回读，区分“未创建”“无法确认”“已创建但更新失败”。在 `await feed.updateFeed()` 后检查 `feed.lastCheckError`，HTTP 503 时该调用仍可能正常返回。刷新失败只重试拉取，不能再次创建。
-- [ ] **S2.3** 增加“订阅到 Zotero”“在 Zotero 查看”、已有官方源对比，以及文献雷达空态的“查找期刊”。原生接口受限时提供复制与手动操作说明。重新进入列表应反映用户在 Zotero 中的编辑与退订。 随订阅功能补齐“按领域找到并订阅期刊”的引导。
-- [ ] **S2.4** 验证 `feedIds === null` 与指定 ID 数组两条路径。订阅不得调用雷达设置保存、触发付费请求或改写待确认预览。首扫以本地加入时间回看七天，后续保留两小时重叠，失败的来源不推进扫描进度。日报保存和通知沿用既有事务。
+- [x] **S2.1** 用可注入的原生 Feed 接口模拟创建前已存在、双击、两个窗口同时提交、超时后实际已创建、权限不足、无效源和首次刷新失败。断言对同一来源最多产生一个原生订阅。另测“初查未订，提交前重查失败、元数据缺失或别名冲突”，断言创建调用数为零。
+- [x] **S2.2** 根据 S0 验证记录实现原生写入。按等价来源共享进行中的操作，提交前重查。检查 `readSubscriptionSources()` 返回的 `issues` 和 URL，无法排除重复时停止创建，显示“状态未知”并允许重查。创建后回读，区分“未创建”“无法确认”“已创建但更新失败”。在 `await feed.updateFeed()` 后检查 `feed.lastCheckError`，HTTP 503 时该调用仍可能正常返回。刷新失败只重试拉取，不能再次创建。
+- [x] **S2.3** 增加“订阅到 Zotero”“在 Zotero 查看”、已有官方源对比，以及文献雷达空态的“查找期刊”。原生接口受限时提供复制与手动操作说明。重新进入列表应反映用户在 Zotero 中的编辑与退订。随订阅功能补齐“按领域找到并订阅期刊”的引导。
+- [x] **S2.4** 验证 `feedIds === null` 与指定 ID 数组两条路径。订阅不得调用雷达设置保存、触发付费请求或改写待确认预览。首扫以本地加入时间回看七天，后续保留两小时重叠，失败的来源不推进扫描进度。日报保存和通知沿用既有事务。
 
 ```sh
 node --test tests/journal-subscriptions.test.cjs tests/journal-radar.test.cjs tests/subscriptions.test.cjs tests/radar-sources.test.cjs tests/radar-service.test.cjs tests/radar-engine.test.cjs tests/radar-store.test.cjs
+node --test tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-tour.test.cjs tests/site-guide.test.cjs tests/shutdown.test.cjs
 ```
 
 **验收。** 在无订阅的开发配置中完成“找源 → 订阅 → Zotero 刷新 → 本地生成日报”。试点源须包含能进入筛选的样例文章。另用限定来源的配置复测，新源未经选择不会进入日报。**回退。** 停用创建按钮，保留复制地址和原生订阅，禁止删除新建 Feed 作为插件回退手段。
@@ -410,4 +411,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S2.1 用模拟 Feed 接口验证订阅写入前的并发与重复检查。S4 按只读接口接入目录服务并补齐联调测试。S3 依照试点证据复核摘要、作者和日期异常。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。
+**下一步。** S3.1 从[试点记录](../registry/pilot-2026-12-22.md)整理 Springer 嵌套摘要和 Frontiers 小写 `pubdate` 的脱敏样例，以 npj Science of Learning 为对照。S4 按只读接口接入目录服务并补齐联调测试。发布前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。

@@ -1,5 +1,5 @@
 import l10n from "./l10n.mjs";
-import { previewFeed } from "./journal-preview.mjs";
+import { previewFeed, safeFeedURL } from "./journal-preview.mjs";
 import { journalDetails } from "./journal-details.mjs";
 
 const tr = (key, args) => l10n.t("journal-" + key, args);
@@ -14,6 +14,43 @@ const emptyFilters = () => ({
   status: "all",
   search: "",
 });
+
+function resultMessage({ status, selection }, method) {
+  if (["created", "existing", "refreshed"].includes(status)) {
+    const hint =
+      selection === "excluded"
+        ? "selection-excluded"
+        : selection === "all" || selection === "selected"
+          ? "selection-all"
+          : "";
+    return tr(status) + (hint ? " " + tr(hint) : "");
+  }
+  if (status === "refresh-failed") return tr(status);
+  if (status === "unavailable") return tr("changed");
+  if (status === "unknown") return tr("unconfirmed");
+  if (method !== "subscribe") return tr("use-zotero");
+  if (status === "unsupported") return tr("manual-help");
+  return tr("action-failed");
+}
+
+// A timed-out save may still be pending even if a read returns no matches.
+// Keep both the row and status picker conservative until an explicit check.
+function filterRows(view, filters, unconfirmed) {
+  if (!unconfirmed.size) return view.filter(filters);
+  const { rows, counts } = view.filter({ ...filters, status: "all" });
+  const visible = [];
+  for (let row of rows) {
+    if (row.status === "unsubscribed" && unconfirmed.has(row.source.sourceId)) {
+      counts.unsubscribed--;
+      counts.unknown++;
+      row = { ...row, status: "unknown" };
+    }
+    const status = row.status === "official-only" ? "subscribed" : row.status;
+    if (filters.status === "all" || filters.status === status)
+      visible.push(row);
+  }
+  return { rows: visible, counts };
+}
 
 // A background check can update checkedAt or issue without changing the list.
 // Withdrawals can also override a cached revision, independently of its ID.
@@ -85,6 +122,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     ui.closeJournalRadar();
     const registry = zotero.ZoTracer?.Registry;
     const service = zotero.ZoTracer?.JournalSources;
+    const subscriptions = zotero.ZoTracer?.JournalSubscriptions;
+    const busy = new Map(),
+      unconfirmed = new Set(),
+      manualOnly = new Set();
     let stopped = false,
       sequence = 0,
       view,
@@ -142,12 +183,14 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     count.setAttribute("aria-live", "polite");
     const recheck = control(
       "recheck",
-      button(tr("recheck"), () => read(), "journal-link", "refresh"),
+      button(tr("recheck"), check, "journal-link", "refresh"),
     );
     const suggest = control("suggest", details.contribution());
     summary.append(count, recheck, suggest);
+    const notice = control("notice", div("journal-notice"));
+    notice.setAttribute("role", "status");
     const list = control("list", div("journal-list"));
-    panel.append(summary, list);
+    panel.append(summary, notice, list);
     host.replaceChildren(toolbar, topics, alert, panel);
     topics.hidden = alert.hidden = true;
     domains.disabled =
@@ -272,10 +315,63 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       render();
     });
 
+    function check() {
+      notice.textContent = "";
+      return read({ recheckStatus: true });
+    }
+
+    async function perform(row, method, value, control) {
+      const id = row.source.sourceId;
+      if (!active() || !list.contains(control) || busy.has(id)) return;
+      const focused = win.document.activeElement === control;
+      busy.set(id, method);
+      control.disabled = true;
+      control.setAttribute("aria-busy", "true");
+      control.textContent = tr("busy");
+      notice.textContent = "";
+      let result;
+      try {
+        result = await subscriptions[method](id, value);
+      } catch {
+        // A rejected save can still have created a feed. Never show the
+        // native error text, which can contain a private subscription URL.
+        result = { status: "unknown" };
+      } finally {
+        busy.delete(id);
+        control.disabled = false;
+        control.textContent = tr(method);
+        control.removeAttribute("aria-busy");
+      }
+      if (!active()) return;
+      if (result.status === "opened") {
+        if (view && !list.contains(control)) render(true);
+        return;
+      }
+      if (
+        method === "subscribe" &&
+        ["unknown", "created", "existing", "refresh-failed"].includes(
+          result.status,
+        )
+      )
+        unconfirmed.add(id);
+      if (result.status === "unsupported" && method !== "open")
+        manualOnly.add(id);
+      notice.textContent =
+        row.journal.title + " · " + resultMessage(result, method);
+      if (
+        focused &&
+        win.document.activeElement === win.document.body &&
+        list.contains(control)
+      )
+        control.focus({ preventScroll: true });
+      await read({ force: true });
+    }
+
     function collapse() {
       details.cancel();
       if (expanded) {
         expanded.trigger.setAttribute("aria-expanded", "false");
+        expanded.toggle?.setAttribute("aria-expanded", "false");
         expanded.container.replaceChildren();
         expanded = null;
       }
@@ -284,16 +380,62 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       const { journal, source, classification, status: state } = row;
       const article = node("article", "journal-row");
       const container = div("journal-body");
+      const available = ["active", "degraded"].includes(source.status);
+      const url = source[source.preferred + "Url"];
+      const supported =
+        subscriptions?.supported?.() && !manualOnly.has(source.sourceId);
+      const canSubscribe =
+        available &&
+        supported &&
+        subscriptions.subscribe &&
+        source.verification?.[source.preferred] &&
+        safeFeedURL(url);
+      const manual =
+        !row.matches.length &&
+        available &&
+        !canSubscribe &&
+        ["official", "adapted"].some(
+          (kind) =>
+            source.verification?.[kind] &&
+            safeFeedURL(source[kind + "Url"], { allowHttp: true }),
+        );
+      const needsCompare = state === "official-only" || row.matches.length > 1;
+      let toggle;
+      function action(method, value) {
+        const el = button(
+          busy.has(source.sourceId) ? tr("busy") : tr(method),
+          () => perform(row, method, value, el),
+          "button journal-" + method,
+        );
+        el.disabled = busy.has(source.sourceId);
+        if (el.disabled) el.setAttribute("aria-busy", "true");
+        const target =
+          method === "subscribe" ? tr(source.preferred) : "#" + value;
+        el.setAttribute(
+          "aria-label",
+          [tr(method), journal.title, scope, target].join(" · "),
+        );
+        return el;
+      }
+      function controls(match) {
+        const buttons = [];
+        if (subscriptions?.open) buttons.push(action("open", match.libraryId));
+        if (available && match.updateFailed && supported && subscriptions.retry)
+          buttons.push(action("retry", match.libraryId));
+        return buttons;
+      }
       const expand = () => {
         const open = expanded?.trigger !== trigger;
         collapse();
         if (open) {
-          expanded = { trigger, container, id: source.sourceId };
+          expanded = { trigger, toggle, container, id: source.sourceId };
           trigger.setAttribute("aria-expanded", "true");
-          container.append(details.render(row));
+          toggle?.setAttribute("aria-expanded", "true");
+          container.append(details.render(row, { manual, controls }));
         }
       };
       const trigger = button("", expand, "journal-summary");
+      trigger.id = "journal-summary-" + source.sourceId;
       container.id = "journal-detail-" + source.sourceId;
       trigger.setAttribute("aria-controls", container.id);
       trigger.setAttribute("aria-expanded", "false");
@@ -320,7 +462,26 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       if (row.matches.some((hit) => hit.updateFailed))
         subscription.append(node("span", "journal-warning", tr("failed")));
       trigger.append(description, kind, subscription, ui.icon("chevron"));
-      article.append(trigger, container);
+      const actions = div("journal-actions");
+      let primary;
+      if (needsCompare || (manual && state !== "unknown")) {
+        const key = needsCompare ? "compare" : "manual";
+        toggle = button(tr(key), expand, "button journal-" + key);
+        toggle.setAttribute("aria-controls", container.id);
+        toggle.setAttribute("aria-expanded", "false");
+        primary = toggle;
+      } else if (row.matches.length) {
+        primary = controls(row.matches[0]).at(-1);
+      } else if (state === "unknown") {
+        primary = button(tr("recheck"), check, "button journal-check");
+      } else if (canSubscribe) {
+        primary = action("subscribe", url);
+      }
+      if (primary) {
+        primary.id = "journal-action-" + source.sourceId;
+        actions.append(primary);
+      }
+      article.append(trigger, actions, container);
       return { article, trigger, expand };
     }
     function render(keep = false) {
@@ -344,7 +505,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         filters.search ||
         filters.status !== "all"
       );
-      const { rows, counts } = view.filter(filters);
+      const { rows, counts } = filterRows(view, filters, unconfirmed);
       for (const option of choices)
         option.textContent =
           option.value === filters.status
@@ -423,7 +584,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       list.replaceChildren(empty);
     }
 
-    async function read() {
+    async function read({ recheckStatus = false, force = false } = {}) {
       const ticket = ++sequence;
       const cancelled = () => !active() || ticket !== sequence;
       recheck.disabled = true;
@@ -433,6 +594,9 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         if (next.origin === "none") return unavailable();
         const { rows } = next.filter();
         const unchanged = sameSources(view, next, rows);
+        if (recheckStatus) unconfirmed.clear();
+        for (const row of rows)
+          if (row.matches.length) unconfirmed.delete(row.source.sourceId);
         view = next;
         refresh.title = view.checkedAt
           ? tr("checked", {
@@ -440,7 +604,9 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
             })
           : tr("refresh");
         warn();
-        if (unchanged) return;
+        if (unchanged && !force && !recheckStatus) return;
+        const focused = win.document.activeElement;
+        const restore = list.contains(focused) && focused?.id;
         total = rows.length;
         reconcile(filters, view.options);
         terms = new Map(
@@ -454,10 +620,17 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         hierarchy();
         topicButtons();
         render(true);
+        if (restore) (ui.byId(restore) ?? query).focus({ preventScroll: true });
       } catch {
         if (!cancelled()) {
-          if (view) warn(true);
-          else unavailable();
+          if (view) {
+            warn(true);
+            // The stale catalog stays readable, but its negative matches no
+            // longer prove that a native feed can safely be created.
+            for (const row of view.filter({ status: "unsubscribed" }).rows)
+              unconfirmed.add(row.source.sourceId);
+            render(true);
+          } else unavailable();
         }
       } finally {
         if (!cancelled()) recheck.disabled = !view || !total;
@@ -481,8 +654,15 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         refresh.setAttribute("aria-busy", "false");
       }
     }
+    const offSubscriptions = subscriptions?.onChange?.(() => {
+      // A write also notifies its originating window. Its completion handler
+      // already rechecks the whole list and restores the focused action.
+      if (active() && ![...busy.values()].some((method) => method !== "open"))
+        void read();
+    });
     leave = () => {
       stopped = true;
+      offSubscriptions?.();
       off?.();
       collapse();
       win.document.removeEventListener("pointerdown", outside);

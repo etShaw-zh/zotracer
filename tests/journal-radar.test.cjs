@@ -105,6 +105,7 @@ class Element extends EventTarget {
 async function setup(
   initial = view(),
   preview = () => assert.fail("unexpected preview"),
+  JournalSubscriptions,
 ) {
   const { attach } = require("../src/dashboard/journal-radar.mjs");
   const root = new Element("div");
@@ -150,20 +151,20 @@ async function setup(
   };
   const ui = (env.ui = {
     view: "journal-radar",
-    byId: (key) => (key === root.id ? root : null),
+    byId: (key) => root.all().find((el) => el.id === key) ?? null,
     node: (...args) => new Element(...args),
     icon: (name) => new Element("svg", name),
     number: String,
   });
-  const win = Object.assign(new EventTarget(), {
+  const win = (env.win = Object.assign(new EventTarget(), {
     AbortController,
     document: new EventTarget(),
     navigator: { clipboard: { writeText: (t) => copies.push(t) } },
-  });
+  }));
   attach(
     ui,
     {
-      ZoTracer: { Registry, JournalSources },
+      ZoTracer: { Registry, JournalSources, JournalSubscriptions },
       launchURL: (url) => links.push(url),
     },
     win,
@@ -457,4 +458,283 @@ test("HTTP is copy-only, unsafe feeds and discontinued sources have no actionabl
   assert.deepEqual(e.copies, ["http://publisher.example/rss"]);
   await e.cls("summary").at(-1).fire();
   assert.equal(e.cls("address").length, 0);
+});
+
+// Only click handlers can cross the native service boundary.
+function actions(overrides = {}) {
+  return {
+    supported: () => true,
+    open: () => assert.fail("unexpected open"),
+    subscribe: () => assert.fail("unexpected creation"),
+    retry: () => assert.fail("unexpected retry"),
+    ...overrides,
+  };
+}
+
+test("subscribe submits the visible preferred address once and preserves active filters and the radar hint", async () => {
+  const calls = [];
+  let done;
+  const e = await setup(
+    view([education], []),
+    undefined,
+    actions({
+      subscribe: (...args) => {
+        calls.push(args);
+        return new Promise((resolve) => (done = resolve));
+      },
+    }),
+  );
+  const status = e.id("status");
+  status.value = "unsubscribed";
+  await status.fire("change");
+  const search = e.id("search");
+  search.value = "00000019";
+  await search.fire("input");
+  const [subscribe] = e.cls("subscribe");
+  assert.equal(e.cls("subscribe").length, 2);
+  assert.equal(e.cls("summary")[0].contains(subscribe), false);
+  assert.match(subscribe.getAttribute("aria-label"), /Community feed/);
+  e.win.document.activeElement = subscribe;
+  await subscribe.fire();
+  await subscribe.fire();
+  assert.equal(subscribe.disabled, true);
+  assert.match(subscribe.textContent, /Working/);
+  assert.deepEqual(calls, [[online.sourceId, online.adaptedUrl]]);
+  e.value = view(
+    [education],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  done({ status: "created", libraryId: 11, selection: "excluded" });
+  await tick();
+  assert.match(e.id("notice").textContent, /Schedule/);
+  assert.match(e.id("notice").textContent, /示例教育期刊/);
+  assert.equal(e.cls("summary").length, 1);
+  assert.equal(status.value, "unsubscribed");
+  assert.equal(search.value, "00000019");
+  assert.equal(search.focused, true);
+  assert.deepEqual(e.refreshes, ["enter"]);
+});
+
+test("a failed refresh leaves the native subscription in place, retries by library ID, and opens it after recovery", async () => {
+  const calls = [];
+  const failed = { ...native, url: issue.officialUrl };
+  let changed;
+  const e = await setup(
+    view([education], []),
+    undefined,
+    actions({
+      onChange(listener) {
+        changed = listener;
+      },
+      async subscribe(...args) {
+        calls.push(args);
+        e.value = view([education], [failed]);
+        changed();
+        return { status: "refresh-failed", libraryId: 11, selection: "all" };
+      },
+      async retry(...args) {
+        calls.push(args);
+        e.value = view([education], [{ ...failed, updateFailed: false }]);
+        changed();
+        return { status: "refreshed", libraryId: 11, selection: "all" };
+      },
+      async open(...args) {
+        calls.push(args);
+        return { status: "opened" };
+      },
+    }),
+  );
+  e.win.document.activeElement = e.cls("subscribe")[1];
+  await e.cls("subscribe")[1].fire();
+  assert.equal(e.reads, 2);
+  assert.equal(e.cls("retry")[0].focused, true);
+  assert.match(e.id("notice").textContent, /update/i);
+  assert.match(e.cls("summary")[1].textContent, /failed/);
+  assert.equal(e.cls("subscribe").length, 1);
+  await e.cls("retry")[0].fire();
+  assert.equal(e.reads, 3);
+  assert.match(e.id("notice").textContent, /next/i);
+  assert.equal(e.cls("retry").length, 0);
+  await e.cls("open")[0].fire();
+  assert.deepEqual(calls, [
+    [issue.sourceId, issue.officialUrl],
+    [issue.sourceId, 11],
+    [issue.sourceId, 11],
+  ]);
+});
+
+test("official-only and multiple subscriptions compare variants and target the selected native feed without migration", async () => {
+  const opened = [];
+  const e = await setup(
+    view([education]),
+    undefined,
+    actions({
+      async open(...args) {
+        opened.push(args);
+        return { status: "opened" };
+      },
+    }),
+  );
+  await e.cls("compare")[0].fire();
+  assert.equal(e.cls("address").length, 2);
+  assert.equal(e.cls("retry").length, 1);
+  assert.equal(e.cls("subscribe").length, 1);
+  await e.cls("open")[0].fire();
+  e.value = view(
+    [education],
+    [
+      native,
+      { ...native, libraryId: 18, url: online.adaptedUrl, updateFailed: false },
+    ],
+  );
+  await e.id("recheck").fire();
+  assert.equal(e.cls("open").length, 2);
+  await e.cls("open")[1].fire();
+  assert.deepEqual(opened, [
+    [online.sourceId, 11],
+    [online.sourceId, 18],
+  ]);
+  assert.doesNotMatch(e.root.textContent, /private/);
+});
+
+test("uncertain creation and incomplete reads require an explicit status check before another write", async () => {
+  let count = 0;
+  const e = await setup(
+    view([education], [], ["incomplete"]),
+    undefined,
+    actions({
+      async subscribe() {
+        count++;
+        return { status: "unknown" };
+      },
+    }),
+  );
+  assert.equal(e.cls("subscribe").length, 0);
+  e.value = view([education], []);
+  await e.cls("check")[0].fire();
+  await e.cls("subscribe")[0].fire();
+  assert.equal(e.cls("subscribe").length, 1);
+  assert.equal(e.cls("check").length, 1);
+  assert.match(e.id("notice").textContent, /confirm/i);
+  const status = e.id("status");
+  assert.match(
+    status.children.find((el) => el.value === "unknown").textContent,
+    /1/,
+  );
+  status.value = "unknown";
+  await status.fire("change");
+  assert.equal(e.cls("summary").length, 1);
+  assert.equal(e.cls("check").length, 1);
+  await e.id("recheck").fire();
+  assert.equal(e.cls("summary").length, 0);
+  status.value = "unsubscribed";
+  await status.fire("change");
+  assert.equal(e.cls("subscribe").length, 2);
+  assert.equal(count, 1);
+  assert.deepEqual(e.refreshes, ["enter"]);
+});
+
+test("unsupported and HTTP-only environments show manual instructions and copy without native writes", async () => {
+  const e = await setup(
+    view([education, research], []),
+    undefined,
+    actions({ supported: () => false }),
+  );
+  assert.equal(e.cls("subscribe").length, 0);
+  assert.equal(e.cls("manual").length, 4);
+  await e.cls("manual")[0].fire();
+  assert.equal(e.cls("manual-help").length, 1);
+  await e.cls("copy")[0].fire();
+  assert.deepEqual(e.copies, [online.officialUrl]);
+  const http = structuredClone(education);
+  http.sources[1].officialUrl = "http://publisher.example/rss";
+  const supported = await setup(view([http], []), undefined, actions());
+  assert.equal(supported.cls("subscribe").length, 1);
+  assert.equal(supported.cls("manual").length, 1);
+});
+
+test("another window's local changes update subscriptions and late action results are discarded on leaving", async () => {
+  const handlers = new Set();
+  let done;
+  const e = await setup(
+    view([education], []),
+    undefined,
+    actions({
+      onChange(fn) {
+        handlers.add(fn);
+        return () => handlers.delete(fn);
+      },
+      subscribe() {
+        return new Promise((resolve) => (done = resolve));
+      },
+    }),
+  );
+  const [change] = handlers;
+  e.value = view([education], [native]);
+  change();
+  await tick();
+  assert.equal(e.cls("compare").length, 1);
+  e.value = view([education], []);
+  change();
+  await tick();
+  assert.equal(e.cls("subscribe").length, 2);
+  await e.cls("subscribe")[0].fire();
+  e.ui.closeJournalRadar();
+  assert.equal(handlers.size, 0);
+  await e.ui.renderJournalRadar();
+  done({ status: "created", selection: "all" });
+  await tick();
+  assert.equal(e.id("notice").textContent, "");
+  assert.equal(e.cls("subscribe")[0].disabled, false);
+  assert.deepEqual(e.refreshes, ["enter", "enter"]);
+});
+
+test("opening a native subscription releases busy controls after a filter change, without manual duplicate advice", async () => {
+  let finish;
+  const e = await setup(
+    view(
+      [education],
+      [{ ...native, url: issue.officialUrl, updateFailed: false }],
+    ),
+    undefined,
+    actions({
+      open: () => new Promise((resolve) => (finish = resolve)),
+    }),
+  );
+  await e.cls("open")[0].fire();
+  const search = e.id("search");
+  search.value = "00000019";
+  await search.fire("input");
+  finish({ status: "opened" });
+  await tick();
+  assert.equal(e.cls("open")[0].disabled, false);
+  await e.cls("open")[0].fire();
+  finish({ status: "unsupported" });
+  await tick();
+  assert.match(e.id("notice").textContent, /manage this subscription/i);
+  assert.doesNotMatch(e.id("notice").textContent, /new feed/i);
+});
+
+test("a confirmed create followed by a failed read cannot leave the create button active", async () => {
+  const e = await setup(
+    view([education], []),
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = () => Promise.reject(Error("private subscription"));
+        return { status: "created", libraryId: 11 };
+      },
+    }),
+  );
+  await e.cls("subscribe")[0].fire();
+  assert.ok(e.cls("check").length);
+  assert.equal(e.cls("subscribe").length, 0);
+  assert.doesNotMatch(e.root.textContent, /private/);
+  e.value = view(
+    [education],
+    [{ ...native, url: online.adaptedUrl, updateFailed: false }],
+  );
+  await e.id("recheck").fire();
+  assert.equal(e.cls("open").length, 1);
+  assert.equal(e.cls("subscribe").length, 1);
 });

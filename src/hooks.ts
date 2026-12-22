@@ -5,6 +5,7 @@ import { PluginUpdater } from "./modules/pluginUpdater";
 import { createRegistry, type CommunityRegistry } from "./modules/registry";
 import { createRegistryPlatform } from "./modules/registryPlatform";
 import { createJournalSources } from "./modules/journalSources";
+import { createJournalSubscriptions } from "./modules/journalSubscriptions";
 import { getString, initLocale } from "./utils/locale";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -65,6 +66,7 @@ async function onStartup() {
       Updater?: PluginUpdater;
       Registry?: CommunityRegistry;
       JournalSources?: ReturnType<typeof createJournalSources>;
+      JournalSubscriptions?: ReturnType<typeof createJournalSubscriptions>;
     };
   };
   const plugin = (host.ZoTracer ??= {});
@@ -134,6 +136,10 @@ async function onStartup() {
   plugin.Registry = registry;
   plugin.JournalSources = createJournalSources(registry, {
     stopped: () => storageStopped,
+  });
+  plugin.JournalSubscriptions = createJournalSubscriptions(registry, {
+    stopped: () => storageStopped,
+    selectedFeedIds: () => dbManager.radar.selectedFeedIds(),
   });
   // Windows read the same initialization promise. Profile I/O never delays startup.
   void registry.start().catch(() => diagnostics.record("registry.failed"));

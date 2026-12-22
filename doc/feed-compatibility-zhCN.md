@@ -1,8 +1,8 @@
 # Zotero 原生 Feed 兼容性记录
 
-2026-12-22 在独立空文库中完成 [S0.4](development-plan-zhCN.md#s0-统一-dashboard-页面与活动视图) 实测。此记录用于 [S2 订阅功能](development-plan-zhCN.md#s2-从订阅源列表走到第一份日报) 选取实现方式。S0 没有在插件中开放订阅写入。
+2026-12-22 在独立空文库中完成 [S0.4 原生接口验证](development-plan-zhCN.md#s0-统一-dashboard-页面与活动视图)和 [S2 订阅与日报联调](#s2-订阅与日报联调)。S0 使用本地测试源，S2 使用打包插件和两个公开期刊源。
 
-**最重要的结果是创建与首次刷新可能分别成功和失败。** 本次服务器首次返回 HTTP 503 和 HTML 时，`await feed.updateFeed()` 正常返回，`feed.lastCheckError` 为 `Processing failed`，订阅仍在。S2 应提示“已订阅，更新失败”，仅重试刷新。
+**订阅已创建，首次刷新仍可能失败。** S0 的测试服务器首次返回 HTTP 503 和 HTML 时，`await feed.updateFeed()` 正常返回，`feed.lastCheckError` 为 `Processing failed`，订阅仍在。S2 提示“已订阅，更新失败”，仅重试刷新。
 
 ## 支持矩阵
 
@@ -11,7 +11,25 @@
 | Zotero 10.0.11，Build 20261216160235，macOS 26.6.2 arm64 | 通过              | 通过           | 通过                     | 通过   | 启动时检查接口可用性，作为原生写入首个试点      |
 | Zotero 7、8、9，其他 10.x 版本，以及其他系统             | 未实测            | 未实测         | 未实测                   | 未实测 | 保留复制地址，由用户在 Zotero 通过 URL 新建订阅 |
 
-测试插件在 Zotero 桌面插件环境中使用原生对象，拥有独立测试文库的读写权限和访问回环地址的权限。关闭本地 HTTP 服务、本地 API、自动同步及自动更新后测试仍通过，无需 Zotero 账号、API 密钥、MCP 或直接操作 SQLite。未验证受限文件权限、真实出版商、代理认证、跨窗口并发、地址别名和远程同步。
+S0 测试插件使用原生对象，拥有独立测试文库的读写权限和访问回环地址的权限。关闭本地 HTTP 服务、本地 API、自动同步及自动更新后测试仍通过，无需 Zotero 账号、API 密钥、MCP 或直接操作 SQLite。S2 补测真实出版社和跨窗口并发。地址别名冲突和权限错误由单元测试模拟，尚未在受限文件权限、代理认证或远程同步环境中实测。
+
+## S2 订阅与日报联调
+
+在上表首行环境下，使用 ZoTracer 2.3.0 本地构建和随包目录的 40 条记录。先构建插件，再在仓库根目录运行[隔离启动脚本](../scripts/registry/pilot-zotero.mjs)。脚本需要访问两本期刊的公开源。
+
+```sh
+npm run build
+node scripts/registry/pilot-zotero.mjs --subscriptions npj-science-of-learning-all springer-10639-all
+```
+
+脚本为独立 Zotero 进程新建临时主目录、配置和空文库，关闭自动同步和目录自动更新。[联调脚本](../scripts/registry/subscription-probe.mjs)在校验临时目录和随机标记后打开两个 Dashboard，使用手动、本地模式，不调用 AI。脚本只随测试进程加载。
+
+1. 第一个窗口从文献雷达空态点击“查找期刊”，第二个从侧栏进入期刊雷达。两边同时订阅 _npj Science of Learning_，Zotero 只创建了 1 条订阅，首次刷新成功。两个窗口均显示“在 Zotero 查看”，点击后主窗口定位到对应的订阅 ID。
+2. 选源为全部订阅时，创建后设置保持不变，日报历史为空。主动运行一次本地扫描，读取 1 个源的 8 条记录，8 条进入筛选，生成 1 条推荐。
+3. 将选源限定为第一本期刊。订阅 _Education and Information Technologies_ 时，测试进程仅拦截该 URL 的首次更新请求，随后移除拦截。订阅总数为 2，第二个源返回 `refresh-failed` 和 `excluded`。点击“重试更新”后，两个窗口均恢复可查看状态，错误清除，订阅 ID 和总数不变。
+4. 再次手动运行本地扫描，设置未变，只读取第一个源的 8 条记录。新订阅未被加入指定来源。
+
+在命令输出的临时目录中检查 `report.json`。通过时 `complete` 和 `subscriptions.retryPreservedId` 均为 `true`，`subscriptions.stage` 为 `verified`。条目数与推荐数会随公开源变化，复测关注是否有条目进入筛选、是否生成本地推荐及两次扫描的来源范围。
 
 ## 实测过程与判定
 

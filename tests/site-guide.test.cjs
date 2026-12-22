@@ -62,6 +62,37 @@ for (const [name, legacy] of Object.entries(aliases)) {
     for (const [, id] of nav.matchAll(/href="#([^"]+)"/g))
       assert.ok(ids.includes(id));
   });
+
+  test(
+    name + " connects feed setup with screening and explains manual recovery",
+    () => {
+      const { renderGuideBody } = require("../site/scripts/guide.mjs");
+      const { body } = renderGuideBody(readFileSync("doc/" + name, "utf8"));
+      const radar = body.split('id="radar"')[1].split('id="journal-radar"')[0];
+      const journal = body
+        .split('id="journal-radar"')[1]
+        .split('id="reports"')[0];
+      const zh = name === "guide-zhCN.md";
+      assert.ok(radar.includes(zh ? "查找期刊" : "Find journals"));
+      for (const label of zh
+        ? [
+            "订阅到 Zotero",
+            "在 Zotero 查看",
+            "文件 → 新建订阅 → 从网址",
+            "重试更新",
+            "推荐设置",
+          ]
+        : [
+            "Subscribe in Zotero",
+            "View in Zotero",
+            "File → New Feed → From URL",
+            "Retry update",
+            "Schedule",
+          ]) {
+        assert.ok(journal.includes(label), label);
+      }
+    },
+  );
 }
 
 test("a translated heading may change without changing either ID", () => {

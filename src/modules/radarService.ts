@@ -353,6 +353,10 @@ export class RadarService {
     this.arm(1000);
     return settings;
   }
+  // Journal Radar needs only the saved scope, even when a preview is pending.
+  selectedFeedIds(): Promise<number[] | null> {
+    return this.store(async (r) => (await r.settings()).feedIds);
+  }
   async overview() {
     const [metadata, settings, history, feedback] = await Promise.all([
       readSubscriptionSources(),
