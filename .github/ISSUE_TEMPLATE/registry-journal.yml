@@ -1,0 +1,50 @@
+name: 推荐期刊订阅源
+description: 为期刊雷达推荐公开的 RSS 或 Atom 订阅源
+title: "[期刊] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只需提供下面四项信息。请用公开链接，勿提交带有密钥、访问令牌、个人订阅标识或机构代理信息的地址。
+        维护者会核实身份、学科和 Zotero 字段兼容性。每个独立订阅范围请单独提交。
+  - type: input
+    id: title
+    attributes:
+      label: 期刊全称
+    validations:
+      required: true
+  - type: input
+    id: homepage
+    attributes:
+      label: 期刊官网
+      description: 请提供出版社或期刊的公开 HTTPS 主页。
+    validations:
+      required: true
+  - type: input
+    id: feedUrl
+    attributes:
+      label: 订阅源地址
+      description: 请填写可直接读取 RSS 或 Atom 的公开 HTTPS 链接。
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 内容范围
+      description: 依次为在线优先、最新一期、全部文章、特定专题。
+      options:
+        - online-first
+        - current-issue
+        - all
+        - topic
+    validations:
+      required: true
+  - type: input
+    id: issn
+    attributes:
+      label: ISSN 或 eISSN（选填）
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充说明（选填）
+      description: 可注明专题名称、推荐学科、订阅入口或已知字段问题。

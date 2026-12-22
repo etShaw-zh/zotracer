@@ -1,0 +1,38 @@
+name: 反馈社区目录问题
+description: 报告失效地址、字段异常、重复资源或工具兼容性问题
+title: "[目录反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开反馈。请移除密钥、私人链接、日志中的本机路径和个人数据。请勿公开披露安全漏洞。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 资源类型
+      options:
+        - 期刊订阅源
+        - 连接器
+        - 学术技能
+        - 分类与词表
+    validations:
+      required: true
+  - type: input
+    id: resource
+    attributes:
+      label: 资源标识
+      description: 请提供目录 ID、名称或公开项目链接。
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题描述
+      description: 请说明预期和实际表现，以及在什么情况下发生。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 验证依据（选填）
+      description: 可补充公开证据、受影响的版本和最近一次正常使用时间。

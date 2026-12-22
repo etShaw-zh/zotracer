@@ -11,6 +11,7 @@ import {
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { buildProjectRegistry } from "./build-registry.mjs";
 import { renderGuideBody } from "../site/scripts/guide.mjs";
 import sharp from "sharp";
 import model from "../src/dashboard/model.mjs";
@@ -333,6 +334,7 @@ const assetVersions = {
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+buildProjectRegistry();
 
 for (const page of PAGES) {
   writeFileSync(join(outDir, page.file), renderPage(page), "utf8");

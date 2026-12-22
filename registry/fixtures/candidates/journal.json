@@ -1,0 +1,6 @@
+{
+  "title": "Example Education Journal",
+  "homepage": "https://publisher.example/education",
+  "feedUrl": "https://publisher.example/online.xml",
+  "scope": "online-first"
+}

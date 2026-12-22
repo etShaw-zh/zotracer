@@ -1,6 +1,6 @@
 # ZoTracer 社区资源目录
 
-这里维护期刊雷达、连接器和学术技能页面共用的公开数据。正式资源初始为空。
+这里维护期刊雷达、连接器和学术技能页面共用的公开数据。参阅[投稿、审核与纠错指南](CONTRIBUTING.md)提交 Issue 或 PR。正式资源初始为空，词表和空分片可独立构建。插件端自动更新见[开发计划 S1.3](../doc/development-plan-zhCN.md#s13-更新与缓存)。
 
 ## 文件与身份
 
@@ -20,9 +20,22 @@
 
 ```sh
 node --test tests/registry-*.test.cjs
+npm run build:registry
 ```
 
 [目录读取器](../scripts/registry/catalog.mjs)只从三类正式目录及公共词表读取 YAML，先用 [JSON Schema](schemas/) 校验，再核对跨文件引用与地址。`readCatalog()` 返回待分发数据，不写文件，不请求网络。`readCatalog(root, previous)` 可与上次审核的快照对照。保留停用、撤回记录以防 ID 复用。未传入历史快照时只能校验当前版本。
+
+## 构建、发布与回退
+
+[构建脚本](../scripts/build-registry.mjs)先写入 `dist/site/registry/v1/<类别>.<SHA-256>.json`，再生成 `dist/site/registry/manifest.json`。官网访问路径为 `/registry/manifest.json`。四个类别分别为 `taxonomy`、`journals`、`connectors`、`skills`。后三者为数组，空目录输出 `[]`。分片采用 UTF-8，摘要和字节数包含结尾换行。
+
+索引包含 `schemaVersion`、`revision`、`generatedAt`、`minPluginVersion` 和 `files`。版本由格式、最低插件版本及四个文件的相对路径、字节数和摘要确定。沿用同一快照重建时，未变的目录保留原生成时间。v1 格式的最低版本暂定为 `2.3.0`。单项要求不能高于当前仓库插件版本。
+
+1. `npm run build:site` 清空站点后调用同一构建脚本。历史快照单独保存在 `dist/registry-history.json`，不进入站点。再次构建默认复用该文件。可通过 `REGISTRY_PREVIOUS` 指定上次成功构建的快照文件，通过 `REGISTRY_BASE` 指定 PR 基线的 `registry/` 目录。两者同时存在时均须通过身份检查。
+2. [Pages 工作流](../.github/workflows/pages.yml)在主分支目录或站点变动、仓库的 Release 工作流成功完成、手动选择主分支时构建。始终签出最新 `refs/heads/main`。不使用标签内的目录或发布包。建议在 GitHub 的 `github-pages` 环境中只允许主分支部署，避免旧分支保留的历史工作流绕开新规则。
+3. [历史查找脚本](../scripts/registry/pages-history.mjs)按工作流运行标题 `Publish Pages and community registry v1` 识别已成功部署的版本。第一次没有匹配记录时从空历史启动。后续按完成时间找到最近一次成功部署，恢复该次的 `registry-history-<attempt>` 构建产物，核验快照、索引与分片摘要。历史查询失败、已知产物无法恢复或内容损坏时停止发布。工作流和运行标题如需改名，需同时迁移查找规则。重新部署请从主分支手动触发或重跑整个工作流，单独重跑部署步骤无法复用旧站点包。
+4. 旧分片自被替换起保留 **7 天**，供持有旧索引的客户端读取，在到期后的下一次构建清理。新索引始终引用最新版本。历史产物请求保留 **90 天**，受仓库设置限制。长期不发布时请提前备份最近成功的快照。产物失效时先恢复可信备份并核对线上索引，勿用空目录替代。
+5. 回退时在当前主分支上提交内容修正，保留所有已分配的 ID 和最新撤回记录。按正常审核流程生成新索引。不要直接重新部署旧站点。用 [A → B 发布测试](../tests/registry-publish.test.cjs)验证两版索引的可读性、过期清理和撤回保护。
 
 ## S4 本地联调
 

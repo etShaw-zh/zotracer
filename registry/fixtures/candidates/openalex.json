@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "id": "https://openalex.org/S1",
+      "display_name": "Example Education Journal",
+      "issn_l": "0000-0019",
+      "issn": ["0000-0019", "0000-0027"],
+      "topics": [
+        { "subfield": { "id": "https://openalex.org/subfields/3304" } }
+      ],
+      "topic_share": [{ "subfield": { "id": "3304" } }]
+    }
+  ]
+}

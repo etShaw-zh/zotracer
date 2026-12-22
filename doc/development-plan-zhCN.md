@@ -198,11 +198,14 @@ export interface ToolRegistry {
 
 ### S1.2 贡献、校验与发布
 
-- [ ] **贡献流程。** 补齐 `registry/README.md`、`registry/CONTRIBUTING.md` 和 `.github/ISSUE_TEMPLATE/` 中的期刊、工具和异常反馈表单。模拟只填刊名、官网、Feed 地址、内容范围的投稿。维护者按[收录标准](product-design-zhCN.md#45-期刊和订阅源的收录标准)补齐核验依据。用离线样例验证 ISSN 和 OpenAlex 候选，外部查询可选，人工审核决定分类。
-- [ ] **构建校验。** 新增 `scripts/build-registry.mjs`，在 `.github/workflows/ci.yml` 的 PR 检查中覆盖真实目录。拒绝重复键、跨源地址冲突、非法 URL、缺失资源、失效词表引用、未知操作类型、版本不兼容和越界路径。跳过 `pending` 及测试目录，撤回项只保留识别和警示信息。外部健康检查与确定性构建分开。
-- [ ] **分片发布。** 将构建接到 `scripts/build-site.mjs` 清空输出目录之后。在 `.github/workflows/pages.yml` 加入 `registry/**` 和构建脚本触发条件。先生成 `taxonomy`、`journals`、`connectors`、`skills` 四类分片，再生成 `/registry/manifest.json`。约定 `schemaVersion`、`revision`、`generatedAt`、`minPluginVersion`、`files`，每个文件记录相对路径、字节数和 SHA-256。相同输入生成相同分片，空工具目录也有合法空数组。
-- [ ] **验证升级与回退。** 发布流程的主分支推送、发布标签和手动触发均使用当前 `main` 已审核的目录。仅在当前主分支工作流部署完整站点，旧标签或旧分支触发时跳过部署或转交主分支。上次成功发布的索引和分片随 CI 构建产物持久化，后续构建取回并验证过渡期分片后再打包。过渡期内无法恢复旧文件时暂停覆盖站点。
-- [ ] **复演两次发布。** 从 A 到 B 仅改一个期刊，验证两版索引均可读取对应文件、未变分片路径不变、只改目录触发发布。再撤回一项并模拟旧标签发布、手动选择旧分支和主动回退。回退时由主分支以旧内容加最新撤回记录生成新索引，确认线上目录仍在且撤回项不会重新出现。
+**本地进度。** 已完成[投稿与审核指南](../registry/CONTRIBUTING.md)、[离线构建](../scripts/build-registry.mjs)、[PR 校验](../.github/workflows/ci.yml)和 [Pages 发布流程](../.github/workflows/pages.yml)。[发布复演](../tests/registry-publish.test.cjs)与[工作流检查](../tests/registry-pages.test.cjs)使用本地样例，正式目录尚无推荐。旧分片保留 7 天，独立历史产物申请保留 90 天。详见[发布与回退说明](../registry/README.md#构建发布与回退)。
+
+- [x] **贡献流程。** 补齐 `registry/README.md`、`registry/CONTRIBUTING.md` 和 `.github/ISSUE_TEMPLATE/` 中的期刊、工具和异常反馈表单。模拟只填刊名、官网、Feed 地址、内容范围的投稿。维护者按[收录标准](product-design-zhCN.md#45-期刊和订阅源的收录标准)补齐核验依据。用离线样例验证 ISSN 和 OpenAlex 候选，外部查询可选，人工审核决定分类。
+- [x] **构建校验。** 新增 `scripts/build-registry.mjs`，在 `.github/workflows/ci.yml` 的 PR 检查中覆盖真实目录。拒绝重复键、跨源地址冲突、非法 URL、缺失资源、失效词表引用、未知操作类型、版本不兼容和越界路径。跳过 `pending` 及测试目录，撤回项只保留识别和警示信息。外部健康检查与确定性构建分开。
+- [x] **分片发布。** 将构建接到 `scripts/build-site.mjs` 清空输出目录之后。在 `.github/workflows/pages.yml` 加入 `registry/**` 和构建脚本触发条件。先生成 `taxonomy`、`journals`、`connectors`、`skills` 四类分片，再生成 `/registry/manifest.json`。约定 `schemaVersion`、`revision`、`generatedAt`、`minPluginVersion`、`files`，每个文件记录相对路径、字节数和 SHA-256。相同输入生成相同分片，空工具目录也有合法空数组。
+- [x] **验证升级与回退。** 发布流程的主分支推送、发布标签和手动触发均使用当前 `main` 已审核的目录。仅在当前主分支工作流部署完整站点，旧标签或旧分支触发时跳过部署或转交主分支。上次成功发布的索引和分片随 CI 构建产物持久化，后续构建取回并验证过渡期分片后再打包。过渡期内无法恢复旧文件时暂停覆盖站点。
+- [x] **复演两次发布。** 从 A 到 B 仅改一个期刊，验证两版索引均可读取对应文件、未变分片路径不变、只改目录触发发布。再撤回一项并模拟旧标签发布、手动选择旧分支和主动回退。回退时由主分支以旧内容加最新撤回记录生成新索引，本地确认两版分片均可读且当前索引不恢复已撤回的推荐。
+- [ ] **首次上线核验。** 合入后在 GitHub 检查三份 Issue 表单、PR 校验和主分支 Pages 部署。核对官网索引及四类分片摘要，确认下一次部署恢复上次成功的历史产物。检查失败时保留上次站点。
 
 ### S1.3 更新与缓存
 
@@ -396,4 +399,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S1.1 优先交付 `registryTypes.ts`、工具样例和期刊边界样例。S4 同步开始 S4.1 与 S4.2。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。
+**下一步。** S1.3 接入目录更新、校验与本地缓存，S1.4 可直接用 S1.1 的期刊样例做本地匹配。S4 用离线目录继续开发，S1.3 后接入真实服务。发布 S0 前先部署双语手册并逐页核对官网链接。S0.4 继续补充支持矩阵。

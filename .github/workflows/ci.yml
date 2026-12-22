@@ -29,6 +29,21 @@ jobs:
         run: |
           npm install
 
+      - name: Validate registry and compare reviewed identities
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$BASE_SHA" ]]; then
+            base=$(git ls-tree "$BASE_SHA" -- registry)
+            if [[ -n "$base" ]]; then
+              mkdir -p "$RUNNER_TEMP/registry-base"
+              git archive "$BASE_SHA" registry | tar -x -C "$RUNNER_TEMP/registry-base"
+              export REGISTRY_BASE="$RUNNER_TEMP/registry-base/registry"
+            fi
+          fi
+          npm run build:registry
+
       - name: Test
         run: npm test
 

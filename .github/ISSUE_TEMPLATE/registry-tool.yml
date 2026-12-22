@@ -1,0 +1,36 @@
+name: 推荐连接器或学术技能
+description: 推荐与 Zotero、文献研究或学术写作相关的公开项目
+title: "[工具] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿粘贴密钥、命令、本地路径或 Agent 配置。推荐只用于人工审核，不会自动安装。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 资源类型
+      options:
+        - 连接器（MCP）
+        - 学术技能（Skill）
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: 项目公开链接
+      description: 同一仓库有多个技能时，请直接链接到对应技能目录。
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 学术用途
+      description: 请简述它能帮助完成的具体任务。
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 兼容性和使用限制（选填）
+      description: 可提供已验证的版本、许可、Agent、依赖及所需权限。

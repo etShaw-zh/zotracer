@@ -1,4 +1,6 @@
 name: Deploy site to GitHub Pages
+# Only deployment runs participate in history lookup, including after a skipped release.
+run-name: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && 'Publish Pages and community registry v1' || 'Skip Pages' }}
 
 on:
   push:
@@ -6,6 +8,9 @@ on:
       - main
     paths:
       - "site/**"
+      - "registry/**"
+      - "scripts/registry/**"
+      - "scripts/build-registry.mjs"
       - "scripts/build-site.mjs"
       - "doc/imgs/**"
       - "doc/guide*.md"
@@ -18,15 +23,19 @@ on:
       - "src/dashboard/l10n.mjs"
       - "addon/content/icons/**"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/pages.yml"
-  release:
-    types: [published]
+  # Run this workflow on the default branch after the tag workflow succeeds.
+  # Never check out the release tag or consume artifacts from that workflow.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  actions: read
+  pages: read
 
 concurrency:
   group: pages
@@ -34,10 +43,14 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -48,8 +61,33 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      - name: Locate the last successful registry deployment
+        id: previous
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/registry/pages-history.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Restore verified registry history
+        if: steps.previous.outputs.run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.previous.outputs.run_id }}
+          name: registry-history-${{ steps.previous.outputs.attempt }}
+          path: ${{ runner.temp }}/previous
+
       - name: Build site
-        run: node scripts/build-site.mjs
+        env:
+          REGISTRY_PREVIOUS: ${{ steps.previous.outputs.run_id && format('{0}/previous/registry-history.json', runner.temp) || '' }}
+        run: npm run build:site
+
+      - name: Save the registry snapshot separately from Pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: registry-history-${{ github.run_attempt }}
+          path: dist/registry-history.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -57,9 +95,15 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist/site
 
   deploy:
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -69,3 +113,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
