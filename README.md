@@ -7,7 +7,9 @@ English | [简体中文](README-zhCN.md)
 [![Zotero 7+](https://img.shields.io/badge/Zotero-7%2B-green)](https://www.zotero.org)
 
 <p align="center">
-  <img src="doc/imgs/social-preview.jpg" width="760" alt="ZoTracer for Zotero tracks reading locally, offers daily AI picks from RSS feeds and lets you jump to highlights from the status bar.">
+  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4">
+    <img src="doc/imgs/readme/promo-cover.jpg" width="760" alt="Watch the 28-second ZoTracer demo featuring reading history, Literature Radar and the status bar.">
+  </a>
 </p>
 
 ZoTracer is an open-source Zotero plugin that tracks your reading, annotations and notes. Find a passage you highlighted, pick your next paper from your RSS feeds or look back on a year of research.
