@@ -4,7 +4,7 @@
 
 **S1 社区目录、S2 原生订阅与 S4 本地工具已通过三方隔离联调。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S1 与 S4 已通过[只读接口联调](#s16-试点与联调)，期刊雷达、连接器和技能共用目录服务。
 
-**S3 转向社区规则与插件本地适配。** 已完成 S3.1–S3.6 的独立原型和跨日去重。S3.7 已复现同址竞争，保留官方订阅，暂不开放原生修正。S3.8 已交付维护端候选导入，等待 S3.9 逐源核验。[后续任务](#s3-期刊目录本地适配与文库推荐)从 S3.7 继续编号，新增 OpenAlex 建库、发现与适配模板、插件接入和原列表内的文库推荐。当前目录仍用官方源，暂不部署公网 RSS 服务。
+**S3 转向社区规则与插件本地适配。** 已完成 S3.1–S3.6 的独立原型和跨日去重。S3.7 已复现同址竞争，保留官方订阅，暂不开放原生修正。S3.8 和 S3.9 已完成从期刊候选到逐源核验的试点，下一步验证本机字段适配。[后续任务](#s3-期刊目录本地适配与文库推荐)从 S3.7 继续编号，新增 OpenAlex 建库、发现与适配模板、插件接入和原列表内的文库推荐。当前目录仍用官方源，暂不部署公网 RSS 服务。
 
 ## 从哪里开始
 
@@ -350,10 +350,12 @@ node scripts/registry/pilot-zotero.mjs --adapters
 
 ### S3.9 发现模板与逐源核验
 
-- [ ] 先在 `tests/registry-discovery.test.cjs` 覆盖 Springer 期刊 ID、Frontiers 路径、OJS 公开入口、同刊多范围、同源别名、错误域名、私有地址和失效链接。平台命中、发现地址、实机通过分别计数。
-- [ ] 新增 `registry/publishers/`、`registry/discovery/`、`registry/schemas/discovery.schema.json` 和 `scripts/registry/discover-feeds.mjs`。限定平台、路径和参数，按模板或官网明确标注的入口生成候选，保留来源页和范围证据。路径猜测无证据时留待核对。仅静态参考 Translators 元数据和样例，不运行第三方脚本。
-- [ ] 将补齐四项信息的候选交回 `scripts/registry/candidates.mjs`。复用 `scripts/registry/pilot-probe.mjs` 在隔离 Zotero 中连续刷新、核对原文链接与雷达字段。写明人工审核、修订和停用步骤，更新 `registry/CONTRIBUTING.md`。合并检查不抓取投稿者提供的地址。
-- [ ] **验收。** 已核实的官方源单独提交至 `registry/journals/`。内容范围不同的源保留不同 `sourceId`，未通过的候选不发布。错误模板可单独撤回，已审目录无隐式修改。
+**已完成三平台试点。** [维护流程](../registry/CONTRIBUTING.md#发现模板与逐源核验)说明如何交接 S3.8 差异表、人工确认官网与范围、独立实测和撤回错误模板。见[实测记录和复测命令](../registry/discovery-pilot.md)。
+
+- [x] **先测边界。** [规则测试](../tests/registry-discovery-rules.test.cjs)覆盖 Springer 刊号、Frontiers 路径、OJS 明确入口、域名与参数限制及单独停用。[逐源测试](../tests/registry-discovery.test.cjs)覆盖同刊多范围、已审别名、错误归属、失效报告、原文样例变化及离线交接。
+- [x] **离线发现。** [平台清单](../registry/publishers/)、[发现模板](../registry/discovery/)和 [Schema](../registry/schemas/discovery.schema.json)限定已核准的主机、操作、路径、参数和样例。[发现工具](../scripts/registry/discover-feeds.mjs)只读本地输入。合并检查不抓取投稿地址，不执行 Translators 脚本。
+- [x] **逐项核对。** 四项投稿信息齐备后复用候选助手。[隔离探针](../scripts/registry/pilot-zotero.mjs)新增 `--discovery`，连续刷新两次，核对标识、去重、订阅匹配、未读状态和雷达字段。人工核对本次样文后才计入通过数。
+- [x] **验收。** 3 本命中，4 个地址，3 项实机和原文核验通过。JOFDL 的 Atom 待核实范围。新增 [Frontiers in Psychology](../registry/journals/frontiers/frontiers-in-psychology.yaml) 单独维护，XPI 的订阅匹配与复制通过。原有记录不变，本地目录可用 41 项、待审 6 项，未发布公网目录。
 
 ### S3.10 声明式适配模板与本机解析
 
@@ -531,4 +533,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S3.9 用维护端候选核对官方 RSS 入口，按来源逐项验证。S3.13 可用现有目录并行启动。保持 S1 × S2 × S4 隔离联调通过，继续补充 S0.4 兼容矩阵。
+**下一步。** S3.10 实现声明式适配模板和本机字段解析，继续遵守 S3.7 的原生刷新边界。S3.13 可使用已审核目录并行开发。保持 S1 × S2 × S4 隔离联调通过，继续补充 S0.4 兼容矩阵。

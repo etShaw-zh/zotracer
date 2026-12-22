@@ -14,7 +14,7 @@
 
 [学科与方向词表](taxonomy/disciplines.yaml)采用 CRDC-FOR 2020 v2.0。`classification.primary` 和 `secondary` 只能指向二级学科，[研究方向](taxonomy/topics.yaml)可关联多个学科。独立专题可以完整覆盖期刊分类。工具引用[任务](taxonomy/tasks.yaml)和[客户端](taxonomy/agents.yaml) ID。收录前按[产品设计](../doc/product-design-zhCN.md#45-期刊和订阅源的收录标准)人工核对来源与兼容性。
 
-维护者可用 [OpenAlex 批量导入](CONTRIBUTING.md#批量发现-openalex-期刊候选)对照含待审记录的期刊清单。查询、断点和差异表都独立于插件与目录构建。社区投稿仍可直接提交四项必要信息。
+维护者可用 [OpenAlex 批量导入](CONTRIBUTING.md#批量发现-openalex-期刊候选)对照含待审记录的期刊清单。再按[发现模板与逐源核验](CONTRIBUTING.md#发现模板与逐源核验)核实官网和 RSS 地址。查询、断点、差异表及模板都独立于插件与目录构建。[三平台试点](discovery-pilot.md)新增一项部分兼容的整刊来源。社区投稿仍可直接提交四项必要信息。
 
 ## 离线校验
 

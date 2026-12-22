@@ -48,6 +48,63 @@ node scripts/registry/import-openalex.mjs --input logs/openalex/education-01/
 
 核对优先使用通过校验的 ISSN / ISSN-L 和规范化全名。跨页内容一致的记录只列一次。学科建议只使用已核实的子领域映射，研究方向建议只使用现有词表中与主题全名相符的名称。主题命中也可能来自跨学科期刊，务必人工核对。导入不会访问期刊网站、更新正式 YAML、撤回缺席期刊或发布订阅源。补齐刊名、官网、Feed 地址和范围后，再按下节审核。
 
+### 发现模板与逐源核验
+
+[发现工具](../scripts/registry/discover-feeds.mjs)离线读取上一节生成的差异表。它只解析本地输入，不请求投稿地址或打开原文。首轮可直接运行下面的命令，`--input -` 表示从标准输入读取。缺少官网或身份冲突的候选留待核对。
+
+```sh
+node scripts/registry/import-openalex.mjs --input registry/fixtures/candidates/openalex-pages.json |
+  node scripts/registry/discover-feeds.mjs --input -
+```
+
+**第一步，核对身份与官网。** 对照刊名、ISSN、出版方和办刊范围。OpenAlex 的主页可能已经迁移，在本地 `logs/reviews.json` 按完整 OpenAlex ID 填入人工确认的 HTTPS 主页。保留原始差异表。下例演示[公开试点](discovery-pilot.md)中的一条，实际使用时须与本批候选对应。
+
+```json
+[
+  {
+    "id": "https://openalex.org/S9692511",
+    "homepage": "https://www.frontiersin.org/journals/psychology",
+    "sources": [
+      {
+        "feedUrl": "https://www.frontiersin.org/journals/psychology/rss",
+        "sourceId": "frontiers-in-psychology-all",
+        "scope": "all",
+        "scopeEvidence": "官网标注整刊近期文章，频道名称与期刊一致。",
+        "articleVerified": false
+      }
+    ]
+  }
+]
+```
+
+**第二步，确认入口和范围。** 先只填 `id`、`homepage` 运行发现。Springer 用期刊编号限定检索，Frontiers 用刊名路径生成整刊地址。OJS 需在同一对象的 `html` 字段提供已核实主页的 HTML 或保留原始语义的脱敏片段。只读 `head` 内明确的 `link rel="alternate"`，接受指定同域同刊的 WebFeedGatewayPlugin RSS2 和 Atom。忽略公告、跨站入口、带 `base` 的文档、脚本、未知地址及超出 2,000,000 字节的 HTML。
+
+```sh
+node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews logs/reviews.json
+```
+
+逐条核实发现结果，再补 `sources`。只有发现工具生成或从官网识别的地址能进入审核。`scopeEvidence` 写明可复核的栏目、期次目录或频道依据。缺少范围证据时停在 `needs-scope`。信息齐全后 `submission` 可交给下节的四项投稿助手，`suggestion` 保持 `pending`。请为新来源分配稳定 `sourceId`，已有来源沿用原 ID 和范围。已审等价地址只算一个来源，优先保留已发现的官方地址。未经确认的 RSS2、Atom 和专题逐一核对。新旧 ID、地址或归属矛盾时先处理 `conflict`。
+
+**第三步，独立实测。** 在 macOS 上使用已安装的 Zotero，人工确认地址后逐一列出来源 ID 和公开 HTTPS 地址。不要自动执行投稿内容。无法访问时保留待核对状态，无需提供 Cookie 或机构登录凭据。
+
+```sh
+npm run build
+node scripts/registry/pilot-zotero.mjs --discovery frontiers-in-psychology-all https://www.frontiersin.org/journals/psychology/rss
+```
+
+[启动器](../scripts/registry/pilot-zotero.mjs)打印隔离目录中的 `report.json` 路径。此模式记录公开订阅地址及一条公开文章链接，禁用后台同步，在临时文库刷新两次并核对原生条目和雷达。测试报告不会自动打开文章。命令示例中的 `/path/to/report.json` 请替换为本次路径。
+
+```sh
+node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews logs/reviews.json --report /path/to/report.json
+```
+
+- `summary` 分列候选期刊数、命中平台的期刊数、发现的独立地址数、实机通过数和完成人工原文核对的来源数。平台命中或地址发现都不足以证明可以订阅。
+- `needs-pilot` 表示缺少对应实测。只采信 `--discovery` 模式下精确匹配来源 ID 和 URL 的完整报告。刷新失败、空源、GUID 或本地 ID 不稳、重复条目、雷达标题或链接不一致、未读状态变化等情况标为 `failed`。匿名预览单列。
+- `needs-article` 时查看 `pilot.sampleUrl`，人工打开并核对刊名、标题和文章身份。核实后在该条 `sources` 中填入相同的 `sampleUrl`，把 `articleVerified` 改为 `true`，再用同一份报告重跑。原文失效或样例更换时须重新复核。`verified` 只表明这一轮实测与人工记录相符。
+- 最后检查字段质量和分类，按下节单独提交期刊 YAML。工具不会写入正式目录。保留兼容性限制及审核依据，未通过的地址不发布。不要提交原始网页、报告、文库或批次。
+
+**模板修订与撤回。** [平台清单](publishers/)和[发现模板](discovery/)仅供维护者使用。修改时保持稳定 ID，递增模板版本，更新责任人、公开证据、脱敏输入和预期输出。[Schema](schemas/discovery.schema.json)与[加载器](../scripts/registry/discovery-rules.mjs)限制主机、路径占位符、查询参数、格式与引擎版本。新增主机或操作需要代码审查。可以参考 Translators 的静态元数据和测试样例，不执行外部脚本。单独停用某条规则时将其 `status` 改为 `withdrawn`，整个平台停用时改对应平台文件。复跑 `node --test tests/registry-discovery*.test.cjs` 并检查受影响样例。停用只影响后续发现，已审订阅源按下文变更流程独立处理。
+
 ### 期刊与订阅源
 
 1. 将四项投稿信息整理成[样例所示的 JSON](fixtures/candidates/journal.json)。可另外提供 `issn`。核查官网、刊名变更、出版社、语言、出版状态与办刊范围。对照现有 `journalId`、`sourceId`、官方、优化及历史地址去重。独立内容范围各用一个来源 ID，只有核对过内容等价的地址才能合并。

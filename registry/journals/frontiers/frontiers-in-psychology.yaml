@@ -1,0 +1,38 @@
+journalId: frontiers-in-psychology
+title: Frontiers in Psychology
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/psychology
+eissn: 1664-1078
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+classificationBasis: The journal covers psychological science, including cognition, development and social psychology.
+sources:
+  - sourceId: frontiers-in-psychology-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/psychology/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目可读作者和摘要，未识别日期，缺少独立的 DOI、刊名和卷期页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-22T16:25:21.699Z
+        platform: macOS 26.6.2
+        zoteroVersion: 10.0.11
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 20 条、DOI 0 条、刊名 0 条。作者按每篇前 8 位读取，共 78 人次，原生 91 人次。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: invalid
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing
