@@ -41,7 +41,28 @@ The dashboard document, its bundle, the stylesheet, and the injected status-widg
 
 ## Styles
 
-`src/styles/dashboard.css` is the only entry and imports the fragments in cascade order: `base`, `workspace`, `overlays`, `calendar`, `collections`, `navigation`, `filters`, `overview`, `settings`, `activity`, `discovery`, `insight`, `radar`, `radar-options`, `onboarding`, `recap`, `page-tour`. Add new fragments to the entry. A test checks that every fragment is imported. The generated stylesheet is not committed.
+`src/styles/dashboard.css` is the only entry and imports the fragments in cascade order: `base`, `workspace`, `overlays`, `calendar`, `collections`, `navigation`, `filters`, `overview`, `settings`, `activity`, `discovery`, `insight`, `radar`, `radar-options`, `onboarding`, `recap`, `tool-list`, `page-tour`. Add new fragments to the entry. A test checks that every fragment is imported. The generated stylesheet is not committed.
+
+## Local tools
+
+`skills.mjs` attaches the shared `tool-list.mjs` renderer to the MCP and Skill views. Both pages share `Zotero.ZoTracer.Tools`. Opening a view reuses its last scan in memory for the current scope. **Rescan** reads fresh files for that view. Saving a scope invalidates both scans. Leaving the view cancels pending work. Each tab retains its filters. Opening **Activity tracking and local API** separately calls `inspectTracking()`. Keep `clientStates()` out of both refresh paths because it can synchronize managed runtime files.
+
+### Community catalog adapter
+
+The default [ToolInventory](../src/modules/agents/inventory.ts) works without a catalog. At the composition point in [hooks.ts](../src/hooks.ts), pass `new ToolInventory(undefined, registry)` to connect S1. The [consumer interface](../src/modules/agents/catalog.ts) models the subset of `ToolRegistry` used by S4 until the shared types are available.
+
+- `snapshot(kind)` reads a validated local snapshot for `connectors` or `skills`. An empty array is a valid catalog. The origin `none` indicates no available copy. A snapshot with an issue can still provide cached entries.
+- Discover displays the current snapshot before requesting `refresh("enter")`. Its refresh button calls `refresh("manual")`. The provider owns cache lifetime and retrieval. It receives only a kind or a trigger. Neither opening Mine nor rescanning requests a refresh.
+- `onChange(listener)` lets the active Discover view reread a snapshot without scanning files. Switching tabs or closing the window removes the listener. Only active and degraded entries are recommended. Retired or withdrawn matches remain visible locally with their reason.
+- Skills match on the HTTPS project `source` and project-relative `resourcePath` in the skill header. Use `.` for a root skill. MCP instances can match an unambiguous `npm:` or `pypi:` package. The local fixtures also use an optional static `target` for HTTP(S) endpoints. Confirm source formats and endpoint evidence with S1 before enabling these associations in production. A repository URL alone cannot identify a running service.
+
+A row in Discover uses `catalog:<id>`. A local row uses `local:<digest>` and retains every `instanceId`, even for several aliases in one client. The optional `communityId` associates the two rows. Per-skill overrides use the local row ID, independent of the catalog. Without reliable project metadata, moving a file can change that ID. See [local fixture examples](../tests/local-tools.test.cjs).
+
+### Scan limits and rollback
+
+The read-only file adapter searches known locations and up to eight explicit paths per agent and view. It reads at most 512 static MCP declarations per agent and avoids traversing project directories. Skill detection uses the first 16 KiB of `SKILL.md`, with a budget of 1,024 visits per agent and four levels below each skill root. For Codex and Claude Code the scanner selects one version directory per cached plugin by name. File evidence alone cannot confirm activation. Capability records list verified system and version pairs only after live validation. The current compatibility tests use fixtures.
+
+Only explicit edits write the ZoTracer preferences `extensions.zotero.zotracer.tools.scope` and `extensions.zotero.zotracer.tools.skillChoices`. No database migration is needed. To roll back the inventory, remove the tool view bindings and restore the previous tracking controls and refresh entry point. Older builds ignore both preferences. Leave client settings and managed hooks in place.
 
 ## Data flow
 

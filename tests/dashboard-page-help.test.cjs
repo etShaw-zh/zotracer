@@ -130,3 +130,29 @@ test("the link is selectable when neither launch nor clipboard is available", as
   await click();
   assert.deepEqual(prompts, [base + ".html#activity"]);
 });
+
+test("the tool chapters use the current tracking and skill management controls", () => {
+  const { readFileSync } = require("node:fs");
+  const { renderGuideBody } = require("../site/scripts/guide.mjs");
+  for (const [locale, file] of [
+    ["en-US", "doc/guide.md"],
+    ["zh-CN", "doc/guide-zhCN.md"],
+  ]) {
+    const { body } = renderGuideBody(readFileSync(file, "utf8"));
+    const labels = l10n.tables[locale];
+    for (const [view, keys] of [
+      ["connectors", ["tools-configured", "tools-tracking", "mcp-connect"]],
+      [
+        "skills",
+        ["tools-range", "tools-include", "tools-exclude", "tools-restore"],
+      ],
+    ]) {
+      const section = body.split('id="' + view + '"')[1].split("<h2")[0];
+      for (const key of ["tools-mine", "tools-rescan", ...keys])
+        assert.ok(
+          section.includes(labels[key]),
+          file + " #" + view + " missing " + key,
+        );
+    }
+  }
+});
