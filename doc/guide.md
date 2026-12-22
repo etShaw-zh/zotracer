@@ -124,10 +124,20 @@ Monthly and yearly reports use ordinary Zotero activity. Their **recorded days**
 
 ## MCP and local API
 
-Open **Tools → MCP** to check Zotero’s listening address. You can enable the two recording options independently.
+Open **Tools → MCP → Mine** to see which agents have an MCP service configured. Select an agent and enter a search term to narrow the list. Open a row or select an agent icon to check each instance, including its local name and scope. **Configured · untested** means ZoTracer found a configuration. It has not contacted the service.
+
+For Codex and Claude Code, ZoTracer looks for **Plugin-managed** services in a limited set of declarations in the local plugin cache. Search by plugin or marketplace name to find them. **Plugin enabled**, **Plugin disabled** and **Plugin status unknown** refer only to the plugin setting. They do not tell you whether the service is enabled or running, or whether activity tracking is on.
+
+In **Scan scope**, choose the agents to check on both tool pages. For an extra MCP configuration file, enter its absolute path under the corresponding agent. Use **Rescan** after changing a client’s settings. If one file is unreadable, check its permissions or format and rescan. You can still view results from other agents.
+
+Opening the list and rescanning leave client files untouched. ZoTracer keeps the inventory on this device and never runs the configured commands. Installation, removal and connection tests are unavailable.
+
+Open **Discover** to browse community recommendations. Use **Refresh catalog** to check for updates without rescanning your agents. **No recommendations yet** means the catalog is available but has no connectors to recommend. If the update fails, you can still browse a saved copy. **Mine** works even without a catalog.
+
+Expand **Activity tracking and local API** in **Mine** to see Zotero’s listening address and manage the two recording options independently.
 
 - **Zotero Skill and the local API** Allow local API access in Zotero’s settings, enable **Record Zotero Skill / Local API activity**, and point the Skill to the address shown here. Other applications using these endpoints may also generate records.
-- **MCP** First verify that your client can already search via Zotero MCP or Beaver. Choose **Connect** next to the client to set up activity tracking. Complete any authorization steps and try another search. The latest receipt shows when ZoTracer last received a call.
+- **MCP** First verify that your client can already search via Zotero MCP or Beaver. Select **Connect tracking** beside the client to add a reporting hook. Complete any authorization steps and try another search. The latest receipt shows when ZoTracer last received a call. Disconnecting tracking leaves the MCP service in place.
 
 Select **AI research** to review calls. For manual setup, a custom port or a proxy, expand **Advanced settings** and follow the [detailed setup instructions](mcp.md#english-setup).
 
@@ -135,7 +145,17 @@ Select **AI research** to review calls. For manual setup, a custom port or a pro
 
 ## Skills
 
-The Skill page is reserved for future workflows. If you already use Zotero Skill, open **Tools → MCP** to configure local API recording. Skill installation and sync are not yet available.
+Open **Tools → Skill → Mine** to find skills for Zotero, literature reviews, academic writing and research analysis. Search by skill name, description, plugin or marketplace and filter by agent. Open a row to compare sources and versions. Two skills with the same name can come from different projects. **Shared** means agents use the same files. Finding files alone cannot confirm that the client loaded a skill or that its dependencies are available.
+
+**Matching SKILL.md** means the text matches at different locations. ZoTracer compares only complete `SKILL.md` files up to 16 KiB. Other files may differ, so each entry keeps its own display preference.
+
+If **Mine** shows no results, select **View items needing review** when available to see pending skills that match your current filters.
+
+Open **Manage scope** to review the agents included on both tool pages or enter the absolute path of an extra skills folder. If a skill is missing from the list, check **Needs review** and **Other**. Choose **Include** to show it or **Exclude** to hide it. To undo a manual choice, find the skill under **Included manually** or **Excluded**. Choose **Restore automatic classification** to let ZoTracer use the skill’s source, name and description again.
+
+These choices stay in ZoTracer after a **Rescan** and leave skill files unchanged.
+
+In **Discover**, filter recommended skills by task or agent. **Refresh catalog** checks the community catalog and leaves your skills and choices unchanged. Withdrawing a recommendation leaves local files intact. ZoTracer shows the reason alongside a matched skill in the inventory. This page does not install, update or sync skills. To record Zotero Skill requests, go to **Tools → MCP → Mine → Activity tracking and local API**.
 
 <!-- guide:settings #data-and-privacy -->
 
@@ -149,7 +169,7 @@ Reading history stays on your device. Anonymous statistics are off by default. O
 
 Choose your appearance and interface language. Reload the dashboard to apply a new language. This tab also shows your version and lets you check for updates.
 
-**Community catalog** checks the ZoTracer website for journals, connectors and skills every 24 hours by default. Turn off **Check for community catalog updates automatically** to keep using the local copy. This setting is independent of plugin updates. Catalog checks leave Zotero feeds and local tools alone and never upload your library contents.
+**Community catalog** checks the ZoTracer website for journals, connectors and skills every 24 hours by default. If you turn off **Check for community catalog updates automatically**, you can still use the local copy and select **Refresh catalog** in Journal Radar or either tool’s **Discover** tab. ZoTracer saves verified updates in your Zotero profile. Catalog checks are independent of plugin updates. They never refresh subscriptions, scan local tools or upload your library or tool inventory.
 
 <!-- guide:settings-status -->
 

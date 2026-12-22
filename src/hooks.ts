@@ -11,6 +11,7 @@ import { createZToolkit } from "./utils/ztoolkit";
 
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
+import { ToolInventory } from "./modules/agents/inventory";
 import { McpReceiver } from "./modules/mcpReceiver";
 import { HttpClient } from "./utils/http";
 import { prepareWhatsNew } from "./modules/whatsNew";
@@ -59,6 +60,7 @@ async function onStartup() {
     ZoTracer?: {
       DatabaseManager?: typeof DatabaseManager;
       Mcp?: McpReceiver;
+      Tools?: ToolInventory;
       HttpClient?: typeof HttpClient;
       ResearchNavigation?: ResearchNavigation;
       Diagnostics?: DiagnosticLog;
@@ -134,6 +136,7 @@ async function onStartup() {
   if (Zotero.closing || storageStopped) return;
   registry = createRegistry(createRegistryPlatform());
   plugin.Registry = registry;
+  plugin.Tools = new ToolInventory(undefined, registry);
   plugin.JournalSources = createJournalSources(registry, {
     stopped: () => storageStopped,
   });

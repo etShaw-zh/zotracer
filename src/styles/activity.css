@@ -1109,21 +1109,6 @@
   color: var(--green);
 }
 
-#view-skills .card {
-  display: grid;
-  place-items: center;
-  gap: 16px;
-  padding: 64px 20px;
-  color: var(--muted);
-}
-
-#view-skills [data-icon] {
-  background: var(--soft);
-  color: var(--green);
-  padding: 15px;
-  border-radius: 14px;
-}
-
 .mcp-client small,
 .mcp-state small {
   display: block;

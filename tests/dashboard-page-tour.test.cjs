@@ -373,7 +373,7 @@ test("switching page, entering a modal and closing the window remove all transie
     await dashboard("rankings");
   click();
   assert.ok(overlays.length);
-  ui.view = "skills";
+  ui.view = "settings";
   ui.updatePageTour();
   assert.equal(entry.hidden, true);
   assert.equal(overlays.length, 0);
@@ -426,4 +426,31 @@ test("the first digest tour explains finding journals and checking existing feed
   assert.match(find("page-tour-message").textContent, /Find journals/);
   assert.match(find("page-tour-message").textContent, /Check again/);
   assert.equal(find("page-tour-highlight").style.top, "340px");
+});
+
+test("tool tours teach filtering, inspection and scope without starting a scan or activating tracking", async () => {
+  for (const view of ["connectors", "skills"]) {
+    const { entry, click, find, ui, overlays } = await dashboard(view);
+    assert.equal(entry.hidden, false);
+    let tab = "mine";
+    ui.toolTab = () => tab;
+    ui.activateTools = () => assert.fail("unexpected activation");
+    click();
+    assert.match(find("page-tour-message").textContent, /Mine/);
+    click("next");
+    assert.match(find("page-tour-message").textContent, /agent/i);
+    click("next");
+    assert.match(
+      find("page-tour-message").textContent,
+      /scope|inspect|tracking/i,
+    );
+    tab = "discover";
+    ui.updatePageTour();
+    assert.equal(overlays.length, 0);
+    click();
+    assert.ok(overlays.length);
+    click("next");
+    click("next");
+    assert.match(find("page-tour-message").textContent, /Return to Mine/i);
+  }
 });

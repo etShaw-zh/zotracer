@@ -291,3 +291,75 @@ test("t() interpolates arguments and falls back to the message id", () => {
   assert.equal(l10n.t("subs-page", { page: 2, pages: 5 }), "Page 2 of 5");
   assert.equal(l10n.t("does-not-exist"), "does-not-exist");
 });
+
+test("local inventory, privacy, tracking and tool tours are translated together", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    assert.doesNotMatch(table.get("view-connectors-title"), /[（(]/);
+    for (const key of [
+      "tools-mine",
+      "tools-discover",
+      "tools-agent",
+      "tools-rescan",
+      "tools-range",
+      "tools-pending",
+      "tools-excluded",
+      "tools-restore",
+      "tools-scope",
+      "tools-tracking",
+      "tools-configured",
+      "tools-no-catalog",
+      "page-tour-connectors",
+      "page-tour-skills",
+      "page-tour-tools-filter",
+    ])
+      assert.ok(table.get(key), locale + " " + key);
+  }
+});
+
+test("tool catalogs distinguish unavailable snapshots, empty results and recommendation statuses", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    const labels = new Set();
+    for (const key of [
+      "tools-no-catalog",
+      "tools-unavailable",
+      "tools-empty-catalog",
+      "tools-degraded",
+      "tools-deprecated",
+      "tools-withdrawn",
+      "tools-affected",
+    ]) {
+      const label = table.get(key);
+      assert.ok(label, locale + " " + key);
+      assert.ok(!labels.has(label), locale + " ambiguous " + key);
+      labels.add(label);
+    }
+    assert.ok(
+      table.get("tools-unavailable").includes(table.get("tools-mine")),
+      locale,
+    );
+  }
+});
+
+test("skill evidence separates plugin status, matching files and pending review in every language", () => {
+  for (const locale of LOCALES) {
+    const table = messages(locale);
+    const states = ["enabled", "disabled", "unknown"].map((state) =>
+      table.get("tools-plugin-" + state),
+    );
+    assert.ok(states.every(Boolean), locale + " missing plugin status");
+    assert.equal(new Set(states).size, states.length, locale);
+    for (const key of ["tools-duplicate", "tools-duplicate-note"])
+      assert.match(table.get(key), /SKILL\.md/, locale + " " + key);
+    assert.deepEqual(
+      placeholders(table.get("tools-pending-hint")),
+      ["count"],
+      locale,
+    );
+    assert.ok(
+      table.get("tools-no-skills").includes(table.get("tools-range")),
+      locale,
+    );
+  }
+});

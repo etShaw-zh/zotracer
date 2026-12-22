@@ -2,7 +2,9 @@
 
 **计划草案 · 2026-12-22**　配套文档为 [ZoTracer 产品设计](product-design-zhCN.md)。这里的阶段是可单独验证、可回退的交付范围。阶段编号用于跟踪依赖，不等同于发行版本号或交付日期。
 
-**S3 适配服务与跨日去重已通过本地验收，尚未公开部署。** [本地服务](../services/feeds/README.md)登记了 4 个 Frontiers 期刊，Springer 仅回放验证。公开推荐仍使用官方源。 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S4 的启动接线和[只读接口联调](#s1-与-s4-的分工和只读接口)仍待完成。
+**S1 社区目录、S2 原生订阅与 S4 本地工具已通过三方隔离联调。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S1 与 S4 已通过[只读接口联调](#s16-试点与联调)，期刊雷达、连接器和技能共用目录服务。
+
+**S3 适配服务与跨日去重已通过本地验收，尚未公开部署。** [本地服务](../services/feeds/README.md)登记了 4 个 Frontiers 期刊，Springer 仅回放验证。公开推荐仍使用官方源。
 
 ## 从哪里开始
 
@@ -235,11 +237,13 @@ export interface ToolRegistry {
 
 **本地进度。** [试点记录与复测方法](../registry/pilot-2026-12-22.md)覆盖 46 本期刊。macOS 26.6.2、Zotero 10.0.11 上，40 个官方源通过订阅、连续刷新、匹配和复制检查，6 个待复核源不分发。文献雷达读取 707 条记录。20 个源可预览，另 20 个 Springer 源受页面跳转限制。旧版兼容性用 S1.5 提交 `ac0e46a` 在本地复演，工具分片可为空。尚未部署线上目录。
 
-S4 分支 `b7c5e5e` 的工具清单已通过临时注入目录服务的离线检查。真实启动钩子和跨模块回归仍待 S4 接入，本阶段未改动 S4 工作树。
+联调分支 `codex/s1-s4-integration` 基于 S1 `c578670` 和 S4 `b7c5e5e`。[插件启动](../src/hooks.ts)时，期刊雷达、连接器和技能共用一个目录服务。macOS 26.6.2 上的隔离 Zotero 10.0.11 加载联调版 XPI，显示 40 本内置期刊。连接器和技能的正式分片均为空。使用临时 Agent 配置和本地模拟的更新响应，验证工具匹配、增量刷新、撤回、坏包回退和离线读取。两种主题下，进入页面和重扫均未改写 Agent 文件或调用 `clientStates()`。
+
+在无界面的 Zotero 中检查两个工具页的“我的”和“发现”，覆盖 8 种语言、深浅主题和宽窄窗口（最窄 900 × 640）。128 组布局测量均未发现超过 4 像素的横向溢出。
 
 - [x] **试点目录。** 以 30–50 本为首批目标，覆盖教育学、教育技术、学习科学、人工智能教育和计算机科学。先收录可复核的官方源。在隔离 Zotero 中重复刷新，检查稳定标识、去重和卷期页码等原生字段。对照原生条目和[文献雷达实际读取的字段](../src/modules/radarSources.ts)，核对标题、原文链接、作者、日期、摘要、DOI 和刊名。记录分版本结果、字段缺失与待适配清单。未通过的候选留待复核，适配源按 S3 验收后上线。
 - [x] **验收 S1。** 用试点目录和一个旧版兼容客户端复演“提交 → 构建 → 更新 → 筛选 → 识别订阅 → 复制”。再破坏新版分片，断言旧目录、状态和原生订阅仍可用。核对官网入口及反馈表单不自动附加本地数据。工具目录为空时也应独立通过。
-- [ ] **与 S4 联调。** S4 负责 `tests/registry-tools.test.cjs`，结合双方样例逐行验证下表，S1 配合检查目录服务及请求次数。S4 尚未合入时以替身验证 S1，联调项保持未勾选，不阻塞只读期刊功能。只有双方实装通过后才能标记工具页社区联调完成。
+- [x] **与 S4 联调。** [跨模块回归](../tests/registry-tools.test.cjs)使用实际目录服务、工具清单与页面逻辑，对两类工具分别验证下表，另覆盖双窗口共享首次扫描、重扫时切换到“发现”、跨窗口刷新、读取期间的撤回和显示名称被过滤的情况，共 20 项。[生命周期测试](../tests/shutdown.test.cjs)检查服务共享与退出清理。
 
 | 场景                             | S1 的可观察结果                            | S4 的可观察结果                                      |
 | -------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
@@ -249,7 +253,7 @@ S4 分支 `b7c5e5e` 的工具清单已通过临时注入目录服务的离线检
 | 撤回、坏包与回退                 | 旧副本可读，已知撤回仍生效                 | 停止新推荐，保留本地实例和原因，不自动卸载           |
 | 目录在线但某 Agent 无权限        | 推荐可浏览，未收到本地信息                 | 局部提示受限，其他 Agent、自建技能和原有追踪仍可用   |
 
-**复测命令。** 对应新测试落地后按行执行，预期各组均无失败。站点构建还需核对索引与新旧分片。最后一组在 S4 接线后运行，另执行[每阶段共同检查](#每个阶段的共同检查)。
+**复测命令。** 按行执行下列回归和[每阶段共同检查](#每个阶段的共同检查)。核对站点索引与 XPI 内置目录的版本，并逐字节比较四个分片。
 
 ```sh
 node --test tests/registry-contract.test.cjs tests/registry-build.test.cjs
@@ -265,7 +269,14 @@ node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-con
 
 ## S2 从订阅源列表走到第一份日报
 
-**本地进度。** 2026-12-22，[共享订阅服务](../src/modules/journalSubscriptions.ts)已接入期刊雷达和文献雷达。[隔离实机验证](feed-compatibility-zhCN.md#s2-订阅与日报联调)中，两个窗口同时订阅只创建了一条记录。手动生成本地日报时，8 条进入筛选，生成 1 条推荐。改为指定来源后，第二个源首刷失败，重试沿用原订阅，日报仍只读取选定的第一个源。全量 1,106 项测试、类型检查、站点和插件构建通过。
+**本地进度。** 2026-12-22，[共享订阅服务](../src/modules/journalSubscriptions.ts)已接入期刊雷达和文献雷达。[隔离实机验证](feed-compatibility-zhCN.md#s2-订阅与日报联调)中，两个窗口同时订阅只创建了一条记录。手动生成本地日报时，8 条进入筛选，生成 1 条推荐。改为指定来源后，第二个源首刷失败，重试沿用原订阅，日报仍只读取选定的第一个源。S2 单独验收时，1,106 项测试、类型检查、站点和插件构建通过。
+
+**三方联调。** `codex/s1-s2-s4-integration` 基于 S2 `34f554a` 与 S1 × S4 `b5513be`。在 macOS 26.6.2 的隔离 Zotero 10.0.11 中加载同一份 XPI。使用两本期刊的公开源、临时 Agent 文件和本地模拟的目录更新响应，未部署线上目录。
+
+- 两个窗口同时首次打开同类工具时共用一次扫描。工具目录更新期间，另一窗口的期刊预览可以继续。重扫中从期刊页撤回推荐，切换到工具“发现”时不会重新显示旧条目。
+- 两个期刊窗口并发订阅，第三个窗口在订阅成功后及第二本期刊等待重试时重扫连接器。重扫和目录离线回退均未改变原生订阅、日报设置或历史。重试后订阅 ID 不变，日报继续只读取选定来源。
+- 8 种语言、深浅主题和宽窄窗口下测量期刊详情及两个工具页的“我的”和“发现”，共 160 组。最窄 900 × 640，所测容器未发现超过 4 像素的横向溢出。采用无界面宿主的 DOM 测量。
+- [三方回归](../tests/registry-subscriptions-tools.test.cjs)另外验证技能目录刷新在原生保存前撤回期刊源时停止创建，并保留本地技能实例。
 
 - [x] **S2.1** 用可注入的原生 Feed 接口模拟创建前已存在、双击、两个窗口同时提交、超时后实际已创建、权限不足、无效源和首次刷新失败。断言对同一来源最多产生一个原生订阅。另测“初查未订，提交前重查失败、元数据缺失或别名冲突”，断言创建调用数为零。
 - [x] **S2.2** 根据 S0 验证记录实现原生写入。按等价来源共享进行中的操作，提交前重查。检查 `readSubscriptionSources()` 返回的 `issues` 和 URL，无法排除重复时停止创建，显示“状态未知”并允许重查。创建后回读，区分“未创建”“无法确认”“已创建但更新失败”。在 `await feed.updateFeed()` 后检查 `feed.lastCheckError`，HTTP 503 时该调用仍可能正常返回。刷新失败只重试拉取，不能再次创建。
@@ -273,6 +284,7 @@ node --test tests/registry-tools.test.cjs tests/tool-list.test.cjs tests/mcp-con
 - [x] **S2.4** 验证 `feedIds === null` 与指定 ID 数组两条路径。订阅不得调用雷达设置保存、触发付费请求或改写待确认预览。首扫以本地加入时间回看七天，后续保留两小时重叠，失败的来源不推进扫描进度。日报保存和通知沿用既有事务。
 
 ```sh
+node --test tests/registry-subscriptions-tools.test.cjs tests/registry-tools.test.cjs tests/local-tools.test.cjs tests/tool-list.test.cjs
 node --test tests/journal-subscriptions.test.cjs tests/journal-radar.test.cjs tests/subscriptions.test.cjs tests/radar-sources.test.cjs tests/radar-service.test.cjs tests/radar-engine.test.cjs tests/radar-store.test.cjs
 node --test tests/discovery-navigation.test.cjs tests/discovery-ui.test.cjs tests/dashboard-page-tour.test.cjs tests/site-guide.test.cjs tests/shutdown.test.cjs
 ```
@@ -313,9 +325,10 @@ node scripts/registry/pilot-zotero.mjs --adapters
 - [ ] **S4.3 合并与范围。** 按可验证来源区分同名不同项目，保留同一客户端的多个实例和本地自建项。先匹配社区技能，再在本机用名称、说明和学术关键词筛选。增加待确认、手动纳入、排除、恢复和扫描范围设置。单独保存人工偏好，缓存重建后仍有效。
 - [ ] **S4.4 工具页面。** 复用 S0 的操作区和帮助入口，实现“我的 / 发现”、搜索、列表计数、Agent 状态列、详情和重扫。在“我的”中保留社区未收录的本地连接器和相关技能，在“发现”中展示推荐依据和已有状态。未开放写入前只显示可用操作。将现有追踪设置归入独立区域。
 - [ ] **S4.5 回归与脱敏。** 新增 `tests/agent-inventory.test.cjs`、`tests/skill-inventory.test.cjs`、`tests/tool-list.test.cjs`。注入伪凭据，断言界面数据、日志、诊断和网络请求均不含凭据。关闭一个客户端目录权限后，其余结果、已有记录开关和修复功能继续可用。进入页面、重扫、目录刷新和追踪回执分别断言扫描次数与写入次数。两个工具页共享同一范围的扫描结果，切页或关闭后忽略旧请求。
+- [x] **S4.6 真实环境验收改进。** 对照本机 Codex 与 Claude Code 的主配置和插件缓存，补扫插件托管的 MCP 声明。分开显示插件开关、服务配置和活动追踪状态。排除投资论点等学术误判，允许从空列表查看待确认项。标记不同位置的同文本技能，保留独立实例及人工选择。核对首次进入、重扫和筛选的耗时，验证文件未变。
 
 ```sh
-node --test tests/agent-inventory.test.cjs tests/skill-inventory.test.cjs tests/tool-list.test.cjs tests/mcp-clients.test.cjs tests/mcp-installer.test.cjs tests/mcp-connector-view.test.cjs tests/local-api-activity.test.cjs
+node --test tests/agent-inventory.test.cjs tests/agent-plugins.test.cjs tests/plugin-mcp.test.cjs tests/skill-inventory.test.cjs tests/local-tools.test.cjs tests/tool-list.test.cjs tests/mcp-clients.test.cjs tests/mcp-installer.test.cjs tests/mcp-connector-view.test.cjs tests/local-api-activity.test.cjs
 ```
 
 **验收。** 准备两个 Agent、一个自建连接器、一个共享技能、一个无关技能和两份同名不同来源的技能。核对筛选、归类和人工修正，比较扫描前后客户端文件，内容必须不变。**回退。** 关闭新扫描与目录页，恢复既有追踪界面，不改任何客户端配置。

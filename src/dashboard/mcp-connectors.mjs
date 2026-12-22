@@ -213,15 +213,14 @@ export function bindConnectors(ui, zotero) {
     reload.disabled = true;
     ui.text("mcp-health", "");
     try {
-      if (rescan && receiver?.clientStates) {
-        scanning = receiver.clientStates().catch(() => null);
+      if (rescan && receiver?.inspectTracking) {
+        scanning = receiver.inspectTracking().catch(() => null);
       }
       const [rows, states] = await Promise.all([
         ui.manager.getMcpConnectorStatus(),
         scanning,
       ]);
       if (request !== revision || ui.view !== "connectors") return;
-      // clientStates may have just repaired the runtime or failed to sync it.
       sync();
       if (states !== undefined)
         devices = new Map((states || []).map((s) => [s.client, s]));

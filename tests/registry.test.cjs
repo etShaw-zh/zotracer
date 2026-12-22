@@ -1,146 +1,18 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const { createHash } = require("node:crypto");
-const { parse } = require("yaml");
-const esbuild = require("esbuild");
-const { structuredClone, TextEncoder, TextDecoder } = globalThis;
+const {
+  data,
+  first,
+  json,
+  loadRegistry,
+  next,
+  pack,
+  setup,
+  url,
+} = require("./helpers/registry-platform.cjs");
 const day = 86400000;
-const url = "https://zotracer.xiaojianjun.cn/registry/";
-const json = (value) => JSON.stringify(value) + "\n";
-const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const fixture = (file) =>
-  parse(
-    fs
-      .readFileSync("registry/fixtures/" + file + ".yaml", "utf8")
-      .replaceAll(".example/", ".test/"),
-  );
-const data = {
-  taxonomy: Object.fromEntries(
-    ["disciplines", "topics", "tasks", "agents"].map((key) => [
-      key,
-      parse(fs.readFileSync("registry/taxonomy/" + key + ".yaml", "utf8")),
-    ]),
-  ),
-  journals: [fixture("journals/example-education")],
-  connectors: [fixture("connector")],
-  skills: [fixture("skill")],
-};
-function pack(patch = {}, dayNumber = 1) {
-  const shards = {},
-    files = {};
-  for (const [kind, items] of Object.entries({ ...data, ...patch })) {
-    const text = (shards[kind] = json(items)),
-      sha256 = sha(text);
-    files[kind] = {
-      path: "v1/" + kind + "." + sha256 + ".json",
-      sha256,
-      bytes: Buffer.byteLength(text),
-    };
-  }
-  const identity = { schemaVersion: 1, minPluginVersion: "2.3.0", files };
-  const generatedAt = new Date(Date.UTC(2026, 10, dayNumber)).toISOString();
-  return {
-    manifest: { ...identity, revision: sha(json(identity)), generatedAt },
-    shards,
-  };
-}
-const first = pack();
-const next = pack({ skills: [{ ...data.skills[0], version: "2.0.0" }] }, 2);
-const copy = structuredClone;
-let createRegistry;
-test.before(async () => {
-  const { registryValidatorPlugin } = await import(
-    "../scripts/registry/plugin.mjs"
-  );
-  const result = await esbuild.build({
-    entryPoints: ["src/modules/registry.ts"],
-    bundle: true,
-    write: false,
-    format: "cjs",
-    platform: "browser",
-    target: "firefox115",
-    plugins: [registryValidatorPlugin],
-    logLevel: "silent",
-  });
-  const code = result.outputFiles[0].text;
-  assert.doesNotMatch(code, /new Function\(|node:fs|publisher\.example/);
-  const holder = { exports: {} };
-  new Function("module", code)(holder);
-  createRegistry = holder.exports.createRegistry;
-});
-function setup(options = {}) {
-  const timers = new Set(),
-    calls = [],
-    files = { bundled: json(first), ...options.files };
-  let now = Date.UTC(2026, 11, 1),
-    auto = options.auto ?? true,
-    changed;
-  const env = {
-    files,
-    timers,
-    calls,
-    remote: copy(next),
-    cancelled: false,
-    advance: (ms) => {
-      now += ms;
-    },
-    setAuto: (value) => {
-      auto = value;
-      changed?.();
-    },
-  };
-  const platform = {
-    version: "2.3.0",
-    locale: () => "zh-CN",
-    now: () => now,
-    autoUpdate: () => auto,
-    setTimer(fn, delay) {
-      const timer = {
-        delay,
-        fire() {
-          timers.delete(timer);
-          fn();
-        },
-      };
-      timers.add(timer);
-      return () => timers.delete(timer);
-    },
-    observeAutoUpdate(fn) {
-      changed = fn;
-      return () => {
-        changed = undefined;
-      };
-    },
-    async read(key) {
-      return files[key];
-    },
-    async write(key, value, active) {
-      if (env.failWrite === key) throw Error("disk");
-      if (active()) files[key] = value;
-    },
-    async fetch(address) {
-      calls.push(address);
-      if (env.offline) throw Error("private path /Users/example");
-      await env.pause?.(address);
-      const { manifest, shards } = env.remote;
-      if (address === url + "manifest.json") return Buffer.from(json(manifest));
-      const kind = Object.keys(manifest.files).find(
-        (k) => address === url + manifest.files[k].path,
-      );
-      if (!kind) throw Error("unknown file");
-      return Buffer.from(shards[kind]);
-    },
-    cancel() {
-      env.cancelled = true;
-    },
-    digest: async (b) => sha(b),
-    encode: (t) => new TextEncoder().encode(t),
-    decode: (b) => new TextDecoder("utf8", { fatal: true }).decode(b),
-  };
-  env.registry = createRegistry(platform);
-  return env;
-}
+const copy = globalThis.structuredClone;
+test.before(loadRegistry);
 
 test("local snapshots prefer validated cache then bundle, and hide installation metadata", async () => {
   const { registry: r, calls, files } = setup();

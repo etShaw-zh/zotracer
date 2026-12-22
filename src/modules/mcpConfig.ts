@@ -45,6 +45,7 @@ function validate(node: JsonNode) {
   node.children?.forEach(validate);
 }
 
+export { settings as parseClientSettings };
 function settings(source: string) {
   const errors: ParseError[] = [];
   const tree = parseTree(source, errors, { allowTrailingComma: true });
