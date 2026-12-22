@@ -661,3 +661,54 @@ test("only Discover can check the catalog, and a scope change invalidates cached
   assert.equal((await service.open("skills")).local.length, 0);
   assert.ok(reads.length > count);
 });
+
+test("minimal MCP retirements retain only unambiguous, previously verified local associations", async () => {
+  const { load, write, catalog, stored } = fixture();
+  write(
+    ".codex/config.toml",
+    '[mcp_servers.same]\ncommand="npx"\nargs=["preview"]',
+  );
+  const key = { id: "paper", source: "https://code.example/lab/preview" };
+  const active = { ...key, target: "npm:preview", name: "same" };
+  const retired = {
+    ...key,
+    status: "withdrawn",
+    statusReason: "Verification revoked",
+  };
+  catalog.entries = () => [retired];
+  assert.equal(
+    (await load().scan("connectors")).local[0].communityId,
+    undefined,
+  );
+  for (const status of ["withdrawn", "deprecated"]) {
+    const service = load();
+    catalog.entries = () => [active];
+    const before = await service.scan("connectors");
+    assert.equal(before.local[0].communityId, key.id);
+    catalog.entries = () => [{ ...retired, status }];
+    const next = await service.view("connectors");
+    assert.equal(next.catalog.length, 0);
+    assert.equal(next.local[0].statusReason, retired.statusReason);
+    assert.deepEqual(next.local[0].instances, before.local[0].instances);
+    assert.equal((await service.scan("connectors")).local[0].status, status);
+  }
+  for (const [initial, replacement] of [
+    [[active], { ...retired, source: "https://code.example/other/preview" }],
+    [[active], { ...retired, id: "other" }],
+    [[active], { ...retired, target: "npm:different" }],
+    [[active], { ...retired, target: "untrusted" }],
+    [[active], { ...retired, resourcePath: "other" }],
+    [[active, { ...active, id: "alias" }], retired],
+    [[{ ...active, source: "" }], { ...retired, source: "" }],
+  ]) {
+    const service = load();
+    catalog.entries = () => initial;
+    await service.scan("connectors");
+    catalog.entries = () => [replacement];
+    assert.equal(
+      (await service.view("connectors")).local[0].communityId,
+      undefined,
+    );
+  }
+  assert.equal(stored.size, 0);
+});

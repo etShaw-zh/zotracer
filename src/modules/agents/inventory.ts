@@ -44,6 +44,12 @@ async function normalizeCatalog(
           : await serverIdentity(files, item.target || "");
       return {
         identity,
+        minimalRetirement:
+          kind === "connectors" &&
+          item.target === undefined &&
+          (item.status === "withdrawn" || item.status === "deprecated") &&
+          !!source &&
+          (item.resourcePath === undefined || !!path),
         data: {
           id: "catalog:" + id,
           communityId: id,
@@ -159,6 +165,12 @@ type Snapshot = { clients: ClientState[]; groups: Groups; scannedAt: number };
 
 export class ToolInventory {
   private snapshots = new Map<Kind, Snapshot>();
+  // A minimal retirement may omit the target. Remember only confirmed
+  // associations for this scan scope, never inferred names or raw endpoints.
+  private connectorMatches = new Map<
+    string,
+    { key: string; source: string; resourcePath: string }
+  >();
   private catalogs = new Map<Kind, Catalog>();
   private revisions = new Map<Kind, symbol>();
 
@@ -239,6 +251,7 @@ export class ToolInventory {
     }
     this.prefs.set(prefix + "scope", JSON.stringify(settings), true);
     this.snapshots.clear();
+    this.connectorMatches.clear();
     this.revisions.clear();
   }
 
@@ -367,11 +380,28 @@ export class ToolInventory {
     const choices = this.read("skillChoices") ?? {};
     // Ambiguous catalog evidence must not assign an arbitrary community ID.
     const matches = new Map<string, Catalog[number] | null>();
-    for (const item of catalog)
-      if (item.identity)
-        matches.set(item.identity, matches.has(item.identity) ? null : item);
+    for (const item of catalog) {
+      let identity = item.identity;
+      if (item.minimalRetirement) {
+        const previous = this.connectorMatches.get(item.data.communityId);
+        if (
+          previous &&
+          previous.source === item.data.source &&
+          previous.resourcePath === item.data.resourcePath
+        )
+          identity = previous.key;
+      }
+      if (identity) matches.set(identity, matches.has(identity) ? null : item);
+    }
+    if (kind === "connectors") this.connectorMatches.clear();
     const local = (snapshot?.groups ?? []).map(({ key, ...group }) => {
       const match = matches.get(key)?.data;
+      if (kind === "connectors" && match?.source)
+        this.connectorMatches.set(match.communityId, {
+          key,
+          source: match.source,
+          resourcePath: match.resourcePath,
+        });
       const choice = choices[group.id];
       const classification =
         kind !== "skills"
