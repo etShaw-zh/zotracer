@@ -16,6 +16,7 @@ test("every dashboard language offers an independent, dismissible page tour", as
       "journal-radar",
       "journal-search",
       "journal-status",
+      "journal-recommendations",
       "journal-details",
       "journal-subscribe",
       "journal-review",
@@ -26,6 +27,11 @@ test("every dashboard language offers an independent, dismissible page tour", as
     ]) {
       assert.ok(messages["page-tour-" + key], locale + " needs " + key);
     }
+    const hint = messages["page-tour-journal-recommendations"];
+    assert.ok(hint.includes(messages["journal-recommended-only"]), locale);
+    assert.ok(hint.includes(messages["settings-update-title"]), locale);
+    assert.match(hint, /90/, locale);
+    assert.ok(messages["journal-rule-unavailable"], locale);
   }
   assert.equal(tables["zh-CN"]["page-tour-button"], "页面引导");
   assert.equal(tables["en-US"]["page-tour-button"], "Page tour");
@@ -324,6 +330,7 @@ test("the journal tour explains subscription without changing filters, opening f
     "#journal-domains",
     "#journal-search",
     "#journal-status",
+    ".journal-only",
     "#journal-reset",
     "#journal-refresh",
     ".journal-summary",
@@ -336,6 +343,7 @@ test("the journal tour explains subscription without changing filters, opening f
     );
   }
   controls.get("#journal-domains").box = rect(145, 65);
+  controls.get(".journal-only").box = rect(286, 132);
   controls.get(".journal-actions").box = rect(644, 270);
   controls.get(".journal-subscribe").box = rect(562, 270);
   controls.get(".journal-manual").box = rect(601, 270);
@@ -345,7 +353,14 @@ test("the journal tour explains subscription without changing filters, opening f
   click("next");
   assert.match(find("page-tour-message").textContent, /status/i);
   click("next");
+  assert.match(find("page-tour-progress").textContent, /3\s*\/\s*5/);
+  assert.match(find("page-tour-message").textContent, /library.*90 days/i);
+  assert.match(find("page-tour-message").textContent, /Settings.*Updates/);
+  assert.equal(find("page-tour-highlight").style.left, "286px");
+  click("next");
   assert.match(find("page-tour-message").textContent, /preview/i);
+  assert.match(find("page-tour-message").textContent, /access/i);
+  assert.match(find("page-tour-message").textContent, /withdrawn.*Zotero/i);
   click("next");
   assert.match(find("page-tour-message").textContent, /Subscribe in Zotero/);
   assert.match(find("page-tour-message").textContent, /manually/i);

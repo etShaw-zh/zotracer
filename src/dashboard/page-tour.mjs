@@ -73,6 +73,11 @@ function steps(ui, doc) {
       return [
         ["journal-search", "#journal-domains", "#journal-search"],
         ["journal-status", "#journal-status"],
+        [
+          "journal-recommendations",
+          ".journal-only",
+          "#journal-recommended-only",
+        ],
         hasFeeds
           ? ["journal-details", ".journal-summary", "#journal-list"]
           : ["journal-reset", "#journal-reset", "#journal-search"],

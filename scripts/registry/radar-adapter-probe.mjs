@@ -1,6 +1,13 @@
 // Manual live check in an isolated profile. Only the published ID, counts
 // and fixed state labels may leave this process, never native item values.
-const reviewed = ["frontiers-in-psychology-all", "springer-10639-all"];
+const reviewed = [
+  "frontiers-in-psychology-all",
+  "springer-10639-all",
+  "frontiers-in-computer-science-all",
+  "frontiers-in-artificial-intelligence-all",
+  "frontiers-in-robotics-and-ai-all",
+  "frontiers-in-virtual-reality-all",
+];
 export function radarSourceIds(ids) {
   if (
     new Set(ids).size !== ids.length ||
@@ -26,6 +33,20 @@ const fields = [
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function check(ok) {
   if (!ok) throw Error("Radar adapter probe failed");
+}
+
+// A verified fallback is useful evidence, but does not qualify the source
+// for the next release. Require a fresh, measurable gain on both passes.
+export function radarOutcome({ first, second }) {
+  const passes = [first, second];
+  if (passes.some((p) => p.state === "failed")) return "native-fallback";
+  return passes.every(
+    (p) =>
+      p.state === "fresh" &&
+      fields.some((field) => p.radar[field] > p.baseline[field]),
+  )
+    ? "supplemented"
+    : "needs-review";
 }
 
 export async function checkRadarAdapters(sources, rows, api) {
@@ -139,13 +160,14 @@ export async function checkRadarAdapters(sources, rows, api) {
         row.stage = pass + " fields";
         if (info.state === "failed") check(same(baseline, papers));
         else if (
-          id === "frontiers-in-psychology-all" &&
+          id.startsWith("frontiers-") &&
           result.baseline.doi < result.count
         )
           // A successful Frontiers download alone does not prove that
           // Radar actually received a verified article identifier.
           check(result.radar.doi > result.baseline.doi);
       }
+      row.outcome = radarOutcome(row);
       row.stage = "verified";
     } catch {
       row.failed = true;

@@ -4,7 +4,7 @@
 
 **S1 社区目录、S2 原生订阅与 S4 本地工具已通过三方隔离联调。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S1 与 S4 已通过[只读接口联调](#s16-试点与联调)，期刊雷达、连接器和技能共用目录服务。
 
-**S3 转向社区规则与插件本地适配。** 已完成 S3.1–S3.6 的独立原型和跨日去重。S3.7 已复现同址竞争，保留官方订阅，暂不开放原生修正。S3.8 和 S3.9 已完成从期刊候选到逐源核验的试点。S3.10 和 S3.11 已完成两套本机解析模板、独立规则构建、更新与回退的本地验证。S3.12 已按来源接入文献雷达并在隔离配置验证补充与回退。[S3.13](#s313-现有期刊雷达中的文库推荐) 已在期刊雷达原列表接入文库推荐。当前目录仍用官方源，暂不部署公网 RSS 服务。
+**S3 已完成本地试点。** S3.1–S3.6 验证独立原型和跨日去重。S3.7 已复现同址竞争，保留官方订阅，暂不开放原生修正。S3.8–S3.11 完成期刊候选导入、逐源核验、本机解析和规则更新与回退。S3.12–S3.13 已接入文献雷达字段补充与期刊雷达文库推荐。[S3.14](#s314-试点验收与分批开放) 在 11 个官方源完成隔离实测，首批构建允许五刊补充，公网尚未发布。
 
 ## 从哪里开始
 
@@ -404,18 +404,21 @@ node scripts/registry/pilot-zotero.mjs --adapters
 
 ### S3.14 试点验收与分批开放
 
-- [ ] 使用 `registry/pilot-2026-12-22.md` 和 `services/feeds/pilot-2026-12-22.md` 对照基线，另记本轮实际环境和结果。覆盖 4 个 Frontiers、Springer 10639、OJS 的 RSS / Atom 和 npj 原生对照。按平台报告候选、发现、正式收录数量及字段变化，未通过的源不因同平台成功而上线。
-- [ ] 在临时配置连续刷新两次，改题、补摘要并新增论文，再启停插件和更换规则版本。确认原生条目、阅读状态、文献雷达当日与次日结果。复测两个期刊窗口与工具重扫、目录撤回和离线回退。用合成文库验证推荐，检查窄窗口、键盘和多语言。
-- [ ] 更新 `registry/README.md`、`registry/CONTRIBUTING.md`、`services/feeds/README.md`、`doc/feed-compatibility-zhCN.md`、中英文指南和期刊页引导。说明访问授权边界、模板撤回、推荐依据与关闭方法。新功能分别记录验证版本和退回官方流程的步骤。
+- [x] **逐源对照。** [试点报告](../registry/pilot-s3-14.md)对照 S1.6、S3 独立服务与 S3.12 基线。11 个源各刷新两次，每轮 202 条。五个 Frontiers 源共 100 篇补齐四项字段。Springer 10639 的匿名请求受限，OJS RSS2、Atom 和 npj 使用原生结果。npj 匿名预览待复查。
+- [x] **联合回归。** 合成回放验证改题、补摘要、新增、已读状态、停用重启和次日去重。双窗口联调覆盖订阅、工具重扫、文库推荐、开关同步、窄窗口和键盘焦点。离线重启复测规则升级与撤回。自动测试覆盖目录撤回及损坏分片。八语深浅主题另在合成页面核对。
+- [x] **分批构建与用户说明。** [清单](../registry/rss-release.json)限定首批绑定，完整模板仍须通过校验和回放。更新[维护者指南](../registry/CONTRIBUTING.md#分批验收)、[独立服务说明](../services/feeds/README.md)、[兼容性记录](feed-compatibility-zhCN.md#s314-分批验收)、中英文手册与五步引导，分别说明授权、推荐、规则撤回与退回官方的步骤。
 
-**复测入口。** 下面新增测试与 `--local-adapters` 参数随对应子阶段落地。每组先复现缺失行为，修复后应全部通过，最后执行[共同检查](#每个阶段的共同检查)。实机验证只使用隔离配置。
+**复测入口。** 运行下列验证和[共同检查](#每个阶段的共同检查)。实机验证只使用隔离配置。全部参数及公开源清单见[试点复测](../registry/pilot-s3-14.md#复测)。
 
 ```sh
 node --test tests/registry-openalex.test.cjs tests/registry-discovery.test.cjs tests/registry-contributions.test.cjs tests/registry-pilot.test.cjs
 node --test tests/feed-rules.test.cjs tests/feed-adapters.test.cjs tests/local-feed-adaptation.test.cjs tests/local-feed-cache.test.cjs tests/registry-feed-rules.test.cjs tests/registry-pages.test.cjs tests/registry-platform.test.cjs
 node --test tests/journal-recommendations.test.cjs tests/journal-sources.test.cjs tests/journal-radar.test.cjs tests/journal-subscriptions.test.cjs tests/registry-subscriptions-tools.test.cjs
+node --test tests/radar-sources.test.cjs tests/registry-rule-publish.test.cjs tests/registry-zotero.test.cjs tests/dashboard-page-tour.test.cjs
 npm run build:site
 npm run build
+node scripts/registry/pilot-zotero.mjs --journal-windows
+node scripts/registry/pilot-zotero.mjs --adapters
 node scripts/registry/pilot-zotero.mjs --local-adapters
 node scripts/registry/pilot-zotero.mjs --radar-adapters
 ```
@@ -539,4 +542,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S3.14 扩大试点，联合验证期刊推荐、原生订阅和文献雷达字段补充。保持 S1 × S2 × S4 隔离联调通过，继续补充 S0.4 兼容矩阵。
+**下一步。** S3.14 已完成本地验收。发布前按[分批开放记录](../registry/pilot-s3-14.md)核对官方目录、规则清单和站点构建。继续补充 S0.4 兼容矩阵，单独复查 npj 预览与 Springer 访问条件。

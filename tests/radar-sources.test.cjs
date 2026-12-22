@@ -266,3 +266,250 @@ test("supplementation gets only successful native candidates with detached GUIDs
   );
   assert.deepEqual(await run(), native);
 });
+
+// Share only profile files, preferences and the synthetic native database
+// between starts. Each start gets new registry, adapter and library services.
+async function radarPilot(t) {
+  const { readFileSync } = require("node:fs");
+  const {
+    loadRegistry,
+    pack,
+    rulePack,
+    setup,
+  } = require("./helpers/registry-platform.cjs");
+  const { digest } = require("./helpers/tool-files.cjs");
+  const {
+    createLocalAdapter,
+  } = require("../src/modules/feeds/localAdapter.ts");
+  const {
+    createLocalFeedCache,
+  } = require("../src/modules/feeds/localFeedCache.ts");
+  const rule = require("../registry/adapters/frontiers-rss.json");
+  const { journals } = require("../scripts/registry/catalog.mjs").readCatalog();
+  const journal = journals.find(
+    (j) => j.journalId === "frontiers-in-computer-science",
+  );
+  const {
+    sourceId,
+    officialUrl: url,
+    scope,
+  } = journal.sources.find((s) => s.scope === "all");
+  const xml = readFileSync("services/feeds/fixtures/frontiers.xml", "utf8");
+  const guid =
+    "https://www.frontiersin.org/articles/10.3389/fcomp.2026.example";
+  const { db, item, scanRadarSources } = fixture();
+  t.after(() => db.closeDatabase());
+  item(201, 7, 1, { 3: journal.title });
+  item(202, 7, 2, { 3: journal.title });
+  const subscriptions = [],
+    downloads = [];
+  const preferences = new Map(),
+    snapshots = new Map();
+  const Zotero = {
+    DB: db,
+    Prefs: preferences,
+    Libraries: {
+      userLibraryID: 7,
+      getAll: () =>
+        subscriptions.map(({ libraryID }) => ({
+          libraryID,
+          libraryType: "feed",
+        })),
+    },
+    Feeds: { getAll: () => subscriptions },
+  };
+  const modules = new Map();
+  const load = (name) =>
+    loadTS("src/modules/" + name + ".ts", { URL, Zotero }, modules);
+  const { createJournalSources } = load("journalSources");
+  const { createJournalRecommendations } = load("journalRecommendations");
+  const { readSubscriptionSources } = load("subscriptions");
+  await loadRegistry();
+  const catalog = pack({ journals });
+  let current;
+  t.after(() => current?.stop());
+  async function boot() {
+    current?.stop();
+    const env = setup({ files: current?.env.files, auto: false });
+    env.remote = catalog;
+    env.offline = !!current;
+    env.rss = rulePack(catalog, [rule]);
+    const clock = () => now;
+    const cache = createLocalFeedCache({
+      now: clock,
+      digest,
+      read: (id) => snapshots.get(id),
+      write: (id, text, active) => active() && snapshots.set(id, text),
+      download(binding) {
+        downloads.push([binding.source.url, binding.version]);
+        return env.offline ? { error: "network" } : { xml };
+      },
+      stop() {},
+    });
+    const adapter = createLocalAdapter(env.registry, cache, preferences, clock);
+    const recommendations = createJournalRecommendations(
+      async () => new Set(),
+      clock,
+    );
+    const service = createJournalSources(env.registry, {
+      adapter,
+      recommendations,
+      selectedFeedIds: async () => [21],
+    });
+    current = {
+      env,
+      service,
+      stop() {
+        recommendations.stop();
+        adapter.stop();
+        env.registry.stop();
+      },
+      async publish(template) {
+        env.rss = rulePack(catalog, [template]);
+        await env.registry.refresh("manual");
+      },
+      async scan(cached = false) {
+        const { sources } = await readSubscriptionSources();
+        return scanRadarSources(sources, {}, now, active, now, service, cached);
+      },
+    };
+    await env.registry.refresh("manual");
+    return current;
+  }
+
+  function retireSource() {
+    journal.sources = [
+      { sourceId, scope, status: "withdrawn", statusReason: "Retired" },
+    ];
+    current.env.remote = pack({ journals }, 2);
+    current.env.rulesOffline = true;
+  }
+
+  function subscribe() {
+    subscriptions.push({ libraryID: 21, name: "Private title", url });
+    item(101, 21, 1, { 5: guid });
+    db.sqlite
+      .prepare("UPDATE feedItems SET guid=?,readTime=? WHERE itemID=101")
+      .run(guid, scanTime(0));
+    const changes = () =>
+      db.sqlite.prepare("SELECT total_changes() AS n").get().n;
+    const before = changes();
+    return () => assert.equal(changes(), before);
+  }
+  return { boot, subscribe, retireSource, sourceId, url, downloads, rule };
+}
+
+test("two journal readers see a local recommendation yield to an official subscription during tool scans", async (t) => {
+  const { toolFiles } = require("./helpers/tool-files.cjs");
+  const { boot, subscribe, retireSource, sourceId, url, downloads, rule } =
+    await radarPilot(t);
+  const first = await boot();
+  const { env, service } = first;
+  const readers = () => Promise.all([service.read(), service.read()]);
+  for (const view of await readers()) {
+    const { rows } = view.filter({ recommendedOnly: true });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].source.sourceId, sourceId);
+    assert.equal(rows[0].recommendation.collected, 2);
+  }
+  await service.adaptation(sourceId, url, "enable");
+  assert.deepEqual(downloads, []);
+
+  // A native subscription appears while both readers are open.
+  const verifyReadOnly = subscribe();
+  const native = await first.scan(true);
+  assert.equal(native.candidates[0].doi, "");
+  const files = toolFiles();
+  const { registry } = env;
+  const tools = files.load({
+    snapshot: registry.snapshot,
+    onChange: registry.onChange,
+    refresh: (trigger) => registry.refresh(trigger, "catalog"),
+  });
+  const changes = [0, 0];
+  const watchers = changes.map((_, i) =>
+    registry.onFeedRuleChange(sourceId, url, () => changes[i]++),
+  );
+  assert.equal((await tools.scan("skills")).local.length, 0);
+  files.write(
+    ".claude/skills/writing/SKILL.md",
+    "---\nname: Academic writing\n---",
+  );
+  const [a, b, views, skills] = await Promise.all([
+    first.scan(),
+    first.scan(),
+    readers(),
+    tools.scan("skills"),
+  ]);
+  for (const view of views) {
+    assert.equal(view.filter({ recommendedOnly: true }).rows.length, 0);
+    assert.equal(
+      view.filter({ status: "subscribed" }).rows[0].matches[0].libraryId,
+      21,
+    );
+  }
+  assert.equal(skills.local.length, 1);
+  assert.deepEqual(files.effects, []);
+  assert.deepEqual(a, b);
+  assert.equal(a.candidates[0].doi, "10.3389/fcomp.2026.example");
+  assert.deepEqual(a.library, native.library);
+  assert.deepEqual(a.cursors, native.cursors);
+  assert.deepEqual(changes, [0, 0]);
+  // A catalog retirement arriving via the tools view vetoes a warm RSS cache.
+  retireSource();
+  assert.equal((await tools.view("skills", true)).local.length, 1);
+  assert.deepEqual(changes, [1, 1]);
+  for (const off of watchers) off();
+  assert.equal(await service.adaptation(sourceId, url), null);
+  assert.deepEqual(await first.scan(), native);
+  assert.deepEqual(downloads, [[url, rule.version]]);
+  verifyReadOnly();
+});
+
+test("rule upgrades and rollback replace fresh Radar fields, withdrawal blocks reuse across offline restarts", async (t) => {
+  const { rulePack } = require("./helpers/registry-platform.cjs");
+  const { boot, subscribe, sourceId, url, downloads, rule } =
+    await radarPilot(t);
+  const first = await boot();
+  const verifyReadOnly = subscribe();
+  const native = await first.scan();
+  await first.service.adaptation(sourceId, url, "enable");
+  const full = await first.scan();
+  assert.ok(full.candidates[0].doi);
+  // A compatible new template drops DOI output. The previous fresh snapshot
+  // cannot be reused, even when Radar explicitly asks for cached results.
+  await first.publish({
+    ...rule,
+    version: rule.version + 1,
+    fields: { date: rule.fields.date },
+  });
+  assert.deepEqual(await first.scan(true), native);
+  const upgraded = await first.scan();
+  assert.deepEqual(upgraded.candidates[0].supplement.fields, ["date"]);
+  assert.equal(upgraded.candidates[0].doi, "");
+  const restored = await boot();
+  assert.equal((await restored.service.read()).issue, "offline");
+  assert.deepEqual(await restored.scan(), upgraded);
+  const { env } = restored;
+  env.offline = false;
+  await restored.publish({ ...rule, version: rule.version + 2 });
+  assert.deepEqual(await restored.scan(), full);
+  // The withdrawal must survive even a broken replacement payload.
+  env.rss = rulePack(env.remote, [], [rule.id]);
+  env.rss.text = "damaged";
+  await env.registry.refresh("manual");
+  assert.equal(await restored.service.adaptation(sourceId, url), null);
+  assert.deepEqual(await restored.scan(), native);
+  const retired = await boot();
+  assert.deepEqual(await retired.scan(), native);
+  assert.equal(
+    (await retired.service.read()).filter({ status: "subscribed" }).rows.length,
+    1,
+  );
+  assert.deepEqual(downloads, [
+    [url, rule.version],
+    [url, rule.version + 1],
+    [url, rule.version + 2],
+  ]);
+  verifyReadOnly();
+});

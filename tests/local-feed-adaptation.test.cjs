@@ -120,6 +120,30 @@ function fixture(kind = "frontiers") {
   return state;
 }
 
+test("two open details follow only their own source choice, without a preview", async () => {
+  const s = fixture();
+  const changes = [];
+  const listen = (name, id = s.sourceId) =>
+    s.service.watchAdaptation(id, s.url, (enabled) =>
+      changes.push([name, enabled]),
+    );
+  const first = listen("first");
+  listen("second");
+  listen("unrelated", "other");
+  await s.inspect("status");
+  await s.inspect("enable");
+  first();
+  await s.inspect("disable");
+  s.adapter.stop();
+  await s.inspect("enable");
+  assert.deepEqual(changes, [
+    ["first", true],
+    ["second", true],
+    ["second", false],
+  ]);
+  assert.equal(s.requests.length, 0);
+});
+
 test("only explicit previews and opt-in radar scans can request a verified source", async () => {
   const s = fixture();
   await s.service.read();

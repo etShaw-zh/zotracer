@@ -10,6 +10,7 @@ import { resolveRule } from "./rules.ts";
 
 type Registry = {
   feedRule(id: string, url: string): Promise<FeedRule | null>;
+  onFeedRuleChange?(id: string, url: string, listener: () => void): () => void;
 };
 type Preferences = {
   get(id: string): unknown;
@@ -90,6 +91,7 @@ export function createLocalAdapter(
 ) {
   let stopped = false;
   const revisions = new Map<string, number>();
+  const choices = new Set<(id: string) => void>();
   const enabled = (id: string, url: string) =>
     !stopped && preferences.get(id) === url;
 
@@ -124,6 +126,13 @@ export function createLocalAdapter(
     if (action === "enable" || action === "disable") {
       preferences.set(id, action === "enable" ? url : "");
       revisions.set(id, (revisions.get(id) ?? 0) + 1);
+      for (const listener of choices) {
+        try {
+          listener(id);
+        } catch {
+          // A closed dashboard cannot undo a saved preference.
+        }
+      }
     }
     const preview = action === "preview" || action === "retry";
     const info = preview
@@ -267,10 +276,26 @@ export function createLocalAdapter(
 
   return {
     adaptation,
+    watchAdaptation(
+      id: string,
+      url: string,
+      refresh: (choice?: boolean) => void,
+    ) {
+      const notify = (changed: string) => {
+        if (changed === id) refresh(enabled(id, url));
+      };
+      const off = registry.onFeedRuleChange?.(id, url, refresh);
+      if (!stopped) choices.add(notify);
+      return () => {
+        choices.delete(notify);
+        off?.();
+      };
+    },
     enabled,
     supplement,
     stop() {
       stopped = true;
+      choices.clear();
       cache.stop();
     },
   };

@@ -127,7 +127,9 @@ node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews 
 2. **限定字段。** [Schema](schemas/adapter.schema.json)和[本机校验](../src/modules/feeds/rules.ts)共同限制字段及操作。日期只取文章元素，注明在线发表日 `online-first` 或卷期日期 `issue`。不能确认发表日时保留官方结果。DOI 必须通过文章链接、GUID 和刊码核对。作者按元素顺序保留，摘要提取可见文本，刊名和电子 ISSN 来自目录。缺失值保持为空。
 3. **记录证据。** 保留模板 `id`，修订时递增 `version`，登记维护者和 `evidence` 对应的 `registry/<evidence>.md`。`schemaVersion` 和 `minEngineVersion` 目前均为 1。`example` 指向[平台合成样例](../services/feeds/fixtures/)。新增操作须随引擎代码审核。模板只允许选择已有转换。
 4. **仅为有证据的差异增加例外。** v1 允许单一绑定的 `exception.date` 指定日期字段大小写和日期含义。必须提供独立的 `registry/fixtures/adapters/<example>.xml` 并用该来源实际回放。参见[合成样例](fixtures/adapters/frontiers-issue.xml)和[例外测试](../tests/feed-rules.test.cjs)。示例不能作为修改正式刊物的依据。
-5. **核验并回退。** 运行下面的离线检查。核对新旧条目、作者顺序、修订与新增、原始 GUID、独立服务输出。按[试点记录](adapter-pilot.md#验证与限制)在隔离 Zotero 中复测。按[发布与回退说明](README.md#适配规则的发布与回退)检查两份索引。修正错误绑定或恢复已验证内容时递增 `version`，同步更新有效绑定的测试清单。永久撤回时保留模板文件和审核依据，将 `status` 改为 `withdrawn`，不得删除或复用已撤回 ID。撤回单个官方来源时同时移除模板中的对应绑定。
+5. **核验。** 运行下面的离线检查。核对新旧条目、作者顺序、修订与新增、原始 GUID、独立服务输出。按[试点记录](adapter-pilot.md#验证与限制)在隔离 Zotero 中复测。通过[分批验收](#分批验收)后才进入下一步。
+6. **选择发布范围。** 将本批获准补充字段的精确 `sourceId` 加到 [rss-release.json](rss-release.json) 数组，逐项对应已审核的模板绑定。模板中的其他来源仍可隔离复测。增减已发布模板的来源时即使只改清单，也要递增该模板的 `version`。构建后按[发布与回退说明](README.md#适配规则的发布与回退)检查两份索引，再打开规则分片核对实际下发的 ID。
+7. **修正或撤回。** 单刊适配异常时，可从清单移除该来源并递增版本，保留同一模板的其他可用绑定。回退错误内容须以更高版本发布已验证的内容。禁止清空已发布模板的全部绑定来代替撤回。永久撤回模板时将其 `status` 改为 `withdrawn`，从清单移除所有对应来源，保留模板文件、ID 和审核依据。撤回单个官方来源时也要同步处理发布清单和模板绑定，避免继续提供适配。
 
 ```sh
 node --test tests/feed-*.test.cjs tests/registry-adapters.test.cjs tests/registry-zotero.test.cjs
@@ -135,6 +137,44 @@ node --test tests/registry-rule-publish.test.cjs tests/registry-feed-rules.test.
 npm run build:registry
 npm run build:feeds
 ```
+
+### 分批验收
+
+[本轮记录](pilot-s3-14.md)对照[首批官方源](pilot-2026-12-22.md)、[发现试点](discovery-pilot.md)和[独立服务回放](../services/feeds/pilot-2026-12-22.md)。新增批次按平台和内容范围列出以下数据，注明日期、操作系统、Zotero 和插件版本、目录版本、模板版本及验证方式。
+
+1. **本批发现。** 从同一批次的 `discover-feeds.mjs` 输出按平台列出候选期刊、发现地址、实机通过和完成人工原文核验的来源。平台未命中单列。已核等价地址只算一个来源，同刊不同范围分别核验。把已收录来源复测与本批新增分开。缺少批次数据时注明未采集。仓库内的 OpenAlex 示例只用于测试。
+2. **正式目录。** 按 `sourceId` 核对在册和待审数量。仅 `active`、`degraded` 计入当前可用量，单列未通过的原因。下方命令只对照仓库中的官网和官方地址，统计模板能直接复原的 URL。它不访问网络。OJS 的发现依赖官网 HTML，未提供该页时即使平台匹配也不会生成地址。
+3. **实机验收。** 在独立配置中逐源连续刷新两次，分开记录 Zotero 原生条目、匿名预览、文献雷达补充前后的字段数和分母。用同一份合成输入复验改题、补摘要、新增、已读状态、跨日报去重及启停。另用合成文库验证推荐，关闭后检查订阅和逐源补充设置。不要将回放、服务端转换或预览结果计入插件真实补充数。
+
+在仓库根目录用 Node.js 24 运行。每行统计一个平台或订阅格式，`matched` 为主页匹配发现模板的源数，`generated` 为生成地址与官方 URL 完全相同的源数。此处的 `sources` 含待审项，不含已停用或撤回项。若一本期刊有多个范围，期刊数与来源数可能不同。
+
+```sh
+node --input-type=module <<'NODE'
+import { readJournalInventory } from "./scripts/registry/catalog.mjs";
+import { discoverPage, readDiscoveryRules } from "./scripts/registry/discovery-rules.mjs";
+const rules = readDiscoveryRules();
+const totals = Object.create(null);
+for (const journal of readJournalInventory().journals) {
+  const hit = discoverPage(journal.homepage, undefined, rules);
+  for (const { status, officialUrl } of journal.sources) {
+    if (!["pending", "active", "degraded"].includes(status)) continue;
+    const url = new URL(officialUrl);
+    const format = /\/WebFeedGatewayPlugin\/(rss2|atom)$/.exec(url.pathname);
+    const group = format ? "OJS " + format[1] : url.hostname;
+    const row = totals[group] ??= {
+      sources: 0, matched: 0, generated: 0, active: 0, degraded: 0, pending: 0,
+    };
+    row.sources++;
+    row[status]++;
+    if (hit.platform) row.matched++;
+    if (hit.links.some(link => link.feedUrl === officialUrl)) row.generated++;
+  }
+}
+console.table(totals);
+NODE
+```
+
+**判定和退出。** 分别给出官方源、规则绑定和本机推荐的结论。仅为证据充分的来源开放对应能力。遇到身份漂移、写入异常、许可不明或访问受限时，暂停受影响的能力并记录复测条件。仅使用公开或获授权的测试输入，不转交 Cookie、登录令牌或机构代理配置。缺少登录权限时保留原生结果。修订或撤回按[模板审核步骤](#声明式适配模板)操作。核对新索引后，在客户端刷新目录并复测断网重启。尚未收到撤回的离线客户端可先手动[退回官方字段](README.md#分批开放)。
 
 ### 连接器与学术技能
 
@@ -158,7 +198,7 @@ npm run build:registry
 npm run build:site
 ```
 
-只提交相关 YAML、脱敏样例和必要的测试。不要把 `dist/`、候选查询结果或真实用户数据加入提交。PR 说明可以直接使用下列清单。
+只提交相关目录记录、模板、发布清单、脱敏证据和必要的测试。不要把 `dist/`、候选查询结果或真实用户数据加入提交。PR 说明可以直接使用下列清单。
 
 - [ ] 关联 Issue、资源 ID、变更范围、公开来源及审核依据。
 - [ ] 说明新增、修订、停用或撤回的原因，列出与旧版本的差异。

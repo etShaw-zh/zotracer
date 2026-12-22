@@ -39,7 +39,7 @@ const third = {
     "Participants tried different methods for sharing research data across teams.",
 };
 
-function trial(id, raw, fixed) {
+function trial(id, raw, fixed, fillAbstract = false) {
   const source =
     id === "springer"
       ? springerReplay
@@ -62,15 +62,27 @@ function trial(id, raw, fixed) {
     issn: corrected.issn,
   };
   const dateTag = id === "springer" ? "pubDate" : "pubdate";
-  const updated = official.replace(raw[0].title, corrected.title).replace(
-    "</channel>",
-    `<item>
+  // The original replay is also a frozen XML compatibility fixture. Only
+  // the extended pilot revises a second, previously abstract-less article.
+  const abstract = "Participants reviewed their peers' classroom feedback.";
+  const revise = (items) =>
+    items.slice(1).map((item) => (fillAbstract ? { ...item, abstract } : item));
+  const updated = official
+    .replace(raw[0].title, corrected.title)
+    .replace(second.title + "</title>", (title) =>
+      fillAbstract
+        ? title + "<description>" + abstract + "</description>"
+        : title,
+    )
+    .replace(
+      "</channel>",
+      `<item>
       <title>${added.title}</title>
       <guid>${id === "springer" ? "sample-article-new" : added.url}</guid>
       <link>${added.url}</link>
       <${dateTag}>${added.date}${id === "springer" ? "" : "T00:00:00Z"}</${dateTag}>
     </item></channel>`,
-  );
+    );
   return {
     id,
     official,
@@ -81,7 +93,7 @@ function trial(id, raw, fixed) {
       official: raw,
       revisedOfficial: [
         { ...raw[0], title: corrected.title },
-        ...raw.slice(1),
+        ...revise(raw),
         {
           ...added,
           journal: "",
@@ -91,12 +103,12 @@ function trial(id, raw, fixed) {
         },
       ],
       adapted: fixed,
-      revised: [corrected, ...fixed.slice(1), added],
+      revised: [corrected, ...revise(fixed), added],
     },
   };
 }
 
-export function pilotCases() {
+export function pilotCases({ fillAbstract = false } = {}) {
   const journal = "Education and Information Technologies";
   const issn = "1573-7608";
   return [
@@ -113,6 +125,7 @@ export function pilotCases() {
         },
         { ...second, journal, issn, doi: "10.1007/s10639-026-example-b" },
       ],
+      fillAbstract,
     ),
     trial(
       "frontiers",

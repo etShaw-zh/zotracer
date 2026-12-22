@@ -15,12 +15,16 @@ export function journalDetails({
   win,
   preview,
   adaptation,
+  watchAdaptation,
 }) {
   let pending,
+    unwatch,
     generation = 0;
 
   function cancel() {
     generation++;
+    unwatch?.();
+    unwatch = undefined;
     cancelPreview();
   }
   function cancelPreview() {
@@ -156,13 +160,16 @@ export function journalDetails({
     error.setAttribute("role", "alert");
     const content = [label, fields, hint, access, error];
     section.append(panel);
-    let current;
+    let current,
+      revision = 0;
 
     function show(value) {
       error.textContent = "";
       if (!value) {
         if (current) {
-          panel.replaceChildren(node("p", "journal-warning", tr("changed")));
+          panel.replaceChildren(
+            node("p", "journal-warning", tr("rule-unavailable")),
+          );
         }
         current = null;
         return;
@@ -210,15 +217,26 @@ export function journalDetails({
     toggle.addEventListener("change", async () => {
       if (toggle.disabled || gone() || !current) return;
       if (pending?.trigger === trigger) cancelPreview();
+      const token = revision;
+      const stale = () => gone() || token !== revision;
+      const focused = win.document.activeElement === toggle;
       toggle.disabled = trigger.disabled = true;
       try {
-        const next = await request(toggle.checked ? "enable" : "disable");
-        if (!gone()) show(next);
+        const next = await request(
+          toggle.checked ? "enable" : "disable",
+          stale,
+        );
+        if (!stale()) show(next);
       } catch {
+        if (stale()) return;
         toggle.checked = current.enabled;
         error.textContent = tr("optimize-error");
       } finally {
-        toggle.disabled = trigger.disabled = false;
+        if (!stale()) {
+          toggle.disabled = trigger.disabled = false;
+          if (focused && win.document.activeElement === win.document.body)
+            (current ? toggle : trigger).focus({ preventScroll: true });
+        }
       }
     });
 
@@ -233,17 +251,28 @@ export function journalDetails({
     }
     // Only inspect a single expanded source. Opening the list does not
     // inspect every cache or visit any publisher.
-    trigger.disabled = true;
-    (async () => {
+    async function status(choice) {
+      if (gone()) return;
+      // The window saving the choice already awaits its own readback.
+      if (typeof choice === "boolean" && current && toggle.checked === choice)
+        return;
+      const token = ++revision;
+      const stale = () => gone() || token !== revision;
+      if (pending?.trigger === trigger) cancelPreview();
+      output.replaceChildren();
+      toggle.disabled = trigger.disabled = true;
       try {
-        const value = await request("status");
-        if (!gone()) show(value);
+        const value = await request("status", stale);
+        if (!stale()) show(value);
       } catch {
         // The official preview and subscription controls remain available.
+        if (!stale()) show(null);
       } finally {
-        trigger.disabled = false;
+        if (!stale()) toggle.disabled = trigger.disabled = false;
       }
-    })();
+    }
+    unwatch = watchAdaptation?.(source.sourceId, source.officialUrl, status);
+    void status();
     return read;
   }
 

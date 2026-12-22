@@ -131,6 +131,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       win,
       preview,
       adaptation: service?.adaptation?.bind(service),
+      watchAdaptation: service?.watchAdaptation?.bind(service),
     });
     const subscriptions = zotero.ZoTracer?.JournalSubscriptions;
     const busy = new Map(),

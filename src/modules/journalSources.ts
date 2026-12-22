@@ -266,6 +266,7 @@ export function createJournalSources(
   }
   return {
     adaptation: adapter?.adaptation,
+    watchAdaptation: adapter?.watchAdaptation,
     supplement,
     onChange(listener: RecommendationListener) {
       return options.recommendations?.onChange(listener) ?? (() => {});

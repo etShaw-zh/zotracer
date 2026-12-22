@@ -8,13 +8,45 @@ test("the radar pilot only accepts its reviewed source IDs", async () => {
   const [frontiers, springer] = radarSourceIds([]);
   assert.equal(frontiers, "frontiers-in-psychology-all");
   assert.equal(springer, "springer-10639-all");
+  const bindings = ["frontiers", "springer"].flatMap((platform) =>
+    require("../registry/adapters/" + platform + "-rss.json").bindings.map(
+      ({ sourceId }) => sourceId,
+    ),
+  );
+  assert.deepEqual(radarSourceIds([]).sort(), bindings.sort());
   assert.deepEqual(radarSourceIds([springer]), [springer]);
   for (const values of [
     [springer, springer],
     ["https://private.example/"],
     ["unknown"],
+    ["npj-science-of-learning-all"],
   ])
     assert.throws(() => radarSourceIds(values));
+});
+
+test("the extended revision fills a missing abstract on an existing article without changing the historical fixture", async () => {
+  const { pilotCases } = await import("../services/feeds/fixtures/pilot.mjs");
+  const springer = pilotCases({ fillAbstract: true })[0];
+  const before = springer.expected.adapted[1];
+  assert.equal(before.abstract, "");
+  assert.equal(pilotCases()[0].expected.revised[1].abstract, "");
+  for (const key of ["revised", "revisedOfficial"]) {
+    const after = springer.expected[key].find((p) => p.url === before.url);
+    assert.ok(after.abstract);
+    assert.ok(springer[key].includes(after.abstract));
+  }
+});
+
+test("both passes must improve fresh fields to demonstrate a supplement", async () => {
+  const { radarOutcome } = await import(
+    "../scripts/registry/radar-adapter-probe.mjs"
+  );
+  const first = { state: "fresh", baseline: { doi: 0 }, radar: { doi: 20 } };
+  for (const second of [
+    { ...first, state: "stale" },
+    { ...first, radar: first.baseline },
+  ])
+    assert.equal(radarOutcome({ first, second }), "needs-review");
 });
 
 test("radar pilot distinguishes anonymous preview failure from native failure and only reports counts", async () => {
@@ -125,6 +157,10 @@ test("radar pilot distinguishes anonymous preview failure from native failure an
     assert.equal(refreshed, 2);
     assert.equal(enabled, false);
     assert.equal(row.stage, "verified");
+    assert.equal(
+      row.outcome,
+      mode === "access" ? "native-fallback" : "supplemented",
+    );
     assert.equal(row.first.native.doi, 0);
     assert.equal(row.second.radar.doi, mode === "access" ? 0 : 1);
     assert.equal(row.second.error, mode === "access" ? "access" : undefined);

@@ -71,6 +71,11 @@ export interface CommunityRegistry extends ToolRegistry {
   refresh(trigger: "enter" | "manual", waitFor?: "catalog"): Promise<void>;
   /** Read a detached binding for this exact official URL. Never fetch. */
   feedRule(sourceId: string, officialUrl: string): Promise<FeedRule | null>;
+  onFeedRuleChange(
+    sourceId: string,
+    officialUrl: string,
+    listener: () => void,
+  ): () => void;
   start(): Promise<void>;
   stop(): void;
 }
@@ -164,6 +169,7 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
   let storedWithdrawals: string | undefined;
   let withdrawalsReady = false;
   const listeners = new Set<() => void>();
+  const ruleListeners = new Set<() => void>();
   let stopped = false,
     started = false;
   let loading: Promise<void> | undefined;
@@ -182,7 +188,31 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
     active,
     () => !stopped,
     ruleCatalog,
+    notifyRules,
   );
+  function notifyRules() {
+    for (const observe of ruleListeners) {
+      try {
+        observe();
+      } catch {
+        // A closing dashboard must not interrupt a safety write.
+      }
+    }
+  }
+  function feedRuleNow(sourceId: string, officialUrl: string) {
+    if (!current || withdrawn.journals.some((s) => s.sourceId === sourceId))
+      return null;
+    const entry = current.data.journals.find((j) =>
+      j.sources.some((s) => s.sourceId === sourceId),
+    );
+    if (!entry || !compatible(entry.minPluginVersion, platform.version))
+      return null;
+    return rules.lookup(
+      current.pack.manifest.files.journals.sha256,
+      sourceId,
+      officialUrl,
+    );
+  }
   function ruleCatalog() {
     if (current)
       return {
@@ -431,6 +461,7 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
     if (stopped) return;
     // Announce v1 immediately. RSS errors must never change its issue or
     // withhold new entries from catalog and tool readers.
+    notifyRules();
     for (const listener of listeners) {
       try {
         listener();
@@ -478,18 +509,23 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
     snapshot,
     async feedRule(sourceId, officialUrl) {
       await ready();
-      if (!current || withdrawn.journals.some((s) => s.sourceId === sourceId))
-        return null;
-      const entry = current.data.journals.find((j) =>
-        j.sources.some((s) => s.sourceId === sourceId),
-      );
-      if (!entry || !compatible(entry.minPluginVersion, platform.version))
-        return null;
-      return rules.lookup(
-        current.pack.manifest.files.journals.sha256,
-        sourceId,
-        officialUrl,
-      );
+      return feedRuleNow(sourceId, officialUrl);
+    },
+    // Only expanded sources subscribe. A rules-only update must not
+    // invalidate a tools page, a library index or an unrelated preview.
+    onFeedRuleChange(sourceId, officialUrl, listener) {
+      const read = () => JSON.stringify(feedRuleNow(sourceId, officialUrl));
+      let previous = read();
+      const observe = () => {
+        const next = read();
+        if (next === previous) return;
+        previous = next;
+        listener();
+      };
+      if (!stopped) ruleListeners.add(observe);
+      return () => {
+        ruleListeners.delete(observe);
+      };
     },
     refresh,
     onChange(listener) {
@@ -510,6 +546,7 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
       if (stopped) return;
       stopped = true;
       listeners.clear();
+      ruleListeners.clear();
       cancelTimer?.();
       unobserve?.();
       platform.cancel();

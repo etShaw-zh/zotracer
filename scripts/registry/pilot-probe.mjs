@@ -3,6 +3,7 @@
 import { checkAdapters } from "./adapter-probe.mjs";
 import { discoverySample } from "./discovery-sample.mjs";
 import { checkRadarAdapters } from "./radar-adapter-probe.mjs";
+import { checkJournalWindows } from "./journal-windows-probe.mjs";
 
 export function verifyIsolation({ root, marker }, actual) {
   if (
@@ -205,6 +206,16 @@ export async function run(config, api) {
     if (!plugin?.JournalSources) throw Error("XPI startup");
     const view = await plugin.JournalSources.read();
     report.xpi = { origin: view.origin, rows: view.filter().counts.all };
+    if (config.mode === "--journal-windows") {
+      if (view.origin !== "bundled") throw Error("Unexpected catalog");
+      const phase = JSON.parse(
+        await IOUtils.readUTF8(config.root + "/phase.json"),
+      );
+      report.windows = {};
+      await checkJournalWindows(phase, report.windows, guard, save);
+      report.complete = true;
+      return;
+    }
     if (radarAdapters) {
       if (view.origin !== "bundled") throw Error("Unexpected catalog");
       await checkRadarAdapters(config.sources, report.feeds, {
@@ -358,9 +369,10 @@ export async function run(config, api) {
     }
     report.complete = true;
   } catch (error) {
-    report.failure = radarAdapters
-      ? "Radar pilot failed"
-      : String(error.message).slice(0, 120);
+    report.failure =
+      radarAdapters || config.mode === "--journal-windows"
+        ? "Radar pilot failed"
+        : String(error.message).slice(0, 120);
   } finally {
     guard();
     await save();

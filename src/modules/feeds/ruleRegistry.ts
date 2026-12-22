@@ -42,6 +42,7 @@ export function createRuleRegistry(
   active: () => boolean,
   alive: () => boolean,
   catalogNow: () => Catalog | undefined,
+  notifyRules: () => void,
 ) {
   let current: (Pack & { entries: Map<string, FeedRule> }) | undefined;
   let pending: Pack | undefined;
@@ -61,8 +62,10 @@ export function createRuleRegistry(
   // writing. Serialize both so an older write can never erase the newer one.
   let writing = Promise.resolve();
   function record(adapters: string[], sources: string[] = []) {
+    const before = withdrawn.size + retired.size;
     merge({ adapters, sources });
     if (!alive()) return Promise.resolve();
+    if (before !== withdrawn.size + retired.size) notifyRules();
     const commit = writing.then(saveLedger);
     writing = commit.catch(() => {});
     return commit;
@@ -194,6 +197,7 @@ export function createRuleRegistry(
     if (stillMatches()) {
       pending = undefined;
       current = validated;
+      notifyRules();
     }
   }
 

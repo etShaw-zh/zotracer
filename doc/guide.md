@@ -101,7 +101,9 @@ Open **Discovery → Journal Radar** to browse community-maintained RSS and Atom
 
 **Fill missing fields in Literature Radar only.** Expand a journal with an available rule to see this option. It starts off. When you enable it, generating a digest may send an anonymous request to the selected official feed. Radar checks article identities and labels the fields it adds. Zotero items, read status and subscription addresses stay unchanged. Turn it off to stop future checks. Earlier digests keep their results.
 
-**On this device.** Use the preview to check access. If access is restricted, retry or visit the journal website to check your access rights. Zotero may still update the subscription successfully. Radar usually reuses verified results for one hour. If an update fails, it shows the last verification time and stops using that copy after 24 hours.
+**On this device.** Use the preview to check a public feed. Requests for missing fields omit login credentials and reject redirects. Zotero may still update the subscription when a preview fails. Visit the journal website to check your access rights. Radar usually reuses verified results for one hour. If an update fails, it shows the last verification time and stops using that copy after 24 hours.
+
+**Rule updates and withdrawals.** The option appears when a compatible rule is available for that official feed. Select **Refresh catalog** to check manually. When the plugin receives a withdrawal, it clears the affected preview and returns to Zotero’s original fields. You can turn off the option while offline without resubscribing.
 
 **Choose feeds for your digest.** With **All subscriptions** enabled, Literature Radar includes the feed in the next regular scan. If you select individual feeds, open **Literature Radar → Schedule → Feed sources**, select the new feed and save. Subscribing leaves your selection, schedule, AI permissions and pending previews unchanged. It does not start a scan.
 

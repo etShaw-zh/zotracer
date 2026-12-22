@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -28,6 +29,7 @@ const subscriptions = mode === "--subscriptions";
 const adapters = mode === "--adapters";
 const local = mode === "--local-adapters";
 const radar = mode === "--radar-adapters";
+const windows = mode === "--journal-windows";
 if (subscriptions && (args.length !== 2 || args[0] === args[1]))
   throw Error(
     "Provide two public source IDs to exercise all and selected feeds",
@@ -49,7 +51,7 @@ if (mode === "--catalog" || subscriptions || radar) {
   }
 }
 if (
-  adapters || local
+  adapters || local || windows
     ? args.length
     : ![
         "--live",
@@ -63,7 +65,7 @@ if (
       args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --local-adapters OR --adapters OR --radar-adapters [sourceId ...] OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --journal-windows OR --local-adapters OR --adapters OR --radar-adapters [sourceId ...] OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
 const fixtures = new Map();
@@ -73,7 +75,7 @@ if (adapters || local) {
   const { pilotCases } = await import(
     "../../services/feeds/fixtures/pilot.mjs"
   );
-  for (const sample of pilotCases()) {
+  for (const sample of pilotCases({ fillAbstract: true })) {
     if (local) {
       inputs.set(sample.id, sample.official);
       fixtures.set(sample.id, {
@@ -133,26 +135,45 @@ for (const dir of [
 ])
   mkdirSync(dir);
 const marker = randomUUID();
-if (radar) {
-  // Build the same reviewed release as Pages, wholly inside the new test
-  // directory. No v1 cache: the XPI's own bundled journals must match it.
-  const { buildRegistry } = await import("../build-registry.mjs");
-  const outDir = root + "/registry";
-  buildRegistry({ outDir, history: root + "/history.json" });
-  const manifest = JSON.parse(
-    readFileSync(outDir + "/rss/manifest.json", "utf8"),
-  );
-  const text = readFileSync(outDir + "/" + manifest.file.path, "utf8");
-  const cache = profile + "/zotracer-registry";
-  mkdirSync(cache);
-  writeFileSync(
-    cache + "/rule-withdrawals.json",
-    JSON.stringify({ adapters: manifest.withdrawn, sources: [] }),
-  );
+const cache = profile + "/zotracer-registry";
+const released = new Set();
+function releaseRules(dir) {
+  const manifest = JSON.parse(readFileSync(dir + "/rss/manifest.json", "utf8"));
+  return {
+    manifest,
+    text: readFileSync(dir + "/" + manifest.file.path, "utf8"),
+  };
+}
+function seedRules({ manifest, text }) {
   writeFileSync(
     cache + "/rules.json",
     JSON.stringify({ manifest, text, checkedAt: new Date().toISOString() }),
   );
+}
+if (radar || windows) {
+  // Only the explicit radar trial may load held-back rules. The offline
+  // dashboard probe starts with the actual release and the XPI's v1 catalog.
+  const { buildRegistry, buildPilotRules } = await import(
+    "../build-registry.mjs"
+  );
+  const outDir = root + "/release";
+  const catalog = buildRegistry({ outDir, history: root + "/history.json" });
+  const release = releaseRules(outDir);
+  for (const rule of JSON.parse(release.text).rules)
+    for (const binding of rule.bindings) released.add(binding.sourceId);
+  const pack = radar
+    ? buildPilotRules(
+        "registry",
+        readCatalog().journals,
+        catalog.files.journals.sha256,
+      )
+    : release;
+  mkdirSync(cache);
+  writeFileSync(
+    cache + "/rule-withdrawals.json",
+    JSON.stringify({ adapters: pack.manifest.withdrawn, sources: [] }),
+  );
+  seedRules(pack);
 }
 const prefs = {
   "zotracer.pilot.marker": marker,
@@ -183,7 +204,7 @@ const prefs = {
 };
 let server;
 const counts = Object.create(null);
-if (mode === "--replay" || adapters || local) {
+if (mode === "--replay" || adapters || local || windows) {
   Object.assign(prefs, {
     "network.proxy.type": 1,
     "network.proxy.http": "127.0.0.1",
@@ -193,6 +214,8 @@ if (mode === "--replay" || adapters || local) {
     "network.proxy.failover_direct": false,
     "network.proxy.no_proxies_on": "127.0.0.1,localhost",
   });
+}
+if (mode === "--replay" || adapters || local) {
   server = createServer((req, res) => {
     const id = req.url.slice(1);
     const content =
@@ -299,9 +322,9 @@ try {
     bundle.outputFiles[0].text +
       "\nfunction install(){}\nfunction uninstall(){}\nfunction shutdown(){}\nasync function startup(){await Pilot.start()}\n",
   );
-  async function launch(restart) {
+  async function launch(restart, phase = "client") {
     const log = openSync(
-      root + (restart ? "/restart.log" : "/client.log"),
+      root + (restart ? "/restart.log" : "/" + phase + ".log"),
       "wx",
     );
     const child = spawn(
@@ -329,8 +352,53 @@ try {
       readFileSync(root + (restart ? "/restart.json" : "/report.json"), "utf8"),
     );
   }
-  const report = await launch(false);
-  if (local) {
+  async function runWindows() {
+    // Simulate already-downloaded snapshots between separate offline
+    // processes. Never write to the working registry or a normal profile.
+    const dir = root + "/candidate";
+    cpSync("registry", dir, { recursive: true });
+    const file = dir + "/adapters/frontiers-rss.json";
+    const template = JSON.parse(readFileSync(file, "utf8"));
+    for (const phase of ["release", "upgrade", "withdrawal"]) {
+      if (phase === "upgrade") {
+        template.version++;
+        template.fields = { date: template.fields.date };
+        writeFileSync(file, JSON.stringify(template));
+        const { buildRegistry } = await import("../build-registry.mjs");
+        const outDir = root + "/v2";
+        buildRegistry({
+          root: dir,
+          outDir,
+          history: root + "/v2.json",
+          previous: root + "/history.json",
+        });
+        seedRules(releaseRules(outDir));
+      }
+      if (phase === "withdrawal") {
+        const ledger = cache + "/rule-withdrawals.json";
+        const state = JSON.parse(readFileSync(ledger, "utf8"));
+        state.adapters.push(template.id);
+        writeFileSync(ledger, JSON.stringify(state));
+      }
+      writeFileSync(
+        root + "/phase.json",
+        JSON.stringify({ phase, version: template.version }),
+      );
+      const result = await launch(false, phase);
+      if (
+        !result.complete ||
+        result.windows?.stage !== "verified" ||
+        result.windows.phase !== phase
+      )
+        throw Error("Journal windows: " + (result.windows?.stage ?? "startup"));
+      console.log(result.version, result.windows);
+      if (phase !== "withdrawal")
+        renameSync(root + "/report.json", root + "/" + phase + ".json");
+    }
+  }
+  const report = windows ? undefined : await launch(false);
+  if (windows) await runWindows();
+  else if (local) {
     const { verifyRequests } = await import("./local-adapter-probe.mjs");
     function verify(run, restart) {
       if (!run.complete || run.localAdapters?.stage !== "verified")
@@ -370,7 +438,12 @@ try {
       throw Error("Incomplete radar pilot");
     for (const row of report.feeds) {
       console.log(JSON.stringify(row));
-      if (row.failed || row.stage !== "verified") process.exitCode = 1;
+      if (
+        row.failed ||
+        row.stage !== "verified" ||
+        (released.has(row.id) && row.outcome !== "supplemented")
+      )
+        process.exitCode = 1;
     }
   } else {
     if (

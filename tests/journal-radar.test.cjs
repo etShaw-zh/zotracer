@@ -149,6 +149,10 @@ async function setup(
   };
   const JournalSources = {
     adaptation,
+    watchAdaptation(id, url, listener) {
+      env.watch = { id, url, listener };
+      return () => (env.watch = undefined);
+    },
     onChange(fn) {
       env.localChange = fn;
       return () => {
@@ -835,6 +839,52 @@ const normalizedPaper = {
   url: "https://www.frontiersin.org/articles/10.3389/fcomp.2026.123",
 };
 
+test("an open journal loses its preview on withdrawal and ignores delayed status without rereading the library", async () => {
+  let rule = localRule;
+  const requests = [];
+  const e = await setup(
+    view(),
+    undefined,
+    undefined,
+    async (_id, _url, action) => {
+      requests.push(action);
+      if (action === "preview")
+        return { ...localRule, state: "fresh", items: [normalizedPaper] };
+      return rule;
+    },
+  );
+  await e.cls("summary")[0].fire();
+  assert.equal(e.watch.id, online.sourceId);
+  assert.equal(e.watch.url, online.officialUrl);
+  await e.cls("preview")[0].fire();
+  assert.equal(e.cls("paper").length, 1);
+  const delayed = Promise.withResolvers();
+  rule = delayed.promise;
+  e.watch.listener();
+  assert.equal(e.cls("paper").length, 0);
+  rule = null;
+  e.watch.listener();
+  await tick();
+  delayed.resolve(localRule);
+  await tick();
+  assert.equal(e.cls("optimize").length, 0);
+  assert.equal(e.cls("preview")[0].disabled, false);
+  rule = localRule;
+  e.watch.listener();
+  await tick();
+  assert.equal(e.cls("optimize").length, 1);
+  assert.equal(e.reads, 1);
+  assert.deepEqual(requests, [
+    "status",
+    "preview",
+    "status",
+    "status",
+    "status",
+  ]);
+  e.ui.closeJournalRadar();
+  assert.equal(e.watch, undefined);
+});
+
 test("local supplements are explicit per official feed, separate from subscriptions, and preview once", async () => {
   const calls = [],
     fallback = [];
@@ -1015,6 +1065,8 @@ test("failed opt-in stays off and a withdrawn rule cannot trigger another previe
   assert.deepEqual(fallback, []);
   assert.equal(e.cls("optimize").length, 0);
   assert.equal(e.cls("paper").length, 0);
+  assert.match(e.cls("adaptation")[0].textContent, /rule.*Zotero/i);
+  assert.equal(e.cls("copy").length, 2);
 });
 
 const recommended = (

@@ -86,6 +86,40 @@ test("the new client consumes the generated RSS release while v1 stays independe
   assert.equal((await front(env)).rule.fields.date.from, "item.pubdate");
 });
 
+test("only an effective rule change notifies the open source, including withdrawal before a broken download", async () => {
+  const env = client();
+  await env.registry.start();
+  let called = 0;
+  const off = env.registry.onFeedRuleChange(sourceId, address, () => called++);
+  const wrong = env.registry.onFeedRuleChange(
+    sourceId,
+    address + "?other",
+    () => (called += 100),
+  );
+  await check(env);
+  assert.equal(called, 1);
+  await check(env);
+  env.rss = rulePack(catalog, [frontiers, { ...springer, version: 2 }]);
+  await check(env);
+  assert.equal(called, 1);
+  env.rss = rulePack(catalog, [{ ...frontiers, version: 2 }, springer]);
+  await check(env);
+  assert.equal(called, 2);
+  env.rss = rulePack(catalog, [springer], [frontiers.id]);
+  env.rss.text = "broken";
+  let atDownload;
+  env.pauseRules = async (url) => {
+    if (url.endsWith(env.rss.manifest.file.path)) atDownload = called;
+  };
+  await check(env);
+  assert.equal(atDownload, 3);
+  assert.equal(called, 3);
+  assert.equal(await front(env), null);
+  off();
+  wrong();
+  env.registry.stop();
+});
+
 test("rules follow manual and automatic checks, coalesce, and reuse bytes on tool-only changes", async () => {
   const env = client(undefined, false);
   const r = env.registry;
