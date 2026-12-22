@@ -303,3 +303,24 @@ test("stop a streaming response that crosses the cap even with a small content-l
   assert.equal(cancelled, true);
   assert.equal(env.parsed.length, 0);
 });
+
+test("the normalized preview stays bounded, plain and safe to open", async () => {
+  const { previewItems } = await import("../src/dashboard/journal-preview.mjs");
+  const rows = previewItems(
+    Array(20).fill({
+      title: "<b>Title</b>",
+      url: "file:///private/location",
+      authors: ["A", "B"],
+      date: "2026-12-23",
+      abstract: "a".repeat(1024),
+      doi: "10.1234/test",
+      journal: "Journal",
+      issn: "0000-0000",
+    }),
+  );
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0].title, "Title");
+  assert.equal(rows[0].authors, "A, B");
+  assert.equal(rows[0].url, "");
+  assert.equal(rows[0].abstract.length, 600);
+});

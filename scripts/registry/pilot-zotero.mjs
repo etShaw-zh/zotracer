@@ -21,17 +21,20 @@ import { buildSync } from "esbuild";
 import { safeFeedURL } from "../../src/dashboard/journal-preview.mjs";
 import { maxFeedBytes } from "../../src/modules/feeds/rss.ts";
 import { readCatalog } from "./catalog.mjs";
+import { radarSourceIds } from "./radar-adapter-probe.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
 const subscriptions = mode === "--subscriptions";
 const adapters = mode === "--adapters";
 const local = mode === "--local-adapters";
+const radar = mode === "--radar-adapters";
 if (subscriptions && (args.length !== 2 || args[0] === args[1]))
   throw Error(
     "Provide two public source IDs to exercise all and selected feeds",
   );
-if (mode === "--catalog" || subscriptions) {
-  const selected = args.splice(0);
+if (mode === "--catalog" || subscriptions || radar) {
+  const requested = args.splice(0);
+  const selected = radar ? radarSourceIds(requested) : requested;
   const urls = new Map();
   for (const journal of readCatalog().journals) {
     for (const source of journal.sources) {
@@ -54,12 +57,13 @@ if (
         "--replay",
         "--catalog",
         "--subscriptions",
+        "--radar-adapters",
       ].includes(mode) ||
       !args.length ||
       args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --local-adapters OR --adapters OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --local-adapters OR --adapters OR --radar-adapters [sourceId ...] OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
 const fixtures = new Map();
@@ -129,6 +133,27 @@ for (const dir of [
 ])
   mkdirSync(dir);
 const marker = randomUUID();
+if (radar) {
+  // Build the same reviewed release as Pages, wholly inside the new test
+  // directory. No v1 cache: the XPI's own bundled journals must match it.
+  const { buildRegistry } = await import("../build-registry.mjs");
+  const outDir = root + "/registry";
+  buildRegistry({ outDir, history: root + "/history.json" });
+  const manifest = JSON.parse(
+    readFileSync(outDir + "/rss/manifest.json", "utf8"),
+  );
+  const text = readFileSync(outDir + "/" + manifest.file.path, "utf8");
+  const cache = profile + "/zotracer-registry";
+  mkdirSync(cache);
+  writeFileSync(
+    cache + "/rule-withdrawals.json",
+    JSON.stringify({ adapters: manifest.withdrawn, sources: [] }),
+  );
+  writeFileSync(
+    cache + "/rules.json",
+    JSON.stringify({ manifest, text, checkedAt: new Date().toISOString() }),
+  );
+}
 const prefs = {
   "zotracer.pilot.marker": marker,
   "extensions.autoDisableScopes": 0,
@@ -336,6 +361,17 @@ try {
       counts,
       report.localAdapters.endpoint,
     );
+  } else if (radar) {
+    if (
+      !report.complete ||
+      report.xpi?.origin !== "bundled" ||
+      report.feeds.length !== sources.length
+    )
+      throw Error("Incomplete radar pilot");
+    for (const row of report.feeds) {
+      console.log(JSON.stringify(row));
+      if (row.failed || row.stage !== "verified") process.exitCode = 1;
+    }
   } else {
     if (
       !report.complete ||

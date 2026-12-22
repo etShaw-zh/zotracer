@@ -4,6 +4,8 @@ import { config, version } from "../package.json";
 import { PluginUpdater } from "./modules/pluginUpdater";
 import { createRegistry, type CommunityRegistry } from "./modules/registry";
 import { createRegistryPlatform } from "./modules/registryPlatform";
+import { createLocalAdapter } from "./modules/feeds/localAdapter";
+import { createLocalFeedCache } from "./modules/feeds/localFeedCache";
 import { createJournalSources } from "./modules/journalSources";
 import { createJournalSubscriptions } from "./modules/journalSubscriptions";
 import { getString, initLocale } from "./utils/locale";
@@ -27,10 +29,13 @@ let storageStopped = false;
 let updateScheduler: UpdateScheduler | undefined;
 let mcpReceiver: McpReceiver | undefined;
 let registry: CommunityRegistry | undefined;
+let localAdapter: ReturnType<typeof createLocalAdapter> | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
+  localAdapter?.stop();
+  localAdapter = undefined;
   registry?.stop();
   registry = undefined;
   diagnostics.record("storage.stopping");
@@ -142,7 +147,16 @@ async function onStartup() {
     onChange: community.onChange,
     refresh: (trigger) => community.refresh(trigger, "catalog"),
   });
+  // Opt in to one reviewed (source ID, official URL) pair on this profile.
+  // A changed endpoint needs a new choice. No preference is written on read.
+  const prefix = config.prefsPrefix + ".dashboard.radarSupplement.";
+  localAdapter = createLocalAdapter(community, createLocalFeedCache(), {
+    get: (id) => Zotero.Prefs.get(prefix + id, true),
+    set: (id, url) => Zotero.Prefs.set(prefix + id, url, true),
+  });
   plugin.JournalSources = createJournalSources(registry, {
+    adapter: localAdapter,
+    selectedFeedIds: () => dbManager.radar.selectedFeedIds(),
     stopped: () => storageStopped,
   });
   plugin.JournalSubscriptions = createJournalSubscriptions(registry, {

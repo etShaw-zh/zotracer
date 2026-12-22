@@ -86,6 +86,8 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
     {
       "../package.json": require("../package.json"),
       "./modules/registry": { createRegistry: () => registry },
+      "./modules/feeds/localAdapter": require("../src/modules/feeds/localAdapter.ts"),
+      "./modules/feeds/localFeedCache": require("../src/modules/feeds/localFeedCache.ts"),
       "./modules/journalSources": loadTS("src/modules/journalSources.ts", {
         Zotero,
         URL,

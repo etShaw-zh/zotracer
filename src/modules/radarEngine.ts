@@ -1,3 +1,4 @@
+import { doiValue } from "./feeds/doi";
 import type {
   RadarEntry,
   RadarPaper,
@@ -6,20 +7,15 @@ import type {
   RadarScan,
   RadarSettings,
   RadarSignal,
+  SupplementField,
 } from "./radarTypes";
+
+export { doiValue };
 
 const DAY = 86400000;
 const separators = new RegExp("[^\\p{L}\\p{N}]+", "gu");
 function fold(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(separators, " ").trim();
-}
-
-export function doiValue(value: string) {
-  const doi = String(value || "")
-    .trim()
-    .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")
-    .toLowerCase();
-  return /^10\.\d{4,9}\/[^\s<>]{1,500}$/.test(doi) ? doi : "";
 }
 
 function doiOf(paper: Pick<RadarPaper, "doi">) {
@@ -77,7 +73,7 @@ export function radarIdentity(paper: RadarPaper): string {
 function mergeCopies(prev: RadarPaper, p: RadarPaper): RadarPaper {
   const [a, b] =
     p.abstract.length > prev.abstract.length ? [p, prev] : [prev, p];
-  return {
+  const merged: RadarPaper = {
     ...a,
     doi: doiOf(a) ? a.doi : b.doi,
     url: a.url || b.url,
@@ -87,6 +83,35 @@ function mergeCopies(prev: RadarPaper, p: RadarPaper): RadarPaper {
     feedKeys: [...new Set([...feedKeys(prev), ...feedKeys(p)])],
     addedAt: Math.max(prev.addedAt, p.addedAt),
   };
+  if (!a.supplement && !b.supplement) return merged;
+
+  // Prefer native evidence from either copy. Keep provenance only for
+  // values actually used, including fields borrowed from the shorter copy.
+  delete merged.supplement;
+  const fields = new Set<SupplementField>([
+    ...(a.supplement?.fields ?? []),
+    ...(b.supplement?.fields ?? []),
+  ]);
+  for (const field of fields) {
+    const first = a.supplement?.fields.includes(field);
+    const second = b.supplement?.fields.includes(field);
+    const from =
+      !a[field]?.length || (first && b[field]?.length && !second) ? b : a;
+    if (field === "authors") merged.authors = from.authors;
+    else merged[field] = from[field] ?? "";
+    const info = from.supplement;
+    if (!info?.fields.includes(field)) continue;
+    const meta = (merged.supplement ??= {
+      fields: [],
+      verifiedAt: info.verifiedAt,
+      stale: false,
+    });
+    meta.fields.push(field);
+    meta.verifiedAt = Math.min(meta.verifiedAt, info.verifiedAt);
+    meta.stale ||= info.stale;
+    if (field === "date") meta.dateMeaning = info.dateMeaning;
+  }
+  return merged;
 }
 
 // Only rejoin current copies known to have appeared together in this issue.

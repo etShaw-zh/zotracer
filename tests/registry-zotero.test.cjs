@@ -1,6 +1,138 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+test("the radar pilot only accepts its reviewed source IDs", async () => {
+  const { radarSourceIds } = await import(
+    "../scripts/registry/radar-adapter-probe.mjs"
+  );
+  const [frontiers, springer] = radarSourceIds([]);
+  assert.equal(frontiers, "frontiers-in-psychology-all");
+  assert.equal(springer, "springer-10639-all");
+  assert.deepEqual(radarSourceIds([springer]), [springer]);
+  for (const values of [
+    [springer, springer],
+    ["https://private.example/"],
+    ["unknown"],
+  ])
+    assert.throws(() => radarSourceIds(values));
+});
+
+test("radar pilot distinguishes anonymous preview failure from native failure and only reports counts", async () => {
+  const { checkRadarAdapters } = await import(
+    "../scripts/registry/radar-adapter-probe.mjs"
+  );
+  const api = await import("../scripts/registry/pilot-probe.mjs");
+  const id = "frontiers-in-psychology-all";
+  const url = "https://www.frontiersin.org/journals/psychology/rss";
+  const native = {
+    id: 7,
+    guid: "SECRET-GUID",
+    key: "SECRET-KEY",
+    title: "SECRET-TITLE",
+    url: "https://publisher.example/SECRET-PAPER",
+    read: false,
+    doi: "",
+    authors: [],
+  };
+  for (const mode of [
+    "supplemented",
+    "access",
+    "native",
+    "changed",
+    "missing",
+    "withdrawn",
+  ]) {
+    let enabled = false,
+      scanned = false,
+      created = false,
+      refreshed = 0;
+    const rows = [];
+    const JournalSources = {
+      async adaptation(sourceId, address, action) {
+        assert.equal(sourceId, id);
+        assert.equal(address, url);
+        if (action === "enable") enabled = true;
+        if (action === "disable") enabled = false;
+        if (!scanned) return { enabled, state: "unchecked" };
+        if (mode === "access")
+          return { enabled, state: "failed", error: "access" };
+        return { enabled, state: "fresh", verifiedAt: 50 };
+      },
+    };
+    const zotero = {
+      Feed: class {
+        libraryID = 42;
+        url = url;
+        unreadCount = 1;
+        async saveTx() {
+          created = true;
+        }
+      },
+      ZoTracer: {
+        JournalSources,
+        Registry: {
+          feedRule: async () =>
+            mode === "withdrawn" ? null : { source: { sourceId: id, url } },
+        },
+      },
+    };
+    const run = () =>
+      checkRadarAdapters([{ id, url }], rows, {
+        ...api,
+        zotero,
+        guard() {},
+        save: async () =>
+          assert.doesNotMatch(JSON.stringify(rows), /SECRET|https:/),
+        async refresh() {
+          refreshed++;
+          if (mode === "native") throw Error("SECRET");
+          return [native];
+        },
+        inspect: async () => [{ ...native, read: mode === "changed" }],
+        readSubscriptionSources: async () => ({
+          sources: [{ libraryId: 42, url }],
+        }),
+        async scanRadarSources(
+          sources,
+          _cursors,
+          _now,
+          _stop,
+          _openedAt,
+          reader,
+        ) {
+          assert.equal(reader, JournalSources);
+          assert.deepEqual(sources, [{ libraryId: 42, url }]);
+          if (enabled) scanned = true;
+          const doi =
+            enabled && !["access", "missing"].includes(mode)
+              ? "10.3389/SECRET"
+              : "";
+          return {
+            scanned: 1,
+            failed: [],
+            candidates: [{ ...native, itemId: 7, doi }],
+          };
+        },
+      });
+    await run();
+    assert.doesNotMatch(JSON.stringify(rows), /SECRET|https:/);
+    const [row] = rows;
+    if (mode === "withdrawn") assert.equal(created, false);
+    if (["native", "changed", "missing", "withdrawn"].includes(mode)) {
+      assert.equal(row.failed, true);
+      continue;
+    }
+    assert.equal(refreshed, 2);
+    assert.equal(enabled, false);
+    assert.equal(row.stage, "verified");
+    assert.equal(row.first.native.doi, 0);
+    assert.equal(row.second.radar.doi, mode === "access" ? 0 : 1);
+    assert.equal(row.second.error, mode === "access" ? "access" : undefined);
+    assert.equal(row.restored, true);
+    assert.ok(row.stableIds && row.deduplicated);
+  }
+});
+
 test("discovery samples only the first public article on the feed host or doi.org", async () => {
   const { discoverySample } = await import(
     "../scripts/registry/discovery-sample.mjs"

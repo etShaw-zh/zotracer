@@ -665,6 +665,26 @@ export function attach(ui, zotero, win) {
       .filter(Boolean)
       .join(" · ");
     section.append(title, byline);
+    const { supplement } = paper;
+    if (supplement?.fields.length) {
+      const fields = supplement.fields.map((key) => {
+        if (key === "doi" || key === "issn") return key.toUpperCase();
+        const name = tr("journal-" + key);
+        return key === "date" && supplement.dateMeaning
+          ? name + " (" + tr("journal-" + supplement.dateMeaning) + ")"
+          : name;
+      });
+      const note = [tr("journal-supplemented"), ...fields];
+      if (supplement.stale)
+        note.push(
+          tr("journal-cached", {
+            date: new Date(supplement.verifiedAt).toLocaleString(l10n.locale()),
+          }),
+        );
+      section.append(
+        node("p", "radar-hint radar-supplement", note.join(" · ")),
+      );
+    }
     const brief = div("radar-brief");
     if (
       run.aiStatus !== "done" ? matches.length || !references.length : ai?.why

@@ -33,7 +33,7 @@ node scripts/registry/pilot-zotero.mjs --subscriptions npj-science-of-learning-a
 
 ## S3.7 原生刷新接入试验
 
-**结论。** 2026-12-22，在 macOS 26.6.2 arm64、Zotero 10.0.11（Build 20261216160235）、ZoTracer 2.3.0 本地构建上，临时探针能在原生保存前修正合成 RSS，正常刷新只有一次上游请求。但同址竞争会把修正交给错误的读取器，默认本机端点也无法提供 Feed。**正式插件保留官方直订，不启用共享解析器钩子或本机订阅地址。** S3.12 先评估仅在文献雷达中补充可核实的字段。暂不承诺修改原生条目。
+**结论。** 2026-12-22，在 macOS 26.6.2 arm64、Zotero 10.0.11（Build 20261216160235）、ZoTracer 2.3.0 本地构建上，临时探针能在原生保存前修正合成 RSS，正常刷新只有一次上游请求。但同址竞争会把修正交给错误的读取器，默认本机端点也无法提供 Feed。**正式插件保留官方直订，不启用共享解析器钩子或本机订阅地址。** S3.12 已在文献雷达中验证按来源补充可核实的字段。暂不承诺修改原生条目。
 
 ### 在线对照
 
@@ -75,6 +75,30 @@ node scripts/registry/pilot-zotero.mjs --local-adapters
 
 ```sh
 node scripts/registry/pilot-zotero.mjs --catalog frontiers-in-computer-science-all springer-10639-all npj-science-of-learning-all
+```
+
+## S3.12 仅在文献雷达补充字段
+
+2026-12-23 在 macOS、Zotero 10.0.11、ZoTracer 2.3.0 本地构建上运行[隔离探针](../scripts/registry/radar-adapter-probe.mjs)。使用临时配置和空文库，关闭自动同步和目录更新。将 S3.11 本地构建的规则写入临时配置，实际插件按内置期刊分片摘要校验规则。未访问用户文库，未部署公网规则。
+
+在当前普通网络下，对每刊官方地址连续执行两轮 Zotero 原生刷新。每轮都对比关闭、开启、再关闭补充时的雷达扫描。下表是每轮含对应字段的文章数，两轮计数相同。
+
+| 来源及读取方式                                                             | 篇数 | 作者 | 摘要 | 日期 | DOI | 刊名 | ISSN |
+| -------------------------------------------------------------------------- | ---: | ---: | ---: | ---: | --: | ---: | ---: |
+| Frontiers in Psychology · 原生和关闭补充时                                 |   20 |   20 |   20 |    0 |   0 |    0 |    0 |
+| Frontiers in Psychology · 开启补充后                                       |   20 |   20 |   20 |   20 |  20 |   20 |   20 |
+| Education and Information Technologies（Springer 10639）· 原生和关闭补充时 |   20 |    0 |    0 |   20 |   0 |    0 |    0 |
+| Springer 10639 · 开启补充后，匿名访问受限                                  |   20 |    0 |    0 |   20 |   0 |    0 |    0 |
+
+- 两刊的标题和原文链接均与原生条目一致，卷、期和页码均为空。原生条目 ID、键、GUID、已读状态和订阅地址保持不变。两轮无重复，关闭后雷达字段与关闭前的原生基线一致。
+- Frontiers 可用本机快照补充，Springer 的匿名检测为 `access`，原生更新成功。第二轮可复用快照或退避记录，轮数不代表额外请求次数。**获授权机构网络未验证**，不能从预览结果推断订阅权限。其他来源不沿用这两刊的实测结论。
+- 另用[双窗口订阅流程](#s2-订阅与日报联调)复测手动选源和首刷失败。两窗口同址只创建一个订阅。第二本首次刷新受控失败后重试成功，订阅 ID 未变。手动选源仍只扫描第一本的 8 篇。
+- [独立合成回放](../scripts/registry/adapter-probe.mjs)首日 3 篇，修订后次日共有 5 篇，新增 2 篇。另用[雷达补充测试](../tests/local-feed-adaptation.test.cjs)核对同一原生条目补入 DOI、改题和关闭后的去重。实际公开源的文章未经人为修订。
+
+```sh
+npm run build
+node scripts/registry/pilot-zotero.mjs --radar-adapters
+node scripts/registry/pilot-zotero.mjs --adapters
 ```
 
 ## 实测过程与判定

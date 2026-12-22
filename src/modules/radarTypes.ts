@@ -36,7 +36,21 @@ export const radarDefaults: RadarSettings = {
   pinned: [],
   muted: [],
 };
+export type SupplementField =
+  | "date"
+  | "doi"
+  | "authors"
+  | "journal"
+  | "issn"
+  | "abstract";
 export interface RadarPaper {
+  issn?: string;
+  supplement?: {
+    fields: SupplementField[];
+    verifiedAt: number;
+    stale: boolean;
+    dateMeaning?: "issue" | "online-first";
+  };
   libraryId: number;
   key: string;
   itemId: number;

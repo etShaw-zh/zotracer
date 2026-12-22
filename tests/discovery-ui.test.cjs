@@ -357,6 +357,38 @@ test("radar reads just the selected issue and opens its paper only in the browse
   assert.equal(f.requests.length, 0);
 });
 
+test("Radar marks only supplemented cards and dates stale verified fields", async () => {
+  const f = radarFixture();
+  const run = f.runs[0];
+  const entry = run.items[0];
+  const supplemented = (stale) => ({
+    ...entry,
+    id: "extra-" + stale,
+    paper: {
+      ...entry.paper,
+      supplement: {
+        fields: ["doi", "issn", "date", "journal"],
+        verifiedAt: Date.parse("2026-12-22T10:00:00Z"),
+        dateMeaning: "online-first",
+        stale,
+      },
+    },
+  });
+  run.items.push(supplemented(false), supplemented(true));
+  await f.ui.renderRadar();
+  await flush();
+  const badges = f.ui
+    .byId("discovery-insights")
+    .querySelectorAll(".radar-supplement");
+  assert.equal(badges.length, 2);
+  assert.match(
+    badges[0].textContent,
+    /Radar.*DOI.*ISSN.*Online first.*Journal/,
+  );
+  assert.doesNotMatch(badges[0].textContent, /Cached/);
+  assert.match(badges[1].textContent, /Cached.*2026/);
+});
+
 test("the daily reader groups the whole issue, keeping order within a tier and omitting empty sections", async () => {
   const f = radarFixture();
   const run = f.runs[0];

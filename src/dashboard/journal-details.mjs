@@ -1,6 +1,6 @@
 import l10n from "./l10n.mjs";
 import { copyTextToClipboard } from "./clipboard.mjs";
-import { safeFeedURL } from "./journal-preview.mjs";
+import { previewItems, safeFeedURL } from "./journal-preview.mjs";
 
 const tr = (key, args) => l10n.t("journal-" + key, args);
 const issueForm =
@@ -8,10 +8,22 @@ const issueForm =
 
 // One expanded source at a time. Changing variants must not leave a preview
 // beneath the wrong address, even if a native fetch ignores cancellation.
-export function journalDetails({ node, button, zotero, win, preview }) {
-  let pending;
+export function journalDetails({
+  node,
+  button,
+  zotero,
+  win,
+  preview,
+  adaptation,
+}) {
+  let pending,
+    generation = 0;
 
   function cancel() {
+    generation++;
+    cancelPreview();
+  }
+  function cancelPreview() {
     if (!pending) return;
     pending.controller.abort();
     pending.output.replaceChildren();
@@ -39,18 +51,28 @@ export function journalDetails({ node, button, zotero, win, preview }) {
     );
   }
 
-  async function load(url, output, trigger) {
-    const collapse = pending?.trigger === trigger;
-    cancel();
+  async function load(url, output, trigger, local, retry = false) {
+    if (trigger.disabled) return;
+    const collapse = !retry && pending?.trigger === trigger;
+    cancelPreview();
     if (collapse) return;
     const controller = new win.AbortController();
     pending = { controller, output, trigger };
     trigger.setAttribute("aria-expanded", "true");
     output.textContent = l10n.t("settings-stats-loading");
     try {
-      const papers = await preview(url, { win, signal: controller.signal });
+      const papers = local
+        ? await local(controller.signal, retry)
+        : await preview(url, { win, signal: controller.signal });
       if (controller.signal.aborted) return;
       output.replaceChildren();
+      // A failed local check has its own status and retry action. It must
+      // never appear as an empty feed or a failed native subscription.
+      if (!papers) {
+        pending = null;
+        trigger.setAttribute("aria-expanded", "false");
+        return;
+      }
       if (!papers.length) output.textContent = tr("preview-empty");
       for (const paper of papers) {
         const item = node("article", "journal-paper");
@@ -67,6 +89,13 @@ export function journalDetails({ node, button, zotero, win, preview }) {
         );
         const byline = [paper.authors, paper.date].filter(Boolean).join(" · ");
         if (byline) item.append(node("p", "journal-meta", byline));
+        const citation = [
+          paper.journal,
+          paper.issn && "ISSN " + paper.issn,
+          paper.doi && "DOI " + paper.doi,
+        ].filter(Boolean);
+        if (citation.length)
+          item.append(node("p", "journal-meta", citation.join(" · ")));
         if (paper.abstract) item.append(node("p", "", paper.abstract));
         output.append(item);
       }
@@ -78,18 +107,22 @@ export function journalDetails({ node, button, zotero, win, preview }) {
         node("span", "journal-warning", tr("preview-error")),
         button(
           l10n.t("discovery-retry"),
-          () => load(url, output, trigger),
+          () => load(url, output, trigger, local, true),
           "journal-link",
         ),
       );
     }
+  }
+
+  function fieldLabel(key) {
+    return key === "doi" || key === "issn" ? key.toUpperCase() : tr(key);
   }
   function coverage(section, evidence) {
     const fields = evidence.fields;
     for (const state of ["native", "corrected", "missing", "invalid"]) {
       const labels = Object.keys(fields)
         .filter((key) => fields[key] === state)
-        .map((key) => (key === "doi" ? "DOI" : tr(key)));
+        .map(fieldLabel);
       if (!labels.length) continue;
       const line = node("div", "journal-coverage");
       line.append(
@@ -100,7 +133,121 @@ export function journalDetails({ node, button, zotero, win, preview }) {
     }
   }
 
-  function address(source, kind) {
+  // The catalog describes what Zotero read during verification. The switch
+  // and access report below it concern only this profile's Radar reader.
+  function localReader(section, source, url, trigger, output) {
+    const ticket = generation;
+    const gone = () => ticket !== generation || win.closed;
+    const request = (action, cancelled = gone) =>
+      adaptation(source.sourceId, source.officialUrl, action, cancelled);
+    const panel = node("div", "journal-adaptation");
+    panel.hidden = true;
+    const label = node("label");
+    const toggle = node("input", "journal-optimize");
+    toggle.type = "checkbox";
+    label.append(toggle, node("strong", "", tr("optimize")));
+    const hint = node("p", "journal-meta", tr("optimize-hint"));
+    hint.id = "journal-optimize-hint-" + source.sourceId;
+    toggle.setAttribute("aria-describedby", hint.id);
+    const fields = node("p", "journal-supplements");
+    const access = node("div", "journal-line journal-access");
+    access.setAttribute("role", "status");
+    const error = node("p", "journal-warning");
+    error.setAttribute("role", "alert");
+    const content = [label, fields, hint, access, error];
+    section.append(panel);
+    let current;
+
+    function show(value) {
+      error.textContent = "";
+      if (!value) {
+        if (current) {
+          panel.replaceChildren(node("p", "journal-warning", tr("changed")));
+        }
+        current = null;
+        return;
+      }
+      if (!current) panel.replaceChildren(...content);
+      current = value;
+      panel.hidden = false;
+      toggle.checked = value.enabled;
+      const names = value.fields
+        .filter((key) => source.verification.official.fields[key] !== "native")
+        .map(fieldLabel);
+      fields.textContent = names.length
+        ? [tr("supplements"), ...names].join(" · ")
+        : "";
+      const { state, checkedAt, verifiedAt, retryAt } = value;
+      const recheck = state === "stale" || state === "failed";
+      const stamp = (ms) => new Date(ms).toLocaleString(l10n.locale());
+      const report = [tr("access")];
+      if (!recheck) report.push(tr(state));
+      else if (value.error) report.push(tr("check-" + value.error));
+      else if (state === "failed") report.push(tr("expired"));
+      if (checkedAt && (state !== "stale" || value.error))
+        report.push(stamp(checkedAt));
+      if (state === "stale")
+        report.push(tr("cached", { date: stamp(verifiedAt) }));
+      if (recheck && retryAt)
+        report.push(tr("retry-at", { date: stamp(retryAt) }));
+      access.replaceChildren(
+        node(
+          "span",
+          recheck ? "journal-warning" : "journal-meta",
+          report.join(" · "),
+        ),
+      );
+      if (recheck)
+        access.append(
+          button(
+            l10n.t("discovery-retry"),
+            () => load(url, output, trigger, read, true),
+            "journal-link journal-check-retry",
+          ),
+        );
+    }
+
+    toggle.addEventListener("change", async () => {
+      if (toggle.disabled || gone() || !current) return;
+      if (pending?.trigger === trigger) cancelPreview();
+      toggle.disabled = trigger.disabled = true;
+      try {
+        const next = await request(toggle.checked ? "enable" : "disable");
+        if (!gone()) show(next);
+      } catch {
+        toggle.checked = current.enabled;
+        error.textContent = tr("optimize-error");
+      } finally {
+        toggle.disabled = trigger.disabled = false;
+      }
+    });
+
+    async function read(signal, retry) {
+      const cancelled = () => gone() || signal.aborted;
+      const value = await request(retry ? "retry" : "preview", cancelled);
+      if (cancelled()) return;
+      if (!value && !current) return preview(url, { win, signal });
+      show(value);
+      if (value?.state === "fresh" || value?.state === "stale")
+        return previewItems(value.items ?? []);
+    }
+    // Only inspect a single expanded source. Opening the list does not
+    // inspect every cache or visit any publisher.
+    trigger.disabled = true;
+    (async () => {
+      try {
+        const value = await request("status");
+        if (!gone()) show(value);
+      } catch {
+        // The official preview and subscription controls remain available.
+      } finally {
+        trigger.disabled = false;
+      }
+    })();
+    return read;
+  }
+
+  function address(source, kind, journal) {
     const url = safeFeedURL(source[kind + "Url"], { allowHttp: true });
     const evidence = source.verification?.[kind];
     if (!url || !evidence) return null;
@@ -140,15 +287,28 @@ export function journalDetails({ node, button, zotero, win, preview }) {
     );
     actions.append(copy);
     if (safeFeedURL(url)) {
+      let local;
       const trigger = button(
         tr("preview"),
-        () => load(url, output, trigger),
+        () => load(url, output, trigger, local),
         "button journal-preview",
         "eye",
       );
       trigger.setAttribute("aria-expanded", "false");
+      if (kind === "official" && adaptation)
+        local = localReader(section, source, url, trigger, output);
       actions.append(trigger);
     } else actions.append(node("span", "journal-meta", tr("http")));
+    const homepage = kind === "official" && safeFeedURL(journal.homepage);
+    if (homepage)
+      actions.append(
+        button(
+          tr("homepage"),
+          () => open(homepage),
+          "journal-link journal-homepage",
+          "external",
+        ),
+      );
     actions.append(notice);
     section.append(actions, output);
     return section;
@@ -198,7 +358,7 @@ export function journalDetails({ node, button, zotero, win, preview }) {
         body.append(node("p", "journal-manual-help", tr("manual-help")));
       const variants = node("div", "journal-variants");
       for (const kind of ["official", "adapted"]) {
-        const variant = address(source, kind);
+        const variant = address(source, kind, journal);
         if (variant) variants.append(variant);
       }
       if (variants.children.length) body.append(variants);

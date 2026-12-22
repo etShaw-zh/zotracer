@@ -1,5 +1,6 @@
 import { isPluginDataContainer } from "./pluginData";
 import { doiValue } from "./radarEngine";
+import type { createJournalSources } from "./journalSources";
 import type { RadarCursors, RadarPaper, RadarScan } from "./radarTypes";
 import type { SubscriptionSources } from "./subscriptions";
 
@@ -112,7 +113,7 @@ async function metadata(
      FROM itemData d JOIN fields f ON d.fieldID=f.fieldID
      JOIN itemDataValues v ON d.valueID=v.valueID
      WHERE d.itemID IN (${list})
-       AND f.fieldName IN ('title','publicationTitle','proceedingsTitle','bookTitle','date','DOI'${feed ? ",'abstractNote','url'" : ""})`,
+       AND f.fieldName IN ('title','publicationTitle','proceedingsTitle','bookTitle','date','DOI'${feed ? ",'abstractNote','url','ISSN'" : ""})`,
     ids,
   );
   for (const field of fields) {
@@ -123,6 +124,9 @@ async function metadata(
         break;
       case "abstractNote":
         paper.abstract = abstract(field.value);
+        break;
+      case "ISSN":
+        paper.issn = clean(field.value, 32);
         break;
       case "date":
         paper.date = published(clean(field.value, 80));
@@ -178,7 +182,12 @@ async function metadata(
 async function readPapers(
   libraryId: number,
   cancelled: Cancelled,
-  feed?: { name: string; start: number; end: number },
+  feed?: {
+    name: string;
+    start: number;
+    end: number;
+    guids?: Map<number, string>;
+  },
 ) {
   const papers: RadarPaper[] = [];
   let after = "";
@@ -209,6 +218,8 @@ async function readPapers(
         const item = await Zotero.Items.getAsync(row.itemID);
         if (!item || isPluginDataContainer(item)) continue;
       }
+      if (feed?.guids && typeof row.guid === "string")
+        feed.guids.set(row.itemID, row.guid);
       page.set(row.itemID, {
         libraryId,
         key: row.key,
@@ -242,14 +253,17 @@ async function readPapers(
   return papers;
 }
 
-/** Local scan only. The caller commits these cursors together with the digest. */
+/** Native results define membership and cursors. Optional enrichment is read-only. */
 export async function scanRadarSources(
   sources: Source[],
   cursors: RadarCursors,
   now: number,
   cancelled: Cancelled,
   windowOpenedAt = now,
+  journals?: Pick<ReturnType<typeof createJournalSources>, "supplement">,
+  cachedOnly = false,
 ): Promise<RadarScan> {
+  const guids = journals ? new Map<number, string>() : undefined;
   const result: RadarScan = {
     candidates: [],
     library: [],
@@ -279,6 +293,7 @@ export async function scanRadarSources(
           : Math.min(now, windowOpenedAt) - 7 * 24 * HOUR;
       const papers = await readPapers(libraryId, cancelled, {
         name: clean(name, 200),
+        guids,
         start,
         end: now,
       });
@@ -291,5 +306,19 @@ export async function scanRadarSources(
     }
   }
   check(cancelled);
+  if (journals && guids && result.candidates.length) {
+    try {
+      result.candidates = await journals.supplement(
+        sources,
+        result.candidates,
+        guids,
+        cancelled,
+        cachedOnly,
+      );
+    } catch {
+      // A failed supplement is independent of native feed availability.
+    }
+    check(cancelled);
+  }
   return result;
 }

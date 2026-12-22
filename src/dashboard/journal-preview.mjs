@@ -129,6 +129,26 @@ function paper(item) {
   };
 }
 
+// Apply the same display and URL limits to an already parsed official feed.
+// A Radar preview never needs a second publisher request.
+export function previewItems(items) {
+  const field = (value, limit) => plain(String(value ?? ""), limit);
+  return items.slice(0, maxPapers).map((entry) => ({
+    title: field(entry.title, 300),
+    authors: entry.authors
+      .slice(0, 12)
+      .map((author) => field(author, 120))
+      .join(", ")
+      .slice(0, 300),
+    date: field(entry.date, 80),
+    abstract: field(entry.abstract, 600),
+    doi: field(entry.doi, 4096),
+    journal: field(entry.journal, 300),
+    issn: field(entry.issn, 16),
+    url: webURL(entry.url, false, true),
+  }));
+}
+
 function parse(xml, win) {
   if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(xml)) throw Error();
   const doc = new win.DOMParser().parseFromString(xml, "application/xml");

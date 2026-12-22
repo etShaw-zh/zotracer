@@ -821,3 +821,24 @@ test("The automatic profile drops deleted representative titles before sending a
   assert.doesNotMatch(run.preview.content, /Old network observation/);
   assert.equal(run.profile.representatives.length, 0);
 });
+
+test("rebuilding an issue after a feed failure cannot replay previously supplemented values", async (t) => {
+  const { service, state } = await fixture(t);
+  await service.configure(daily);
+  state.papers[0].supplement = {
+    fields: ["doi", "journal", "date"],
+    verifiedAt: state.now,
+    stale: false,
+  };
+  const original = await service.refresh();
+  assert.ok(original.items[0].paper.supplement);
+  state.feeds.push({ libraryId: 8, name: "Other journal" });
+  state.failed.add(7);
+  const refreshed = await service.refresh();
+  const prior = refreshed.items.find((e) => e.paper.libraryId === 7);
+  assert.equal(prior.paper.journal, "");
+  assert.equal(prior.paper.date, "");
+  assert.equal(prior.paper.doi, "");
+  assert.ok(!prior.paper.supplement);
+  assert.ok(original.items[0].paper.supplement);
+});

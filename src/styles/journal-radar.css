@@ -340,8 +340,34 @@
   gap: 10px;
   margin: 4px 0;
 }
-.journal-coverage + .journal-line {
+.journal-coverage + .journal-line,
+.journal-adaptation + .journal-line {
   margin-top: 14px;
+}
+.journal-adaptation:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 9px;
+}
+.journal-adaptation label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.journal-adaptation p:empty {
+  display: none;
+}
+.journal-adaptation .journal-optimize {
+  flex: none;
+  margin: 0;
+  accent-color: var(--green);
+}
+.journal-supplements {
+  color: var(--green);
 }
 .journal-papers {
   user-select: text;

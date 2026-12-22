@@ -223,3 +223,46 @@ test("radar links reject unsafe targets and safely encode a DOI fallback", () =>
   );
   assert.equal(safeRadarURL("", "invalid"), "");
 });
+
+test("supplementation gets only successful native candidates with detached GUIDs and keeps the native cursor on failure", async () => {
+  const { db, item, scanRadarSources } = fixture();
+  item(101, 21, 1, { 5: "https://example.org/article", 7: "1234-5678" });
+  item(102, 7, 1);
+  item(103, 23, 1);
+  db.sqlite.exec("INSERT INTO fields VALUES(7,'ISSN')");
+  const selected = [feed(21), feed(23)];
+  let calls = 0;
+  const service = {
+    supplement(sources, papers, ids, cancelled, cachedOnly) {
+      calls++;
+      assert.equal(papers.length, 1);
+      assert.equal(papers[0].issn, "1234-5678");
+      assert.equal(papers[0].url, "https://example.org/article");
+      assert.equal(ids.get(101), "urn:101");
+      assert.ok(!ids.has(102));
+      assert.equal(cancelled(), false);
+      return papers.map((p) => ({
+        ...p,
+        journal: cachedOnly ? "Cached" : "Supplemented",
+      }));
+    },
+  };
+  const run = (adapter, cached = false) =>
+    scanRadarSources(selected, {}, now, active, now, adapter, cached);
+  const native = await run();
+  const result = await run(service);
+  assert.equal(calls, 1);
+  assert.equal(result.candidates[0].journal, "Supplemented");
+  assert.equal((await run(service, true)).candidates[0].journal, "Cached");
+  assert.equal(result.library[0].journal, "");
+  assert.doesNotMatch(JSON.stringify(result), /urn:101/);
+  assert.deepEqual(
+    await run({
+      supplement() {
+        throw Error("offline");
+      },
+    }),
+    native,
+  );
+  assert.deepEqual(await run(), native);
+});

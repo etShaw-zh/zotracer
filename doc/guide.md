@@ -97,6 +97,10 @@ Open **Discovery → Journal Radar** to browse community-maintained RSS and Atom
 2. Expand a journal to check its scope, address, verification date and metadata coverage. **Preview articles** requests up to five articles from a public HTTPS feed. Previewing leaves your library and read status unchanged and uses no AI. Some publishers redirect requests, so a feed may work in Zotero even when its preview fails.
 3. Check whether the row shows an official or community feed. Select **Subscribe in Zotero** to create the subscription and fetch its first items. Select **View in Zotero** to open the feed. Articles stay in the feed until you choose to save them to your library.
 
+**Fill missing fields in Literature Radar only.** Expand a journal with an available rule to see this option. It starts off. When you enable it, generating a digest may send an anonymous request to the selected official feed. Radar checks article identities and labels the fields it adds. Zotero items, read status and subscription addresses stay unchanged. Turn it off to stop future checks. Earlier digests keep their results.
+
+**On this device.** Use the preview to check access. If access is restricted, retry or visit the journal website to check your access rights. Zotero may still update the subscription successfully. Radar usually reuses verified results for one hour. If an update fails, it shows the last verification time and stops using that copy after 24 hours.
+
 **Choose feeds for your digest.** With **All subscriptions** enabled, Literature Radar includes the feed in the next regular scan. If you select individual feeds, open **Literature Radar → Schedule → Feed sources**, select the new feed and save. Subscribing leaves your selection, schedule, AI permissions and pending previews unchanged. It does not start a scan.
 
 - **Add manually** is available when one-click subscription is unavailable. Direct subscription currently supports public HTTPS feeds on Zotero 10.0.11 for macOS. Choose **Copy address**, select **File → New Feed → From URL** in Zotero, paste the address and finish adding the feed. Return and select **Recheck subscriptions**.

@@ -117,7 +117,6 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     input.maxLength = 160;
     return input;
   }
-  const details = journalDetails({ node, button, zotero, win, preview });
   let filters = emptyFilters();
   let leave;
   ui.closeJournalRadar = () => {
@@ -131,6 +130,14 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     ui.closeJournalRadar();
     const registry = zotero.ZoTracer?.Registry;
     const service = zotero.ZoTracer?.JournalSources;
+    const details = journalDetails({
+      node,
+      button,
+      zotero,
+      win,
+      preview,
+      adaptation: service?.adaptation?.bind(service),
+    });
     const subscriptions = zotero.ZoTracer?.JournalSubscriptions;
     const busy = new Map(),
       unconfirmed = new Set(),

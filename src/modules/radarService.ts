@@ -21,6 +21,7 @@ import {
   radarDefaults,
   type RadarFeedback,
   type RadarEntry,
+  type RadarPaper,
   type RadarRun,
   type RadarSettings,
 } from "./radarTypes";
@@ -28,6 +29,18 @@ import {
 import { validateEndpoint } from "../dashboard/insights.mjs";
 // @ts-ignore Shared with the background annotation worker
 import { createTrackedRequest } from "../dashboard/ai-client.mjs";
+
+// A previous issue can supply a native candidate during a feed outage.
+// Supplemented fields require a current binding and a usable snapshot.
+function nativeCopy(paper: RadarPaper) {
+  if (!paper.supplement) return paper;
+  const { supplement, ...copy } = paper;
+  for (const field of supplement.fields) {
+    if (field === "authors") copy.authors = [];
+    else copy[field] = "";
+  }
+  return copy;
+}
 
 const approvalVersion = 2;
 type Destination = {
@@ -618,6 +631,8 @@ export class RadarService {
       preview && previous ? previous.createdAt : now,
       cancelled,
       windowOpenedAt,
+      (Zotero as any).ZoTracer?.JournalSources,
+      preview, // Reopening the AI confirmation may only consult the local cache.
     );
     if (!scan.scanned) throw new Error("source");
     if (cancelled()) throw new Error("stopped");
@@ -642,7 +657,7 @@ export class RadarService {
         for (const alias of radarFeedAliases(entry.paper)) seen.delete(alias);
       }
       if (!papers.has(entry.paper.itemId))
-        papers.set(entry.paper.itemId, entry.paper);
+        papers.set(entry.paper.itemId, nativeCopy(entry.paper));
     }
     scan.candidates = regroupRadarCopies([...papers.values()], prior);
     const useful = ctx.useful.filter(

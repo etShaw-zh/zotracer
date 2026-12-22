@@ -4,7 +4,7 @@
 
 **S1 社区目录、S2 原生订阅与 S4 本地工具已通过三方隔离联调。** 在 macOS 的 Zotero 10.0.11 上，用户可从期刊雷达订阅并在文献雷达手动生成首份本地日报。其他环境保留复制地址和手动订阅，S0.4 继续扩展[兼容性记录](feed-compatibility-zhCN.md)。S1 与 S4 已通过[只读接口联调](#s16-试点与联调)，期刊雷达、连接器和技能共用目录服务。
 
-**S3 转向社区规则与插件本地适配。** 已完成 S3.1–S3.6 的独立原型和跨日去重。S3.7 已复现同址竞争，保留官方订阅，暂不开放原生修正。S3.8 和 S3.9 已完成从期刊候选到逐源核验的试点。S3.10 和 S3.11 已完成两套本机解析模板、独立规则构建、更新与回退的本地验证。下一步在文献雷达中补充可核实字段。[后续任务](#s3-期刊目录本地适配与文库推荐)从 S3.7 继续编号，新增 OpenAlex 建库、发现与适配模板、插件接入和原列表内的文库推荐。当前目录仍用官方源，暂不部署公网 RSS 服务。
+**S3 转向社区规则与插件本地适配。** 已完成 S3.1–S3.6 的独立原型和跨日去重。S3.7 已复现同址竞争，保留官方订阅，暂不开放原生修正。S3.8 和 S3.9 已完成从期刊候选到逐源核验的试点。S3.10 和 S3.11 已完成两套本机解析模板、独立规则构建、更新与回退的本地验证。S3.12 已按来源接入文献雷达并在隔离配置验证补充与回退。[后续任务](#s3-期刊目录本地适配与文库推荐)从 S3.7 继续编号，新增 OpenAlex 建库、发现与适配模板、插件接入和原列表内的文库推荐。当前目录仍用官方源，暂不部署公网 RSS 服务。
 
 ## 从哪里开始
 
@@ -323,12 +323,12 @@ node scripts/registry/pilot-zotero.mjs --adapters
 
 **三项工作可以并行。** S3.7 已确定本轮的接入边界。候选导入和推荐先使用已有目录，不等待新模板或公网部署。每项先补失败样例，完成实现后用相同输入回归，按可独立回退的范围提交。延续 Node.js 24、TypeScript、Dashboard ES 模块及现有站点构建。下列新路径和测试是计划交付项。
 
-| 工作     | 顺序与依赖                                                                                  | 可以单独交付的结果                                     |
-| -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 目录维护 | S3.8 → S3.9，复用 S1.1、S1.2 和 S1.6                                                        | 维护者得到可复核的候选差异，已核实的官方源按原流程发布 |
-| 本地适配 | S3.7 确认接入边界，S3.10 已复用试点样例和平台约定。S3.11 已完成规则更新，S3.12 接入文献雷达 | 原生接入失败时仍可交付官方订阅和明确标注的雷达补充     |
-| 文库推荐 | S3.13 只依赖 S1 的匹配与筛选、S2 的订阅回读和本地文库                                       | 原列表推荐优先和“仅看推荐”筛选，不等待其他适配器       |
-| 联调     | S3.14 对可交付部分逐项验收                                                                  | 按平台和版本声明支持范围，分别关闭不合格的能力         |
+| 工作     | 顺序与依赖                                                                                    | 可以单独交付的结果                                     |
+| -------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 目录维护 | S3.8 → S3.9，复用 S1.1、S1.2 和 S1.6                                                          | 维护者得到可复核的候选差异，已核实的官方源按原流程发布 |
+| 本地适配 | S3.7 确认接入边界，S3.10 已复用试点样例和平台约定。S3.11 已完成规则更新，S3.12 已接入文献雷达 | 原生接入失败时仍可交付官方订阅和明确标注的雷达补充     |
+| 文库推荐 | S3.13 只依赖 S1 的匹配与筛选、S2 的订阅回读和本地文库                                         | 原列表推荐优先和“仅看推荐”筛选，不等待其他适配器       |
+| 联调     | S3.14 对可交付部分逐项验收                                                                    | 按平台和版本声明支持范围，分别关闭不合格的能力         |
 
 ### S3.7 验证插件能否安全接入原生刷新
 
@@ -377,11 +377,12 @@ node scripts/registry/pilot-zotero.mjs --adapters
 
 ### S3.12 在文献雷达中补充可核实字段
 
-- [ ] 为 S3.7 选定路径增加 `tests/local-feed-adaptation.test.cjs`。模拟匿名请求、登录页、跨域跳转、响应超限、超时、429、解析异常、重启、并发刷新和缓存边界。区分官方拉取成功但字段受限、预览失败和订阅失败。
-- [ ] 新增 `src/modules/feeds/localAdapter.ts`，由 `src/modules/journalSources.ts` 匹配来源，在 `src/modules/radarSources.ts` 补充雷达候选。不改变 `src/modules/journalSubscriptions.ts` 的写入目标，不覆盖原生条目。只对明确匹配、允许优化的来源应用规则，优先复用原生响应。异步完成时重新核对来源、订阅与撤回状态，卸载时取消任务并解绑。
-- [ ] 仅在需要自行获取时使用固定公开 HTTPS 来源，拒绝任意目标、私网、凭据和未核准跳转。按配置和来源隔离有效快照，来源或规则改变时重验。参照原型限制并发、大小、超时和退避，验证 1 小时复用、失败后不足 24 小时标记旧结果、满 24 小时明确失败。内容未变化但验证成功仍更新时间，失败不得覆盖有效结果。
-- [ ] 在 `src/dashboard/journal-details.mjs`、`src/dashboard/journal-preview.mjs` 与 `src/dashboard/journal-radar.mjs` 分开显示适配能力、本机访问与订阅状态，给出字段对照、重试和官方入口。无已验证接入时只能标为雷达补充或官方直订。打开列表不得逐刊联网。
-- [ ] **验收与回退。** 复测官方源启停优化、手动来源选择、首刷失败与跨日去重。普通网络与可用的获授权机构网络分别记录结果，未测环境标为未验证。撤回规则或关闭优化后，官方地址、订阅、历史日报和阅读状态均保留。
+**已完成开发与两刊隔离验证。** 逐来源选择，默认关闭。仅为文献雷达补充原生缺失字段，保留官方订阅、原生条目和既有日报。详见[实测记录](feed-compatibility-zhCN.md#s312-仅在文献雷达补充字段)。
+
+- [x] **核对来源和字段。** [期刊匹配](../src/modules/journalSources.ts)只接受精确的官方订阅和日报已选来源。[本机适配器](../src/modules/feeds/localAdapter.ts)核对原生 GUID、链接和 DOI，仅处理[本次雷达扫描](../src/modules/radarSources.ts)中已有的候选。请求前及异步完成后重查选择、规则与订阅。关闭、撤回、取消或来源变化时丢弃不再适用的补充。
+- [x] **访问和缓存。** 沿用 S3.7 结论，不接管原生请求。先用原生字段和本机快照。仅在主动预览、重试或已启用来源确实缺字段时匿名读取准确的官方 HTTPS 地址。禁止凭据、私有目标和跳转。按配置及来源保存归一化字段，1 小时复用，失败时仅在最近验证不足 24 小时内显示带时间的旧结果。[缓存测试](../tests/local-feed-cache.test.cjs)覆盖限流、超时、登录页、超限、损坏、重启、并发和退避。
+- [x] **说明能力与限制。** [期刊详情](../src/dashboard/journal-details.mjs)分别显示社区验证、雷达补充开关、本机访问和订阅情况。支持重试和官方入口。[日报卡片](../src/dashboard/radar.mjs)标明实际补充字段。打开目录不逐刊联网，AI 确认时只读本地快照。
+- [x] **验收与回退。** 普通网络下 Frontiers in Psychology 的 20 篇均补齐日期、DOI、刊名及 ISSN。Springer 10639 的匿名访问受限，原生 20 篇仍可用。两轮刷新后条目稳定，关闭后恢复原生结果。[回归测试](../tests/local-feed-adaptation.test.cjs)覆盖手动选源、首刷失败、撤回和跨日去重。获授权机构网络未验证，扩大样本和兼容性验证留在 S3.14。
 
 ### S3.13 现有期刊雷达中的文库推荐
 
@@ -411,11 +412,12 @@ node scripts/registry/pilot-zotero.mjs --adapters
 
 ```sh
 node --test tests/registry-openalex.test.cjs tests/registry-discovery.test.cjs tests/registry-contributions.test.cjs tests/registry-pilot.test.cjs
-node --test tests/feed-rules.test.cjs tests/feed-adapters.test.cjs tests/local-feed-adaptation.test.cjs tests/registry-feed-rules.test.cjs tests/registry-pages.test.cjs tests/registry-platform.test.cjs
+node --test tests/feed-rules.test.cjs tests/feed-adapters.test.cjs tests/local-feed-adaptation.test.cjs tests/local-feed-cache.test.cjs tests/registry-feed-rules.test.cjs tests/registry-pages.test.cjs tests/registry-platform.test.cjs
 node --test tests/journal-recommendations.test.cjs tests/journal-sources.test.cjs tests/journal-radar.test.cjs tests/journal-subscriptions.test.cjs tests/registry-subscriptions-tools.test.cjs
 npm run build:site
 npm run build
 node scripts/registry/pilot-zotero.mjs --local-adapters
+node scripts/registry/pilot-zotero.mjs --radar-adapters
 ```
 
 **发布决策。** 先发布已复核的官方目录，按实测结果分别开放兼容规则及本地推荐。任何一项失败均可单独退回。涉及身份变化、错误写入或访问权限不明的组合保持关闭。S3 的交付不依赖公网适配服务上线。
@@ -537,4 +539,4 @@ git diff --check
 | 误覆盖或误删           | 安装期间编辑目标，或两个 Agent 共用目录      | 保留并发修改和共享资源，失败时能恢复或明确提示       |
 | 活动误记               | 连接测试、目录刷新、独立调用各执行一次       | 前两项不记科研活动，最后一项按原有授权和去重规则计数 |
 
-**下一步。** S3.12 在文献雷达中按需补充字段。S3.13 可使用已审核目录并行开发。保持 S1 × S2 × S4 隔离联调通过，继续补充 S0.4 兼容矩阵。
+**下一步。** S3.13 在现有期刊雷达列表内提供基于文库的推荐，S3.14 扩大试点和兼容性验证。保持 S1 × S2 × S4 隔离联调通过，继续补充 S0.4 兼容矩阵。

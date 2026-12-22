@@ -2,6 +2,7 @@
 // Runs only in the temporary test extension created by pilot-zotero.mjs.
 import { checkAdapters } from "./adapter-probe.mjs";
 import { discoverySample } from "./discovery-sample.mjs";
+import { checkRadarAdapters } from "./radar-adapter-probe.mjs";
 
 export function verifyIsolation({ root, marker }, actual) {
   if (
@@ -109,6 +110,7 @@ export async function run(config, api) {
     });
   guard();
   const local = config.mode === "--local-adapters";
+  const radarAdapters = config.mode === "--radar-adapters";
   const restart =
     local && (await IOUtils.exists(config.root + "/disabled.xpi"));
   const report = {
@@ -135,6 +137,10 @@ export async function run(config, api) {
     guard();
     await feed.updateFeed();
     if (!feed.lastCheck || feed.lastCheckError) throw Error("refresh");
+    return inspect(feed);
+  }
+  async function inspect(feed) {
+    guard();
     const ids = await Zotero.FeedItems.getAll(
       feed.libraryID,
       true,
@@ -147,7 +153,7 @@ export async function run(config, api) {
       const field = (key) => item.getField(key);
       items.push({
         id,
-        ...(local && { read: item.isRead }),
+        ...((local || radarAdapters) && { read: item.isRead }),
         guid: item.guid,
         key: item.key,
         title: field("title"),
@@ -199,6 +205,22 @@ export async function run(config, api) {
     if (!plugin?.JournalSources) throw Error("XPI startup");
     const view = await plugin.JournalSources.read();
     report.xpi = { origin: view.origin, rows: view.filter().counts.all };
+    if (radarAdapters) {
+      if (view.origin !== "bundled") throw Error("Unexpected catalog");
+      await checkRadarAdapters(config.sources, report.feeds, {
+        ...api,
+        zotero: Zotero,
+        guard,
+        save,
+        refresh,
+        inspect,
+        coverage,
+        compareRefreshes,
+        sameTitlesAndLinks,
+      });
+      report.complete = true;
+      return;
+    }
     if (local) {
       report.localAdapters = {};
       await api.checkLocalAdapters(config, report.localAdapters, {
@@ -336,7 +358,9 @@ export async function run(config, api) {
     }
     report.complete = true;
   } catch (error) {
-    report.failure = String(error.message).slice(0, 120);
+    report.failure = radarAdapters
+      ? "Radar pilot failed"
+      : String(error.message).slice(0, 120);
   } finally {
     guard();
     await save();

@@ -13,6 +13,8 @@ import {
   type JournalRow,
   type NativeMatch,
 } from "./journalFilters";
+import type { LocalAdapter } from "./feeds/localAdapter";
+import type { RadarPaper } from "./radarTypes";
 
 type JournalRegistry = { snapshot(kind: "journals"): Promise<JournalSnapshot> };
 export type ConfirmedLink = Readonly<{ sourceId: string; libraryId: number }>;
@@ -144,11 +146,7 @@ function matchSubscriptions(
   return { entries, incomplete };
 }
 
-export function matchJournalSources(
-  snapshot: JournalSnapshot,
-  metadata: SubscriptionSources,
-  confirmed: readonly ConfirmedLink[] = [],
-) {
+function catalogRows(snapshot: JournalSnapshot) {
   const rows = new Map<string, CatalogRow>();
   if (snapshot.origin !== "none") {
     for (const { sources, ...journal } of snapshot.entries) {
@@ -157,7 +155,19 @@ export function matchJournalSources(
           rows.set(source.sourceId, { journal, source });
     }
   }
-  const { entries, incomplete } = matchSubscriptions(rows, metadata, confirmed);
+  return rows;
+}
+
+export function matchJournalSources(
+  snapshot: JournalSnapshot,
+  metadata: SubscriptionSources,
+  confirmed: readonly ConfirmedLink[] = [],
+) {
+  const { entries, incomplete } = matchSubscriptions(
+    catalogRows(snapshot),
+    metadata,
+    confirmed,
+  );
   // The view holds only public fields, library IDs and match outcomes. Raw
   // native URLs, names and error messages never enter a dashboard closure.
   return createJournalView(snapshot, entries, incomplete);
@@ -168,9 +178,86 @@ export function createJournalSources(
   options: {
     confirmed?: () => readonly ConfirmedLink[];
     stopped?: () => boolean;
+    adapter?: LocalAdapter;
+    selectedFeedIds?: () => Promise<number[] | null>;
   } = {},
 ) {
+  const { adapter } = options;
+
+  async function supplement(
+    sources: SubscriptionSources["sources"],
+    papers: RadarPaper[],
+    guids: ReadonlyMap<number, string>,
+    cancelled: () => boolean,
+    cachedOnly = false,
+  ) {
+    if (!adapter || !papers.length) return papers;
+    const stop = () => cancelled() || !!options.stopped?.();
+    const ids = new Set(papers.map((p) => p.libraryId));
+    const scanned = sources.filter(
+      (s) => ids.has(s.libraryId) && !s.updateFailed,
+    );
+    const urls = new Set(scanned.map((feed) => feed.url));
+    const targets = async () => {
+      if (stop()) return [];
+      const snapshot = await registry.snapshot("journals");
+      if (snapshot.origin === "none" || stop()) return [];
+      // A remembered choice belongs to one public source *and* address.
+      // Avoid an extra native enumeration for users with no opted-in feeds.
+      if (
+        !snapshot.entries.some((j) =>
+          j.sources.some(
+            (s) =>
+              s.officialUrl &&
+              urls.has(s.officialUrl) &&
+              adapter.enabled(s.sourceId, s.officialUrl),
+          ),
+        )
+      )
+        return [];
+      const [current, selected] = await Promise.all([
+        readSubscriptionSources(stop),
+        options.selectedFeedIds?.(),
+      ]);
+      if (stop()) return [];
+      // Use the same ambiguity checks as the picker without rebuilding the
+      // search index or considering historical addresses and manual links.
+      const { entries } = matchSubscriptions(
+        catalogRows(snapshot),
+        current,
+        [],
+      );
+      return entries.flatMap(({ source, matches }) => {
+        const { sourceId, officialUrl: url } = source;
+        if (
+          !url ||
+          !matches.length ||
+          !adapter.enabled(sourceId, url) ||
+          (source.status !== "active" && source.status !== "degraded")
+        )
+          return [];
+        return matches.flatMap(({ libraryId, via, updateFailed }) => {
+          const same = (s: SubscriptionSources["sources"][number]) =>
+            s.libraryId === libraryId && s.url === url;
+          return via === "official" &&
+            !updateFailed &&
+            (!selected || selected.includes(libraryId)) &&
+            scanned.some(same) &&
+            current.sources.some(same)
+            ? [{ libraryId, sourceId, url }]
+            : [];
+        });
+      });
+    };
+    try {
+      return await adapter.supplement(targets, papers, guids, stop, cachedOnly);
+    } catch {
+      return papers;
+    }
+  }
   return {
+    adaptation: adapter?.adaptation,
+    supplement,
     async read(cancelled = () => false) {
       const stop = () => cancelled() || !!options.stopped?.();
       const snapshot = await registry.snapshot("journals");

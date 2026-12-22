@@ -434,3 +434,43 @@ test("AI receives at most five distinct reference options and the local report s
   assert.equal(shortlist[0].references.length, 3);
   assert.ok(candidates[0].references.every((ref) => ref.key.startsWith("A")));
 });
+
+test("merged copies prefer native values and name only supplements actually retained", () => {
+  const title = "Same research paper with two official feed copies";
+  const doi = "10.1111/two";
+  const native = paper("A", title, {
+    doi,
+    journal: "Official journal",
+    date: "",
+    abstract: "A longer official abstract",
+  });
+  const extra = paper("B", title, {
+    doi,
+    journal: "Remote",
+    date: "2026-09-01",
+    issn: "1573-7608",
+    supplement: {
+      fields: ["date", "journal", "issn", "doi"],
+      verifiedAt: now,
+      stale: true,
+      dateMeaning: "issue",
+    },
+  });
+  const [result] = rank([native, extra]).shortlist;
+  assert.equal(result.paper.journal, native.journal);
+  assert.equal(result.paper.date, extra.date);
+  assert.equal(result.paper.issn, extra.issn);
+  assert.deepEqual([...result.paper.supplement.fields].sort(), [
+    "date",
+    "issn",
+  ]);
+  assert.equal(result.paper.supplement.dateMeaning, "issue");
+  assert.ok(result.paper.supplement.stale);
+  const [complete] = rank([
+    { ...native, date: "2025", issn: "1573-7608" },
+    { ...extra, abstract: native.abstract + " and more" },
+  ]).shortlist;
+  assert.equal(complete.paper.journal, native.journal);
+  assert.equal(complete.paper.date, "2025");
+  assert.equal(complete.paper.supplement, undefined);
+});

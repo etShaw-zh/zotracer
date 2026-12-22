@@ -106,6 +106,7 @@ async function setup(
   initial = view(),
   preview = () => assert.fail("unexpected preview"),
   JournalSubscriptions,
+  adaptation,
 ) {
   const { attach } = require("../src/dashboard/journal-radar.mjs");
   const root = new Element("div");
@@ -144,6 +145,7 @@ async function setup(
     },
   };
   const JournalSources = {
+    adaptation,
     async read(stop) {
       env.reads++;
       return typeof env.value === "function" ? env.value(stop) : env.value;
@@ -805,4 +807,203 @@ test("a confirmed create followed by a failed read cannot leave the create butto
   await e.id("recheck").fire();
   assert.equal(e.cls("open").length, 1);
   assert.equal(e.cls("subscribe").length, 1);
+});
+
+const localRule = {
+  enabled: false,
+  state: "unchecked",
+  fields: ["authors", "date", "doi", "journal", "issn", "abstract"],
+};
+const checkedAt = Date.parse("2026-12-22T04:05:00Z");
+const normalizedPaper = {
+  title: "Verified article",
+  authors: ["First", "Second"],
+  date: "2026-12-18",
+  doi: "10.3389/fcomp.2026.123",
+  journal: "Test Journal",
+  issn: "1234-5679",
+  abstract: "Text from the official feed",
+  url: "https://www.frontiersin.org/articles/10.3389/fcomp.2026.123",
+};
+
+test("local supplements are explicit per official feed, separate from subscriptions, and preview once", async () => {
+  const calls = [],
+    fallback = [];
+  let enabled = false;
+  const e = await setup(
+    view(),
+    async (url) => {
+      fallback.push(url);
+      return [];
+    },
+    undefined,
+    async (id, url, action) => {
+      calls.push([id, url, action]);
+      if (action === "enable") enabled = true;
+      if (action === "disable") enabled = false;
+      if (action === "preview")
+        return {
+          ...localRule,
+          enabled,
+          state: "fresh",
+          checkedAt,
+          verifiedAt: checkedAt,
+          items: [normalizedPaper],
+        };
+      return { ...localRule, enabled };
+    },
+  );
+  assert.deepEqual(calls, []);
+  await e.cls("summary")[0].fire();
+  const control = e.cls("optimize")[0];
+  assert.equal(control.checked, false);
+  assert.match(e.root.textContent, /Literature Radar only/);
+  assert.match(e.root.textContent, /anonymous/i);
+  assert.match(e.cls("supplements")[0].textContent, /Authors.*ISSN/);
+  assert.doesNotMatch(e.cls("supplements")[0].textContent, /Date|DOI|Abstract/);
+  assert.match(e.cls("access")[0].textContent, /Not checked/);
+  assert.deepEqual(calls, [[online.sourceId, online.officialUrl, "status"]]);
+  await e.cls("homepage")[0].fire();
+  assert.deepEqual(e.links, [education.homepage]);
+  control.checked = true;
+  await control.fire("change");
+  assert.equal(control.checked, true);
+  await e.cls("preview")[0].fire();
+  assert.deepEqual(fallback, []);
+  assert.equal(e.cls("article").length, 1);
+  assert.match(e.cls("paper")[0].textContent, /First, Second.*2026-12-18/);
+  assert.match(
+    e.cls("paper")[0].textContent,
+    /Test Journal.*1234-5679.*10\.3389/,
+  );
+  assert.match(e.cls("access")[0].textContent, /Accessible.*2026/);
+  assert.match(
+    e.cls("summary")[0].textContent,
+    /Official feed subscribed.*failed/,
+  );
+  control.checked = false;
+  await control.fire("change");
+  assert.equal(control.checked, false);
+  await e.cls("preview")[1].fire();
+  assert.deepEqual(fallback, [online.adaptedUrl]);
+  assert.deepEqual(
+    calls.map((c) => c[2]),
+    ["status", "enable", "preview", "disable"],
+  );
+  assert.equal(e.reads, 1);
+});
+
+test("failed local checks support retry and stale results carry both dates, without hiding the official entry", async () => {
+  const actions = [];
+  const e = await setup(
+    view(),
+    undefined,
+    undefined,
+    async (_id, _url, action) => {
+      actions.push(action);
+      if (action === "status") return localRule;
+      if (action === "preview")
+        return {
+          ...localRule,
+          state: "failed",
+          error: "access",
+          checkedAt,
+          items: [normalizedPaper],
+        };
+      return {
+        ...localRule,
+        state: "stale",
+        error: "limited",
+        checkedAt,
+        retryAt: checkedAt + 60_000,
+        verifiedAt: checkedAt - 7200_000,
+        items: [normalizedPaper],
+      };
+    },
+  );
+  await e.cls("summary")[0].fire();
+  await e.cls("preview")[0].fire();
+  assert.match(e.cls("access")[0].textContent, /access.*2026/i);
+  assert.equal(e.cls("paper").length, 0);
+  assert.equal(e.cls("homepage").length, 1);
+  await e.cls("check-retry")[0].fire();
+  assert.deepEqual(actions, ["status", "preview", "retry"]);
+  assert.match(
+    e.cls("access")[0].textContent,
+    /rate limit.*2026.*cached.*2026.*2026/i,
+  );
+  assert.equal(e.cls("paper").length, 1);
+  assert.equal(e.cls("copy").length, 2);
+});
+
+test("an unavailable rule falls back to official preview, late adapted content is discarded on navigation", async () => {
+  const deferred = Promise.withResolvers();
+  const fallback = [];
+  let cancelled;
+  const e = await setup(
+    view(),
+    async (url) => {
+      fallback.push(url);
+      return [];
+    },
+    undefined,
+    (id, _url, action, stop) => {
+      if (id !== online.sourceId) return null;
+      if (action === "preview") cancelled = stop;
+      return action === "status" ? localRule : deferred.promise;
+    },
+  );
+  await e.cls("summary")[0].fire();
+  await e.cls("preview")[0].fire();
+  await e.cls("summary")[1].fire();
+  assert.equal(cancelled(), true);
+  deferred.resolve({ ...localRule, state: "fresh", items: [normalizedPaper] });
+  await tick();
+  assert.equal(e.cls("optimize").length, 0);
+  assert.equal(e.cls("paper").length, 0);
+  await e.cls("preview")[0].fire();
+  assert.deepEqual(fallback, [issue.officialUrl]);
+});
+
+test("aged local snapshots never assert that an unattempted network check failed", async () => {
+  for (const state of ["stale", "failed"]) {
+    const e = await setup(view(), undefined, undefined, () => ({
+      ...localRule,
+      state,
+      verifiedAt: checkedAt,
+      checkedAt,
+    }));
+    await e.cls("summary")[0].fire();
+    const report = e.cls("access")[0].textContent;
+    assert.doesNotMatch(report, /network/i);
+    assert.match(report, state === "failed" ? /expired/i : /cached.*2026/i);
+    assert.equal(e.cls("check-retry").length, 1);
+  }
+});
+
+test("failed opt-in stays off and a withdrawn rule cannot trigger another preview or display a private error", async () => {
+  const fallback = [];
+  const e = await setup(
+    view(),
+    async (url) => {
+      fallback.push(url);
+      return [];
+    },
+    undefined,
+    (_id, _url, action) => {
+      if (action === "status") return localRule;
+      if (action === "enable") throw Error("private details");
+      return null;
+    },
+  );
+  await e.cls("summary")[0].fire();
+  const toggle = e.cls("optimize")[0];
+  toggle.checked = true;
+  await toggle.fire("change");
+  assert.equal(toggle.checked, false);
+  assert.doesNotMatch(e.root.textContent, /private details/);
+  await e.cls("preview")[0].fire();
+  assert.deepEqual(fallback, []);
+  assert.equal(e.cls("optimize").length, 0);
+  assert.equal(e.cls("paper").length, 0);
 });
