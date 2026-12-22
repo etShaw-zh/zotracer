@@ -1,0 +1,360 @@
+import type { Client } from "../mcpConfig";
+import { isMcpAgent } from "../db/mcp";
+import { agentClients, detectClient } from "./clients";
+import { inventoryFiles } from "./files";
+import { scanServers, serverIdentity } from "./mcpServers";
+import { academicScope, scanSkills } from "./skills";
+import {
+  type InventoryFiles,
+  type LocalInstance,
+  type ScanIssue,
+  projectSource,
+  resourcePath,
+  safeText,
+  scanIssue,
+} from "./types";
+
+type Kind = "skills" | "connectors";
+type Choice = "include" | "exclude" | "auto";
+type Scope = { client: Client; enabled: boolean; extra: string[] };
+
+// S1 adapter boundary. Read the last validated in-memory snapshot. Only a
+// deliberate Discover refresh can ask the provider for a newer snapshot.
+export interface CatalogTool {
+  id: string;
+  name: string;
+  clients?: Client[];
+  source?: string;
+  resourcePath?: string;
+  target?: string;
+  description?: string;
+  category?: string;
+  version?: string;
+  reason?: string;
+  maintainer?: string;
+  verified?: string;
+  permissions?: string;
+  dependencies?: string;
+}
+export interface ToolCatalog {
+  entries(kind: Kind): readonly CatalogTool[];
+  refresh?(kind: Kind): Promise<void>;
+}
+const emptyCatalog: ToolCatalog = { entries: () => [] };
+const prefix = "extensions.zotero.zotracer.tools.";
+const skillKey = (source?: string, path?: string) =>
+  source && path ? JSON.stringify([source, path]) : undefined;
+
+async function normalizeCatalog(
+  files: InventoryFiles,
+  kind: Kind,
+  catalog: ToolCatalog,
+) {
+  const seen = new Set<string>();
+  return Promise.all(
+    catalog.entries(kind).map(async (item) => {
+      const id = safeText(item.id);
+      const name = safeText(item.name);
+      if (!id || !name || seen.has(id))
+        throw new Error("Invalid catalog entry");
+      seen.add(id);
+      const source = projectSource(item.source);
+      const path = resourcePath(item.resourcePath);
+      const identity =
+        kind === "skills"
+          ? skillKey(source, path)
+          : await serverIdentity(files, item.target || "");
+      return {
+        identity,
+        data: {
+          id: "catalog:" + id,
+          communityId: id,
+          name,
+          source,
+          resourcePath: path,
+          clients: item.clients?.filter(isMcpAgent) ?? [],
+          description: safeText(item.description),
+          category: safeText(item.category),
+          version: safeText(item.version),
+          reason: safeText(item.reason),
+          maintainer: safeText(item.maintainer),
+          verified: safeText(item.verified),
+          permissions: safeText(item.permissions),
+          dependencies: safeText(item.dependencies),
+        },
+      };
+    }),
+  );
+}
+type Catalog = Awaited<ReturnType<typeof normalizeCatalog>>;
+
+async function groupInstances(
+  files: InventoryFiles,
+  kind: Kind,
+  instances: LocalInstance[],
+) {
+  const groups = new Map<string, LocalInstance[]>();
+  for (const item of instances) {
+    const evidence =
+      kind === "skills"
+        ? skillKey(item.source, item.resourcePath)
+        : item.identity;
+    const key = evidence ?? item.physicalId ?? item.id;
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  return Promise.all(
+    Array.from(groups, async ([key, group]) => {
+      const first = group[0];
+      const physical = group.map((item) => item.physicalId).filter(Boolean);
+      return {
+        key,
+        id: "local:" + (await files.digest(kind + ":" + key)),
+        name: first.name,
+        description: first.description,
+        source: first.source,
+        resourcePath: first.resourcePath,
+        shared: new Set(physical).size < physical.length,
+        // Keep identity evidence local. Expose the instance ID and display fields only.
+        instances: group.map(
+          ({
+            id,
+            client,
+            scope,
+            name,
+            description,
+            version,
+            transport,
+            disabled,
+            runtimeMissing,
+          }) => ({
+            id,
+            client,
+            scope,
+            name,
+            description,
+            version,
+            transport,
+            disabled,
+            runtimeMissing,
+          }),
+        ),
+      };
+    }),
+  );
+}
+type Groups = Awaited<ReturnType<typeof groupInstances>>;
+type Detection = Awaited<ReturnType<typeof detectClient>>;
+type ClientState = Pick<Detection, "client"> &
+  Partial<Detection> & {
+    skipped?: boolean;
+    issues: ScanIssue[];
+  };
+type Snapshot = { clients: ClientState[]; groups: Groups; scannedAt: number };
+
+export class ToolInventory {
+  private snapshots = new Map<Kind, Snapshot>();
+  private catalogs = new Map<Kind, Catalog>();
+
+  constructor(
+    private adapter?: InventoryFiles,
+    private catalog: ToolCatalog = emptyCatalog,
+    private prefs: Pick<typeof Zotero.Prefs, "get" | "set"> = Zotero.Prefs,
+  ) {}
+
+  private files() {
+    return this.adapter ?? inventoryFiles();
+  }
+
+  private read(key: string) {
+    try {
+      const value = JSON.parse(
+        String(this.prefs.get(prefix + key, true) || "{}"),
+      );
+      if (value && typeof value === "object" && !Array.isArray(value))
+        return value;
+    } catch {
+      // Never log preferences containing personal directories.
+    }
+    return {};
+  }
+
+  private validPath(kind: Kind, path: string) {
+    const { home, win } = this.files();
+    if (
+      typeof path !== "string" ||
+      path.length > 2048 ||
+      /\p{Cc}|[\\/]\.\.?([\\/]|$)/u.test(path)
+    )
+      return false;
+    if (!(win ? /^[a-z]:[\\/][^\\/]/i : /^\/[^/]/).test(path)) return false;
+    const clean = (s: string) =>
+      s
+        .replace(/[\\/]+$/, "")
+        .replace(/\\/g, "/")
+        .toLowerCase();
+    if (clean(path) === clean(home)) return false;
+    return kind === "skills" || /\.(toml|jsonc?|ya?ml)$/i.test(path);
+  }
+
+  scope(kind: Kind): Scope[] {
+    const settings = this.read("scope");
+    return agentClients.map((client) => {
+      const paths = settings[client]?.[kind];
+      return {
+        client,
+        enabled: settings[client]?.enabled !== false,
+        extra: Array.isArray(paths)
+          ? paths.slice(0, 8).filter((p) => this.validPath(kind, p))
+          : [],
+      };
+    });
+  }
+
+  saveScope(kind: Kind, rows: Scope[]) {
+    const settings = this.read("scope");
+    if (kind !== "skills" && kind !== "connectors")
+      throw new Error("Invalid view");
+    for (const { client, enabled, extra } of rows) {
+      if (
+        !isMcpAgent(client) ||
+        typeof enabled !== "boolean" ||
+        !Array.isArray(extra) ||
+        extra.length > 8 ||
+        !extra.every((p) => this.validPath(kind, p))
+      )
+        throw new Error("Invalid scope");
+      settings[client] = {
+        ...settings[client],
+        enabled,
+        [kind]: [...new Set(extra)],
+      };
+    }
+    this.prefs.set(prefix + "scope", JSON.stringify(settings), true);
+    this.snapshots.clear();
+  }
+
+  setChoice(id: string, choice: Choice) {
+    if (
+      !this.snapshots.get("skills")?.groups.some((group) => group.id === id) ||
+      !["include", "exclude", "auto"].includes(choice)
+    )
+      throw new Error("Invalid choice");
+    const choices = this.read("skillChoices");
+    if (choice === "auto") delete choices[id];
+    else choices[id] = choice;
+    this.prefs.set(prefix + "skillChoices", JSON.stringify(choices), true);
+  }
+
+  async scan(kind: Kind, cancelled: () => boolean = () => false) {
+    if (cancelled()) return;
+    const files = this.files();
+    const results = await Promise.all(
+      this.scope(kind).map(async ({ client, enabled, extra }) => {
+        if (!enabled || cancelled())
+          return {
+            state: { client, skipped: true, issues: [] },
+            instances: [],
+          };
+        try {
+          const info = await detectClient(files, client);
+          const result =
+            kind === "skills"
+              ? await scanSkills(files, client, extra, cancelled, info.detected)
+              : await scanServers(files, client, extra, cancelled);
+          return {
+            state: {
+              ...info,
+              detected: info.detected || result.instances.length > 0,
+              issues: result.issues,
+            },
+            instances: result.instances,
+          };
+        } catch (error) {
+          return {
+            state: { client, issues: [scanIssue(error)] },
+            instances: [],
+          };
+        }
+      }),
+    );
+    if (cancelled()) return;
+    const groups = await groupInstances(
+      files,
+      kind,
+      results.flatMap((r) => r.instances),
+    );
+    if (cancelled()) return;
+    this.snapshots.set(kind, {
+      clients: results.map((r) => r.state),
+      groups,
+      scannedAt: Date.now(),
+    });
+    return this.view(kind, false, cancelled);
+  }
+
+  async view(
+    kind: Kind,
+    refresh = false,
+    cancelled: () => boolean = () => false,
+  ) {
+    let offline = false;
+    try {
+      if (refresh) await this.catalog.refresh?.(kind);
+      const next = await normalizeCatalog(this.files(), kind, this.catalog);
+      if (cancelled()) return;
+      this.catalogs.set(kind, next);
+    } catch {
+      offline = true;
+    }
+    if (cancelled()) return;
+    const catalog = this.catalogs.get(kind) ?? [];
+    const snapshot = this.snapshots.get(kind);
+    const choices = this.read("skillChoices");
+    // Ambiguous catalog evidence must not assign an arbitrary community ID.
+    const matches = new Map<string, Catalog[number] | null>();
+    for (const item of catalog)
+      if (item.identity)
+        matches.set(item.identity, matches.has(item.identity) ? null : item);
+    const local = (snapshot?.groups ?? []).map(({ key, ...group }) => {
+      const match = matches.get(key)?.data;
+      const choice = choices[group.id];
+      const classification =
+        kind !== "skills"
+          ? undefined
+          : choice === "include"
+            ? "included"
+            : choice === "exclude"
+              ? "excluded"
+              : match
+                ? "academic"
+                : academicScope(group.name, group.description || "");
+      return {
+        ...group,
+        communityId: match?.communityId,
+        classification,
+        description: group.description || match?.description,
+        source: group.source || match?.source,
+      };
+    });
+    const byCommunityId = new Map(
+      local.filter((r) => r.communityId).map((r) => [r.communityId, r]),
+    );
+    return {
+      clients: snapshot?.clients ?? [],
+      scannedAt: snapshot?.scannedAt,
+      local,
+      offline,
+      canRefresh: !!this.catalog.refresh,
+      catalog: catalog.map(({ data }) => {
+        const row = byCommunityId.get(data.communityId);
+        return {
+          ...data,
+          instances: row?.instances ?? [],
+          shared: row?.shared ?? false,
+        };
+      }),
+    };
+  }
+}
