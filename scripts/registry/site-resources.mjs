@@ -115,6 +115,15 @@ export function buildSiteResources(root = registry) {
   );
   return {
     schemaVersion: 1,
+    // Keep task labels available even when the catalog request is slow or fails.
+    taskTaxonomy: {
+      disciplines: {
+        entries: catalog.taxonomy.disciplines.entries.map(({ id, name }) => ({
+          id,
+          name,
+        })),
+      },
+    },
     platforms: sortedPlatforms,
     sources: sortedSources,
     releasedClients: readReleasedClients(root),

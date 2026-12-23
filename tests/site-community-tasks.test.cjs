@@ -114,6 +114,65 @@ test("task view filters by type, discipline, platform, coding need and search", 
   assert.match(unknownRow.task.journal, /<script>/);
 });
 
+test("task cards and filters have localized labels before any catalog request resolves", async () => {
+  const { buildSiteResources } = await import(
+    "../scripts/registry/site-resources.mjs"
+  );
+  const { createTaskView } = await import(resourcesURL);
+  const { taskTaxonomy, platforms } = buildSiteResources();
+  for (const [lang, label] of [
+    ["zh", "教育学"],
+    ["en", "Education"],
+  ]) {
+    const view = createTaskView(doc, {
+      lang,
+      taxonomy: taskTaxonomy,
+      platforms,
+    });
+    assert.deepEqual(view.options.disciplines, [{ value: "education", label }]);
+    const result = view.filter({ discipline: "education", platform: "ojs" });
+    assert.equal(result.count, 1);
+    assert.equal(result.rows[0].disciplineLabel, label);
+  }
+});
+
+test("language switch keeps the linked and subsequently selected resource tab", async (t) => {
+  const language = new URL("https://example.org/resources.html");
+  const tabs = ["journals", "contribute"].map((tab) => ({
+    dataset: { tab },
+    setAttribute() {},
+    addEventListener(type, callback) {
+      this[type] = callback;
+    },
+  }));
+  const elements = {
+    "resources-payload": { textContent: "{}" },
+    "resources-language": language,
+  };
+  const document = {
+    getElementById: (id) => elements[id],
+    querySelectorAll: () => tabs,
+  };
+  for (const [key, value] of Object.entries({
+    document,
+    location: { hash: "#contribute" },
+    // Exercise navigation before either request completes, without real timers.
+    AbortController: undefined,
+    fetch: () => new Promise(() => {}),
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    });
+    globalThis[key] = value;
+  }
+  await import(resourcesURL + "?test-language-switch");
+  assert.equal(language.hash, "#contribute");
+  tabs[0].click();
+  assert.equal(language.hash, "#journals");
+});
+
 test("stale snapshots are flagged and empty task lists stay usable", async () => {
   const { createTaskView, SNAPSHOT_MAX_AGE_MS } = await import(resourcesURL);
   const fresh = createTaskView(doc, {

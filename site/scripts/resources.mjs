@@ -955,7 +955,6 @@ function start() {
   }
 
   const state = {
-    catalog: null,
     catalogError: false,
     journalView: null,
     toolViews: { connectors: null, skills: null },
@@ -1046,6 +1045,8 @@ function start() {
       const tab = tabs.find((item) => item.dataset.tab === name) || tabs[0];
       if (!tab) return;
       state.activeTab = tab.dataset.tab;
+      const language = $("resources-language");
+      if (language) language.hash = state.activeTab;
       for (const item of tabs) {
         const selected = item === tab;
         item.setAttribute("aria-selected", String(selected));
@@ -1432,7 +1433,6 @@ function start() {
         fetchImpl: globalThis.fetch,
         cryptoImpl: globalThis.crypto,
       });
-      state.catalog = catalog;
       const rules = await loadPublishedRules({
         base: config.base || "./registry/",
         fetchImpl: globalThis.fetch,
@@ -1913,7 +1913,7 @@ function start() {
       const doc = JSON.parse(text);
       const view = createTaskView(doc, {
         lang,
-        taxonomy: state.catalog?.taxonomy,
+        taxonomy: config.taskTaxonomy,
         platforms: config.platforms || {},
         now: Date.now(),
       });
