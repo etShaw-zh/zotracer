@@ -1,4 +1,10 @@
 import {
+  checkRuleManifest,
+  checkRulePayload,
+  checkRuleV2Manifest,
+  checkRuleV2Payload,
+} from "../../src/modules/feeds/ruleWire.ts";
+import {
   createJournalSearch,
   normalizeText,
   selectTermIds,
@@ -8,7 +14,7 @@ import {
 export const ISSUE_BASE = "https://github.com/etShaw-zh/zotracer/issues/";
 export const SNAPSHOT_MAX_AGE_MS = 30 * 86400 * 1000;
 const SHARD_PATH =
-  /^(v1\/(taxonomy|journals|connectors|skills)\.[a-f0-9]{64}\.json|rss\/rules\.[a-f0-9]{64}\.json)$/;
+  /^(v1\/(taxonomy|journals|connectors|skills)\.[a-f0-9]{64}\.json|rss\/(rules|v2\/[a-z][a-z0-9-]*)\.[a-f0-9]{64}\.json)$/;
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 const TASK_STATUSES = [
@@ -230,51 +236,68 @@ export async function loadPublishedRules({
   fetchImpl = globalThis.fetch,
   cryptoImpl = globalThis.crypto,
   journalsSha256,
+  journals,
 } = {}) {
-  try {
-    const indexText = await fetchText(fetchImpl, base + "rss/manifest.json");
-    const index = JSON.parse(indexText);
-    assert(
-      isObject(index) && index.schemaVersion === 1,
-      "unsupported rule index",
-    );
-    assert(
-      typeof index.journalsSha256 === "string" &&
-        /^[a-f0-9]{64}$/.test(index.journalsSha256),
-      "invalid journal digest",
-    );
-    if (journalsSha256 && index.journalsSha256 !== journalsSha256) return null;
-    assert(Array.isArray(index.withdrawn), "invalid withdrawals");
-    assert(
-      index.withdrawn.every(
-        (id) => typeof id === "string" && ID_PATTERN.test(id),
-      ),
-      "invalid withdrawal id",
-    );
-    validateShardRef(index.file);
-    assert(
-      index.file.path === "rss/rules." + index.file.sha256 + ".json",
-      "rule shard mismatch",
-    );
-    const payloadText = await fetchText(fetchImpl, base + index.file.path);
-    const bytes = new TextEncoder().encode(payloadText).length;
-    assert(bytes === index.file.bytes, "rule shard size mismatch");
-    const digest = await digestText(payloadText, cryptoImpl);
-    if (digest !== null)
-      assert(digest === index.file.sha256, "rule shard digest mismatch");
-    const payload = JSON.parse(payloadText);
-    assert(
-      isObject(payload) && Array.isArray(payload.rules),
-      "invalid rule payload",
-    );
-    assert(
-      payload.journalsSha256 === index.journalsSha256,
-      "rule payload digest mismatch",
-    );
-    return { index, payload };
-  } catch {
-    return null;
+  // Only validated indexes may supply fetch paths. Keep removals and version
+  // floors even when the corresponding payload is temporarily unavailable.
+  async function index(path, check) {
+    const record = check(JSON.parse(await fetchText(fetchImpl, base + path)));
+    assert(record.journalsSha256 === journalsSha256, "journal digest mismatch");
+    return record;
   }
+  const [v1, v2] = await Promise.all([
+    index("rss/manifest.json", checkRuleManifest).catch(() => null),
+    index("rss/v2/manifest.json", checkRuleV2Manifest).catch(() => null),
+  ]);
+  const withdrawn = new Set([
+    ...(v1?.withdrawn ?? []),
+    ...(v2?.withdrawn ?? []),
+  ]);
+  const versions = new Map();
+  const shards = [...(v1 ? [v1] : []), ...Object.values(v2?.platforms ?? {})];
+  for (const part of shards) {
+    for (const id of part.withdrawn) withdrawn.add(id);
+    for (const [id, version] of Object.entries(part.versions))
+      versions.set(id, Math.max(versions.get(id) ?? 0, version));
+  }
+  const results = await Promise.allSettled(
+    shards.map(async (part) => {
+      const payload = await readShard(
+        base,
+        part.file,
+        null,
+        fetchImpl,
+        cryptoImpl,
+      );
+      if (part === v1) {
+        checkRulePayload(payload, v1, journals);
+        assert(
+          payload.rules.every((r) => r.schemaVersion === 1),
+          "incompatible v1 rule",
+        );
+      } else checkRuleV2Payload(payload, v2, part.platform, journals);
+      return payload.rules;
+    }),
+  );
+  if (!results.some((result) => result.status === "fulfilled")) return null;
+  const templates = new Map();
+  const v1Ids = new Set();
+  for (const [i, result] of results.entries()) {
+    if (result.status !== "fulfilled") continue;
+    for (const rule of result.value) {
+      if (versions.get(rule.id) !== rule.version) continue;
+      const existing = templates.get(rule.id);
+      if (existing && JSON.stringify(existing) !== JSON.stringify(rule))
+        withdrawn.add(rule.id);
+      if (shards[i] === v1) v1Ids.add(rule.id);
+      templates.set(rule.id, rule);
+    }
+  }
+  return {
+    index: { journalsSha256, withdrawn: [...withdrawn] },
+    payload: { journalsSha256, rules: [...templates.values()] },
+    v1Ids,
+  };
 }
 
 export function computeCapabilities(
@@ -297,13 +320,20 @@ export function computeCapabilities(
   )
     return result;
   const withdrawn = new Set(index.withdrawn);
-  const released = Array.isArray(releasedClients?.localSupplement)
-    ? releasedClients.localSupplement.filter(
-        (version) =>
-          typeof version === "string" && VERSION_PATTERN.test(version),
-      )
-    : [];
-  released.sort(compareVersions);
+  const supported = (versions) =>
+    Array.isArray(versions)
+      ? versions.filter(
+          (version) =>
+            typeof version === "string" && VERSION_PATTERN.test(version),
+        )
+      : [];
+  const v2Clients = supported(releasedClients?.localSupplementV2).sort(
+    compareVersions,
+  );
+  const released = [
+    ...supported(releasedClients?.localSupplement),
+    ...v2Clients,
+  ].sort(compareVersions);
   const bindings = new Map();
   for (const rule of payload.rules) {
     if (
@@ -332,7 +362,9 @@ export function computeCapabilities(
       if (source.status !== "active" && source.status !== "degraded") continue;
       const bound = bindings.get(source.sourceId);
       if (!bound || bound.length !== 1) continue;
-      const version = released.find((item) => compareVersions(item, min) >= 0);
+      const clients =
+        rules.v1Ids && !rules.v1Ids.has(bound[0]) ? v2Clients : released;
+      const version = clients.find((item) => compareVersions(item, min) >= 0);
       result.set(
         source.sourceId,
         version ? { state: "available", version } : { state: "pending" },
@@ -364,6 +396,84 @@ function localizedName(term, lang) {
     Object.values(name)[0] ??
     term.id
   );
+}
+
+// v1 stores free text. Translate the existing review templates, not journal
+// identities. Preserve unfamiliar notes verbatim in the expandable details.
+const FIELD_SUMMARIES = new Set([
+  "原生条目缺少独立的 DOI 和刊名字段",
+  "原生条目可读作者和摘要，但日期未被识别，缺少独立的 DOI 和刊名字段",
+  "原生条目可读作者和摘要，未识别日期，缺少独立的 DOI、刊名和卷期页码",
+  "原生条目可读标题、链接和日期",
+  "未读到作者、有效摘要、DOI 或刊名",
+]);
+const REVIEW_PHRASES = [
+  [/^部分作者姓名解析不完整$/, "resAuthorParsing"],
+  [/^实测曾间歇性获取失败，稍后重试成功$/, "resRetryWorked"],
+  [/^抽查最新一期为 (?<year>\d+) 年 (?<month>\d+) 月$/, "resLatestIssue"],
+  [
+    /^本次抽查有 (?<missing>\d+) 条未提供作者，摘要为出版社提供的简介$/,
+    "resSampleAuthorGap",
+  ],
+  [/^出版社跳转可能阻止预览$/, "resPublisherRedirect"],
+  [
+    /^雷达读取 (?<count>\d+) 条，标题与链接均与原生条目一致$/,
+    "resRadarMatches",
+  ],
+  [
+    /^含作者 (?<authors>\d+) 条、日期 (?<dates>\d+) 条、摘要 (?<abstracts>\d+) 条、DOI (?<doi>\d+) 条、刊名 (?<journals>\d+) 条$/,
+    "resRadarCounts",
+  ],
+  [
+    /^作者按每篇前 (?<cap>\d+) 位读取，共 (?<read>\d+) 人次，原生 (?<native>\d+) 人次$/,
+    "resRadarAuthorCap",
+  ],
+  [/^摘要字段为出版社简介$/, "resPublisherSummary"],
+];
+
+export function journalReviewNotes({ source, evidence }, lang, t) {
+  const originals = [];
+  function translate(note, isLimit) {
+    if (!note || lang === "zh" || !/\p{Script=Han}/u.test(note))
+      return note || "";
+    const fields = isLimit
+      ? FIELD_KEYS.filter(([id]) =>
+          ["missing", "invalid"].includes(evidence?.fields?.[id]),
+        ).map(([id, key]) => (id === "doi" ? t(key) : t(key).toLowerCase()))
+      : [];
+    const parts = fields.length
+      ? [
+          t("resLimitedFields", {
+            fields: new Intl.ListFormat("en").format(fields),
+          }),
+        ]
+      : [];
+    for (const sentence of note.split("。").filter(Boolean)) {
+      // These statements describe the field states already shown above.
+      if (
+        fields.length &&
+        (FIELD_SUMMARIES.has(sentence) ||
+          /^原生条目部分字段缺失或受限：[、日期摘要DOI刊名卷页码作者]+$/.test(
+            sentence,
+          ))
+      )
+        continue;
+      const phrase = REVIEW_PHRASES.find(([pattern]) => pattern.test(sentence));
+      if (phrase) {
+        parts.push(t(phrase[1], phrase[0].exec(sentence).groups));
+      } else {
+        originals.push(note);
+        parts.push(t("resOriginalNoteHint"));
+        break;
+      }
+    }
+    return parts.join(" ");
+  }
+  return {
+    limit: translate(source.statusReason, true),
+    radar: translate(evidence?.radar, false),
+    originals,
+  };
 }
 
 export function createCatalogView({
@@ -403,6 +513,11 @@ export function createCatalogView({
         classification,
         areas,
         directions,
+        disciplineLabels: (classification
+          ? [classification.primary, ...(classification.secondary ?? [])]
+          : areas
+        ).map(termLabel),
+        topicLabels: directions.map(termLabel),
         platform,
         platformName,
         text: normalizeText(keywords.filter(Boolean).join("\n")),
@@ -1021,6 +1136,8 @@ function start() {
 
   function renderJournalCard(row) {
     const { journal, source, evidence } = row;
+    const review = journalReviewNotes(row, lang, t);
+    const separator = lang === "zh" ? "、" : ", ";
     const title = make("h3", {
       className: "resources-card-title",
       text: journal.title,
@@ -1071,8 +1188,8 @@ function start() {
         ),
       ],
     });
-    const limitLine = source.statusReason
-      ? make("p", { className: "resources-limit", text: source.statusReason })
+    const limitLine = review.limit
+      ? make("p", { className: "resources-limit", text: review.limit })
       : null;
 
     const copyButton = make("button", {
@@ -1124,6 +1241,13 @@ function start() {
       [t("resFilterPlatform"), row.platformName ?? t("resFilterUnknown")],
       [t("resScope"), t(SCOPE_KEYS[source.scope] ?? "resScopeAll")],
       [
+        t("resFilterDiscipline"),
+        row.disciplineLabels.join(separator) || t("resFilterUnknown"),
+      ],
+      ...(row.topicLabels.length
+        ? [[t("resFilterTopic"), row.topicLabels.join(separator)]]
+        : []),
+      [
         t("resVerifiedAt"),
         row.verifiedAt ? formatDate(row.verifiedAt) : t("resVerifiedUnknown"),
       ],
@@ -1146,19 +1270,29 @@ function start() {
           children: detailData,
         }),
         make("h4", { text: t("resLimits") }),
-        make("p", { text: source.statusReason || t("resNoLimits") }),
+        make("p", { text: review.limit || t("resNoLimits") }),
         make("h4", { text: t("resFields") }),
         make("ul", { className: "resources-field-list", children: fieldRows }),
         make("h4", { text: t("resVerificationNote") }),
         make("p", {
           text:
             [
-              evidence?.radar,
+              review.radar,
               evidence?.zoteroVersion ? "Zotero " + evidence.zoteroVersion : "",
             ]
               .filter(Boolean)
               .join(" · ") || t("resVerifiedUnknown"),
         }),
+        review.originals.length
+          ? make("details", {
+              children: [
+                make("summary", { text: t("resOriginalNotes") }),
+                ...review.originals.map((text) =>
+                  make("p", { text, attrs: { lang: "zh-CN" } }),
+                ),
+              ],
+            })
+          : null,
         make("h4", { text: t("resCopyUrl") }),
         make("code", { className: "resources-url", text: source.officialUrl }),
       ],
@@ -1304,6 +1438,7 @@ function start() {
         fetchImpl: globalThis.fetch,
         cryptoImpl: globalThis.crypto,
         journalsSha256: catalog.manifest.files.journals.sha256,
+        journals: catalog.journals,
       });
       state.capabilities = computeCapabilities(
         catalog.journals,

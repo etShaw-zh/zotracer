@@ -1,7 +1,12 @@
 /* global Zotero, Services, Components, IOUtils, setTimeout */
 // Runs only in the temporary test extension created by pilot-zotero.mjs.
 import { checkAdapters } from "./adapter-probe.mjs";
-import { discoverySample } from "./discovery-sample.mjs";
+import {
+  discoverySample,
+  nativeFields,
+  radarFields,
+} from "./discovery-sample.mjs";
+import { previewFeedDetails } from "../../src/dashboard/journal-preview.mjs";
 import { checkRadarAdapters } from "./radar-adapter-probe.mjs";
 import { checkJournalWindows } from "./journal-windows-probe.mjs";
 
@@ -117,6 +122,7 @@ export async function run(config, api) {
   const report = {
     mode: config.mode,
     version: Zotero.version,
+    system: Services.appinfo.OS,
     started: new Date().toISOString(),
     feeds: [],
   };
@@ -125,15 +131,6 @@ export async function run(config, api) {
       config.root + (restart ? "/restart.json" : "/report.json"),
       JSON.stringify(report, null, 2),
     );
-  const common = [
-    "title",
-    "url",
-    "authors",
-    "date",
-    "abstract",
-    "doi",
-    "journal",
-  ];
   async function refresh(feed) {
     guard();
     await feed.updateFeed();
@@ -291,7 +288,7 @@ export async function run(config, api) {
         if (config.mode === "--discovery")
           row.sampleUrl = discoverySample(url, second);
         Object.assign(row, compareRefreshes(first, second));
-        row.native = coverage(second, [...common, "volume", "issue", "pages"]);
+        row.native = coverage(second, nativeFields);
         const before = feed.unreadCount;
         row.stage = "match";
         const metadata = await api.readSubscriptionSources();
@@ -338,7 +335,7 @@ export async function run(config, api) {
           () => false,
         );
         if (scan.failed.length) throw Error("radar read");
-        row.radar = coverage(scan.candidates, common);
+        row.radar = coverage(scan.candidates, radarFields);
         row.candidates = scan.candidates.length;
         row.sameTitlesAndLinks = sameTitlesAndLinks(second, scan.candidates);
         row.creators = second.reduce((n, item) => n + item.authors.length, 0);
@@ -349,13 +346,34 @@ export async function run(config, api) {
         if (config.mode !== "--replay") {
           row.stage = "preview";
           try {
-            const papers = await api.previewFeed(url, {
+            const { items: papers, truncated } = await previewFeedDetails(url, {
               win: Zotero.getMainWindow(),
             });
             row.preview = papers.filter((p) => p.title && p.url).length;
             row.previewDates = papers.filter((p) => p.date).length;
-          } catch {
+            row.previewSampleSize = papers.length;
+            row.previewTruncated = truncated;
+            row.previewFields = coverage(papers, [
+              "title",
+              "url",
+              "authors",
+              "date",
+              "abstract",
+              "doi",
+            ]);
+          } catch (error) {
             row.preview = 0;
+            row.previewError = [
+              "login-page",
+              "redirect",
+              "rate-limited",
+              "timeout",
+              "network",
+              "invalid-xml",
+              "too-large",
+            ].includes(error?.code)
+              ? error.code
+              : "other";
           }
         }
         row.unreadPreserved = feed.unreadCount === before;

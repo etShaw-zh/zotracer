@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -602,6 +603,8 @@ test("pilot rows map to the review observation without copying item values", asy
     scope: "all",
     title: "X",
     platform: "frontiers",
+    sampleUrl: "https://doi.org/10.3389/fcomp.2026.123",
+    articleVerified: true,
   };
   const row = {
     first: 20,
@@ -614,6 +617,9 @@ test("pilot rows map to the review observation without copying item values", asy
     preview: 5,
     previewDates: 4,
     unreadPreserved: true,
+    sampleUrl: item.sampleUrl,
+    zoteroVersion: "11.0",
+    system: "Darwin",
     checkedAt: "2026-12-23T00:00:00Z",
     stage: "review",
     native: {
@@ -638,7 +644,7 @@ test("pilot rows map to the review observation without copying item values", asy
       journal: 20,
     },
   };
-  const obs = observationFromPilotRow(row, { ...item, articleVerified: true });
+  const obs = observationFromPilotRow(row, item);
   assert.equal(obs.stableIds, true);
   assert.equal(obs.fields.title, "native");
   assert.equal(obs.fields.date, "missing");
@@ -659,7 +665,7 @@ test("pilot rows map to the review observation without copying item values", asy
       previewError: "invalid-xml",
       failed: false,
     },
-    { ...item, articleVerified: true },
+    item,
   );
   const brokenResult = evaluateReviewItem(item, broken);
   assert.equal(brokenResult.conclusion, "invalid-title");
@@ -674,19 +680,255 @@ test("pilot rows map to the review observation without copying item values", asy
       errorCategory: "login-page",
       stage: "preview",
     },
-    { ...item, articleVerified: true },
+    item,
   );
   // A preview-stage error is recorded; native rows still carried observations.
-  assert.equal(restricted.refreshes[0].succeeded, false);
+  assert.equal(restricted.refreshes[0].succeeded, true);
   const restrictedResult = evaluateReviewItem(item, restricted);
   assert.equal(restrictedResult.conclusion, "access-restricted");
 
+  const radarFailed = observationFromPilotRow(
+    { ...row, failed: true, stage: "radar", candidates: undefined },
+    item,
+  );
+  assert.ok(radarFailed.refreshes.every((r) => r.succeeded));
+  assert.equal(
+    evaluateReviewItem(item, radarFailed).conclusion,
+    "radar-unreadable",
+  );
+  const secondFailed = observationFromPilotRow(
+    { ...row, failed: true, stage: "second", second: undefined },
+    item,
+  );
+  assert.deepEqual(
+    secondFailed.refreshes.map((r) => r.succeeded),
+    [true, false],
+  );
+  assert.equal(evaluateReviewItem(item, secondFailed).qualified, false);
+
   const noPreview = observationFromPilotRow(
     { ...row, preview: undefined },
-    { ...item, articleVerified: true },
+    item,
   );
   assert.equal(noPreview.preview, undefined);
   const noPreviewResult = evaluateReviewItem(item, noPreview);
   assert.equal(noPreviewResult.qualified, true);
   assert.ok(!noPreviewResult.limitations.includes("access-restricted"));
+});
+
+test("batch review requires measured evidence and rejects mismatched Radar results", async () => {
+  const { evaluateReviewItem } = await import(moduleURL);
+  const item = { sourceId: "x-all", url: "https://example.org/rss" };
+  const check = (value) => {
+    const result = evaluateReviewItem(item, value);
+    assert.equal(result.qualified, false, JSON.stringify(value));
+    assert.equal(result.status, null);
+    assert.equal(result.adaptation.recommendation, "none");
+  };
+  check({
+    refreshes: [{ succeeded: true }, { succeeded: true }],
+    sample: { articleVerified: true },
+  });
+  for (const key of [
+    "stableIds",
+    "deduplicated",
+    "titleValid",
+    "urlValid",
+    "sample",
+    "fields",
+    "radar",
+    "checkedAt",
+    "system",
+    "zoteroVersion",
+  ])
+    check(observation({ [key]: undefined }));
+  for (const changes of [
+    { refreshes: [{ succeeded: true }, { succeeded: true }] },
+    {
+      refreshes: [
+        { succeeded: true, itemCount: 0 },
+        { succeeded: true, itemCount: 0 },
+      ],
+    },
+    {
+      refreshes: [
+        { succeeded: true, itemCount: 20 },
+        { succeeded: true, itemCount: 21 },
+      ],
+    },
+    { radar: { read: true } },
+    { radar: { read: false, matches: false } },
+    { radar: { read: true, matches: false } },
+    { fields: { ...observation().fields, title: "missing" } },
+    { fields: { ...observation().fields, url: "invalid" } },
+    { checkedAt: "invalid" },
+    { system: " " },
+    { zoteroVersion: "not-a-version" },
+  ])
+    check(observation(changes));
+});
+
+test("reviewed discovery flows through the CLI plan, isolated report and YAML draft", async () => {
+  const { discoverFeeds } = await import(
+    "../scripts/registry/discover-feeds.mjs"
+  );
+  const { compareSources } = await import(
+    "../scripts/registry/openalex-candidates.mjs"
+  );
+  const { readJournalInventory } = await import(
+    "../scripts/registry/catalog.mjs"
+  );
+  const { validateRecord } = await import("../scripts/registry/validate.mjs");
+  const {
+    observationFromPilotReport,
+    runReviewBatch,
+    summarizeReviewBatch,
+    evaluateReviewItem,
+  } = await import(moduleURL);
+  const inventory = readJournalInventory();
+  const [candidate] = compareSources(
+    require("../registry/fixtures/candidates/openalex-pages.json"),
+    inventory,
+  ).candidates;
+  const feedUrl = candidate.homepage + "/rss";
+  const sampleUrl = "https://doi.org/10.3389/fcomp.2026.123";
+  const discovery = discoverFeeds(
+    {
+      candidates: [candidate],
+      reviews: [
+        {
+          id: candidate.id,
+          homepage: candidate.homepage,
+          sources: [
+            {
+              feedUrl,
+              scope: "all",
+              scopeEvidence: "Journal feed",
+              sampleUrl,
+              articleVerified: true,
+            },
+          ],
+        },
+      ],
+    },
+    inventory,
+  );
+  const [entry] = discovery.journals;
+  assert.equal(entry.sources[0].status, "needs-pilot");
+  // Only a maintainer can supply the complete metadata required by the draft.
+  entry.journal = inventory.journals.find(
+    (j) => j.journalId === "frontiers-in-computer-science",
+  );
+  const planFor = (...options) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          "scripts/registry/review-batch.mjs",
+          "plan",
+          "--input",
+          "-",
+          "--platform",
+          "frontiers",
+          ...options,
+        ],
+        { input: JSON.stringify(discovery), encoding: "utf8" },
+      ),
+    );
+  const plan = planFor();
+  assert.equal(plan.items.length, 1);
+  assert.deepEqual(planFor("--status", "pending").items, plan.items);
+  const [item] = plan.items;
+  assert.equal(item.articleVerified, true);
+  assert.equal(item.sampleUrl, sampleUrl);
+  const common = {
+    title: 2,
+    url: 2,
+    authors: 1,
+    date: 0,
+    abstract: 1,
+    doi: 0,
+    journal: 0,
+  };
+  const row = {
+    id: item.sourceId,
+    stage: "review",
+    feedUrl,
+    sampleUrl,
+    first: 2,
+    second: 2,
+    candidates: 2,
+    stableIds: true,
+    deduplicated: true,
+    matched: true,
+    sameTitlesAndLinks: true,
+    unreadPreserved: true,
+    native: { ...common, volume: 0, issue: 0, pages: 0 },
+    radar: common,
+    checkedAt: "2026-12-23T00:00:00Z",
+    preview: 0,
+    previewError: "login-page",
+  };
+  const report = {
+    mode: "--discovery",
+    version: "11.0",
+    system: "Darwin",
+    complete: true,
+    feeds: [row],
+  };
+  const { state } = await runReviewBatch({
+    plan,
+    digest: plan.digest,
+    runSource: (target) => observationFromPilotReport(report, target),
+  });
+  const summary = summarizeReviewBatch({ plan, state });
+  assert.equal(summary.summary.qualified, 1);
+  const draft = YAML.parse(summary.drafts[0].yaml);
+  validateRecord("journal", draft);
+  const proof = draft.sources[0].verification.official;
+  assert.equal(proof.zoteroVersion, "11.0");
+  assert.equal(proof.platform, "Darwin");
+  assert.equal(proof.verifiedAt, row.checkedAt);
+  assert.match(proof.radar, /2/);
+  assert.equal(summary.items[0].adaptation.recommendation, "defer");
+  for (const changes of [
+    { sampleUrl: sampleUrl + "4" },
+    { sampleUrl: undefined },
+    { first: 1 },
+    { matched: false },
+    { unreadPreserved: false },
+    { stage: "match" },
+    { sameTitlesAndLinks: undefined },
+    { candidates: 1 },
+    { candidates: 0 },
+    { radar: { ...common, title: 1 } },
+    { native: { ...row.native, authors: 3 } },
+    { native: { ...row.native, volume: undefined } },
+  ]) {
+    const mismatch = observationFromPilotReport(
+      { ...report, feeds: [{ ...row, ...changes }] },
+      item,
+    );
+    assert.equal(
+      evaluateReviewItem(item, mismatch).qualified,
+      false,
+      JSON.stringify(changes),
+    );
+  }
+  for (const changes of [
+    { mode: "--replay" },
+    { complete: false },
+    { feeds: [row, row] },
+    { feeds: [{ ...row, id: "other" }] },
+    { feeds: [{ ...row, feedUrl: feedUrl + "/changed" }] },
+  ])
+    assert.throws(() =>
+      observationFromPilotReport({ ...report, ...changes }, item),
+    );
+  const changed = global.structuredClone(plan);
+  changed.items[0].url += "/changed";
+  assert.throws(
+    () => summarizeReviewBatch({ plan: changed, state }),
+    /modified/,
+  );
 });

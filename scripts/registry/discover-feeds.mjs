@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { discoverySample } from "./discovery-sample.mjs";
+import { discoverySample, pilotCoverage } from "./discovery-sample.mjs";
 import { suggestJournal, normalizeIssn, titleKey } from "./candidates.mjs";
 import { readJournalInventory } from "./catalog.mjs";
 import { readDiscoveryRules, discoverPage } from "./discovery-rules.mjs";
@@ -87,34 +87,14 @@ function pilotResult(report, source, proof) {
     ].every((k) => r[k] === true)
   )
     return failed;
-  const common = [
-    "title",
-    "url",
-    "authors",
-    "date",
-    "abstract",
-    "doi",
-    "journal",
-  ];
   const pilot = {
     version: report.version,
     checkedAt: r.checkedAt,
     items: r.second,
   };
   for (const key of ["native", "radar"]) {
-    const fields =
-      key === "native" ? [...common, "volume", "issue", "pages"] : common;
-    const values = r[key];
-    if (
-      values?.title !== r.second ||
-      values?.url !== r.second ||
-      fields.some(
-        (k) =>
-          !Number.isInteger(values[k]) || values[k] < 0 || values[k] > r.second,
-      )
-    )
-      return failed;
-    pilot[key] = Object.fromEntries(fields.map((k) => [k, values[k]]));
+    pilot[key] = pilotCoverage(r, key);
+    if (!pilot[key]) return failed;
   }
   // Preview is independent of native refresh. A public article must also
   // have been checked manually against the sample actually seen in this run.
@@ -213,6 +193,13 @@ function finish({ source, proof, entry, candidate }, report, disciplines) {
   if (!validId(source.sourceId)) {
     source.status = "needs-id";
     return;
+  }
+  // Carry the reviewed article into the confirmed batch. The next isolated
+  // run must still observe this exact public link before it can count.
+  const sampleUrl = discoverySample(source.feedUrl, [{ url: proof.sampleUrl }]);
+  if (sampleUrl && sampleUrl === proof.sampleUrl) {
+    source.sampleUrl = sampleUrl;
+    source.articleVerified = proof.articleVerified === true;
   }
   Object.assign(source, pilotResult(report, source, proof));
 }

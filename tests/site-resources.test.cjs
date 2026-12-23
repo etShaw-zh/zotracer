@@ -48,7 +48,7 @@ function mockCatalog() {
     schemaVersion: 1,
     minPluginVersion: "2.3.0",
     revision: "test-revision",
-    generatedAt: "2026-12-23T00:00:00Z",
+    generatedAt: "2026-12-23T00:00:00.000Z",
     files: Object.fromEntries(
       Object.entries(pieces).map(([kind, item]) => [kind, item.ref]),
     ),
@@ -82,7 +82,7 @@ function rulesFixture(journalsSha256, ruleOverrides = {}, indexOverrides = {}) {
   };
   const index = {
     schemaVersion: 1,
-    generatedAt: "2026-12-23T00:00:00Z",
+    generatedAt: "2026-12-23T00:00:00.000Z",
     journalsSha256,
     versions: { [rule.id]: rule.version },
     withdrawn: [],
@@ -334,9 +334,14 @@ test("capability markers require matching digests, active bindings and a release
   );
 
   // Runtime loader validates both index and shard and tolerates failures.
-  fixture = rulesFixture(journalsSha);
+  const journals = readCatalog().journals;
+  fixture = rulesFixture(
+    journalsSha,
+    JSON.parse(readFileSync("registry/adapters/frontiers-rss.json", "utf8")),
+  );
   let mock = mockFetch(mockRules(fixture));
   const loaded = await loadPublishedRules({
+    journals,
     fetchImpl: mock.fetchImpl,
     journalsSha256: journalsSha,
   });
@@ -348,6 +353,7 @@ test("capability markers require matching digests, active bindings and a release
   mock = mockFetch(mockRules(fixture));
   assert.equal(
     await loadPublishedRules({
+      journals,
       fetchImpl: mock.fetchImpl,
       journalsSha256: "f".repeat(64),
     }),
@@ -356,6 +362,7 @@ test("capability markers require matching digests, active bindings and a release
   mock = mockFetch(new Map([["./registry/rss/manifest.json", "{broken"]]));
   assert.equal(
     await loadPublishedRules({
+      journals,
       fetchImpl: mock.fetchImpl,
       journalsSha256: journalsSha,
     }),
@@ -365,16 +372,84 @@ test("capability markers require matching digests, active bindings and a release
   const firstKey = [...corrupt.keys()].find((key) => key.includes("rules."));
   corrupt.set(
     firstKey,
-    corrupt.get(firstKey).replace("example-rules", "example-rulez"),
+    corrupt.get(firstKey).replace("frontiers-rss", "frontiers-rsz"),
   );
   mock = mockFetch(corrupt);
   assert.equal(
     await loadPublishedRules({
+      journals,
       fetchImpl: mock.fetchImpl,
       journalsSha256: journalsSha,
     }),
     null,
   );
+});
+
+test("site combines matching v1 and v2 releases without reactivating old or withdrawn bindings", async () => {
+  const { computeCapabilities, loadPublishedRules } = await import(
+    resourcesURL
+  );
+  const { rulePack, rulePackV2 } = require("./helpers/registry-platform.cjs");
+  const journals = readCatalog().journals;
+  const manifest = mockCatalog().manifest;
+  const journalsSha256 = manifest.files.journals.sha256;
+  const frontiers = JSON.parse(
+    readFileSync("registry/adapters/frontiers-rss.json", "utf8"),
+  );
+  const springer = JSON.parse(
+    readFileSync("registry/adapters/springer-rss.json", "utf8"),
+  );
+  const next = {
+    ...frontiers,
+    schemaVersion: 2,
+    minEngineVersion: 2,
+    version: 2,
+    bindings: frontiers.bindings.slice(1),
+  };
+  const first = frontiers.bindings[0].sourceId;
+  const second = frontiers.bindings[1].sourceId;
+  const legacy = rulePack({ manifest }, [frontiers]);
+  const files = new Map([
+    ["./registry/rss/manifest.json", JSON.stringify(legacy.manifest)],
+    ["./registry/" + legacy.manifest.file.path, legacy.text],
+  ]);
+  const load = async (rules, withdrawn = [], corruptPlatform) => {
+    const v2 = rulePackV2({ manifest }, rules, withdrawn);
+    files.set("./registry/rss/v2/manifest.json", JSON.stringify(v2.manifest));
+    for (const [name, platform] of Object.entries(v2.manifest.platforms)) {
+      files.set(
+        "./registry/" + platform.file.path,
+        name === corruptPlatform ? "{}" : v2.shards[name],
+      );
+    }
+    const batch = await loadPublishedRules({
+      journals,
+      journalsSha256,
+      fetchImpl: mockFetch(files).fetchImpl,
+    });
+    return (extra = {}) =>
+      computeCapabilities(journals, manifest, batch, {
+        localSupplement: ["2.4.0"],
+        ...extra,
+      });
+  };
+  const both = await load([frontiers]);
+  assert.equal(both().size, frontiers.bindings.length);
+  assert.equal(both().get(first).version, "2.4.0");
+  const upgraded = await load([next]);
+  assert.equal(upgraded().has(first), false);
+  assert.equal(upgraded().get(second).state, "pending");
+  assert.equal(
+    upgraded({ localSupplementV2: ["2.5.0"] }).get(second).version,
+    "2.5.0",
+  );
+  const broken = await load([next, springer], [], "frontiers");
+  assert.equal(broken().has(first), false);
+  assert.ok(broken().has(springer.bindings[0].sourceId));
+  const retired = await load([], [frontiers.id]);
+  assert.equal(retired().size, 0);
+  files.delete("./registry/rss/manifest.json");
+  assert.equal((await load([next]))().size, next.bindings.length);
 });
 
 test("catalog loading verifies digests, sizes and path names before parsing", async () => {
@@ -571,4 +646,72 @@ test("resource page assets cover bilingual navigation, keyboard tabs, themes and
     readFileSync("scripts/build-registry.mjs", "utf8"),
     /resources\.mjs|site-resources/,
   );
+});
+
+test("journal details use localized disciplines and topics for the selected source", async () => {
+  const { createCatalogView } = await import(resourcesURL);
+  const options = { journals: [education, research], taxonomy };
+  const en = createCatalogView({ ...options, lang: "en" });
+  const zh = createCatalogView({ ...options, lang: "zh" });
+  assert.deepEqual(en.rows[0].disciplineLabels, [
+    "Education",
+    "Computing and information science",
+  ]);
+  assert.deepEqual(en.rows[0].topicLabels, [
+    "Educational Technology",
+    "Learning Analytics",
+  ]);
+  assert.deepEqual(zh.rows[0].disciplineLabels, ["教育学", "计算机与信息科学"]);
+  assert.deepEqual(zh.rows[0].topicLabels, ["教育技术", "学习分析"]);
+  const [whole, topic] = zh.rows.filter((row) => row.journal === research);
+  assert.deepEqual(whole.disciplineLabels, ["综合性期刊"]);
+  assert.deepEqual(topic.disciplineLabels, ["教育学", "心理学与认知科学"]);
+  assert.deepEqual(topic.topicLabels, ["学习分析"]);
+});
+
+test("journal limits and evidence keep the verified fields and counts in both languages", async () => {
+  const { createCatalogView, journalReviewNotes } = await import(resourcesURL);
+  const en = JSON.parse(readFileSync("site/content/en.json", "utf8"));
+  const t = (key, vars = {}) =>
+    en[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
+  const { journals } = readCatalog();
+  const { rows } = createCatalogView({ taxonomy, journals });
+  for (const row of rows) {
+    const zh = journalReviewNotes(row, "zh", t);
+    assert.equal(zh.limit, row.source.statusReason ?? "");
+    assert.equal(zh.radar, row.evidence.radar);
+    const notes = journalReviewNotes(row, "en", t);
+    assert.doesNotMatch(notes.limit + notes.radar, /[\u4e00-\u9fff]|undefined/);
+    assert.equal(Boolean(notes.limit), Boolean(row.source.statusReason));
+    assert.ok(notes.radar);
+  }
+  const example = {
+    source: {
+      statusReason:
+        "实测曾间歇性获取失败，稍后重试成功。原生条目缺少独立的 DOI 和刊名字段。",
+    },
+    evidence: {
+      fields: { doi: "missing", journal: "missing", title: "native" },
+      radar:
+        "雷达读取 13 条，标题与链接均与原生条目一致。含作者 9 条、日期 7 条、摘要 3 条、DOI 0 条、刊名 0 条。作者按每篇前 8 位读取，共 17 人次，原生 29 人次。摘要字段为出版社简介。",
+    },
+  };
+  const translated = journalReviewNotes(example, "en", t);
+  assert.match(translated.limit, /retry/i);
+  assert.match(translated.limit, /DOI.*journal/);
+  assert.doesNotMatch(translated.limit, /title/i);
+  assert.match(translated.radar, /13.*9.*7.*3.*0.*0.*8.*17.*29.*publisher/i);
+  assert.deepEqual(translated.originals, []);
+  const manual = "初审发现其他问题，等待进一步核验。";
+  const unknown = journalReviewNotes(
+    {
+      source: { statusReason: manual },
+      evidence: { radar: "Awaiting a retest." },
+    },
+    "en",
+    t,
+  );
+  assert.doesNotMatch(unknown.limit, /[\u4e00-\u9fff]/);
+  assert.deepEqual(unknown.originals, [manual]);
+  assert.equal(unknown.radar, "Awaiting a retest.");
 });

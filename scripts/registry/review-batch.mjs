@@ -8,19 +8,13 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
+import { safeFeedURL } from "../../src/dashboard/journal-preview.mjs";
+import {
+  discoverySample,
+  nativeFields as FIELDS,
+  pilotCoverage,
+} from "./discovery-sample.mjs";
 
-const FIELDS = [
-  "title",
-  "url",
-  "authors",
-  "date",
-  "abstract",
-  "doi",
-  "journal",
-  "volume",
-  "issue",
-  "pages",
-];
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SCOPE = ["all", "online-first", "current-issue", "topic"];
 const RESTRICTED_ERRORS = new Set([
@@ -39,6 +33,7 @@ function canonical(value) {
     return (
       "{" +
       Object.keys(value)
+        .filter((key) => value[key] !== undefined)
         .sort()
         .map((key) => JSON.stringify(key) + ":" + canonical(value[key]))
         .join(",") +
@@ -49,17 +44,7 @@ function canonical(value) {
 const digest = (value) =>
   createHash("sha256").update(canonical(value)).digest("hex");
 
-function validHttps(raw) {
-  if (typeof raw !== "string" || /\s/.test(raw)) return null;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" || url.username || url.password || url.hash)
-      return null;
-    return url.href;
-  } catch {
-    return null;
-  }
-}
+const validHttps = (raw) => safeFeedURL(raw) || null;
 
 export function planReviewBatch({
   input,
@@ -72,6 +57,7 @@ export function planReviewBatch({
     : (input?.journals ?? input?.items ?? []);
   const items = [];
   const skipped = [];
+  const seen = new Set();
   for (const journal of journals) {
     if (!journal || typeof journal !== "object") continue;
     const journalPlatform =
@@ -102,21 +88,36 @@ export function planReviewBatch({
           }
         : null);
     for (const source of journal.sources ?? []) {
-      const statusValue = source.status ?? journal.status ?? "pending";
-      if (status && status !== "all" && statusValue !== status) continue;
       if (!source || typeof source !== "object") continue;
+      const statusValue = source.status ?? journal.status ?? "pending";
+      if (
+        status &&
+        status !== "all" &&
+        statusValue !== status &&
+        !(status === "pending" && statusValue === "needs-pilot")
+      )
+        continue;
       const sourceId = source.sourceId;
       const url = validHttps(
         source.feedUrl ?? source.officialUrl ?? source.url,
       );
       const scope = source.scope;
-      if (!ID_PATTERN.test(sourceId ?? "") || !url || !SCOPE.includes(scope)) {
+      if (
+        typeof sourceId !== "string" ||
+        !ID_PATTERN.test(sourceId) ||
+        sourceId.length > 100 ||
+        !url ||
+        !SCOPE.includes(scope)
+      ) {
         skipped.push({
           sourceId: typeof sourceId === "string" ? sourceId : null,
           reason: "invalid-source-identity-or-url",
         });
         continue;
       }
+      if (seen.has(sourceId))
+        throw new Error("Duplicate source ID in review batch");
+      seen.add(sourceId);
       const evidence = [];
       const homepage = journal.homepage ?? journalMeta?.homepage;
       if (validHttps(homepage))
@@ -134,10 +135,13 @@ export function planReviewBatch({
         );
       if (source.scopeEvidence)
         evidence.push("scope: " + String(source.scopeEvidence));
-      if (source.sampleUrl && validHttps(source.sampleUrl))
-        evidence.push("sample: " + validHttps(source.sampleUrl));
-      if (source.articleVerified === true)
-        evidence.push("sample-verified: true");
+      const sampleUrl = discoverySample(url, [{ url: source.sampleUrl }]);
+      const articleVerified =
+        !!sampleUrl &&
+        sampleUrl === source.sampleUrl &&
+        source.articleVerified === true;
+      if (sampleUrl) evidence.push("sample: " + sampleUrl);
+      if (articleVerified) evidence.push("sample-verified: true");
       for (const item of Array.isArray(source.evidence)
         ? source.evidence
         : journal.evidence
@@ -148,6 +152,8 @@ export function planReviewBatch({
         sourceId,
         url,
         scope,
+        sampleUrl,
+        articleVerified,
         title: journal.title ?? journalMeta?.title ?? sourceId,
         homepage: validHttps(homepage),
         platform: journalPlatform,
@@ -395,86 +401,107 @@ export async function runReviewBatch({
   return { state: current, processed, remaining, errors, waits: limiter.waits };
 }
 
+function pilotPreview(row) {
+  if (row.preview === undefined) return undefined;
+  const sampleSize = row.previewSampleSize ?? row.preview;
+  if (!Number.isSafeInteger(sampleSize) || sampleSize < 1)
+    return { outcome: "failed", error: row.previewError ?? "other" };
+  // Older pilots reported only the number of usable title/link pairs and dates.
+  const measured = row.previewFields ?? {
+    title: row.preview,
+    url: row.preview,
+    date: row.previewDates,
+  };
+  const fields = {};
+  for (const key of ["title", "url", "authors", "date", "abstract", "doi"]) {
+    const value = measured[key];
+    fields[key] =
+      Number.isSafeInteger(value) && value >= 0 && value <= sampleSize
+        ? { valid: value, denominator: sampleSize }
+        : { valid: 0, denominator: 0 };
+  }
+  return {
+    outcome: "parsed",
+    sampleSize,
+    truncated: row.previewTruncated,
+    fields,
+  };
+}
+
+export function observationFromPilotReport(report, item) {
+  const row = report?.feeds?.[0];
+  if (
+    report?.mode !== "--discovery" ||
+    report.complete !== true ||
+    report.failure ||
+    !Array.isArray(report.feeds) ||
+    report.feeds.length !== 1 ||
+    row?.id !== item.sourceId ||
+    row?.feedUrl !== item.url
+  )
+    throw new Error("Incomplete or mismatched isolated report");
+  return observationFromPilotRow(
+    {
+      ...row,
+      system: report.system,
+      zoteroVersion: report.version,
+    },
+    item,
+  );
+}
+
 export function observationFromPilotRow(row, item = {}) {
   if (!row || typeof row !== "object") return null;
   const count = Number.isSafeInteger(row.second) ? row.second : 0;
-  const coverage =
-    row.native && typeof row.native === "object" ? row.native : {};
+  const native = pilotCoverage(row, "native");
+  const radar = pilotCoverage(row, "radar");
   const fields = {};
   for (const field of FIELDS) {
-    const present = Number.isSafeInteger(coverage[field]) ? coverage[field] : 0;
-    if (field === "title" || field === "url") {
-      fields[field] =
-        count > 0 && present === count
-          ? "native"
-          : present > 0
-            ? "native"
-            : count > 0
-              ? "invalid"
-              : "missing";
-      if (count > 0 && present > 0 && present < count)
-        fields[field] = "invalid";
-    } else {
-      fields[field] = count > 0 && present === count ? "native" : "missing";
-    }
+    const present = row.native?.[field];
+    if (count > 0 && present === count) fields[field] = "native";
+    else if (field === "title" || field === "url") fields[field] = "invalid";
+    else fields[field] = "missing";
   }
-  const preview =
-    row.preview === undefined
-      ? undefined
-      : row.preview > 0
-        ? {
-            outcome: "parsed",
-            sampleSize: row.preview,
-            truncated: Boolean(row.second > row.preview),
-            fields: {
-              title: { valid: row.preview, denominator: row.preview },
-              url: { valid: row.preview, denominator: row.preview },
-              authors: { valid: 0, denominator: 0 },
-              date: {
-                valid: Number.isSafeInteger(row.previewDates)
-                  ? row.previewDates
-                  : 0,
-                denominator: row.preview,
-              },
-              abstract: { valid: 0, denominator: 0 },
-              doi: { valid: 0, denominator: 0 },
-            },
-          }
-        : {
-            outcome: "failed",
-            error: row.previewError ?? "other",
-          };
+  const sampleUrl = discoverySample(item.url, [{ url: row.sampleUrl }]);
   const observation = {
-    refreshes: [
-      {
-        succeeded: row.failed !== true && row.first > 0,
-        itemCount: row.first ?? 0,
-      },
-      {
-        succeeded: row.failed !== true && row.second > 0,
-        itemCount: row.second ?? 0,
-      },
-    ],
-    stableIds: row.stableIds === true,
-    deduplicated: row.deduplicated === true,
+    // Each count is recorded only after its own successful native refresh.
+    // A later failure in the Radar scan cannot erase that evidence.
+    refreshes: [row.first, row.second].map((itemCount) => ({
+      succeeded: Number.isSafeInteger(itemCount) && itemCount > 0,
+      itemCount,
+    })),
+    stableIds: row.stableIds,
+    deduplicated: row.deduplicated,
     titleValid: fields.title === "native",
     urlValid: fields.url === "native",
     sample: {
+      url: sampleUrl,
       articleVerified:
-        item.articleVerified === true || row.articleVerified === true,
-      changed: Boolean(row.sampleChanged || item.sampleChanged),
+        !!sampleUrl &&
+        item.articleVerified === true &&
+        sampleUrl === item.sampleUrl,
+      changed: Boolean(
+        row.sampleChanged ||
+          item.sampleChanged ||
+          (item.sampleUrl && sampleUrl !== item.sampleUrl),
+      ),
     },
     fields,
-    preview,
+    preview: pilotPreview(row),
     radar: {
-      read: Number.isSafeInteger(row.candidates),
-      matches: row.sameTitlesAndLinks !== false,
-      fields:
-        row.radar && typeof row.radar === "object" ? row.radar : undefined,
+      read: Number.isSafeInteger(row.candidates) && row.candidates > 0,
+      matches:
+        row.sameTitlesAndLinks === true && row.candidates === count && !!radar,
+      fields: radar,
     },
+    pilotComplete:
+      row.stage === "review" &&
+      row.matched === true &&
+      row.unreadPreserved === true &&
+      !!native,
     checkedAt: row.checkedAt ?? null,
-    system: row.system ?? item.system ?? null,
-    zoteroVersion: row.zoteroVersion ?? item.zoteroVersion ?? null,
+    system: row.system ?? null,
+    zoteroVersion: row.zoteroVersion ?? null,
     dateMeaning: row.dateMeaning ?? "unknown",
     rawFailed: row.failed === true,
     failureStage: row.failed ? row.stage : undefined,
@@ -484,20 +511,16 @@ export function observationFromPilotRow(row, item = {}) {
   return observation;
 }
 
-function mapFieldState(observation, field) {
-  if (field === "title")
-    return observation.titleValid === false ? "invalid" : "native";
-  if (field === "url")
-    return observation.urlValid === false ? "invalid" : "native";
-  const given = observation.fields?.[field];
-  if (["native", "corrected", "missing", "invalid"].includes(given))
-    return given;
-  return "missing";
-}
+const FIELD_STATES = ["native", "corrected", "missing", "invalid"];
 
 function evaluateFields(observation) {
   const fields = Object.fromEntries(
-    FIELDS.map((field) => [field, mapFieldState(observation, field)]),
+    FIELDS.map((field) => [
+      field,
+      FIELD_STATES.includes(observation.fields?.[field])
+        ? observation.fields[field]
+        : "missing",
+    ]),
   );
   const missingFields = FIELDS.filter(
     (field) =>
@@ -554,28 +577,47 @@ export function evaluateReviewItem(item, observation, { reports = [] } = {}) {
   const refreshes = Array.isArray(merged.refreshes) ? merged.refreshes : [];
   let conclusion = "qualified";
   let reasons = [];
-  if (refreshes.length < 2 || refreshes.some((refresh) => !refresh.succeeded)) {
+  if (merged.rawFailed && merged.failureStage === "radar") {
+    conclusion = "radar-unreadable";
+    reasons = [conclusion];
+  } else if (
+    merged.rawFailed ||
+    refreshes.some((refresh) => refresh?.succeeded === false)
+  ) {
     const restricted =
       merged.accessRestricted ||
-      RESTRICTED_ERRORS.has(merged.errorCategory ?? "") ||
-      (Array.isArray(refreshes) &&
-        refreshes.every((refresh) => !refresh.succeeded) &&
-        merged.accessRestricted);
+      RESTRICTED_ERRORS.has(merged.errorCategory ?? "");
     conclusion = restricted ? "access-restricted" : "failed";
     reasons = [
       restricted ? "native-access-restricted" : "native-refresh-failed",
     ];
   } else if (
+    refreshes.length !== 2 ||
+    refreshes.some(
+      (refresh) =>
+        refresh?.succeeded !== true ||
+        !Number.isSafeInteger(refresh.itemCount) ||
+        refresh.itemCount < 1,
+    )
+  ) {
+    conclusion = "incomplete";
+    reasons = ["two-nonempty-refreshes-required"];
+  } else if (
     merged.sample?.changed === true ||
-    merged.sample?.articleVerified !== true
+    merged.sample?.articleVerified !== true ||
+    (item.sampleUrl &&
+      (item.articleVerified !== true || merged.sample.url !== item.sampleUrl))
   ) {
     conclusion = "needs-recheck";
     reasons = [
       merged.sample?.changed ? "sample-changed" : "sample-not-reviewed",
     ];
-  } else if (merged.stableIds === false) {
+  } else if (
+    merged.stableIds === false ||
+    refreshes[0].itemCount !== refreshes[1].itemCount
+  ) {
     conclusion = "unstable-ids";
-    reasons = ["native-ids-or-dates-unstable"];
+    reasons = ["native-ids-or-counts-unstable"];
   } else if (merged.deduplicated === false || merged.duplicates === true) {
     conclusion = "duplicates";
     reasons = ["duplicate-items-or-links"];
@@ -585,11 +627,41 @@ export function evaluateReviewItem(item, observation, { reports = [] } = {}) {
   } else if (merged.urlValid === false || fields.url === "invalid") {
     conclusion = "invalid-url";
     reasons = ["article-link-invalid-or-empty"];
+  } else if (merged.radar?.read === false || merged.radar?.matches === false) {
+    conclusion =
+      merged.radar.read === false ? "radar-unreadable" : "radar-mismatch";
+    reasons = [conclusion];
+  } else if (invalidFields.length) {
+    conclusion = "invalid-field";
+    reasons = ["invalid-field:" + invalidFields.join(",")];
   } else {
-    if (invalidFields.length) {
-      conclusion = "invalid-title";
-      reasons = ["invalid-field:" + invalidFields.join(",")];
-    }
+    if (merged.stableIds !== true) reasons.push("missing-id-stability");
+    if (merged.deduplicated !== true) reasons.push("missing-deduplication");
+    if (merged.titleValid !== true || fields.title === "missing")
+      reasons.push("missing-title-check");
+    if (merged.urlValid !== true || fields.url === "missing")
+      reasons.push("missing-link-check");
+    if (merged.radar?.read !== true || merged.radar?.matches !== true)
+      reasons.push("missing-radar-check");
+    if (merged.pilotComplete === false) reasons.push("incomplete-pilot");
+    if (FIELDS.some((field) => !FIELD_STATES.includes(merged.fields?.[field])))
+      reasons.push("missing-field-coverage");
+    if (
+      typeof merged.checkedAt !== "string" ||
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(
+        merged.checkedAt,
+      ) ||
+      !Number.isFinite(Date.parse(merged.checkedAt))
+    )
+      reasons.push("invalid-test-time");
+    if (typeof merged.system !== "string" || !merged.system.trim())
+      reasons.push("missing-system");
+    if (
+      typeof merged.zoteroVersion !== "string" ||
+      !/^\d+\.\d+(?:\.\d+)?$/.test(merged.zoteroVersion)
+    )
+      reasons.push("invalid-zotero-version");
+    if (reasons.length) conclusion = "incomplete";
   }
   const preview = merged.preview;
   let previewError = null;
@@ -697,7 +769,7 @@ function completeJournalMeta(item) {
   return journal;
 }
 
-function journalDraft(item, evaluation, now) {
+function journalDraft(item, evaluation) {
   const meta = completeJournalMeta(item);
   if (!meta) return null;
   const {
@@ -714,16 +786,17 @@ function journalDraft(item, evaluation, now) {
     multidisciplinary,
     classification,
   } = meta;
+  const { stableIds, deduplicated, refreshes } = evaluation.observation;
   const verification = {
-    verifiedAt: evaluation.verifiedAt ?? new Date(now).toISOString(),
-    platform: evaluation.system ?? "maintainer-review",
-    zoteroVersion: evaluation.zoteroVersion ?? "10.0.11",
-    stableIds: true,
-    deduplicated: true,
+    verifiedAt: evaluation.verifiedAt,
+    platform: evaluation.system,
+    zoteroVersion: evaluation.zoteroVersion,
+    stableIds,
+    deduplicated,
     dateMeaning: evaluation.dateMeaning,
     radar:
       evaluation.radarNote ??
-      "Review batch summary: two native refreshes and Radar read recorded by maintainers.",
+      `Literature Radar matched titles and links for ${refreshes[1].itemCount} native items.`,
     fields: evaluation.fields,
   };
   const journal = {
@@ -774,13 +847,13 @@ export function summarizeReviewBatch({
   if (!plan || !state) throw new Error("Plan and state are required");
   if (state.planDigest !== plan.digest)
     throw new Error("Review batch state does not match this plan");
-  const allowed = confirmedSourceIds
-    ? new Set(confirmedSourceIds)
-    : new Set(plan.items.map((item) => item.sourceId));
+  const confirmed = confirmReviewBatch(plan, {
+    digest: state.planDigest,
+    sourceIds: confirmedSourceIds,
+  });
   const results = [];
   const pending = [];
-  for (const item of plan.items) {
-    if (!allowed.has(item.sourceId)) continue;
+  for (const item of confirmed) {
     const entry = state.items[item.sourceId];
     if (!entry || entry.status !== "done" || !entry.observation) {
       pending.push({
@@ -795,7 +868,7 @@ export function summarizeReviewBatch({
     const item = plan.items.find(
       (candidate) => candidate.sourceId === result.sourceId,
     );
-    const draft = result.qualified ? journalDraft(item, result, now) : null;
+    const draft = result.qualified ? journalDraft(item, result) : null;
     return {
       sourceId: item.sourceId,
       url: item.url,
@@ -828,7 +901,7 @@ export function summarizeReviewBatch({
     planDigest: plan.digest,
     summary: {
       planned: plan.items.length,
-      confirmed: allowed.size,
+      confirmed: confirmed.length,
       completed: draftItems.length,
       pending: pending.length,
       qualified: qualified.length,
@@ -866,15 +939,18 @@ function defaultRunner(item) {
     item.url,
   ];
   const result = spawnSync(process.execPath, args, { encoding: "utf8" });
-  if (result.status !== 0) throw new Error("Pilot runner failed");
+  // The pilot also exits 1 for completed negative checks. Preserve the
+  // per-source failure and continue the batch only with a matching report.
+  if (![0, 1].includes(result.status)) throw new Error("Pilot runner failed");
   const match = /Isolated report (\S+)/.exec(
     result.stdout + "\n" + result.stderr,
   );
   if (!match || !existsSync(match[1])) throw new Error("Missing pilot report");
   const report = JSON.parse(readFileSync(match[1], "utf8"));
-  if (!report.complete || report.feeds.length !== 1 || report.feeds[0].failed)
-    return { pendingReview: true };
-  return observationFromPilotRow(report.feeds[0], item);
+  const observation = observationFromPilotReport(report, item);
+  if (result.status !== 0 && evaluateReviewItem(item, observation).qualified)
+    throw new Error("Pilot runner failed");
+  return observation;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

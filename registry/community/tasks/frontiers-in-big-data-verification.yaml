@@ -1,19 +1,19 @@
 taskId: "frontiers-in-big-data-verification"
-revision: 1
+revision: 2
 journal: "Frontiers in Big Data"
 discipline: computer-science
 platform: frontiers
 status: needs-verification
 participation: [help-wanted, no-code]
 summary:
-  en: "The feed refreshed 20 items twice, but some sampled article links timed out or returned 504. Verify a small sample of public article links across networks."
-  zh: "订阅源连续两次刷新得到 20 条，但部分抽查的文章链接超时或返回 504。请在多个网络环境下核验少量公开文章链接。"
+  en: "The journal was listed on 23 December 2026 after two refreshes and a successful sample link check. Keep this task closed unless article links start timing out again."
+  zh: "2026 年 12 月 23 日已通过两次原生刷新、雷达比对和样文核对，期刊已收录。当前任务已关闭，仅在样文链接再次超时时考虑重开。"
 instructions:
-  en: "Open three to five public article links from the feed in a normal browser. Report the date, system, network type and whether each link loaded, timed out or returned an error."
-  zh: "在普通浏览器中打开订阅源里的三至五条公开文章链接，反馈日期、系统、网络类型，以及每条链接是否成功打开、超时或报错。"
+  en: "If the problem recurs, open three to five public article links in a browser. Record the date and the number of successful requests, timeouts and other errors. Omit private network details."
+  zh: "若问题复现，请用浏览器抽查三至五个公开文章链接，记录日期及成功、超时、其他错误各有几次，无需提供个人网络信息。"
 completion:
-  en: "The original Issue has dated access results for several sample links from at least two independent networks."
-  zh: "原 Issue 记录至少两个独立网络环境下多条样文链接的带日期访问结果。"
-updatedAt: 2026-12-23T00:00:00Z
+  en: "The original sample was verified. If the task reopens, compare the new results with an independent retest before updating the access note."
+  zh: "原样文已核验。若任务重开，维护者应将新结果与独立复测结果对照后再更新访问限制说明。"
+updatedAt: 2026-12-23T08:10:00Z
 open: false
 public: false

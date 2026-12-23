@@ -13,7 +13,12 @@ export function checkCatalog(data) {
   if (Object.keys(taxonomy).length !== 4) throw Error("Unexpected taxonomy");
   for (const name of ["disciplines", "topics", "agents", "tasks"])
     validateRecord("taxonomy", taxonomy[name]);
-  const ids = validateTaxonomy(taxonomy);
+  // Original v1 packs had codes only. An intermediate pack with any
+  // evidence fields must still supply the complete basis for its mappings.
+  const legacyTaxonomy = !taxonomy.disciplines.entries.some(
+    (entry) => "openalexScope" in entry || "openalexBasis" in entry,
+  );
+  const ids = validateTaxonomy(taxonomy, { legacyTaxonomy });
   for (const kind of ["journal", "connector", "skill"]) {
     const items = data[kind + "s"];
     if (!Array.isArray(items)) throw Error("Missing resource array");

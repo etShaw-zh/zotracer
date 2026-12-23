@@ -99,13 +99,21 @@ test("only an effective rule change notifies the open source, including withdraw
   await check(env);
   assert.equal(called, 1);
   await check(env);
-  env.rss = rulePack(catalog, [frontiers, { ...springer, version: 2 }]);
+  const springer2 = { ...springer, version: 2 };
+  env.rss = rulePack(catalog, [frontiers, springer2]);
   await check(env);
   assert.equal(called, 1);
   env.rss = rulePack(catalog, [{ ...frontiers, version: 2 }, springer]);
   await check(env);
+  assert.equal(
+    called,
+    1,
+    "a v1 batch containing a rollback is rejected as a whole",
+  );
+  env.rss = rulePack(catalog, [{ ...frontiers, version: 2 }, springer2]);
+  await check(env);
   assert.equal(called, 2);
-  env.rss = rulePack(catalog, [springer], [frontiers.id]);
+  env.rss = rulePack(catalog, [springer2], [frontiers.id]);
   env.rss.text = "broken";
   let atDownload;
   env.pauseRules = async (url) => {

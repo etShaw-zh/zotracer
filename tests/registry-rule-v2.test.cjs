@@ -177,6 +177,168 @@ test("an invalid v2 index never disturbs v1 rules or the catalog snapshot", asyn
   );
 });
 
+const firstRule = ({ registry }) => registry.feedRule(frontierId, frontierUrl);
+const otherRule = ({ registry }) => {
+  const id = frontiers.bindings[1].sourceId;
+  return registry.feedRule(id, official(id));
+};
+const springRule = ({ registry }) =>
+  registry.feedRule("springer-10639-all", springerUrl);
+const removed = {
+  ...frontiers,
+  version: 2,
+  bindings: frontiers.bindings.slice(1),
+};
+
+test("a newer template vetoes stale bindings across protocols, restarts and rollback", async () => {
+  for (const fromV2 of [false, true]) {
+    const env = client();
+    env.rssV2 = rulePackV2(catalog, [frontiers, springer]);
+    await env.registry.refresh("manual");
+    assert.equal((await firstRule(env)).version, 1);
+    let notifications = 0;
+    env.registry.onFeedRuleChange(
+      frontierId,
+      frontierUrl,
+      () => notifications++,
+    );
+    if (fromV2) env.rssV2 = rulePackV2(catalog, [removed, springer]);
+    else {
+      env.rss = rulePack(catalog, [removed]);
+      env.v2Offline = true;
+    }
+    await env.registry.refresh("manual");
+    assert.equal(await firstRule(env), null);
+    assert.equal(notifications, 1);
+    assert.equal((await otherRule(env)).version, 2);
+    assert.equal((await springRule(env)).version, 1);
+    const restarted = setup({ files: env.files });
+    assert.equal(await firstRule(restarted), null);
+    assert.equal((await otherRule(restarted)).version, 2);
+    const legacy = setup({
+      files: { ...env.files, "rule-versions": undefined },
+    });
+    assert.equal(
+      await firstRule(legacy),
+      null,
+      "derive the version from older cache envelopes",
+    );
+    assert.equal((await otherRule(legacy)).version, 2);
+    const damaged = setup({
+      files: { ...env.files, [fromV2 ? "rules-v2" : "rules"]: "broken" },
+    });
+    assert.equal(
+      await firstRule(damaged),
+      null,
+      "the old protocol cannot revive a removed source after cache damage",
+    );
+
+    env.v2Offline = false;
+    env.rss = rulePack(catalog, [frontiers]);
+    env.rssV2 = rulePackV2(catalog, [frontiers, springer]);
+    await env.registry.refresh("manual");
+    assert.equal(await firstRule(env), null);
+    assert.equal((await otherRule(env)).version, 2);
+    const sameVersion = { ...frontiers, version: 2 };
+    env.rss = rulePack(catalog, [sameVersion]);
+    env.rssV2 = rulePackV2(catalog, [sameVersion, springer]);
+    await env.registry.refresh("manual");
+    assert.equal(
+      await firstRule(env),
+      null,
+      "reinstating a binding requires a higher version",
+    );
+    const restored = { ...frontiers, version: 3 };
+    if (fromV2) env.rss = rulePack(catalog, [restored]);
+    else env.rssV2 = rulePackV2(catalog, [restored, springer]);
+    await env.registry.refresh("manual");
+    assert.equal((await firstRule(env)).version, 3);
+    assert.equal(notifications, 2);
+  }
+});
+
+test("a failed version write is recoverable from a verified cache and an invalid version record disables rules only", async () => {
+  const env = client();
+  env.rssV2 = rulePackV2(catalog, [frontiers, springer]);
+  await env.registry.refresh("manual");
+  const versions = env.files["rule-versions"];
+  env.failWrite = "rule-versions";
+  env.rssV2 = rulePackV2(catalog, [removed, springer]);
+  await env.registry.refresh("manual");
+  assert.equal(env.files["rule-versions"], versions);
+  const offline = setup({ files: env.files });
+  assert.equal(await firstRule(offline), null);
+  assert.equal((await otherRule(offline)).version, 2);
+  env.failWrite = undefined;
+  env.rss = { manifest: {} };
+  await env.registry.refresh("manual");
+  assert.equal(JSON.parse(env.files["rule-versions"])[frontiers.id], 2);
+  const broken = setup({
+    files: { ...env.files, "rule-versions": json({ [frontiers.id]: -1 }) },
+  });
+  assert.equal(await firstRule(broken), null);
+  assert.equal(await otherRule(broken), null);
+  assert.equal((await broken.registry.snapshot("journals")).issue, undefined);
+});
+
+test("neither cache is usable without a valid withdrawal ledger, even if only v2 remains", async () => {
+  const env = client();
+  await env.registry.refresh("manual");
+  for (const rules of [undefined, env.files.rules]) {
+    const offline = setup({
+      files: { ...env.files, rules, "rule-withdrawals": undefined },
+    });
+    assert.equal(await firstRule(offline), null);
+    assert.equal(await springRule(offline), null);
+    offline.remote = env.remote;
+    offline.rss = env.rss;
+    offline.rssV2 = env.rssV2;
+    await offline.registry.refresh("manual");
+    assert.equal(await firstRule(offline), null);
+    assert.equal(offline.v2Calls.length, 0);
+  }
+});
+
+test("unreadable v1 or one damaged v2 platform cannot disable independent cached platforms", async () => {
+  const env = client();
+  await env.registry.refresh("manual");
+  const badV1 = setup({ files: { ...env.files, rules: "invalid" } });
+  assert.equal((await firstRule(badV1)).version, 2);
+  assert.equal((await springRule(badV1)).version, 1);
+  for (const damage of [
+    (r) => (r.text += "x"),
+    (r) => (r.file.bytes = 0),
+    (r) => (r.platform = "other"),
+  ]) {
+    const v2 = JSON.parse(env.files["rules-v2"]);
+    damage(v2.records.frontiers);
+    const offline = setup({
+      files: { ...env.files, "rules-v2": json(v2) },
+    });
+    assert.equal((await springRule(offline)).version, 1);
+    assert.equal(
+      await firstRule(offline),
+      null,
+      "no fallback to a superseded template",
+    );
+  }
+});
+
+test("a failed v1 update does not block v2 downloads, withdrawals or offline use", async () => {
+  const env = client();
+  env.rss.text = "invalid";
+  await env.registry.refresh("manual");
+  assert.equal(env.files.rules, undefined);
+  assert.equal((await firstRule(env)).version, 2);
+  assert.equal((await springRule(setup({ files: env.files }))).version, 1);
+  env.rss.manifest = { broken: true };
+  env.rssV2 = rulePackV2(catalog, [springer], [frontiers.id]);
+  await env.registry.refresh("manual");
+  assert.equal(await firstRule(env), null);
+  assert.equal(await firstRule(setup({ files: env.files })), null);
+  assert.equal((await springRule(env)).version, 1);
+});
+
 test("v2 follows single-source removal and higher-version restoration with permanent withdrawals", (t) => {
   const temp = fs.mkdtempSync(join(os.tmpdir(), "zotracer-v2-release-"));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));

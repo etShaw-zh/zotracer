@@ -169,7 +169,9 @@ if (radar || windows) {
   const pack = radar
     ? buildPilotRules(
         "registry",
-        readCatalog().journals,
+        JSON.parse(
+          readFileSync(outDir + "/" + catalog.files.journals.path, "utf8"),
+        ),
         catalog.files.journals.sha256,
       )
     : release;

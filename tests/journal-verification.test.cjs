@@ -380,8 +380,7 @@ test("sample summaries and reports follow the shared report schema without raw c
   ])
     assert.equal(serialized.includes(leaked), false);
   const text = verificationReportText(report);
-  assert.match(text, /example-journal-needs-source/);
-  assert.match(text, /authors: 4\/5/);
+  assert.deepEqual(JSON.parse(text), report);
   assert.equal(text.includes(target.url), false);
   assert.equal(text.includes("Private article"), false);
 
@@ -400,12 +399,13 @@ test("sample summaries and reports follow the shared report schema without raw c
       error,
       now: new Date("2026-12-23T10:00:00Z"),
       system: "macOS 26.6.2",
-      zoteroVersion: "10.0.11",
+      zoteroVersion: "11.0",
     });
     assert.equal(check(failure), true, JSON.stringify(check.errors));
     assert.equal(failure.result.outcome, "failed");
     assert.equal(failure.result.error, code);
     assert.equal(verificationErrorCategory(error), code);
+    assert.deepEqual(JSON.parse(verificationReportText(failure)), failure);
     assert.equal(JSON.stringify(failure).includes("raw message"), false);
   }
   const noReport = buildVerificationReport({
@@ -584,6 +584,7 @@ test("the verification panel reads on demand, shows the target first, and only c
       });
     },
   });
+  env.zotero.version = "11.0";
   const panel = createVerificationPanel({
     ...env,
     loadManifest: async () => {
@@ -684,17 +685,36 @@ test("the verification panel reads on demand, shows the target first, and only c
   assert.equal(preview.hidden, true);
   byClass(panel.element, "journal-verify-view-report").click();
   assert.equal(preview.hidden, false);
-  assert.match(preview.textContent, /example-journal-needs-source/);
-  assert.match(preview.textContent, /authors: 4\/5/);
+  const report = JSON.parse(preview.textContent);
+  assert.equal(report.taskId, target.taskId);
+  assert.equal(report.taskRevision, target.revision);
+  assert.equal(report.zoteroVersion, "11.0");
+  assert.equal(report.pluginVersion, "2.4.0");
+  assert.deepEqual(report.result.fields.authors, { valid: 4, denominator: 5 });
   assert.equal(preview.textContent.includes(target.url), false);
   assert.equal(preview.textContent.includes("publisher.test"), false);
   byClass(panel.element, "journal-verify-copy").click();
   await settle();
   assert.equal(env.copied.length, 1);
-  assert.match(
-    env.copied[0],
-    /Task: example-journal-needs-source \(revision 2\)/,
+  assert.equal(env.copied[0], preview.textContent);
+  const { importVerificationReports, verificationReportEntries } = await import(
+    "../scripts/registry/verification-reports.mjs"
   );
+  const batch = {
+    entries: verificationReportEntries(
+      JSON.parse(env.copied[0]),
+      "https://github.com/etShaw-zh/zotracer/issues/42#issuecomment-1",
+    ),
+    tasks: [{ ...target, open: true, public: true }],
+    targets: [target],
+  };
+  const imported = importVerificationReports(batch);
+  assert.equal(imported.summary.accepted, 1, JSON.stringify(imported.rejected));
+  assert.deepEqual(imported.reports[0].result, report.result);
+  assert.equal(imported.reports[0].zoteroVersion, "11.0");
+  const repeat = importVerificationReports({ ...batch, previous: imported });
+  assert.equal(repeat.summary.accepted, 0);
+  assert.equal(repeat.summary.duplicates, 1);
   assert.match(
     byClass(panel.element, "journal-verify-copy-status").textContent,
     /copied/i,
@@ -708,6 +728,37 @@ test("the verification panel reads on demand, shows the target first, and only c
   panel.close();
   assert.equal(panel.element.hidden, true);
   assert.equal(env.opener.focused, true);
+});
+
+test("failed checks preview only a portable error category when copying is unavailable", async () => {
+  const { createVerificationPanel } = await import(
+    "../src/dashboard/journal-verification.mjs"
+  );
+  const env = panelEnv({
+    loadManifest: async () => manifest,
+    previewDetails: async () => {
+      throw Object.assign(new Error("sensitive log " + target.url), {
+        code: "timeout",
+      });
+    },
+    copy: false,
+  });
+  const panel = createVerificationPanel(env);
+  panel.openForSource(target, env.opener);
+  await settle();
+  byClass(panel.element, "journal-verify-start").click();
+  await settle();
+  byClass(panel.element, "journal-verify-copy").click();
+  await settle();
+  const preview = byClass(panel.element, "journal-verify-report-text");
+  assert.equal(preview.hidden, false);
+  assert.doesNotMatch(preview.textContent, /sensitive log|https?:/);
+  const report = JSON.parse(preview.textContent);
+  assert.deepEqual(report.result, { outcome: "failed", error: "timeout" });
+  assert.equal(report.zoteroVersion, "10.0.11");
+  assert.equal(env.copied.length, 0);
+  assert.equal(env.opened.length, 0);
+  panel.close();
 });
 
 test("changed targets and cancellations never contact the target or create reports", async () => {

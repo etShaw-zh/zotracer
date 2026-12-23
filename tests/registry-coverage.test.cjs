@@ -218,7 +218,15 @@ test("OpenAlex mappings cover education, psychology and computer science and fla
   duplicate.disciplines.entries
     .find((entry) => entry.id === "psychology")
     .openalex.push("3304");
-  assert.throws(() => validateTaxonomy(duplicate), /openalex duplicates/);
+  validateTaxonomy(duplicate);
+  const shared = mapOpenAlexCodes(["3304"], duplicate.disciplines);
+  assert.deepEqual(shared.disciplines, ["education", "psychology"]);
+  assert.deepEqual(shared.ambiguousCodes, ["3304"]);
+  const psychology = duplicate.disciplines.entries.find(
+    (entry) => entry.id === "psychology",
+  );
+  delete psychology.openalexScope;
+  assert.throws(() => validateTaxonomy(duplicate), /openalexScope/);
   delete duplicate.disciplines.entries.find(
     (entry) => entry.id === "psychology",
   ).openalex;

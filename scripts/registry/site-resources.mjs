@@ -59,16 +59,23 @@ export function readReleasedClients(root = registry) {
     throw Error("site-capabilities.json must be a small regular file");
   const data = JSON.parse(readFileSync(path, "utf8"));
   const keys = Object.keys(data).sort();
-  if (keys.join(",") !== "localSupplement")
+  if (
+    !["localSupplement", "localSupplement,localSupplementV2"].includes(
+      keys.join(","),
+    )
+  )
     throw Error("site-capabilities.json has unexpected fields");
-  if (!Array.isArray(data.localSupplement))
-    throw Error("site-capabilities.json.localSupplement must be an array");
-  for (const version of data.localSupplement)
-    if (typeof version !== "string" || !VERSION_PATTERN.test(version))
-      throw Error("site-capabilities.json contains an invalid version");
-  if (new Set(data.localSupplement).size !== data.localSupplement.length)
-    throw Error("site-capabilities.json contains duplicate versions");
-  return { localSupplement: [...data.localSupplement] };
+  for (const key of keys) {
+    const versions = data[key];
+    if (!Array.isArray(versions))
+      throw Error("site-capabilities.json." + key + " must be an array");
+    for (const version of versions)
+      if (typeof version !== "string" || !VERSION_PATTERN.test(version))
+        throw Error("site-capabilities.json contains an invalid version");
+    if (new Set(versions).size !== versions.length)
+      throw Error("site-capabilities.json contains duplicate versions");
+  }
+  return data;
 }
 
 // A platform is published only when the journal homepage and the reviewed

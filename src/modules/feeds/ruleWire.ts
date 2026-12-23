@@ -57,6 +57,23 @@ export function checkRuleWithdrawals(
   );
 }
 
+export function checkRuleVersions(
+  versions: unknown,
+  revoked: ReadonlySet<string> = new Set(),
+): asserts versions is Record<string, number> {
+  ensure(object(versions));
+  for (const [id, version] of Object.entries(versions)) {
+    ensure(
+      validId(id) &&
+        !revoked.has(id) &&
+        typeof version === "number" &&
+        Number.isInteger(version) &&
+        version > 0 &&
+        version <= 2147483647,
+    );
+  }
+}
+
 // Both the Node publisher and the plugin enforce the same closed wire format.
 // A rule file is always addressed by its own bytes, never a supplied URL.
 export function checkRuleManifest(value: unknown): RuleManifest {
@@ -95,18 +112,7 @@ export function checkRuleManifest(value: unknown): RuleManifest {
       file.bytes <= 8 * 1024 * 1024,
   );
   checkRuleWithdrawals(withdrawn);
-  ensure(object(versions));
-  const revoked = new Set(withdrawn);
-  for (const [id, version] of Object.entries(versions)) {
-    ensure(
-      validId(id) &&
-        !revoked.has(id) &&
-        typeof version === "number" &&
-        Number.isInteger(version) &&
-        version > 0 &&
-        version <= 2147483647,
-    );
-  }
+  checkRuleVersions(versions, new Set(withdrawn));
   return value as RuleManifest;
 }
 
@@ -251,17 +257,7 @@ export function checkRuleV2Manifest(value: unknown): RuleV2Manifest {
     const platform = entry as RuleV2Platform;
     checkRuleWithdrawals(platform.withdrawn);
     for (const id of platform.withdrawn) revoked.add(id);
-    ensure(object(platform.versions));
-    for (const [id, version] of Object.entries(platform.versions)) {
-      ensure(
-        validId(id) &&
-          !revoked.has(id) &&
-          typeof version === "number" &&
-          Number.isInteger(version) &&
-          version > 0 &&
-          version <= 2147483647,
-      );
-    }
+    checkRuleVersions(platform.versions, revoked);
     ensure(
       object(platform.file, ["path", "bytes", "sha256"]) &&
         digest(platform.file.sha256) &&

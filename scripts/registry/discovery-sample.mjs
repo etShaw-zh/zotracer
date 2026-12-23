@@ -47,3 +47,32 @@ export function discoverySample(feedUrl, items) {
   }
   return null;
 }
+
+// Discovery and batch review use the same measured fields and denominator.
+export const radarFields = [
+  "title",
+  "url",
+  "authors",
+  "date",
+  "abstract",
+  "doi",
+  "journal",
+];
+export const nativeFields = [...radarFields, "volume", "issue", "pages"];
+
+export function pilotCoverage(row, key) {
+  const fields = key === "native" ? nativeFields : radarFields;
+  const values = row[key];
+  if (
+    !Number.isSafeInteger(row.second) ||
+    row.second < 1 ||
+    values?.title !== row.second ||
+    values?.url !== row.second ||
+    fields.some(
+      (k) =>
+        !Number.isInteger(values[k]) || values[k] < 0 || values[k] > row.second,
+    )
+  )
+    return null;
+  return Object.fromEntries(fields.map((k) => [k, values[k]]));
+}

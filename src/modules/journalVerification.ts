@@ -7,7 +7,8 @@ export const VERIFICATION_URL =
   "https://zotracer.xiaojianjun.cn/community/verification.json";
 const MAX_MANIFEST_BYTES = 256 * 1024;
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const ZOTERO_VERSION = /^\d+\.\d+(?:\.\d+)?$/;
+const PLUGIN_VERSION = /^\d+\.\d+\.\d+$/;
 const SCOPES = ["all", "online-first", "current-issue", "topic"];
 const METHODS = ["anonymous-check", "native-manual", "radar-read"];
 const ERROR_CATEGORIES = [
@@ -113,7 +114,7 @@ export function validateVerificationManifest(
     const item = raw as Record<string, unknown>;
     if (Object.keys(item).some((key) => !KNOWN_TARGET_KEYS.has(key)))
       fail("target field");
-    if (typeof item.taskId !== "string" || !ID_PATTERN.test(item.taskId))
+    if (!isText(item.taskId, 100) || !ID_PATTERN.test(item.taskId))
       fail("taskId");
     if (typeof item.taskId === "string" && ids.has(item.taskId))
       fail("duplicate taskId");
@@ -425,7 +426,7 @@ export function buildVerificationReport({
 }): Record<string, unknown> {
   if (!isText(system, 100) || !/\S/.test(system)) system = "Unknown system";
   const zotero = String(zoteroVersion ?? "");
-  if (!VERSION_PATTERN.test(zotero))
+  if (!ZOTERO_VERSION.test(zotero))
     throw new Error("Invalid verification report context");
   let result: Record<string, unknown>;
   if (error) {
@@ -458,7 +459,7 @@ export function buildVerificationReport({
     testedAt,
     system: String(system).slice(0, 100),
     zoteroVersion: zotero,
-    ...(pluginVersion && VERSION_PATTERN.test(pluginVersion)
+    ...(pluginVersion && PLUGIN_VERSION.test(pluginVersion)
       ? { pluginVersion }
       : {}),
     method: "anonymous-check",
@@ -467,31 +468,10 @@ export function buildVerificationReport({
   return report;
 }
 
-export function verificationReportText(report: Record<string, any>): string {
-  const lines = [
-    "ZoTracer verification report",
-    "Task: " + report.taskId + " (revision " + report.taskRevision + ")",
-    "Tested: " + report.testedAt,
-    "System: " + report.system,
-    "Zotero: " +
-      report.zoteroVersion +
-      (report.pluginVersion ? " · ZoTracer: " + report.pluginVersion : ""),
-    "Method: " + report.method,
-    "Outcome: " + report.result.outcome,
-  ];
-  if (report.result.outcome === "parsed") {
-    lines.push(
-      "Sample: " +
-        report.result.sampleSize +
-        (report.result.truncated ? " (truncated)" : " (not truncated)"),
-    );
-    for (const [field, stat] of Object.entries(
-      report.result.fields as Record<string, VerificationFieldStat>,
-    ))
-      lines.push(field + ": " + stat.valid + "/" + stat.denominator);
-  } else lines.push("Error category: " + report.result.error);
-  lines.push(
-    "Still unverified: native Zotero subscription, article link access",
-  );
-  return lines.join("\n");
+export function verificationReportText(
+  report: Record<string, unknown>,
+): string {
+  // Only the report is shared. The maintainer attaches the original reply
+  // separately after the user has chosen to post it.
+  return JSON.stringify(report, null, 2);
 }

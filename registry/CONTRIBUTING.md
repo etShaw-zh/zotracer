@@ -107,7 +107,7 @@ node scripts/registry/coverage-report.mjs
 
 - `listed` 只计入至少有一个 `active` 或 `degraded` 来源的期刊和来源；`pending` 单列。首次快照可复算 41 本正式期刊（教育学 30、计算机与信息科学 10、心理学 1）和 6 本待审期刊。综合刊计入 `multidisciplinary`，不会重复计入各主学科。
 - 平台只依据已审核的[`publishers/`](publishers/)和[`discovery/`](discovery/)模板，对未命中主页保留 `unknown`。语言按期刊声明的每种语言分别计数，并另计多语种期刊。同一 `journalId` 的多个来源只计一本期刊、来源数分别统计。
-- OpenAlex 子领域按[`disciplines.yaml`](taxonomy/disciplines.yaml)中人工核实的 `openalex` 代码映射：教育学 `3304`、心理学 `3200/3202–3207`、计算机与信息科学 `1702–1712`。每个映射应同时写明 `openalexScope` 和 `openalexBasis`；代码不得在词表内重复。未映射或歧义代码进入报告的 `manualReview`，不自动猜测学科。
+- OpenAlex 子领域按[`disciplines.yaml`](taxonomy/disciplines.yaml)中人工核实的 `openalex` 代码映射。教育学对应 `3304`，心理学对应 `3200/3202–3207`，计算机与信息科学对应 `1702–1712`。每个映射同时写明 `openalexScope` 和 `openalexBasis`。同一学科内的代码必须唯一。一个代码可映射到多个学科，歧义与未映射的代码进入 `manualReview`，由维护者确认主学科。
 - 分类修订通过“分类与词表”Issue 表单提供刊名、建议分类和办刊范围链接。[`classification.mjs`](../scripts/registry/classification.mjs) 可用中英文名称、别名、旧 ID 核对词表，并拒绝未知或歧义标签。不同贡献者的冲突建议保留待复核，不自动采用。
 
 只改分类的单刊 PR 示例（除以下两字段外不改动文件其他内容）：
@@ -284,15 +284,16 @@ NODE
 
 社区结构化报告使用 [verification-report.schema.json](schemas/verification-report.schema.json) 首版格式，共享合成输入见 [fixtures/verification](fixtures/verification/)。插件生成的报告在 `pluginVersion` 另记版本；匿名检查成功解析时记录 `sampleSize`、`truncated` 和各字段 `valid` / `denominator`，访问失败只记录错误类别；原生手测记录两次刷新、重复情况和未测项。报告禁止夹带地址、Cookie、令牌、机构、文库、原文或路径。
 
-`verification-reports.mjs` 只读维护者本地保存的批次，维护者在条目中附本仓库原 Issue 回复引用（可带评论编号）。可用 `excerpt` 摘录普通文字回复，缺项保留为待补线索，不计入结构化结论：
+插件预览和复制的是同一份 JSON，保留 Zotero 实际报告的版本号（如 `11.0` 或 `10.0.11`）。贡献者检查后自行回复原 Issue。维护者可将单份 JSON 保存到 `logs/report.json`，通过 `--reply-ref` 另附原回复链接。请将下例的编号换成实际 Issue 和评论编号。已有批次文件继续在每个条目中附 `replyRef`。普通文字回复可用 `excerpt` 摘录，缺项保留为待补线索。
 
 ```sh
+node scripts/registry/verification-reports.mjs --input logs/report.json --reply-ref 'https://github.com/etShaw-zh/zotracer/issues/42#issuecomment-1001'
 node scripts/registry/verification-reports.mjs --input logs/reports.json
 ```
 
 导入时按任务、审核目标（`community/verification/<taskId>.yaml`）的修订号、范围和有效期核对；格式版本不支持、未知任务、非法计数、敏感字段、未知目标与未获批检查方式会被拒绝并给出原因；旧修订、改址、过期或目标已失效的报告列为历史证据，不计入当前结论。同一回复引用或相同内容重复导入只保留一次。不同贡献者的独立复测分别保留；同一方法结论相反时列出差异交维护者复查。导入结果不会改变地址、发起联网或替代隔离实测。
 
-`review-batch.mjs` 位于发现工具和隔离实测之间：
+`review-batch.mjs` 默认选取 `pending` 和发现工具输出的 `needs-pilot`。只复测后者可用 `--status needs-pilot`。在发现工具的人工复核记录里填写已核实的公开样文链接 `sampleUrl` 和 `articleVerified: true`。样文变动须重新核实并生成新计划。旧批次缺少必要证据时要复测，不能手动补写成功标记。
 
 ```sh
 node scripts/registry/review-batch.mjs plan --input logs/discovery.json --platform frontiers --status pending --out logs/plan.json
@@ -311,11 +312,13 @@ node scripts/registry/review-batch.mjs report --plan logs/plan.json --state logs
 
 ### 本地维护界面
 
-命令行流程稳定后，运行本地维护界面：
+在项目根目录运行以下命令。维护界面从 `registry/` 读取审核数据，从同级 `logs/` 读取候选库和导入历史。传入 `--root registry` 也会使用项目根目录下的日志。
 
 ```sh
 node scripts/registry/maintenance-ui.mjs --root . --port 43117
 ```
+
+在“待核验 → 导入验证报告”填写原回复链接，粘贴单份报告或选择 JSON 文件。已有批次可直接导入。界面会与最近 50 批导入记录比对，按回复链接和报告内容去重。需要长期保留的原始报告请单独保存。
 
 界面只监听 `127.0.0.1`，默认打开地址由命令打印。五个视图为候选期刊、待核验、已收录、适配管理、异常来源，支持搜索、学科、平台与状态筛选、批量选择候选并导出任务草稿、导入结构化验证报告、生成审核批次摘要和查看候选详情（关联 Issue、缺项、地址核验与匹配的社区报告）。审核标记（采纳、待补、冲突、暂缓）通过 `candidate-store.mjs` 写入本地 `logs/candidates/`，导入记录写入 `logs/maintenance-ui/reports.json`；其他操作只显示草稿或摘要。界面不请求任何外部地址，不修改正式目录、发布清单、Issue 或订阅。关闭界面后可按上文命令行继续处理同一批数据。界面不进入官网或 XPI。
 

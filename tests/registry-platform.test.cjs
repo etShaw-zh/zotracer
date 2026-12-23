@@ -180,26 +180,26 @@ test("RSS byte ceilings apply before requesting and while reading decoded stream
 test("rule cache and withdrawals are bounded, independent atomic files", async () => {
   const { api, files, win } = setup();
   const active = () => true;
-  for (const key of ["cache", "withdrawals", "rules", "rule-withdrawals"])
-    await api.write(key, key, active);
+  const ledgers = ["rule-withdrawals", "rule-versions"];
+  const batches = ["rules", "rules-v2"];
+  const keys = ["cache", "withdrawals", ...batches, ...ledgers];
+  for (const key of keys) await api.write(key, key, active);
   await assert.rejects(api.read("../rules"));
   await assert.rejects(api.write("rules/../cache", "oops", active));
   const tooLarge = "文".repeat(400_000);
-  await assert.rejects(
-    api.write("rule-withdrawals", tooLarge, active),
-    /too large/,
-  );
-  await api.write("rules", tooLarge, active);
+  for (const key of ledgers)
+    await assert.rejects(api.write(key, tooLarge, active), /too large/);
+  for (const key of batches) await api.write(key, tooLarge, active);
   win.IOUtils.move = async () => {
     throw Error("disk");
   };
   await assert.rejects(api.write("rules", "replaced", active), /disk/);
-  assert.equal(files.size, 4);
-  assert.equal(await api.read("rules"), tooLarge);
-  for (const key of ["cache", "withdrawals", "rule-withdrawals"])
+  assert.equal(files.size, keys.length);
+  for (const key of batches) assert.equal(await api.read(key), tooLarge);
+  for (const key of ["cache", "withdrawals", ...ledgers])
     assert.equal(await api.read(key), key);
   win.IOUtils.stat = async () => ({ type: "regular", size: 20 * 1024 * 1024 });
-  for (const key of ["rules", "rule-withdrawals"])
+  for (const key of [...batches, ...ledgers])
     await assert.rejects(api.read(key), /Invalid registry cache/);
 });
 test("profile storage uses the packaged snapshot and leaves no partial writes", async () => {

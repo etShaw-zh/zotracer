@@ -3,20 +3,22 @@
 // decisions use the same store modules as the CLI.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
 import { readAdapters, releaseAdapters } from "./adapters.mjs";
 import { createCandidateStore, REVIEW_DECISIONS } from "./candidate-store.mjs";
-import { readCatalog, readJournalInventory } from "./catalog.mjs";
+import { readJournalInventory } from "./catalog.mjs";
 import { readCommunityTasks } from "./community-tasks.mjs";
 import { summarizeReviewBatch } from "./review-batch.mjs";
 import { buildSiteResources } from "./site-resources.mjs";
-import { importVerificationReports } from "./verification-reports.mjs";
+import {
+  importVerificationReports,
+  verificationReportEntries,
+} from "./verification-reports.mjs";
 import { readVerificationTargets } from "./verification-targets.mjs";
 
-const registry = fileURLToPath(new URL("../../registry/", import.meta.url));
 const htmlPath = fileURLToPath(
   new URL("./maintenance-ui.html", import.meta.url),
 );
@@ -28,19 +30,26 @@ function nowIso(now = new Date()) {
   return new Date(now).toISOString();
 }
 
+// The CLI and UI share <project>/logs. Accept an explicit registry directory
+// as well, but never create a second log tree inside the reviewed data.
+function projectRoot(root) {
+  const path = resolve(root);
+  if (existsSync(join(path, "registry", "taxonomy"))) return path;
+  if (basename(path) === "registry" && existsSync(join(path, "taxonomy")))
+    return dirname(path);
+  throw Error("找不到 registry/taxonomy，请将 --root 指向项目根目录。");
+}
+
 function reportsFile(root) {
-  return join(root, ...UI_REPORTS);
+  return join(projectRoot(root), ...UI_REPORTS);
 }
 
 export function readUiReports(root) {
   const file = reportsFile(root);
   if (!existsSync(file)) return [];
-  try {
-    const data = JSON.parse(readFileSync(file, "utf8"));
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  if (!Array.isArray(data)) throw Error("Invalid maintenance report history");
+  return data;
 }
 
 function appendUiReports(root, result) {
@@ -51,14 +60,6 @@ function appendUiReports(root, result) {
   const bounded = list.slice(-50);
   writeFileSync(file, JSON.stringify(bounded, null, 2) + "\n", "utf8");
   return bounded;
-}
-
-function safeRead(fn, fallback) {
-  try {
-    return fn();
-  } catch {
-    return fallback;
-  }
 }
 
 function candidateSummary(store, candidate) {
@@ -72,31 +73,19 @@ export function maintenanceState(
   root = process.cwd(),
   { now = new Date() } = {},
 ) {
-  const store = createCandidateStore({ root });
-  const candidates = safeRead(
-    () => store.list().map((candidate) => candidateSummary(store, candidate)),
-    [],
+  const project = projectRoot(root);
+  const registry = join(project, "registry");
+  const inventory = readJournalInventory(registry);
+  const siteResources = buildSiteResources(registry);
+  const adapters = readAdapters(registry);
+  const released = releaseAdapters(registry, adapters);
+  const release = released.rules.flatMap((rule) =>
+    rule.bindings.map((binding) => binding.sourceId),
   );
-  const catalog = safeRead(() => readCatalog(root), null);
-  const inventory = safeRead(() => readJournalInventory(root), null);
-  const siteResources = safeRead(() => buildSiteResources(root), {
-    platforms: {},
-    sources: {},
-  });
-  const adapters = safeRead(() => readAdapters(root), {
-    rules: [],
-    withdrawn: [],
-  });
-  const release = safeRead(() => {
-    const value = JSON.parse(
-      readFileSync(join(root, "rss-release.json"), "utf8"),
-    );
-    return Array.isArray(value) ? value : [];
-  }, []);
-  const released = safeRead(() => releaseAdapters(root, adapters), {
-    rules: [],
-    withdrawn: [],
-  });
+  const store = createCandidateStore({ root: project });
+  const candidates = store
+    .list()
+    .map((candidate) => candidateSummary(store, candidate));
   const verificationQueue = [];
   for (const candidate of candidates) {
     for (const address of candidate.addresses ?? []) {
@@ -130,33 +119,31 @@ export function maintenanceState(
       });
     }
   }
-  if (inventory) {
-    for (const journal of inventory.journals) {
-      for (const source of journal.sources ?? []) {
-        if (source.status === "pending" || source.status === "degraded") {
-          verificationQueue.push({
-            kind: "source",
-            journalId: journal.journalId,
-            title: journal.title,
-            sourceId: source.sourceId,
-            addressId: null,
-            url: source.officialUrl ?? null,
-            scope: source.scope,
-            status: source.status,
-            missing: [],
-            review: null,
-            platform: siteResources.sources[source.sourceId] ?? "unknown",
-            discipline:
-              journal.classification?.primary ??
-              (journal.multidisciplinary ? "multidisciplinary" : null),
-          });
-        }
+  for (const journal of inventory.journals) {
+    for (const source of journal.sources ?? []) {
+      if (source.status === "pending" || source.status === "degraded") {
+        verificationQueue.push({
+          kind: "source",
+          journalId: journal.journalId,
+          title: journal.title,
+          sourceId: source.sourceId,
+          addressId: null,
+          url: source.officialUrl ?? null,
+          scope: source.scope,
+          status: source.status,
+          missing: [],
+          review: null,
+          platform: siteResources.sources[source.sourceId] ?? "unknown",
+          discipline:
+            journal.classification?.primary ??
+            (journal.multidisciplinary ? "multidisciplinary" : null),
+        });
       }
     }
   }
   const listed = [];
   const anomalies = [];
-  for (const journal of inventory?.journals ?? []) {
+  for (const journal of inventory.journals) {
     for (const source of journal.sources ?? []) {
       const platform = siteResources.sources[source.sourceId] ?? "unknown";
       if (["active", "degraded"].includes(source.status)) {
@@ -220,8 +207,8 @@ export function maintenanceState(
         });
     }
   }
-  const tasks = safeRead(() => readCommunityTasks(root), []);
-  const targets = safeRead(() => readVerificationTargets(root), []);
+  const tasks = readCommunityTasks(registry);
+  const targets = readVerificationTargets(registry);
   return {
     schemaVersion: 1,
     generatedAt: nowIso(now),
@@ -249,9 +236,7 @@ export function maintenanceState(
       })),
       withdrawn: adapters.withdrawn,
       release,
-      publishedBindings: released.rules.flatMap((rule) =>
-        rule.bindings.map((binding) => binding.sourceId),
-      ),
+      publishedBindings: release,
     },
     anomalies,
     tasks: tasks.map((task) => ({
@@ -264,9 +249,9 @@ export function maintenanceState(
       issueNumber: task.issueNumber ?? null,
     })),
     targets,
-    reports: readUiReports(root),
-    catalogAvailable: Boolean(catalog),
-    inventoryAvailable: Boolean(inventory),
+    reports: readUiReports(project),
+    catalogAvailable: true,
+    inventoryAvailable: true,
   };
 }
 
@@ -275,7 +260,7 @@ export function candidateTaskDraft(
   candidateId,
   { addressId, now = new Date() } = {},
 ) {
-  const store = createCandidateStore({ root });
+  const store = createCandidateStore({ root: projectRoot(root) });
   const candidate = store.get(candidateId);
   const address = addressId
     ? candidate.addresses.find((item) => item.addressId === addressId)
@@ -409,6 +394,7 @@ export async function handleMaintenanceRequest(
     return;
   }
   try {
+    root = projectRoot(root);
     if (req.method === "GET" && url.pathname === "/api/state") {
       sendJson(res, 200, maintenanceState(root, { now }));
       return;
@@ -488,14 +474,18 @@ export async function handleMaintenanceRequest(
     }
     if (req.method === "POST" && url.pathname === "/api/reports/import") {
       const body = await readJsonBody(req);
-      const entries = Array.isArray(body) ? body : body.entries;
-      if (!Array.isArray(entries)) {
-        sendJson(res, 400, { error: "Expected an entries array" });
-        return;
-      }
+      const entries = verificationReportEntries(
+        body?.report ?? body,
+        body?.replyRef,
+      );
+      const history = readUiReports(root);
       const result = importVerificationReports({
         entries,
-        root,
+        root: join(root, "registry"),
+        previous: {
+          reports: history.flatMap(({ result }) => result.reports ?? []),
+          clues: history.flatMap(({ result }) => result.clues ?? []),
+        },
         ...(now ? { now } : {}),
       });
       appendUiReports(root, result);

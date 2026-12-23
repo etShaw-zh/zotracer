@@ -346,6 +346,25 @@ function writeJSON(path, data) {
   renameSync(temp, path);
 }
 
+// Convert the freshly read, validated catalog to the original v1 contract
+// before hashing it. Mapping evidence belongs to the maintainer's vocabulary.
+// Intermediate clients reject codes without evidence; older clients reject
+// the evidence keys. Neither client uses OpenAlex codes for browsing.
+function projectV1(catalog) {
+  for (const entry of catalog.taxonomy.disciplines.entries) {
+    delete entry.openalex;
+    delete entry.openalexScope;
+    delete entry.openalexBasis;
+  }
+  // Only the public v1 representation requires a numeric patch component.
+  // The original two-part version stays in the YAML and verification report.
+  for (const journal of catalog.journals)
+    for (const source of journal.sources)
+      for (const evidence of Object.values(source.verification ?? {}))
+        if (/^\d+\.\d+$/.test(evidence.zoteroVersion))
+          evidence.zoteroVersion += ".0";
+}
+
 function prepare(root, now, prior, baseRoot) {
   for (const folder of ["", ...kinds]) {
     const dir = join(root, folder);
@@ -359,6 +378,7 @@ function prepare(root, now, prior, baseRoot) {
       catalog,
     );
   checkRelease(catalog);
+  projectV1(catalog);
   const manifest = describe(catalog, now.toISOString());
   if (manifest.revision === prior?.manifest.revision)
     manifest.generatedAt = prior.manifest.generatedAt;

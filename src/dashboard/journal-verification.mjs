@@ -318,6 +318,7 @@ export function createVerificationPanel({
         ["date", "date"],
         ["doi", "doi"],
         ["url", "url"],
+        ["abstract", "abstract"],
       ];
       for (const [field, labelKey] of labels) {
         const stat = fields[field];
@@ -362,32 +363,33 @@ export function createVerificationPanel({
       ),
     );
     const actions = node("div", "journal-line journal-verify-report-actions");
+    const preview = node("pre", "journal-verify-report-text");
+    const reportText = verificationReportText(result.report);
+    preview.textContent = reportText;
     const view = node("button", "button journal-verify-view-report");
     view.type = "button";
-    const viewLabel = node(
-      "span",
-      "",
-      reportVisible ? tr("verify-hide-report") : tr("verify-view-report"),
-    );
+    const viewLabel = node("span");
     view.append(viewLabel);
-    view.addEventListener("click", () => {
-      reportVisible = !reportVisible;
+    function setReportVisible(visible) {
+      reportVisible = visible;
       viewLabel.textContent = reportVisible
         ? tr("verify-hide-report")
         : tr("verify-view-report");
       view.setAttribute("aria-expanded", String(reportVisible));
-      const preview = section.querySelector?.(".journal-verify-report-text");
-      if (preview) preview.hidden = !reportVisible;
-    });
-    view.setAttribute("aria-expanded", String(reportVisible));
+      preview.hidden = !reportVisible;
+    }
+    setReportVisible(reportVisible);
+    view.addEventListener("click", () => setReportVisible(!reportVisible));
+    const token = generation;
     const copy = makeButton(
       tr("verify-copy-report"),
       async () => {
-        const ok = await copyTextToClipboard(
-          verificationReportText(result.report),
-          zotero,
-          win,
+        if (token !== generation) return;
+        const ok = await copyTextToClipboard(reportText, zotero, win).catch(
+          () => false,
         );
+        if (token !== generation) return;
+        if (!ok) setReportVisible(true);
         reportMessage = ok ? "verify-report-copied" : "verify-copy-failed";
         copyStatus.textContent = tr(reportMessage);
       },
@@ -408,9 +410,6 @@ export function createVerificationPanel({
       reportMessage ? tr(reportMessage) : "",
     );
     copyStatus.setAttribute("role", "status");
-    const preview = node("pre", "journal-verify-report-text");
-    preview.textContent = verificationReportText(result.report);
-    preview.hidden = !reportVisible;
     section.append(
       actions,
       copyStatus,

@@ -575,21 +575,45 @@ export function importVerificationReports({
   return result;
 }
 
+// A plugin report contains no reply URL. Keep the maintainer's attribution
+// out of the report itself, just as in existing multi-report batches.
+export function verificationReportEntries(input, replyRef) {
+  const entries = Array.isArray(input) ? input : input?.entries;
+  if (Array.isArray(entries) && replyRef === undefined) return entries;
+  if (!Array.isArray(entries) && input?.formatVersion !== undefined) {
+    if (!replyRef)
+      throw new Error(
+        "A single report requires --reply-ref ORIGINAL_ISSUE_REPLY",
+      );
+    return [{ replyRef, report: input }];
+  }
+  throw new Error(
+    "Supply a batch of entries or a single report with --reply-ref",
+  );
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const index = process.argv.indexOf("--input");
   if (index < 0 || !process.argv[index + 1]) {
     console.error(
-      "Usage: node scripts/registry/verification-reports.mjs --input reports.json",
+      "Usage: node scripts/registry/verification-reports.mjs --input reports.json [--reply-ref ORIGINAL_ISSUE_REPLY]",
     );
     process.exit(2);
   }
   const source = process.argv[index + 1];
   const text =
     source === "-" ? readFileSync(0, "utf8") : readFileSync(source, "utf8");
-  const batch = JSON.parse(text);
-  const entries = Array.isArray(batch) ? batch : batch.entries;
-  if (!Array.isArray(entries)) {
-    console.error("Input must be an array or an object with an entries array");
+  const refIndex = process.argv.indexOf("--reply-ref");
+  let entries;
+  try {
+    entries = verificationReportEntries(
+      JSON.parse(text),
+      refIndex < 0 ? undefined : (process.argv[refIndex + 1] ?? ""),
+    );
+  } catch (error) {
+    console.error(
+      error instanceof SyntaxError ? "Input must be valid JSON" : error.message,
+    );
     process.exit(2);
   }
   const result = importVerificationReports({ entries });

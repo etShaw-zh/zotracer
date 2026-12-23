@@ -11,6 +11,7 @@ const cacheLimits = {
   rules: 17 * mib,
   "rules-v2": 17 * mib,
   "rule-withdrawals": mib,
+  "rule-versions": mib,
 };
 type FileKey = keyof typeof cacheLimits;
 export interface RegistryPlatform {

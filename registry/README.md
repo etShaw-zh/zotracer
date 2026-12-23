@@ -32,7 +32,7 @@
 
 ## 官网补充能力标记
 
-官网只展示 `active` 和 `degraded` 的公开来源，并在核对本次构建的规则索引、期刊分片摘要和有效绑定后显示补充能力。`site-capabilities.json` 的 `localSupplement` 仅列出经 S3.15.6 隔离实测且已正式发行、支持本机补充的 XPI 版本，当前为空数组；`minPluginVersion` 表示目录兼容下限，不代表功能已经发行。规则缺失、摘要错配或模板撤回时隐藏标记，官方源仍保留。修复方式是在主分支修正数据后重新构建发布，不单独修改线上文件。
+官网只展示 `active` 和 `degraded` 的公开来源，核对两版规则索引、期刊分片摘要和有效绑定后显示补充能力。只有经 S3.15.6 隔离实测且正式发行的 XPI 版本才可写入 `site-capabilities.json`。将支持 v1 的版本列入 `localSupplement`，将同时支持 v1、v2 的版本列入可选的 `localSupplementV2`。仅在 v2 下发的规则使用后者判断最低可用版本。两份名单都为空时，已发布的规则仍显示等待插件发行。`minPluginVersion` 只表示目录兼容下限。规则缺失、摘要错配或模板撤回时隐藏对应标记，保留官方源。
 
 ## 离线校验
 
@@ -48,6 +48,8 @@ npm run build:registry
 ## 构建、发布与回退
 
 [构建脚本](../scripts/build-registry.mjs)先写入 `dist/site/registry/v1/<类别>.<SHA-256>.json`，再生成 `dist/site/registry/manifest.json`。官网访问路径为 `/registry/manifest.json`。四个类别分别为 `taxonomy`、`journals`、`connectors`、`skills`。后三者为数组，空目录输出 `[]`。分片采用 UTF-8，摘要和字节数包含结尾换行。
+
+v1 的公开分片与 XPI 内置快照共用兼容格式。构建先严格校验仓库原始记录，再从学科词条中省略仅供维护者使用的 OpenAlex 代码、范围和依据，并将两段式核验版本号按三段格式编码（如 `11.0` 写为 `11.0.0`）。实测版本以 YAML 和原始验证报告为准。规则摘要依据最终发布的期刊分片计算。
 
 索引包含 `schemaVersion`、`revision`、`generatedAt`、`minPluginVersion` 和 `files`。版本由格式、最低插件版本及四个文件的相对路径、字节数和摘要确定。沿用同一快照重建时，未变的目录保留原生成时间。v1 格式的最低版本暂定为 `2.3.0`。单项要求不能高于当前仓库插件版本。
 
@@ -70,7 +72,7 @@ npm run build:registry
 - 两份索引以 `files.journals.sha256` 和 `journalsSha256` 对应。只改工具不换规则，只改规则不换目录。期刊分片变化时重建规则分片。核对[模板审核步骤](CONTRIBUTING.md#声明式适配模板)和[发布回归](../tests/registry-rule-publish.test.cjs)。发现模板、刊码核验表、XML 与原始数据不随站点下发。
 - 修订内容或增减已发布模板的绑定需递增模板版本。回退错误内容时，以更高版本发布已验证的旧内容。永久撤回则保留模板文件和 ID，标为 `withdrawn`，从发布清单移除对应来源。新索引只保留该撤回 ID，禁止重新激活。旧分片保留 7 天，供持有旧索引的客户端读取。
 - 插件与 v1 共用检查时机。`refresh("manual")` 等到两项检查结束，页面调用 `refresh("manual", "catalog")` 可在目录完成后先返回。`onChange` 通知目录读者。`feedRule(sourceId, officialUrl)` 只查询本机已验证的精确绑定，返回独立副本或 `null`，不会请求期刊或改订阅。
-- 本地 `zotracer-registry/rules.json` 保存上次整批验证成功的副本，`rule-withdrawals.json` 独立累计模板撤回，目录来源撤回同样优先。索引先到或期刊先到时，仅使用与当前期刊摘要匹配的副本。校验失败不覆盖旧规则，已知撤回在下载中断和离线退版后继续有效。撤回记录损坏时暂停适配，保留目录浏览和官方订阅。
+- 本地 `zotracer-registry/rules.json` 保存 v1 规则，`rules-v2.json` 按平台保存 v2 规则。`rule-withdrawals.json` 累计撤回的模板和来源，`rule-versions.json` 记录跨协议核验通过的各模板最高版本。旧配置可从已验证的缓存恢复版本信息。任一协议确认移除单刊后，另一协议的低版本缓存不能恢复该绑定。已有缓存却缺失撤回记录，或安全记录损坏时，插件暂停适配，保留目录浏览和官方订阅。
 
 ## 插件读取与缓存
 

@@ -141,6 +141,8 @@ test("invalid versions, unknown tasks and malformed counts are rejected with a r
     [{ ...parsed, formatVersion: 2 }, "invalid-report"],
     [{ ...parsed, taskId: "unknown-task" }, "unknown-task"],
     [{ ...parsed, taskRevision: 0 }, "invalid-report"],
+    [{ ...parsed, zoteroVersion: "11.0" }, null],
+    [{ ...parsed, pluginVersion: "2.4" }, "invalid-report"],
     [{ ...parsed, zoteroVersion: "10" }, "invalid-report"],
     [{ ...parsed, zoteroVersion: "10.0.11.1" }, "invalid-report"],
     [{ ...parsed, method: "browser" }, "invalid-report"],
@@ -258,6 +260,53 @@ test("invalid versions, unknown tasks and malformed counts are rejected with a r
       );
     }
   }
+});
+
+test("versioned batches retain each report's own reply reference", async () => {
+  const { verificationReportEntries } = await load();
+  const batch = JSON.parse(
+    readFileSync("registry/fixtures/verification/entries.json", "utf8"),
+  );
+  assert.equal(verificationReportEntries(batch), batch.entries);
+  assert.equal(verificationReportEntries(batch.entries), batch.entries);
+  assert.throws(() => verificationReportEntries(batch, reply(1001)));
+});
+
+test("the importer CLI pairs a copied JSON report with a separately supplied original reply", async () => {
+  const { spawnSync } = require("node:child_process");
+  const { buildVerificationReport, verificationReportText } = await import(
+    "../src/modules/journalVerification.ts"
+  );
+  const input = verificationReportText(
+    buildVerificationReport({
+      target,
+      zoteroVersion: "11.0",
+      pluginVersion: "2.4.0",
+      details: { items: [{ title: "Example" }] },
+      now,
+    }),
+  );
+  const run = (...args) =>
+    spawnSync(
+      process.execPath,
+      ["scripts/registry/verification-reports.mjs", "--input", "-", ...args],
+      { encoding: "utf8", input },
+    );
+  const missing = run();
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /--reply-ref/);
+  const invalid = run("--reply-ref", "https://example.org/issue/42");
+  assert.equal(invalid.status, 1);
+  assert.equal(
+    JSON.parse(invalid.stdout).rejected[0].code,
+    "invalid-reply-ref",
+  );
+  const imported = run("--reply-ref", reply(1001));
+  assert.equal(imported.status, 1);
+  // Only the reviewed task is missing from the live repository.
+  const rejected = JSON.parse(imported.stdout).rejected[0];
+  assert.equal(rejected.code, "unknown-task");
+  assert.equal(rejected.replyRef, reply(1001));
 });
 
 test("sensitive fields and values never enter the imported output", async () => {

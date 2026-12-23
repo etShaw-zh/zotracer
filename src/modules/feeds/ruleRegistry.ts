@@ -5,6 +5,7 @@ import {
   checkRulePayload,
   checkRuleV2Manifest,
   checkRuleV2Payload,
+  checkRuleVersions,
   checkRuleWithdrawals,
   type FeedRule,
   type RuleManifest,
@@ -105,22 +106,21 @@ function checkV2Cache(value: unknown): V2Cache {
     Object.keys(records).length > 64
   )
     throw Error("Invalid RSS v2 cache");
-  for (const [name, record] of Object.entries(records)) {
-    if (
-      !validPlatform(name) ||
-      !record ||
-      typeof record !== "object" ||
-      Array.isArray(record) ||
-      Object.keys(record).length !== 7 ||
-      record.platform !== name ||
-      typeof record.text !== "string" ||
-      typeof record.generatedAt !== "string" ||
-      typeof record.journalsSha256 !== "string"
-    )
-      throw Error("Invalid RSS v2 cache");
-    recordManifest(record);
-  }
   return value as V2Cache;
+}
+
+function checkV2Record(name: string, record: V2Record) {
+  if (
+    !validPlatform(name) ||
+    !record ||
+    typeof record !== "object" ||
+    Array.isArray(record) ||
+    Object.keys(record).length !== 7 ||
+    record.platform !== name ||
+    typeof record.text !== "string"
+  )
+    throw Error("Invalid RSS v2 platform cache");
+  recordManifest(record);
 }
 
 export function createRuleRegistry(
@@ -138,8 +138,26 @@ export function createRuleRegistry(
   let pendingV2: V2Cache | undefined;
   const withdrawn = new Set<string>();
   const retired = new Set<string>();
+  // A higher version may remove just one source. Persist the highest verified
+  // version of each template independently of both caches so the other
+  // protocol cannot revive that binding after a damaged shard or rollback.
+  const versions = new Map<string, number>();
+  let savedVersions: string | undefined;
   let saved: string | undefined;
   let ready = false;
+
+  function rememberVersions(accepted: Record<string, number>) {
+    for (const [id, version] of Object.entries(accepted))
+      if ((versions.get(id) ?? 0) < version) versions.set(id, version);
+  }
+
+  async function saveVersions() {
+    if (!versions.size) return;
+    const text = JSON.stringify(Object.fromEntries(versions));
+    if (text === savedVersions) return;
+    await platform.write("rule-versions", text, () => true);
+    savedVersions = text;
+  }
 
   // Commit the monotone safety record before attempting any new shard. A
   // verified index may arrive before the catalog or outlive a broken file.
@@ -187,6 +205,30 @@ export function createRuleRegistry(
     }
   }
 
+  // Both protocols publish the same binding set for each adapter version.
+  // Do not allow either one to add or drop a source without a version bump.
+  function checkBindings(
+    incoming: Map<string, FeedRule>,
+    offered: Record<string, number>,
+  ) {
+    for (const prior of [current, currentV2]) {
+      if (!prior) continue;
+      const shared = new Set<string>();
+      for (const [id, rule] of prior.entries) {
+        if (offered[rule.adapterId] !== rule.version) continue;
+        shared.add(rule.adapterId);
+        if (incoming.get(id)?.adapterId !== rule.adapterId)
+          throw Error("Removed RSS binding without version increase");
+      }
+      for (const [id, rule] of incoming)
+        if (
+          shared.has(rule.adapterId) &&
+          prior.entries.get(id)?.adapterId !== rule.adapterId
+        )
+          throw Error("Added RSS binding without version increase");
+    }
+  }
+
   function select(pack: Pack, catalog: Catalog) {
     if (pack.manifest.journalsSha256 !== catalog.sha256)
       throw Error("RSS catalog mismatch");
@@ -195,7 +237,19 @@ export function createRuleRegistry(
       pack.manifest,
       catalog.journals,
     );
+    checkBindings(entries, pack.manifest.versions);
     return { ...pack, entries };
+  }
+
+  function platformRules(record: V2Record, catalog: Catalog) {
+    const entries = checkRuleV2Payload(
+      JSON.parse(record.text),
+      recordManifest(record),
+      record.platform,
+      catalog.journals,
+    );
+    checkBindings(entries, record.versions);
+    return entries;
   }
 
   function selectV2(records: Map<string, V2Record>, catalog: Catalog) {
@@ -204,17 +258,12 @@ export function createRuleRegistry(
     for (const [name, record] of records) {
       if (record.journalsSha256 !== catalog.sha256) continue;
       try {
-        const manifest = recordManifest(record);
-        const platformEntries = checkRuleV2Payload(
-          JSON.parse(record.text),
-          manifest,
-          name,
-          catalog.journals,
-        );
-        for (const [sourceId, rule] of platformEntries) {
+        const platformEntries = platformRules(record, catalog);
+        for (const sourceId of platformEntries.keys())
           if (entries.has(sourceId)) throw Error("Duplicate v2 binding");
+        for (const [sourceId, rule] of platformEntries)
           entries.set(sourceId, rule);
-        }
+        rememberVersions(record.versions);
         valid.set(name, record);
       } catch {
         // Only this platform is unavailable; other platforms and v1 remain.
@@ -233,11 +282,17 @@ export function createRuleRegistry(
       pending = undefined;
       try {
         current = select(pack, catalog);
+        rememberVersions(pack.manifest.versions);
       } catch {
         // Discard invalid bindings. The next check can replace this batch.
       }
     }
-    if (pendingV2) {
+    if (
+      pendingV2 &&
+      Object.values(pendingV2.records).some(
+        (entry) => entry.journalsSha256 === catalog.sha256,
+      )
+    ) {
       const pendingCache = pendingV2;
       pendingV2 = undefined;
       const records = new Map(Object.entries(pendingCache.records));
@@ -245,22 +300,45 @@ export function createRuleRegistry(
     }
   }
 
+  async function readCache(key: "rules" | "rules-v2") {
+    try {
+      const raw = await platform.read(key);
+      return raw === undefined ? undefined : JSON.parse(raw);
+    } catch (error) {
+      // Without a ledger we must distinguish a first run from damaged storage.
+      if (saved === undefined) throw error;
+      return undefined;
+    }
+  }
+
   async function initialize(catalog?: Catalog) {
     try {
       saved = await platform.read("rule-withdrawals");
       if (saved !== undefined) merge(ledger(JSON.parse(saved)));
-      const raw = await platform.read("rules");
-      ready = saved !== undefined;
-      if (raw === undefined) {
-        ready = true;
-      } else {
-        const pack = JSON.parse(raw);
-        if (Object.hasOwn(pack, "withdrawn")) {
-          merge(ledger(pack.withdrawn));
-          ready = true;
-          await record([]);
-        } else if (ready) {
-          // A normal cache must never be reactivated without its ledger.
+      savedVersions = await platform.read("rule-versions");
+      if (savedVersions !== undefined) {
+        const previous = JSON.parse(savedVersions);
+        checkRuleVersions(previous);
+        rememberVersions(previous);
+      }
+      const pack = await readCache("rules");
+      const rawV2 = await readCache("rules-v2");
+      const recovery = pack && Object.hasOwn(pack, "withdrawn");
+      if (recovery) {
+        merge(ledger(pack.withdrawn));
+        await record([]);
+      } else if (
+        saved === undefined &&
+        (pack !== undefined ||
+          rawV2 !== undefined ||
+          savedVersions !== undefined)
+      ) {
+        // Neither protocol's cache is safe without its withdrawal history.
+        return;
+      }
+      ready = true;
+      if (pack && !recovery) {
+        try {
           const manifest = checkRuleManifest(pack.manifest);
           if (
             typeof pack.text === "string" &&
@@ -273,14 +351,20 @@ export function createRuleRegistry(
             await record(manifest.withdrawn);
             pending = pack;
           }
+        } catch {
+          // A damaged v1 batch does not invalidate independent v2 records.
         }
       }
-      const rawV2 = await platform.read("rules-v2");
       if (rawV2 !== undefined) {
-        const cache = checkV2Cache(JSON.parse(rawV2));
-        for (const cacheRecord of Object.values(cache.records)) {
-          await verify(cacheRecord.file, platform.encode(cacheRecord.text));
-          await record(cacheRecord.withdrawn);
+        const cache = checkV2Cache(rawV2);
+        for (const [name, cacheRecord] of Object.entries(cache.records)) {
+          try {
+            checkV2Record(name, cacheRecord);
+            await verify(cacheRecord.file, platform.encode(cacheRecord.text));
+            await record(cacheRecord.withdrawn);
+          } catch {
+            delete cache.records[name];
+          }
         }
         pendingV2 = cache;
       }
@@ -310,25 +394,26 @@ export function createRuleRegistry(
     ]);
     await record(allWithdrawn);
     if (!active() || manifest.journalsSha256 !== catalog.sha256) return;
-    if (
-      currentV2 &&
-      manifest.journalsSha256 === currentV2.catalogSha256 &&
-      manifest.generatedAt <
-        union(
-          Object.values(currentV2.records).map((record) => record.generatedAt),
-        ).at(-1)!
-    )
-      return;
-    const previous = new Map(currentV2?.records ?? []);
+    const previous =
+      currentV2?.catalogSha256 === catalog.sha256
+        ? currentV2.records
+        : new Map<string, V2Record>();
     const next = new Map(previous);
     let changed = false;
+    for (const [name, prior] of previous) {
+      if (Object.keys(prior.versions).every((id) => withdrawn.has(id))) {
+        next.delete(name);
+        changed = true;
+      }
+    }
     for (const [name, entry] of Object.entries(manifest.platforms)) {
       const prior = previous.get(name);
+      if (prior && manifest.generatedAt < prior.generatedAt) continue;
       let regression = false;
       if (prior) {
         for (const [id, version] of Object.entries(prior.versions)) {
           const upcoming = entry.versions[id];
-          if (upcoming === undefined && !allWithdrawn.includes(id)) {
+          if (upcoming === undefined && !withdrawn.has(id)) {
             regression = true;
             break;
           }
@@ -364,11 +449,11 @@ export function createRuleRegistry(
           generatedAt: manifest.generatedAt,
           journalsSha256: manifest.journalsSha256,
         };
-        const single = recordManifest(record);
-        checkRuleV2Payload(JSON.parse(text), single, name, catalog.journals);
+        platformRules(record, catalog);
         next.set(name, record);
         if (
           !prior ||
+          prior.generatedAt !== manifest.generatedAt ||
           prior.file.sha256 !== entry.file.sha256 ||
           prior.text !== text ||
           JSON.stringify(prior.versions) !== JSON.stringify(entry.versions) ||
@@ -380,13 +465,6 @@ export function createRuleRegistry(
         // merged withdrawal ledger. Other platforms continue updating.
       }
     }
-    if (
-      currentV2 &&
-      [...previous.keys()].some(
-        (name) => !(name in manifest.platforms) && !next.has(name),
-      )
-    )
-      changed = true;
     if (changed && active()) {
       const cache: V2Cache = {
         schemaVersion: 1,
@@ -400,26 +478,33 @@ export function createRuleRegistry(
       if (!stillMatches()) throw Error("Catalog changed during RSS v2 update");
       await platform.write("rules-v2", JSON.stringify(cache), stillMatches);
       if (stillMatches()) {
+        pendingV2 = undefined;
         selectV2(next, catalog);
         notifyRules();
       }
     } else if (!currentV2) {
       selectV2(next, catalog);
     }
+    // Retry a failed version write even if the verified bytes were reused.
+    await saveVersions();
   }
 
-  async function update() {
-    if (!ready) throw Error("RSS safety record unavailable");
+  async function updateV1() {
     const bytes = await fetchPart("rss/manifest.json", indexLimit);
     if (!active()) return;
     const manifest = checkRuleManifest(JSON.parse(platform.decode(bytes)));
     await record(manifest.withdrawn);
     if (!active()) return;
     const catalog = catalogNow();
+    const prior = current?.manifest;
     if (
       !catalog ||
       manifest.journalsSha256 !== catalog.sha256 ||
-      (current && manifest.generatedAt < current.manifest.generatedAt)
+      (prior &&
+        (manifest.generatedAt < prior.generatedAt ||
+          Object.entries(manifest.versions).some(
+            ([id, version]) => version < prior.versions[id],
+          )))
     )
       throw Error("RSS catalog mismatch or stale index");
     const { file } = manifest;
@@ -449,12 +534,21 @@ export function createRuleRegistry(
     if (stillMatches()) {
       pending = undefined;
       current = validated;
+      rememberVersions(manifest.versions);
       notifyRules();
+      await saveVersions();
     }
+  }
+
+  async function update() {
+    if (!ready) throw Error("RSS safety record unavailable");
     try {
-      await updateV2(catalog);
-    } catch {
-      // A v2 issue never removes the compatible v1 rules or other platforms.
+      await updateV1();
+    } finally {
+      // Keep v1's retry signal, but always check the independent v2 index,
+      // including its withdrawals, even if the v1 server is unavailable.
+      const catalog = catalogNow();
+      if (active() && catalog) await updateV2(catalog);
     }
   }
 
@@ -471,27 +565,21 @@ export function createRuleRegistry(
         : undefined;
     },
     lookup(sha256: string, sourceId: string, url: string): FeedRule | null {
-      if (!alive()) return null;
-      if (currentV2?.catalogSha256 === sha256) {
-        const match = currentV2.entries.get(sourceId);
+      if (!alive() || !ready || retired.has(sourceId)) return null;
+      for (const match of [
+        currentV2?.catalogSha256 === sha256 && currentV2.entries.get(sourceId),
+        current?.manifest.journalsSha256 === sha256 &&
+          current.entries.get(sourceId),
+      ]) {
         if (
           match &&
           match.source.url === url &&
-          !retired.has(sourceId) &&
+          versions.get(match.adapterId) === match.version &&
           !withdrawn.has(match.adapterId)
         )
           return JSON.parse(JSON.stringify(match));
       }
-      if (current?.manifest.journalsSha256 !== sha256) return null;
-      const match = current.entries.get(sourceId);
-      if (
-        !match ||
-        match.source.url !== url ||
-        retired.has(sourceId) ||
-        withdrawn.has(match.adapterId)
-      )
-        return null;
-      return JSON.parse(JSON.stringify(match));
+      return null;
     },
   };
 }

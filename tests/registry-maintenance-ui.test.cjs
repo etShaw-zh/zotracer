@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   cpSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -39,11 +40,12 @@ async function fixture() {
   const { createCandidateStore } = await import(
     "../scripts/registry/candidate-store.mjs"
   );
-  const store = createCandidateStore({ root });
+  const store = createCandidateStore({ root: work });
   const candidate = store.addLead({ title: "Example UI Journal" });
   return {
     work,
-    root,
+    root: work,
+    registry: root,
     candidate,
     store,
     cleanup: () => rmSync(work, { recursive: true, force: true }),
@@ -70,6 +72,36 @@ const native = () =>
       "utf8",
     ),
   );
+
+test("project root and registry path both use CLI logs beside the catalog, and fail visibly on invalid data", async (t) => {
+  const { maintenanceState } = await import(
+    "../scripts/registry/maintenance-ui.mjs"
+  );
+  const { readCatalog } = await import("../scripts/registry/catalog.mjs");
+  const sandbox = await fixture();
+  t.after(sandbox.cleanup);
+  const expected = readCatalog(sandbox.registry).journals.flatMap((j) =>
+    j.sources.filter((s) => ["active", "degraded"].includes(s.status)),
+  );
+  for (const root of [sandbox.root, sandbox.registry]) {
+    const state = maintenanceState(root);
+    assert.equal(state.counts.listed, expected.length);
+    assert.equal(
+      state.candidates[0].candidateId,
+      sandbox.candidate.candidateId,
+    );
+    assert.equal(state.targets.length, 1);
+    assert.ok(state.tasks.some((task) => task.public));
+    assert.ok(state.adapters.publishedBindings.length > 0);
+    assert.equal(existsSync(join(sandbox.registry, "logs")), false);
+  }
+  writeFileSync(join(sandbox.registry, "taxonomy", "disciplines.yaml"), "{}");
+  assert.throws(() => maintenanceState(sandbox.root), /disciplines.yaml/);
+  assert.throws(
+    () => maintenanceState(join(sandbox.root, "missing")),
+    /registry/,
+  );
+});
 
 test("local maintenance UI serves five views from loopback and reuses CLI data", async () => {
   const { startMaintenanceServer, maintenanceState } = await import(
@@ -163,9 +195,12 @@ test("candidate review, task drafts and report imports use local stores and draf
     server = await startMaintenanceServer({ root: sandbox.root });
     const id = sandbox.candidate.candidateId;
     const formalBefore = [
-      readFileSync(join(sandbox.root, "rss-release.json"), "utf8"),
+      readFileSync(join(sandbox.registry, "rss-release.json"), "utf8"),
       readFileSync(
-        join(sandbox.root, "journals/frontiers/frontiers-in-psychology.yaml"),
+        join(
+          sandbox.registry,
+          "journals/frontiers/frontiers-in-psychology.yaml",
+        ),
         "utf8",
       ),
     ];
@@ -321,9 +356,12 @@ test("candidate review, task drafts and report imports use local stores and draf
     assert.equal(summary.drafts[0].sourceId, "frontiers-good-all");
     assert.deepEqual(
       [
-        readFileSync(join(sandbox.root, "rss-release.json"), "utf8"),
+        readFileSync(join(sandbox.registry, "rss-release.json"), "utf8"),
         readFileSync(
-          join(sandbox.root, "journals/frontiers/frontiers-in-psychology.yaml"),
+          join(
+            sandbox.registry,
+            "journals/frontiers/frontiers-in-psychology.yaml",
+          ),
           "utf8",
         ),
       ],
@@ -352,6 +390,39 @@ test("candidate review, task drafts and report imports use local stores and draf
     if (server) await server.close();
     sandbox.cleanup();
   }
+});
+
+test("a pasted plugin report needs the original reply and cannot be counted twice after restart", async (t) => {
+  const { startMaintenanceServer } = await import(
+    "../scripts/registry/maintenance-ui.mjs"
+  );
+  const sandbox = await fixture();
+  t.after(sandbox.cleanup);
+  const replyRef =
+    "https://github.com/etShaw-zh/zotracer/issues/42#issuecomment-255";
+  const report = parsed();
+  const send = async (root, body) => {
+    const server = await startMaintenanceServer({ root });
+    try {
+      const res = await fetch(server.url + "api/reports/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, data: await res.json() };
+    } finally {
+      await server.close();
+    }
+  };
+  assert.equal((await send(sandbox.root, { report })).status, 400);
+  const first = await send(sandbox.root, { replyRef, report });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.summary.accepted, 1);
+  const repeated = await send(sandbox.registry, [{ replyRef, report }]);
+  assert.equal(repeated.data.summary.duplicates, 1);
+  assert.equal(repeated.data.summary.accepted, 0);
+  assert.ok(existsSync(join(sandbox.root, "logs/maintenance-ui/reports.json")));
+  assert.equal(existsSync(join(sandbox.registry, "logs")), false);
 });
 
 test("conflicts, mixed imports and server restarts keep local progress and make no remote calls", async () => {
@@ -417,7 +488,7 @@ test("conflicts, mixed imports and server restarts keep local progress and make 
     assert.equal(imported.rejected[0].code, "invalid-reply-ref");
     assert.equal(imported.conflicts.length, 0);
     const releaseBefore = readFileSync(
-      join(sandbox.root, "rss-release.json"),
+      join(sandbox.registry, "rss-release.json"),
       "utf8",
     );
     await server.close();
@@ -431,7 +502,7 @@ test("conflicts, mixed imports and server restarts keep local progress and make 
     assert.equal(state.reports.length, 1);
     assert.equal(state.reports[0].result.summary.accepted, 2);
     assert.equal(
-      readFileSync(join(sandbox.root, "rss-release.json"), "utf8"),
+      readFileSync(join(sandbox.registry, "rss-release.json"), "utf8"),
       releaseBefore,
     );
     await server.close();

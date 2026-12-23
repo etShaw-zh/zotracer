@@ -146,6 +146,8 @@ async function checkDetails(view, online, official, via) {
 test("a retained v1 catalog survives corrupt B and only admits B's RSS rules after a successful retry", async (t) => {
   const { bundled, a, b, read, oldIndex, online, oldURL } = await publish(t);
   const rss = JSON.parse(read("rss/manifest.json"));
+  const v2 = JSON.parse(read("rss/v2/manifest.json"));
+  const platformFile = v2.platforms.frontiers.file.path;
   const sourceId = "frontiers-in-psychology-all";
   const address = "https://www.frontiersin.org/journals/psychology/rss";
   assert.equal(rss.journalsSha256, b.files.journals.sha256);
@@ -175,6 +177,9 @@ test("a retained v1 catalog survives corrupt B and only admits B's RSS rules aft
       // The independent RSS index has already switched to B.
       if (url === base + "rss/manifest.json") return read("rss/manifest.json");
       if (url === base + rss.file.path) return read(rss.file.path);
+      if (url === base + "rss/v2/manifest.json")
+        return read("rss/v2/manifest.json");
+      if (url === base + platformFile) return read(platformFile);
       const file = Object.values((stale ? a : b).files).find(
         (f) => base + f.path === url,
       );
@@ -235,13 +240,14 @@ test("a retained v1 catalog survives corrupt B and only admits B's RSS rules aft
   for (const kind of ["skills", "connectors"])
     assert.deepEqual((await restart.snapshot(kind)).entries, []);
   assert.deepEqual(requests, [
-    ...[a, b, b].flatMap(({ files }) => [
+    ...[a, b, b].flatMap(({ files }, i) => [
       base + "manifest.json",
       base + files.journals.path,
       base + "rss/manifest.json",
+      ...(i === 2 ? [base + rss.file.path] : []),
+      base + "rss/v2/manifest.json",
     ]),
-    base + rss.file.path,
-    base + "rss/v2/manifest.json",
+    base + platformFile,
   ]);
   restart.stop();
 });

@@ -634,14 +634,41 @@
             el(
               "p",
               { class: "muted", style: "margin:0 0 8px" },
-              "只读取本地结构化报告，不联网、不修改正式目录。",
+              "粘贴插件生成的 JSON，或选择本地文件。单份报告需填写原 Issue 回复链接，批量文件沿用各条目的链接。导入仅保存在本机。",
             ),
+            el("label", { for: "report-ref" }, "原 Issue 回复链接"),
             el("input", {
-              type: "file",
-              id: "report-file",
-              accept: "application/json,.json",
-              onChange: importReports,
+              type: "url",
+              id: "report-ref",
+              autocomplete: "off",
+              style: "width:100%;margin:4px 0 8px",
             }),
+            el("label", { for: "report-json" }, "验证报告 JSON"),
+            el("textarea", { id: "report-json", spellcheck: "false", rows: 5 }),
+            el(
+              "div",
+              { class: "row" },
+              el(
+                "button",
+                {
+                  type: "button",
+                  class: "primary",
+                  onClick: () => importReports(),
+                },
+                "导入粘贴的报告",
+              ),
+              el("label", { for: "report-file" }, "或从文件导入"),
+              el("input", {
+                type: "file",
+                id: "report-file",
+                accept: "application/json,.json",
+                onChange: (event) => {
+                  const file = event.target.files[0];
+                  event.target.value = "";
+                  if (file) importReports(file);
+                },
+              }),
+            ),
           );
           const reports = state.data.reports || [];
           const reportBlock = el(
@@ -722,18 +749,30 @@
             reportBlock,
           );
         }
-        async function importReports(event) {
-          const file = event.target.files && event.target.files[0];
-          if (!file) return;
+        async function importReports(file) {
           try {
-            if (file.size > 2 * 1024 * 1024) throw new Error("文件过大");
-            const parsed = JSON.parse(await file.text());
-            const entries = Array.isArray(parsed) ? parsed : parsed.entries;
-            if (!Array.isArray(entries)) throw new Error("需要 entries 数组");
+            const replyRef = $("report-ref").value.trim();
+            if (file?.size > 2 * 1024 * 1024) throw new Error("文件过大");
+            const parsed = JSON.parse(
+              file ? await file.text() : $("report-json").value,
+            );
+            const single =
+              parsed?.formatVersion !== undefined &&
+              !Array.isArray(parsed?.entries);
+            if (single && !replyRef)
+              throw new Error("请填写原 Issue 回复链接。");
+            if (
+              !single &&
+              !Array.isArray(parsed) &&
+              !Array.isArray(parsed?.entries)
+            )
+              throw new Error("需要一份插件报告或 entries 数组。");
             const result = await api("/api/reports/import", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ entries }),
+              body: JSON.stringify(
+                single ? { replyRef, report: parsed } : parsed,
+              ),
             });
             status(
               "已导入：接受 " +

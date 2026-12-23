@@ -80,6 +80,40 @@ function verify(outDir, manifest) {
   return data;
 }
 
+test("v1 shards remain readable before and after the addition of OpenAlex evidence and two-part Zotero versions", async (t) => {
+  const { run, item, save, outDir, root } = repo(t);
+  const { readCatalog } = await import("../scripts/registry/catalog.mjs");
+  const { checkCatalog } = await import("../scripts/registry/wire.mjs");
+  const evidence = item.sources[0].verification;
+  evidence.official.zoteroVersion = "11.0";
+  evidence.adapted.zoteroVersion = "10.0.11";
+  save();
+  const original = readCatalog(root);
+  checkCatalog(original);
+  const old = global.structuredClone(original);
+  for (const term of old.taxonomy.disciplines.entries) {
+    delete term.openalexBasis;
+    delete term.openalexScope;
+  }
+  old.journals[0].sources[0].verification.official.zoteroVersion = "10.0.11";
+  assert.doesNotThrow(() => checkCatalog(old));
+  const partial = global.structuredClone(original);
+  delete partial.taxonomy.disciplines.entries.find((t) => t.openalex)
+    .openalexBasis;
+  assert.throws(() => checkCatalog(partial), /openalexBasis/);
+  const wire = verify(outDir, await run());
+  checkCatalog(wire);
+  for (const term of wire.taxonomy.disciplines.entries) {
+    assert.equal(term.openalexBasis, undefined);
+    assert.equal(term.openalexScope, undefined);
+    assert.equal(term.openalex, undefined);
+  }
+  const published = wire.journals[0].sources[0].verification;
+  assert.equal(published.official.zoteroVersion, "11.0.0");
+  assert.equal(published.adapted.zoteroVersion, "10.0.11");
+  assert.deepEqual(readCatalog(root), original);
+});
+
 test("the plugin embeds exactly the verified live shards without Pages history", async (t) => {
   const { run, item, save, outDir, root } = repo(t);
   save();
