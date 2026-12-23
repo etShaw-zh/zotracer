@@ -512,9 +512,11 @@ npm run build:site
 
 #### S3.17.2 学科映射与覆盖分析
 
-- [ ] 复用 `registry/taxonomy/disciplines.yaml`、`topics.yaml` 和 `scripts/registry/candidates.mjs`。从已核实的教育学 3304 扩展到心理学、计算机与信息科学，再按批次补齐其他领域。每项记录代码、范围和依据，允许缺失和一对多。人工确认主学科、关联学科、研究方向与专题覆盖。
-- [ ] 增加按主学科、平台、语言和状态汇总的报告。首发快照应能复算 30 本教育学、10 本计算机与信息科学、1 本心理学。验证综合刊、交叉学科、同刊多源和中英文别名的去重，未知代码进入人工复核。
-- [ ] **学科贡献。** 允许志愿者通过“分类与词表”提交刊名、建议分类和办刊范围链接。提供只改 `classification` 与 `classificationBasis` 的单刊 PR 样例。核对词表、依据与差异，分类小改无需重做订阅实测。回归同刊异名、意见冲突及误改来源 ID，确认订阅和规则绑定不变。
+**本地进度。** 已在[`disciplines.yaml`](../registry/taxonomy/disciplines.yaml)补充教育学、心理学与计算机与信息科学的 OpenAlex 子领域代码、范围和依据，并让词表校验拒绝重复代码和缺少依据的映射。新增[`coverage-report.mjs`](../scripts/registry/coverage-report.mjs) 与[`classification.mjs`](../scripts/registry/classification.mjs)，离线复算首发 30/10/1 分类覆盖，输出平台、语言、状态汇总和未映射代码复核清单；分类修订仅允许修改 `classification`、`classificationBasis`，中英文别名、冲突建议与来源 ID 保护已有测试。说明见[`CONTRIBUTING.md`](../registry/CONTRIBUTING.md#学科覆盖与分类修订)。真实 Issue 分类投稿与公开 PR 尚未发生。
+
+- [x] 复用 `registry/taxonomy/disciplines.yaml`、`topics.yaml` 和 `scripts/registry/candidates.mjs`。从已核实的教育学 3304 扩展到心理学、计算机与信息科学，再按批次补齐其他领域。每项记录代码、范围和依据，允许缺失和一对多。人工确认主学科、关联学科、研究方向与专题覆盖。
+- [x] 增加按主学科、平台、语言和状态汇总的报告。首发快照应能复算 30 本教育学、10 本计算机与信息科学、1 本心理学。验证综合刊、交叉学科、同刊多源和中英文别名的去重，未知代码进入人工复核。
+- [x] **学科贡献。** 允许志愿者通过“分类与词表”提交刊名、建议分类和办刊范围链接。提供只改 `classification` 与 `classificationBasis` 的单刊 PR 样例。核对词表、依据与差异，分类小改无需重做订阅实测。回归同刊异名、意见冲突及误改来源 ID，确认订阅和规则绑定不变。
 
 #### S3.17.3 通用发现模板
 

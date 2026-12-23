@@ -68,6 +68,31 @@ node scripts/registry/candidate-store.mjs --root . --list
 
 离线验证：`node --test tests/registry-candidate-store.test.cjs`。
 
+### 学科覆盖与分类修订
+
+[覆盖报告](../scripts/registry/coverage-report.mjs)按主学科、平台、语言和来源状态汇总本地正式目录，并列出清单中的待审及退役记录。运行下面的命令可在标准输出得到 JSON；它不访问网络，也不写入站点或插件快照。
+
+```sh
+node scripts/registry/coverage-report.mjs
+```
+
+- `listed` 只计入至少有一个 `active` 或 `degraded` 来源的期刊和来源；`pending` 单列。首次快照可复算 41 本正式期刊（教育学 30、计算机与信息科学 10、心理学 1）和 6 本待审期刊。综合刊计入 `multidisciplinary`，不会重复计入各主学科。
+- 平台只依据已审核的[`publishers/`](publishers/)和[`discovery/`](discovery/)模板，对未命中主页保留 `unknown`。语言按期刊声明的每种语言分别计数，并另计多语种期刊。同一 `journalId` 的多个来源只计一本期刊、来源数分别统计。
+- OpenAlex 子领域按[`disciplines.yaml`](taxonomy/disciplines.yaml)中人工核实的 `openalex` 代码映射：教育学 `3304`、心理学 `3200/3202–3207`、计算机与信息科学 `1702–1712`。每个映射应同时写明 `openalexScope` 和 `openalexBasis`；代码不得在词表内重复。未映射或歧义代码进入报告的 `manualReview`，不自动猜测学科。
+- 分类修订通过“分类与词表”Issue 表单提供刊名、建议分类和办刊范围链接。[`classification.mjs`](../scripts/registry/classification.mjs) 可用中英文名称、别名、旧 ID 核对词表，并拒绝未知或歧义标签。不同贡献者的冲突建议保留待复核，不自动采用。
+
+只改分类的单刊 PR 示例（除以下两字段外不改动文件其他内容）：
+
+```yaml
+classification:
+  primary: education
+  secondary: [computer-science, psychology]
+  topics: [educational-technology, learning-analytics]
+classificationBasis: 官网办刊范围说明同时覆盖教育技术、学习科学与心理学议题。
+```
+
+分类修订不得改动 `journalId`、`sourceId`、官方地址、来源状态或核验记录；修改来源身份或地址须重新按审核和实机复测流程处理。仅分类与分类依据变化时无需重做订阅实测，但应通过 `node --test tests/registry-coverage.test.cjs`、`node --test tests/registry-build.test.cjs` 和 `npm run build:registry`，确认词表、依据与差异合法。
+
 ### 发现模板与逐源核验
 
 [发现工具](../scripts/registry/discover-feeds.mjs)离线读取上一节生成的差异表。它只解析本地输入，不请求投稿地址或打开原文。首轮可直接运行下面的命令，`--input -` 表示从标准输入读取。缺少官网或身份冲突的候选留待核对。

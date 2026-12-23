@@ -26,7 +26,24 @@ export function validateTaxonomy(taxonomy) {
     groups.filter((d) => !d.parent).map((d) => [d.id, d.crdc]),
   );
   const codes = new Set();
+  const openAlexCodes = new Map();
   for (const [i, entry] of groups.entries()) {
+    for (const code of entry.openalex ?? []) {
+      if (openAlexCodes.has(code))
+        throw new Error(
+          "taxonomy/disciplines.yaml.entries[" +
+            i +
+            "].openalex duplicates " +
+            openAlexCodes.get(code),
+        );
+      openAlexCodes.set(code, "entries[" + i + "]");
+    }
+    if (entry.openalex && !entry.openalexBasis)
+      throw new Error(
+        "taxonomy/disciplines.yaml.entries[" +
+          i +
+          "].openalexBasis is required when openalex is mapped",
+      );
     const field = `taxonomy/disciplines.yaml.entries[${i}]`;
     if (codes.has(entry.crdc))
       throw new Error(`${field}.crdc duplicates ${entry.crdc}`);

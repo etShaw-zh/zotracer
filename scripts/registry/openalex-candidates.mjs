@@ -17,10 +17,14 @@ function homepage(raw) {
 }
 
 function describe(item, taxonomy) {
-  const { issns, invalidIssn, topics, disciplines } = sourceMetadata(
-    item,
-    taxonomy.disciplines,
-  );
+  const {
+    issns,
+    invalidIssn,
+    topics,
+    disciplines,
+    unknownCodes,
+    ambiguousCodes,
+  } = sourceMetadata(item, taxonomy.disciplines);
   // The same topic may be present in both topics and topic_share.
   const evidence = new Map();
   for (const topic of topics) {
@@ -55,6 +59,8 @@ function describe(item, taxonomy) {
     },
     topics: [...evidence.keys()].sort().map((k) => evidence.get(k)),
     disciplines,
+    unknownCodes,
+    ambiguousCodes,
     suggestedTopics,
   };
 }

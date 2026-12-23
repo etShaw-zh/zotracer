@@ -6,7 +6,7 @@ crdcVersion: 2020-v2.0
 sources:
   crdc: https://www.statcan.gc.ca/en/subjects/standard/crdc/2020v2/introduction
   ford: https://www150.statcan.gc.ca/n1/pub/89-26-0004/89260004-x2024001-eng.pdf#page=13
-  openalex: https://openalex.org/subfields/3304
+  openalex: https://api.openalex.org/subfields?per-page=200
 multidisciplinary: { en-US: Multidisciplinary, zh-CN: 综合性期刊 }
 entries:
   - id: natural-sciences
@@ -24,6 +24,20 @@ entries:
     crdc: RDF102
     ford: ["1.2"]
     aliases: [Computer science, CS, 计算机科学, 情报学]
+    openalex:
+      - "1702"
+      - "1703"
+      - "1704"
+      - "1705"
+      - "1706"
+      - "1707"
+      - "1708"
+      - "1709"
+      - "1710"
+      - "1711"
+      - "1712"
+    openalexScope: 人工智能、信息与软件系统、网络、图形、硬件、计算理论、信号处理、人机交互及计算机应用。
+    openalexBasis: OpenAlex Computer Science 领域的全部 11 个已核实子领域，与 CRDC-FOR RDF102 计算机与信息科学对应。
   - id: physics
     name: { en-US: "Physics", zh-CN: 物理学 }
     parent: natural-sciences
@@ -208,6 +222,16 @@ entries:
     crdc: RDF501
     ford: ["5.1"]
     aliases: [Psychology, 心理学, 认知科学]
+    openalex:
+      - "3200"
+      - "3202"
+      - "3203"
+      - "3204"
+      - "3205"
+      - "3206"
+      - "3207"
+    openalexScope: 普通、应用、临床、发展与教育、实验与认知、神经与生理及社会心理学。
+    openalexBasis: OpenAlex Psychology 领域的全部 7 个已核实子领域，与 CRDC-FOR RDF501 心理学与认知科学对应。
   - id: economics-business
     name: { en-US: "Economics and management", zh-CN: 经济学与工商管理 }
     parent: social-sciences
@@ -220,6 +244,8 @@ entries:
     crdc: RDF503
     ford: ["5.3"]
     openalex: ["3304"]
+    openalexScope: 正规教育、教学法、教育政策与教育技术研究。
+    openalexBasis: OpenAlex Education 子领域 3304（Social Sciences 领域），与 CRDC-FOR RDF503 教育学对应。
     aliases: [Educational sciences, 教育科学, 教育研究]
   - id: sociology
     name: { en-US: "Sociology and related fields", zh-CN: 社会学及相关研究 }
