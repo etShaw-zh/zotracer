@@ -115,7 +115,7 @@ Select **AI research** to review calls. For manual setup, a custom port or a pro
 
 ## Skills
 
-The Skill page is reserved for future workflows. If you already use Zotero Skill, open **Tools → MCP** to configure local API recording. Skill installation and sync are not yet available.
+If you already use Zotero Skill, open **Tools → MCP** to configure local API recording. Skill installation and sync are not yet available.
 
 <!-- guide:settings #data-and-privacy -->
 

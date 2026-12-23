@@ -11,7 +11,6 @@ const chapters = new Map([
   ["reports", "reports"],
   ["insights", "radar"],
   ["connectors", "connectors"],
-  ["skills", "skills"],
   ["settings", "settings"],
 ]);
 const radar = new Map([

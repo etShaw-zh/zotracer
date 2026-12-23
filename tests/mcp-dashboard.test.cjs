@@ -92,13 +92,12 @@ test("an unavailable receiver leaves stored history accessible", async () => {
   assert.equal(ui.colors.size, 0);
 });
 
-test("Tools follows Discovery, has two independent views and owns pairing controls", async () => {
+test("Tools shows the connector controls without a placeholder Skills page", async () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const sequence = [
     'data-view="insights"',
     'data-l10n-id="nav-caption-tools"',
     'data-view="connectors"',
-    'data-view="skills"',
     'data-l10n-id="nav-caption-account"',
   ];
   let previous = -1;
@@ -108,19 +107,23 @@ test("Tools follows Discovery, has two independent views and owns pairing contro
   }
   const controller = (await import("../src/dashboard/activity-log.mjs"))
     .default;
-  for (const view of ["connectors", "skills"]) {
-    assert.ok(controller.isStaticView(view));
-    assert.ok(!controller.isDiscoveryView(view));
-    assert.match(
-      xhtml,
-      new RegExp('id="view-' + view + '"[^>]+hidden="hidden"'),
-    );
-  }
+  assert.ok(controller.isStaticView("connectors"));
+  assert.ok(!controller.isDiscoveryView("connectors"));
+  assert.match(xhtml, /id="view-connectors"[^>]+hidden="hidden"/);
+  assert.match(xhtml, /id="mcp-local-enabled"/);
+  assert.doesNotMatch(xhtml, /data-view="skills"|id="view-skills"|nav-skills/);
+  assert.equal(controller.isStaticView("skills"), false);
   assert.ok(
     xhtml.indexOf('id="mcp-enabled"') > xhtml.indexOf('id="view-connectors"'),
   );
   assert.equal(xhtml.match(/\sid="mcp-enabled"/g).length, 1);
   assert.match(xhtml, /id="mcp-history"/);
+});
+
+test("an old Skills link cannot replace the current dashboard view", async () => {
+  const { ui } = await setup();
+  ui.switchView("skills");
+  assert.equal(ui.view, "connectors");
 });
 
 test("connector status never claims live presence or old pairing and stale loads cannot overwrite it", async () => {

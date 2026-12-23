@@ -313,7 +313,7 @@ test("switching page, entering a modal and closing the window remove all transie
     await dashboard("rankings");
   click();
   assert.ok(overlays.length);
-  ui.view = "skills";
+  ui.view = "connectors";
   ui.updatePageTour();
   assert.equal(entry.hidden, true);
   assert.equal(overlays.length, 0);

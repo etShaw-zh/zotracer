@@ -21,7 +21,6 @@ const DASHBOARD_VIEWS = [
   "reports",
   "insights",
   "connectors",
-  "skills",
   "settings",
 ];
 const isAIType = (type) => type === "ai" || type.startsWith("mcp_");
@@ -823,13 +822,7 @@ const ZoTracerActivityLog = {
   },
   // Views that show neither the period toolbar nor the activity filters.
   isStaticView(view = this.view) {
-    return [
-      "milestones",
-      "settings",
-      "reports",
-      "connectors",
-      "skills",
-    ].includes(view);
+    return ["milestones", "settings", "reports", "connectors"].includes(view);
   },
   getPeriod(view = this.view) {
     return this.isRankingView(view) ? this.rankingPeriod : this.period;
@@ -1203,6 +1196,7 @@ const ZoTracerActivityLog = {
     );
   },
   switchView(view) {
+    if (!DASHBOARD_VIEWS.includes(view)) return;
     if (this.view === "insights" && view !== "insights") {
       if (view === "settings") this.suspendRadar?.();
       else this.resetRadar?.();
