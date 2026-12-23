@@ -78,6 +78,27 @@ test("Tools navigation uses short Chinese labels or MCP and Skill", () => {
   }
 });
 
+test("only the connector navigation has a Beta badge and page titles stay short", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const buttons = [
+    ...xhtml.matchAll(
+      /<html:button\b[^>]*data-view="([^"]+)"[^>]*>([\s\S]*?)<\/html:button\s*>/g,
+    ),
+  ];
+  assert.deepEqual(
+    buttons
+      .filter(([, , text]) => text.includes('class="nav-beta"'))
+      .map(([, view]) => view),
+    ["connectors"],
+  );
+  assert.match(xhtml, /class="nav-beta"[^>]*>Beta<\/html:span>/);
+  assert.equal(l10n.zh["view-connectors-title"], "连接器");
+  assert.equal(l10n.fallback["view-connectors-title"], "Connectors");
+  for (const table of Object.values(l10n.tables)) {
+    assert.doesNotMatch(table["view-connectors-title"], /[()（）]|beta/i);
+  }
+});
+
 test("the AI research control, category, filter and call types are localized together", () => {
   for (const locale of LOCALES) {
     const table = messages(locale);
