@@ -94,6 +94,7 @@ const { rows, counts } = view.filter({
 - 当前地址优先于已核实的历史地址，其次才使用已有的本地确认关系。可通过 `createJournalSources` 的 `confirmed` 回调提供 `{ sourceId, libraryId }` 列表，仅仍存在的订阅文库有效。S1.4 不创建或保存关联。已撤回来源只在已确认匹配时显示原因，不提供地址。
 - [筛选器](../src/modules/journalFilters.ts)只使用本次读取的数据。`view.options` 列出有来源的领域、学科和研究方向。领域与学科取并集，多个方向取并集，再与搜索词、订阅状态取交集。独立专题优先使用自己的分类。`counts` 统计应用状态筛选前的 `all`、`subscribed`、`unsubscribed` 和 `unknown` 行数，`official-only` 计入 `subscribed`。
 - [推荐统计](../src/modules/journalRecommendations.ts)按论文去重。个人文库收录至少 2 篇或近 90 天读过其中至少 1 篇可参与推荐。按筛选范围每刊至多推荐一个符合条件的未订阅源，按近期阅读篇数、收录篇数降序排列。通过 `view.filter({ recommendedOnly: true })` 筛选，`row.recommendation` 提供收录和阅读篇数。关闭推荐或读取失败时可继续浏览普通列表。
+- `view.filter()` 另返回本机推荐的未收录期刊 `unlisted`，包含刊名、可确认的 ISSN 和收录、阅读篇数。`unlistedCount` 在应用状态筛选前统计符合条件的未收录期刊数。`status: "unlisted"` 可单独查看。未收录期刊不进入 `rows`、`counts` 或订阅流程。没有可用目录副本时不推断缺刊。用户点击“推荐到社区”后，仅将所选刊名和可选 ISSN 用于预填 GitHub 表单。
 
 ## S4 本地联调
 

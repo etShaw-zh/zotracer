@@ -11,6 +11,7 @@ export async function checkJournalWindows(
   const id = "frontiers-in-computer-science-all";
   const url = "https://www.frontiersin.org/journals/computer-science/rss";
   const pref = "extensions.zotero.zotracer.dashboard.journalRecommendations";
+  const unlistedTitle = "Synthetic Journal of Local Recommendations";
   const windows = [];
   const initial = phase === "release";
   const retired = phase === "withdrawal";
@@ -40,26 +41,36 @@ export async function checkJournalWindows(
   result.version = rule?.version ?? null;
   if (initial) {
     await step("synthetic articles");
-    for (const n of [1, 1, 2]) {
+    for (const n of [1, 1, 2, 3, 4]) {
       guard();
       const item = new Zotero.Item("journalArticle");
       item.setField("title", "Synthetic pilot " + n);
-      item.setField("publicationTitle", "Frontiers in Computer Science");
-      item.setField("ISSN", "2624-9898");
+      if (n <= 2) {
+        item.setField("publicationTitle", "Frontiers in Computer Science");
+        item.setField("ISSN", "2624-9898");
+      } else item.setField("publicationTitle", unlistedTitle);
       item.setField("DOI", "10.9999/zotracer-pilot-" + n);
       await item.saveTx();
     }
   }
   await step("deduplication");
-  const matches = (await plugin.JournalSources.read()).filter({
+  const { rows: matches, unlisted } = (
+    await plugin.JournalSources.read()
+  ).filter({
     recommendedOnly: true,
-  }).rows;
+  });
   check(
     matches.length === 1 &&
       matches[0].source.sourceId === id &&
       matches[0].recommendation?.collected === 2,
   );
   result.collected = 2;
+  check(
+    unlisted.length === 1 &&
+      unlisted[0].title === unlistedTitle &&
+      unlisted[0].collected === 2,
+  );
+  result.unlisted = unlisted.length;
   try {
     await step("two dashboards");
     const find = (win, selector) => win.document.querySelector(selector);
@@ -86,6 +97,13 @@ export async function checkJournalWindows(
       find(w, only).click();
       await until(
         () => w.document.querySelectorAll(".journal-summary").length === 1,
+      );
+      const local = find(w, ".journal-unlisted");
+      check(
+        local?.textContent.includes(unlistedTitle) &&
+          local.querySelectorAll("button").length === 1 &&
+          local.querySelector(".journal-request") &&
+          find(w, "#journal-request-note"),
       );
       find(w, summary).click();
       await until(
@@ -132,6 +150,7 @@ export async function checkJournalWindows(
           find(w, only)?.disabled &&
           !find(w, only).checked &&
           !find(w, ".journal-recommended") &&
+          !find(w, ".journal-unlisted") &&
           !find(w, ".journal-reason"),
       ),
     );
@@ -139,7 +158,11 @@ export async function checkJournalWindows(
     await step("restore");
     Zotero.Prefs.set(pref, true, true);
     await until(() =>
-      windows.every((w) => find(w, summary + " .journal-recommended")),
+      windows.every(
+        (w) =>
+          find(w, summary + " .journal-recommended") &&
+          find(w, ".journal-request"),
+      ),
     );
     check(!Zotero.Feeds.getAll().length);
     await step("verified");

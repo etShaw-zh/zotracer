@@ -245,7 +245,7 @@ test("keyboard field selection, topics, status counts, search and reset share a 
   input.value = "no such title";
   await input.fire("input");
   assert.equal(cls("summary").length, 0);
-  assert.match(id("list").textContent, /No feeds match/);
+  assert.match(id("list").textContent, /No feeds or journals match/);
   input.value = "00000019";
   await input.fire("input");
   assert.equal(cls("summary").length, 1);
@@ -1087,6 +1087,148 @@ async function only(e, checked = true) {
   await box.fire("change");
 }
 const single = { ...education, sources: [online] };
+
+const unlistedTitle = "Learning & 思考 #1?x=2";
+const localJournal = {
+  title: unlistedTitle,
+  issn: "1671-3710",
+  collected: 17,
+  read: 3,
+};
+const withLocal = (unlisted, entries = [education]) =>
+  view(
+    entries,
+    [],
+    [],
+    {},
+    {
+      state: "ready",
+      counts: new Map([[education.journalId, { collected: 5, read: 1 }]]),
+      unlisted,
+    },
+  );
+
+test("a local recommendation opens only a public journal draft, never a subscription or preview", async () => {
+  const e = await setup(withLocal([localJournal]), undefined, actions());
+  assert.equal(e.cls("row").length, 3);
+  assert.equal(e.cls("summary").length, 2);
+  assert.equal(e.cls("request").length, 1);
+  assert.match(e.id("count").textContent, /2.*1/);
+  assert.match(e.cls("unlisted")[0].textContent, /Not in catalog/);
+  assert.match(e.cls("unlisted")[0].textContent, /17 in your library, 3 read/);
+  assert.match(e.cls("unlisted")[0].textContent, /1671-3710/);
+  assert.match(e.id("request-note").textContent, /GitHub/);
+  assert.ok(e.id("list").contains(e.id("request-note")));
+  assert.deepEqual(e.links, []);
+  await only(e);
+  assert.equal(e.cls("row").length, 2);
+  e.id("search").value = "16713710";
+  await e.id("search").fire("input");
+  assert.equal(e.cls("summary").length, 0);
+  for (const cls of [
+    "subscribe",
+    "manual",
+    "copy",
+    "preview",
+    "check",
+    "open",
+    "optimize",
+  ])
+    assert.equal(e.cls(cls).length, 0);
+  assert.equal(e.watch, undefined);
+  assert.deepEqual(e.links, []);
+  const request = e.cls("request")[0];
+  assert.ok(request.getAttribute("aria-label").includes(unlistedTitle));
+  assert.equal(
+    request.getAttribute("aria-describedby"),
+    e.id("request-note").id,
+  );
+  await request.fire();
+  assert.equal(e.links.length, 1);
+  const url = new URL(e.links[0]);
+  assert.equal(
+    url.origin + url.pathname,
+    "https://github.com/etShaw-zh/zotracer/issues/new",
+  );
+  assert.equal(url.hash, "");
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    template: "registry-journal-request.yml",
+    title: "[期刊推荐] " + unlistedTitle,
+    journal: unlistedTitle,
+    issn: "1671-3710",
+  });
+  assert.equal(e.reads, 1);
+  assert.equal(e.id("recommended-only").checked, true);
+});
+
+test("a journal without an ISSN can be suggested and unlisted filters clear on opt-out or catalog inclusion", async () => {
+  const entry = { title: "Local journal", collected: 2, read: 0 };
+  const e = await setup(withLocal([entry], []));
+  assert.equal(e.id("recommended-only").disabled, false);
+  assert.equal(e.id("recheck").disabled, true);
+  assert.equal(e.id("search").disabled, false);
+  await e.cls("request")[0].fire();
+  const params = new URL(e.links[0]).searchParams;
+  assert.equal(params.get("journal"), entry.title);
+  assert.equal(params.has("issn"), false);
+  const status = e.id("status");
+  status.value = "unlisted";
+  await status.fire("change");
+  assert.equal(e.cls("row").length, 1);
+  e.id("search").value = "no such journal";
+  await e.id("search").fire("input");
+  assert.equal(e.id("count").textContent, "Unlisted journals 0");
+  e.id("search").value = "";
+  await e.id("search").fire("input");
+  const stale = e.cls("request")[0];
+  e.value = withLocal([], [{ ...education, title: entry.title }]);
+  e.localChange();
+  await tick();
+  assert.equal(status.value, "all");
+  assert.equal(e.id("recheck").disabled, false);
+  assert.equal(e.cls("request").length, 0);
+  assert.equal(e.cls("summary").length, 2);
+  assert.equal(e.id("request-note"), undefined);
+  await stale.fire();
+  assert.equal(e.links.length, 1);
+  e.value = withLocal([entry]);
+  e.localChange();
+  await tick();
+  assert.equal(e.cls("request").length, 1);
+  status.value = "unlisted";
+  await status.fire("change");
+  assert.equal(e.cls("summary").length, 0);
+  e.value = () => new Promise(() => {});
+  e.localChange("disabled");
+  assert.equal(status.value, "all");
+  assert.equal(e.cls("request").length, 0);
+  assert.doesNotMatch(e.id("list").textContent, /Local journal/);
+  assert.equal(e.cls("summary").length, 2);
+});
+
+test("unlisted journals share the batch limit and changed reading counts repaint without an extra catalog read", async () => {
+  const entries = Array.from({ length: 53 }, (_, i) => ({
+    title: "Unlisted " + i,
+    read: i,
+    collected: i + 2,
+  }));
+  const e = await setup(withLocal(entries));
+  assert.equal(e.cls("row").length, 50);
+  assert.equal(e.cls("summary")[0].id, "journal-summary-" + online.sourceId);
+  assert.match(e.cls("unlisted")[0].textContent, /Unlisted 52/);
+  await e.id("more").fire();
+  assert.equal(e.cls("row").length, 55);
+  assert.equal(e.cls("request").length, 53);
+  assert.equal(e.reads, 1);
+  e.value = withLocal([{ ...entries[52], read: 51, title: "Updated" }]);
+  e.localChange();
+  await tick();
+  assert.match(e.cls("unlisted")[0].textContent, /Updated/);
+  e.value = withLocal([{ ...entries[52], read: 49, title: "Updated" }]);
+  e.localChange();
+  await tick();
+  assert.match(e.cls("unlisted")[0].textContent, /49 read/);
+});
 
 test("turning off recommendations keeps the feed's Radar supplement choice without fetching a preview", async () => {
   const calls = [];

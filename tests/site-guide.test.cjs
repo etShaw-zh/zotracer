@@ -77,6 +77,8 @@ for (const [name, legacy] of Object.entries(aliases)) {
       for (const label of zh
         ? [
             "订阅到 Zotero",
+            "目录未收录",
+            "推荐到社区",
             "在 Zotero 查看",
             "文件 → 新建订阅 → 从网址",
             "重试更新",
@@ -84,6 +86,8 @@ for (const [name, legacy] of Object.entries(aliases)) {
           ]
         : [
             "Subscribe in Zotero",
+            "Not in catalog",
+            "Suggest to the community",
             "View in Zotero",
             "File → New Feed → From URL",
             "Retry update",

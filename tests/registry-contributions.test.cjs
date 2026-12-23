@@ -11,6 +11,7 @@ const modulePath = "../scripts/registry/candidates.mjs";
 test("community forms support journal, tool and problem reports without requesting private data", () => {
   for (const [name, required] of [
     ["journal", ["title", "homepage", "feedUrl", "scope"]],
+    ["journal-request", ["journal"]],
     ["tool", ["kind", "project", "purpose"]],
     ["problem", ["kind", "resource", "problem"]],
   ]) {
@@ -32,10 +33,25 @@ test("community forms support journal, tool and problem reports without requesti
         assert.doesNotMatch(f.attributes.label, /ssn/i, `${name}.${f.id}`);
       }
     }
-    if (name === "journal") {
+    if (name === "journal" || name === "journal-request") {
       const issn = fields.find((f) => f.id === "issn");
       assert.match(issn.attributes.description, /\bISSN\b/);
       assert.match(issn.attributes.description, /\beISSN\b/);
+    }
+    if (name === "journal-request") {
+      assert.deepEqual(
+        fields.map((f) => [f.type, f.id]),
+        [
+          ["input", "journal"],
+          ["input", "issn"],
+        ],
+      );
+      const notice = form.body[0].attributes.value;
+      assert.match(notice, /公开/);
+      assert.match(notice, /阅读记录/);
+      assert.match(notice, /维护者.*核实/);
+    }
+    if (name === "journal") {
       const input = fixture("journal");
       assert.deepEqual(Object.keys(input), required);
       assert(

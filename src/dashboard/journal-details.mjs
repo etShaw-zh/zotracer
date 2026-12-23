@@ -1,3 +1,4 @@
+/* global URL */
 import l10n from "./l10n.mjs";
 import { copyTextToClipboard } from "./clipboard.mjs";
 import { previewItems, safeFeedURL } from "./journal-preview.mjs";
@@ -53,6 +54,16 @@ export function journalDetails({
       sourceId ? "journal-link journal-feedback" : "journal-link",
       "external",
     );
+  }
+
+  // Build the public draft only on an explicit click. Never serialize the
+  // recommendation object (it also contains private library counts).
+  function suggestJournal({ title, issn }) {
+    const draft = new URL(issueForm + "journal-request.yml");
+    draft.searchParams.set("title", "[期刊推荐] " + title);
+    draft.searchParams.set("journal", title);
+    if (issn) draft.searchParams.set("issn", issn);
+    return open(draft.href);
   }
 
   async function load(url, output, trigger, local, retry = false) {
@@ -399,5 +410,5 @@ export function journalDetails({
     }
     return body;
   }
-  return { render, cancel, contribution };
+  return { render, cancel, contribution, suggestJournal };
 }

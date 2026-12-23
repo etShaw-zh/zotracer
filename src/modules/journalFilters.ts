@@ -29,7 +29,7 @@ export type JournalFilters = Readonly<{
   domains?: readonly string[];
   disciplines?: readonly string[];
   topics?: readonly string[];
-  status?: "all" | "subscribed" | "unsubscribed" | "unknown";
+  status?: "all" | "subscribed" | "unsubscribed" | "unknown" | "unlisted";
   search?: string;
   recommendedOnly?: boolean;
   unconfirmed?: ReadonlySet<string>;
@@ -147,6 +147,21 @@ export function createJournalView(
         : undefined;
     return { row, areas: [...areas], directions, text, recommendation };
   });
+  // Local suggestions have no source ID, subscription status or verified
+  // taxonomy. Keep them out of the feed rows used to authorize S2 writes.
+  const local = (
+    recommendations?.state === "ready" ? (recommendations.unlisted ?? []) : []
+  )
+    .filter(qualifiesForRecommendation)
+    .map(({ title, issn, collected, read }) => ({
+      journal: { title, ...(issn && { issn }), collected, read },
+      text: normalizeText([title, issn, issn?.replace("-", "")].join(" ")),
+    }))
+    .sort(
+      (a, b) =>
+        b.journal.read - a.journal.read ||
+        b.journal.collected - a.journal.collected,
+    );
   const available = Array.from(subjects.values()).filter((t) => used.has(t.id));
   const abbreviations = new Set(
     [...subjects.values(), ...topics.values()]
@@ -238,7 +253,19 @@ export function createJournalView(
           (b.recommendation?.collected ?? 0) -
             (a.recommendation?.collected ?? 0),
       );
-    return { rows: result, counts };
+    const matches =
+      areas.size || directions.size
+        ? []
+        : query
+          ? local.filter((item) => matchesText(item.text, query))
+          : local;
+    const unlisted =
+      !filters.status ||
+      filters.status === "all" ||
+      filters.status === "unlisted"
+        ? matches.map((item) => item.journal)
+        : [];
+    return { rows: result, counts, unlisted, unlistedCount: matches.length };
   }
   const info =
     snapshot.origin === "none"
@@ -257,6 +284,7 @@ export function createJournalView(
     },
     clearRecommendations() {
       recommendationState = "disabled";
+      local.length = 0;
       for (const item of indexed) item.recommendation = undefined;
     },
     options,

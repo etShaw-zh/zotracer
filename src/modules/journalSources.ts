@@ -173,8 +173,8 @@ export function matchJournalSources(
     metadata,
     confirmed,
   );
-  // Only aggregate counts supplement public fields and native match results.
-  // Raw item metadata, native URLs and errors stay outside the dashboard.
+  // Local journal suggestions stay separate from native feed matches.
+  // Article metadata, native URLs and errors stay outside the dashboard.
   return createJournalView(snapshot, entries, incomplete, recommendations);
 }
 
@@ -277,16 +277,16 @@ export function createJournalSources(
       if (stop()) throw Error("Journal source read cancelled");
       let metadata: SubscriptionSources = { sources: [], issues: [] };
       let recommendations: JournalRecommendations | undefined;
-      if (snapshot.origin !== "none" && snapshot.entries.length) {
-        if (options.recommendations) {
-          try {
-            recommendations = await options.recommendations.read(snapshot);
-          } catch {
-            // Local errors can contain item metadata. Keep the directory usable.
-            recommendations = { state: "error", counts: new Map() };
-          }
-          if (stop()) throw Error("Journal source read cancelled");
+      if (snapshot.origin !== "none" && options.recommendations) {
+        try {
+          recommendations = await options.recommendations.read(snapshot);
+        } catch {
+          // Local errors can contain item metadata. Keep the directory usable.
+          recommendations = { state: "error", counts: new Map() };
         }
+        if (stop()) throw Error("Journal source read cancelled");
+      }
+      if (snapshot.origin !== "none" && snapshot.entries.length) {
         try {
           metadata = await readSubscriptionSources(stop);
         } catch {

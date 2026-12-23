@@ -1,0 +1,22 @@
+name: 推荐未收录的期刊
+description: 只需提供刊名，社区维护者会查找并核验公开订阅源
+title: "[期刊推荐] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只知道刊名也可以推荐，无需查找 RSS 地址。请核对刊名，每次推荐一本期刊。
+        提交后内容将公开。请勿附带文库数据、阅读记录、密钥或私人订阅链接。
+        维护者会核实期刊身份，查找公开订阅源并测试 Zotero 兼容性。推荐不会自动收录或订阅。
+  - type: input
+    id: journal
+    attributes:
+      label: 期刊全称
+      description: 请填写期刊名称，避免误填文章标题。
+    validations:
+      required: true
+  - type: input
+    id: issn
+    attributes:
+      label: 国际标准连续出版物号（选填）
+      description: 可填写纸质版的 ISSN 或电子版的 eISSN，便于区分同名期刊。

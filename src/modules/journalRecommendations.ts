@@ -8,9 +8,12 @@ import type { JournalEntry, JournalSnapshot } from "./registryTypes";
 const preference =
   "extensions.zotero.zotracer.dashboard.journalRecommendations";
 export type JournalCounts = { collected: number; read: number };
+type LocalJournal = Readonly<{ title: string; issn?: string }>;
+type UnlistedRecommendation = LocalJournal & Readonly<JournalCounts>;
 export type JournalRecommendations = {
   state: "ready" | "empty" | "disabled" | "error";
   counts: ReadonlyMap<string, Readonly<JournalCounts>>;
+  unlisted?: readonly UnlistedRecommendation[];
 };
 function empty(state: JournalRecommendations["state"]): JournalRecommendations {
   return { state, counts: new Map() };
@@ -72,33 +75,128 @@ function identifiers(raw: string) {
     );
 }
 
+// Catalog IDs remain separate from local identities, which have no feed.
+type Journal = string | LocalJournal;
+const strength = { local: 0, catalog: 1, issn: 2 };
+type Evidence = {
+  basis: keyof typeof strength;
+  id: string | (LocalJournal & { pair?: string }) | null | undefined;
+};
+type Copies = Evidence & { keys: string[]; names?: string[] };
+
+function addUnique<T>(index: Map<string, T | null>, value: string, id: T) {
+  if (value)
+    index.set(value, index.has(value) && index.get(value) !== id ? null : id);
+}
+
+// Publication titles occasionally contain pasted feed URLs or credentials.
+// Reject obvious non-titles before they can enter a community suggestion.
+function suggestibleTitle(title: string) {
+  return (
+    !!title &&
+    !/:\/\/|\bwww\.|\S@[^@\s]+\.|\b(?:mailto:|10\.\d{4,9}\/)/i.test(title) &&
+    !/(?:^|\s)(?:[a-z]:[\\/]|[\\/]\S|[\w.-]+\.[a-z]{2,}\/)/i.test(title) &&
+    !/(?:token|api[_-]?key|auth|password|secret|signature)\s*[:=]|\bbearer\s+\S|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{10,}/i.test(
+      title,
+    )
+  );
+}
+
 function journalMatcher(entries: readonly JournalEntry[]) {
   const names = new Map<string, string | null>();
   const numbers = new Map<string, string | null>();
-  function add(index: typeof names, value: string, id: string) {
-    if (value)
-      index.set(value, index.has(value) && index.get(value) !== id ? null : id);
-  }
   for (const journal of entries) {
     // A reviewed catalog record links its print and electronic numbers. Never
     // infer additional ISSN-L links from co-occurrence in the user's library.
     for (const number of identifiers([journal.issn, journal.eissn].join(" ")))
-      add(numbers, number, journal.journalId);
+      addUnique(numbers, number, journal.journalId);
     for (const name of [journal.title, ...(journal.aliases ?? [])])
-      add(names, normalizeText(name), journal.journalId);
+      addUnique(names, normalizeText(name), journal.journalId);
   }
-  return (issn: string, name: string) => {
-    const ids = identifiers(issn);
-    if (!ids.length)
+  return (issn: string, name: string): Evidence => {
+    const ids = [...new Set(identifiers(issn))];
+    const label = normalizeText(name);
+    if (!ids.length) {
+      const known = names.get(label);
+      if (known) return { basis: "catalog", id: known };
       return {
-        identified: false,
-        id: names.get(normalizeText(name)) ?? undefined,
+        basis: "local",
+        id:
+          names.has(label) || !suggestibleTitle(name)
+            ? undefined
+            : { title: name },
       };
+    }
     const id = numbers.get(ids[0]);
+    if (id && ids.every((value) => numbers.get(value) === id))
+      return { basis: "issn", id };
+    // Mixed identifiers and conflicts with a catalog title or alias are
+    // ambiguous, not evidence of a missing journal.
+    if (
+      !suggestibleTitle(name) ||
+      names.has(label) ||
+      ids.some((id) => numbers.has(id))
+    )
+      return { basis: "issn", id: null };
+    if (ids.length > 1)
+      return {
+        basis: "issn",
+        id: { title: name, pair: ids.sort().join(" ") },
+      };
+    const value = ids[0];
     return {
-      identified: true,
-      id: id && ids.every((value) => numbers.get(value) === id) ? id : null,
+      basis: "issn",
+      id: {
+        title: name,
+        issn: value.slice(0, 4) + "-" + value.slice(4),
+      },
     };
+  };
+}
+
+function sameJournal(a: Evidence["id"], b: Evidence["id"]) {
+  if (!a || !b || typeof a === "string" || typeof b === "string")
+    return a === b;
+  return a.issn || b.issn
+    ? a.issn === b.issn
+    : a.pair === b.pair && normalizeText(a.title) === normalizeText(b.title);
+}
+
+// Resolve names only after folding DOI copies. A rejected copy must not
+// supply the display name of another journal or make a name ambiguous.
+function localIdentities(papers: Iterable<Copies>) {
+  const numbers = new Map<string, LocalJournal>();
+  const names = new Map<string, LocalJournal | null>();
+  const pairs = new Map<string, string | null>();
+  for (const { id, names: observed } of papers) {
+    if (!id) continue;
+    if (typeof id === "string") {
+      // A local abbreviation for a known journal is not a verified alias.
+      // Block title-only suggestions without adding it to catalog matches.
+      for (const name of observed ?? []) names.set(name, null);
+      continue;
+    }
+    if (id.pair) addUnique(pairs, normalizeText(id.title), id.pair);
+    if (!id.issn) continue;
+    const journal = numbers.get(id.issn) ?? id;
+    numbers.set(id.issn, journal);
+    addUnique(names, normalizeText(id.title), journal);
+  }
+  // Multiple numbers are only a consistency check on a full title, never
+  // an alias map. Do not select either number to prefill a suggestion.
+  for (const [name, pair] of pairs) {
+    const single = names.get(name);
+    if (!pair || (single?.issn && !pair.includes(single.issn.replace("-", ""))))
+      names.set(name, null);
+    else if (single?.issn) numbers.set(single.issn, { title: single.title });
+  }
+  return (id: Journal) => {
+    if (typeof id === "string") return id;
+    if (id.issn) return numbers.get(id.issn);
+    const name = normalizeText(id.title);
+    if (!names.has(name)) names.set(name, { title: id.title });
+    const match = names.get(name);
+    return match?.issn ? numbers.get(match.issn) : match;
   };
 }
 
@@ -123,10 +221,10 @@ function articleDoi(raw: string | null) {
   }
 }
 
-type Paper = { journalId: string };
+type Paper = { journal: Journal };
 type Holdings = {
   byKey: Map<string, Paper>;
-  collected: Map<string, number>;
+  collected: Map<Journal, number>;
 };
 
 async function indexLibrary(
@@ -138,19 +236,7 @@ async function indexLibrary(
   const excluded = new Set<string>(
     JSON.parse((await excludedItemKeys()) || "[]"),
   );
-  const byKey = new Map<string, Paper>();
-  const collected = new Map<string, number>();
-  function include(journalId: string, keys: string[]) {
-    const paper = { journalId };
-    for (const key of keys) byKey.set(key, paper);
-    collected.set(journalId, (collected.get(journalId) ?? 0) + 1);
-  }
-  // Discard DOI and matching evidence after resolving duplicates across
-  // batches. Only matched keys and their shared paper identity stay in memory.
-  const copies = new Map<
-    string,
-    ReturnType<typeof match> & { keys: string[] }
-  >();
+  const copies = new Map<string, Copies>();
   const batch = 1000;
   let after = "";
   while (!cancelled()) {
@@ -177,30 +263,45 @@ async function indexLibrary(
       const key = row.itemKey;
       const identity = "library:" + libraryId + ":key:" + key;
       if (!key || excluded.has(identity)) continue;
-      const doi = articleDoi(row.doi);
-      const evidence = match(row.issn || "", row.journalName || "");
-      if (!doi) {
-        if (evidence.id) include(evidence.id, [key]);
-        continue;
-      }
-      const previous = copies.get(doi);
-      if (!previous) {
-        copies.set(doi, { ...evidence, keys: [key] });
-        continue;
-      }
+      const group = articleDoi(row.doi) || "item:" + key;
+      const title = (row.journalName || "")
+        .normalize("NFKC")
+        .trim()
+        .replace(/\s+/g, " ");
+      const evidence = match(row.issn || "", title);
+      const previous = copies.get(group) ?? { ...evidence, keys: [] };
+      if (title && evidence.basis !== "catalog")
+        (previous.names ??= []).push(normalizeText(title));
       previous.keys.push(key);
+      if (previous.keys.length === 1) {
+        copies.set(group, previous);
+        continue;
+      }
       // Resolve evidence for the entire paper independent of key order.
-      // A valid but conflicting/unmapped ISSN blocks weaker name matches.
-      if (evidence.identified !== previous.identified) {
-        if (evidence.identified) Object.assign(previous, evidence);
+      // A valid ISSN outranks a catalog name, which outranks local names.
+      if (evidence.basis !== previous.basis) {
+        if (strength[evidence.basis] > strength[previous.basis])
+          Object.assign(previous, evidence);
       } else if (previous.id === undefined) previous.id = evidence.id;
-      else if (evidence.id !== undefined && evidence.id !== previous.id)
+      else if (
+        evidence.id !== undefined &&
+        !sameJournal(evidence.id, previous.id)
+      )
         previous.id = null;
     }
     if (rows.length < batch) break;
     after = rows[rows.length - 1].itemKey;
   }
-  for (const { id, keys } of copies.values()) if (id) include(id, keys);
+  const byKey = new Map<string, Paper>();
+  const collected = new Map<Journal, number>();
+  const resolve = localIdentities(copies.values());
+  for (const { id, keys } of copies.values()) {
+    const journal = id && resolve(id);
+    if (!journal) continue;
+    const paper = { journal };
+    for (const key of keys) byKey.set(key, paper);
+    collected.set(journal, (collected.get(journal) ?? 0) + 1);
+  }
   return { byKey, collected };
 }
 
@@ -209,19 +310,28 @@ function summarize(
   recent: Set<string>,
   seen: Set<Paper>,
 ): JournalRecommendations {
-  const counts = new Map<string, JournalCounts>();
-  for (const [id, collected] of index.collected)
-    counts.set(id, { collected, read: 0 });
   for (const key of recent) {
     const paper = index.byKey.get(key);
     if (paper) seen.add(paper);
   }
-  for (const paper of seen) counts.get(paper.journalId)!.read++;
+  const reads = new Map<Journal, number>();
+  for (const { journal } of seen)
+    reads.set(journal, (reads.get(journal) ?? 0) + 1);
+  const counts = new Map<string, JournalCounts>();
+  const unlisted: UnlistedRecommendation[] = [];
+  for (const [journal, collected] of index.collected) {
+    const activity = { collected, read: reads.get(journal) ?? 0 };
+    if (typeof journal === "string") counts.set(journal, activity);
+    else if (qualifiesForRecommendation(activity))
+      unlisted.push({ ...journal, ...activity });
+  }
   return {
-    state: [...counts.values()].some(qualifiesForRecommendation)
-      ? "ready"
-      : "empty",
+    state:
+      unlisted.length || [...counts.values()].some(qualifiesForRecommendation)
+        ? "ready"
+        : "empty",
     counts,
+    ...(unlisted.length ? { unlisted } : {}),
   };
 }
 
@@ -373,8 +483,7 @@ export function createJournalRecommendations(
       cache = undefined;
       return empty("disabled");
     }
-    if (snapshot.origin === "none" || !snapshot.entries.length)
-      return empty("empty");
+    if (snapshot.origin === "none") return empty("empty");
     const libraryId = Zotero.Libraries.userLibraryID;
     if (!Number.isSafeInteger(libraryId) || libraryId <= 0)
       return empty("error");

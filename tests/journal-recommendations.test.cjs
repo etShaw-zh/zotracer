@@ -20,6 +20,7 @@ const snapshot = (entries = [journal]) => ({
 });
 const plain = (result) =>
   JSON.parse(JSON.stringify(Object.fromEntries(result.counts)));
+const unlisted = (result) => JSON.parse(JSON.stringify(result.unlisted ?? []));
 
 async function setup(t) {
   const library = new Connection(),
@@ -178,6 +179,219 @@ test("empty library and a single unobserved article do not qualify, two do witho
   assert.deepEqual(plain(result), { a: { collected: 2, read: 0 } });
 });
 
+test("unlisted journals qualify by unique collections or recent reads without exposing article metadata", async (t) => {
+  const e = await setup(t);
+  e.add("PERSONAL1", { title: " New   Journal ", doi: "10.1234/paper" });
+  e.add("PERSONAL2", {
+    title: "New Journal",
+    doi: "https://doi.org/10.1234/PAPER",
+    issn: "eISSN：２４３４－５６１ｘ",
+  });
+  e.add("PERSONAL3", { title: "new JOURNAL", issn: "2434561X" });
+  e.add("NOTREAD", { title: "One Paper" });
+  e.add("RECENT", { title: "中文期刊", issn: "0000-0018" });
+  e.event("RECENT");
+  e.event("RECENT", "tab", "select");
+  const result = await e.read();
+  assert.equal(result.state, "ready");
+  assert.deepEqual(plain(result), {});
+  assert.deepEqual(unlisted(result), [
+    { title: "New Journal", issn: "2434-561X", collected: 2, read: 0 },
+    { title: "中文期刊", collected: 1, read: 1 },
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /PERSONAL|NOTREAD|RECENT|One Paper|10\.1234|2026/,
+  );
+});
+
+test("an empty catalog can show local suggestions, but an unavailable catalog, exclusions and opt-out never do", async (t) => {
+  const e = await setup(t);
+  e.set(excluded, '["7:HIDDEN"]');
+  for (const [key, options] of Object.entries({
+    HIDDEN: { hidden: true },
+    GROUP: { lib: 8 },
+    FEED: { feed: true },
+    TRASH: { trashed: true },
+    NOTE: { type: 3 },
+  })) {
+    e.add(key, { title: "Hidden", ...options });
+    e.event(key);
+  }
+  e.add("A", { title: "  Ｎew    Journal " });
+  e.add("B", { title: "new journal" });
+  assert.equal((await e.read({ origin: "none" })).state, "empty");
+  assert.equal(nativeQueries(e), 0);
+  const catalog = snapshot([]);
+  const first = await e.read(catalog);
+  assert.equal(first.state, "ready");
+  assert.deepEqual(unlisted(first), [
+    { title: "New Journal", collected: 2, read: 0 },
+  ]);
+  e.set(pref, false);
+  const disabled = await e.read(catalog);
+  assert.equal(disabled.state, "disabled");
+  assert.equal(disabled.unlisted, undefined);
+  assert.equal(nativeQueries(e), 1);
+});
+
+test("unlisted signals keep same-name ISSNs separate and never bypass known or contradictory identities", async (t) => {
+  const e = await setup(t);
+  const catalog = snapshot([
+    { ...journal, sources: [{ status: "withdrawn" }] },
+    { journalId: "b", title: journal.title, eissn: "0000-0035" },
+  ]);
+  for (const [key, options] of Object.entries({
+    ONE: { title: "Same", issn: "0000-0043" },
+    TWO: { title: "Same", issn: "2434-561X" },
+    NONUMBER: { title: "Same" },
+    EMPTY: { title: "   ", issn: "0000-0043" },
+    AMBIGUOUS: { title: "Journal A" },
+    RETIRED: { title: "Verified Alias", issn: "0000-0043" },
+    MIXED: { title: "Mixed", issn: "0000-0019 0000-0043" },
+    COPY: { title: "Conflict", doi: "10.1000/a", issn: "0000-0043" },
+    CONFLICT: { title: "Conflict", doi: "10.1000/a", issn: "2434-561X" },
+  })) {
+    e.add(key, options);
+    e.event(key);
+  }
+  const result = await e.read(catalog);
+  assert.deepEqual(plain(result), {});
+  assert.deepEqual(unlisted(result), [
+    { title: "Same", issn: "0000-0043", collected: 1, read: 1 },
+    { title: "Same", issn: "2434-561X", collected: 1, read: 1 },
+  ]);
+});
+
+test("an unambiguous name joins a numbered local journal until the catalog supplies a real ID", async (t) => {
+  const e = await setup(t);
+  e.add("A", { title: "Another" });
+  e.add("B", { title: "Another", issn: "0000-0035", eissn: "0000-0035" });
+  e.add("C");
+  const result = await e.read();
+  assert.deepEqual(plain(result), { a: { collected: 1, read: 0 } });
+  assert.deepEqual(unlisted(result), [
+    { title: "Another", issn: "0000-0035", collected: 2, read: 0 },
+  ]);
+  const listed = await e.read(
+    snapshot([
+      journal,
+      { journalId: "b", title: "Another", issn: "0000-0035" },
+    ]),
+  );
+  assert.deepEqual(plain(listed), {
+    a: { collected: 1, read: 0 },
+    b: { collected: 2, read: 0 },
+  });
+  assert.equal(listed.unlisted, undefined);
+});
+
+test("unreviewed pairs of print and electronic identifiers suggest only a unique normalized title", async (t) => {
+  const e = await setup(t);
+  const issn = "0000-0035";
+  const eissn = "2434-561X";
+  e.add("A", { title: "Two ISSNs", issn, eissn });
+  e.add("B", { title: " TWO   issns ", issn: "2434-561x / 00000035" });
+  e.add("C", { title: "Two ISSNs" });
+  e.add("D", { title: "Other", issn });
+  e.add("E", { title: "Mixed", issn, eissn: journal.eissn });
+  e.add("F", { title: "Verified Alias", issn, eissn });
+  e.add("G", { title: "Another", issn: "0000-0043", eissn });
+  e.add("H", { title: "another", issn: "0000-0043" });
+  for (const key of ["C", "E", "F"]) e.event(key);
+  const result = await e.read();
+  assert.deepEqual(unlisted(result), [
+    { title: "Two ISSNs", collected: 3, read: 1 },
+    { title: "another", collected: 2, read: 0 },
+  ]);
+  assert.doesNotMatch(JSON.stringify(result), /2434|0000/);
+});
+
+test("an ambiguous pair cannot merge conflicting single-ISSN journals or disjoint pairs under a common name", async (t) => {
+  const e = await setup(t);
+  const issn = "0000-0035";
+  const eissn = "2434-561X";
+  e.add("A", { title: "Same", issn });
+  e.add("B", { title: "Same", eissn });
+  e.add("C", { title: "Same", issn, eissn });
+  e.add("D", { title: "Multiple", issn, eissn });
+  e.add("E", { title: "Multiple", issn: "0000-0043", eissn: "0000-0051" });
+  for (const key of ["A", "B", "C", "D", "E"]) e.event(key);
+  assert.deepEqual(unlisted(await e.read()), [
+    { title: "Same", issn, collected: 1, read: 1 },
+    { title: "Same", issn: eissn, collected: 1, read: 1 },
+  ]);
+});
+
+test("a local name already associated with a catalog ISSN cannot generate or inflate an unlisted suggestion", async (t) => {
+  const e = await setup(t);
+  e.add("KNOWN", { title: "J A", issn: journal.issn });
+  e.add("NAME", { title: "j a" });
+  e.event("NAME");
+  e.add("SECOND", { title: "J A.", issn: journal.eissn });
+  e.add("AMBIGUOUS", { title: "J A." });
+  e.add("LOCAL", { title: "J A.", issn: "0000-0035" });
+  e.event("LOCAL");
+  const result = await e.read();
+  assert.deepEqual(plain(result), { a: { collected: 2, read: 0 } });
+  assert.deepEqual(unlisted(result), [
+    { title: "J A.", issn: "0000-0035", collected: 1, read: 1 },
+  ]);
+});
+
+test("a unique catalog title on a DOI copy still wins over unrecognized names in either order", async (t) => {
+  const e = await setup(t);
+  for (const [key, title, doi] of [
+    ["A", "Journal A", "10.1000/abc"],
+    ["B", "J. A.", "10.1000/abc"],
+    ["C", "J. A.", "10.1000/def"],
+    ["D", "J A", "10.1000/def"],
+    ["E", "Verified Alias", "10.1000/def"],
+  ])
+    e.add(key, { title, doi });
+  e.event("B");
+  e.event("C");
+  const result = await e.read();
+  assert.deepEqual(plain(result), { a: { collected: 2, read: 2 } });
+  assert.deepEqual(unlisted(result), []);
+});
+
+test("missing titles and pasted addresses, identifiers or credentials never become journal suggestions", async (t) => {
+  const e = await setup(t);
+  const values = [
+    "",
+    "   ",
+    "https://example.org/feed",
+    "https：//example.org",
+    "example.org/feed",
+    "Journal /Users/author/private",
+    "Journal 10.1234/private",
+    "Journal private.mail.edu/data?key=secret",
+    "/Users/test/library.xml",
+    "Journal at www.example.org",
+    "10.1234/paper",
+    "person@example.org",
+    "Feed?access_token=private",
+    "Bearer abcdef",
+    "API-Key: private",
+    "ghp_abcdefghijklmno",
+    "file:///Users/person/library.xml",
+  ];
+  for (const [i, title] of values.entries()) {
+    const key = "BAD" + i;
+    e.add(key, { title, issn: "0000-0035" });
+    e.event(key);
+  }
+  e.add("VALID", { title: "Learning & 思考 #1?x=2" });
+  e.event("VALID");
+  e.add("SLASH", { title: "Journal / Revue" });
+  e.event("SLASH");
+  assert.deepEqual(unlisted(await e.read()), [
+    { title: "Journal / Revue", collected: 1, read: 1 },
+    { title: "Learning & 思考 #1?x=2", collected: 1, read: 1 },
+  ]);
+});
+
 test("personal articles respect nested exclusions, trash, Feed membership, type and library before matching reading", async (t) => {
   const e = await setup(t);
   e.set(excluded, '["7:HIDDEN"]');
@@ -313,10 +527,11 @@ test("concurrent opens reuse counts across tool revisions, calendar changes expi
   e.event("A");
   e.service.invalidate();
   assert.equal((await e.read()).state, "ready");
-  assert.equal(
-    (await e.read(snapshot([{ ...journal, title: "New" }]))).state,
-    "empty",
-  );
+  const renamed = await e.read(snapshot([{ ...journal, title: "New" }]));
+  assert.deepEqual(plain(renamed), {});
+  assert.deepEqual(unlisted(renamed), [
+    { title: "Journal A", collected: 1, read: 1 },
+  ]);
   let updates = 0;
   const off = e.service.onChange(() => updates++);
   e.set(pref, false);
@@ -571,12 +786,17 @@ test("new reads, duplicate page turns and midnight never rescan holdings, even a
   assert.equal(first, second);
   assert.deepEqual(plain(first), { a: { collected: 2, read: 1 } });
   const before = e.statements.length;
-  for (const key of ["COPY", "A", "OTHER"]) {
+  for (const key of ["COPY", "A", "NOTINDEXED"]) {
     e.event(key);
     e.service.invalidateReading(key);
     assert.equal(await e.read(), first);
   }
   assert.equal(e.statements.length, before);
+  e.event("OTHER");
+  e.service.invalidateReading("OTHER");
+  assert.deepEqual(unlisted(await e.read()), [
+    { title: "Elsewhere", collected: 1, read: 1 },
+  ]);
   e.event("B");
   e.service.invalidateReading("B");
   assert.equal((await e.read()).counts.get("a").read, 2);
@@ -585,10 +805,11 @@ test("new reads, duplicate page turns and midnight never rescan holdings, even a
       (sql) =>
         sql.includes("FROM activities") && sql.includes("p.identity_key"),
     ).length,
-    2,
+    3,
   );
   e.now += 90 * 86400000;
   assert.equal((await e.read()).counts.get("a").read, 0);
+  assert.equal((await e.read()).unlisted, undefined);
   assert.equal(nativeQueries(e), 1);
   e.set(pref, false);
   e.set(pref, true);

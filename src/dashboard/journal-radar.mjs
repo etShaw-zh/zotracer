@@ -4,7 +4,7 @@ import { journalDetails } from "./journal-details.mjs";
 
 const tr = (key, args) => l10n.t("journal-" + key, args);
 const batch = 50;
-const statuses = ["all", "subscribed", "unsubscribed", "unknown"];
+const statuses = ["all", "subscribed", "unsubscribed", "unknown", "unlisted"];
 const name = (term) =>
   term.name[l10n.locale()] || term.name["en-US"] || term.id;
 const emptyFilters = () => ({
@@ -37,7 +37,7 @@ function resultMessage({ status, selection }, method) {
 // A tools-only update changes the shared revision. Compare the visible
 // journal data before discarding an open preview. Native matches, reading
 // counts and locally retained withdrawals can change at the same revision.
-function sameSources(before, after, rows, topics) {
+function sameSources(before, after, { rows, unlisted }, topics) {
   if (!before || before.recommendationState !== after.recommendationState)
     return false;
   const changed = before.revision !== after.revision;
@@ -46,7 +46,8 @@ function sameSources(before, after, rows, topics) {
     JSON.stringify(before.options) !== JSON.stringify(after.options)
   )
     return false;
-  const previous = before.filter().rows;
+  const { rows: previous, unlisted: oldLocal } = before.filter();
+  if (JSON.stringify(oldLocal) !== JSON.stringify(unlisted)) return false;
   // Topic feeds cannot be recommended in the default (unfiltered) view.
   if (topics.length) {
     const reasons = (view) =>
@@ -219,6 +220,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       node("span", "journal-meta", tr("privacy")),
     );
     privacy.hidden = true;
+    const requestNote = control(
+      "request-note",
+      div("journal-meta", tr("request-note")),
+    );
     summary.append(count, onlyLabel, recheck, suggest, privacy);
     const libraryInfo = div("journal-library-info");
     libraryInfo.setAttribute("role", "status");
@@ -531,6 +536,47 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         expanded = null;
       }
     }
+    function localElement(journal) {
+      const article = node("article", "journal-row journal-unlisted");
+      const summary = div("journal-local-summary");
+      const description = div("journal-description");
+      const title = node("strong", "", journal.title);
+      title.append(node("span", "journal-recommended", tr("recommended")));
+      const reason = tr("reason", journal);
+      description.append(
+        title,
+        node(
+          "span",
+          "journal-meta",
+          journal.issn ? "ISSN " + journal.issn + " · " + reason : reason,
+        ),
+      );
+      summary.append(
+        description,
+        node("span", "journal-state", tr("unlisted")),
+      );
+      const actions = div("journal-actions");
+      const trigger = button(
+        tr("request"),
+        () => {
+          if (active() && list.contains(trigger))
+            return details.suggestJournal(journal);
+        },
+        "button journal-request",
+        "external",
+      );
+      trigger.setAttribute(
+        "aria-label",
+        [tr("request"), journal.title, journal.issn]
+          .filter(Boolean)
+          .join(" · "),
+      );
+      trigger.setAttribute("aria-describedby", requestNote.id);
+      trigger.title = requestNote.textContent;
+      actions.append(trigger);
+      article.append(summary, actions);
+      return { article, trigger };
+    }
     function rowElement(row) {
       const { journal, source, classification, status: state } = row;
       const article = node("article", "journal-row");
@@ -664,22 +710,43 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         filters.status !== "all"
       );
       only.checked = filters.recommendedOnly;
-      const { rows, counts } = filterRows();
+      const { rows, counts, unlisted, unlistedCount } = filterRows();
+      // Give actionable recommendations priority. Missing journals follow
+      // them in the same paginated list, ahead of ordinary catalog entries.
+      const firstOrdinary = rows.findIndex((row) => !row.recommendation);
+      const split = firstOrdinary < 0 ? rows.length : firstOrdinary;
+      const items = unlisted.length
+        ? rows.slice(0, split).concat(unlisted, rows.slice(split))
+        : rows;
       privacy.hidden = !rows.some(
         ({ source }) =>
           source.adaptedUrl &&
           source.verification?.adapted &&
           ["active", "degraded"].includes(source.status),
       );
-      for (const option of choices)
+      const totals = {
+        ...counts,
+        all: counts.all + unlistedCount,
+        unlisted: unlistedCount,
+      };
+      for (const option of choices) {
+        option.hidden = option.value === "unlisted" && !localCount;
         option.textContent =
           option.value === filters.status
             ? tr(option.value)
-            : tr(option.value) + " · " + ui.number(counts[option.value]);
+            : tr(option.value) + " · " + ui.number(totals[option.value]);
+      }
       status.value = filters.status;
-      count.textContent = tr("count", { count: ui.number(rows.length) });
+      const labels = [];
+      if (rows.length || (!unlisted.length && filters.status !== "unlisted"))
+        labels.push(tr("count", { count: ui.number(rows.length) }));
+      if (unlisted.length || filters.status === "unlisted")
+        labels.push(
+          tr("unlisted-count", { count: ui.number(unlisted.length) }),
+        );
+      count.textContent = labels.join(" · ");
       list.replaceChildren();
-      if (!rows.length) {
+      if (!items.length) {
         const empty = div("journal-empty");
         const message = filters.recommendedOnly
           ? filters.status === "subscribed"
@@ -706,15 +773,22 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         return;
       }
       function append(start) {
-        for (let index = start; index < Math.min(rows.length, limit); index++) {
-          const row = rows[index];
-          const { article, trigger, expand } = rowElement(row);
+        for (
+          let index = start;
+          index < Math.min(items.length, limit);
+          index++
+        ) {
+          const row = items[index];
+          if (index === split && unlisted.length) list.append(requestNote);
+          const { article, trigger, expand } = row.source
+            ? rowElement(row)
+            : localElement(row);
           list.append(article);
-          if (open === row.source.sourceId) expand();
+          if (open && open === row.source?.sourceId) expand();
           if (start > 0 && index === start)
             trigger.focus({ preventScroll: true });
         }
-        if (limit < rows.length) {
+        if (limit < items.length) {
           const more = control(
             "more",
             button(
@@ -736,7 +810,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       list.scrollTop = scroll;
     }
 
-    let total = 0;
+    let total = 0,
+      localCount = 0;
     function warn(failed = false) {
       const messages = [];
       if (failed || view?.issue) messages.push(tr("stale"));
@@ -781,7 +856,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         const next = await service.read(cancelled);
         if (cancelled()) return;
         if (next.origin === "none") return unavailable();
-        const { rows } = next.filter();
+        const all = next.filter();
+        const { rows } = all;
         const pending = subscriptions?.pendingSources?.();
         for (const { source, matches, status } of rows) {
           const id = source.sourceId;
@@ -809,7 +885,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         const unchanged =
           !needsRender &&
           !stale &&
-          sameSources(view, next, rows, filters.topics);
+          sameSources(view, next, all, filters.topics);
         stale = undefined;
         if (
           lastAction?.result.status === "unknown" &&
@@ -832,7 +908,10 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
         if (unchanged) return;
         const focused = win.document.activeElement;
         const restore = list.contains(focused) && focused?.id;
-        total = rows.length;
+        localCount = all.unlisted.length;
+        if (!localCount && filters.status === "unlisted")
+          filters.status = "all";
+        total = rows.length + localCount;
         const state = view.recommendationState;
         only.disabled = !total || state === "disabled" || state === "error";
         if (only.disabled) filters.recommendedOnly = false;
@@ -868,7 +947,7 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
           } else unavailable();
         }
       } finally {
-        if (!cancelled()) recheck.disabled = !view || !total;
+        if (!cancelled()) recheck.disabled = !view || total === localCount;
       }
     }
     async function update(reason) {
@@ -894,6 +973,9 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       if (state === "disabled" && view) {
         // Clear reasons synchronously, without waiting for native metadata.
         view.clearRecommendations();
+        localCount = 0;
+        if (filters.status === "unlisted") filters.status = "all";
+        total = view.filter().rows.length;
         filters.recommendedOnly = false;
         only.disabled = true;
         libraryInfo.textContent = total ? tr("recommendations-disabled") : "";

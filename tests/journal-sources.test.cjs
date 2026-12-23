@@ -516,6 +516,78 @@ const library = {
   ]),
 };
 const { matchJournalSources } = readModule();
+const candidate = {
+  title: "Research & Learning",
+  issn: "1671-3710",
+  collected: 3,
+  read: 2,
+};
+test("unlisted library journals are searchable recommendations but never subscription targets", () => {
+  const v = matchJournalSources(
+    snapshot([education]),
+    { sources: [], issues: [] },
+    [],
+    {
+      ...library,
+      unlisted: [candidate, { title: "Studies", collected: 2, read: 0 }],
+    },
+  );
+  assert.equal(v.filter().unlisted.length, 2);
+  assert.equal(v.filter(only).unlisted.length, 2);
+  assert.deepEqual(ids(v, only), [online.sourceId]);
+  for (const search of ["research & learning", "1671-3710", "16713710"]) {
+    const found = v.filter({ search, ...only });
+    assert.deepEqual(
+      Array.from(found.unlisted, (x) => ({ ...x })),
+      [candidate],
+    );
+    assert.equal(found.rows.length, 0);
+  }
+  for (const filter of [
+    { status: "subscribed" },
+    { status: "unsubscribed" },
+    { status: "unknown" },
+    { disciplines: ["education"] },
+    { domains: ["social-sciences"] },
+    { topics: ["educational-technology"] },
+  ])
+    assert.equal(v.filter(filter).unlisted.length, 0);
+  assert.equal(v.filter({ status: "unlisted" }).rows.length, 0);
+  assert.equal(v.filter({ status: "unlisted" }).unlisted.length, 2);
+  assert.equal(v.filter().counts.unsubscribed, 2);
+  v.clearRecommendations();
+  assert.equal(v.filter().unlisted.length, 0);
+  assert.doesNotMatch(
+    JSON.stringify(v.filter()),
+    /Research & Learning|1671-3710/,
+  );
+});
+
+test("a verified empty snapshot can recommend missing journals without enumerating feeds", async () => {
+  let scans = 0;
+  let current = snapshot([]);
+  const service = readModule({
+    Zotero: { Libraries: { getAll: () => assert.fail("no feed reads") } },
+  }).createJournalSources(
+    { snapshot: async () => current },
+    {
+      recommendations: {
+        async read() {
+          scans++;
+          return { ...library, unlisted: [candidate] };
+        },
+      },
+    },
+  );
+  const v = await service.read();
+  assert.equal(v.recommendationState, "ready");
+  assert.equal(v.filter().unlisted.length, 1);
+  assert.equal(v.incomplete, false);
+  current = { origin: "none", issue: "offline" };
+  assert.equal((await service.read()).filter().unlisted.length, 0);
+  assert.equal(scans, 1);
+});
+
 function recommended(
   entries = [education, research],
   sources = [],

@@ -4,19 +4,22 @@
 
 选择下列表单即可，无需开发环境。Issue 对外公开，请勿附带密钥、私有订阅链接、代理信息、本机路径、Agent 配置、文库记录或未经许可的全文。
 
-| 入口                                                                                                | 必填信息                                 | 可补充的依据                             |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------- |
-| [推荐期刊订阅源](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal.yml)    | 刊名、期刊官网、公开 Feed 地址、内容范围 | ISSN、专题、建议学科、官方订阅入口       |
-| [推荐连接器或学术技能](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-tool.yml) | 类型、公开项目链接、学术用途             | 版本、许可、依赖、权限、已验证的 Agent   |
-| [反馈目录问题](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-problem.yml)      | 类型、资源 ID 或名称、实际问题           | 受影响的地址或版本、脱敏样例、可复现步骤 |
+| 入口                                                                                                       | 必填信息                                 | 可补充的依据                             |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------- |
+| [推荐未收录的期刊](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal-request.yml) | 期刊全称                                 | ISSN 或 eISSN                            |
+| [推荐期刊订阅源](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal.yml)           | 刊名、期刊官网、公开 Feed 地址、内容范围 | ISSN、专题、建议学科、官方订阅入口       |
+| [推荐连接器或学术技能](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-tool.yml)        | 类型、公开项目链接、学术用途             | 版本、许可、依赖、权限、已验证的 Agent   |
+| [反馈目录问题](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-problem.yml)             | 类型、资源 ID 或名称、实际问题           | 受影响的地址或版本、脱敏样例、可复现步骤 |
 
-一本期刊有多个独立订阅范围时分别提交。`online-first` 表示在线优先，`current-issue` 表示最新一期，`all` 表示全部文章，`topic` 表示特定专题。请优先提供出版社的公开订阅入口。投稿不会触发抓取、订阅、安装或自动发布。
+没有订阅地址时，选择“推荐未收录的期刊”，核对刊名后即可提交。已有公开地址时，选择“推荐期刊订阅源”，每个独立范围分别提交。`online-first` 表示在线优先，`current-issue` 表示最新一期，`all` 表示全部文章，`topic` 表示特定专题。投稿不会触发抓取、订阅、安装或自动发布。
 
 ## 维护者审核
 
+**只有刊名的推荐。** 将推荐记为待查线索。先用刊名、历史别名和可用的 ISSN 核对已收录、待审及撤回记录，避免重复建档或恢复已撤回的来源。遇到同名期刊时可请推荐者补充公开的识别信息。确认期刊身份后，按[发现模板与逐源核验](#发现模板与逐源核验)查找官方入口。补齐刊名、官网、公开 Feed 地址和内容范围后，再走[订阅源审核](#期刊与订阅源)。没有找到可验证的公开源时保留线索，不发布占位地址。
+
 ### 批量发现 OpenAlex 期刊候选
 
-[导入工具](../scripts/registry/import-openalex.mjs)在维护者本地对照已审和待审期刊，向标准输出打印 JSON 差异表。没有 Feed 地址也可以开始。此步骤可选，社区投稿可直接进入[期刊与订阅源审核](#期刊与订阅源)。
+[导入工具](../scripts/registry/import-openalex.mjs)在维护者本地对照已审和待审期刊，向标准输出打印 JSON 差异表。没有 Feed 地址也可以开始。此步骤可选，四项信息齐全的投稿可直接进入[期刊与订阅源审核](#期刊与订阅源)。
 
 **离线复核。** 在仓库根目录使用 Node.js 24 或以上版本。`--input` 接受单份 [Sources 响应](https://help.openalex.org/data/sources/attributes/)、按页排列的响应数组或本工具的批次目录。每页须有 `results` 数组，只纳入 `type=journal`。原始响应未记录的采集时间和查询范围留空。
 
