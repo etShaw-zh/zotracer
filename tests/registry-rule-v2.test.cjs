@@ -176,3 +176,78 @@ test("an invalid v2 index never disturbs v1 rules or the catalog snapshot", asyn
     1,
   );
 });
+
+test("v2 follows single-source removal and higher-version restoration with permanent withdrawals", (t) => {
+  const temp = fs.mkdtempSync(join(os.tmpdir(), "zotracer-v2-release-"));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = join(temp, "registry");
+  fs.cpSync("registry", root, { recursive: true });
+  const outDir = join(temp, "site/registry");
+  const history = join(temp, "history.json");
+  const ruleFile = join(root, "adapters/frontiers-rss.json");
+  const releaseFile = join(root, "rss-release.json");
+  const release = JSON.parse(fs.readFileSync(releaseFile, "utf8"));
+  const readV2 = () => {
+    const index = JSON.parse(
+      fs.readFileSync(join(outDir, "rss/v2/manifest.json"), "utf8"),
+    );
+    const entries = Object.fromEntries(
+      Object.entries(index.platforms).map(([name, entry]) => [
+        name,
+        JSON.parse(fs.readFileSync(join(outDir, entry.file.path), "utf8")),
+      ]),
+    );
+    return { index, entries };
+  };
+  buildRegistry({ root, outDir, history });
+  let v2 = readV2();
+  assert.equal(v2.entries.frontiers.rules[0].bindings.length, 5);
+
+  fs.writeFileSync(releaseFile, JSON.stringify(release.slice(1)));
+  assert.throws(
+    () => buildRegistry({ root, outDir, history, previous: history }),
+    /version/,
+  );
+  const rule = JSON.parse(fs.readFileSync(ruleFile, "utf8"));
+  fs.writeFileSync(
+    ruleFile,
+    JSON.stringify({ ...rule, version: rule.version + 1 }) + "\n",
+  );
+  buildRegistry({ root, outDir, history, previous: history });
+  v2 = readV2();
+  assert.equal(v2.entries.frontiers.rules[0].version, 2);
+  assert.equal(v2.entries.frontiers.rules[0].bindings.length, 4);
+
+  fs.writeFileSync(releaseFile, JSON.stringify(release));
+  assert.throws(
+    () => buildRegistry({ root, outDir, history, previous: history }),
+    /version/,
+  );
+  fs.writeFileSync(
+    ruleFile,
+    JSON.stringify({ ...rule, version: rule.version + 2 }) + "\n",
+  );
+  buildRegistry({ root, outDir, history, previous: history });
+  v2 = readV2();
+  assert.equal(v2.entries.frontiers.rules[0].version, 3);
+  assert.equal(v2.entries.frontiers.rules[0].bindings.length, 5);
+
+  fs.writeFileSync(releaseFile, JSON.stringify([]));
+  fs.writeFileSync(
+    ruleFile,
+    JSON.stringify({
+      ...rule,
+      version: rule.version + 3,
+      status: "withdrawn",
+    }) + "\n",
+  );
+  buildRegistry({ root, outDir, history, previous: history });
+  v2 = readV2();
+  assert.deepEqual(Object.keys(v2.entries), []);
+  assert.deepEqual(v2.index.withdrawn, ["frontiers-rss"]);
+  const v1 = JSON.parse(
+    fs.readFileSync(join(outDir, "rss/manifest.json"), "utf8"),
+  );
+  assert.deepEqual(v1.versions, {});
+  assert.deepEqual(v1.withdrawn, ["frontiers-rss"]);
+});
