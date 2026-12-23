@@ -14,7 +14,7 @@
 
 [学科与方向词表](taxonomy/disciplines.yaml)采用 CRDC-FOR 2020 v2.0。`classification.primary` 和 `secondary` 只能指向二级学科，[研究方向](taxonomy/topics.yaml)可关联多个学科。独立专题可以完整覆盖期刊分类。工具引用[任务](taxonomy/tasks.yaml)和[客户端](taxonomy/agents.yaml) ID。收录前按[产品设计](../doc/product-design-zhCN.md#45-期刊和订阅源的收录标准)人工核对来源与兼容性。
 
-维护者可用 [OpenAlex 批量导入](CONTRIBUTING.md#批量发现-openalex-期刊候选)对照含待审记录的期刊清单。再按[发现模板与逐源核验](CONTRIBUTING.md#发现模板与逐源核验)核实官网和 RSS 地址。查询、断点、差异表及模板都独立于插件与目录构建。[三平台试点](discovery-pilot.md)新增一项部分兼容的整刊来源。社区投稿仍可直接提交四项必要信息。
+维护者可用 [OpenAlex 批量导入](CONTRIBUTING.md#批量发现-openalex-期刊候选)对照含待审记录的期刊清单。再按[发现模板与逐源核验](CONTRIBUTING.md#发现模板与逐源核验)核实官网和 RSS 地址。查询、断点和差异表独立于插件与目录构建。构建时将[模板声明的等价订阅地址](CONTRIBUTING.md#订阅地址等价识别)写入已核验来源的 `aliases`，随目录更新。[三平台试点](discovery-pilot.md)新增一项部分兼容的整刊来源。社区投稿仍可直接提交四项必要信息。
 
 [字段适配模板](adapters/)在已审核的官方来源上声明日期、作者、摘要和标识的处理方式。参见[审核约定](CONTRIBUTING.md#声明式适配模板)与[本机解析试点](adapter-pilot.md)。适配模板与发现模板均不进入 v1 的四个目录分片。
 
@@ -43,7 +43,7 @@ node --test tests/registry-*.test.cjs
 npm run build:registry
 ```
 
-[目录读取器](../scripts/registry/catalog.mjs)只从三类正式目录及公共词表读取 YAML，先用 [JSON Schema](schemas/) 校验，再核对跨文件引用与地址。`readCatalog()` 返回待分发数据，不写文件，不请求网络。`readCatalog(root, previous)` 可与上次审核的快照对照。保留停用、撤回记录以防 ID 复用。未传入历史快照时只能校验当前版本。
+[目录读取器](../scripts/registry/catalog.mjs)读取三类正式目录、公共词表、平台清单和发现模板的 YAML，先用 [JSON Schema](schemas/) 校验，再核对跨文件引用与地址。`readCatalog()` 返回待分发数据，不写文件，不请求网络。`readCatalog(root, previous)` 可与上次审核的快照对照。保留停用、撤回记录以防 ID 复用。未传入历史快照时只能校验当前版本。
 
 ## 构建、发布与回退
 

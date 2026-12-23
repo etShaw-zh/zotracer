@@ -9,6 +9,7 @@ import {
 import { previewFeedDetails } from "../../src/dashboard/journal-preview.mjs";
 import { checkRadarAdapters } from "./radar-adapter-probe.mjs";
 import { checkJournalWindows } from "./journal-windows-probe.mjs";
+import { checkSubscriptionDuplicates } from "./subscription-probe.mjs";
 
 export function verifyIsolation({ root, marker }, actual) {
   if (
@@ -203,6 +204,21 @@ export async function run(config, api) {
     if (!plugin?.JournalSources) throw Error("XPI startup");
     const view = await plugin.JournalSources.read();
     report.xpi = { origin: view.origin, rows: view.filter().counts.all };
+    if (config.mode === "--subscription-duplicates") {
+      if (view.origin !== "bundled") throw Error("Unexpected catalog");
+      report.duplicates = {};
+      await checkSubscriptionDuplicates(
+        config.sources[0]?.url,
+        report.duplicates,
+        {
+          guard,
+          save,
+          refresh,
+        },
+      );
+      report.complete = true;
+      return;
+    }
     if (config.mode === "--journal-windows") {
       if (view.origin !== "bundled") throw Error("Unexpected catalog");
       const phase = JSON.parse(

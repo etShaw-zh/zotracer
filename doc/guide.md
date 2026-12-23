@@ -113,7 +113,10 @@ Select **Suggest to the community** to send the journal title and ISSN (if avail
 
 **Choose feeds for your digest.** With **All subscriptions** enabled, Literature Radar includes the feed in the next regular scan. If you select individual feeds, open **Literature Radar → Schedule → Feed sources**, select the new feed and save. Subscribing leaves your selection, schedule, AI permissions and pending previews unchanged. It does not start a scan.
 
-- **Add manually** is available when one-click subscription is unavailable. Direct subscription currently supports public HTTPS feeds on Zotero 10.0.11 for macOS. Choose **Copy address**, select **File → New Feed → From URL** in Zotero, paste the address and finish adding the feed. Return and select **Recheck subscriptions**.
+- **Subscribe in Zotero** adds a verified public HTTPS feed on macOS with Zotero 10.0.11 or a stable 11.x release when the native feed interface is available. **Equivalent address** means you already subscribe through another URL.
+- **Possible duplicate** appears when several subscriptions match the same feed. Select **Compare feeds** to see each subscription ID and item count. Zotero may skip articles that another subscription already holds. If one feed is empty, open the one with articles first. ZoTracer keeps both subscriptions.
+- **No items** means the last check succeeded but the feed has no local items. Counts include read articles. Refresh the feed in Zotero, then select **Recheck subscriptions** in Journal Radar.
+- **Add manually** explains which platform, version, interface or address restriction applies. Hover over the button or expand the row to see the reason. Choose **Copy address**, select **File → New Feed → From URL** in Zotero, paste the address and finish adding the feed. Return and select **Recheck subscriptions**.
 - **Retry update** refreshes an existing subscription when a fetch fails. If the status is unknown, check Zotero and select **Recheck subscriptions** before adding the feed.
 - **Compare feeds** shows the variants for the same coverage. An existing official subscription counts as subscribed. Comparing addresses leaves it in place.
 

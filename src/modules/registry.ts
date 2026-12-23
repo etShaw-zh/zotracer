@@ -111,6 +111,48 @@ function parseCatalog(shards: Package["shards"]) {
   return catalog;
 }
 
+// Only subscription matching may borrow newer, reviewed aliases from the XPI.
+// A different journal, scope or endpoint must never inherit those addresses.
+function aliasKey(journal: JournalEntry, source: JournalSource) {
+  return JSON.stringify([
+    journal.journalId,
+    journal.homepage,
+    source.sourceId,
+    source.scope,
+    source.officialUrl,
+    source.adaptedUrl,
+  ]);
+}
+
+function indexAliases(data: Catalog, version: string) {
+  const aliases = new Map<string, readonly string[]>();
+  for (const journal of data.journals) {
+    if (!compatible(journal.minPluginVersion, version)) continue;
+    for (const source of journal.sources) {
+      if (source.status === "active" || source.status === "degraded")
+        aliases.set(aliasKey(journal, source), source.aliases ?? []);
+    }
+  }
+  return aliases;
+}
+
+// Valid catalogs from different releases can still disagree on who owns a URL.
+// Reserve all addresses in the selected catalog before importing any aliases.
+function addressOwners(data: Catalog) {
+  const owners = new Map<string, string>();
+  for (const { sources } of data.journals) {
+    for (const source of sources) {
+      for (const url of [
+        source.officialUrl,
+        source.adaptedUrl,
+        ...(source.aliases ?? []),
+      ])
+        if (url) owners.set(new URL(url).href, source.sourceId);
+    }
+  }
+  return owners;
+}
+
 function mergeWithdrawals(known: Withdrawals, data: Catalog): Withdrawals {
   function merge<T extends { status: string }>(
     prior: T[],
@@ -165,6 +207,8 @@ function toolsForWindow(
 
 export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
   let current: Current | undefined, issue: RegistryIssue | undefined;
+  let bundledAliases: ReturnType<typeof indexAliases> | undefined;
+  let bundledAt = 0;
   let withdrawn: Withdrawals = { journals: [], connectors: [], skills: [] };
   let storedWithdrawals: string | undefined;
   let withdrawalsReady = false;
@@ -292,6 +336,11 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
         const local = await readLocal(origin);
         if (stopped) return;
         if (local) {
+          if (origin === "bundled" && current?.origin === "cache") {
+            bundledAt = Date.parse(local.pack.manifest.generatedAt);
+            if (bundledAt > Date.parse(current.pack.manifest.generatedAt))
+              bundledAliases = indexAliases(local.data, platform.version);
+          }
           current ??= local;
           withdrawn = mergeWithdrawals(withdrawn, local.data);
         }
@@ -328,6 +377,12 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
       ...(issue ? { issue } : {}),
     };
     if (kind === "journals") {
+      // Keep the cache and its RSS binding digest intact. A current remote
+      // publication (including an alias withdrawal) always wins.
+      const owners =
+        bundledAliases && bundledAt > Date.parse(pack.manifest.generatedAt)
+          ? addressOwners(data)
+          : undefined;
       const retired = new Map(
         withdrawn.journals.map((source) => [source.sourceId, source]),
       );
@@ -335,9 +390,20 @@ export function createRegistry(platform: RegistryPlatform): CommunityRegistry {
         .filter((j) => compatible(j.minPluginVersion, platform.version))
         .map((j) => ({
           ...j,
-          sources: j.sources.map(
-            (source) => retired.get(source.sourceId) ?? source,
-          ),
+          sources: j.sources.map((source) => {
+            const withdrawnSource = retired.get(source.sourceId);
+            if (withdrawnSource) return withdrawnSource;
+            if (!owners || !["active", "degraded"].includes(source.status))
+              return source;
+            const reviewed = bundledAliases?.get(aliasKey(j, source));
+            if (!reviewed || (!reviewed.length && !source.aliases))
+              return source;
+            const aliases = reviewed.filter((url) => {
+              const owner = owners.get(new URL(url).href);
+              return !owner || owner === source.sourceId;
+            });
+            return { ...source, aliases };
+          }),
         }));
       const { disciplines, topics } = data.taxonomy;
       return JSON.parse(

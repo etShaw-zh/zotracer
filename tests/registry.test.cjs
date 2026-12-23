@@ -89,6 +89,79 @@ test("a verified alias in a new catalog resolves a local subscription on recheck
   env.registry.stop();
 });
 
+test("newer bundled aliases protect an older cache without overriding newer reviews or changed sources", async () => {
+  const alias = "https://publisher.test/earlier.xml";
+  const bundled = copy(data.journals[0]);
+  bundled.sources[0].aliases.push(alias);
+  const files = {
+    bundled: json(pack({ journals: [bundled] }, 3)),
+    cache: json({ ...first, checkedAt: first.manifest.generatedAt }),
+  };
+  const env = setup({ files, auto: false });
+  const read = async () =>
+    (await env.registry.snapshot("journals")).entries[0].sources[0];
+  assert.ok((await read()).aliases.includes(alias));
+  assert.equal(env.files.cache, files.cache);
+  assert.deepEqual(env.calls, []);
+  env.remote = next;
+  await env.registry.refresh("manual");
+  assert.ok((await read()).aliases.includes(alias));
+  assert.equal(
+    (await env.registry.snapshot("journals")).revision,
+    next.manifest.revision,
+  );
+  env.remote = pack({}, 4);
+  await env.registry.refresh("manual");
+  assert.ok(!(await read()).aliases.includes(alias));
+  env.registry.stop();
+  for (const change of [
+    { officialUrl: "https://publisher.test/changed" },
+    { scope: "all" },
+  ]) {
+    const journal = copy(data.journals[0]);
+    Object.assign(journal.sources[0], change);
+    const cache = json({
+      ...pack({ journals: [journal] }),
+      checkedAt: first.manifest.generatedAt,
+    });
+    const { registry } = setup({ files: { ...files, cache } });
+    const current = await registry.snapshot("journals");
+    assert.equal(current.origin, "cache");
+    assert.ok(!current.entries[0].sources[0].aliases.includes(alias));
+    registry.stop();
+  }
+});
+
+test("a newer bundle may retire an alias but cannot reassign an address in the current catalog", async () => {
+  const original = copy(data.journals[0]);
+  const owned = original.sources[1].officialUrl;
+  const another = "https://publisher.test/archive.xml";
+  original.sources[1].aliases = [another];
+  const cached = pack({ journals: [original] });
+  for (const aliases of [
+    undefined,
+    [owned, another, "https://publisher.test/new.xml"],
+  ]) {
+    const updated = copy(data.journals[0]);
+    updated.sources[0].aliases = aliases;
+    updated.sources[1].officialUrl = "https://publisher.test/next.xml";
+    const { registry } = setup({
+      auto: false,
+      files: {
+        cache: json({ ...cached, checkedAt: cached.manifest.generatedAt }),
+        bundled: json(pack({ journals: [updated] }, 3)),
+      },
+    });
+    const { entries, origin } = await registry.snapshot("journals");
+    assert.equal(origin, "cache");
+    const [online, issue] = entries[0].sources;
+    assert.deepEqual(online.aliases ?? [], aliases ? [aliases[2]] : []);
+    assert.equal(issue.officialUrl, owned);
+    assert.deepEqual(issue.aliases, [another]);
+    registry.stop();
+  }
+});
+
 test("coalesced refresh, delta fetch, daily interval, manual checks and isolated listeners", async () => {
   const { registry: r, calls, advance } = setup();
   let count = 0;

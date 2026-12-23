@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { parse } = require("yaml");
-const { loadTS } = require("./helpers/sqlite.cjs");
+const { Connection, loadTS } = require("./helpers/sqlite.cjs");
 const yaml = (path) =>
   parse(readFileSync("registry/" + path + ".yaml", "utf8"));
 const journal = (name) => yaml("fixtures/journals/example-" + name);
@@ -331,6 +331,71 @@ test("each read observes current Zotero metadata, keeps failed feeds subscribed 
   assert.equal(failed.filter().counts.unknown, 5);
   assert.doesNotMatch(JSON.stringify(failed), /private error/);
   assert.equal(reads, 3);
+});
+
+test("native feed counts distinguish checked empty sources from failed, unchecked and unread-only data", async (t) => {
+  const db = new Connection();
+  t.after(() => db.closeDatabase());
+  db.sqlite.exec(`
+    CREATE TABLE feeds (libraryID INTEGER PRIMARY KEY, lastCheck TEXT, lastCheckError TEXT);
+    CREATE TABLE items (itemID INTEGER PRIMARY KEY, libraryID INTEGER);
+    CREATE TABLE feedItems (itemID INTEGER PRIMARY KEY, readTime TEXT);
+    CREATE TABLE deletedItems (itemID INTEGER PRIMARY KEY);
+    INSERT INTO feeds VALUES (10,'checked',NULL),(163,'checked',NULL),(31,NULL,NULL),(32,'checked','offline');
+    INSERT INTO items VALUES (1,10),(2,10),(3,163),(4,163);
+    INSERT INTO feedItems VALUES (1,'already read'),(2,NULL),(3,NULL);
+    INSERT INTO deletedItems VALUES (3);
+  `);
+  const feeds = [
+    [10, online.aliases[0]],
+    [163, online.officialUrl],
+    [31, issue.officialUrl],
+    [32, topic.officialUrl],
+    [999, "https://unlisted.example/private"],
+  ].map(([libraryID, url]) => ({ libraryID, url, name: "local-only" }));
+  const queries = [];
+  const Zotero = {
+    Libraries: {
+      getAll: () =>
+        feeds.map(({ libraryID }) => ({ libraryID, libraryType: "feed" })),
+    },
+    Feeds: { getAll: () => feeds },
+    DB: {
+      queryAsync(sql, args) {
+        queries.push(Array.from(args));
+        return db.queryAsync(sql, args);
+      },
+    },
+  };
+  const service = readModule({ Zotero }).createJournalSources({
+    snapshot: async () => snapshot(),
+  });
+  const view = await service.read();
+  const hits = row(view, online).matches;
+  assert.deepEqual(
+    Array.from(hits, (m) => [m.libraryId, m.itemCount]),
+    [
+      [10, 2],
+      [163, 0],
+    ],
+  );
+  assert.equal(row(view, issue).matches[0].itemCount, undefined);
+  assert.equal(row(view, topic).matches[0].itemCount, undefined);
+  assert.doesNotMatch(JSON.stringify(view.filter()), /local-only|already read/);
+  assert.deepEqual(queries, [[10, 163, 31, 32]]);
+
+  feeds[1].lastCheckError = "native failure";
+  assert.equal(
+    row(await service.read(), online).matches[1].itemCount,
+    undefined,
+  );
+  Zotero.DB.queryAsync = async () => {
+    throw Error("local-only");
+  };
+  const degraded = await service.read();
+  assert.equal(degraded.incomplete, false);
+  assert.equal(row(degraded, online).matches[0].itemCount, undefined);
+  assert.equal(row(degraded, online).matches.length, 2);
 });
 
 test("no catalog stays distinct from an empty catalog and neither enumerates local subscriptions", async () => {

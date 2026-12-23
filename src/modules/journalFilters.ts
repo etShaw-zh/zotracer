@@ -22,6 +22,8 @@ export type NativeMatch = Readonly<{
   libraryId: number;
   via: "official" | "adapted" | "alias" | "confirmed";
   updateFailed: boolean;
+  /** Checked native feed items, including read items. Missing means unknown. */
+  itemCount?: number;
 }>;
 export type JournalRow = Readonly<{
   journal: Omit<JournalEntry, "sources">;

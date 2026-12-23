@@ -91,19 +91,24 @@ export function createJournalSubscriptions(
     }
   }
 
-  function supported() {
-    return (
-      !stopped() &&
-      host.isMac === true &&
-      host.version === "10.0.11" &&
-      typeof host.Feed === "function" &&
-      typeof host.Feed.prototype?.saveTx === "function" &&
-      typeof host.Feed.prototype?.updateFeed === "function" &&
-      typeof host.Feeds?.get === "function" &&
-      typeof host.Feeds?.getAll === "function" &&
-      typeof host.Libraries?.getAll === "function"
-    );
+  function unsupportedReason() {
+    if (stopped()) return "stopped";
+    if (host.isMac !== true) return "platform";
+    // The 10.x pilot covered one build. For 11.x require a stable version
+    // and the native methods we actually use, including on every retry.
+    if (host.version !== "10.0.11" && !/^11\.\d+(?:\.\d+)?$/.test(host.version))
+      return "version";
+    if (
+      typeof host.Feed !== "function" ||
+      typeof host.Feed.prototype?.saveTx !== "function" ||
+      typeof host.Feed.prototype?.updateFeed !== "function" ||
+      typeof host.Feeds?.get !== "function" ||
+      typeof host.Feeds?.getAll !== "function" ||
+      typeof host.Libraries?.getAll !== "function"
+    )
+      return "api";
   }
+  const supported = () => unsupportedReason() === undefined;
 
   // The metadata read itself can stall, including during a timeout recheck.
   // The detached read has no write side effects.
@@ -375,6 +380,7 @@ export function createJournalSubscriptions(
   }
   return {
     supported,
+    unsupportedReason,
     subscribe: (sourceId: string, url: string) => submit({ sourceId, url }),
     retry: (sourceId: string, libraryId: number) =>
       submit({ sourceId, libraryId }),

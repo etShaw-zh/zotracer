@@ -5,6 +5,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
+import { readDiscoveryRules, subscriptionAliases } from "./discovery-rules.mjs";
 import { validateTaxonomy } from "./taxonomy.mjs";
 import { validateRecord } from "./validate.mjs";
 
@@ -46,6 +47,28 @@ function* sources(root, folder, nested = false) {
 function* records(root, kind) {
   for (const file of sources(root, kind + "s", kind === "journal"))
     yield [file, load(root, file, kind)];
+}
+
+function* journalRecords(root) {
+  // Legacy catalogs predate publisher templates. Expand before the shared
+  // identity checks so pending and published records both reserve their URLs.
+  const rules = existsSync(join(root, "discovery"))
+    ? readDiscoveryRules(root).filter((rule) => rule.equivalence)
+    : [];
+  for (const [file, journal] of records(root, "journal")) {
+    for (const source of journal.sources) {
+      const aliases = subscriptionAliases(journal.homepage, source, rules);
+      if (!aliases.length) continue;
+      const existing = new Set(
+        (source.aliases ?? []).map((url) => new URL(url).href),
+      );
+      source.aliases = [
+        ...(source.aliases ?? []),
+        ...aliases.filter((url) => !existing.has(url)),
+      ];
+    }
+    yield [file, journal];
+  }
 }
 
 // Compare with the last reviewed snapshot. Keeping retired records means the
@@ -105,7 +128,7 @@ export function readJournalInventory(root = directory) {
   const { taxonomy, ids } = readTaxonomy(root);
   return {
     taxonomy,
-    journals: journalInventory(records(root, "journal"), ids),
+    journals: journalInventory(journalRecords(root), ids),
   };
 }
 
@@ -113,7 +136,7 @@ export function readCatalog(root = directory, previous, options = {}) {
   const { taxonomy, ids } = readTaxonomy(root, options);
   const current = {
     taxonomy,
-    journals: journals(records(root, "journal"), ids),
+    journals: journals(journalRecords(root), ids),
     connectors: tools(records(root, "connector"), ids, "connector"),
     skills: tools(records(root, "skill"), ids, "skill"),
   };

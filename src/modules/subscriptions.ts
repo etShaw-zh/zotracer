@@ -12,6 +12,7 @@ export interface SubscriptionSources {
     name: string;
     url: string;
     updateFailed?: boolean;
+    itemCount?: number;
   }[];
   issues: string[];
 }

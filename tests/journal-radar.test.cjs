@@ -179,6 +179,7 @@ async function setup(
   attach(
     ui,
     {
+      version: "12.0",
       ZoTracer: { Registry, JournalSources, JournalSubscriptions },
       launchURL: (url) => links.push(url),
     },
@@ -698,6 +699,12 @@ test("official-only and multiple subscriptions compare variants and target the s
     ],
   );
   await e.id("recheck").fire();
+  assert.match(e.cls("summary")[0].textContent, /possible duplicate/i);
+  assert.match(e.cls("native-feeds")[0].textContent, /compare/i);
+  assert.doesNotMatch(
+    e.cls("native-feeds")[0].textContent,
+    /no items|already saved/i,
+  );
   assert.equal(e.cls("open").length, 2);
   await e.cls("open")[1].fire();
   assert.deepEqual(opened, [
@@ -705,6 +712,116 @@ test("official-only and multiple subscriptions compare variants and target the s
     [online.sourceId, 18],
   ]);
   assert.doesNotMatch(e.root.textContent, /private/);
+});
+
+test("an equivalent subscription prevents another add and duplicate diagnostics point to the populated feed", async () => {
+  const journal = { ...education, sources: [online] };
+  const prior = {
+    ...native,
+    libraryId: 10,
+    url: online.aliases[0],
+    updateFailed: false,
+    itemCount: 20,
+  };
+  const duplicate = {
+    ...native,
+    libraryId: 163,
+    updateFailed: false,
+    itemCount: 0,
+  };
+  const opened = [];
+  const e = await setup(
+    view([journal], [prior]),
+    undefined,
+    actions({
+      async open(...args) {
+        opened.push(args);
+        return { status: "opened" };
+      },
+    }),
+  );
+  assert.equal(e.cls("subscribe").length, 0);
+  assert.match(e.cls("summary")[0].textContent, /equivalent/i);
+  await e.cls("summary")[0].fire();
+  assert.match(e.cls("native-feeds")[0].textContent, /add it again/i);
+  await e.cls("summary")[0].fire();
+  e.value = view([journal], [duplicate, prior]);
+  await e.id("recheck").fire();
+  assert.match(e.cls("summary")[0].textContent, /possible duplicate/i);
+  await e.cls("compare")[0].fire();
+  const local = e.cls("native-feeds")[0].textContent;
+  assert.match(local, /#163 · Items 0/);
+  assert.match(local, /#10 · Items 20/);
+  assert.match(local, /already saved.*#10/);
+  assert.doesNotMatch(local, /private|https:|legacy/);
+  assert.equal(e.cls("subscribe").length, 0);
+  assert.equal(e.cls("retry").length, 0);
+  for (const button of e.cls("open")) await button.fire();
+  assert.deepEqual(opened, [
+    [online.sourceId, 163],
+    [online.sourceId, 10],
+  ]);
+});
+
+test("a successful empty check is distinct from an unread count, a failed check and an unknown count", async () => {
+  const journal = { ...education, sources: [issue] };
+  const sub = {
+    ...native,
+    url: issue.officialUrl,
+    updateFailed: false,
+    unreadCount: 0,
+  };
+  const e = await setup(view([journal], [sub]), undefined, actions());
+  await e.cls("summary")[0].fire();
+  assert.doesNotMatch(e.cls("summary")[0].textContent, /no items/i);
+  for (const itemCount of [0, 8]) {
+    e.value = view([journal], [{ ...sub, itemCount }]);
+    await e.id("recheck").fire();
+    const local = e.cls("native-feeds")[0].textContent;
+    assert.equal(
+      /no items/i.test(e.cls("summary")[0].textContent),
+      itemCount === 0,
+    );
+    assert.equal(/refresh it in Zotero/i.test(local), itemCount === 0);
+    assert.doesNotMatch(local, /duplicate|already saved/i);
+  }
+  e.value = view([journal], [{ ...sub, updateFailed: true, itemCount: 0 }]);
+  await e.id("recheck").fire();
+  assert.match(e.cls("summary")[0].textContent, /failed/i);
+  assert.doesNotMatch(
+    e.cls("native-feeds")[0].textContent,
+    /refresh it in Zotero|no items/i,
+  );
+});
+
+test("an empty subscription stays diagnosable after leaving an unsubscribed filter", async () => {
+  const journal = { ...education, sources: [issue] };
+  const e = await setup(
+    view([journal], []),
+    undefined,
+    actions({
+      async subscribe() {
+        e.value = view(
+          [journal],
+          [
+            {
+              ...native,
+              url: issue.officialUrl,
+              updateFailed: false,
+              itemCount: 0,
+            },
+          ],
+        );
+        return { status: "created", libraryId: 11 };
+      },
+    }),
+  );
+  e.id("status").value = "unsubscribed";
+  await e.id("status").fire("change");
+  await e.cls("subscribe")[0].fire();
+  assert.equal(e.cls("summary").length, 0);
+  assert.match(e.id("notice").textContent, /refresh it in Zotero/i);
+  assert.equal(e.cls("open").length, 1);
 });
 
 test("uncertain creation and incomplete reads require an explicit status check before another write", async () => {
@@ -761,6 +878,57 @@ test("unsupported and HTTP-only environments show manual instructions and copy w
   const supported = await setup(view([http], []), undefined, actions());
   assert.equal(supported.cls("subscribe").length, 1);
   assert.equal(supported.cls("manual").length, 1);
+  assert.match(supported.cls("manual")[0].title, /HTTPS/);
+  await supported.cls("manual")[0].fire();
+  assert.match(supported.cls("manual-help")[0].textContent, /HTTPS/);
+});
+
+test("manual add explains the specific limitation in the button and details", async () => {
+  for (const [reason, pattern] of [
+    ["platform", /macOS/],
+    ["version", /Zotero 12\.0/],
+    ["api", /feed API/],
+    ["stopped", /shutting down/],
+  ]) {
+    const e = await setup(
+      view([education], []),
+      undefined,
+      actions({
+        supported: () => false,
+        unsupportedReason: () => reason,
+      }),
+    );
+    const button = e.cls("manual")[0];
+    assert.match(button.title, pattern);
+    assert.match(button.getAttribute("aria-label"), pattern);
+    await button.fire();
+    assert.match(e.cls("manual-help")[0].textContent, pattern);
+    assert.match(e.cls("manual-help")[0].textContent, /From URL/);
+    e.ui.closeJournalRadar();
+  }
+});
+
+test("manual fallback still requires a confirmed negative and explains a late loss of support", async () => {
+  const journal = { ...education, sources: [issue] };
+  const e = await setup(
+    view([journal], [], ["incomplete"]),
+    undefined,
+    actions({ supported: () => false }),
+  );
+  await e.cls("summary")[0].fire();
+  assert.equal(e.cls("check").length, 1);
+  assert.equal(e.cls("manual-help").length, 0);
+  const stale = await setup(
+    view([journal], []),
+    undefined,
+    actions({
+      subscribe: async () => ({ status: "unsupported" }),
+      unsupportedReason: () => "api",
+    }),
+  );
+  await stale.cls("subscribe")[0].fire();
+  assert.match(stale.id("notice").textContent, /feed API/);
+  assert.match(stale.cls("manual")[0].title, /feed API/);
 });
 
 test("another window's local changes update subscriptions and late action results are discarded on leaving", async () => {

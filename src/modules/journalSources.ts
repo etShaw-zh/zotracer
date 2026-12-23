@@ -50,6 +50,52 @@ function index<K>(
   map.set(key, links);
 }
 
+// Only the journal screen needs these counts. A successful native check may
+// save no items when another feed already owns the same GUIDs. Unread counts
+// cannot distinguish that case from a feed the user has finished reading.
+async function withItemCounts(
+  entries: JournalRow[],
+  cancelled: () => boolean,
+): Promise<JournalRow[]> {
+  const ids = entries.flatMap(({ matches }) =>
+    matches.filter((m) => !m.updateFailed).map((m) => m.libraryId),
+  );
+  if (!ids.length || cancelled()) return entries;
+  const counts = new Map<number, number>();
+  try {
+    if (!Zotero.DB?.queryAsync) return entries;
+    for (let i = 0; i < ids.length && !cancelled(); i += 500) {
+      const batch = ids.slice(i, i + 500);
+      const rows = await Zotero.DB.queryAsync(
+        `SELECT f.libraryID, (
+           SELECT COUNT(*) FROM items i JOIN feedItems fi ON fi.itemID=i.itemID
+           LEFT JOIN deletedItems d ON d.itemID=i.itemID
+           WHERE i.libraryID=f.libraryID AND d.itemID IS NULL
+         ) AS itemCount
+         FROM feeds f WHERE f.libraryID IN (${batch.map(() => "?").join(",")})
+           AND f.lastCheck IS NOT NULL AND f.lastCheck != ''
+           AND (f.lastCheckError IS NULL OR f.lastCheckError='')`,
+        batch,
+      );
+      for (const { libraryID, itemCount } of rows ?? []) {
+        if (Number.isSafeInteger(itemCount) && itemCount >= 0)
+          counts.set(libraryID, itemCount);
+      }
+    }
+  } catch {
+    // Missing counts must never change the subscription or allow a new save.
+    return entries;
+  }
+  return entries.map((row) => {
+    if (!row.matches.length) return row;
+    const matches = row.matches.map((match) => {
+      const itemCount = counts.get(match.libraryId);
+      return itemCount === undefined ? match : { ...match, itemCount };
+    });
+    return { ...row, matches };
+  });
+}
+
 function matchSubscriptions(
   rows: Map<string, CatalogRow>,
   metadata: SubscriptionSources,
@@ -115,7 +161,13 @@ function matchSubscriptions(
     }
     for (const [id, via] of candidates) {
       const list = matches.get(id) ?? [];
-      list.push({ libraryId, via, updateFailed: !!feed.updateFailed });
+      const { itemCount } = feed;
+      list.push({
+        libraryId,
+        via,
+        updateFailed: !!feed.updateFailed,
+        ...(!feed.updateFailed && itemCount !== undefined && { itemCount }),
+      });
       matches.set(id, list);
     }
   }
@@ -294,12 +346,14 @@ export function createJournalSources(
         }
       }
       if (stop()) throw Error("Journal source read cancelled");
-      return matchJournalSources(
-        snapshot,
+      const { entries, incomplete } = matchSubscriptions(
+        catalogRows(snapshot),
         metadata,
-        options.confirmed?.(),
-        recommendations,
+        options.confirmed?.() ?? [],
       );
+      const counted = await withItemCounts(entries, stop);
+      if (stop()) throw Error("Journal source read cancelled");
+      return createJournalView(snapshot, counted, incomplete, recommendations);
     },
   };
 }

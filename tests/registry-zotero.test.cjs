@@ -592,6 +592,34 @@ test("the pilot refuses a normal home, data directory, profile or missing marker
   );
 });
 
+test("duplicate subscription pilot accepts only its loopback fixture after the isolation guard", async () => {
+  const { checkSubscriptionDuplicates } = await import(
+    "../scripts/registry/subscription-probe.mjs"
+  );
+  const fixture = "http://127.0.0.1:4321/springer";
+  for (const url of [
+    "https://link.springer.com/search.rss?facet-journal-id=11412",
+    fixture + "?source=remote",
+    fixture.replace("127.0.0.1", "example.org"),
+  ])
+    await assert.rejects(
+      checkSubscriptionDuplicates(url, {}, { guard() {} }),
+      /fixture/,
+    );
+  await assert.rejects(
+    checkSubscriptionDuplicates(
+      fixture,
+      {},
+      {
+        guard() {
+          throw Error("missing marker");
+        },
+      },
+    ),
+    /missing marker/,
+  );
+});
+
 test("feed replay requires the same GUID to native item mapping and detects duplicate URLs", async () => {
   const { compareRefreshes } = await import(
     "../scripts/registry/pilot-probe.mjs"

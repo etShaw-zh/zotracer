@@ -216,16 +216,43 @@ test("only the current preferred, verified public address may be created", async
   }
 });
 
+test("stable macOS Zotero 11 rechecks legacy URLs and retries the same native feed", async () => {
+  for (const version of ["11.0", "11.0.1", "11.1"]) {
+    const s = setup();
+    s.host.version = version;
+    assert.equal(s.service.supported(), true);
+    assert.equal(s.service.unsupportedReason(), undefined);
+    s.update = () => {
+      throw Error("network");
+    };
+    const added = await s.submit();
+    assert.equal(added.status, "refresh-failed");
+    s.update = undefined;
+    const retry = await s.service.retry(id, added.libraryId);
+    assert.equal(retry.status, "refreshed");
+    assert.equal(retry.libraryId, added.libraryId);
+    assert.equal(s.saves, 1);
+    assert.equal(s.updates, 2);
+    s.feeds.get(added.libraryId).url = alias;
+    assert.equal((await s.submit()).status, "existing");
+    assert.equal(s.saves, 1);
+  }
+});
+
 test("unverified native versions, missing write APIs and shutdown fall back safely", async () => {
-  for (const fault of [
-    { version: "10.0.12" },
-    { isMac: false },
-    { Feed: undefined },
-    { Feeds: { getAll: () => [] } },
+  for (const [fault, reason] of [
+    [{ version: "10.0.12" }, "version"],
+    [{ version: "11.0-beta.1" }, "version"],
+    [{ version: "12.0" }, "version"],
+    [{ version: "11.0", isMac: false }, "platform"],
+    [{ version: "11.0", Feed: undefined }, "api"],
+    [{ Feeds: { getAll: () => [] } }, "api"],
+    [{ closing: true }, "stopped"],
   ]) {
     const s = setup();
     Object.assign(s.host, fault);
     assert.equal(s.service.supported(), false);
+    assert.equal(s.service.unsupportedReason(), reason);
     assert.equal((await s.submit()).status, "unsupported");
     assert.equal(s.saves, 0);
   }

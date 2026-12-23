@@ -1,16 +1,132 @@
 /* global Zotero, Services, Components, setTimeout */
 // Manual acceptance test inside the disposable profile. Do not export this
 // from the product or install it in a normal profile.
+async function until(predicate, label) {
+  for (let i = 0; i < 450; i++) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw Error(label);
+}
+
+// The catalog now spans multiple pages, including after a status recheck.
+function action(dashboard, id) {
+  return dashboard.document.getElementById("journal-action-" + id);
+}
+
+function ready(dashboard, id, kind) {
+  const button = action(dashboard, id);
+  if (!button) dashboard.document.getElementById("journal-more")?.click();
+  return button?.classList.contains("journal-" + kind) && !button.disabled;
+}
+
+export async function checkSubscriptionDuplicates(
+  fixture,
+  result,
+  { guard, save, refresh },
+) {
+  guard();
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/springer$/.test(fixture))
+    throw Error("Expected the local Springer fixture");
+  const id = "springer-11412-all";
+  const legacy =
+    "https://link.springer.com/search.rss?search-within=Journal&facet-journal-id=11412&query=";
+  const official =
+    "https://link.springer.com/search.rss?facet-journal-id=11412";
+  const { JournalSubscriptions: api, JournalSources: sources } =
+    Zotero.ZoTracer;
+  const step = async (stage) => {
+    guard();
+    result.stage = stage;
+    await save();
+  };
+
+  // Keep both reads on loopback. With the scheduler paused, switch each
+  // disposable feed's address only after Zotero has processed the same GUIDs.
+  async function seed(name, url) {
+    guard();
+    const feed = new Zotero.Feed({ name, url: fixture });
+    await feed.saveTx();
+    const items = await refresh(feed);
+    guard();
+    feed.url = url;
+    await feed.saveTx();
+    return { libraryId: feed.libraryID, count: items.length };
+  }
+
+  await step("historical feed");
+  if (!api?.supported() || Zotero.Feeds.getAll().length)
+    throw Error("Expected a supported empty test profile");
+  const first = await seed("Legacy", legacy);
+  if (!first.count) throw Error("Missing fixture items");
+  await step("reuse historical feed");
+  const reused = await api.subscribe(id, official);
+  if (
+    reused.status !== "existing" ||
+    reused.libraryId !== first.libraryId ||
+    Zotero.Feeds.getAll().length !== 1
+  )
+    throw Error("Expected a single equivalent subscription");
+  result.reused = true;
+
+  await step("native duplicate");
+  const second = await seed("Official", official);
+  if (second.count || Zotero.Feeds.getAll().length !== 2)
+    throw Error("Expected Zotero to skip previously stored GUIDs");
+  await step("empty subscription diagnosis");
+  const row = (await sources.read())
+    .filter({ status: "subscribed" })
+    .rows.find((item) => item.source.sourceId === id);
+  const match = (feed, via) =>
+    row.matches.some(
+      (m) =>
+        m.libraryId === feed.libraryId &&
+        m.via === via &&
+        !m.updateFailed &&
+        m.itemCount === feed.count,
+    );
+  if (
+    row?.matches.length !== 2 ||
+    !match(first, "alias") ||
+    !match(second, "official")
+  )
+    throw Error("Expected both native subscriptions with the correct counts");
+  result.items = { legacy: first.count, official: second.count };
+  await step("compare subscriptions");
+  const dashboard = Zotero.getMainWindow().open(
+    "chrome://zotracer/content/activityLog.xhtml",
+    "zotracer-duplicate-pilot",
+    "chrome,centerscreen,resizable",
+  );
+  try {
+    const find = (selector) => dashboard.document.querySelector(selector);
+    await until(() => find(".nav-button.selected"), "Dashboard startup");
+    find('.nav-button[data-view="journal-radar"]').click();
+    await until(() => ready(dashboard, id, "compare"), "Compare action");
+    guard();
+    action(dashboard, id).click();
+    const panel = find("#journal-detail-" + id + " .journal-native-feeds");
+    if (
+      !find("#journal-summary-" + id + " .journal-state .journal-warning") ||
+      !panel
+        ?.querySelector(".journal-warning")
+        ?.textContent.includes("#" + first.libraryId) ||
+      panel.querySelectorAll(".journal-open").length !== 2 ||
+      !find(".journal-subscribe")
+    )
+      throw Error(
+        "Expected a duplicate warning, both feeds and other subscribe buttons",
+      );
+    result.compared = true;
+  } finally {
+    dashboard.close();
+  }
+  await step("verified");
+}
+
 export async function checkSubscriptions(sources, result, guard, save) {
   const check = (condition, label) => {
     if (!condition) throw Error(label);
-  };
-  const until = async (predicate, label) => {
-    for (let i = 0; i < 450; i++) {
-      if (predicate()) return;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw Error(label);
   };
   const [first, second] = sources;
   const plugin = Zotero.ZoTracer;
@@ -23,12 +139,6 @@ export async function checkSubscriptions(sources, result, guard, save) {
     guard();
     result.stage = stage;
     await save();
-  };
-  const action = (dashboard, id) =>
-    dashboard.document.getElementById("journal-action-" + id);
-  const ready = (dashboard, id, kind) => {
-    const button = action(dashboard, id);
-    return button?.classList.contains("journal-" + kind) && !button.disabled;
   };
   const settings = async () =>
     JSON.stringify((await radar.overview()).settings);

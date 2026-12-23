@@ -27,6 +27,7 @@ import { approvedRadarBindings } from "./radar-review-bindings.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
 const subscriptions = mode === "--subscriptions";
+const duplicates = mode === "--subscription-duplicates";
 const adapters = mode === "--adapters";
 const local = mode === "--local-adapters";
 const radar = mode === "--radar-adapters";
@@ -56,7 +57,7 @@ if (mode === "--catalog" || subscriptions || radar) {
   }
 }
 if (
-  adapters || local || windows
+  adapters || local || windows || duplicates
     ? args.length
     : ![
         "--live",
@@ -70,10 +71,12 @@ if (
       args.length % 2
 )
   throw Error(
-    "Usage: node scripts/registry/pilot-zotero.mjs --journal-windows OR --local-adapters OR --adapters OR --radar-adapters [sourceId ...] OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
+    "Usage: node scripts/registry/pilot-zotero.mjs --journal-windows OR --local-adapters OR --adapters OR --radar-adapters [sourceId ...] OR --catalog [sourceId ...] OR --subscriptions firstId secondId OR --subscription-duplicates OR --live id https://… [id url ...] OR --discovery id https://… [id url ...] OR --replay id path.xml [id file ...]",
   );
 const inputs = new Map();
 const fixtures = new Map();
+if (duplicates)
+  inputs.set("springer", readFileSync("services/feeds/fixtures/springer.xml"));
 if (adapters || local) {
   // No paths or URLs from the command line. Only these synthetic fixtures
   // may include actual item metadata in the diagnostic output.
@@ -211,7 +214,8 @@ const prefs = {
 };
 let server;
 const counts = Object.create(null);
-if (mode === "--replay" || adapters || local || windows) {
+const replay = mode === "--replay" || adapters || local || duplicates;
+if (replay || windows) {
   Object.assign(prefs, {
     "network.proxy.type": 1,
     "network.proxy.http": "127.0.0.1",
@@ -222,7 +226,7 @@ if (mode === "--replay" || adapters || local || windows) {
     "network.proxy.no_proxies_on": "127.0.0.1,localhost",
   });
 }
-if (mode === "--replay" || adapters || local) {
+if (replay) {
   server = createServer((req, res) => {
     const id = req.url.slice(1);
     const content =
@@ -234,7 +238,7 @@ if (mode === "--replay" || adapters || local) {
       res.writeHead(404).end();
       return;
     }
-    if (local) counts[id] = (counts[id] || 0) + 1;
+    if (local || duplicates) counts[id] = (counts[id] || 0) + 1;
     res
       .writeHead(200, {
         "Content-Type": "application/rss+xml; charset=utf-8",
@@ -405,7 +409,18 @@ try {
   }
   const report = windows ? undefined : await launch(false);
   if (windows) await runWindows();
-  else if (local) {
+  else if (duplicates) {
+    if (
+      !report.complete ||
+      report.xpi?.origin !== "bundled" ||
+      report.duplicates?.stage !== "verified" ||
+      counts.springer !== 2
+    )
+      throw Error(
+        "Subscription duplicates: " + (report.duplicates?.stage ?? "startup"),
+      );
+    console.log(report.version, report.duplicates);
+  } else if (local) {
     const { verifyRequests } = await import("./local-adapter-probe.mjs");
     function verify(run, restart) {
       if (!run.complete || run.localAdapters?.stage !== "verified")

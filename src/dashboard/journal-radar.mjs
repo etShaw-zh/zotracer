@@ -1,6 +1,6 @@
 import l10n from "./l10n.mjs";
 import { previewFeed, safeFeedURL } from "./journal-preview.mjs";
-import { journalDetails } from "./journal-details.mjs";
+import { journalDetails, subscriptionHint } from "./journal-details.mjs";
 import { createVerificationPanel } from "./journal-verification.mjs";
 
 const tr = (key, args) => l10n.t("journal-" + key, args);
@@ -17,7 +17,7 @@ const emptyFilters = () => ({
   recommendedOnly: false,
 });
 
-function resultMessage({ status, selection }, method) {
+function resultMessage({ status, selection }, method, reason) {
   if (["created", "existing", "refreshed"].includes(status)) {
     const hint =
       selection === "excluded"
@@ -31,7 +31,7 @@ function resultMessage({ status, selection }, method) {
   if (status === "unavailable") return tr("changed");
   if (status === "unknown") return tr("unconfirmed");
   if (method !== "subscribe") return tr("use-zotero");
-  if (status === "unsupported") return tr("manual-help");
+  if (status === "unsupported") return reason + " " + tr("manual-help");
   return tr("action-failed");
 }
 
@@ -391,6 +391,11 @@ export function attach(
       return read({ recheckStatus: true });
     }
 
+    function unsupportedMessage() {
+      const reason = subscriptions?.unsupportedReason?.() ?? "api";
+      return tr("manual-" + reason, { version: zotero.version || "?" });
+    }
+
     function filterRows() {
       // A timed-out transaction can outlive both its caller and a recheck.
       return view.filter({
@@ -454,10 +459,20 @@ export function attach(
           return;
         }
       }
-      notice.append(
-        node("span", "", title + " · " + resultMessage(result, method)),
+      const message = resultMessage(
+        result,
+        method,
+        result.status === "unsupported" ? unsupportedMessage() : "",
       );
+      notice.append(node("span", "", title + " · " + message));
       if (!match) return;
+      if (["created", "existing", "refreshed"].includes(result.status)) {
+        const hint = subscriptionHint(row.matches);
+        if (hint)
+          notice.append(
+            node("span", hint.warning ? "journal-warning" : "", hint.detail),
+          );
+      }
       const visible = row.matches.length && ui.byId("journal-summary-" + id);
       const add = (action) => {
         const el = button(
@@ -617,13 +632,12 @@ export function attach(
       const url = source[source.preferred + "Url"];
       const supported =
         subscriptions?.supported?.() && !manualOnly.has(source.sourceId);
+      const verified =
+        source.verification?.[source.preferred] && safeFeedURL(url);
       const canSubscribe =
-        available &&
-        supported &&
-        subscriptions.subscribe &&
-        source.verification?.[source.preferred] &&
-        safeFeedURL(url);
+        available && supported && subscriptions.subscribe && verified;
       const manual =
+        state === "unsubscribed" &&
         !row.matches.length &&
         available &&
         !canSubscribe &&
@@ -632,6 +646,11 @@ export function attach(
             source.verification?.[kind] &&
             safeFeedURL(source[kind + "Url"], { allowHttp: true }),
         );
+      const manualReason = manual
+        ? verified
+          ? unsupportedMessage()
+          : tr("manual-address")
+        : "";
       const needsCompare = state === "official-only" || row.matches.length > 1;
       let toggle;
       function action(method, value) {
@@ -666,7 +685,7 @@ export function attach(
           expanded = { trigger, toggle, container, id: source.sourceId };
           trigger.setAttribute("aria-expanded", "true");
           toggle?.setAttribute("aria-expanded", "true");
-          container.append(details.render(row, { manual, controls }));
+          container.append(details.render(row, { manualReason, controls }));
         }
       };
       const trigger = button("", expand, "journal-summary");
@@ -694,14 +713,30 @@ export function attach(
         kind.append(node("span", "journal-warning", tr(source.status)));
       const subscription = node("span", "journal-state journal-" + state);
       subscription.append(node("span", "", tr(state)));
+      const hint = subscriptionHint(row.matches);
+      if (hint)
+        subscription.append(
+          node(
+            "span",
+            hint.warning ? "journal-warning" : "journal-meta",
+            hint.label,
+          ),
+        );
       if (row.matches.some((hit) => hit.updateFailed))
         subscription.append(node("span", "journal-warning", tr("failed")));
       trigger.append(description, kind, subscription, ui.icon("chevron"));
       const actions = div("journal-actions");
       let primary;
-      if (needsCompare || (manual && state !== "unknown")) {
+      if (needsCompare || manual) {
         const key = needsCompare ? "compare" : "manual";
         toggle = button(tr(key), expand, "button journal-" + key);
+        if (manualReason) {
+          toggle.title = manualReason;
+          toggle.setAttribute(
+            "aria-label",
+            [tr(key), journal.title, manualReason].join(" · "),
+          );
+        }
         toggle.setAttribute("aria-controls", container.id);
         toggle.setAttribute("aria-expanded", "false");
         primary = toggle;

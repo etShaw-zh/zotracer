@@ -195,7 +195,25 @@ node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews 
 - `needs-article` 时查看 `pilot.sampleUrl`，人工打开并核对刊名、标题和文章身份。核实后在该条 `sources` 中填入相同的 `sampleUrl`，把 `articleVerified` 改为 `true`，再用同一份报告重跑。原文失效或样例更换时须重新复核。`verified` 只表明这一轮实测与人工记录相符。
 - 最后检查字段质量和分类，按下节单独提交期刊 YAML。工具不会写入正式目录。保留兼容性限制及审核依据，未通过的地址不发布。不要提交原始网页、报告、文库或批次。
 
-**模板修订与撤回。** [平台清单](publishers/)和[发现模板](discovery/)仅供维护者使用。修改时保持稳定 ID，递增模板版本，更新责任人、公开证据、脱敏输入和预期输出。[Schema](schemas/discovery.schema.json)与[加载器](../scripts/registry/discovery-rules.mjs)限制主机、路径占位符、查询参数、格式与引擎版本。新增主机或操作需要代码审查。可以参考 Translators 的静态元数据和测试样例，不执行外部脚本。单独停用某条规则时将其 `status` 改为 `withdrawn`，整个平台停用时改对应平台文件。复跑 `node --test tests/registry-discovery*.test.cjs` 并检查受影响样例。停用只影响后续发现，已审订阅源按下文变更流程独立处理。
+**模板修订与撤回。** [平台清单](publishers/)和[发现模板](discovery/)仅供维护者使用。修改时保持稳定 ID，递增模板版本，更新责任人、公开证据、脱敏输入和预期输出。[Schema](schemas/discovery.schema.json)与[加载器](../scripts/registry/discovery-rules.mjs)限制主机、路径占位符、查询参数、格式与引擎版本。新增主机或操作需要代码审查。可以参考 Translators 的静态元数据和测试样例，不执行外部脚本。单独停用某条规则时将其 `status` 改为 `withdrawn`，整个平台停用时改对应平台文件。复跑 `node --test tests/registry-discovery*.test.cjs` 并检查受影响样例。停用后暂停相应发现和等价地址生成，已审订阅源按下文变更流程独立处理。
+
+#### 订阅地址等价识别
+
+同一本期刊的两个地址可能返回相同的文章标识。Zotero 在其他订阅中已保存这些条目时会跳过重复项。请先核对期刊、内容范围和连续刷新返回的 GUID 与文章链接，再提交等价规则，并附上不能合并的反例。个别来源的历史地址仍可在该来源的 `aliases` 中单独维护。
+
+[Springer 模板](discovery/springer-journal.yaml)允许整刊检索省略两个固定参数，或调整查询参数顺序。
+
+```yaml
+equivalence:
+  scope: all
+  optionalQuery:
+    search-within: Journal
+    query: ""
+```
+
+例如 `/search.rss?search-within=Journal&facet-journal-id=11412&query=` 与 `/search.rss?facet-journal-id=11412` 对应同一整刊。构建时，期刊官网须匹配已审 HTTPS 主机，模板从官网生成的地址必须与已核验的官方源完全相同。仅对 `active`、`degraded` 的整刊生成最多 10 个明确地址。专题、关键词、重复参数、其他刊号和额外筛选条件均不自动合并。当前只有 `springer-search` 支持上面的可选参数，增加平台或参数须经代码审查。
+
+运行 `node --test tests/registry-discovery-rules.test.cjs` 检查地址冲突、模板撤回及内置目录与线上分片的一致性。等价地址按现有 v1 格式发布到 `source.aliases`，插件刷新目录后用于识别已有订阅。移除 `equivalence` 或停用模板后，下次构建不再生成这些别名。手工维护的地址和用户的 Zotero 订阅保持不变。
 
 ### 期刊与订阅源
 

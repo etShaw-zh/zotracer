@@ -262,6 +262,7 @@ export function readDiscoveryRules(root = registry) {
       !publisher ||
       !platform ||
       !platform.operations.includes(rule.operation) ||
+      (rule.equivalence && rule.operation !== "springer-search") ||
       !validRoute(rule)
     )
       throw Error(rule.id + " incompatible discovery operation");
@@ -283,6 +284,38 @@ export function readDiscoveryRules(root = registry) {
     rules.push(active);
   }
   return rules;
+}
+
+// Expand only reviewed literal alternatives, never strip parameters from
+// native subscription URLs. One required ID and at most two optional pairs
+// yield at most ten additional addresses in the existing v1 aliases field.
+export function subscriptionAliases(homepage, source, rules) {
+  if (
+    !source.verification?.official ||
+    !["active", "degraded"].includes(source.status)
+  )
+    return [];
+  for (const rule of rules) {
+    if (rule.equivalence?.scope !== source.scope) continue;
+    const [link] = discoverPage(homepage, "", [rule]).links;
+    if (!link || link.feedUrl !== source.officialUrl) continue;
+    const [base, required] = link.feedUrl.split("?");
+    const queries = [[required]];
+    for (const [name, value] of Object.entries(
+      rule.equivalence.optionalQuery,
+    )) {
+      const pair = name + "=" + value;
+      for (const query of queries.slice()) {
+        for (let i = 0; i <= query.length; i++)
+          queries.push([...query.slice(0, i), pair, ...query.slice(i)]);
+      }
+    }
+    return queries
+      .slice(1)
+      .map((q) => base + "?" + q.join("&"))
+      .sort();
+  }
+  return [];
 }
 
 function ojsPath(host, path) {

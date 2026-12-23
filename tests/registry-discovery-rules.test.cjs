@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   writeFileSync,
@@ -10,6 +11,10 @@ const {
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { parse, stringify } = require("yaml");
+const {
+  readCatalog,
+  readJournalInventory,
+} = require("../scripts/registry/catalog.mjs");
 const {
   readDiscoveryRules,
   discoverPage,
@@ -36,7 +41,7 @@ test("trusted templates return one canonical URL without inferring content scope
   assert.deepEqual(discover(springer), {
     platform: "springer",
     ruleId: "springer-journal",
-    version: 1,
+    version: 2,
     links: [
       {
         feedUrl: "https://link.springer.com/search.rss?facet-journal-id=10639",
@@ -155,6 +160,181 @@ function copyRules(t) {
     cpSync("registry/" + dir, join(root, dir), { recursive: true });
   return root;
 }
+
+const journalFile = "journals/springer-nature/springer-11412.yaml";
+const ruleFile = "discovery/springer-journal.yaml";
+const base = "https://link.springer.com/search.rss?";
+const id = "facet-journal-id=11412";
+const prior = base + "search-within=Journal&" + id + "&query=";
+
+function isolatedCatalog(t) {
+  const root = copyRules(t);
+  cpSync("registry/taxonomy", join(root, "taxonomy"), { recursive: true });
+  for (const dir of ["journals/springer-nature", "skills", "connectors"])
+    mkdirSync(join(root, dir), { recursive: true });
+  cpSync("registry/" + journalFile, join(root, journalFile));
+  return root;
+}
+
+test("Springer aliases ship as ordinary v1 data and disappear on template withdrawal", (t) => {
+  const {
+    buildRegistry,
+    bundledRegistry,
+  } = require("../scripts/build-registry.mjs");
+  const root = isolatedCatalog(t);
+  const outDir = join(root, "out");
+  const history = join(root, "history.json");
+  const file = join(root, ruleFile);
+  const rule = parse(readFileSync(file, "utf8"));
+  const original = parse(readFileSync(join(root, journalFile), "utf8"))
+    .sources[0];
+  const source = readCatalog(root).journals[0].sources[0];
+  assert.equal(source.officialUrl, base + id);
+  assert.deepEqual(
+    source.aliases.slice(0, original.aliases.length),
+    original.aliases,
+  );
+  assert.equal(source.aliases.length, original.aliases.length + 10);
+  for (const url of [
+    prior,
+    base + id + "&query=",
+    base + id + "&search-within=Journal",
+    base + "query=&" + id + "&search-within=Journal",
+  ])
+    assert.ok(source.aliases.includes(url));
+  for (const url of [
+    prior + "term",
+    prior + "&query=",
+    prior + "&token=private",
+    prior + "&topic=cscl",
+    prior.replace("11412", "12345"),
+    prior.replace("link.springer.com", "other.test"),
+  ])
+    assert.ok(!source.aliases.includes(url));
+  assert.deepEqual(readJournalInventory(root).journals[0].sources[0], source);
+  const manifest = buildRegistry({ root, outDir, history });
+  const bundled = bundledRegistry(root);
+  assert.equal(bundled.manifest.revision, manifest.revision);
+  assert.equal(
+    bundled.shards.journals,
+    readFileSync(join(outDir, manifest.files.journals.path), "utf8"),
+  );
+  assert.ok(
+    JSON.parse(bundled.shards.journals)[0].sources[0].aliases.includes(prior),
+  );
+  assert.doesNotMatch(bundled.shards.journals, /equivalence|optionalQuery/);
+  // A community edit can narrow matching without replacing the plugin.
+  const narrowed = {
+    ...rule,
+    version: rule.version + 1,
+    equivalence: { scope: "all", optionalQuery: { query: "" } },
+  };
+  writeFileSync(file, stringify(narrowed));
+  const revised = buildRegistry({ root, outDir, history, previous: history });
+  assert.notEqual(revised.revision, manifest.revision);
+  assert.deepEqual(readCatalog(root).journals[0].sources[0].aliases, [
+    ...original.aliases,
+    base + id + "&query=",
+    base + "query=&" + id,
+  ]);
+  writeFileSync(file, stringify({ ...rule, status: "withdrawn" }));
+  const next = buildRegistry({ root, outDir, history, previous: history });
+  assert.notEqual(next.revision, revised.revision);
+  assert.deepEqual(readCatalog(root).journals[0].sources[0], original);
+  writeFileSync(file, stringify(rule));
+  const publisher = join(root, "publishers/springer.yaml");
+  writeFileSync(
+    publisher,
+    stringify({
+      ...parse(readFileSync(publisher, "utf8")),
+      status: "withdrawn",
+    }),
+  );
+  assert.deepEqual(readCatalog(root).journals[0].sources[0], original);
+});
+
+test("only verified whole-journal sources with the exact reviewed homepage and feed get aliases", (t) => {
+  const root = isolatedCatalog(t);
+  const file = join(root, journalFile);
+  const journal = parse(readFileSync(file, "utf8"));
+  const original = journal.sources[0];
+  for (const [homepage, patch] of [
+    [journal.homepage, { scope: "topic" }],
+    [journal.homepage, { scope: "current-issue" }],
+    [journal.homepage, { status: "pending" }],
+    [journal.homepage, { status: "deprecated" }],
+    [journal.homepage, { officialUrl: base + id + "&query=term" }],
+    [journal.homepage, { officialUrl: base + id + "&" + id }],
+    [journal.homepage.replace("11412", "12345"), {}],
+    [journal.homepage.replace("link.springer.com", "other.test"), {}],
+  ]) {
+    writeFileSync(
+      file,
+      stringify({ ...journal, homepage, sources: [{ ...original, ...patch }] }),
+    );
+    assert.deepEqual(
+      readJournalInventory(root).journals[0].sources[0].aliases,
+      original.aliases,
+    );
+  }
+  // Repeating an alias on its own source is safe. A pending source must
+  // still reserve its identity before any new alias can be published.
+  writeFileSync(
+    file,
+    stringify({ ...journal, sources: [{ ...original, aliases: [prior] }] }),
+  );
+  assert.equal(
+    readCatalog(root).journals[0].sources[0].aliases.filter((a) => a === prior)
+      .length,
+    1,
+  );
+  writeFileSync(
+    file,
+    stringify({
+      ...journal,
+      sources: [
+        original,
+        {
+          sourceId: "pending",
+          scope: "topic",
+          officialUrl: prior,
+          status: "pending",
+        },
+      ],
+    }),
+  );
+  assert.throws(() => readCatalog(root), /conflicts/);
+});
+
+test("equivalence accepts only approved optional parameters on the matching operation", (t) => {
+  const root = copyRules(t);
+  const file = join(root, ruleFile);
+  const rule = parse(readFileSync(file, "utf8"));
+  for (const optionalQuery of [
+    {},
+    { token: "" },
+    { query: "keyword" },
+    { "search-within": "Topic" },
+    { "facet-journal-id": "11412" },
+    { query: "", sortBy: "newestFirst" },
+  ]) {
+    writeFileSync(
+      file,
+      stringify({ ...rule, equivalence: { scope: "all", optionalQuery } }),
+    );
+    assert.throws(() => readDiscoveryRules(root));
+  }
+  const frontiersFile = join(root, "discovery/frontiers-journal.yaml");
+  writeFileSync(file, stringify(rule));
+  writeFileSync(
+    frontiersFile,
+    stringify({
+      ...parse(readFileSync(frontiersFile, "utf8")),
+      equivalence: rule.equivalence,
+    }),
+  );
+  assert.throws(() => readDiscoveryRules(root));
+});
 
 test("a reviewed path or format revision takes effect only with a passing example", (t) => {
   const root = copyRules(t);

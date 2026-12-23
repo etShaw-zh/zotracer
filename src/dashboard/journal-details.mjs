@@ -7,6 +7,31 @@ const tr = (key, args) => l10n.t("journal-" + key, args);
 const issueForm =
   "https://github.com/etShaw-zh/zotracer/issues/new?template=registry-";
 
+// Only a successful check with a known item count can diagnose an empty feed.
+// A second address alone does not prove that Zotero skipped any articles.
+export function subscriptionHint(matches) {
+  const empty = matches.some((m) => !m.updateFailed && m.itemCount === 0);
+  if (matches.length > 1) {
+    const populated = matches.find((m) => !m.updateFailed && m.itemCount > 0);
+    return {
+      label: tr("duplicate"),
+      detail:
+        empty && populated
+          ? tr("duplicate-empty", { id: String(populated.libraryId) })
+          : tr("duplicate-help"),
+      warning: true,
+    };
+  }
+  if (empty)
+    return {
+      label: tr("no-items"),
+      detail: tr("no-items-help"),
+      warning: true,
+    };
+  if (matches[0]?.via === "alias")
+    return { label: tr("alias"), detail: tr("alias-help"), warning: false };
+}
+
 // One expanded source at a time. Changing variants must not leave a preview
 // beneath the wrong address, even if a native fetch ignores cancellation.
 export function journalDetails({
@@ -374,7 +399,7 @@ export function journalDetails({
 
   function render(
     { source, journal, matches, recommendation },
-    { manual, controls } = {},
+    { manualReason, controls } = {},
   ) {
     const body = node("div", "journal-details");
     if (recommendation)
@@ -395,12 +420,24 @@ export function journalDetails({
       local.append(
         node("strong", "", tr("matches", { count: matches.length })),
       );
+      const hint = subscriptionHint(matches);
+      if (hint)
+        local.append(
+          node(
+            "div",
+            hint.warning ? "journal-warning" : "journal-meta",
+            hint.detail,
+          ),
+        );
       for (const match of matches) {
         const entry = node("div", "journal-line");
         const label =
           tr(match.via) +
           " #" +
           match.libraryId +
+          (!match.updateFailed && Number.isSafeInteger(match.itemCount)
+            ? " · " + tr("item-count", { count: match.itemCount })
+            : "") +
           (match.updateFailed ? " · " + tr("failed") : "");
         entry.append(
           node(
@@ -417,8 +454,14 @@ export function journalDetails({
     if (source.statusReason)
       body.append(node("p", "journal-warning", source.statusReason));
     if (["active", "degraded"].includes(source.status)) {
-      if (manual)
-        body.append(node("p", "journal-manual-help", tr("manual-help")));
+      if (manualReason)
+        body.append(
+          node(
+            "div",
+            "journal-manual-help",
+            manualReason + " " + tr("manual-help"),
+          ),
+        );
       const variants = node("div", "journal-variants");
       for (const kind of ["official", "adapted"]) {
         const variant = address(source, kind, journal);

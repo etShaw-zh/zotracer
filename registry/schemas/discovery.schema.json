@@ -59,6 +59,23 @@
         },
         "homepagePath": { "type": "string", "maxLength": 100 },
         "feedPath": { "type": "string", "maxLength": 160 },
+        "equivalence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scope", "optionalQuery"],
+          "properties": {
+            "scope": { "const": "all" },
+            "optionalQuery": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "query": { "const": "" },
+                "search-within": { "const": "Journal" }
+              }
+            }
+          }
+        },
         "formats": {
           "type": "array",
           "minItems": 1,

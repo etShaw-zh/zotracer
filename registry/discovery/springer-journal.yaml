@@ -1,7 +1,7 @@
 kind: discovery
 id: springer-journal
 platform: springer
-version: 1
+version: 2
 minEngineVersion: 1
 status: active
 maintainer: ZoTracer registry maintainers
@@ -9,6 +9,11 @@ evidence: https://link.springer.com/search?facet-journal-id=10639
 operation: springer-search
 homepagePath: "/journal/{journalId}"
 feedPath: "/search.rss?facet-journal-id={journalId}"
+equivalence:
+  scope: all
+  optionalQuery:
+    search-within: Journal
+    query: ""
 example:
   homepage: https://link.springer.com/journal/12345
   expected:
