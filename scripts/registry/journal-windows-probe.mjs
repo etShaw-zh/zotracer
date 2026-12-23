@@ -111,6 +111,18 @@ export async function checkJournalWindows(
           find(w, ".journal-reason") &&
           find(w, ".journal-preview")?.disabled === false,
       );
+      check(find(w, ".journal-verify-source"));
+      const verify = find(w, "#journal-verify");
+      check(verify);
+      verify.click();
+      await until(
+        () =>
+          find(w, ".journal-verification") &&
+          !find(w, ".journal-verification").hidden &&
+          find(w, ".journal-verify-manual"),
+      );
+      find(w, ".journal-verify-close").click();
+      check(find(w, ".journal-verification").hidden);
       check(
         retired ? !find(w, control) : find(w, control)?.checked === !initial,
       );

@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ZoTracer 本地维护界面</title>
+    <style>
+      :root {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+        color-scheme: light dark;
+        --bg: #f6f8f6;
+        --panel: #ffffff;
+        --ink: #1d2321;
+        --muted: #62706a;
+        --line: #dce3df;
+        --accent: #078866;
+        --warn: #98601b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1411;
+          --panel: #131c18;
+          --ink: #edf4f0;
+          --muted: #9db0a6;
+          --line: #26332d;
+          --accent: #6ee7b7;
+          --warn: #f7be70;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      header {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0;
+      }
+      main {
+        padding: 16px 20px 60px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      nav,
+      .row,
+      .actions,
+      .filters {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button[aria-pressed="true"],
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #06110d;
+        font-weight: 600;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 90px;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 12px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        min-width: 0;
+      }
+      .stats {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .stat {
+        font-size: 12px;
+        padding: 4px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--muted);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 7px 6px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+        gap: 14px;
+        align-items: start;
+      }
+      .detail {
+        position: sticky;
+        top: 10px;
+        max-height: calc(100vh - 30px);
+        overflow: auto;
+      }
+      .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 14px;
+        font-size: 13px;
+      }
+      .detail-grid dt {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .detail-grid dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        margin: 0;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 260px;
+        overflow: auto;
+        user-select: all;
+      }
+      .status {
+        min-height: 20px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .detail {
+          position: static;
+          max-height: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>ZoTracer 本地维护界面</h1>
+      <span class="muted"
+        >仅本机回环 · 不访问出版社或 GitHub · 不写入正式目录</span
+      >
+    </header>
+    <main>
+      <nav aria-label="维护视图">
+        <button type="button" data-view="candidates" aria-pressed="true">
+          候选期刊
+        </button>
+        <button type="button" data-view="verification" aria-pressed="false">
+          待核验
+        </button>
+        <button type="button" data-view="listed" aria-pressed="false">
+          已收录
+        </button>
+        <button type="button" data-view="adapters" aria-pressed="false">
+          适配管理
+        </button>
+        <button type="button" data-view="anomalies" aria-pressed="false">
+          异常来源
+        </button>
+      </nav>
+      <div class="panel stats" id="stats" aria-live="polite"></div>
+      <div class="panel filters" role="search">
+        <label
+          >搜索
+          <input
+            id="filter-search"
+            type="search"
+            placeholder="刊名、编号、来源…"
+        /></label>
+        <label
+          >学科
+          <select id="filter-discipline">
+            <option value="">全部</option>
+          </select></label
+        >
+        <label
+          >平台
+          <select id="filter-platform">
+            <option value="">全部</option>
+          </select></label
+        >
+        <label
+          >状态
+          <select id="filter-status">
+            <option value="">全部</option>
+          </select></label
+        >
+        <button type="button" id="filter-reset">重置</button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <section class="layout">
+        <div class="panel" id="view" aria-live="polite"></div>
+        <aside class="panel detail" id="detail" hidden>
+          <h2 style="margin: 0 0 8px; font-size: 15px">候选详情</h2>
+          <div id="detail-body"></div>
+        </aside>
+      </section>
+    </main>
+    <script>
+      (function () {
+        const state = {
+          data: null,
+          view: "candidates",
+          selected: new Set(),
+          detailId: null,
+          filters: { search: "", discipline: "", platform: "", status: "" },
+          lastMessage: "",
+        };
+        const $ = (id) => document.getElementById(id);
+        function el(tag, attrs, ...children) {
+          const node = document.createElement(tag);
+          if (attrs) {
+            for (const [key, value] of Object.entries(attrs)) {
+              if (value === undefined || value === null || value === false)
+                continue;
+              if (key === "class") node.className = value;
+              else if (key.startsWith("on"))
+                node.addEventListener(key.slice(2).toLowerCase(), value);
+              else if (key === "text") node.textContent = String(value);
+              else node.setAttribute(key, value === true ? "" : String(value));
+            }
+          }
+          for (const child of children.flat()) {
+            if (child === null || child === undefined) continue;
+            node.append(
+              child.nodeType ? child : document.createTextNode(String(child)),
+            );
+          }
+          return node;
+        }
+        function status(text, isError) {
+          $("status").textContent = text || "";
+          $("status").className = "status" + (isError ? " warn" : "");
+        }
+        async function api(path, options) {
+          const response = await fetch(path, options || {});
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || "请求失败");
+          return data;
+        }
+        function matches(item) {
+          const query = state.filters.search.trim().toLowerCase();
+          if (query) {
+            const haystack = JSON.stringify(item).toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          if (
+            state.filters.discipline &&
+            (item.discipline || "") !== state.filters.discipline
+          )
+            return false;
+          if (
+            state.filters.platform &&
+            (item.platform || "") !== state.filters.platform
+          )
+            return false;
+          if (
+            state.filters.status &&
+            (item.status || item.review?.decision || item.decision || "") !==
+              state.filters.status
+          )
+            return false;
+          return true;
+        }
+        function uniqueOptions(items, key) {
+          const values = new Set();
+          for (const item of items) {
+            const value = typeof key === "function" ? key(item) : item[key];
+            if (value) values.add(String(value));
+          }
+          return [...values].sort();
+        }
+        function renderFilters() {
+          const d = state.data;
+          const candidates = d.candidates;
+          const queue = d.verificationQueue;
+          const listed = d.listed;
+          const disciplineOptions = new Set([
+            ...uniqueOptions(
+              candidates,
+              (c) => c.disciplines && c.disciplines[0],
+            ),
+            ...uniqueOptions(queue, "discipline"),
+            ...uniqueOptions(listed, "discipline"),
+          ]);
+          const platformOptions = new Set([
+            ...uniqueOptions(queue, "platform"),
+            ...uniqueOptions(listed, "platform"),
+          ]);
+          const statusOptions = new Set([
+            ...uniqueOptions(candidates, (c) => c.review && c.review.decision),
+            ...uniqueOptions(queue, "status"),
+            ...uniqueOptions(listed, "status"),
+            ...uniqueOptions(d.anomalies, "status"),
+          ]);
+          for (const [id, values, current] of [
+            [
+              "filter-discipline",
+              [...disciplineOptions].sort(),
+              state.filters.discipline,
+            ],
+            [
+              "filter-platform",
+              [...platformOptions].sort(),
+              state.filters.platform,
+            ],
+            ["filter-status", [...statusOptions].sort(), state.filters.status],
+          ]) {
+            const select = $(id);
+            const keep = current;
+            select.replaceChildren(
+              el("option", { value: "" }, "全部"),
+              ...[...values]
+                .sort()
+                .map((value) => el("option", { value }, value)),
+            );
+            select.value = values.includes(keep) ? keep : "";
+          }
+        }
+        function stats() {
+          const c = state.data.counts;
+          $("stats").replaceChildren(
+            el("span", { class: "stat" }, "候选 " + c.candidates),
+            el("span", { class: "stat" }, "待核验 " + c.verificationQueue),
+            el("span", { class: "stat" }, "已收录来源 " + c.listed),
+            el("span", { class: "stat" }, "适配模板 " + c.adapters),
+            el("span", { class: "stat" }, "异常 " + c.anomalies),
+            el("span", { class: "stat" }, "快照 " + state.data.generatedAt),
+          );
+        }
+        async function load() {
+          try {
+            state.data = await api("/api/state");
+            renderFilters();
+            stats();
+            render();
+            if (state.detailId) openDetail(state.detailId);
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        function empty(text) {
+          return el("p", { class: "muted" }, text);
+        }
+        function table(headers, rows) {
+          if (!rows.length) return empty("当前筛选下没有条目。");
+          return el(
+            "div",
+            { style: "overflow:auto" },
+            el(
+              "table",
+              null,
+              el(
+                "thead",
+                null,
+                el(
+                  "tr",
+                  null,
+                  headers.map((h) => el("th", null, h)),
+                ),
+              ),
+              el(
+                "tbody",
+                null,
+                rows.map((cells) =>
+                  el(
+                    "tr",
+                    null,
+                    cells.map((cell) => el("td", null, cell)),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        function renderCandidates() {
+          const rows = state.data.candidates.filter(matches);
+          const toolbar = el(
+            "div",
+            {
+              class: "row",
+              style: "justify-content:space-between;margin-bottom:8px",
+            },
+            el(
+              "strong",
+              null,
+              "候选期刊 " + rows.length + " / " + state.data.candidates.length,
+            ),
+            el(
+              "div",
+              { class: "row" },
+              el(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => {
+                    state.selected = new Set(rows.map((c) => c.candidateId));
+                    render();
+                  },
+                },
+                "全选当前",
+              ),
+              el(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => {
+                    state.selected.clear();
+                    render();
+                  },
+                },
+                "清空选择",
+              ),
+              el(
+                "button",
+                { type: "button", class: "primary", onClick: exportTasks },
+                "导出所选任务",
+              ),
+            ),
+          );
+          const list = table(
+            ["选择", "刊名 / 编号", "来源", "比对", "审核", "缺项", "操作"],
+            rows.map((c) => [
+              el("input", {
+                type: "checkbox",
+                checked: state.selected.has(c.candidateId),
+                "aria-label": "选择 " + c.title,
+                onChange: (event) => {
+                  if (event.target.checked) state.selected.add(c.candidateId);
+                  else state.selected.delete(c.candidateId);
+                },
+              }),
+              el(
+                "div",
+                null,
+                el("strong", null, c.title || "(无标题)"),
+                el(
+                  "div",
+                  { class: "muted" },
+                  c.candidateId + (c.openAlexId ? " · " + c.openAlexId : ""),
+                ),
+              ),
+              c.origin +
+                (c.addresses && c.addresses.length
+                  ? " · " + c.addresses.length + " 个地址"
+                  : ""),
+              el(
+                "span",
+                {
+                  class:
+                    c.comparison && c.comparison.decision === "conflict"
+                      ? "warn"
+                      : "",
+                },
+                (c.comparison && c.comparison.decision) || "—",
+              ),
+              c.review ? c.review.decision : "pending",
+              (c.missing || []).join(", ") || "—",
+              el(
+                "div",
+                { class: "row" },
+                el(
+                  "button",
+                  { type: "button", onClick: () => openDetail(c.candidateId) },
+                  "详情",
+                ),
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => markReview(c.candidateId, "accepted"),
+                  },
+                  "采纳",
+                ),
+              ),
+            ]),
+          );
+          const result = el(
+            "div",
+            null,
+            toolbar,
+            list,
+            el("div", { id: "export-output" }),
+          );
+          return result;
+        }
+        async function exportTasks() {
+          const ids = [...state.selected];
+          if (!ids.length) {
+            status("请先选择候选期刊。", true);
+            return;
+          }
+          try {
+            const drafts = [];
+            for (const id of ids) {
+              drafts.push(
+                await api(
+                  "/api/candidates/" + encodeURIComponent(id) + "/task-draft",
+                  {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: "{}",
+                  },
+                ),
+              );
+            }
+            const text = drafts
+              .map(
+                (d) =>
+                  "# " + d.candidateId + "\n" + d.yaml + "\n" + d.replyDraft,
+              )
+              .join("\n---\n\n");
+            const out = $("export-output");
+            if (out) {
+              out.replaceChildren(
+                el(
+                  "h3",
+                  { style: "font-size:14px;margin:12px 0 6px" },
+                  "导出任务草稿（" + drafts.length + "）",
+                ),
+                el("pre", { id: "export-text" }, text),
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: async () => {
+                      await copy(text);
+                      status("任务草稿已复制。");
+                    },
+                  },
+                  "复制草稿",
+                ),
+                el(
+                  "span",
+                  { class: "muted" },
+                  " 未写入正式任务快照或 GitHub。",
+                ),
+              );
+            }
+            status("已生成 " + drafts.length + " 份任务草稿。");
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        function renderVerification() {
+          const rows = state.data.verificationQueue.filter(matches);
+          const importControls = el(
+            "div",
+            { class: "panel", style: "margin-top:12px" },
+            el(
+              "h3",
+              { style: "font-size:14px;margin:0 0 6px" },
+              "导入验证报告",
+            ),
+            el(
+              "p",
+              { class: "muted", style: "margin:0 0 8px" },
+              "只读取本地结构化报告，不联网、不修改正式目录。",
+            ),
+            el("input", {
+              type: "file",
+              id: "report-file",
+              accept: "application/json,.json",
+              onChange: importReports,
+            }),
+          );
+          const reports = state.data.reports || [];
+          const reportBlock = el(
+            "div",
+            { class: "panel", style: "margin-top:12px" },
+            el(
+              "h3",
+              { style: "font-size:14px;margin:0 0 6px" },
+              "最近导入结果（" + reports.length + "）",
+            ),
+            reports.length
+              ? el("pre", null, JSON.stringify(reports.at(-1), null, 2))
+              : empty("尚无导入记录。"),
+          );
+          const tasks = state.data.tasks || [];
+          const targets = state.data.targets || [];
+          const taskBlock = el(
+            "div",
+            { class: "panel", style: "margin-top:12px" },
+            el(
+              "h3",
+              { style: "font-size:14px;margin:0 0 6px" },
+              "任务与验证目标",
+            ),
+            el(
+              "p",
+              { class: "muted" },
+              "本地任务 " +
+                tasks.length +
+                " 项（公开 " +
+                tasks.filter((t) => t.public && t.open).length +
+                "）；审核验证目标 " +
+                targets.length +
+                " 项。",
+            ),
+          );
+          return el(
+            "div",
+            null,
+            el(
+              "strong",
+              null,
+              "待核验 " +
+                rows.length +
+                " / " +
+                state.data.verificationQueue.length,
+            ),
+            table(
+              ["类型", "刊名", "标识", "范围", "状态", "缺项", "审核"],
+              rows.map((item) => [
+                item.kind === "candidate" ? "候选" : "正式来源",
+                item.title,
+                item.candidateId
+                  ? item.candidateId +
+                    (item.addressId ? " · " + item.addressId : "")
+                  : item.journalId + " · " + item.sourceId,
+                item.scope || "—",
+                el(
+                  "span",
+                  {
+                    class: [
+                      "failed",
+                      "blocked",
+                      "withdrawn",
+                      "degraded",
+                    ].includes(item.status)
+                      ? "warn"
+                      : "",
+                  },
+                  item.status || "—",
+                ),
+                (item.missing || []).join(", ") || "—",
+                item.review || "—",
+              ]),
+            ),
+            taskBlock,
+            importControls,
+            reportBlock,
+          );
+        }
+        async function importReports(event) {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          try {
+            if (file.size > 2 * 1024 * 1024) throw new Error("文件过大");
+            const parsed = JSON.parse(await file.text());
+            const entries = Array.isArray(parsed) ? parsed : parsed.entries;
+            if (!Array.isArray(entries)) throw new Error("需要 entries 数组");
+            const result = await api("/api/reports/import", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ entries }),
+            });
+            status(
+              "已导入：接受 " +
+                result.summary.accepted +
+                "，拒绝 " +
+                result.summary.rejected +
+                "，历史 " +
+                result.summary.historical +
+                "，重复 " +
+                result.summary.duplicates +
+                "。",
+            );
+            await load();
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        function renderListed() {
+          const rows = state.data.listed.filter(matches);
+          return el(
+            "div",
+            null,
+            el(
+              "strong",
+              null,
+              "已收录来源 " + rows.length + " / " + state.data.listed.length,
+            ),
+            table(
+              [
+                "刊名",
+                "期刊 ID",
+                "来源 ID",
+                "平台",
+                "学科",
+                "语言",
+                "状态",
+                "核验",
+              ],
+              rows.map((item) => [
+                item.title,
+                item.journalId,
+                item.sourceId,
+                item.platform,
+                item.discipline,
+                (item.languages || []).join(", "),
+                el(
+                  "span",
+                  { class: item.status === "degraded" ? "warn" : "" },
+                  item.status +
+                    (item.statusReason ? " · " + item.statusReason : ""),
+                ),
+                item.verifiedAt || "—",
+              ]),
+            ),
+          );
+        }
+        function renderAdapters() {
+          const a = state.data.adapters;
+          const rules = a.rules.map((rule) => [
+            rule.id,
+            rule.platform,
+            "v" + rule.version,
+            rule.status,
+            rule.minEngineVersion,
+            rule.bindings
+              .map(
+                (b) => b.sourceId + (b.released ? "（已发布）" : "（未发布）"),
+              )
+              .join(", ") || "—",
+          ]);
+          const batch = el(
+            "div",
+            { class: "panel", style: "margin-top:12px" },
+            el(
+              "h3",
+              { style: "font-size:14px;margin:0 0 6px" },
+              "审核批次摘要",
+            ),
+            el(
+              "p",
+              { class: "muted" },
+              "粘贴 review-batch 的 plan 与 state JSON，生成只读摘要与草稿。",
+            ),
+            el(
+              "label",
+              null,
+              "Plan JSON",
+              el("textarea", { id: "batch-plan", placeholder: "计划 JSON" }),
+            ),
+            el(
+              "label",
+              null,
+              "State JSON",
+              el("textarea", { id: "batch-state", placeholder: "状态 JSON" }),
+            ),
+            el(
+              "button",
+              { type: "button", class: "primary", onClick: summarizeBatch },
+              "生成审核摘要",
+            ),
+            el("pre", { id: "batch-result", hidden: true }),
+          );
+          return el(
+            "div",
+            null,
+            el(
+              "strong",
+              null,
+              "适配模板 " +
+                a.rules.length +
+                "，已发布绑定 " +
+                a.publishedBindings.length +
+                "，永久撤回模板 " +
+                a.withdrawn.length,
+            ),
+            table(["模板", "平台", "版本", "状态", "最低引擎", "绑定"], rules),
+            el(
+              "p",
+              { class: "muted" },
+              "发布清单：" + (a.release.join(", ") || "空"),
+            ),
+            batch,
+          );
+        }
+        async function summarizeBatch() {
+          const out = $("batch-result");
+          try {
+            const plan = JSON.parse($("batch-plan").value);
+            const stateValue = JSON.parse($("batch-state").value);
+            const result = await api("/api/review-batch/summarize", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ plan, state: stateValue }),
+            });
+            out.hidden = false;
+            out.textContent = JSON.stringify(
+              {
+                summary: result.summary,
+                pending: result.pending,
+                drafts: result.drafts.map((d) => d.sourceId),
+                adaptationSuggestions: result.adaptationSuggestions,
+              },
+              null,
+              2,
+            );
+            status("已生成审核摘要。");
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        function renderAnomalies() {
+          const rows = state.data.anomalies.filter(matches);
+          return el(
+            "div",
+            null,
+            el(
+              "strong",
+              null,
+              "异常来源 " + rows.length + " / " + state.data.anomalies.length,
+            ),
+            table(
+              ["类型", "标题", "标识", "状态", "原因"],
+              rows.map((item) => [
+                item.kind,
+                item.title,
+                item.sourceId || item.addressId || item.candidateId || "—",
+                el("span", { class: "warn" }, item.status),
+                item.reason || "—",
+              ]),
+            ),
+          );
+        }
+        function render() {
+          const view = $("view");
+          if (!state.data) return;
+          const builders = {
+            candidates: renderCandidates,
+            verification: renderVerification,
+            listed: renderListed,
+            adapters: renderAdapters,
+            anomalies: renderAnomalies,
+          };
+          view.replaceChildren(builders[state.view]());
+        }
+        function reviewButtons(candidate) {
+          return el(
+            "div",
+            { class: "row" },
+            el("input", {
+              id: "review-note",
+              type: "text",
+              placeholder: "审核备注（公开前请核对）",
+              value: (candidate.review && candidate.review.note) || "",
+            }),
+            ...[
+              ["accepted", "采纳"],
+              ["needs-info", "待补"],
+              ["conflict", "冲突"],
+              ["deferred", "暂缓"],
+            ].map(([decision, label]) =>
+              el(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => {
+                    const note = $("review-note").value;
+                    markReview(candidate.candidateId, decision, note);
+                  },
+                },
+                label,
+              ),
+            ),
+          );
+        }
+        async function openDetail(id) {
+          state.detailId = id;
+          try {
+            const candidate = await api(
+              "/api/candidates/" + encodeURIComponent(id),
+            );
+            const detail = $("detail");
+            detail.hidden = false;
+            const body = $("detail-body");
+            const rows = [
+              ["候选编号", candidate.candidateId],
+              ["刊名", candidate.title || "—"],
+              ["OpenAlex", candidate.openAlexId || "—"],
+              [
+                "ISSN / ISSN-L",
+                [...(candidate.issns || []), candidate.issnL]
+                  .filter(Boolean)
+                  .join(" / ") || "—",
+              ],
+              ["官网", candidate.homepage || "—"],
+              [
+                "学科 / 方向",
+                [
+                  ...(candidate.disciplines || []),
+                  ...(candidate.suggestedTopics || []),
+                ].join(", ") || "—",
+              ],
+              [
+                "比对结论",
+                (candidate.comparison && candidate.comparison.decision) || "—",
+              ],
+              ["当前缺项", (candidate.missing || []).join(", ") || "无"],
+              [
+                "审核结论",
+                (candidate.review && candidate.review.decision) || "pending",
+              ],
+            ];
+            const contributions = candidate.contributions || [];
+            const issues = contributions
+              .map((item) => item.issueNumber)
+              .filter((n) => n);
+            const taskIds = contributions
+              .map((item) => item.taskId)
+              .filter(Boolean);
+            const reports = (state.data.reports || [])
+              .flatMap(
+                (entry) => entry.result?.reports || entry.result?.report || [],
+              )
+              .filter(
+                (report) =>
+                  report &&
+                  (taskIds.includes(report.taskId) ||
+                    report.taskId === candidate.candidateId ||
+                    issues.includes(report.issueNumber)),
+              );
+            const addresses = (candidate.addresses || []).map((address) =>
+              el(
+                "li",
+                null,
+                (address.sourceId || address.addressId) +
+                  " · " +
+                  (address.scope || "范围待定") +
+                  " · " +
+                  (address.officialUrl || "地址待定") +
+                  " · 核验：" +
+                  (address.verification?.status || "pending") +
+                  (address.verification?.note
+                    ? "（" + address.verification.note + "）"
+                    : ""),
+              ),
+            );
+            body.replaceChildren(
+              el(
+                "dl",
+                { class: "detail-grid" },
+                rows.flatMap(([k, v]) => [
+                  el("dt", null, k),
+                  el("dd", null, v),
+                ]),
+              ),
+              el(
+                "h3",
+                { style: "font-size:13px;margin:12px 0 4px" },
+                "关联 Issue 与贡献",
+              ),
+              contributions.length
+                ? el(
+                    "ul",
+                    null,
+                    contributions.map((item) =>
+                      el(
+                        "li",
+                        null,
+                        item.kind +
+                          (item.issueNumber
+                            ? " · Issue #" + item.issueNumber
+                            : "") +
+                          (item.taskId
+                            ? " · " +
+                              item.taskId +
+                              " r" +
+                              (item.revision ?? "?")
+                            : "") +
+                          (item.resolution ? " · " + item.resolution : ""),
+                      ),
+                    ),
+                  )
+                : empty("暂无贡献记录。"),
+              el(
+                "h3",
+                { style: "font-size:13px;margin:12px 0 4px" },
+                "订阅范围与核验",
+              ),
+              addresses.length
+                ? el("ul", null, addresses)
+                : empty("暂无地址。"),
+              el(
+                "h3",
+                { style: "font-size:13px;margin:12px 0 4px" },
+                "社区报告",
+              ),
+              reports.length
+                ? el(
+                    "ul",
+                    null,
+                    reports.map((report) =>
+                      el(
+                        "li",
+                        null,
+                        report.taskId +
+                          " r" +
+                          report.taskRevision +
+                          " · " +
+                          report.method +
+                          " · " +
+                          report.outcome +
+                          " · " +
+                          report.replyRef,
+                      ),
+                    ),
+                  )
+                : empty("没有匹配的已导入报告。"),
+              el(
+                "h3",
+                { style: "font-size:13px;margin:12px 0 4px" },
+                "审核标记",
+              ),
+              reviewButtons(candidate),
+              el(
+                "div",
+                { class: "row", style: "margin-top:10px" },
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => generateDraft(candidate.candidateId),
+                  },
+                  "生成任务摘要与回复草稿",
+                ),
+              ),
+              el("div", { id: "draft-output" }),
+            );
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        async function markReview(id, decision, note) {
+          try {
+            await api("/api/candidates/" + encodeURIComponent(id) + "/review", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ decision, note: note || undefined }),
+            });
+            status("已记录审核结论：" + decision + "。");
+            await load();
+            if (state.detailId === id) await openDetail(id);
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        async function generateDraft(id) {
+          try {
+            const draft = await api(
+              "/api/candidates/" + encodeURIComponent(id) + "/task-draft",
+              {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: "{}",
+              },
+            );
+            const out = $("draft-output");
+            out.replaceChildren(
+              el(
+                "h3",
+                { style: "font-size:13px;margin:10px 0 4px" },
+                "任务草稿（未公开）",
+              ),
+              el("pre", null, draft.yaml),
+              el(
+                "h3",
+                { style: "font-size:13px;margin:10px 0 4px" },
+                "回复草稿",
+              ),
+              el("pre", null, draft.replyDraft),
+              el(
+                "button",
+                {
+                  type: "button",
+                  onClick: async () => {
+                    await copy(draft.yaml + "\n\n" + draft.replyDraft);
+                    status("草稿已复制。");
+                  },
+                },
+                "复制草稿",
+              ),
+            );
+            status("已生成任务与回复草稿。");
+          } catch (error) {
+            status(error.message, true);
+          }
+        }
+        async function copy(text) {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              return true;
+            }
+          } catch (_error) {
+            /* fall through */
+          }
+          return false;
+        }
+        document.querySelectorAll("[data-view]").forEach((button) => {
+          button.addEventListener("click", () => {
+            state.view = button.dataset.view;
+            document
+              .querySelectorAll("[data-view]")
+              .forEach((item) =>
+                item.setAttribute("aria-pressed", String(item === button)),
+              );
+            render();
+          });
+        });
+        for (const id of [
+          "filter-search",
+          "filter-discipline",
+          "filter-platform",
+          "filter-status",
+        ]) {
+          const node = $(id);
+          node.addEventListener("input", () => {
+            const key = id.replace("filter-", "");
+            state.filters[key] = node.value;
+            render();
+          });
+          node.addEventListener("change", () => {
+            const key = id.replace("filter-", "");
+            state.filters[key] = node.value;
+            render();
+          });
+        }
+        $("filter-reset").addEventListener("click", () => {
+          state.filters = {
+            search: "",
+            discipline: "",
+            platform: "",
+            status: "",
+          };
+          $("filter-search").value = "";
+          renderFilters();
+          render();
+        });
+        load();
+      })();
+    </script>
+  </body>
+</html>

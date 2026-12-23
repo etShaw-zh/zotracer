@@ -1,0 +1,39 @@
+journalId: springer-12144
+title: Current Psychology
+publisher: springer-nature
+homepage: https://link.springer.com/journal/12144
+issn: 1046-1310
+eissn: 1936-4733
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+classificationBasis: Current Psychology is indexed by OpenAlex under Organizational Behavior and Human Resource Management, Experimental and Cognitive Psychology, Clinical Psychology with leading topics Job Satisfaction and Organizational Behavior; Anxiety, Depression, Psychometrics, Treatment, Cognitive Processes; Personality Traits and Psychology; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: springer-12144-all
+    scope: all
+    officialUrl: https://link.springer.com/search.rss?facet-journal-id=12144
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：作者、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:21:40.706Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 0 条、日期 20 条、摘要 0 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: missing
+          date: native
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

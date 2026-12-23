@@ -1,0 +1,40 @@
+journalId: plos-global-public-health
+title: PLOS Global Public Health
+publisher: plos
+homepage: https://journals.plos.org/globalpublichealth/
+eissn: 2767-3375
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: health-sciences
+  secondary:
+    - clinical-medicine
+classificationBasis: PLOS Global Public Health is indexed by OpenAlex under Pediatrics, Perinatology and Child Health, Infectious Diseases, Health with leading topics Global Maternal and Child Health; HIV/AIDS Research and Interventions; Tuberculosis Research and Epidemiology; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: plos-global-public-health-all
+    scope: all
+    officialUrl: https://journals.plos.org/globalpublichealth/feed/atom
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:23:10.884Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 30 条，标题与链接均与原生条目一致。含作者 30 条、日期 30 条、摘要 30 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -13,6 +13,35 @@
 
 没有订阅地址时，选择“推荐未收录的期刊”，核对刊名后即可提交。已有公开地址时，选择“推荐期刊订阅源”，每个独立范围分别提交。`online-first` 表示在线优先，`current-issue` 表示最新一期，`all` 表示全部文章，`topic` 表示特定专题。投稿不会触发抓取、订阅、安装或自动发布。
 
+**最小可复制示例。** 下列工作均无需安装 Node.js、Docker 或开发环境：
+
+- 只报刊名（推荐未收录期刊表单）：`刊名：示例教育研究`，ISSN 可不填。
+- 完整订阅源投稿（表单或 PR）：填写刊名、官网、公开 Feed 地址，并二选一或分别标明范围，例如 `范围：current-issue（最新一期）`。同一本刊的“在线优先”和“最新一期”分别提交。
+- 分类纠错（“分类与词表”评论，或下文仅改分类的 YAML PR）：`刊名：示例教育研究；建议主学科：教育学；关联学科：计算机与信息科学；依据：官网办刊范围链接`。
+- 手测回复（直接评论到原 Issue）：`2026-12-23；macOS 26；Zotero 10.0.11；在 Zotero 从网址手动订阅，连续刷新两次，均读取 20 条，无重复；文章链接可打开；未测其他系统。`
+
+## 任务、认领与回复
+
+经审核、仍开放且获准公开的任务摘要在 `community/tasks/<taskId>.yaml` 维护，构建时单独生成官网的 `/community/tasks.json`。官网不抓取 Issue 正文、评论或个人资料，也不把任务变成订阅操作。维护者在初审、结论变化、改址、暂缓或关闭时同步递增 `revision` 和 `updatedAt`；草稿使用 `open: false` 与 `public: false` 且暂不填写 `issueNumber`，确认真实 Issue 并完成查重后才开放。Schema 见 `schemas/community-task.schema.json`，合成样例见 `fixtures/community/`。摘要只写刊名、学科与平台（可未知）、主状态、参与提示、双语问题摘要、操作说明与完成条件，禁止写入订阅地址、报告或个人资料。
+
+**标签约定。** 每项任务只保留一个主状态；目录状态仍按审核流程维护，标签或关闭事件不会自动改目录、发布规则或订阅。
+
+| 用途                         | 标签                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 资源与工作类型               | `journal`，按需叠加 `rss-discovery`、`rss-adapter`、`taxonomy`                                            |
+| 当前需要的工作（单一主状态） | `needs-triage`、`needs-source`、`needs-verification`、`needs-adaptation`、`needs-fix`、`ready-for-review` |
+| 参与提示                     | `good first issue`、`help wanted`、`no-code`                                                              |
+
+**认领、复测、交接与结案示例。**
+
+- 认领：`认领“在 macOS 上复测该地址”。我准备使用 macOS 26 与 Zotero 10.0.11，完成两次刷新后回复结果。`
+- 多人独立复测：不同网络或系统可并行回复；每条记录单独写明日期、系统、Zotero 版本、步骤、两次刷新结果、异常与未测项，不能互相替代。
+- 无法继续时交接：`已核对官网订阅页并确认地址与范围，尚未在 Zotero 实测；待他人补两次刷新结果。`
+- 结论冲突：保留双方环境和结果，由维护者复核；不要把其中一条改成另一条。
+- 维护者结案：写明处理结论、关联 PR、已发布版本或批次，以及仍有限制和后续任务；需要交付的变更在核对发布后关闭。暂缓时说明缺口与复核条件，问题复发可重开并补充新证据。
+
+评论、标签与关闭事件都不会自动抓取地址、改写目录或发布规则。
+
 ## 维护者审核
 
 **只有刊名的推荐。** 将推荐记为待查线索。先用刊名、历史别名和可用的 ISSN 核对已收录、待审及撤回记录，避免重复建档或恢复已撤回的来源。遇到同名期刊时可请推荐者补充公开的识别信息。确认期刊身份后，按[发现模板与逐源核验](#发现模板与逐源核验)查找官方入口。补齐刊名、官网、公开 Feed 地址和内容范围后，再走[订阅源审核](#期刊与订阅源)。没有找到可验证的公开源时保留线索，不发布占位地址。
@@ -51,6 +80,48 @@ node scripts/registry/import-openalex.mjs --input logs/openalex/education-01/
 
 核对优先使用通过校验的 ISSN / ISSN-L 和规范化全名。跨页内容一致的记录只列一次。学科建议只使用已核实的子领域映射，研究方向建议只使用现有词表中与主题全名相符的名称。主题命中也可能来自跨学科期刊，务必人工核对。导入不会访问期刊网站、更新正式 YAML、撤回缺席期刊或发布订阅源。补齐刊名、官网、Feed 地址和范围后，再按下节审核。
 
+### 本地候选库与批次
+
+[`candidate-store.mjs`](../scripts/registry/candidate-store.mjs) 在已忽略的 `logs/candidates/` 保存候选批次、人工裁决与核验历史。该目录仅在本机使用，不进入正式目录、官网快照或 XPI。导入时加 `--store-batch <批次名>` 可保留上游来源、查询范围、游标、采集时间与模板版本；不加时仍只输出原差异表。
+
+```sh
+node scripts/registry/import-openalex.mjs --input registry/fixtures/candidates/openalex-pages.json --store-batch education-01
+node scripts/registry/candidate-store.mjs --root . --list
+```
+
+- 候选按 OpenAlex ID、ISSN-L、各介质 ISSN、规范化刊名和历史别名查重。同名异刊、ISSN 冲突和带未决冲突的上游记录不会按标题合并，保留独立候选并记录 `conflicts` 供复核。已有 `review` 裁决与关联贡献不会因重复导入改变。
+- 导入判定 `comparison.decision`（`new`、`matched`、`changed`、`conflict`、`incomplete`）与每个地址的 `verification.status`（`pending`、`passed`、`failed`、`blocked`、`deferred`、`withdrawn`）分开保存。每次核验记录时间、模板版本、证据和说明。
+- 贡献记录区分 `openalex`、`title-lead`、`full-submission`、`classification` 与 `retest`，可关联主 Issue、关联 Issue、任务编号与修订号、公开证据、缺项和结论。一个候选可关联多个任务及范围，`history` 保留合并与复核过程。
+- 同名未完成批次可续跑；已完成批次同名重放幂等，换名重放不重复建档。损坏的批次或候选文件会被拒绝，不会覆盖已有记录。与正式目录中已撤回来源对应的候选保留警示且不会据此恢复来源。
+- 仅当刊名、官网、公开 Feed 地址和内容范围齐全时，`toJournalSubmission()` 才返回可交给 [`candidates.mjs`](../scripts/registry/candidates.mjs) 的投稿对象。本地候选编号不是正式 `journalId`；审核后仍需按下方流程提交期刊 YAML 与核验记录。
+
+离线验证：`node --test tests/registry-candidate-store.test.cjs`。
+
+### 学科覆盖与分类修订
+
+[覆盖报告](../scripts/registry/coverage-report.mjs)按主学科、平台、语言和来源状态汇总本地正式目录，并列出清单中的待审及退役记录。运行下面的命令可在标准输出得到 JSON；它不访问网络，也不写入站点或插件快照。
+
+```sh
+node scripts/registry/coverage-report.mjs
+```
+
+- `listed` 只计入至少有一个 `active` 或 `degraded` 来源的期刊和来源；`pending` 单列。首次快照可复算 41 本正式期刊（教育学 30、计算机与信息科学 10、心理学 1）和 6 本待审期刊。综合刊计入 `multidisciplinary`，不会重复计入各主学科。
+- 平台只依据已审核的[`publishers/`](publishers/)和[`discovery/`](discovery/)模板，对未命中主页保留 `unknown`。语言按期刊声明的每种语言分别计数，并另计多语种期刊。同一 `journalId` 的多个来源只计一本期刊、来源数分别统计。
+- OpenAlex 子领域按[`disciplines.yaml`](taxonomy/disciplines.yaml)中人工核实的 `openalex` 代码映射：教育学 `3304`、心理学 `3200/3202–3207`、计算机与信息科学 `1702–1712`。每个映射应同时写明 `openalexScope` 和 `openalexBasis`；代码不得在词表内重复。未映射或歧义代码进入报告的 `manualReview`，不自动猜测学科。
+- 分类修订通过“分类与词表”Issue 表单提供刊名、建议分类和办刊范围链接。[`classification.mjs`](../scripts/registry/classification.mjs) 可用中英文名称、别名、旧 ID 核对词表，并拒绝未知或歧义标签。不同贡献者的冲突建议保留待复核，不自动采用。
+
+只改分类的单刊 PR 示例（除以下两字段外不改动文件其他内容）：
+
+```yaml
+classification:
+  primary: education
+  secondary: [computer-science, psychology]
+  topics: [educational-technology, learning-analytics]
+classificationBasis: 官网办刊范围说明同时覆盖教育技术、学习科学与心理学议题。
+```
+
+分类修订不得改动 `journalId`、`sourceId`、官方地址、来源状态或核验记录；修改来源身份或地址须重新按审核和实机复测流程处理。仅分类与分类依据变化时无需重做订阅实测，但应通过 `node --test tests/registry-coverage.test.cjs`、`node --test tests/registry-build.test.cjs` 和 `npm run build:registry`，确认词表、依据与差异合法。
+
 ### 发现模板与逐源核验
 
 [发现工具](../scripts/registry/discover-feeds.mjs)离线读取上一节生成的差异表。它只解析本地输入，不请求投稿地址或打开原文。首轮可直接运行下面的命令，`--input -` 表示从标准输入读取。缺少官网或身份冲突的候选留待核对。
@@ -87,6 +158,24 @@ node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews 
 ```
 
 逐条核实发现结果，再补 `sources`。只有发现工具生成或从官网识别的地址能进入审核。`scopeEvidence` 写明可复核的栏目、期次目录或频道依据。缺少范围证据时停在 `needs-scope`。信息齐全后 `submission` 可交给下节的四项投稿助手，`suggestion` 保持 `pending`。请为新来源分配稳定 `sourceId`，已有来源沿用原 ID 和范围。已审等价地址只算一个来源，优先保留已发现的官方地址。未经确认的 RSS2、Atom 和专题逐一核对。新旧 ID、地址或归属矛盾时先处理 `conflict`。
+
+除既有的 Frontiers 路径、Springer 检索和 OJS 声明模板外，[`discovery-rules.mjs`](../scripts/registry/discovery-rules.mjs) 还支持五类受审操作，均须在模板 `example` 中提供通过校验的脱敏主页、HTML（如适用）和预期地址，否则加载失败：
+
+- `path-template`、`query-template`：从主页路径捕获 `{slug}` 或 `{journalId}` 后替换到已审核的路径或静态查询参数模板；拒绝其他占位符、重复参数、敏感参数、查询串中的未知地址和非同域输出。
+- `issn-template`：只接受校验位合法的 `{issn}`，统一为带连字符形式生成 Feed 地址。
+- `html-alternate`：只读主页 `head` 中明确的 `link rel="alternate"`，要求同域 HTTPS、不含查询参数和片段，且路径为受审的 Feed 类地址；忽略公告、脚本、注释、模板、`base`、跨站和超出 2,000,000 字节的 HTML。
+- `rss-directory`：在本地目录页 HTML 中读取同域的 `link` 和 `a` 订阅入口，套用相同的安全过滤。跨站入口、公告、个人令牌参数和无法确认范围的地址留待人工核对，不自动成为候选。
+
+新增平台主机和操作须先修改并经代码审查 [`discovery-rules.mjs`](../scripts/registry/discovery-rules.mjs) 中的平台白名单，再补充发布方模板与正反样例；未核实的出版社页面不加入正式模板。
+
+**找到入口但暂无地址时的回复。** 面向 `needs-source` 任务的志愿者可只提供一个官方入口，按下列四项回复即可，无需填写订阅地址：
+
+```text
+官方入口：https://journal.example/
+公开订阅地址：尚未找到（或填官网标注的公开地址）
+内容范围：整刊 / 当期 / 专题（说明可见栏目或期次）
+依据：官网页面或说明的公开链接、访问日期和实际看到的内容
+```
 
 **第三步，独立实测。** 在 macOS 上使用已安装的 Zotero，人工确认地址后逐一列出来源 ID 和公开 HTTPS 地址。不要自动执行投稿内容。无法访问时保留待核对状态，无需提供 Cookie 或机构登录凭据。
 
@@ -190,6 +279,61 @@ NODE
 - `pending` 不发布。确认正常后改为 `active`，部分可用时改为 `degraded` 并说明影响。工具还需列出 `affected`。
 - 巡检和人工复测与 CI 分开。一次超时先排队复测。确认停用时用 `deprecated`，写明原因、复测依据和可用替代项。
 - 撤回时保留 `withdrawn` 记录。订阅源只保留 `sourceId`、`scope`、`status`、`statusReason`。工具保留 ID、来源、必需的路径或匹配标识、状态和警示。删除对外推荐、下载、订阅等字段。不得复用 ID，亦不得删除用户已有的订阅或工具。
+
+## 验证报告与批量复核
+
+社区结构化报告使用 [verification-report.schema.json](schemas/verification-report.schema.json) 首版格式，共享合成输入见 [fixtures/verification](fixtures/verification/)。插件生成的报告在 `pluginVersion` 另记版本；匿名检查成功解析时记录 `sampleSize`、`truncated` 和各字段 `valid` / `denominator`，访问失败只记录错误类别；原生手测记录两次刷新、重复情况和未测项。报告禁止夹带地址、Cookie、令牌、机构、文库、原文或路径。
+
+`verification-reports.mjs` 只读维护者本地保存的批次，维护者在条目中附本仓库原 Issue 回复引用（可带评论编号）。可用 `excerpt` 摘录普通文字回复，缺项保留为待补线索，不计入结构化结论：
+
+```sh
+node scripts/registry/verification-reports.mjs --input logs/reports.json
+```
+
+导入时按任务、审核目标（`community/verification/<taskId>.yaml`）的修订号、范围和有效期核对；格式版本不支持、未知任务、非法计数、敏感字段、未知目标与未获批检查方式会被拒绝并给出原因；旧修订、改址、过期或目标已失效的报告列为历史证据，不计入当前结论。同一回复引用或相同内容重复导入只保留一次。不同贡献者的独立复测分别保留；同一方法结论相反时列出差异交维护者复查。导入结果不会改变地址、发起联网或替代隔离实测。
+
+`review-batch.mjs` 位于发现工具和隔离实测之间：
+
+```sh
+node scripts/registry/review-batch.mjs plan --input logs/discovery.json --platform frontiers --status pending --out logs/plan.json
+node scripts/registry/review-batch.mjs confirm --plan logs/plan.json --digest <sha256> [--sources id1,id2]
+node scripts/registry/review-batch.mjs run --plan logs/plan.json --digest <sha256> --state logs/review-batch.json --limit 5 --rate-ms 1000 [--recheck id] --execute
+node scripts/registry/review-batch.mjs report --plan logs/plan.json --state logs/review-batch.json
+```
+
+计划列出待确认的来源 ID、精确 URL、范围与证据；只有维护者核对摘要后才可执行一小批，按站点限速，状态文件支持中断续跑和单项复测。默认只预览确认结果，加 `--execute` 才依次运行现有隔离探针。汇总分开记录两次原生刷新、样文核对、匿名预览和雷达读取结果，保留样文变动需重核、访问受限、标题无效、标识不稳、重复及字段缺失等结论；输出逐刊 YAML 草稿、待审差异和单独的适配建议，不写入正式目录或发布清单。缺少完整期刊元数据的合格来源只保留待审差异，不自动编造身份。
+
+`radar-adapter-probe.mjs` 默认仍只测试固定六刊回归样例。新增来源必须显式指定，同时满足：开放公开任务与审核验证目标修订号、有效期匹配；`sourceId` 与 `officialUrl` 与正式目录及目标地址完全一致；存在有效且未撤回的声明式适配绑定。未列入发布清单的绑定只允许在隔离实测中验证，只有进入 `rss-release.json` 后才下发。
+
+### 协助验证目标
+
+`community/verification/<taskId>.yaml` 与 [verification-target schema](schemas/verification-target.schema.json) 为插件“协助验证”单独批准检查目标：每个任务一个经初审的公开 HTTPS 地址、内容范围、允许的检查方式和有效期。已收录来源必须同时填写 `sourceId` 与 `officialUrl`，并与正式目录的可用来源及目标地址完全一致。修改地址、范围或说明须递增任务与目标修订号并复审。构建时生成独立 `/community/verification.json`，按任务编号与修订号匹配仍开放且获准公开的任务；失配、过期、关闭或撤回即移除资格。验证清单不修改正式目录、规则分片或 XPI 内置来源，插件不为其建立订阅。
+
+### 本地维护界面
+
+命令行流程稳定后，运行本地维护界面：
+
+```sh
+node scripts/registry/maintenance-ui.mjs --root . --port 43117
+```
+
+界面只监听 `127.0.0.1`，默认打开地址由命令打印。五个视图为候选期刊、待核验、已收录、适配管理、异常来源，支持搜索、学科、平台与状态筛选、批量选择候选并导出任务草稿、导入结构化验证报告、生成审核批次摘要和查看候选详情（关联 Issue、缺项、地址核验与匹配的社区报告）。审核标记（采纳、待补、冲突、暂缓）通过 `candidate-store.mjs` 写入本地 `logs/candidates/`，导入记录写入 `logs/maintenance-ui/reports.json`；其他操作只显示草稿或摘要。界面不请求任何外部地址，不修改正式目录、发布清单、Issue 或订阅。关闭界面后可按上文命令行继续处理同一批数据。界面不进入官网或 XPI。
+
+## 发现与适配模板最小 PR 示例
+
+**从官网找到 RSS。** 关联任务后只修改平台发现模板及脱敏样例，不改期刊目录：
+
+1. 在对应 `publishers/<platform>.yaml` 确认已审主机；若无，先提交代码审查或选用已支持平台。
+2. 在 `discovery/<ruleId>.yaml` 填写 `platform`、`operation`、受限路径/查询参数、`version`、`maintainer`、公开 `evidence` 和脱敏 `example`（`homepage`、必要 `html`、`expected`）。
+3. 运行 `node --test tests/registry-discovery*.test.cjs` 与 `node scripts/registry/discover-feeds.mjs --input <本地发现结果>`，确认命中地址但**不会**自动进入正式目录或订阅。
+4. PR 说明关联任务、官方入口、范围依据、正反样例与未确认项。目标期刊仍需按下文“发现模板与逐源核验”完成人工范围确认和隔离实测。
+
+**修复一个缺失字段。** 只修改已审适配模板的字段映射与测试样例：
+
+1. 先在 `registry/adapters/<id>.json` 对应平台模板中确认 `sourceId` 绑定和 `version`；内容或参数变化须递增 `version`。
+2. 在 `services/feeds/fixtures/` 或 `registry/fixtures/adapters/` 增加脱敏输入与预期结果，记录修复前的缺失字段和无法核实的字段（无法核实保持原样）。
+3. 运行 `node --test tests/feed-rules.test.cjs tests/feed-adapters.test.cjs tests/registry-adapters.test.cjs`，按隔离复测步骤验证原生 GUID、日期含义、作者顺序和增量；回放不等于实机通过。
+4. 模板 PR 不自动扩大发布范围：只有另按“分批验收”和发布清单更新后，指定 `sourceId` 才会进入已发布规则。
 
 ## 提交 PR
 

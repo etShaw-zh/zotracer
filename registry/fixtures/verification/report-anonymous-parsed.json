@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "taskId": "example-journal-needs-source",
+  "taskRevision": 2,
+  "testedAt": "2026-12-21T09:00:00Z",
+  "system": "macOS 26.6.2",
+  "zoteroVersion": "10.0.11",
+  "pluginVersion": "2.4.0",
+  "method": "anonymous-check",
+  "result": {
+    "outcome": "parsed",
+    "sampleSize": 5,
+    "truncated": true,
+    "fields": {
+      "title": {
+        "valid": 5,
+        "denominator": 5
+      },
+      "url": {
+        "valid": 5,
+        "denominator": 5
+      },
+      "authors": {
+        "valid": 4,
+        "denominator": 5
+      },
+      "date": {
+        "valid": 3,
+        "denominator": 5
+      },
+      "abstract": {
+        "valid": 2,
+        "denominator": 5
+      },
+      "doi": {
+        "valid": 4,
+        "denominator": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reviewed community task summary for the public website",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "taskId",
+    "revision",
+    "journal",
+    "status",
+    "participation",
+    "summary",
+    "instructions",
+    "completion",
+    "updatedAt",
+    "open",
+    "public"
+  ],
+  "properties": {
+    "taskId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "issueNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "journal": {
+      "$ref": "#/definitions/text"
+    },
+    "discipline": {
+      "$ref": "#/definitions/id"
+    },
+    "platform": {
+      "$ref": "#/definitions/id"
+    },
+    "status": {
+      "enum": [
+        "needs-source",
+        "needs-verification",
+        "needs-adaptation",
+        "needs-fix"
+      ]
+    },
+    "participation": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["good-first-issue", "help-wanted", "no-code"]
+      }
+    },
+    "summary": {
+      "$ref": "#/definitions/localizedText"
+    },
+    "instructions": {
+      "$ref": "#/definitions/localizedText"
+    },
+    "completion": {
+      "$ref": "#/definitions/localizedText"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "open": {
+      "type": "boolean"
+    },
+    "public": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "public": {
+            "const": true
+          }
+        },
+        "required": ["public"]
+      },
+      "then": {
+        "required": ["issueNumber"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "open": {
+            "const": true
+          }
+        },
+        "required": ["open"]
+      },
+      "then": {
+        "required": ["issueNumber"]
+      }
+    }
+  ],
+  "definitions": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 2000
+    },
+    "localizedText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["en", "zh"],
+      "properties": {
+        "en": {
+          "$ref": "#/definitions/text"
+        },
+        "zh": {
+          "$ref": "#/definitions/text"
+        }
+      }
+    }
+  }
+}

@@ -17,6 +17,7 @@ export function journalDetails({
   preview,
   adaptation,
   watchAdaptation,
+  verify,
 }) {
   let pending,
     unwatch,
@@ -339,6 +340,23 @@ export function journalDetails({
         local = localReader(section, source, url, trigger, output);
       actions.append(trigger);
     } else actions.append(node("span", "journal-meta", tr("http")));
+    if (
+      kind === "official" &&
+      verify &&
+      ["active", "degraded"].includes(source.status) &&
+      safeFeedURL(source.officialUrl)
+    ) {
+      const help = button(
+        l10n.t("verify-open"),
+        () =>
+          verify(
+            { sourceId: source.sourceId, officialUrl: source.officialUrl },
+            help,
+          ),
+        "button journal-verify-source",
+      );
+      actions.append(help);
+    }
     const homepage = kind === "official" && safeFeedURL(journal.homepage);
     if (homepage)
       actions.append(

@@ -1,0 +1,17 @@
+taskId: "example-journal-draft"
+revision: 1
+journal: "示例草稿期刊"
+status: needs-fix
+participation: [help-wanted]
+summary:
+  en: "Draft summary."
+  zh: "草稿摘要。"
+instructions:
+  en: "Draft steps."
+  zh: "草稿步骤。"
+completion:
+  en: "Draft completion."
+  zh: "草稿完成条件。"
+updatedAt: 2026-12-19T08:00:00Z
+open: false
+public: false

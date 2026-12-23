@@ -1,0 +1,40 @@
+journalId: frontiers-in-bioinformatics
+title: Frontiers in Bioinformatics
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/bioinformatics
+eissn: 2673-7647
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: biology
+  secondary:
+    - computer-science
+classificationBasis: Frontiers in Bioinformatics is indexed by OpenAlex under Molecular Biology, Drug Discovery with leading topics Genomics and Phylogenetic Studies; Computational Drug Discovery Methods; Bioinformatics and Genomic Networks; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-bioinformatics-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/bioinformatics/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:21:33.816Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 19 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -57,7 +57,7 @@ export default tseslint.config(
     files: ["tests/**/*.cjs", "services/**/test/**/*.mjs"],
     languageOptions: {
       globals: Object.fromEntries(
-        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request"
+        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request fetch"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),
@@ -75,7 +75,7 @@ export default tseslint.config(
     files: ["site/**/*.{js,mjs}"],
     languageOptions: {
       globals: Object.fromEntries(
-        "window document localStorage sessionStorage navigator URLSearchParams fetch AbortController Promise console Event ResizeObserver MutationObserver IntersectionObserver"
+        "window document localStorage sessionStorage navigator URL URLSearchParams fetch AbortController Promise console Event ResizeObserver MutationObserver IntersectionObserver TextEncoder TextDecoder setTimeout clearTimeout history location crypto"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),

@@ -1,0 +1,38 @@
+journalId: frontiers-in-rehabilitation-sciences
+title: Frontiers in Rehabilitation Sciences
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/rehabilitation-sciences
+eissn: 2673-6861
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: health-sciences
+classificationBasis: Frontiers in Rehabilitation Sciences is indexed by OpenAlex under Physical Therapy, Sports Therapy and Rehabilitation, Rehabilitation, Clinical Neurology with leading topics Medical Practices and Rehabilitation; Stroke Rehabilitation and Recovery; Spinal Cord Injury Research; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-rehabilitation-sciences-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/rehabilitation-sciences/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:21:15.523Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 17 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

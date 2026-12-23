@@ -13,5 +13,26 @@ sources:
   - sourceId: frontiers-in-education-all
     scope: all
     officialUrl: https://www.frontiersin.org/journals/education/rss
-    status: pending
-    statusReason: 2026-12-22 原生刷新成功，但抽查的原文链接多次超时或返回 504，待复测。
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:27:43.787Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 20 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -1,6 +1,7 @@
 import l10n from "./l10n.mjs";
 import { previewFeed, safeFeedURL } from "./journal-preview.mjs";
 import { journalDetails } from "./journal-details.mjs";
+import { createVerificationPanel } from "./journal-verification.mjs";
 
 const tr = (key, args) => l10n.t("journal-" + key, args);
 const batch = 50;
@@ -89,7 +90,12 @@ function reconcile(filters, options) {
   }
 }
 
-export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
+export function attach(
+  ui,
+  zotero,
+  win,
+  { preview = previewFeed, verification } = {},
+) {
   const node = (...args) => ui.node(...args);
   const div = (cls, text) => node("div", cls, text);
   function button(text, action, cls = "button", icon) {
@@ -114,9 +120,12 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
   }
   let filters = emptyFilters();
   let leave;
+  let closeVerification = null;
   ui.closeJournalRadar = () => {
     leave?.();
     leave = null;
+    closeVerification?.();
+    closeVerification = null;
   };
 
   ui.renderJournalRadar = async () => {
@@ -125,6 +134,13 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     ui.closeJournalRadar();
     const registry = zotero.ZoTracer?.Registry;
     const service = zotero.ZoTracer?.JournalSources;
+    const verificationPanel = createVerificationPanel({
+      node,
+      win,
+      zotero,
+      ...(verification || {}),
+    });
+    closeVerification = () => verificationPanel.cancel();
     const details = journalDetails({
       node,
       button,
@@ -133,6 +149,8 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       preview,
       adaptation: service?.adaptation?.bind(service),
       watchAdaptation: service?.watchAdaptation?.bind(service),
+      verify: (source, trigger) =>
+        verificationPanel.openForSource(source, trigger),
     });
     const subscriptions = zotero.ZoTracer?.JournalSubscriptions;
     const busy = new Map(),
@@ -191,7 +209,15 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
       "refresh",
       button(tr("refresh"), () => update("manual"), "button", "refresh"),
     );
-    toolbar.append(picker, status, searchBox, reset, refresh);
+    const verifyButton = control(
+      "verify",
+      button(
+        l10n.t("verify-open"),
+        () => verificationPanel.openGeneral(verifyButton),
+        "journal-link",
+      ),
+    );
+    toolbar.append(picker, status, searchBox, reset, refresh, verifyButton);
     const topics = div("journal-topics");
     topics.setAttribute("role", "group");
     topics.setAttribute("aria-label", tr("topics"));
@@ -231,7 +257,13 @@ export function attach(ui, zotero, win, { preview = previewFeed } = {}) {
     notice.setAttribute("role", "status");
     const list = control("list", div("journal-list"));
     panel.append(summary, libraryInfo, notice, list);
-    host.replaceChildren(toolbar, topics, alert, panel);
+    host.replaceChildren(
+      toolbar,
+      topics,
+      alert,
+      verificationPanel.element,
+      panel,
+    );
     topics.hidden = alert.hidden = true;
     domains.disabled =
       status.disabled =

@@ -1,0 +1,40 @@
+journalId: frontiers-in-child-and-adolescent-psychiatry
+title: Frontiers in Child and Adolescent Psychiatry
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/child-and-adolescent-psychiatry
+eissn: 2813-4540
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+  secondary:
+    - clinical-medicine
+classificationBasis: Frontiers in Child and Adolescent Psychiatry is indexed by OpenAlex under Clinical Psychology, Cognitive Neuroscience, Psychiatry and Mental health with leading topics Child and Adolescent Psychosocial and Emotional Development; Autism Spectrum Disorder Research; Child Nutrition and Feeding Issues; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-child-and-adolescent-psychiatry-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/child-and-adolescent-psychiatry/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:25:34.053Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 18 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

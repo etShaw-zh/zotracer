@@ -10,6 +10,39 @@ export { normalizeIssn };
 export const titleKey = (title) =>
   title.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
+// Map OpenAlex subfield IDs to reviewed CRDC-FOR discipline groups. Unknown
+// and ambiguous codes stay visible for manual review instead of guessing.
+export function mapOpenAlexCodes(codes, taxonomy = {}) {
+  const entries = Array.isArray(taxonomy.entries)
+    ? taxonomy.entries
+    : Array.isArray(taxonomy)
+      ? taxonomy
+      : [];
+  const valid = [
+    ...new Set(
+      (Array.isArray(codes) ? codes : [])
+        .map((code) => String(code).split("/").pop())
+        .filter((code) => /^[1-9][0-9]{3}$/.test(code)),
+    ),
+  ].sort();
+  const groups = entries.filter(
+    (d) => d.parent && Array.isArray(d.openalex) && d.openalex.length,
+  );
+  const mapped = new Set(groups.flatMap((d) => d.openalex));
+  const disciplines = groups
+    .filter((d) => d.openalex.some((code) => valid.includes(code)))
+    .map((d) => d.id)
+    .sort();
+  return {
+    codes: valid,
+    disciplines,
+    unknownCodes: valid.filter((code) => !mapped.has(code)),
+    ambiguousCodes: valid.filter(
+      (code) => groups.filter((d) => d.openalex.includes(code)).length > 1,
+    ),
+  };
+}
+
 export function sourceMetadata(item, taxonomy) {
   const list = (v) => (Array.isArray(v) ? v : []);
   const identifiers = [item.issn_l, ...list(item.issn)]
@@ -22,13 +55,18 @@ export function sourceMetadata(item, taxonomy) {
   const topics = [...list(item.topics), ...list(item.topic_share)].filter(
     Boolean,
   );
-  const codes = new Set(
-    topics.map((t) => String(t.subfield?.id).split("/").pop()),
+  const mapped = mapOpenAlexCodes(
+    topics.map((t) => t.subfield?.id),
+    taxonomy,
   );
-  const disciplines = taxonomy.entries
-    .filter((d) => d.parent && d.openalex?.some((code) => codes.has(code)))
-    .map((d) => d.id);
-  return { issns, invalidIssn, topics, disciplines };
+  return {
+    issns,
+    invalidIssn,
+    topics,
+    disciplines: mapped.disciplines,
+    unknownCodes: mapped.unknownCodes,
+    ambiguousCodes: mapped.ambiguousCodes,
+  };
 }
 
 export function suggestJournal(

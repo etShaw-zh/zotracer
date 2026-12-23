@@ -35,6 +35,29 @@ function workspace(t) {
   return { dir, put, addJournal };
 }
 
+test("continuity reads accept older taxonomy snapshots without newer evidence fields", async (t) => {
+  const { readCatalog } = await registry();
+  const ws = workspace(t);
+  for (const folder of ["journals", "connectors", "skills"])
+    fs.mkdirSync(path.join(ws.dir, folder), { recursive: true });
+  const taxonomy = YAML.parse(
+    fs.readFileSync(path.join(root, "taxonomy", "disciplines.yaml"), "utf8"),
+  );
+  for (const entry of taxonomy.entries) {
+    delete entry.openalexScope;
+    delete entry.openalexBasis;
+  }
+  ws.put("taxonomy/disciplines.yaml", taxonomy);
+  assert.throws(() => readCatalog(ws.dir), /openalexBasis/);
+  const old = readCatalog(ws.dir, undefined, { legacyTaxonomy: true });
+  assert.equal(old.taxonomy.disciplines.entries.length, 49);
+  assert.equal(
+    old.taxonomy.disciplines.entries.find((entry) => entry.id === "education")
+      .openalexBasis,
+    undefined,
+  );
+});
+
 test("registry declares all five data contracts for offline validation", () => {
   for (const key of ["journal", "connector", "skill", "taxonomy", "manifest"]) {
     assert.ok(

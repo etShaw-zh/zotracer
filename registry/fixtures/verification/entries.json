@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "entries": [
+    {
+      "replyRef": "https://github.com/etShaw-zh/zotracer/issues/42#issuecomment-1001",
+      "report": {
+        "formatVersion": 1,
+        "taskId": "example-journal-needs-source",
+        "taskRevision": 2,
+        "testedAt": "2026-12-21T09:00:00Z",
+        "system": "macOS 26.6.2",
+        "zoteroVersion": "10.0.11",
+        "pluginVersion": "2.4.0",
+        "method": "anonymous-check",
+        "result": {
+          "outcome": "parsed",
+          "sampleSize": 5,
+          "truncated": true,
+          "fields": {
+            "title": {
+              "valid": 5,
+              "denominator": 5
+            },
+            "url": {
+              "valid": 5,
+              "denominator": 5
+            },
+            "authors": {
+              "valid": 4,
+              "denominator": 5
+            },
+            "date": {
+              "valid": 3,
+              "denominator": 5
+            },
+            "abstract": {
+              "valid": 2,
+              "denominator": 5
+            },
+            "doi": {
+              "valid": 4,
+              "denominator": 5
+            }
+          }
+        }
+      }
+    },
+    {
+      "replyRef": "https://github.com/etShaw-zh/zotracer/issues/42#issuecomment-1002",
+      "report": {
+        "formatVersion": 1,
+        "taskId": "example-journal-needs-source",
+        "taskRevision": 2,
+        "testedAt": "2026-12-21T11:00:00Z",
+        "system": "macOS 26.6.2",
+        "zoteroVersion": "10.0.11",
+        "method": "native-manual",
+        "result": {
+          "outcome": "passed",
+          "refreshes": [
+            {
+              "succeeded": true,
+              "itemCount": 20
+            },
+            {
+              "succeeded": true,
+              "itemCount": 20
+            }
+          ],
+          "duplicates": "none",
+          "untested": ["other-platforms", "article-links"]
+        }
+      }
+    }
+  ]
+}

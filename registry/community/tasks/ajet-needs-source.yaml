@@ -1,0 +1,19 @@
+taskId: "ajet-needs-source"
+revision: 1
+journal: "Australasian Journal of Educational Technology"
+discipline: education
+platform: ojs
+status: needs-source
+participation: [good-first-issue, help-wanted, no-code]
+summary:
+  en: "Zotero native online refresh reports No Feed for the reviewed AJET address, while local XML replay parses 30 items. Find another official RSS or Atom entry and its content scope, or report a native retest from another network."
+  zh: "Zotero 原生在线刷新提示 AJET 的已核对地址无 Feed，但本地 XML 回放可解析 30 条。请补充另一个官方 RSS 或 Atom 入口及内容范围，或反馈其他网络环境下的原生复测结果。"
+instructions:
+  en: "Confirm the current official feed page on the journal website, copy the public feed address and state whether it covers the whole journal, current issue or online-first articles. For a retest, subscribe in Zotero, refresh twice and reply with date, system, Zotero version and whether an error appears."
+  zh: "在期刊官网确认当前官方订阅页，复制公开订阅地址，并说明覆盖整刊、最新一期还是在线优先。若参与复测，请在 Zotero 订阅后刷新两次，回复日期、系统、Zotero 版本以及是否出现错误。"
+completion:
+  en: "The original Issue contains an official public feed address with its scope, or two independent native refresh observations that clarify whether the existing address still works."
+  zh: "原 Issue 中给出带内容范围的官方公开订阅地址，或两次独立的原生刷新观察能够说明现有地址是否仍可用。"
+updatedAt: 2026-12-23T00:00:00Z
+open: false
+public: false

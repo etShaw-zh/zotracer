@@ -191,3 +191,168 @@ export function checkRulePayload(
   }
   return result;
 }
+
+export type RuleV2Platform = {
+  platform: string;
+  versions: Record<string, number>;
+  withdrawn: string[];
+  file: { path: string; bytes: number; sha256: string };
+};
+
+export type RuleV2Manifest = {
+  schemaVersion: 2;
+  minEngineVersion: 2;
+  generatedAt: string;
+  journalsSha256: string;
+  withdrawn: string[];
+  platforms: Record<string, RuleV2Platform>;
+};
+
+function platformName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 64 &&
+    /^[a-z][a-z0-9-]*$/.test(value)
+  );
+}
+
+// The v2 index is independent of the v1 bundle. Each platform is addressed by
+// its own content-addressed shard and shares the catalog digest and withdrawals.
+export function checkRuleV2Manifest(value: unknown): RuleV2Manifest {
+  ensure(
+    object(value, [
+      "schemaVersion",
+      "minEngineVersion",
+      "generatedAt",
+      "journalsSha256",
+      "withdrawn",
+      "platforms",
+    ]),
+  );
+  const manifest = value as RuleV2Manifest;
+  ensure(
+    manifest.schemaVersion === 2 &&
+      manifest.minEngineVersion === 2 &&
+      typeof manifest.generatedAt === "string" &&
+      Number.isFinite(Date.parse(manifest.generatedAt)) &&
+      new Date(manifest.generatedAt).toISOString() === manifest.generatedAt &&
+      digest(manifest.journalsSha256) &&
+      Array.isArray(manifest.withdrawn) &&
+      object(manifest.platforms),
+  );
+  checkRuleWithdrawals(manifest.withdrawn);
+  const revoked = new Set(manifest.withdrawn);
+  for (const [name, entry] of Object.entries(manifest.platforms)) {
+    ensure(
+      platformName(name) &&
+        object(entry, ["platform", "versions", "withdrawn", "file"]) &&
+        entry.platform === name,
+    );
+    const platform = entry as RuleV2Platform;
+    checkRuleWithdrawals(platform.withdrawn);
+    for (const id of platform.withdrawn) revoked.add(id);
+    ensure(object(platform.versions));
+    for (const [id, version] of Object.entries(platform.versions)) {
+      ensure(
+        validId(id) &&
+          !revoked.has(id) &&
+          typeof version === "number" &&
+          Number.isInteger(version) &&
+          version > 0 &&
+          version <= 2147483647,
+      );
+    }
+    ensure(
+      object(platform.file, ["path", "bytes", "sha256"]) &&
+        digest(platform.file.sha256) &&
+        platform.file.path ===
+          "rss/v2/" + name + "." + platform.file.sha256 + ".json" &&
+        typeof platform.file.bytes === "number" &&
+        Number.isInteger(platform.file.bytes) &&
+        platform.file.bytes > 0 &&
+        platform.file.bytes <= 8 * 1024 * 1024,
+    );
+  }
+  return manifest;
+}
+
+function sourceCatalog(journals: readonly JournalEntry[]) {
+  const catalog = new Map<
+    string,
+    { journal: JournalEntry; source: JournalSource }
+  >();
+  for (const journal of journals)
+    for (const source of journal.sources) {
+      ensure(!catalog.has(source.sourceId));
+      catalog.set(source.sourceId, { journal, source });
+    }
+  return catalog;
+}
+
+export function checkRuleV2Payload(
+  value: unknown,
+  manifest: RuleV2Manifest,
+  name: string,
+  journals: readonly JournalEntry[],
+) {
+  const platform = manifest.platforms[name];
+  ensure(
+    platform &&
+      object(value, ["platform", "journalsSha256", "rules"]) &&
+      value.platform === name &&
+      value.journalsSha256 === manifest.journalsSha256 &&
+      Array.isArray(value.rules) &&
+      value.rules.length === Object.keys(platform.versions).length,
+  );
+  const catalog = sourceCatalog(journals);
+  const revoked = new Set([...manifest.withdrawn, ...platform.withdrawn]);
+  const pending = new Set(Object.keys(platform.versions));
+  const result = new Map<string, FeedRule>();
+  const usedCodes = new Map<string, string>();
+  for (const rule of value.rules) {
+    ensure(
+      object(rule) &&
+        typeof rule.id === "string" &&
+        pending.delete(rule.id) &&
+        rule.version === platform.versions[rule.id] &&
+        rule.platform === name &&
+        !revoked.has(rule.id) &&
+        typeof rule.schemaVersion === "number" &&
+        [1, 2].includes(rule.schemaVersion) &&
+        typeof rule.minEngineVersion === "number" &&
+        ((rule.schemaVersion === 1 && rule.minEngineVersion === 1) ||
+          (rule.schemaVersion === 2 && rule.minEngineVersion === 2)) &&
+        Array.isArray(rule.bindings) &&
+        rule.bindings.length > 0,
+    );
+    const codes = new Set<string>();
+    for (const binding of rule.bindings) {
+      ensure(
+        object(binding) &&
+          typeof binding.sourceId === "string" &&
+          !result.has(binding.sourceId),
+      );
+      const entry = catalog.get(binding.sourceId);
+      ensure(entry);
+      const source = officialSource(
+        entry.journal,
+        entry.source,
+        rule.platform as string,
+      );
+      const resolved = resolveRule(source, rule);
+      ensure(resolved && !codes.has(resolved.code));
+      const codeKey = resolved.adapterId + ":" + resolved.code;
+      ensure(
+        !usedCodes.has(codeKey) ||
+          usedCodes.get(codeKey) === entry.journal.journalId,
+      );
+      usedCodes.set(codeKey, entry.journal.journalId);
+      const { code, adapterId, version } = resolved;
+      codes.add(code);
+      if (rule.platform === "frontiers") source.code = code;
+      result.set(source.sourceId, { source, rule, adapterId, version });
+    }
+  }
+  ensure(pending.size === 0);
+  return result;
+}

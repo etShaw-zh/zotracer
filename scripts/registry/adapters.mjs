@@ -71,6 +71,15 @@ export function releaseAdapters(root, { rules, withdrawn }) {
   return { rules: released, withdrawn };
 }
 
+// The legacy v1 index only carries templates compatible with its engine.
+// New protocol v2 templates are published separately under /rss/v2/.
+export function v1Release(released) {
+  return {
+    rules: released.rules.filter((rule) => rule.schemaVersion === 1),
+    withdrawn: released.withdrawn,
+  };
+}
+
 // Apply the same checks against the PR base and the last deployed artifact.
 // A withdrawn template is a permanent ID reservation, not an executable rule.
 export function checkAdapterContinuity(previous, next) {

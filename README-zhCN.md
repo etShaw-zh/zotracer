@@ -86,4 +86,4 @@ ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。
 - **文献雷达** 默认逐期确认。模型会收到研究画像（含代表性文献题名、关注词和排除词）、候选文献的题名和期刊，以及入围文献的摘要节选和文库中相关文献的题名。雷达不会发送笔记、批注或 PDF。每期可能多次调用模型并产生费用。如需在定时和手动生成时自动发送，请在「推荐设置」里核对模型并授权「AI 自动推荐」。
 - **批注短标题** 单独运行。配置模型后，ZoTracer 默认自动发送划线原文和评论，有时还会附上同页相邻的划线。可在 **偏好设置 → AI** 中关闭自动生成。
 
-[使用指南](doc/guide-zhCN.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues) · [邮件联系](mailto:et_shaw@126.com) · [参与开发](CONTRIBUTING.md) · [AGPL-3.0-or-later](LICENSE)
+[使用指南](doc/guide-zhCN.md) · [社区资源](https://zotracer.xiaojianjun.cn/resources-zh.html) · [目录贡献指南](https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md) · [反馈问题](https://github.com/etShaw-zh/zotracer/issues) · [邮件联系](mailto:et_shaw@126.com) · [参与开发](CONTRIBUTING.md) · [AGPL-3.0-or-later](LICENSE)

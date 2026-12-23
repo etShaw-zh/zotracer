@@ -89,6 +89,50 @@ function rulePack(catalog, rules = [], withdrawn = []) {
     text,
   };
 }
+function rulePackV2(
+  catalog,
+  rules = [],
+  withdrawn = [],
+  platformsWithdrawn = {},
+) {
+  const journalsSha256 = catalog.manifest.files.journals.sha256;
+  const grouped = new Map();
+  for (const rule of rules) {
+    const list = grouped.get(rule.platform) ?? [];
+    list.push(rule);
+    grouped.set(rule.platform, list);
+  }
+  const platforms = {};
+  const shards = {};
+  for (const [name, list] of [...grouped.entries()].sort()) {
+    const payload = { platform: name, journalsSha256, rules: list };
+    const text = json(payload);
+    const sha256 = sha(text);
+    const file = {
+      path: "rss/v2/" + name + "." + sha256 + ".json",
+      bytes: Buffer.byteLength(text),
+      sha256,
+    };
+    platforms[name] = {
+      platform: name,
+      versions: Object.fromEntries(list.map((r) => [r.id, r.version])),
+      withdrawn: platformsWithdrawn[name] ?? [],
+      file,
+    };
+    shards[name] = text;
+  }
+  return {
+    manifest: {
+      schemaVersion: 2,
+      minEngineVersion: 2,
+      generatedAt: catalog.manifest.generatedAt,
+      journalsSha256,
+      withdrawn,
+      platforms,
+    },
+    shards,
+  };
+}
 function setup(options = {}) {
   const timers = new Set(),
     calls = [],
@@ -102,6 +146,7 @@ function setup(options = {}) {
     calls,
     remote: copy(next),
     ruleCalls: [],
+    v2Calls: [],
     cancelled: false,
     advance: (ms) => {
       now += ms;
@@ -143,6 +188,21 @@ function setup(options = {}) {
     },
     async fetch(address, limit) {
       // Keep the v1 request log separate so its delta assertions stay exact.
+      if (address.startsWith(url + "rss/v2/")) {
+        env.v2Calls.push({ address, limit });
+        if (env.offline || env.rulesOffline || env.v2Offline)
+          throw Error("offline");
+        await env.pauseRules?.(address);
+        if (!env.rssV2) throw Error("v2 unavailable");
+        const { manifest, shards } = env.rssV2;
+        if (address === url + "rss/v2/manifest.json")
+          return Buffer.from(json(manifest));
+        const name = Object.keys(manifest.platforms).find(
+          (key) => address === url + manifest.platforms[key].file.path,
+        );
+        if (!name) throw Error("unexpected v2 rule path");
+        return Buffer.from(shards[name]);
+      }
       if (address.startsWith(url + "rss/")) {
         env.ruleCalls.push({ address, limit });
         if (env.offline || env.rulesOffline) throw Error("offline");
@@ -183,6 +243,7 @@ module.exports = {
   next,
   pack,
   rulePack,
+  rulePackV2,
   setup,
   url,
 };

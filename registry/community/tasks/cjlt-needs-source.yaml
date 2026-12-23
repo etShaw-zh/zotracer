@@ -1,0 +1,19 @@
+taskId: "cjlt-needs-source"
+revision: 1
+journal: "Canadian Journal of Learning and Technology"
+discipline: education
+platform: ojs
+status: needs-source
+participation: [good-first-issue, help-wanted, no-code]
+summary:
+  en: "Zotero native online refresh reports No Feed for the reviewed CJLT address, while local XML replay parses 20 items. Help identify an alternate official feed entry and its scope."
+  zh: "Zotero 原生在线刷新提示 CJLT 的已核对地址无 Feed，但本地 XML 回放可解析 20 条。请帮助确认其他官方订阅入口及其内容范围。"
+instructions:
+  en: "Check the journal website for RSS or Atom links, open the public feed page in a browser and report the address and content scope. If you can retest in Zotero, refresh twice and share date, system, Zotero version and the result."
+  zh: "查看期刊官网的 RSS 或 Atom 入口，在浏览器打开公开订阅页，并反馈地址和内容范围。若能在 Zotero 复测，请刷新两次并说明日期、系统、Zotero 版本和结果。"
+completion:
+  en: "The original Issue records a public official feed address and scope, or independent retest observations that explain the native failure."
+  zh: "原 Issue 记录公开的官方订阅地址和范围，或独立复测观察能够解释原生刷新失败的原因。"
+updatedAt: 2026-12-23T00:00:00Z
+open: false
+public: false

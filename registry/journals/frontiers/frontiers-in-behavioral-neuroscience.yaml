@@ -1,0 +1,40 @@
+journalId: frontiers-in-behavioral-neuroscience
+title: Frontiers in Behavioral Neuroscience
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/behavioral-neuroscience
+eissn: 1662-5153
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+  secondary:
+    - biology
+classificationBasis: Frontiers in Behavioral Neuroscience is indexed by OpenAlex under Cognitive Neuroscience, Cellular and Molecular Neuroscience with leading topics Memory and Neural Mechanisms; Neurotransmitter Receptor Influence on Behavior; Neural and Behavioral Psychology Studies; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-behavioral-neuroscience-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/behavioral-neuroscience/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:20:16.614Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 16 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -1,0 +1,38 @@
+journalId: frontiers-in-sustainability
+title: Frontiers in Sustainability
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/sustainability
+eissn: 2673-4524
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: earth-sciences
+classificationBasis: Frontiers in Sustainability is indexed by OpenAlex under Strategy and Management, Marketing, Education, Environmental Engineering with leading topics Sustainable Supply Chain Management; Environmental Sustainability in Business; Sustainability in Higher Education; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-sustainability-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/sustainability/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:21:18.567Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 19 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -211,6 +211,33 @@ test("entering shows one row per feed scope and does not access articles, write 
   assert.equal(handlers.size, 0);
 });
 
+test("verification panel is available on demand from the page and source details", async () => {
+  const { id, cls, root, ui } = await setup();
+  const verify = id("verify");
+  assert.ok(verify);
+  assert.equal(verify.textContent, "Help verify");
+  await verify.fire();
+  await tick();
+  assert.equal(cls("verification").length, 1);
+  assert.match(
+    root.textContent,
+    /Couldn’t load the verification list|No request was sent/,
+  );
+  assert.equal(cls("verify-manual").length, 1);
+  await cls("verify-close")[0].fire();
+  assert.equal(cls("verification")[0].hidden, true);
+
+  await cls("summary")[0].fire();
+  const detailButtons = cls("verify-source");
+  assert.equal(detailButtons.length, 1);
+  await detailButtons[0].fire();
+  await tick();
+  const panelElement = cls("verification")[0];
+  assert.equal(panelElement.hidden, false);
+  ui.closeJournalRadar();
+  assert.equal(panelElement.hidden, true);
+});
+
 test("keyboard field selection, topics, status counts, search and reset share a local view", async () => {
   const e = await setup(),
     { cls, id } = e;

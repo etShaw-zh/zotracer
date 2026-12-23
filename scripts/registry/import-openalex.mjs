@@ -13,6 +13,7 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { compareSources } from "./openalex-candidates.mjs";
+import { createCandidateStore } from "./candidate-store.mjs";
 
 const fields = [
   "id",
@@ -27,7 +28,7 @@ const fields = [
   "topic_share",
 ];
 const usage =
-  "Use --input FILE_OR_DIRECTORY or --online --batch NAME (--subfield 3304 | --publisher P123) [--per-page 50] [--max-pages 1] [--resume]";
+  "Use --input FILE_OR_DIRECTORY or --online --batch NAME (--subfield 3304 | --publisher P123) [--per-page 50] [--max-pages 1] [--resume] [--store-batch NAME]";
 
 function projectSource(item) {
   const source = Object.fromEntries(
@@ -63,13 +64,23 @@ function optionsFor(args) {
         publisher: string,
         "per-page": string,
         "max-pages": string,
+        "store-batch": string,
       },
     }).values;
   } catch {
     throw new Error(usage);
   }
   const { input, online, batch, resume, subfield, publisher } = options;
-  if (input && Object.keys(options).length === 1) return { input };
+  const storeBatch = options["store-batch"];
+  if (storeBatch != null && !/^[a-zA-Z0-9_-]{1,64}$/.test(storeBatch))
+    throw new Error(usage);
+  if (
+    input &&
+    Object.keys(options).every(
+      (key) => key === "input" || key === "store-batch",
+    )
+  )
+    return { input, storeBatch };
   if (
     input != null ||
     !online ||
@@ -92,6 +103,7 @@ function optionsFor(args) {
     filter: filters.join(","),
     perPage: limit(options["per-page"] ?? 50),
     maxPages: limit(options["max-pages"] ?? 1),
+    storeBatch,
   };
 }
 
@@ -269,11 +281,44 @@ export async function readOpenAlexPages(
   return pages;
 }
 
+export function saveOpenAlexBatch(
+  args,
+  pages,
+  { root = process.cwd(), inventory, templateVersion } = {},
+) {
+  const { storeBatch } = optionsFor(args);
+  if (!storeBatch) return null;
+  const store = createCandidateStore({ root });
+  return store.importOpenAlexBatch(storeBatch, pages, {
+    ...(inventory ? { inventory } : {}),
+    ...(templateVersion != null ? { templateVersion } : {}),
+  });
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   readOpenAlexPages(process.argv.slice(2))
-    .then((pages) =>
-      console.log(JSON.stringify(compareSources(pages), null, 2)),
-    )
+    .then((pages) => {
+      const report = compareSources(pages);
+      const stored = saveOpenAlexBatch(process.argv.slice(2), pages);
+      console.log(
+        JSON.stringify(
+          stored
+            ? {
+                ...report,
+                stored: {
+                  batchName: stored.batch.batchName,
+                  status: stored.batch.status,
+                  processedCandidates: stored.batch.processedCandidates,
+                  mergeSummary: stored.batch.mergeSummary,
+                  replayed: stored.replayed,
+                },
+              }
+            : report,
+          null,
+          2,
+        ),
+      );
+    })
     .catch((error) => {
       console.error(error.message);
       process.exitCode = 1;

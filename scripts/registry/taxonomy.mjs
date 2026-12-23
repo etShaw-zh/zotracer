@@ -1,5 +1,6 @@
-// Run after validating each vocabulary against taxonomy.schema.json.
-export function validateTaxonomy(taxonomy) {
+// Run after validating each vocabulary against taxonomy.schema.json. Legacy
+// snapshots used only for continuity checks may predate newer evidence fields.
+export function validateTaxonomy(taxonomy, { legacyTaxonomy = false } = {}) {
   const ids = {};
   const seen = new Map([["multidisciplinary", "the combined browsing option"]]);
   for (const kind of ["disciplines", "topics", "tasks", "agents"]) {
@@ -26,7 +27,24 @@ export function validateTaxonomy(taxonomy) {
     groups.filter((d) => !d.parent).map((d) => [d.id, d.crdc]),
   );
   const codes = new Set();
+  const openAlexCodes = new Map();
   for (const [i, entry] of groups.entries()) {
+    for (const code of entry.openalex ?? []) {
+      if (openAlexCodes.has(code))
+        throw new Error(
+          "taxonomy/disciplines.yaml.entries[" +
+            i +
+            "].openalex duplicates " +
+            openAlexCodes.get(code),
+        );
+      openAlexCodes.set(code, "entries[" + i + "]");
+    }
+    if (!legacyTaxonomy && entry.openalex && !entry.openalexBasis)
+      throw new Error(
+        "taxonomy/disciplines.yaml.entries[" +
+          i +
+          "].openalexBasis is required when openalex is mapped",
+      );
     const field = `taxonomy/disciplines.yaml.entries[${i}]`;
     if (codes.has(entry.crdc))
       throw new Error(`${field}.crdc duplicates ${entry.crdc}`);

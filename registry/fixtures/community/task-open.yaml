@@ -1,0 +1,20 @@
+taskId: "example-journal-needs-source"
+revision: 2
+issueNumber: 42
+journal: "示例教育期刊"
+discipline: education
+platform: frontiers
+status: needs-source
+participation: [help-wanted, no-code]
+summary:
+  en: "Find an official feed for this example journal and describe its scope."
+  zh: "为示例期刊查找官方订阅源并说明内容范围。"
+instructions:
+  en: "Open the official website, locate the RSS page and reply with the address and scope."
+  zh: "打开官网找到 RSS 页面，回复地址和内容范围。"
+completion:
+  en: "The issue includes a public official feed address with its scope."
+  zh: "Issue 中包含带内容范围的官方公开订阅地址。"
+updatedAt: 2026-12-20T08:00:00Z
+open: true
+public: true

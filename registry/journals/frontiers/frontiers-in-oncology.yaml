@@ -1,0 +1,38 @@
+journalId: frontiers-in-oncology
+title: Frontiers in Oncology
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/oncology
+eissn: 2234-943X
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: clinical-medicine
+classificationBasis: Frontiers in Oncology is indexed by OpenAlex under Oncology, Cancer Research, Radiology, Nuclear Medicine and Imaging, Otorhinolaryngology with leading topics Cancer Immunotherapy and Biomarkers; Breast Cancer Treatment Studies; Radiomics and Machine Learning in Medical Imaging; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-oncology-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/oncology/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:20:10.586Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 20 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

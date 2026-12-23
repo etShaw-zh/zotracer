@@ -1,0 +1,40 @@
+journalId: plos-mental-health
+title: PLOS Mental Health
+publisher: plos
+homepage: https://journals.plos.org/mentalhealth/
+eissn: 2837-8156
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+  secondary:
+    - health-sciences
+classificationBasis: PLOS Mental Health is indexed by OpenAlex under Psychiatry and Mental health, Clinical Psychology, General Health Professions with leading topics Mental Health Treatment and Access; COVID-19 and Mental Health; Psychiatric care and mental health services; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: plos-mental-health-all
+    scope: all
+    officialUrl: https://journals.plos.org/mentalhealth/feed/atom
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:23:15.824Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 30 条，标题与链接均与原生条目一致。含作者 30 条、日期 30 条、摘要 30 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

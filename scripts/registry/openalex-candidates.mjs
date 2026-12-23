@@ -3,6 +3,8 @@ import { readJournalInventory } from "./catalog.mjs";
 import { normalizeIssn, sourceMetadata, titleKey } from "./candidates.mjs";
 import { checkPublicUrl } from "./validate.mjs";
 
+export const CANDIDATE_TEMPLATE_VERSION = 1;
+
 const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 function homepage(raw) {
@@ -15,10 +17,14 @@ function homepage(raw) {
 }
 
 function describe(item, taxonomy) {
-  const { issns, invalidIssn, topics, disciplines } = sourceMetadata(
-    item,
-    taxonomy.disciplines,
-  );
+  const {
+    issns,
+    invalidIssn,
+    topics,
+    disciplines,
+    unknownCodes,
+    ambiguousCodes,
+  } = sourceMetadata(item, taxonomy.disciplines);
   // The same topic may be present in both topics and topic_share.
   const evidence = new Map();
   for (const topic of topics) {
@@ -53,6 +59,8 @@ function describe(item, taxonomy) {
     },
     topics: [...evidence.keys()].sort().map((k) => evidence.get(k)),
     disciplines,
+    unknownCodes,
+    ambiguousCodes,
     suggestedTopics,
   };
 }
@@ -207,6 +215,8 @@ export function compareSources(pages, inventory = readJournalInventory()) {
     return result;
   });
   return {
+    upstream: "openalex",
+    templateVersion: CANDIDATE_TEMPLATE_VERSION,
     inventory: catalog.inventory,
     pages: positions,
     summary,

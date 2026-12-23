@@ -240,3 +240,339 @@ test("unreviewed hosts, unknown actions, mismatched examples and duplicate IDs f
   writeFileSync(join(root, "discovery/other.yaml"), raw);
   assert.throws(() => readDiscoveryRules(root));
 });
+function writeStage(t, platform, hosts, rule) {
+  const root = copyRules(t);
+  writeFileSync(
+    join(root, "publishers/" + platform + ".yaml"),
+    stringify({
+      kind: "publisher",
+      id: platform,
+      name: platform,
+      status: "active",
+      hosts,
+    }),
+  );
+  writeFileSync(
+    join(root, "discovery/" + rule.id + ".yaml"),
+    stringify({
+      kind: "discovery",
+      platform,
+      version: 1,
+      minEngineVersion: 1,
+      status: "active",
+      maintainer: "Test maintainer",
+      ...rule,
+    }),
+  );
+  return root;
+}
+
+test("path and query templates render only reviewed segments and reject unsafe parameters", (t) => {
+  const pathRule = {
+    id: "plos-path",
+    evidence: "https://journals.plos.org/example",
+    operation: "path-template",
+    homepagePath: "/journals/{slug}",
+    feedPath: "/journals/{slug}/feed.xml",
+    example: {
+      homepage: "https://journals.plos.org/journals/example-journal",
+      expected: ["https://journals.plos.org/journals/example-journal/feed.xml"],
+    },
+  };
+  const pathRoot = writeStage(t, "plos", ["journals.plos.org"], pathRule);
+  const pathRules = readDiscoveryRules(pathRoot);
+  assert.deepEqual(
+    discoverPage(
+      "https://journals.plos.org/journals/example-journal/",
+      "",
+      pathRules,
+    ),
+    {
+      platform: "plos",
+      ruleId: "plos-path",
+      version: 1,
+      links: [
+        {
+          feedUrl:
+            "https://journals.plos.org/journals/example-journal/feed.xml",
+          method: "template",
+        },
+      ],
+    },
+  );
+  for (const bad of [
+    "https://journals.plos.org/journals/bad/path",
+    "https://journals.plos.org/journals/Bad",
+    "https://journals.plos.org/journals/example-journal?token=x",
+    "https://other.example/journals/example-journal",
+  ])
+    assert.deepEqual(discoverPage(bad, "", pathRules), none);
+  for (const patch of [
+    { feedPath: "/journals/{slug}/../feed.xml" },
+    { feedPath: "https://other.example/journals/{slug}/feed.xml" },
+    { feedPath: "/journals/{unknown}/feed.xml" },
+    { feedPath: "/journals/{slug}/feed.xml?token=x" },
+    { feedPath: "/journals/{journalId}/feed.xml" },
+    { homepagePath: "/journals/{slug}/{slug}" },
+    {
+      example: {
+        ...pathRule.example,
+        expected: ["https://journals.plos.org/other.xml"],
+      },
+    },
+  ]) {
+    const root = writeStage(t, "plos", ["journals.plos.org"], {
+      ...pathRule,
+      ...patch,
+    });
+    assert.throws(() => readDiscoveryRules(root));
+  }
+
+  const queryRule = {
+    id: "nature-query",
+    evidence: "https://www.nature.com/example",
+    operation: "query-template",
+    homepagePath: "/journals/{slug}",
+    feedPath: "/feed.rss?journal={slug}&format=rss",
+    example: {
+      homepage: "https://www.nature.com/journals/example",
+      expected: ["https://www.nature.com/feed.rss?journal=example&format=rss"],
+    },
+  };
+  const queryRoot = writeStage(t, "nature", ["www.nature.com"], queryRule);
+  const queryRules = readDiscoveryRules(queryRoot);
+  assert.deepEqual(
+    discoverPage("https://www.nature.com/journals/example", "", queryRules)
+      .links,
+    [
+      {
+        feedUrl: "https://www.nature.com/feed.rss?journal=example&format=rss",
+        method: "template",
+      },
+    ],
+  );
+  assert.deepEqual(
+    discoverPage("https://www.nature.com/journals/example?x=1", "", queryRules),
+    none,
+  );
+  for (const patch of [
+    { feedPath: "/feed.rss?token={slug}" },
+    { feedPath: "/feed.rss?journal={slug}&journal=rss" },
+    { feedPath: "/feed.rss?journal={other}" },
+    { feedPath: "/feed.rss?" },
+    { feedPath: "/feed.rss?journal=bad%20value" },
+    { homepagePath: "/journals/fixed" },
+  ]) {
+    const root = writeStage(t, "nature", ["www.nature.com"], {
+      ...queryRule,
+      ...patch,
+      ...(patch.homepagePath
+        ? {
+            example: {
+              homepage: "https://www.nature.com/journals/fixed",
+              expected: queryRule.example.expected,
+            },
+          }
+        : {}),
+    });
+    assert.throws(() => readDiscoveryRules(root));
+  }
+});
+
+test("ISSN templates normalize valid identifiers and refuse invalid checksums or extra placeholders", (t) => {
+  const rule = {
+    id: "plos-issn",
+    evidence: "https://journals.plos.org/journal/example",
+    operation: "issn-template",
+    homepagePath: "/journal/{issn}",
+    feedPath: "/journal/{issn}/rss.xml",
+    example: {
+      homepage: "https://journals.plos.org/journal/0000-0019",
+      expected: ["https://journals.plos.org/journal/0000-0019/rss.xml"],
+    },
+  };
+  const root = writeStage(t, "plos", ["journals.plos.org"], rule);
+  const rules = readDiscoveryRules(root);
+  assert.deepEqual(
+    discoverPage("https://journals.plos.org/journal/00000019", "", rules).links,
+    [
+      {
+        feedUrl: "https://journals.plos.org/journal/0000-0019/rss.xml",
+        method: "template",
+      },
+    ],
+  );
+  assert.deepEqual(
+    discoverPage("https://journals.plos.org/journal/1234-5678", "", rules),
+    none,
+  );
+  assert.deepEqual(
+    discoverPage(
+      "https://journals.plos.org/journal/0000-0019/extra",
+      "",
+      rules,
+    ),
+    none,
+  );
+  for (const patch of [
+    { homepagePath: "/journal/{slug}" },
+    { feedPath: "/journal/{issn}/feed?token=x" },
+    { feedPath: "/journal/{issn}/{journalId}" },
+    { operation: "path-template" },
+  ]) {
+    const badRoot = writeStage(t, "plos", ["journals.plos.org"], {
+      ...rule,
+      ...patch,
+    });
+    assert.throws(() => readDiscoveryRules(badRoot));
+  }
+});
+
+test("HTML alternate declarations stay same-origin, exclude announcements and unsafe paths", (t) => {
+  const rule = {
+    id: "plos-alternate",
+    evidence: "https://journals.plos.org/plosone",
+    operation: "html-alternate",
+    formats: ["rss2", "atom"],
+    example: {
+      homepage: "https://journals.plos.org/plosone",
+      html:
+        '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">' +
+        '<link rel="alternate" type="application/atom+xml" href="https://journals.plos.org/plosone/feed.atom">',
+      expected: [
+        "https://journals.plos.org/plosone/feed.rss",
+        "https://journals.plos.org/plosone/feed.atom",
+      ],
+    },
+  };
+  const root = writeStage(t, "plos", ["journals.plos.org"], rule);
+  const rules = readDiscoveryRules(root);
+  const page = "https://journals.plos.org/plosone";
+  assert.deepEqual(discoverPage(page, rule.example.html, rules).links, [
+    {
+      feedUrl: "https://journals.plos.org/plosone/feed.rss",
+      method: "alternate",
+    },
+    {
+      feedUrl: "https://journals.plos.org/plosone/feed.atom",
+      method: "alternate",
+    },
+  ]);
+  const relative =
+    '<link rel="Alternate" type="application/rss+xml; charset=utf-8" href="feed.rss">';
+  assert.deepEqual(discoverPage(page, relative, rules).links, [
+    {
+      feedUrl: "https://journals.plos.org/plosone/feed.rss",
+      method: "alternate",
+    },
+  ]);
+  for (const invalid of [
+    '<link rel="alternate" type="application/rss+xml" href="https://evil.example/feed.rss">',
+    '<link rel="alternate" type="application/rss+xml" href="/plosone/announcements.rss">',
+    '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss?token=x">',
+    '<link rel="alternate" type="application/rss+xml" href="//journals.plos.org/plosone/feed.rss">',
+    '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss#top">',
+    '<base href="https://elsewhere.example/">' +
+      '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">',
+    "<script>" +
+      '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">' +
+      "</script>",
+    "<!--" +
+      '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">' +
+      "-->",
+    "<template>" +
+      '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">' +
+      "</template>",
+    "<body>" +
+      '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">',
+  ])
+    assert.deepEqual(discoverPage(page, invalid, rules).links, []);
+  const rssOnlyRoot = writeStage(t, "plos", ["journals.plos.org"], {
+    ...rule,
+    formats: ["rss2"],
+    example: {
+      homepage: rule.example.homepage,
+      html: '<link rel="alternate" type="application/rss+xml" href="/plosone/feed.rss">',
+      expected: ["https://journals.plos.org/plosone/feed.rss"],
+    },
+  });
+  const rssOnly = readDiscoveryRules(rssOnlyRoot);
+  assert.equal(
+    discoverPage(
+      page,
+      '<link rel="alternate" type="application/atom+xml" href="/plosone/feed.atom">',
+      rssOnly,
+    ).links.length,
+    0,
+  );
+  for (const patched of [
+    {
+      ...rule,
+      example: {
+        ...rule.example,
+        expected: ["https://journals.plos.org/wrong.rss"],
+      },
+    },
+    {
+      ...rule,
+      example: {
+        ...rule.example,
+        html: rule.example.html.replace("rss+xml", "html"),
+      },
+    },
+    { ...rule, formats: undefined },
+  ]) {
+    const badRoot = writeStage(t, "plos", ["journals.plos.org"], patched);
+    assert.throws(() => readDiscoveryRules(badRoot));
+  }
+});
+
+test("RSS directory pages collect same-origin feeds and ignore announcements, scripts and cross-site entries", (t) => {
+  const rule = {
+    id: "nature-directory",
+    evidence: "https://www.nature.com/nnano",
+    operation: "rss-directory",
+    formats: ["rss2", "atom"],
+    example: {
+      homepage: "https://www.nature.com/nnano",
+      html:
+        '<a href="/nnano/feed.rss">RSS</a>' +
+        '<a href="https://www.nature.com/nnano/feed.atom">Atom</a>',
+      expected: [
+        "https://www.nature.com/nnano/feed.rss",
+        "https://www.nature.com/nnano/feed.atom",
+      ],
+    },
+  };
+  const root = writeStage(t, "nature", ["www.nature.com"], rule);
+  const rules = readDiscoveryRules(root);
+  const page = "https://www.nature.com/nnano";
+  assert.deepEqual(discoverPage(page, rule.example.html, rules).links, [
+    { feedUrl: "https://www.nature.com/nnano/feed.rss", method: "alternate" },
+    { feedUrl: "https://www.nature.com/nnano/feed.atom", method: "alternate" },
+  ]);
+  const mixed =
+    "<html><head><title>Feeds</title></head><body>" +
+    '<a href="/nnano/feed.rss">RSS</a>' +
+    '<a href="/nnano/announcements.rss">Announcements</a>' +
+    '<a href="https://evil.example/nnano/feed.atom">Mirror</a>' +
+    '<a href="/nnano/feed/atom">Atom</a>' +
+    "<script>document.write('<a href=\"/nnano/hidden.rss\">x</a>')</script>" +
+    '<template><a href="/nnano/template.rss">x</a></template>' +
+    "</body></html>";
+  assert.deepEqual(discoverPage(page, mixed, rules).links, [
+    { feedUrl: "https://www.nature.com/nnano/feed.rss", method: "alternate" },
+    {
+      feedUrl: "https://www.nature.com/nnano/feed/atom",
+      method: "alternate",
+    },
+  ]);
+  for (const invalid of [
+    '<a href="/nnano/feed.rss?token=x">RSS</a>',
+    '<a href="/nnano/token/feed.rss">RSS</a>',
+    '<a href="/nnano/../other/feed.rss">RSS</a>',
+    '<base href="https://elsewhere.example/"><a href="/nnano/feed.rss">RSS</a>',
+    '<a href="http://www.nature.com/nnano/feed.rss">RSS</a>',
+  ])
+    assert.deepEqual(discoverPage(page, invalid, rules).links, []);
+});

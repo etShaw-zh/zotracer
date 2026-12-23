@@ -121,6 +121,10 @@ When you preview or refresh a community feed, the service sees the requested fee
 
 **Refresh catalog** checks for community updates and keeps valid filters. You can keep using a previously saved catalog when an update fails. Searches and subscription matching stay on your device. Remove private links and account information before submitting public feedback.
 
+You can browse feeds, connectors and skills, search journals and find reviewed community tasks on the [community resources page](https://zotracer.xiaojianjun.cn/resources.html) without installing the plugin. Contribution options, task conventions and minimal examples are in the [registry contribution guide](https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md).
+
+**Help verify a task.** Select **Help verify** in Journal Radar, or **Help verify** beside a listed official feed. The panel loads the reviewed verification list on demand (no cache). Paste a task ID copied from the website, or let an exact source match find the task. Review the problem, steps, check method, full target address and the notice that the target can see your IP address before selecting **Check on this device**. The panel re-reads the list first; if the task changed, expired or cannot be confirmed it stops without contacting the target. A check makes one anonymous request with no cookies or credentials, rejects redirects and is limited to 10 seconds and 1 MiB. Up to five sample items are parsed: the result shows whether the sample was truncated and valid counts for title, authors, date, DOI and article link. A failed check names a category such as timeout, rate limit, login page or invalid XML and does not mean the journal is empty. You can cancel a check. The report stays on this device until you copy it, and opening the original Issue sends only the repository and issue number. **Native Zotero retesting is manual:** the panel does not create or change subscriptions; if you test in Zotero, follow the steps and reply on the original Issue.
+
 <!-- guide:reports #view-and-share-recaps -->
 
 ## View and share recaps

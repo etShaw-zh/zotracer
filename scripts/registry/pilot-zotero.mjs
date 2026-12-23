@@ -23,6 +23,7 @@ import { safeFeedURL } from "../../src/dashboard/journal-preview.mjs";
 import { maxFeedBytes } from "../../src/modules/feeds/rss.ts";
 import { readCatalog } from "./catalog.mjs";
 import { radarSourceIds } from "./radar-adapter-probe.mjs";
+import { approvedRadarBindings } from "./radar-review-bindings.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
 const subscriptions = mode === "--subscriptions";
@@ -36,7 +37,11 @@ if (subscriptions && (args.length !== 2 || args[0] === args[1]))
   );
 if (mode === "--catalog" || subscriptions || radar) {
   const requested = args.splice(0);
-  const selected = radar ? radarSourceIds(requested) : requested;
+  const selected = radar
+    ? radarSourceIds(requested, {
+        approved: [...approvedRadarBindings({ root: "registry" }).keys()],
+      })
+    : requested;
   const urls = new Map();
   for (const journal of readCatalog().journals) {
     for (const source of journal.sources) {
@@ -280,8 +285,8 @@ try {
         zotero: {
           id,
           update_url: "https://zotracer.invalid/update.json",
-          strict_min_version: "10.0",
-          strict_max_version: "10.0.*",
+          strict_min_version: "6.999",
+          strict_max_version: "99.0.*",
         },
       },
     }),

@@ -1,20 +1,24 @@
 // Manual live check in an isolated profile. Only the published ID, counts
 // and fixed state labels may leave this process, never native item values.
-const reviewed = [
+export const RADAR_PILOT_IDS = Object.freeze([
   "frontiers-in-psychology-all",
   "springer-10639-all",
   "frontiers-in-computer-science-all",
   "frontiers-in-artificial-intelligence-all",
   "frontiers-in-robotics-and-ai-all",
   "frontiers-in-virtual-reality-all",
-];
-export function radarSourceIds(ids) {
+]);
+
+export function radarSourceIds(ids, { approved = [] } = {}) {
+  const extra = new Set(approved);
+  if (extra.size !== approved.length)
+    throw Error("Duplicate approved radar source IDs");
   if (
     new Set(ids).size !== ids.length ||
-    ids.some((id) => !reviewed.includes(id))
+    ids.some((id) => !RADAR_PILOT_IDS.includes(id) && !extra.has(id))
   )
     throw Error("Expected a reviewed radar pilot source ID");
-  return ids.length ? ids : [...reviewed];
+  return ids.length ? ids : [...RADAR_PILOT_IDS];
 }
 
 const fields = [

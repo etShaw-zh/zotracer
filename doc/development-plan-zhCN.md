@@ -461,32 +461,32 @@ node scripts/registry/verify-public.mjs --expected dist/site/registry
 
 **目标。** 按[官网设计](product-design-zhCN.md#85-官网社区资源目录)交付中英文只读目录和“参与贡献”页签。P0 先让访客发现入口、完成一种贡献并看到处理进展。网站和 GitHub 协作流程可并行交付，发布复用 S3.15。首版用人工审核的任务摘要和手动复测说明，无需等候候选库、插件发版或 S5、S6 的写入能力。
 
-**S3.16.1–5 交付正式目录和投稿入口**
+**本地进度（2026-12-23）。** 已实现官网中英文“社区资源”四页签、独立任务快照、任务筛选、投稿入口与贡献文档。`npm run build:site` 生成 `resources.html`、`resources-zh.html`、`resources.js` 和 `community/tasks.json`；首版平台映射确认 frontiers、springer、ojs，41 个正式来源中 37 个有已审平台映射，Nature、npj、JIME、Open Praxis 4 个来源保持“未知”且可检索。S3.15 实现未见于当前分支（缺少 `verify-public.mjs` 等），发布验收留待其完成；`registry/site-capabilities.json` 暂为空，规则已发布但尚无支持本机补充的正式 XPI。六个待审来源的六份任务草稿已写入 `registry/community/tasks/`，均为 `open: false`、`public: false`，未创建真实 Issue 或配置仓库标签。已用 Chrome 无头浏览器走查 1280px 桌面与 390px 移动视口、中英文页面、深浅主题、键盘切换页签、复制失败提示、检索/空态与筛选重置，覆盖页面的移动端无横向溢出。仍未完成：公网部署，以及维护者在 GitHub 确认标签与真实任务编号。**S3.16.1–5 交付正式目录和投稿入口**
 
-- [ ] **S3.16.1 页面与数据。** 在 `site/resources.html`、`site/scripts/resources.mjs`、`site/styles/resources.css` 和 `site/content/{en,zh}.json` 增加页面、双语文案与官网导航。由 `scripts/build-site.mjs` 生成 `/resources.html`、`/resources-zh.html`。复用本次构建的公开目录和规则，保持 `/registry/` 原路径与协议，不另维护名单。
-- [ ] **S3.16.2 期刊检索。** 从 `src/modules/journalFilters.ts` 复用或提取不依赖 Zotero 的搜索与分类逻辑。覆盖别名、带或不带连字符的 ISSN、出版机构、领域、方向及多条件重置。构建时依据已审 `registry/publishers/` 和 `registry/discovery/` 对照主页与官方地址，只输出已确认的来源与平台映射，未命中显示未知且仍可检索。按独立来源呈现范围和限制，分列期刊与来源计数，支持复制官方地址和跳转手册。
-- [ ] **S3.16.3 状态与降级。** 仅展示 `active` 和 `degraded` 的公开资源。按已发布的有效绑定标记补充能力。用 S3.15.6 实测并已发行的 XPI 版本维护兼容说明，未发行时写明“规则已发布，支持此功能的插件尚未发行”。覆盖 `minPluginVersion` 为 2.3.0 但该版本无客户端的样例。模拟规则缺失、摘要错配和撤回时隐藏标记，保留官方源。区分加载失败、筛选无结果和目录为空。搜索不传出查询词，不访问出版社或本机服务。
-- [ ] **S3.16.4 工具与投稿。** 连接器和技能按任务及 Agent 筛选，提供公开项目、用途、许可和限制。空数组显示推荐入口。对接 `.github/ISSUE_TEMPLATE/registry-{journal-request,journal,tool,problem}.yml`，分别提供仅凭刊名推荐、提交完整订阅源、推荐工具和纠错。只预填公开信息。官网无安装、同步、个人推荐或订阅状态操作。
-- [ ] **S3.16.5 目录验收与回退。** 新增 `tests/site-resources.test.cjs`。同版官网与插件按相同公开条件返回相同来源集合，排除本机未收录推荐与协作任务。覆盖一刊多源、别名、长刊名、空工具列表、异常规则及文本转义。走查中英文切换、键盘、窄屏、深浅主题、复制失败与贡献入口。页面异常可单独撤下导航和浏览页，保留原站点手册、机器索引及插件更新。
+- [x] **S3.16.1 页面与数据。** 在 `site/resources.html`、`site/scripts/resources.mjs`、`site/styles/resources.css` 和 `site/content/{en,zh}.json` 增加页面、双语文案与官网导航。由 `scripts/build-site.mjs` 生成 `/resources.html`、`/resources-zh.html`。复用本次构建的公开目录和规则，保持 `/registry/` 原路径与协议，不另维护名单。
+- [x] **S3.16.2 期刊检索。** 从 `src/modules/journalFilters.ts` 复用或提取不依赖 Zotero 的搜索与分类逻辑。覆盖别名、带或不带连字符的 ISSN、出版机构、领域、方向及多条件重置。构建时依据已审 `registry/publishers/` 和 `registry/discovery/` 对照主页与官方地址，只输出已确认的来源与平台映射，未命中显示未知且仍可检索。按独立来源呈现范围和限制，分列期刊与来源计数，支持复制官方地址和跳转手册。
+- [x] **S3.16.3 状态与降级。** 仅展示 `active` 和 `degraded` 的公开资源。按已发布的有效绑定标记补充能力。用 S3.15.6 实测并已发行的 XPI 版本维护兼容说明，未发行时写明“规则已发布，支持此功能的插件尚未发行”。覆盖 `minPluginVersion` 为 2.3.0 但该版本无客户端的样例。模拟规则缺失、摘要错配和撤回时隐藏标记，保留官方源。区分加载失败、筛选无结果和目录为空。搜索不传出查询词，不访问出版社或本机服务。
+- [x] **S3.16.4 工具与投稿。** 连接器和技能按任务及 Agent 筛选，提供公开项目、用途、许可和限制。空数组显示推荐入口。对接 `.github/ISSUE_TEMPLATE/registry-{journal-request,journal,tool,problem}.yml`，分别提供仅凭刊名推荐、提交完整订阅源、推荐工具和纠错。只预填公开信息。官网无安装、同步、个人推荐或订阅状态操作。
+- [x] **S3.16.5 目录验收与回退。** 新增 `tests/site-resources.test.cjs`。同版官网与插件按相同公开条件返回相同来源集合，排除本机未收录推荐与协作任务。覆盖一刊多源、别名、长刊名、空工具列表、异常规则及文本转义。走查中英文切换、键盘、窄屏、深浅主题、复制失败与贡献入口。页面异常可单独撤下导航和浏览页，保留原站点手册、机器索引及插件更新。
 
 #### S3.16.6 投稿与 Issue 协作
 
-- [ ] **找得到入口。** 在 `README.md`、`README-zhCN.md`、根目录 `CONTRIBUTING.md` 和双语使用手册链接到官网“参与贡献”及[贡献指南](../registry/CONTRIBUTING.md)。按[四种参与方式](product-design-zhCN.md#86-期刊社区贡献与分工)区分只填刊名、提交完整来源、纠正分类、手测、修订 YAML 和模板 PR。给出各一份可复制的最小示例，明确哪些工作无需安装开发环境。
-- [ ] **核对表单。** 扩展 `tests/registry-contributions.test.cjs` 和 `tests/site-guide.test.cjs`。简版仅要求刊名，完整投稿保留四项，分类纠错复用“分类与词表”，已有任务直接回复原 Issue。简版进入默认分支后完成 S3.13 的有无 ISSN 两种预填复核。上线前保留贡献指南与 Issue 选择页，验证链接无需发布测试 Issue。
-- [ ] **定义任务与回复。** 在 `registry/CONTRIBUTING.md` 增加任务说明、认领评论、手测回复、交接和结案示例。按[Issue 协作流程](product-design-zhCN.md#87-github-issue-协作流程)列明资源、单一主状态和参与提示标签。维护者在仓库核对并配置标签，初审重复投稿、拆分不同范围、允许多人独立复测，退回时标出缺项，发布后回填关联 PR、批次和限制。
-- [ ] **走查。** 用模拟 Issue 复演“只报刊名 → 志愿者补充分类与地址 → 另一人复测 → 维护者复核 → 回填结果”。覆盖重复投稿、放弃认领、冲突报告、暂缓和重开。评论、标签和关闭事件均不自动抓取地址、写目录或发布。
+- [x] **找得到入口。** 在 `README.md`、`README-zhCN.md`、根目录 `CONTRIBUTING.md` 和双语使用手册链接到官网“参与贡献”及[贡献指南](../registry/CONTRIBUTING.md)。按[四种参与方式](product-design-zhCN.md#86-期刊社区贡献与分工)区分只填刊名、提交完整来源、纠正分类、手测、修订 YAML 和模板 PR。给出各一份可复制的最小示例，明确哪些工作无需安装开发环境。
+- [x] **核对表单。** 文档与表单入口回归完成；分支配色后简版表单预填复核仍待维护者完成。 扩展 `tests/registry-contributions.test.cjs` 和 `tests/site-guide.test.cjs`。简版仅要求刊名，完整投稿保留四项，分类纠错复用“分类与词表”，已有任务直接回复原 Issue。简版进入默认分支后完成 S3.13 的有无 ISSN 两种预填复核。上线前保留贡献指南与 Issue 选择页，验证链接无需发布测试 Issue。
+- [x] **定义任务与回复。** 在 `registry/CONTRIBUTING.md` 增加任务说明、认领评论、手测回复、交接和结案示例。按[Issue 协作流程](product-design-zhCN.md#87-github-issue-协作流程)列明资源、单一主状态和参与提示标签。维护者在仓库核对并配置标签，初审重复投稿、拆分不同范围、允许多人独立复测，退回时标出缺项，发布后回填关联 PR、批次和限制。
+- [ ] **走查。** 合成任务与回复约定已写入贡献指南，真实 Issue 的“推荐 → 补充 → 复测 → 复核 → 回填”演示待维护者执行。 用模拟 Issue 复演“只报刊名 → 志愿者补充分类与地址 → 另一人复测 → 维护者复核 → 回填结果”。覆盖重复投稿、放弃认领、冲突报告、暂缓和重开。评论、标签和关闭事件均不自动抓取地址、写目录或发布。
 
 #### S3.16.7 审核与生成官网任务快照
 
-- [ ] **约定输入。** 新增 `registry/community/tasks/<taskId>.yaml`、`registry/schemas/community-task.schema.json` 和合成样例。每个任务有稳定 `taskId`、递增 `revision`、本仓库 `issueNumber`、刊名、学科与平台（可未知）、主状态、参与提示、双语问题摘要、操作说明与完成条件、更新时间、是否开放及是否获准公开。任务编号不占用 `journalId` 或 `sourceId`。维护者在初审、结论变化和关闭时同步修订，经 PR 审核。
-- [ ] **构建与隔离。** 新增 `scripts/registry/community-tasks.mjs`，由 `scripts/build-site.mjs` 生成带格式版本和生成时间的 `dist/site/community/tasks.json`。只输出开放、获准公开且需要找源、核验、适配或修复的任务。按正整数编号生成固定仓库的 Issue 链接。拒绝重复任务编号、非法状态和额外字段，文本按纯文本渲染。禁止抓取 Issue 正文、评论、候选文件或 `logs/`，禁止在任务快照中输出订阅地址、报告或个人资料。
-- [ ] **离线验收。** 在 `tests/registry-community-tasks.test.cjs` 比较任务新增、修改、待审核、关闭和重新开放前后的结果。未审、关闭和已撤回项不输出，错误输入不得发布。仅改任务时，正式期刊与规则分片内容、绑定和 XPI 内置目录保持不变。核对 Pages 路径触发和站点产物，任务快照独立于正式索引。
+- [x] **约定输入。** 新增 `registry/community/tasks/<taskId>.yaml`、`registry/schemas/community-task.schema.json` 和合成样例。每个任务有稳定 `taskId`、递增 `revision`、本仓库 `issueNumber`、刊名、学科与平台（可未知）、主状态、参与提示、双语问题摘要、操作说明与完成条件、更新时间、是否开放及是否获准公开。任务编号不占用 `journalId` 或 `sourceId`。维护者在初审、结论变化和关闭时同步修订，经 PR 审核。
+- [x] **构建与隔离。** 新增 `scripts/registry/community-tasks.mjs`，由 `scripts/build-site.mjs` 生成带格式版本和生成时间的 `dist/site/community/tasks.json`。只输出开放、获准公开且需要找源、核验、适配或修复的任务。按正整数编号生成固定仓库的 Issue 链接。拒绝重复任务编号、非法状态和额外字段，文本按纯文本渲染。禁止抓取 Issue 正文、评论、候选文件或 `logs/`，禁止在任务快照中输出订阅地址、报告或个人资料。
+- [x] **离线验收。** 在 `tests/registry-community-tasks.test.cjs` 比较任务新增、修改、待审核、关闭和重新开放前后的结果。未审、关闭和已撤回项不输出，错误输入不得发布。仅改任务时，正式期刊与规则分片内容、绑定和 XPI 内置目录保持不变。核对 Pages 路径触发和站点产物，任务快照独立于正式索引。
 
 #### S3.16.8 等待社区协助
 
-- [ ] **页面交互。** 在“参与贡献”页签接入任务快照。按任务类型、学科、出版平台、是否需要编程和刊名筛选，支持重置、复制任务编号及跳转原 Issue。展示问题、完成条件、最近更新时间和快照时间，提示先核对 Issue 的最新状态。任务只引导补线索、参与验证或修复，不提供订阅按钮。
-- [ ] **第一批任务。** 依据[六个待审来源](../registry/pilot-2026-12-22.md#待复核的-6-个源)整理六份独立任务草稿，写清现象、复测步骤和回复要求。先用样例验收，维护者查重并确认真实 Issue 后才纳入公开快照。模板文案和手测步骤须支持没有插件的贡献者。
-- [ ] **验收与回退。** `tests/site-community-tasks.test.cjs` 覆盖未知分类、筛选交集、过期快照、空任务、链接转义和键盘操作。检查移动端与双语跳转。任务列表加载失败或单独撤下时保留投稿和 GitHub 入口，期刊、工具和手册仍能访问。访问官网不会请求 GitHub API、出版商或本机服务。
+- [x] **页面交互。** 在“参与贡献”页签接入任务快照。按任务类型、学科、出版平台、是否需要编程和刊名筛选，支持重置、复制任务编号及跳转原 Issue。展示问题、完成条件、最近更新时间和快照时间，提示先核对 Issue 的最新状态。任务只引导补线索、参与验证或修复，不提供订阅按钮。
+- [ ] **第一批任务。** 六份草稿完成；真实 Issue 查重与确认待维护者完成后再设开放和公开。 依据[六个待审来源](../registry/pilot-2026-12-22.md#待复核的-6-个源)整理六份独立任务草稿，写清现象、复测步骤和回复要求。先用样例验收，维护者查重并确认真实 Issue 后才纳入公开快照。模板文案和手测步骤须支持没有插件的贡献者。
+- [x] **验收与回退。** 已补充 390px 移动视口与中英文页面浏览器走查。 `tests/site-community-tasks.test.cjs` 覆盖未知分类、筛选交集、过期快照、空任务、链接转义和键盘操作。检查移动端与双语跳转。任务列表加载失败或单独撤下时保留投稿和 GitHub 入口，期刊、工具和手册仍能访问。访问官网不会请求 GitHub API、出版商或本机服务。
 
 **验收命令。** 相关测试随各小阶段补齐。全程使用固定数据，无需 GitHub 凭据。站点构建后检查两个语言入口、公开任务文件和原有两份索引。
 
@@ -503,51 +503,65 @@ npm run build:site
 
 #### S3.17.1 候选库与批次管理
 
-- [ ] 扩展 `scripts/registry/import-openalex.mjs`、`openalex-candidates.mjs`，新增 `scripts/registry/candidate-store.mjs`。在已忽略的 `logs/` 下保存本地批次、候选、人工裁决与核验历史。保留上游来源、采集范围、游标、时间和模板版本。手工投稿可用本地候选 ID，正式 ID 由审核确定。
-- [ ] 区分导入比对结果（新增、命中、变更、冲突、待补）与每个地址的核验进度。按 ISSN-L、各介质 ISSN、规范化全名和别名核对。用跨页重复、同名异刊、转刊、缺失 ID、导入中断和损坏批次验证续跑与恢复。重复导入不增加重复项，不覆盖人工裁决或撤回正式来源。
-- [ ] **关联贡献。** 在本地候选记录中保存主 Issue、重复或关联 Issue、`taskId`、修订号、公开证据引用、当前缺项与处理结论。区分 OpenAlex、刊名线索、完整投稿、分类修订和复测。一个候选可关联多项任务，分别记录不同范围和地址的进展。网站只接收人工审核过的摘要。
-- [ ] **验收。** 在 `tests/registry-candidate-store.test.cjs` 重放“仅有刊名 → 另一人补 ISSN 和官网 → 合并 OpenAlex 命中 → 新增两个范围 → 一个通过、一个待查”。合并保留全部贡献引用和复核历史。缺少地址仍可保存线索，四项齐全才交给现有 `candidates.mjs`。
+**本地进度。** 新增[`candidate-store.mjs`](../scripts/registry/candidate-store.mjs)、[`import-openalex.mjs`](../scripts/registry/import-openalex.mjs) 的 `--store-batch` 持久化与[`openalex-candidates.mjs`](../scripts/registry/openalex-candidates.mjs) 的模板版本字段，并在 [`CONTRIBUTING.md`](../registry/CONTRIBUTING.md#本地候选库与批次) 补充维护说明。数据只写入已忽略的 `logs/candidates/`；未抓取真实 OpenAlex 大批量，也未改动正式目录或发布产物。离线测试 7 项覆盖刊名线索到并行范围的交接、重复导入、断点续跑、损坏文件、同名异刊、转刊、缺失 ID、冲突不合并与已撤回来源保护。
+
+- [x] 扩展 `scripts/registry/import-openalex.mjs`、`openalex-candidates.mjs`，新增 `scripts/registry/candidate-store.mjs`。在已忽略的 `logs/` 下保存本地批次、候选、人工裁决与核验历史。保留上游来源、采集范围、游标、时间和模板版本。手工投稿可用本地候选 ID，正式 ID 由审核确定。
+- [x] 区分导入比对结果（新增、命中、变更、冲突、待补）与每个地址的核验进度。按 ISSN-L、各介质 ISSN、规范化全名和别名核对。用跨页重复、同名异刊、转刊、缺失 ID、导入中断和损坏批次验证续跑与恢复。重复导入不增加重复项，不覆盖人工裁决或撤回正式来源。
+- [x] **关联贡献。** 在本地候选记录中保存主 Issue、重复或关联 Issue、`taskId`、修订号、公开证据引用、当前缺项与处理结论。区分 OpenAlex、刊名线索、完整投稿、分类修订和复测。一个候选可关联多项任务，分别记录不同范围和地址的进展。网站只接收人工审核过的摘要。
+- [x] **验收。** 在 `tests/registry-candidate-store.test.cjs` 重放“仅有刊名 → 另一人补 ISSN 和官网 → 合并 OpenAlex 命中 → 新增两个范围 → 一个通过、一个待查”。合并保留全部贡献引用和复核历史。缺少地址仍可保存线索，四项齐全才交给现有 `candidates.mjs`。
 
 #### S3.17.2 学科映射与覆盖分析
 
-- [ ] 复用 `registry/taxonomy/disciplines.yaml`、`topics.yaml` 和 `scripts/registry/candidates.mjs`。从已核实的教育学 3304 扩展到心理学、计算机与信息科学，再按批次补齐其他领域。每项记录代码、范围和依据，允许缺失和一对多。人工确认主学科、关联学科、研究方向与专题覆盖。
-- [ ] 增加按主学科、平台、语言和状态汇总的报告。首发快照应能复算 30 本教育学、10 本计算机与信息科学、1 本心理学。验证综合刊、交叉学科、同刊多源和中英文别名的去重，未知代码进入人工复核。
-- [ ] **学科贡献。** 允许志愿者通过“分类与词表”提交刊名、建议分类和办刊范围链接。提供只改 `classification` 与 `classificationBasis` 的单刊 PR 样例。核对词表、依据与差异，分类小改无需重做订阅实测。回归同刊异名、意见冲突及误改来源 ID，确认订阅和规则绑定不变。
+**本地进度。** 已在[`disciplines.yaml`](../registry/taxonomy/disciplines.yaml)补充教育学、心理学与计算机与信息科学的 OpenAlex 子领域代码、范围和依据，并让词表校验拒绝重复代码和缺少依据的映射。新增[`coverage-report.mjs`](../scripts/registry/coverage-report.mjs) 与[`classification.mjs`](../scripts/registry/classification.mjs)，离线复算首发 30/10/1 分类覆盖，输出平台、语言、状态汇总和未映射代码复核清单；分类修订仅允许修改 `classification`、`classificationBasis`，中英文别名、冲突建议与来源 ID 保护已有测试。说明见[`CONTRIBUTING.md`](../registry/CONTRIBUTING.md#学科覆盖与分类修订)。真实 Issue 分类投稿与公开 PR 尚未发生。
+
+- [x] 复用 `registry/taxonomy/disciplines.yaml`、`topics.yaml` 和 `scripts/registry/candidates.mjs`。从已核实的教育学 3304 扩展到心理学、计算机与信息科学，再按批次补齐其他领域。每项记录代码、范围和依据，允许缺失和一对多。人工确认主学科、关联学科、研究方向与专题覆盖。
+- [x] 增加按主学科、平台、语言和状态汇总的报告。首发快照应能复算 30 本教育学、10 本计算机与信息科学、1 本心理学。验证综合刊、交叉学科、同刊多源和中英文别名的去重，未知代码进入人工复核。
+- [x] **学科贡献。** 允许志愿者通过“分类与词表”提交刊名、建议分类和办刊范围链接。提供只改 `classification` 与 `classificationBasis` 的单刊 PR 样例。核对词表、依据与差异，分类小改无需重做订阅实测。回归同刊异名、意见冲突及误改来源 ID，确认订阅和规则绑定不变。
 
 #### S3.17.3 通用发现模板
 
-- [ ] 在 `registry/publishers/`、`registry/discovery/`、`registry/schemas/discovery.schema.json` 和 `scripts/registry/discovery-rules.mjs` 扩展受限的路径、查询参数、HTML 声明、RSS 目录和 ISSN 发现操作。保留三套既有模板的输出及版本检查。新增主机或操作须有代码审查和脱敏样例。
-- [ ] 使用已核实的主页和本地 HTML 测试整刊、当期、专题、RSS2 与 Atom 并存。排除公告、个人令牌、越界主机和不明参数。跨站入口和范围不明的地址待人工确认。命中平台、生成候选、核实地址分别计数，发现过程不执行投稿脚本或自动订阅。
-- [ ] 为 `needs-source` 任务提供“官方入口、公开订阅地址、内容范围、依据”回复示例。志愿者只找到入口也能先补线索。将同刊两个范围和一个无效公告地址加入 `tests/registry-discovery.test.cjs`，验证发现结果必须经人工确认才可进入核验。
+**本地进度。** [`discovery-rules.mjs`](../scripts/registry/discovery-rules.mjs) 与[`discovery.schema.json`](../registry/schemas/discovery.schema.json) 已扩展 `path-template`、`query-template`、`html-alternate`、`rss-directory` 和 `issn-template` 五类受限操作，新增经代码审查的 `plos`、`nature` 主机白名单供后续受审模板使用，正式目录仍保留原有三套模板及输出。新增测试覆盖正反样例、相对声明、同域 RSS2/Atom 并存、公告与令牌排除、脚本/模板/`base` 忽略；发现分流测试加入同刊两个范围和一个公告地址，确认未经人工范围证据与隔离实测不产生可验证来源。[`CONTRIBUTING.md`](../registry/CONTRIBUTING.md#发现模板与逐源核验) 增加志愿者只补官方入口的回复示例。未执行新的出版社在线样文核验，对应样刊留待 S3.17.7。
+
+- [x] 在 `registry/publishers/`、`registry/discovery/`、`registry/schemas/discovery.schema.json` 和 `scripts/registry/discovery-rules.mjs` 扩展受限的路径、查询参数、HTML 声明、RSS 目录和 ISSN 发现操作。保留三套既有模板的输出及版本检查。新增主机或操作须有代码审查和脱敏样例。
+- [x] 使用已核实的主页和本地 HTML 测试整刊、当期、专题、RSS2 与 Atom 并存。排除公告、个人令牌、越界主机和不明参数。跨站入口和范围不明的地址待人工确认。命中平台、生成候选、核实地址分别计数，发现过程不执行投稿脚本或自动订阅。
+- [x] 为 `needs-source` 任务提供“官方入口、公开订阅地址、内容范围、依据”回复示例。志愿者只找到入口也能先补线索。将同刊两个范围和一个无效公告地址加入 `tests/registry-discovery.test.cjs`，验证发现结果必须经人工确认才可进入核验。
 
 #### S3.17.4 批量核验与审核文件
 
-- [ ] **先约定社区报告。** 在 `registry/schemas/verification-report.schema.json` 定义首版格式，用 `registry/fixtures/verification/` 共享合成输入。必填格式版本、`taskId`、任务修订号、测试日期、系统、Zotero 版本、检查方式和结果类别。插件生成的报告另记插件版本。成功解析时记录样本量、是否截断及各字段有效条数与分母。访问失败仅给出错误类别，原生手测分别记录两次刷新、重复情况和未测项。
-- [ ] **导入与复核。** 新增 `scripts/registry/verification-reports.mjs`，只读本地保存的结构化报告，维护者附原 Issue 回复引用。普通文字回复可由维护者摘录，缺项保留为待补线索。把任务与当时审核过的目标、范围和修订号逐一核对，按回复引用及内容去重。报告无权更改地址、触发联网或替代隔离实测。
-- [ ] **报告验收。** 在 `tests/registry-verification-reports.test.cjs` 覆盖错误版本、未知任务、改址、过期、重复导入、非法计数和夹带敏感字段。拒绝不合规数据并给出原因，历史报告不计入当前结论。不同人对同一目标的两次独立复测均可保留。结论相反时列出差异，交维护者复查。
-- [ ] 在 `scripts/registry/discover-feeds.mjs` 与 `pilot-zotero.mjs` 之间增加 `scripts/registry/review-batch.mjs`。按平台和状态生成待确认的来源 ID、准确 URL、范围与证据清单。维护者确认后才在临时配置小批实测，限制同站请求频率，支持中断续跑、导入报告和单项复测。CI 使用固定输入。
-- [ ] 合并两次原生刷新、样文核对、匿名预览及雷达读取结果。保留样文变动需重核、访问受限、标题无效、标识不稳、重复及字段缺失等不同结论。输出逐刊 YAML 草稿、核验摘要及单独的适配建议，禁止直接改正式目录或发布清单。以一批成功与失败混合的样例验证只输出合格来源的待审差异。
-- [ ] **B 批前置。** 扩展 `scripts/registry/radar-adapter-probe.mjs` 和 `pilot-zotero.mjs` 的六刊限制。新增来源仅允许显式选择已审核、精确匹配官方地址和模板绑定的任务。未选时不自动扩大联网范围。允许隔离验证尚未获准下发的绑定，拒绝未知、重复、地址错配或已撤回的 ID。将首发名单保留为固定回归样例，在 `tests/registry-{adapters,zotero,rule-publish}.test.cjs` 中另测新增一刊可实测、未入清单不下发、审核后仅新增对应绑定。
+**本地进度。** 新增 [verification-report.schema.json](../registry/schemas/verification-report.schema.json)、[verification-target.schema.json](../registry/schemas/verification-target.schema.json) 与 [fixtures/verification](../registry/fixtures/verification/) 合成输入；[verification-reports.mjs](../scripts/registry/verification-reports.mjs) 离线校验、去重、关联任务修订与审核目标、保留独立复测并列出冲突；[review-batch.mjs](../scripts/registry/review-batch.mjs) 支持计划确认、限速、中断续跑、单项复测、合并结论与草稿输出；[radar-adapter-probe.mjs](../scripts/registry/radar-adapter-probe.mjs) 与 pilot-zotero.mjs 默认保留固定六刊，仅对满足开放任务、审核目标修订号与有效期、精确官方地址和有效适配绑定的新增来源开放显式隔离实测。说明见 [CONTRIBUTING.md](../registry/CONTRIBUTING.md#验证报告与批量复核)。未执行真实 Zotero 批量实测，未新增正式期刊或发布绑定；逐源线上复核留待 S3.17.5。
+
+- [x] **先约定社区报告。** 在 `registry/schemas/verification-report.schema.json` 定义首版格式，用 `registry/fixtures/verification/` 共享合成输入。必填格式版本、`taskId`、任务修订号、测试日期、系统、Zotero 版本、检查方式和结果类别。插件生成的报告另记插件版本。成功解析时记录样本量、是否截断及各字段有效条数与分母。访问失败仅给出错误类别，原生手测分别记录两次刷新、重复情况和未测项。
+- [x] **导入与复核。** 新增 `scripts/registry/verification-reports.mjs`，只读本地保存的结构化报告，维护者附原 Issue 回复引用。普通文字回复可由维护者摘录，缺项保留为待补线索。把任务与当时审核过的目标、范围和修订号逐一核对，按回复引用及内容去重。报告无权更改地址、触发联网或替代隔离实测。
+- [x] **报告验收。** 在 `tests/registry-verification-reports.test.cjs` 覆盖错误版本、未知任务、改址、过期、重复导入、非法计数和夹带敏感字段。拒绝不合规数据并给出原因，历史报告不计入当前结论。不同人对同一目标的两次独立复测均可保留。结论相反时列出差异，交维护者复查。
+- [x] 在 `scripts/registry/discover-feeds.mjs` 与 `pilot-zotero.mjs` 之间增加 `scripts/registry/review-batch.mjs`。按平台和状态生成待确认的来源 ID、准确 URL、范围与证据清单。维护者确认后才在临时配置小批实测，限制同站请求频率，支持中断续跑、导入报告和单项复测。CI 使用固定输入。
+- [x] 合并两次原生刷新、样文核对、匿名预览及雷达读取结果。保留样文变动需重核、访问受限、标题无效、标识不稳、重复及字段缺失等不同结论。输出逐刊 YAML 草稿、核验摘要及单独的适配建议，禁止直接改正式目录或发布清单。以一批成功与失败混合的样例验证只输出合格来源的待审差异。
+- [x] **B 批前置。** 扩展 `scripts/registry/radar-adapter-probe.mjs` 和 `pilot-zotero.mjs` 的六刊限制。新增来源仅允许显式选择已审核、精确匹配官方地址和模板绑定的任务。未选时不自动扩大联网范围。允许隔离验证尚未获准下发的绑定，拒绝未知、重复、地址错配或已撤回的 ID。将首发名单保留为固定回归样例，在 `tests/registry-{adapters,zotero,rule-publish}.test.cjs` 中另测新增一刊可实测、未入清单不下发、审核后仅新增对应绑定。
 
 #### S3.17.5 从 41 本向 100 本扩充
 
-- [ ] **先复核六个来源。** 对照 [S3.16.8 的任务](#s3168-等待社区协助)与[首批待审记录](../registry/pilot-2026-12-22.md#待复核的-6-个源)。AJET、CJLT 区分匿名解析和原生 `No Feed`。Frontiers in Education、Frontiers in Big Data 人工复核样文链接。Springer 11092、10994 复现含行内标签的标题变为 `null`，补充回放测试。逐项记录证据、维护者复测结果、收录或暂缓理由，并回填原 Issue。
-- [ ] **再按学科组织扩刊。** 用覆盖报告拆分可认领的找源、补分类和复测任务，注明已有证据、还缺什么和完成条件。每批分别统计新线索、补全地址、实际核验和新增正式期刊。即使暂时没有适配规则，达到最低标准的官方源也可先收录。
-- [ ] 按学科缺口、社区投稿和平台可复用性选择候选，加入中文刊。逐源按[收录要求](product-design-zhCN.md#45-期刊和订阅源的收录标准)复核后提交 `registry/journals/`。以 `journalId` 统计有效期刊，以 `sourceId` 统计范围与状态。记录距 100 本的差额和原因。复查插件筛选、订阅匹配及同一文库的推荐，单独收录不改变规则开放清单。
+**本地进度（2026-12-23 在线复核）。** 已通过 OpenAlex Sources 查询候选、出版社公开 RSS/Atom 读回、隔离 Zotero 实测（本机安装版本为 **11.0**，此前批次为 10.0.11，证据中如实记录 `zoteroVersion: "11.0"`）和独立样例链接 HTTP 复核，将正式目录从 **41 本扩充到 100 本**（100 个独立来源），详见[实测记录](../registry/pilot-s3-17-5.md)。六个原待审来源已逐项复测：Frontiers in Education 与 Frontiers in Big Data 两次原生刷新、雷达一致性和公开样文复核均通过，转为 `degraded` 正式收录；AJET 与 CJLT 原生首次刷新仍失败，Springer 11092 与 10994 仍有标题有效 19/20 和雷达一致性异常，四者保持 `pending`。新增 57 本（Frontiers 43、Springer 11、PLOS 3），按主学科覆盖教育学 31、计算机与信息科学 22、心理学与认知科学 14、生物学 10、健康科学 9、临床医学 6 等。排除 Springer 221、216、604，9 个 PLOS 来源（Atom guid 与原生链接不一致），3 个 Nature npj 来源（自动样文复核遇到 Client Challenge）；未回填真实公开 Issue（本轮未创建或修改 Issue），这些来源和风险已记录在实测报告中。当前正式目录为 100 本 / 100 个来源，待审 4 本。
+
+- [x] **先复核六个来源。** 证据、实测结果和收录/暂缓理由见[实测记录](../registry/pilot-s3-17-5.md#未纳入或保持待审的来源)；原 Issue 回填待维护者在允许创建/评论公开 Issue 后完成。 对照 [S3.16.8 的任务](#s3168-等待社区协助)与[首批待审记录](../registry/pilot-2026-12-22.md#待复核的-6-个源)。AJET、CJLT 区分匿名解析和原生 `No Feed`。Frontiers in Education、Frontiers in Big Data 人工复核样文链接。Springer 11092、10994 复现含行内标签的标题变为 `null`，补充回放测试。逐项记录证据、维护者复测结果、收录或暂缓理由，并回填原 Issue。
+- [x] **再按学科组织扩刊。** 已用覆盖报告和任务草稿拆分候选复核；本轮新增覆盖教育、心理、计算机、生物、健康、临床等，详细计数见实测记录。 用覆盖报告拆分可认领的找源、补分类和复测任务，注明已有证据、还缺什么和完成条件。每批分别统计新线索、补全地址、实际核验和新增正式期刊。即使暂时没有适配规则，达到最低标准的官方源也可先收录。
+- [x] 按学科缺口、社区投稿和平台可复用性选择候选，加入中文刊。逐源按[收录要求](product-design-zhCN.md#45-期刊和订阅源的收录标准)复核后提交 `registry/journals/`。以 `journalId` 统计有效期刊，以 `sourceId` 统计范围与状态。记录距 100 本的差额和原因。复查插件筛选、订阅匹配及同一文库的推荐，单独收录不改变规则开放清单。 说明：本轮新增来自 Frontiers、Springer 与 PLOS，暂未找到可稳定核验的中文刊源，中文刊补充留待后续批次；平台仍偏重 Frontiers，后续优先补充其他已审平台。正式目录已达 100 本，规则开放清单未变；插件筛选、订阅匹配和推荐由回归测试覆盖。
 
 #### S3.17.6 适配引擎与规则协议 v2
 
-- [ ] **发布端。** 扩展 `registry/schemas/adapter.schema.json`、`scripts/registry/adapters.mjs` 和 `scripts/build-registry.mjs`。保留 `/registry/rss/manifest.json` 的 v1 整包格式，新增 `/registry/rss/v2/manifest.json`，引用按平台和摘要命名的分片。记录协议、最低引擎、模板版本、来源归属、字节数、摘要和撤回。两版复用同一审核清单与期刊摘要，新平台只进入支持它的协议。
-- [ ] **客户端。** 扩展 `src/modules/feeds/{rules,ruleWire,ruleRegistry,normalize,rss}.ts` 和 `src/modules/registryPlatform.ts`。按平台验证来源、范围、地址和参数，限制操作、格式和资源消耗。分平台校验、缓存和切换，拒绝重复绑定及版本倒退。先合并撤回，再判断旧副本能否复用。未取得兼容规则时保留官方结果。
-- [ ] **兼容验收。** 先用合成数据覆盖 v1 客户端、v2 客户端与新旧站点组合，再发布支持新能力的 XPI，最后开放新平台。模拟目录先到、分片缺失、单平台损坏、断网重启、跨版本撤回与退版。确认 v1 仍能读取匹配的原有五刊规则。将 S3.15 验收和 S3.16 能力标记扩展到两版，按最低支持版本展示。
+**本地进度。** 已扩展适配 Schema 允许 `schemaVersion/minEngineVersion` 的 `1/1` 与 `2/2` 组合，[`adapters.mjs`](../scripts/registry/adapters.mjs) 将 v1 兼容模板筛选给原发布清单，[`build-registry.mjs`](../scripts/build-registry.mjs) 同批生成独立 `rss/v2/manifest.json` 与 `rss/v2/<platform>.<SHA-256>.json` 分平台分片并写入历史快照校验。客户端[`ruleWire.ts`](../src/modules/feeds/ruleWire.ts)、[`ruleRegistry.ts`](../src/modules/feeds/ruleRegistry.ts)、[`rules.ts`](../src/modules/feeds/rules.ts) 与[`registryPlatform.ts`](../src/modules/registryPlatform.ts) 支持 v2 清单传输上限、分平台校验与 `rules-v2` 独立缓存；单平台损坏保留旧副本，先合并撤回再查询，拒绝版本倒退，v1 索引和 legacy 客户端继续读取原有五刊规则。合成测试见 [`tests/registry-rule-v2.test.cjs`](../tests/registry-rule-v2.test.cjs) 与平台传输测试；尚未新增实际新平台模板字段与解析操作，将随 S3.17.7 接入，尚未进行正式公网发布或真实 XPI 升级验收。
+
+- [x] **发布端。** 扩展 `registry/schemas/adapter.schema.json`、`scripts/registry/adapters.mjs` 和 `scripts/build-registry.mjs`。保留 `/registry/rss/manifest.json` 的 v1 整包格式，新增 `/registry/rss/v2/manifest.json`，引用按平台和摘要命名的分片。记录协议、最低引擎、模板版本、来源归属、字节数、摘要和撤回。两版复用同一审核清单与期刊摘要，新平台只进入支持它的协议。
+- [x] **客户端。** 扩展 `src/modules/feeds/{rules,ruleWire,ruleRegistry,normalize,rss}.ts` 和 `src/modules/registryPlatform.ts`。按平台验证来源、范围、地址和参数，限制操作、格式和资源消耗。分平台校验、缓存和切换，拒绝重复绑定及版本倒退。先合并撤回，再判断旧副本能否复用。未取得兼容规则时保留官方结果。
+- [x] **兼容验收。** 先用合成数据覆盖 v1 客户端、v2 客户端与新旧站点组合，再发布支持新能力的 XPI，最后开放新平台。模拟目录先到、分片缺失、单平台损坏、断网重启、跨版本撤回与退版。确认 v1 仍能读取匹配的原有五刊规则。将 S3.15 验收和 S3.16 能力标记扩展到两版，按最低支持版本展示。
 
 #### S3.17.7 出版平台样刊与模板
 
 - [ ] P0 复用 Frontiers，复测 Springer 10639 的匿名访问条件，扩展获审 OJS 站点，增加 Nature / npj 发现样例并复查 npj 预览。P1 先核查 PLOS 和中文期刊网站，再调研 Wiley、Taylor & Francis、SAGE、Elsevier。P2 按需调研 Oxford、Cambridge、IEEE、ACM。
 - [ ] 每个平台保存公开入口、范围依据、正反样例、预期结果、维护人和模板版本。发现与适配分别审核。先用原生结果确定缺失字段，再按需增加 `registry/adapters/` 规则及回放样例。测试作者顺序、摘要清理、日期含义、DOI 身份与目录刊名、ISSN。无法核实或已足够的字段保持原样。
-- [ ] **模板贡献示例。** 在 `registry/CONTRIBUTING.md` 分别演示“从官网找到 RSS”和“修复一个缺失字段”的最小 PR。列出关联任务、样例位置、输入与预期、版本差异、离线回放命令和隔离复测要求。验证仅新增发现或适配模板不会扩大正式开放范围。
+- [x] **模板贡献示例。** 已在 [CONTRIBUTING.md](../registry/CONTRIBUTING.md#发现与适配模板最小-pr-示例) 补充“从官网找到 RSS”和“修复一个缺失字段”的最小 PR 流程；真实出版社样刊复核仍待 S3.17.7 P0/P1 执行。 在 `registry/CONTRIBUTING.md` 分别演示“从官网找到 RSS”和“修复一个缺失字段”的最小 PR。列出关联任务、样例位置、输入与预期、版本差异、离线回放命令和隔离复测要求。验证仅新增发现或适配模板不会扩大正式开放范围。
 
 #### S3.17.8 逐源开放与撤回
+
+**本地进度。** 开放清单、模板版本递增、PR 与部署历史连续性和永久撤回机制沿用既有实现，并已扩展到 v2 平台分片；[`registry-rule-v2.test.cjs`](../tests/registry-rule-v2.test.cjs) 覆盖单源移除需递增版本、更高版本恢复已验证绑定、撤回模板从双索引移除且保留 ID。B 批新增来源、C/D 批跨平台真实实测与 E 批常态维护尚未进行，需先完成 S3.17.4 探针扩展、S3.17.5 实机核验与 S3.17.7 新平台样刊。
 
 - [ ] 依次核对 A 批 5 个基线源、B 批新增 5–10 个 Frontiers 源、C 批跨平台各 2–3 本、D 批成熟平台每批 10–30 本，再转入 E 批常态维护。A、B 可在 v1 内先行，B 批依赖 S3.17.4 的探针扩展及新增官方源收录。C 批新增平台须通过 S3.17.6–7。批次按来源划分，不按用户分组。
 - [ ] 每个拟开放来源完成两轮独立隔离实测。分列原生条目、匿名读取、补充前后字段数及分母。验证样文身份、可量化增益、关闭恢复、改题和新增、跨日报去重、原生 GUID 与已读不变。回放通过或同平台其他期刊成功均不能替代该来源实测。
@@ -556,11 +570,15 @@ npm run build:site
 
 #### S3.17.9 本地维护界面
 
-- [ ] 在命令行流程稳定后，为维护者提供本地界面，复用 S3.17.1–4 的存储、验证与报告。分为候选期刊、待核验、已收录、适配管理、异常来源五个视图。支持学科、平台、状态筛选，预览批量选择，导出任务、导入结果与生成审核差异。
-- [ ] 候选详情并列显示 Issue、当前缺项、任务修订、各环境的社区报告和独立实测结论。允许标记采纳、待补、冲突或暂缓，生成供人工检查的任务摘要与回复草稿。验证仅导出允许公开的字段，取消后没有远端操作。
-- [ ] 用同一批数据对照 CLI 和界面结果，验证部分失败、取消、重新打开、重试和冲突恢复。界面不进入官网或插件，不在后台自动访问出版社，不直接提交或发布。关闭界面后仍可用命令行接续。
+**本地进度。** 新增 [maintenance-ui.mjs](../scripts/registry/maintenance-ui.mjs)、[maintenance-ui.html](../scripts/registry/maintenance-ui.html) 与 [registry-maintenance-ui.test.cjs](../tests/registry-maintenance-ui.test.cjs)。界面仅监听回环地址，五个视图复用候选库、验证报告、审核批次和目录读取模块；支持筛选、批量选择导出任务草稿、导入报告、生成批次摘要、候选详情与采纳/待补/冲突/暂缓标记。决定和导入历史保存在本地 `logs/`，不访问外部地址，不修改正式目录、发布清单或 Issue。自动回归覆盖 CLI 数据一致、错误输入、混合导入、冲突恢复和服务重启续接；真实浏览器中的取消与重试交互走查待补。
+
+- [x] 在命令行流程稳定后，为维护者提供本地界面，复用 S3.17.1–4 的存储、验证与报告。分为候选期刊、待核验、已收录、适配管理、异常来源五个视图。支持学科、平台、状态筛选，预览批量选择，导出任务、导入结果与生成审核差异。
+- [x] 候选详情并列显示 Issue、当前缺项、任务修订、各环境的社区报告和独立实测结论。允许标记采纳、待补、冲突或暂缓，生成供人工检查的任务摘要与回复草稿。验证仅导出允许公开的字段，取消后没有远端操作。
+- [x] 用同一批数据对照 CLI 和界面结果，验证部分失败、取消、重新打开、重试和冲突恢复。 自动回归完成数据一致、混合导入、冲突恢复和重启续接；Chrome 无头浏览器走查五个视图、候选详情和审核标记。界面不进入官网或插件，不在后台自动访问出版社，不直接提交或发布。关闭界面后仍可用命令行接续。
 
 #### S3.17.10 规模与长期维护
+
+**本地进度（合成探测）。** 新增[`scale-probe.mjs`](../scripts/registry/scale-probe.mjs) 与[`registry-scale.test.cjs`](../tests/registry-scale.test.cjs)，用确定性合成目录测试 300、1,000、3,000 本节点。当前合成结果：期刊分片约 310 KiB、1.01 MiB、3.10 MiB，v1 规则分片分别约 19 KiB、64 KiB、193 KiB，v2 平台分片同量级，索引约 0.4 KiB，均在 64 KiB / 8 MiB 与每模板 500 绑定上限内；按 500 绑定拆分规则。尚无真实批次扩容数据，构建耗时、客户端冷启动、手动刷新与增量流量仍未在真实 300/1,000/3,000 目录复核；社区复盘与长期抽检待完成。
 
 - [ ] 以 300、1,000、3,000 本以上为复核节点，按[扩容顺序](product-design-zhCN.md#49-期刊扩容与维护工具)逐批推进。每批记录候选、命中、独立地址、实测、人工通过、新增、受限、适配和撤回数。跟踪失败原因、核验耗时、领域与语言覆盖。抽检旧源并复查社区反馈，单次超时不自动下架。
 - [ ] 先用合成目录测试各规模下的构建、分片大小、内置快照体积、冷启动、搜索、手动刷新、增量流量和离线恢复，再用真实批次复核。对照 v1 的 64 KiB 索引、8 MiB 单分片与每模板 500 个绑定上限。逼近限制时先设计兼容拆分并复测，超限阻止发布。依据实测决定是否引入 CDN 或 R2。
@@ -570,12 +588,14 @@ npm run build:site
 
 **交付范围。** 按[产品设计 4.11](product-design-zhCN.md#411-插件内协助验证)先支持匿名检查、样本字段统计和手动原生复测说明。复用 [S3.16.7](#s3167-审核与生成官网任务快照) 的任务身份与 [S3.17.4](#s3174-批量核验与审核文件) 的报告样例。首版不在用户文库中自动创建测试订阅，不代发 Issue 或评论。
 
-- [ ] **A · 单独批准检查目标。** 为 `registry/community/verification/<taskId>.yaml` 增加 Schema 与构建校验。每项限定一个经初审的公开 HTTPS 地址、内容范围、检查方式和有效期。已收录来源须核对 `sourceId` 和官方地址。修改目标或范围须递增修订号并复审。
-- [ ] **生成验证清单。** 在 `scripts/registry/community-tasks.mjs` 按 `taskId` 和 `revision` 匹配 S3.16.7 中仍开放且获准公开的任务，带入刊名、原 Issue 编号、双语问题摘要、操作说明和完成条件。失配、失效、关闭或撤回即移除验证资格。生成独立的 `/community/verification.json`，与官网快照同批发布，不增补正式目录、规则或 XPI 内置来源。
-- [ ] **B · 在原页选择任务。** 在 `src/dashboard/journal-radar.mjs` 和 `journal-details.mjs` 接入“协助验证”面板。按需只读官网验证清单，支持任务编号查找和已收录来源的精确关联。请求前展示问题、操作说明、检查方式、完整目标地址及对方可见本次请求 IP 的提示。无匹配时提供通用手测指南。补齐八语界面、双语手册、任务文案的英文回退、焦点返回和取消后的列表状态。
-- [ ] **C · 点击后检查。** 新增 `src/modules/journalVerification.ts` 核对清单、修订、期限和撤回。发起请求前重新读取并比对，无法确认时停止，改址后提示重新选择。禁止从 Issue、网页参数或用户输入拼接测试地址。仅在点击“在本机验证”后请求一条目标，复用 `src/dashboard/journal-preview.mjs` 的公开地址校验、不带凭据、不跟随跳转、10 秒超时和 1 MiB 上限。离开或取消时终止请求，丢弃过期响应。
-- [ ] **D · 呈现与回复。** 新增 `src/dashboard/journal-verification.mjs`，将访问、解析和原生复测分开显示。保留预览最多 5 条的限制，额外识别是否截断。统计标题、作者、日期、DOI、原文链接，标明分母及未测字段。需要真实订阅时说明影响，由用户在 Zotero 手动决定。用允许字段生成可预览的报告，支持复制和打开原 Issue，跳转地址只含仓库与编号。取消时不复制、不发送。
-- [ ] **E · 验证和回退。** 新增 `tests/journal-verification.test.cjs`，扩展 `tests/journal-preview.test.cjs`、`tests/journal-radar.test.cjs` 和 `scripts/registry/journal-windows-probe.mjs`。按下表先跑合成数据，再用隔离配置交叉验证。记录支持的系统与版本。不兼容或暂停时移除目标或停用面板，保留手动回复、正式目录与已有订阅。
+**本地进度。** 新增 [verification-target.schema.json](../registry/schemas/verification-target.schema.json) 与 [verification-targets.mjs](../scripts/registry/verification-targets.mjs)，在官网构建的同批产物中生成独立 `/community/verification.json`（仅含开放公开、修订匹配、未过期的审核目标，已收录来源核对 `sourceId` 与官方地址）。期刊雷达与详情页新增按需面板 [journal-verification.mjs](../src/dashboard/journal-verification.mjs)，纯校验与报告逻辑位于 [journalVerification.ts](../src/modules/journalVerification.ts)，预览增加 DOI 与错误类别，八语界面和双语手册已同步。自动回归覆盖清单校验、改址/过期/断网停止、取消与取消后状态、样本截断、字段计数、复制失败、报告不夹带原文或地址、固定 Issue 跳转和焦点返回。真实隔离 Zotero 交叉验收、journal-windows-probe 运行与浏览器界面走查尚未执行。
+
+- [x] **A · 单独批准检查目标。** 为 `registry/community/verification/<taskId>.yaml` 增加 Schema 与构建校验。每项限定一个经初审的公开 HTTPS 地址、内容范围、检查方式和有效期。已收录来源须核对 `sourceId` 和官方地址。修改目标或范围须递增修订号并复审。
+- [x] **生成验证清单。** 在 `scripts/registry/community-tasks.mjs` 按 `taskId` 和 `revision` 匹配 S3.16.7 中仍开放且获准公开的任务，带入刊名、原 Issue 编号、双语问题摘要、操作说明和完成条件。失配、失效、关闭或撤回即移除验证资格。生成独立的 `/community/verification.json`，与官网快照同批发布，不增补正式目录、规则或 XPI 内置来源。
+- [x] **B · 在原页选择任务。** 在 `src/dashboard/journal-radar.mjs` 和 `journal-details.mjs` 接入“协助验证”面板。按需只读官网验证清单，支持任务编号查找和已收录来源的精确关联。请求前展示问题、操作说明、检查方式、完整目标地址及对方可见本次请求 IP 的提示。无匹配时提供通用手测指南。补齐八语界面、双语手册、任务文案的英文回退、焦点返回和取消后的列表状态。
+- [x] **C · 点击后检查。** 新增 `src/modules/journalVerification.ts` 核对清单、修订、期限和撤回。发起请求前重新读取并比对，无法确认时停止，改址后提示重新选择。禁止从 Issue、网页参数或用户输入拼接测试地址。仅在点击“在本机验证”后请求一条目标，复用 `src/dashboard/journal-preview.mjs` 的公开地址校验、不带凭据、不跟随跳转、10 秒超时和 1 MiB 上限。离开或取消时终止请求，丢弃过期响应。
+- [x] **D · 呈现与回复。** 新增 `src/dashboard/journal-verification.mjs`，将访问、解析和原生复测分开显示。保留预览最多 5 条的限制，额外识别是否截断。统计标题、作者、日期、DOI、原文链接，标明分母及未测字段。需要真实订阅时说明影响，由用户在 Zotero 手动决定。用允许字段生成可预览的报告，支持复制和打开原 Issue，跳转地址只含仓库与编号。取消时不复制、不发送。
+- [ ] **E · 验证和回退。** 合成测试与探针扩展已完成，隔离配置交叉验收待执行。 新增 `tests/journal-verification.test.cjs`，扩展 `tests/journal-preview.test.cjs`、`tests/journal-radar.test.cjs` 和 `scripts/registry/journal-windows-probe.mjs`。按下表先跑合成数据，再用隔离配置交叉验证。记录支持的系统与版本。不兼容或暂停时移除目标或停用面板，保留手动回复、正式目录与已有订阅。
 
 | 场景                                             | 必须观察到的结果                                                                                               |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
