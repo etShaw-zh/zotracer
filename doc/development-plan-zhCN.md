@@ -528,12 +528,14 @@ npm run build:site
 
 #### S3.17.4 批量核验与审核文件
 
-- [ ] **先约定社区报告。** 在 `registry/schemas/verification-report.schema.json` 定义首版格式，用 `registry/fixtures/verification/` 共享合成输入。必填格式版本、`taskId`、任务修订号、测试日期、系统、Zotero 版本、检查方式和结果类别。插件生成的报告另记插件版本。成功解析时记录样本量、是否截断及各字段有效条数与分母。访问失败仅给出错误类别，原生手测分别记录两次刷新、重复情况和未测项。
-- [ ] **导入与复核。** 新增 `scripts/registry/verification-reports.mjs`，只读本地保存的结构化报告，维护者附原 Issue 回复引用。普通文字回复可由维护者摘录，缺项保留为待补线索。把任务与当时审核过的目标、范围和修订号逐一核对，按回复引用及内容去重。报告无权更改地址、触发联网或替代隔离实测。
-- [ ] **报告验收。** 在 `tests/registry-verification-reports.test.cjs` 覆盖错误版本、未知任务、改址、过期、重复导入、非法计数和夹带敏感字段。拒绝不合规数据并给出原因，历史报告不计入当前结论。不同人对同一目标的两次独立复测均可保留。结论相反时列出差异，交维护者复查。
-- [ ] 在 `scripts/registry/discover-feeds.mjs` 与 `pilot-zotero.mjs` 之间增加 `scripts/registry/review-batch.mjs`。按平台和状态生成待确认的来源 ID、准确 URL、范围与证据清单。维护者确认后才在临时配置小批实测，限制同站请求频率，支持中断续跑、导入报告和单项复测。CI 使用固定输入。
-- [ ] 合并两次原生刷新、样文核对、匿名预览及雷达读取结果。保留样文变动需重核、访问受限、标题无效、标识不稳、重复及字段缺失等不同结论。输出逐刊 YAML 草稿、核验摘要及单独的适配建议，禁止直接改正式目录或发布清单。以一批成功与失败混合的样例验证只输出合格来源的待审差异。
-- [ ] **B 批前置。** 扩展 `scripts/registry/radar-adapter-probe.mjs` 和 `pilot-zotero.mjs` 的六刊限制。新增来源仅允许显式选择已审核、精确匹配官方地址和模板绑定的任务。未选时不自动扩大联网范围。允许隔离验证尚未获准下发的绑定，拒绝未知、重复、地址错配或已撤回的 ID。将首发名单保留为固定回归样例，在 `tests/registry-{adapters,zotero,rule-publish}.test.cjs` 中另测新增一刊可实测、未入清单不下发、审核后仅新增对应绑定。
+**本地进度。** 新增 [verification-report.schema.json](../registry/schemas/verification-report.schema.json)、[verification-target.schema.json](../registry/schemas/verification-target.schema.json) 与 [fixtures/verification](../registry/fixtures/verification/) 合成输入；[verification-reports.mjs](../scripts/registry/verification-reports.mjs) 离线校验、去重、关联任务修订与审核目标、保留独立复测并列出冲突；[review-batch.mjs](../scripts/registry/review-batch.mjs) 支持计划确认、限速、中断续跑、单项复测、合并结论与草稿输出；[radar-adapter-probe.mjs](../scripts/registry/radar-adapter-probe.mjs) 与 pilot-zotero.mjs 默认保留固定六刊，仅对满足开放任务、审核目标修订号与有效期、精确官方地址和有效适配绑定的新增来源开放显式隔离实测。说明见 [CONTRIBUTING.md](../registry/CONTRIBUTING.md#验证报告与批量复核)。未执行真实 Zotero 批量实测，未新增正式期刊或发布绑定；逐源线上复核留待 S3.17.5。
+
+- [x] **先约定社区报告。** 在 `registry/schemas/verification-report.schema.json` 定义首版格式，用 `registry/fixtures/verification/` 共享合成输入。必填格式版本、`taskId`、任务修订号、测试日期、系统、Zotero 版本、检查方式和结果类别。插件生成的报告另记插件版本。成功解析时记录样本量、是否截断及各字段有效条数与分母。访问失败仅给出错误类别，原生手测分别记录两次刷新、重复情况和未测项。
+- [x] **导入与复核。** 新增 `scripts/registry/verification-reports.mjs`，只读本地保存的结构化报告，维护者附原 Issue 回复引用。普通文字回复可由维护者摘录，缺项保留为待补线索。把任务与当时审核过的目标、范围和修订号逐一核对，按回复引用及内容去重。报告无权更改地址、触发联网或替代隔离实测。
+- [x] **报告验收。** 在 `tests/registry-verification-reports.test.cjs` 覆盖错误版本、未知任务、改址、过期、重复导入、非法计数和夹带敏感字段。拒绝不合规数据并给出原因，历史报告不计入当前结论。不同人对同一目标的两次独立复测均可保留。结论相反时列出差异，交维护者复查。
+- [x] 在 `scripts/registry/discover-feeds.mjs` 与 `pilot-zotero.mjs` 之间增加 `scripts/registry/review-batch.mjs`。按平台和状态生成待确认的来源 ID、准确 URL、范围与证据清单。维护者确认后才在临时配置小批实测，限制同站请求频率，支持中断续跑、导入报告和单项复测。CI 使用固定输入。
+- [x] 合并两次原生刷新、样文核对、匿名预览及雷达读取结果。保留样文变动需重核、访问受限、标题无效、标识不稳、重复及字段缺失等不同结论。输出逐刊 YAML 草稿、核验摘要及单独的适配建议，禁止直接改正式目录或发布清单。以一批成功与失败混合的样例验证只输出合格来源的待审差异。
+- [x] **B 批前置。** 扩展 `scripts/registry/radar-adapter-probe.mjs` 和 `pilot-zotero.mjs` 的六刊限制。新增来源仅允许显式选择已审核、精确匹配官方地址和模板绑定的任务。未选时不自动扩大联网范围。允许隔离验证尚未获准下发的绑定，拒绝未知、重复、地址错配或已撤回的 ID。将首发名单保留为固定回归样例，在 `tests/registry-{adapters,zotero,rule-publish}.test.cjs` 中另测新增一刊可实测、未入清单不下发、审核后仅新增对应绑定。
 
 #### S3.17.5 从 41 本向 100 本扩充
 

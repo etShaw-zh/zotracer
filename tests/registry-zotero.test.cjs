@@ -24,6 +24,147 @@ test("the radar pilot only accepts its reviewed source IDs", async () => {
     assert.throws(() => radarSourceIds(values));
 });
 
+test("new radar pilot bindings require an explicit reviewed task, exact address and active adapter", async () => {
+  const {
+    cpSync,
+    mkdtempSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+  } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join } = require("node:path");
+  const YAML = require("yaml");
+  const { approvedRadarBindings, radarSourceIds } = await import(
+    "../scripts/registry/radar-adapter-probe.mjs"
+  );
+  const baseTask = YAML.parse(
+    readFileSync("registry/fixtures/community/task-open.yaml", "utf8"),
+  );
+  const sourceId = "npj-science-of-learning-all";
+  const officialUrl = "https://www.nature.com/npjscilearn.rss";
+  const work = mkdtempSync(join(tmpdir(), "zotracer-radar-review-"));
+  const root = join(work, "registry");
+  cpSync("registry", root, { recursive: true });
+  const now = new Date("2026-12-23T00:00:00Z");
+  const task = {
+    ...baseTask,
+    taskId: "npj-radar-check",
+    journal: "npj Science of Learning",
+    revision: 1,
+    issueNumber: 55,
+    platform: "springer",
+    open: true,
+    public: true,
+  };
+  const target = {
+    taskId: task.taskId,
+    revision: 1,
+    url: officialUrl,
+    scope: "all",
+    methods: ["anonymous-check", "radar-read"],
+    expiresAt: "2026-12-31T00:00:00Z",
+    sourceId,
+    officialUrl,
+  };
+  const writeTask = () =>
+    writeFileSync(
+      join(root, "community", "tasks", task.taskId + ".yaml"),
+      new YAML.Document(task).toString(),
+    );
+  const writeTarget = () =>
+    writeFileSync(
+      join(root, "community", "verification", task.taskId + ".yaml"),
+      new YAML.Document(target).toString(),
+    );
+  const adapterPath = join(root, "adapters", "springer-rss.json");
+  try {
+    mkdirSync(join(root, "community", "tasks"), { recursive: true });
+    mkdirSync(join(root, "community", "verification"), { recursive: true });
+    writeTask();
+    writeTarget();
+    const adapter = JSON.parse(readFileSync(adapterPath, "utf8"));
+    adapter.bindings.push({ sourceId, parameters: { journalId: "99999" } });
+    const writeAdapter = (rule = adapter) =>
+      writeFileSync(adapterPath, JSON.stringify(rule));
+    writeAdapter();
+
+    let approved = approvedRadarBindings({ root, now });
+    assert.equal(approved.get(sourceId)?.url, officialUrl);
+    assert.equal(approved.get(sourceId)?.taskId, task.taskId);
+    // The fixed six remain the default; the new source only runs by explicit ID.
+    assert.equal(
+      radarSourceIds([], { approved: [...approved.keys()] }).includes(sourceId),
+      false,
+    );
+    assert.deepEqual(
+      radarSourceIds([sourceId], { approved: [...approved.keys()] }),
+      [sourceId],
+    );
+    assert.throws(() => radarSourceIds([sourceId]), /reviewed/);
+    assert.throws(
+      () => radarSourceIds([sourceId, sourceId], { approved: [sourceId] }),
+      /reviewed/,
+    );
+    assert.throws(
+      () =>
+        radarSourceIds(["npj-science-of-learning-all"], {
+          approved: [sourceId, sourceId],
+        }),
+      /Duplicate approved/,
+    );
+
+    // A moved target, closed task, expired target or withdrawn template removes approval.
+    writeFileSync(
+      join(root, "community", "tasks", task.taskId + ".yaml"),
+      new YAML.Document({ ...task, open: false }).toString(),
+    );
+    assert.equal(approvedRadarBindings({ root, now }).has(sourceId), false);
+    writeTask();
+    writeFileSync(
+      join(root, "community", "tasks", task.taskId + ".yaml"),
+      new YAML.Document({ ...task, revision: 2 }).toString(),
+    );
+    assert.equal(approvedRadarBindings({ root, now }).has(sourceId), false);
+    writeTask();
+    assert.equal(
+      approvedRadarBindings({
+        root,
+        now: new Date("2027-01-01T00:00:00Z"),
+      }).has(sourceId),
+      false,
+    );
+    // Changing the reviewed official URL without catalog agreement is rejected.
+    writeFileSync(
+      join(root, "community", "tasks", task.taskId + ".yaml"),
+      new YAML.Document(task).toString(),
+    );
+    writeFileSync(
+      join(root, "community", "verification", task.taskId + ".yaml"),
+      new YAML.Document({
+        ...target,
+        url: officialUrl + "?x=1",
+        officialUrl: officialUrl + "?x=1",
+      }).toString(),
+    );
+    assert.throws(
+      () => approvedRadarBindings({ root, now }),
+      /officialUrl|official source/,
+    );
+    writeTarget();
+    writeAdapter({ ...adapter, status: "withdrawn" });
+    approved = approvedRadarBindings({ root, now });
+    assert.equal(approved.has(sourceId), false);
+    assert.throws(
+      () => radarSourceIds([sourceId], { approved: [...approved.keys()] }),
+      /reviewed/,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test("the extended revision fills a missing abstract on an existing article without changing the historical fixture", async () => {
   const { pilotCases } = await import("../services/feeds/fixtures/pilot.mjs");
   const springer = pilotCases({ fillAbstract: true })[0];

@@ -38,6 +38,71 @@ function replayBinding(source, rule, exception) {
   return result;
 }
 
+test("a newly reviewed binding stays unpublished until its source enters the release list", async () => {
+  const {
+    cpSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+  } = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join } = require("node:path");
+  const { readAdapters, releaseAdapters } = await import(
+    "../scripts/registry/adapters.mjs"
+  );
+  const work = mkdtempSync(join(tmpdir(), "zotracer-release-binding-"));
+  const root = join(work, "registry");
+  cpSync("registry", root, { recursive: true });
+  try {
+    const file = join(root, "adapters", "springer-rss.json");
+    const rule = JSON.parse(readFileSync(file, "utf8"));
+    rule.version++;
+    rule.bindings.push({
+      sourceId: "npj-science-of-learning-all",
+      parameters: { journalId: "99999" },
+    });
+    writeFileSync(file, JSON.stringify(rule));
+    const all = readAdapters(root);
+    const springer = all.rules.find((item) => item.id === "springer-rss");
+    assert.equal(
+      springer.bindings.some(
+        (binding) => binding.sourceId === "npj-science-of-learning-all",
+      ),
+      true,
+    );
+    const held = releaseAdapters(root, all);
+    const heldIds = held.rules.flatMap((item) =>
+      item.bindings.map((binding) => binding.sourceId),
+    );
+    assert.equal(heldIds.includes("npj-science-of-learning-all"), false);
+    assert.equal(heldIds.includes("springer-10639-all"), false);
+    assert.equal(heldIds.length, 5);
+    const release = join(root, "rss-release.json");
+    const list = JSON.parse(readFileSync(release, "utf8"));
+    list.push("npj-science-of-learning-all");
+    writeFileSync(release, JSON.stringify(list));
+    const released = releaseAdapters(root, all);
+    const springerReleased = released.rules.find(
+      (item) => item.id === "springer-rss",
+    );
+    assert.deepEqual(
+      springerReleased.bindings.map((binding) => binding.sourceId),
+      ["npj-science-of-learning-all"],
+    );
+    const releasedIds = released.rules.flatMap((item) =>
+      item.bindings.map((binding) => binding.sourceId),
+    );
+    assert.equal(releasedIds.length, 6);
+    assert.equal(
+      releasedIds.filter((id) => id === "npj-science-of-learning-all").length,
+      1,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test("adapter bindings are unique, reviewed and match the official source and journal", () => {
   const check = validator("adapter");
   const catalog = new Map();

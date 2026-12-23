@@ -280,6 +280,31 @@ NODE
 - 巡检和人工复测与 CI 分开。一次超时先排队复测。确认停用时用 `deprecated`，写明原因、复测依据和可用替代项。
 - 撤回时保留 `withdrawn` 记录。订阅源只保留 `sourceId`、`scope`、`status`、`statusReason`。工具保留 ID、来源、必需的路径或匹配标识、状态和警示。删除对外推荐、下载、订阅等字段。不得复用 ID，亦不得删除用户已有的订阅或工具。
 
+## 验证报告与批量复核
+
+社区结构化报告使用 [verification-report.schema.json](schemas/verification-report.schema.json) 首版格式，共享合成输入见 [fixtures/verification](fixtures/verification/)。插件生成的报告在 `pluginVersion` 另记版本；匿名检查成功解析时记录 `sampleSize`、`truncated` 和各字段 `valid` / `denominator`，访问失败只记录错误类别；原生手测记录两次刷新、重复情况和未测项。报告禁止夹带地址、Cookie、令牌、机构、文库、原文或路径。
+
+`verification-reports.mjs` 只读维护者本地保存的批次，维护者在条目中附本仓库原 Issue 回复引用（可带评论编号）。可用 `excerpt` 摘录普通文字回复，缺项保留为待补线索，不计入结构化结论：
+
+```sh
+node scripts/registry/verification-reports.mjs --input logs/reports.json
+```
+
+导入时按任务、审核目标（`community/verification/<taskId>.yaml`）的修订号、范围和有效期核对；格式版本不支持、未知任务、非法计数、敏感字段、未知目标与未获批检查方式会被拒绝并给出原因；旧修订、改址、过期或目标已失效的报告列为历史证据，不计入当前结论。同一回复引用或相同内容重复导入只保留一次。不同贡献者的独立复测分别保留；同一方法结论相反时列出差异交维护者复查。导入结果不会改变地址、发起联网或替代隔离实测。
+
+`review-batch.mjs` 位于发现工具和隔离实测之间：
+
+```sh
+node scripts/registry/review-batch.mjs plan --input logs/discovery.json --platform frontiers --status pending --out logs/plan.json
+node scripts/registry/review-batch.mjs confirm --plan logs/plan.json --digest <sha256> [--sources id1,id2]
+node scripts/registry/review-batch.mjs run --plan logs/plan.json --digest <sha256> --state logs/review-batch.json --limit 5 --rate-ms 1000 [--recheck id] --execute
+node scripts/registry/review-batch.mjs report --plan logs/plan.json --state logs/review-batch.json
+```
+
+计划列出待确认的来源 ID、精确 URL、范围与证据；只有维护者核对摘要后才可执行一小批，按站点限速，状态文件支持中断续跑和单项复测。默认只预览确认结果，加 `--execute` 才依次运行现有隔离探针。汇总分开记录两次原生刷新、样文核对、匿名预览和雷达读取结果，保留样文变动需重核、访问受限、标题无效、标识不稳、重复及字段缺失等结论；输出逐刊 YAML 草稿、待审差异和单独的适配建议，不写入正式目录或发布清单。缺少完整期刊元数据的合格来源只保留待审差异，不自动编造身份。
+
+`radar-adapter-probe.mjs` 默认仍只测试固定六刊回归样例。新增来源必须显式指定，同时满足：开放公开任务与审核验证目标修订号、有效期匹配；`sourceId` 与 `officialUrl` 与正式目录及目标地址完全一致；存在有效且未撤回的声明式适配绑定。未列入发布清单的绑定只允许在隔离实测中验证，只有进入 `rss-release.json` 后才下发。
+
 ## 提交 PR
 
 使用 Node.js 24 或更新版本，在仓库根目录执行 `npm ci` 安装依赖，再运行以下离线检查。

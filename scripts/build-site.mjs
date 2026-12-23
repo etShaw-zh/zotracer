@@ -14,6 +14,7 @@ import { build } from "esbuild";
 import { buildProjectRegistry } from "./build-registry.mjs";
 import { buildSiteResources } from "./registry/site-resources.mjs";
 import { buildCommunityTasks } from "./registry/community-tasks.mjs";
+import { buildVerificationManifest } from "./registry/verification-targets.mjs";
 import { renderGuideBody } from "../site/scripts/guide.mjs";
 import sharp from "sharp";
 import model from "../src/dashboard/model.mjs";
@@ -412,6 +413,16 @@ writeFileSync(
   join(outDir, "community", "tasks.json"),
   JSON.stringify(
     buildCommunityTasks({ root: join(rootDir, "registry"), now: buildNow }),
+  ) + "\n",
+  "utf8",
+);
+writeFileSync(
+  join(outDir, "community", "verification.json"),
+  JSON.stringify(
+    buildVerificationManifest({
+      root: join(rootDir, "registry"),
+      now: buildNow,
+    }),
   ) + "\n",
   "utf8",
 );

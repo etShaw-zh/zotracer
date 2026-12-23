@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "taskId": "example-journal-needs-source",
+  "taskRevision": 2,
+  "testedAt": "2026-12-21T10:00:00Z",
+  "system": "Windows 11",
+  "zoteroVersion": "10.0.11",
+  "method": "anonymous-check",
+  "result": {
+    "outcome": "failed",
+    "error": "timeout"
+  }
+}
