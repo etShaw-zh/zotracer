@@ -1,10 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  cpSync,
   existsSync,
   mkdtempSync,
-  mkdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -12,13 +10,11 @@ const {
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const YAML = require("yaml");
+const { createCommunityRegistry } = require("./helpers/community-registry.cjs");
 
 async function fixture() {
   const work = mkdtempSync(join(tmpdir(), "zotracer-ui-"));
-  const root = join(work, "registry");
-  cpSync("registry", root, { recursive: true });
-  mkdirSync(join(root, "community", "tasks"), { recursive: true });
-  mkdirSync(join(root, "community", "verification"), { recursive: true });
+  const root = createCommunityRegistry(work);
   const task = YAML.parse(
     readFileSync("registry/fixtures/community/task-open.yaml", "utf8"),
   );

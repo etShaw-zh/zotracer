@@ -1,5 +1,6 @@
 taskId: "ajet-needs-source"
-revision: 1
+revision: 2
+issueNumber: 183
 journal: "Australasian Journal of Educational Technology"
 discipline: education
 platform: ojs
@@ -14,6 +15,6 @@ instructions:
 completion:
   en: "The original Issue contains an official public feed address with its scope, or two independent native refresh observations that clarify whether the existing address still works."
   zh: "原 Issue 中给出带内容范围的官方公开订阅地址，或两次独立的原生刷新观察能够说明现有地址是否仍可用。"
-updatedAt: 2026-12-23T00:00:00Z
-open: false
-public: false
+updatedAt: 2026-12-23T08:23:08Z
+open: true
+public: true

@@ -1,5 +1,6 @@
 taskId: "springer-10994-title-fix"
-revision: 1
+revision: 2
+issueNumber: 185
 journal: "Machine Learning"
 discipline: computer-science
 platform: springer
@@ -14,6 +15,6 @@ instructions:
 completion:
   en: "The issue includes a reproducible sanitized sample and the expected plain-text title for maintainer follow-up."
   zh: "Issue 中包含可复现的脱敏样例和供维护者跟进的预期纯文本标题。"
-updatedAt: 2026-12-23T00:00:00Z
-open: false
-public: false
+updatedAt: 2026-12-23T08:23:08Z
+open: true
+public: true

@@ -1,0 +1,6 @@
+taskId: "ajet-needs-source"
+revision: 2
+url: "https://ajet.org.au/index.php/AJET/gateway/plugin/WebFeedGatewayPlugin/rss2"
+scope: all
+methods: [anonymous-check, native-manual]
+expiresAt: 2027-01-22T00:00:00Z

@@ -26,9 +26,7 @@ test("the radar pilot only accepts its reviewed source IDs", async () => {
 
 test("new radar pilot bindings require an explicit reviewed task, exact address and active adapter", async () => {
   const {
-    cpSync,
     mkdtempSync,
-    mkdirSync,
     readFileSync,
     rmSync,
     writeFileSync,
@@ -36,6 +34,9 @@ test("new radar pilot bindings require an explicit reviewed task, exact address 
   const { tmpdir } = require("node:os");
   const { join } = require("node:path");
   const YAML = require("yaml");
+  const {
+    createCommunityRegistry,
+  } = require("./helpers/community-registry.cjs");
   const { radarSourceIds } = await import(
     "../scripts/registry/radar-adapter-probe.mjs"
   );
@@ -48,8 +49,7 @@ test("new radar pilot bindings require an explicit reviewed task, exact address 
   const sourceId = "npj-science-of-learning-all";
   const officialUrl = "https://www.nature.com/npjscilearn.rss";
   const work = mkdtempSync(join(tmpdir(), "zotracer-radar-review-"));
-  const root = join(work, "registry");
-  cpSync("registry", root, { recursive: true });
+  const root = createCommunityRegistry(work);
   const now = new Date("2026-12-23T00:00:00Z");
   const task = {
     ...baseTask,
@@ -83,8 +83,6 @@ test("new radar pilot bindings require an explicit reviewed task, exact address 
     );
   const adapterPath = join(root, "adapters", "springer-rss.json");
   try {
-    mkdirSync(join(root, "community", "tasks"), { recursive: true });
-    mkdirSync(join(root, "community", "verification"), { recursive: true });
     writeTask();
     writeTarget();
     const adapter = JSON.parse(readFileSync(adapterPath, "utf8"));

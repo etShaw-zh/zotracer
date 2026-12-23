@@ -1,17 +1,14 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  cpSync,
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} = require("node:fs");
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const YAML = require("yaml");
-const { readCatalog } = require("../scripts/registry/catalog.mjs");
+const { createCommunityRegistry } = require("./helpers/community-registry.cjs");
+const {
+  readCatalog,
+  readJournalInventory,
+} = require("../scripts/registry/catalog.mjs");
 
 const moduleURL = "../scripts/registry/verification-targets.mjs";
 const category = YAML.parse(
@@ -20,10 +17,7 @@ const category = YAML.parse(
 
 function setup(tasks = {}, targets = {}) {
   const work = mkdtempSync(join(tmpdir(), "zotracer-targets-"));
-  const root = join(work, "registry");
-  cpSync("registry", root, { recursive: true });
-  mkdirSync(join(root, "community", "tasks"), { recursive: true });
-  mkdirSync(join(root, "community", "verification"), { recursive: true });
+  const root = createCommunityRegistry(work);
   for (const [name, task] of Object.entries(tasks)) {
     writeFileSync(
       join(root, "community", "tasks", name + ".yaml"),
@@ -64,6 +58,74 @@ const target = {
   officialUrl: "https://www.frontiersin.org/journals/psychology/rss",
 };
 const now = new Date("2026-12-23T00:00:00Z");
+
+test("the repository publishes matching tasks and verification targets to the site and plugin", async () => {
+  const { buildCommunityTasks, readCommunityTasks } = await import(
+    "../scripts/registry/community-tasks.mjs"
+  );
+  const { buildVerificationManifest, readVerificationTargets } = await import(
+    moduleURL
+  );
+  const { validateTasksSnapshot } = await import(
+    "../site/scripts/resources.mjs"
+  );
+  const { validateVerificationManifest } = await import(
+    "../src/modules/journalVerification.ts"
+  );
+  const clock = new Date();
+  const { tasks } = validateTasksSnapshot(buildCommunityTasks({ now: clock }));
+  const { targets } = validateVerificationManifest(
+    buildVerificationManifest({ now: clock }),
+  );
+  const byId = (items) => new Map(items.map((item) => [item.taskId, item]));
+  const published = byId(tasks);
+  assert.deepEqual(
+    published,
+    byId(readCommunityTasks().filter((task) => task.open && task.public)),
+  );
+
+  const expected = new Map();
+  const sources = new Map();
+  for (const journal of readJournalInventory().journals)
+    for (const source of journal.sources)
+      sources.set(source.officialUrl, { journal, source });
+
+  for (const record of readVerificationTargets()) {
+    const task = published.get(record.taskId);
+    if (
+      task?.revision !== record.revision ||
+      !record.methods.includes("anonymous-check") ||
+      Date.parse(record.expiresAt) <= clock.getTime()
+    )
+      continue;
+
+    // New feed proposals may not be in the inventory yet. Known addresses
+    // must identify the right journal and scope, even for pending sources.
+    const known = sources.get(record.url);
+    if (known) {
+      const { journal, source } = known;
+      assert.ok(
+        [journal.title, ...(journal.aliases ?? [])].includes(task.journal),
+        task.taskId,
+      );
+      assert.equal(record.scope, source.scope, task.taskId);
+      if (["active", "degraded"].includes(source.status)) {
+        assert.equal(record.sourceId, source.sourceId, task.taskId);
+        assert.equal(record.officialUrl, source.officialUrl, task.taskId);
+      }
+    }
+    const { issueNumber, journal, summary, instructions, completion } = task;
+    expected.set(task.taskId, {
+      ...record,
+      issueNumber,
+      journal,
+      summary,
+      instructions,
+      completion,
+    });
+  }
+  assert.deepEqual(byId(targets), expected);
+});
 
 test("reviewed targets generate an independent verification manifest for open tasks", async () => {
   const { buildVerificationManifest, readVerificationTargets } = await import(

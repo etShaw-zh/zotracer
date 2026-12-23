@@ -1,5 +1,6 @@
 taskId: "springer-11092-title-fix"
-revision: 1
+revision: 2
+issueNumber: 186
 journal: "Educational Assessment, Evaluation and Accountability"
 discipline: education
 platform: springer
@@ -14,6 +15,6 @@ instructions:
 completion:
   en: "The issue contains a sanitized title sample, the observed null value and the expected plain-text title for the reviewed advisory step."
   zh: "Issue 中包含脱敏标题样例、观察到的 null 结果以及核验步骤所需的预期纯文本标题。"
-updatedAt: 2026-12-23T00:00:00Z
-open: false
-public: false
+updatedAt: 2026-12-23T08:23:08Z
+open: true
+public: true

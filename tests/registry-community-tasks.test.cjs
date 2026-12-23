@@ -1,7 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  cpSync,
   existsSync,
   mkdtempSync,
   mkdirSync,
@@ -14,6 +13,7 @@ const {
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const YAML = require("yaml");
+const { createCommunityRegistry } = require("./helpers/community-registry.cjs");
 
 const modulePath = "../scripts/registry/community-tasks.mjs";
 const openFixture = YAML.parse(
@@ -197,9 +197,7 @@ test("changing only community tasks leaves registry shards, bindings and bundled
   );
   const work = mkdtempSync(join(tmpdir(), "zotracer-task-registry-"));
   try {
-    const root = join(work, "registry");
-    cpSync("registry", root, { recursive: true });
-    mkdirSync(join(root, "community", "tasks"), { recursive: true });
+    const root = createCommunityRegistry(work);
     const now = new Date("2026-12-23T00:00:00Z");
 
     const outA = join(work, "site-a");

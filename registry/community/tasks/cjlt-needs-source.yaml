@@ -1,5 +1,6 @@
 taskId: "cjlt-needs-source"
-revision: 1
+revision: 2
+issueNumber: 184
 journal: "Canadian Journal of Learning and Technology"
 discipline: education
 platform: ojs
@@ -14,6 +15,6 @@ instructions:
 completion:
   en: "The original Issue records a public official feed address and scope, or independent retest observations that explain the native failure."
   zh: "原 Issue 记录公开的官方订阅地址和范围，或独立复测观察能够解释原生刷新失败的原因。"
-updatedAt: 2026-12-23T00:00:00Z
-open: false
-public: false
+updatedAt: 2026-12-23T08:23:08Z
+open: true
+public: true

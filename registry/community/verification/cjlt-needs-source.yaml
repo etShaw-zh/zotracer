@@ -1,0 +1,6 @@
+taskId: "cjlt-needs-source"
+revision: 2
+url: "https://cjlt.ca/index.php/cjlt/en/gateway/plugin/WebFeedGatewayPlugin/rss2"
+scope: all
+methods: [anonymous-check, native-manual]
+expiresAt: 2027-01-22T00:00:00Z
