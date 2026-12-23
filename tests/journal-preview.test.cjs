@@ -304,6 +304,103 @@ test("stop a streaming response that crosses the cap even with a small content-l
   assert.equal(env.parsed.length, 0);
 });
 
+test("preview details keep DOI, count total items and report bounded categories", async () => {
+  const { previewFeedDetails } = await import(
+    "../src/dashboard/journal-preview.mjs"
+  );
+  const items = Array.from({ length: 20 }, (_, index) =>
+    element("item", [
+      element("title", "Paper " + index),
+      element("link", "https://publisher.test/paper/" + index),
+      element("prism:doi", "10.1234/test." + index),
+      element("creator", "A. Smith"),
+      element("pubDate", "2026-12-19"),
+    ]),
+  );
+  const env = setup(rss(...items));
+  const details = await previewFeedDetails(address, env);
+  assert.equal(details.items.length, 5);
+  assert.equal(details.total, 20);
+  assert.equal(details.truncated, true);
+  assert.equal(details.items[0].doi, "10.1234/test.0");
+  assert.equal(details.items[0].title, "Paper 0");
+  const small = await previewFeedDetails(
+    address,
+    setup(rss(items[0], items[1])),
+  );
+  assert.equal(small.truncated, false);
+  assert.equal(small.total, 2);
+
+  const categories = {};
+  const cases = [
+    ["rate-limited", async () => new Response("slow down", { status: 429 })],
+    ["login-page", async () => new Response("sign in", { status: 403 })],
+    [
+      "login-page",
+      async () =>
+        new Response("<html>sign in</html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+    ],
+    [
+      "redirect",
+      async () => ({ ...new Response(), status: 200, redirected: true }),
+    ],
+    [
+      "too-large",
+      async () =>
+        new Response("xml", { headers: { "content-length": "1048577" } }),
+    ],
+    [
+      "invalid-xml",
+      async () =>
+        new Response('<!DOCTYPE rss SYSTEM "https://forbidden.test"><rss/>'),
+    ],
+    [
+      "network",
+      async () => {
+        throw new Error("private endpoint detail");
+      },
+    ],
+    ["other", async () => new Response("missing", { status: 404 })],
+  ];
+  for (const [code, fetch] of cases) {
+    const local = setup();
+    local.win.fetch = fetch;
+    await assert.rejects(previewFeedDetails(address, local), (error) => {
+      assert.equal(error.code, code);
+      assert.equal(error.message.includes("private"), false);
+      return true;
+    });
+    assert.equal(local.timers.size, 0);
+  }
+  const timeoutEnv = setup();
+  const caller = new AbortController();
+  timeoutEnv.win.fetch = (_, { signal }) =>
+    new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(Error("aborted")));
+    });
+  const pending = previewFeedDetails(address, {
+    win: timeoutEnv.win,
+    signal: caller.signal,
+  });
+  const [[fire, ms]] = timeoutEnv.timers;
+  assert.equal(ms, 10_000);
+  fire();
+  await assert.rejects(pending, (error) => error.code === "timeout");
+  const cancelledEnv = setup();
+  const cancelCaller = new AbortController();
+  cancelCaller.abort();
+  await assert.rejects(
+    previewFeedDetails(address, {
+      win: cancelledEnv.win,
+      signal: cancelCaller.signal,
+    }),
+    (error) => error.code === "cancelled",
+  );
+});
+
 test("the normalized preview stays bounded, plain and safe to open", async () => {
   const { previewItems } = await import("../src/dashboard/journal-preview.mjs");
   const rows = previewItems(

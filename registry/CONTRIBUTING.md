@@ -305,6 +305,10 @@ node scripts/registry/review-batch.mjs report --plan logs/plan.json --state logs
 
 `radar-adapter-probe.mjs` 默认仍只测试固定六刊回归样例。新增来源必须显式指定，同时满足：开放公开任务与审核验证目标修订号、有效期匹配；`sourceId` 与 `officialUrl` 与正式目录及目标地址完全一致；存在有效且未撤回的声明式适配绑定。未列入发布清单的绑定只允许在隔离实测中验证，只有进入 `rss-release.json` 后才下发。
 
+### 协助验证目标
+
+`community/verification/<taskId>.yaml` 与 [verification-target schema](schemas/verification-target.schema.json) 为插件“协助验证”单独批准检查目标：每个任务一个经初审的公开 HTTPS 地址、内容范围、允许的检查方式和有效期。已收录来源必须同时填写 `sourceId` 与 `officialUrl`，并与正式目录的可用来源及目标地址完全一致。修改地址、范围或说明须递增任务与目标修订号并复审。构建时生成独立 `/community/verification.json`，按任务编号与修订号匹配仍开放且获准公开的任务；失配、过期、关闭或撤回即移除资格。验证清单不修改正式目录、规则分片或 XPI 内置来源，插件不为其建立订阅。
+
 ## 提交 PR
 
 使用 Node.js 24 或更新版本，在仓库根目录执行 `npm ci` 安装依赖，再运行以下离线检查。

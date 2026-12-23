@@ -584,12 +584,14 @@ npm run build:site
 
 **交付范围。** 按[产品设计 4.11](product-design-zhCN.md#411-插件内协助验证)先支持匿名检查、样本字段统计和手动原生复测说明。复用 [S3.16.7](#s3167-审核与生成官网任务快照) 的任务身份与 [S3.17.4](#s3174-批量核验与审核文件) 的报告样例。首版不在用户文库中自动创建测试订阅，不代发 Issue 或评论。
 
-- [ ] **A · 单独批准检查目标。** 为 `registry/community/verification/<taskId>.yaml` 增加 Schema 与构建校验。每项限定一个经初审的公开 HTTPS 地址、内容范围、检查方式和有效期。已收录来源须核对 `sourceId` 和官方地址。修改目标或范围须递增修订号并复审。
-- [ ] **生成验证清单。** 在 `scripts/registry/community-tasks.mjs` 按 `taskId` 和 `revision` 匹配 S3.16.7 中仍开放且获准公开的任务，带入刊名、原 Issue 编号、双语问题摘要、操作说明和完成条件。失配、失效、关闭或撤回即移除验证资格。生成独立的 `/community/verification.json`，与官网快照同批发布，不增补正式目录、规则或 XPI 内置来源。
-- [ ] **B · 在原页选择任务。** 在 `src/dashboard/journal-radar.mjs` 和 `journal-details.mjs` 接入“协助验证”面板。按需只读官网验证清单，支持任务编号查找和已收录来源的精确关联。请求前展示问题、操作说明、检查方式、完整目标地址及对方可见本次请求 IP 的提示。无匹配时提供通用手测指南。补齐八语界面、双语手册、任务文案的英文回退、焦点返回和取消后的列表状态。
-- [ ] **C · 点击后检查。** 新增 `src/modules/journalVerification.ts` 核对清单、修订、期限和撤回。发起请求前重新读取并比对，无法确认时停止，改址后提示重新选择。禁止从 Issue、网页参数或用户输入拼接测试地址。仅在点击“在本机验证”后请求一条目标，复用 `src/dashboard/journal-preview.mjs` 的公开地址校验、不带凭据、不跟随跳转、10 秒超时和 1 MiB 上限。离开或取消时终止请求，丢弃过期响应。
-- [ ] **D · 呈现与回复。** 新增 `src/dashboard/journal-verification.mjs`，将访问、解析和原生复测分开显示。保留预览最多 5 条的限制，额外识别是否截断。统计标题、作者、日期、DOI、原文链接，标明分母及未测字段。需要真实订阅时说明影响，由用户在 Zotero 手动决定。用允许字段生成可预览的报告，支持复制和打开原 Issue，跳转地址只含仓库与编号。取消时不复制、不发送。
-- [ ] **E · 验证和回退。** 新增 `tests/journal-verification.test.cjs`，扩展 `tests/journal-preview.test.cjs`、`tests/journal-radar.test.cjs` 和 `scripts/registry/journal-windows-probe.mjs`。按下表先跑合成数据，再用隔离配置交叉验证。记录支持的系统与版本。不兼容或暂停时移除目标或停用面板，保留手动回复、正式目录与已有订阅。
+**本地进度。** 新增 [verification-target.schema.json](../registry/schemas/verification-target.schema.json) 与 [verification-targets.mjs](../scripts/registry/verification-targets.mjs)，在官网构建的同批产物中生成独立 `/community/verification.json`（仅含开放公开、修订匹配、未过期的审核目标，已收录来源核对 `sourceId` 与官方地址）。期刊雷达与详情页新增按需面板 [journal-verification.mjs](../src/dashboard/journal-verification.mjs)，纯校验与报告逻辑位于 [journalVerification.ts](../src/modules/journalVerification.ts)，预览增加 DOI 与错误类别，八语界面和双语手册已同步。自动回归覆盖清单校验、改址/过期/断网停止、取消与取消后状态、样本截断、字段计数、复制失败、报告不夹带原文或地址、固定 Issue 跳转和焦点返回。真实隔离 Zotero 交叉验收、journal-windows-probe 运行与浏览器界面走查尚未执行。
+
+- [x] **A · 单独批准检查目标。** 为 `registry/community/verification/<taskId>.yaml` 增加 Schema 与构建校验。每项限定一个经初审的公开 HTTPS 地址、内容范围、检查方式和有效期。已收录来源须核对 `sourceId` 和官方地址。修改目标或范围须递增修订号并复审。
+- [x] **生成验证清单。** 在 `scripts/registry/community-tasks.mjs` 按 `taskId` 和 `revision` 匹配 S3.16.7 中仍开放且获准公开的任务，带入刊名、原 Issue 编号、双语问题摘要、操作说明和完成条件。失配、失效、关闭或撤回即移除验证资格。生成独立的 `/community/verification.json`，与官网快照同批发布，不增补正式目录、规则或 XPI 内置来源。
+- [x] **B · 在原页选择任务。** 在 `src/dashboard/journal-radar.mjs` 和 `journal-details.mjs` 接入“协助验证”面板。按需只读官网验证清单，支持任务编号查找和已收录来源的精确关联。请求前展示问题、操作说明、检查方式、完整目标地址及对方可见本次请求 IP 的提示。无匹配时提供通用手测指南。补齐八语界面、双语手册、任务文案的英文回退、焦点返回和取消后的列表状态。
+- [x] **C · 点击后检查。** 新增 `src/modules/journalVerification.ts` 核对清单、修订、期限和撤回。发起请求前重新读取并比对，无法确认时停止，改址后提示重新选择。禁止从 Issue、网页参数或用户输入拼接测试地址。仅在点击“在本机验证”后请求一条目标，复用 `src/dashboard/journal-preview.mjs` 的公开地址校验、不带凭据、不跟随跳转、10 秒超时和 1 MiB 上限。离开或取消时终止请求，丢弃过期响应。
+- [x] **D · 呈现与回复。** 新增 `src/dashboard/journal-verification.mjs`，将访问、解析和原生复测分开显示。保留预览最多 5 条的限制，额外识别是否截断。统计标题、作者、日期、DOI、原文链接，标明分母及未测字段。需要真实订阅时说明影响，由用户在 Zotero 手动决定。用允许字段生成可预览的报告，支持复制和打开原 Issue，跳转地址只含仓库与编号。取消时不复制、不发送。
+- [ ] **E · 验证和回退。** 合成测试与探针扩展已完成，隔离配置交叉验收待执行。 新增 `tests/journal-verification.test.cjs`，扩展 `tests/journal-preview.test.cjs`、`tests/journal-radar.test.cjs` 和 `scripts/registry/journal-windows-probe.mjs`。按下表先跑合成数据，再用隔离配置交叉验证。记录支持的系统与版本。不兼容或暂停时移除目标或停用面板，保留手动回复、正式目录与已有订阅。
 
 | 场景                                             | 必须观察到的结果                                                                                               |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |

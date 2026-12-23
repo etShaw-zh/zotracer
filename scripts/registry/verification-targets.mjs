@@ -131,6 +131,8 @@ export function buildVerificationManifest({
         scope: target.scope,
         methods: target.methods,
         expiresAt: target.expiresAt,
+        ...(target.sourceId ? { sourceId: target.sourceId } : {}),
+        ...(target.officialUrl ? { officialUrl: target.officialUrl } : {}),
       };
     })
     .sort((a, b) => a.taskId.localeCompare(b.taskId));

@@ -105,6 +105,21 @@ function paper(item) {
     );
     if (url) break;
   }
+  let doi = "";
+  for (const field of fields) {
+    const local = String(field.localName ?? "")
+      .split(":")
+      .pop()
+      .toLowerCase();
+    if (!["doi", "identifier"].includes(local)) continue;
+    const match = /10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+/.exec(
+      field.textContent.trim(),
+    );
+    if (match) {
+      doi = plain(match[0], 256);
+      break;
+    }
+  }
   return {
     title: text(300, "title"),
     authors: authors.join(", ").slice(0, 300),
@@ -125,6 +140,7 @@ function paper(item) {
       "encoded",
       "content",
     ),
+    ...(doi ? { doi } : {}),
     url,
   };
 }
@@ -163,22 +179,30 @@ function parse(xml, win) {
   if (!parent) throw Error();
   const itemName = root.localName === "feed" ? "entry" : "item";
   const rows = [];
+  let total = 0;
   for (const item of parent.children) {
-    if (item.localName === itemName) rows.push(paper(item));
-    if (rows.length === maxPapers) break;
+    if (item.localName !== itemName) continue;
+    total++;
+    if (rows.length < maxPapers) rows.push(paper(item));
   }
-  return rows;
+  return { rows, total };
 }
 
-async function readXML(response, url, win, signal) {
-  if (
-    response.status !== 200 ||
-    response.redirected ||
-    (response.url && response.url !== url) ||
-    !response.body ||
-    Number(response.headers.get("content-length")) > maxBytes
-  )
-    throw Error();
+function previewError(code) {
+  return Object.assign(new Error("Preview unavailable"), { code });
+}
+
+async function readXML(response, url, win, signal, classify = previewError) {
+  if (response.redirected || (response.url && response.url !== url))
+    throw classify("redirect");
+  if (response.status === 429) throw classify("rate-limited");
+  if ([401, 403].includes(response.status)) throw classify("login-page");
+  if (response.status !== 200) throw classify("other");
+  const type = response.headers?.get?.("content-type") ?? "";
+  if (/\btext\/html\b/i.test(type)) throw classify("login-page");
+  if (!response.body) throw classify("other");
+  if (Number(response.headers.get("content-length")) > maxBytes)
+    throw classify("too-large");
   // Count decoded response bytes even for compressed or chunked feeds.
   const reader = response.body.getReader();
   const cancel = () => void reader.cancel().catch(() => {});
@@ -191,27 +215,39 @@ async function readXML(response, url, win, signal) {
       if (done) break;
       if (size + value.byteLength > maxBytes) {
         cancel();
-        throw Error();
+        throw classify("too-large");
       }
       bytes.set(value, size);
       size += value.byteLength;
     }
-    if (signal.aborted) throw Error();
-    return new win.TextDecoder("utf-8", { fatal: true }).decode(
-      bytes.subarray(0, size),
-    );
+    if (signal.aborted) throw classify("cancelled");
+    let xml;
+    try {
+      xml = new win.TextDecoder("utf-8", { fatal: true }).decode(
+        bytes.subarray(0, size),
+      );
+    } catch {
+      throw classify("invalid-xml");
+    }
+    return xml;
   } finally {
     signal.removeEventListener("abort", cancel);
   }
 }
 
-export async function previewFeed(raw, { win, signal }) {
+export async function previewFeedDetails(raw, { win, signal }) {
   const url = safeFeedURL(raw);
-  if (!url || signal?.aborted) throw Error("Preview unavailable");
+  if (!url) throw previewError("invalid-url");
+  if (signal?.aborted) throw previewError("cancelled");
   const controller = new win.AbortController();
+  let timedOut = false;
   const cancel = () => controller.abort();
+  const timeout = () => {
+    timedOut = true;
+    controller.abort();
+  };
   signal?.addEventListener("abort", cancel, { once: true });
-  const timer = win.setTimeout(cancel, 10_000);
+  const timer = win.setTimeout(timeout, 10_000);
   try {
     const response = await win.fetch(url, {
       method: "GET",
@@ -222,13 +258,42 @@ export async function previewFeed(raw, { win, signal }) {
       signal: controller.signal,
     });
     const xml = await readXML(response, url, win, controller.signal);
-    if (!controller.signal.aborted) return parse(xml, win);
-  } catch {
-    // Do not surface URLs, XML content or native errors to the dashboard.
+    if (controller.signal.aborted)
+      throw previewError(timedOut ? "timeout" : "cancelled");
+    let parsed;
+    try {
+      parsed = parse(xml, win);
+    } catch {
+      // HTML login or error pages often arrive with an XML-ish parser root.
+      throw previewError(
+        /<\s*(?:html|!doctype\s+html)\b/i.test(xml)
+          ? "login-page"
+          : "invalid-xml",
+      );
+    }
+    const items = parsed.rows;
+    return {
+      items,
+      total: parsed.total,
+      truncated: parsed.total > items.length,
+    };
+  } catch (error) {
+    let failure;
+    if (signal?.aborted) failure = "cancelled";
+    else if (timedOut) failure = "timeout";
+    else if (error?.code) failure = error.code;
+    else if (/redirect/i.test(String(error?.message ?? "")))
+      failure = "redirect";
+    else failure = "network";
+    throw previewError(failure);
   } finally {
     win.clearTimeout(timer);
     signal?.removeEventListener("abort", cancel);
     cancel();
   }
-  throw Error("Preview unavailable");
+}
+
+export async function previewFeed(raw, options) {
+  const result = await previewFeedDetails(raw, options);
+  return result.items;
 }
