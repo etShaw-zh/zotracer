@@ -167,6 +167,7 @@ test("RSS updates are independent of v1 and tools, but change with the journals 
   assert.deepEqual(fs.readdirSync(join(outDir, "rss")).sort(), [
     "manifest.json",
     a.rss.file.path.slice(4),
+    "v2",
   ]);
   assert.doesNotMatch(JSON.stringify(a.data), /https?:|<rss|\.xml|discovery/);
   const fields = { ...rule.fields };

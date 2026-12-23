@@ -23,12 +23,15 @@ import {
 import {
   readAdapters,
   releaseAdapters,
+  v1Release,
   checkAdapterContinuity,
   replayAdapters,
 } from "./registry/adapters.mjs";
 import {
   checkRuleManifest,
   checkRulePayload,
+  checkRuleV2Manifest,
+  checkRuleV2Payload,
 } from "../src/modules/feeds/ruleWire.ts";
 
 const project = fileURLToPath(new URL("../", import.meta.url));
@@ -84,6 +87,22 @@ function shard(kind, data) {
   };
 }
 
+function v2Shard(platform, data) {
+  const text = json(data);
+  const sha256 = digest(text);
+  const bytes = Buffer.byteLength(text);
+  if (bytes > 8 * 1024 * 1024)
+    throw Error(platform + " v2 rules shard exceeds 8 MiB");
+  return {
+    text,
+    file: {
+      path: "rss/v2/" + platform + "." + sha256 + ".json",
+      sha256,
+      bytes,
+    },
+  };
+}
+
 function describe(catalog, generatedAt, floor = minPluginVersion) {
   const files = {};
   for (const kind of kinds) files[kind] = shard(kind, catalog[kind]).file;
@@ -118,6 +137,27 @@ function restore(path) {
     )
       throw Error("Previous RSS rules do not match their index");
     checkRulePayload(rss.payload, index, catalog.journals);
+    if (rss.v2 !== undefined) {
+      const v2 = checkRuleV2Manifest(rss.v2.manifest);
+      if (v2.journalsSha256 !== manifest.files.journals.sha256)
+        throw Error("Previous RSS v2 rules do not match the catalog");
+      const payloads = new Map(
+        (rss.v2.payloads ?? []).map((item) => [item.platform, item.payload]),
+      );
+      if (payloads.size !== Object.keys(v2.platforms).length)
+        throw Error("Previous RSS v2 payloads do not match their index");
+      for (const [name, entry] of Object.entries(v2.platforms)) {
+        const payload = payloads.get(name);
+        if (!payload) throw Error("Missing previous RSS v2 platform");
+        const { file: shardFile } = v2Shard(name, payload);
+        if (
+          shardFile.sha256 !== entry.file.sha256 ||
+          shardFile.bytes !== entry.file.bytes
+        )
+          throw Error("Previous RSS v2 shard does not match its index");
+        checkRuleV2Payload(payload, v2, name, catalog.journals);
+      }
+    }
   }
   return { manifest, catalog, retained, rss };
 }
@@ -140,6 +180,90 @@ function ruleFiles({ rules, withdrawn }, journals, journalsSha256, now, prior) {
     throw Error("RSS manifest exceeds 64 KiB");
   const bindings = checkRulePayload(payload, manifest, journals);
   return { manifest, payload, text, bindings };
+}
+
+function ruleV2Files(
+  { rules, withdrawn },
+  journals,
+  journalsSha256,
+  now,
+  prior,
+) {
+  const byPlatform = new Map();
+  for (const rule of rules) {
+    const list = byPlatform.get(rule.platform) ?? [];
+    list.push(rule);
+    byPlatform.set(rule.platform, list);
+  }
+  const platforms = {};
+  const payloads = [];
+  let unchanged = Boolean(prior);
+  for (const name of [...byPlatform.keys()].sort()) {
+    const platformRules = byPlatform.get(name);
+    const payload = { platform: name, journalsSha256, rules: platformRules };
+    const { file, text } = v2Shard(name, payload);
+    const platformWithdrawn = withdrawn.filter((id) =>
+      id.startsWith(name + "-"),
+    );
+    const entry = checkRuleV2Manifest({
+      schemaVersion: 2,
+      minEngineVersion: 2,
+      generatedAt: now.toISOString(),
+      journalsSha256,
+      withdrawn,
+      platforms: {
+        [name]: {
+          platform: name,
+          versions: Object.fromEntries(
+            platformRules.map((rule) => [rule.id, rule.version]),
+          ),
+          withdrawn: platformWithdrawn,
+          file,
+        },
+      },
+    }).platforms[name];
+    platforms[name] = entry;
+    payloads.push({ platform: name, payload, file, text });
+    const previous = prior?.manifest.platforms?.[name];
+    if (
+      !previous ||
+      previous.file.sha256 !== file.sha256 ||
+      previous.file.bytes !== file.bytes ||
+      json(previous.versions) !== json(entry.versions) ||
+      json(previous.withdrawn) !== json(entry.withdrawn)
+    )
+      unchanged = false;
+  }
+  if (
+    !prior ||
+    json(Object.keys(prior.manifest.platforms)) !==
+      json(Object.keys(platforms)) ||
+    json(prior.manifest.withdrawn) !== json(withdrawn)
+  )
+    unchanged = false;
+  const generatedAt = unchanged
+    ? prior.manifest.generatedAt
+    : now.toISOString();
+  const manifest = checkRuleV2Manifest({
+    schemaVersion: 2,
+    minEngineVersion: 2,
+    generatedAt,
+    journalsSha256,
+    withdrawn,
+    platforms,
+  });
+  if (Buffer.byteLength(json(manifest)) > 64 * 1024)
+    throw Error("RSS v2 manifest exceeds 64 KiB");
+  const bindings = new Map();
+  for (const { platform, payload } of payloads) {
+    const entries = checkRuleV2Payload(payload, manifest, platform, journals);
+    for (const [sourceId, rule] of entries) {
+      if (bindings.has(sourceId))
+        throw Error("RSS v2 duplicate source binding: " + sourceId);
+      bindings.set(sourceId, rule);
+    }
+  }
+  return { manifest, payloads, bindings };
 }
 
 function verifyAdapters(root, reviewed, journals, journalsSha256, now) {
@@ -184,19 +308,35 @@ function prepareRules(root, baseRoot, journals, journalsSha256, now, prior) {
   // legacy ones, always protect the exact rules clients received.
   if (base && existsSync(join(baseRoot, "rss-release.json")))
     checkAdapterContinuity(releaseAdapters(baseRoot, base), release);
-  if (prior)
+  if (prior) {
+    const previousRules = new Map(
+      prior.payload.rules.map((rule) => [rule.id, rule]),
+    );
+    for (const { payload } of prior.v2?.payloads ?? [])
+      for (const rule of payload.rules) previousRules.set(rule.id, rule);
     checkAdapterContinuity(
-      { rules: prior.payload.rules, withdrawn: prior.manifest.withdrawn },
+      {
+        rules: [...previousRules.values()],
+        withdrawn: [
+          ...new Set([
+            ...prior.manifest.withdrawn,
+            ...(prior.v2?.manifest.withdrawn ?? []),
+          ]),
+        ],
+      },
       release,
     );
+  }
+  const legacy = v1Release(release);
   const { manifest, payload, text } = ruleFiles(
-    release,
+    legacy,
     journals,
     journalsSha256,
     now,
     prior,
   );
-  return { manifest, payload, text, reviewed };
+  const v2 = ruleV2Files(release, journals, journalsSha256, now, prior?.v2);
+  return { manifest, payload, text, reviewed, v2 };
 }
 
 function writeJSON(path, data) {
@@ -250,6 +390,7 @@ export function buildRegistry({
     payload,
     text: ruleText,
     reviewed,
+    v2,
   } = prepareRules(
     root,
     baseRoot,
@@ -260,6 +401,7 @@ export function buildRegistry({
   );
   const contents = new Map();
   contents.set(index.file.path, ruleText);
+  for (const { file, text } of v2.payloads) contents.set(file.path, text);
   for (const kind of kinds)
     contents.set(manifest.files[kind].path, json(catalog[kind]));
   const retained = [];
@@ -296,6 +438,7 @@ export function buildRegistry({
   mkdirSync(dir, { recursive: true });
   const rssDir = join(outDir, "rss");
   mkdirSync(rssDir, { recursive: true });
+  mkdirSync(join(rssDir, "v2"), { recursive: true });
   for (const [path, text] of contents) writeFileSync(join(outDir, path), text);
   writeJSON(
     history,
@@ -304,10 +447,22 @@ export function buildRegistry({
       catalog,
       retained,
       // Keep the full continuity reference in the private artifact only.
-      rss: { manifest: index, payload, reviewed },
+      rss: {
+        manifest: index,
+        payload,
+        reviewed,
+        v2: {
+          manifest: v2.manifest,
+          payloads: v2.payloads.map(({ platform, payload }) => ({
+            platform,
+            payload,
+          })),
+        },
+      },
     }),
   );
   writeJSON(join(rssDir, "manifest.json"), index);
+  writeJSON(join(rssDir, "v2", "manifest.json"), v2.manifest);
   writeJSON(join(outDir, "manifest.json"), manifest);
   for (const file of readdirSync(rssDir)) {
     if (

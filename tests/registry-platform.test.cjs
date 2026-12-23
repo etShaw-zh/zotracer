@@ -225,3 +225,30 @@ test("profile storage uses the packaged snapshot and leaves no partial writes", 
   assert.equal(prefs.get("closed"), "handle");
   assert.equal(api.locale(), "zh-CN");
 });
+
+test("RSS v2 transport allows bounded platform shards only", async () => {
+  const { api, base, requests, win } = setup();
+  const hash = "b".repeat(64);
+  const index = base + "rss/v2/manifest.json";
+  const shard = base + "rss/v2/frontiers." + hash + ".json";
+  assert.equal(api.decode(await api.fetch(index, 5)), "hello");
+  assert.equal(api.decode(await api.fetch(shard, 5)), "hello");
+  assert.equal(requests.length, 2);
+  for (const path of [
+    base + "rss/v2/../manifest.json",
+    base + "rss/v2/%2e%2e/manifest.json",
+    base + "rss/v2/Frontiers." + hash + ".json",
+    base + "rss/v2/front_iers." + hash + ".json",
+    base + "rss/v2/frontiers." + hash.toUpperCase() + ".json",
+    base + "rss/v2/frontiers." + hash.slice(1) + ".json",
+    base + "rss/v2/frontiers." + hash + ".json?token=x",
+    shard + "/extra",
+    base + "rss/v2/.hidden." + hash + ".json",
+  ])
+    await assert.rejects(api.fetch(path, 5));
+  assert.equal(requests.length, 2);
+  for (const limit of [0, -1, 4.5, 8 * 1024 * 1024 + 1])
+    await assert.rejects(api.fetch(shard, limit));
+  win.fetch = async () => new Response(new Uint8Array(5));
+  assert.equal((await api.fetch(shard, 5)).byteLength, 5);
+});

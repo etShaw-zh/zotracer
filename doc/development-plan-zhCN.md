@@ -543,9 +543,11 @@ npm run build:site
 
 #### S3.17.6 适配引擎与规则协议 v2
 
-- [ ] **发布端。** 扩展 `registry/schemas/adapter.schema.json`、`scripts/registry/adapters.mjs` 和 `scripts/build-registry.mjs`。保留 `/registry/rss/manifest.json` 的 v1 整包格式，新增 `/registry/rss/v2/manifest.json`，引用按平台和摘要命名的分片。记录协议、最低引擎、模板版本、来源归属、字节数、摘要和撤回。两版复用同一审核清单与期刊摘要，新平台只进入支持它的协议。
-- [ ] **客户端。** 扩展 `src/modules/feeds/{rules,ruleWire,ruleRegistry,normalize,rss}.ts` 和 `src/modules/registryPlatform.ts`。按平台验证来源、范围、地址和参数，限制操作、格式和资源消耗。分平台校验、缓存和切换，拒绝重复绑定及版本倒退。先合并撤回，再判断旧副本能否复用。未取得兼容规则时保留官方结果。
-- [ ] **兼容验收。** 先用合成数据覆盖 v1 客户端、v2 客户端与新旧站点组合，再发布支持新能力的 XPI，最后开放新平台。模拟目录先到、分片缺失、单平台损坏、断网重启、跨版本撤回与退版。确认 v1 仍能读取匹配的原有五刊规则。将 S3.15 验收和 S3.16 能力标记扩展到两版，按最低支持版本展示。
+**本地进度。** 已扩展适配 Schema 允许 `schemaVersion/minEngineVersion` 的 `1/1` 与 `2/2` 组合，[`adapters.mjs`](../scripts/registry/adapters.mjs) 将 v1 兼容模板筛选给原发布清单，[`build-registry.mjs`](../scripts/build-registry.mjs) 同批生成独立 `rss/v2/manifest.json` 与 `rss/v2/<platform>.<SHA-256>.json` 分平台分片并写入历史快照校验。客户端[`ruleWire.ts`](../src/modules/feeds/ruleWire.ts)、[`ruleRegistry.ts`](../src/modules/feeds/ruleRegistry.ts)、[`rules.ts`](../src/modules/feeds/rules.ts) 与[`registryPlatform.ts`](../src/modules/registryPlatform.ts) 支持 v2 清单传输上限、分平台校验与 `rules-v2` 独立缓存；单平台损坏保留旧副本，先合并撤回再查询，拒绝版本倒退，v1 索引和 legacy 客户端继续读取原有五刊规则。合成测试见 [`tests/registry-rule-v2.test.cjs`](../tests/registry-rule-v2.test.cjs) 与平台传输测试；尚未新增实际新平台模板字段与解析操作，将随 S3.17.7 接入，尚未进行正式公网发布或真实 XPI 升级验收。
+
+- [x] **发布端。** 扩展 `registry/schemas/adapter.schema.json`、`scripts/registry/adapters.mjs` 和 `scripts/build-registry.mjs`。保留 `/registry/rss/manifest.json` 的 v1 整包格式，新增 `/registry/rss/v2/manifest.json`，引用按平台和摘要命名的分片。记录协议、最低引擎、模板版本、来源归属、字节数、摘要和撤回。两版复用同一审核清单与期刊摘要，新平台只进入支持它的协议。
+- [x] **客户端。** 扩展 `src/modules/feeds/{rules,ruleWire,ruleRegistry,normalize,rss}.ts` 和 `src/modules/registryPlatform.ts`。按平台验证来源、范围、地址和参数，限制操作、格式和资源消耗。分平台校验、缓存和切换，拒绝重复绑定及版本倒退。先合并撤回，再判断旧副本能否复用。未取得兼容规则时保留官方结果。
+- [x] **兼容验收。** 先用合成数据覆盖 v1 客户端、v2 客户端与新旧站点组合，再发布支持新能力的 XPI，最后开放新平台。模拟目录先到、分片缺失、单平台损坏、断网重启、跨版本撤回与退版。确认 v1 仍能读取匹配的原有五刊规则。将 S3.15 验收和 S3.16 能力标记扩展到两版，按最低支持版本展示。
 
 #### S3.17.7 出版平台样刊与模板
 

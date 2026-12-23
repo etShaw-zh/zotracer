@@ -136,8 +136,13 @@ export function resolveRule(source: FeedSource, rule: unknown) {
       "fields",
       "bindings",
     ]) ||
-    rule.schemaVersion !== 1 ||
-    rule.minEngineVersion !== 1 ||
+    ![
+      [1, 1],
+      [2, 2],
+    ].some(
+      ([schema, engine]) =>
+        rule.schemaVersion === schema && rule.minEngineVersion === engine,
+    ) ||
     typeof rule.version !== "number" ||
     !Number.isInteger(rule.version) ||
     rule.version < 1 ||

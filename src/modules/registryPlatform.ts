@@ -9,6 +9,7 @@ const cacheLimits = {
   withdrawals: 72 * mib,
   // One 8 MiB shard can double when escaped inside the cache envelope.
   rules: 17 * mib,
+  "rules-v2": 17 * mib,
   "rule-withdrawals": mib,
 };
 type FileKey = keyof typeof cacheLimits;
@@ -50,12 +51,17 @@ function storage(key: FileKey) {
 function requestLimit(url: string) {
   if (!url.startsWith(REGISTRY_URL)) return 0;
   const path = url.slice(REGISTRY_URL.length);
-  if (path === "manifest.json" || path === "rss/manifest.json")
+  if (
+    path === "manifest.json" ||
+    path === "rss/manifest.json" ||
+    path === "rss/v2/manifest.json"
+  )
     return 64 * 1024;
   if (
     /^(?:v1\/(?:taxonomy|journals|skills|connectors)|rss\/rules)\.[a-f0-9]{64}\.json$/.test(
       path,
-    )
+    ) ||
+    /^rss\/v2\/[a-z][a-z0-9-]{0,63}\.[a-f0-9]{64}\.json$/.test(path)
   )
     return 8 * mib;
   return 0;

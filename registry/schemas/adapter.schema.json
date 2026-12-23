@@ -17,11 +17,11 @@
     "bindings"
   ],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "enum": [1, 2] },
     "id": { "$ref": "#/definitions/slug" },
     "platform": { "enum": ["frontiers", "springer"] },
     "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
-    "minEngineVersion": { "const": 1 },
+    "minEngineVersion": { "enum": [1, 2] },
     "status": { "enum": ["active", "withdrawn"] },
     "maintainer": { "$ref": "#/definitions/slug" },
     "evidence": { "$ref": "#/definitions/slug" },
@@ -106,6 +106,16 @@
       }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "schemaVersion": { "const": 1 } },
+        "required": ["schemaVersion"]
+      },
+      "then": { "properties": { "minEngineVersion": { "const": 1 } } },
+      "else": { "properties": { "minEngineVersion": { "const": 2 } } }
+    }
+  ],
   "if": { "properties": { "platform": { "const": "frontiers" } } },
   "then": {
     "properties": {
