@@ -520,9 +520,11 @@ npm run build:site
 
 #### S3.17.3 通用发现模板
 
-- [ ] 在 `registry/publishers/`、`registry/discovery/`、`registry/schemas/discovery.schema.json` 和 `scripts/registry/discovery-rules.mjs` 扩展受限的路径、查询参数、HTML 声明、RSS 目录和 ISSN 发现操作。保留三套既有模板的输出及版本检查。新增主机或操作须有代码审查和脱敏样例。
-- [ ] 使用已核实的主页和本地 HTML 测试整刊、当期、专题、RSS2 与 Atom 并存。排除公告、个人令牌、越界主机和不明参数。跨站入口和范围不明的地址待人工确认。命中平台、生成候选、核实地址分别计数，发现过程不执行投稿脚本或自动订阅。
-- [ ] 为 `needs-source` 任务提供“官方入口、公开订阅地址、内容范围、依据”回复示例。志愿者只找到入口也能先补线索。将同刊两个范围和一个无效公告地址加入 `tests/registry-discovery.test.cjs`，验证发现结果必须经人工确认才可进入核验。
+**本地进度。** [`discovery-rules.mjs`](../scripts/registry/discovery-rules.mjs) 与[`discovery.schema.json`](../registry/schemas/discovery.schema.json) 已扩展 `path-template`、`query-template`、`html-alternate`、`rss-directory` 和 `issn-template` 五类受限操作，新增经代码审查的 `plos`、`nature` 主机白名单供后续受审模板使用，正式目录仍保留原有三套模板及输出。新增测试覆盖正反样例、相对声明、同域 RSS2/Atom 并存、公告与令牌排除、脚本/模板/`base` 忽略；发现分流测试加入同刊两个范围和一个公告地址，确认未经人工范围证据与隔离实测不产生可验证来源。[`CONTRIBUTING.md`](../registry/CONTRIBUTING.md#发现模板与逐源核验) 增加志愿者只补官方入口的回复示例。未执行新的出版社在线样文核验，对应样刊留待 S3.17.7。
+
+- [x] 在 `registry/publishers/`、`registry/discovery/`、`registry/schemas/discovery.schema.json` 和 `scripts/registry/discovery-rules.mjs` 扩展受限的路径、查询参数、HTML 声明、RSS 目录和 ISSN 发现操作。保留三套既有模板的输出及版本检查。新增主机或操作须有代码审查和脱敏样例。
+- [x] 使用已核实的主页和本地 HTML 测试整刊、当期、专题、RSS2 与 Atom 并存。排除公告、个人令牌、越界主机和不明参数。跨站入口和范围不明的地址待人工确认。命中平台、生成候选、核实地址分别计数，发现过程不执行投稿脚本或自动订阅。
+- [x] 为 `needs-source` 任务提供“官方入口、公开订阅地址、内容范围、依据”回复示例。志愿者只找到入口也能先补线索。将同刊两个范围和一个无效公告地址加入 `tests/registry-discovery.test.cjs`，验证发现结果必须经人工确认才可进入核验。
 
 #### S3.17.4 批量核验与审核文件
 

@@ -159,6 +159,24 @@ node scripts/registry/discover-feeds.mjs --input logs/candidates.json --reviews 
 
 逐条核实发现结果，再补 `sources`。只有发现工具生成或从官网识别的地址能进入审核。`scopeEvidence` 写明可复核的栏目、期次目录或频道依据。缺少范围证据时停在 `needs-scope`。信息齐全后 `submission` 可交给下节的四项投稿助手，`suggestion` 保持 `pending`。请为新来源分配稳定 `sourceId`，已有来源沿用原 ID 和范围。已审等价地址只算一个来源，优先保留已发现的官方地址。未经确认的 RSS2、Atom 和专题逐一核对。新旧 ID、地址或归属矛盾时先处理 `conflict`。
 
+除既有的 Frontiers 路径、Springer 检索和 OJS 声明模板外，[`discovery-rules.mjs`](../scripts/registry/discovery-rules.mjs) 还支持五类受审操作，均须在模板 `example` 中提供通过校验的脱敏主页、HTML（如适用）和预期地址，否则加载失败：
+
+- `path-template`、`query-template`：从主页路径捕获 `{slug}` 或 `{journalId}` 后替换到已审核的路径或静态查询参数模板；拒绝其他占位符、重复参数、敏感参数、查询串中的未知地址和非同域输出。
+- `issn-template`：只接受校验位合法的 `{issn}`，统一为带连字符形式生成 Feed 地址。
+- `html-alternate`：只读主页 `head` 中明确的 `link rel="alternate"`，要求同域 HTTPS、不含查询参数和片段，且路径为受审的 Feed 类地址；忽略公告、脚本、注释、模板、`base`、跨站和超出 2,000,000 字节的 HTML。
+- `rss-directory`：在本地目录页 HTML 中读取同域的 `link` 和 `a` 订阅入口，套用相同的安全过滤。跨站入口、公告、个人令牌参数和无法确认范围的地址留待人工核对，不自动成为候选。
+
+新增平台主机和操作须先修改并经代码审查 [`discovery-rules.mjs`](../scripts/registry/discovery-rules.mjs) 中的平台白名单，再补充发布方模板与正反样例；未核实的出版社页面不加入正式模板。
+
+**找到入口但暂无地址时的回复。** 面向 `needs-source` 任务的志愿者可只提供一个官方入口，按下列四项回复即可，无需填写订阅地址：
+
+```text
+官方入口：https://journal.example/
+公开订阅地址：尚未找到（或填官网标注的公开地址）
+内容范围：整刊 / 当期 / 专题（说明可见栏目或期次）
+依据：官网页面或说明的公开链接、访问日期和实际看到的内容
+```
+
 **第三步，独立实测。** 在 macOS 上使用已安装的 Zotero，人工确认地址后逐一列出来源 ID 和公开 HTTPS 地址。不要自动执行投稿内容。无法访问时保留待核对状态，无需提供 Cookie 或机构登录凭据。
 
 ```sh

@@ -339,3 +339,54 @@ test("real S3.8 report shape and CLI are offline and preserve entries without a 
   );
   assert.deepEqual(JSON.parse(out), JSON.parse(JSON.stringify(result)));
 });
+
+test("two scopes and an announcement address require manual scope confirmation", () => {
+  const announcement = rss.replace("WebFeed", "AnnouncementFeed");
+  const htmlWithAnnouncement =
+    html +
+    '<link rel="alternate" type="application/rss+xml" href="' +
+    announcement +
+    '">';
+  const reviewWithAnnouncement = {
+    ...review,
+    html: htmlWithAnnouncement,
+    sources: [
+      ...review.sources,
+      { feedUrl: announcement, scope: "all", scopeEvidence: "Public notice" },
+    ],
+  };
+  const unconfirmed = run(
+    [ojs],
+    [{ id: ojs.id, homepage: ojs.homepage, html: htmlWithAnnouncement }],
+  );
+  assert.equal(unconfirmed.summary.platformHits, 1);
+  assert.equal(unconfirmed.summary.discoveredAddresses, 2);
+  assert.equal(unconfirmed.summary.verifiedSources, 0);
+  assert.ok(
+    unconfirmed.journals[0].sources.every(
+      (source) => source.status === "needs-scope",
+    ),
+  );
+  const confirmed = run([ojs], [reviewWithAnnouncement], probe());
+  assert.deepEqual(confirmed.summary, {
+    candidates: 1,
+    platformHits: 1,
+    discoveredAddresses: 2,
+    pilotPassed: 1,
+    verifiedSources: 1,
+  });
+  const row = confirmed.journals[0];
+  assert.deepEqual(
+    row.sources.map((source) => source.feedUrl),
+    [rss, atom],
+  );
+  assert.deepEqual(
+    row.sources.map((source) => source.scope),
+    ["current-issue", "topic"],
+  );
+  assert.deepEqual(
+    row.sources.map((source) => source.status),
+    ["verified", "needs-pilot"],
+  );
+  assert.ok(row.sources.every((source) => source.feedUrl !== announcement));
+});

@@ -46,7 +46,16 @@
         },
         "platform": { "$ref": "#/definitions/platform" },
         "operation": {
-          "enum": ["frontiers-rss", "springer-search", "ojs-alternate"]
+          "enum": [
+            "frontiers-rss",
+            "springer-search",
+            "ojs-alternate",
+            "path-template",
+            "query-template",
+            "html-alternate",
+            "rss-directory",
+            "issn-template"
+          ]
         },
         "homepagePath": { "type": "string", "maxLength": 100 },
         "feedPath": { "type": "string", "maxLength": 160 },
@@ -81,7 +90,7 @@
     }
   ],
   "definitions": {
-    "platform": { "enum": ["springer", "frontiers", "ojs"] },
+    "platform": { "enum": ["springer", "frontiers", "ojs", "plos", "nature"] },
     "status": { "enum": ["active", "withdrawn"] },
     "text": { "type": "string", "pattern": "\\S", "maxLength": 150 },
     "url": { "type": "string", "pattern": "^https://", "maxLength": 1024 }
