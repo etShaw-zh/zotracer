@@ -57,7 +57,7 @@ export default tseslint.config(
     files: ["tests/**/*.cjs", "services/**/test/**/*.mjs"],
     languageOptions: {
       globals: Object.fromEntries(
-        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request"
+        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request fetch"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),

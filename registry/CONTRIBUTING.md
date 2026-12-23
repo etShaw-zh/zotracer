@@ -309,6 +309,32 @@ node scripts/registry/review-batch.mjs report --plan logs/plan.json --state logs
 
 `community/verification/<taskId>.yaml` 与 [verification-target schema](schemas/verification-target.schema.json) 为插件“协助验证”单独批准检查目标：每个任务一个经初审的公开 HTTPS 地址、内容范围、允许的检查方式和有效期。已收录来源必须同时填写 `sourceId` 与 `officialUrl`，并与正式目录的可用来源及目标地址完全一致。修改地址、范围或说明须递增任务与目标修订号并复审。构建时生成独立 `/community/verification.json`，按任务编号与修订号匹配仍开放且获准公开的任务；失配、过期、关闭或撤回即移除资格。验证清单不修改正式目录、规则分片或 XPI 内置来源，插件不为其建立订阅。
 
+### 本地维护界面
+
+命令行流程稳定后，运行本地维护界面：
+
+```sh
+node scripts/registry/maintenance-ui.mjs --root . --port 43117
+```
+
+界面只监听 `127.0.0.1`，默认打开地址由命令打印。五个视图为候选期刊、待核验、已收录、适配管理、异常来源，支持搜索、学科、平台与状态筛选、批量选择候选并导出任务草稿、导入结构化验证报告、生成审核批次摘要和查看候选详情（关联 Issue、缺项、地址核验与匹配的社区报告）。审核标记（采纳、待补、冲突、暂缓）通过 `candidate-store.mjs` 写入本地 `logs/candidates/`，导入记录写入 `logs/maintenance-ui/reports.json`；其他操作只显示草稿或摘要。界面不请求任何外部地址，不修改正式目录、发布清单、Issue 或订阅。关闭界面后可按上文命令行继续处理同一批数据。界面不进入官网或 XPI。
+
+## 发现与适配模板最小 PR 示例
+
+**从官网找到 RSS。** 关联任务后只修改平台发现模板及脱敏样例，不改期刊目录：
+
+1. 在对应 `publishers/<platform>.yaml` 确认已审主机；若无，先提交代码审查或选用已支持平台。
+2. 在 `discovery/<ruleId>.yaml` 填写 `platform`、`operation`、受限路径/查询参数、`version`、`maintainer`、公开 `evidence` 和脱敏 `example`（`homepage`、必要 `html`、`expected`）。
+3. 运行 `node --test tests/registry-discovery*.test.cjs` 与 `node scripts/registry/discover-feeds.mjs --input <本地发现结果>`，确认命中地址但**不会**自动进入正式目录或订阅。
+4. PR 说明关联任务、官方入口、范围依据、正反样例与未确认项。目标期刊仍需按下文“发现模板与逐源核验”完成人工范围确认和隔离实测。
+
+**修复一个缺失字段。** 只修改已审适配模板的字段映射与测试样例：
+
+1. 先在 `registry/adapters/<id>.json` 对应平台模板中确认 `sourceId` 绑定和 `version`；内容或参数变化须递增 `version`。
+2. 在 `services/feeds/fixtures/` 或 `registry/fixtures/adapters/` 增加脱敏输入与预期结果，记录修复前的缺失字段和无法核实的字段（无法核实保持原样）。
+3. 运行 `node --test tests/feed-rules.test.cjs tests/feed-adapters.test.cjs tests/registry-adapters.test.cjs`，按隔离复测步骤验证原生 GUID、日期含义、作者顺序和增量；回放不等于实机通过。
+4. 模板 PR 不自动扩大发布范围：只有另按“分批验收”和发布清单更新后，指定 `sourceId` 才会进入已发布规则。
+
 ## 提交 PR
 
 使用 Node.js 24 或更新版本，在仓库根目录执行 `npm ci` 安装依赖，再运行以下离线检查。
