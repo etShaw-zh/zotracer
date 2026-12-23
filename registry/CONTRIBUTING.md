@@ -51,6 +51,23 @@ node scripts/registry/import-openalex.mjs --input logs/openalex/education-01/
 
 核对优先使用通过校验的 ISSN / ISSN-L 和规范化全名。跨页内容一致的记录只列一次。学科建议只使用已核实的子领域映射，研究方向建议只使用现有词表中与主题全名相符的名称。主题命中也可能来自跨学科期刊，务必人工核对。导入不会访问期刊网站、更新正式 YAML、撤回缺席期刊或发布订阅源。补齐刊名、官网、Feed 地址和范围后，再按下节审核。
 
+### 本地候选库与批次
+
+[`candidate-store.mjs`](../scripts/registry/candidate-store.mjs) 在已忽略的 `logs/candidates/` 保存候选批次、人工裁决与核验历史。该目录仅在本机使用，不进入正式目录、官网快照或 XPI。导入时加 `--store-batch <批次名>` 可保留上游来源、查询范围、游标、采集时间与模板版本；不加时仍只输出原差异表。
+
+```sh
+node scripts/registry/import-openalex.mjs --input registry/fixtures/candidates/openalex-pages.json --store-batch education-01
+node scripts/registry/candidate-store.mjs --root . --list
+```
+
+- 候选按 OpenAlex ID、ISSN-L、各介质 ISSN、规范化刊名和历史别名查重。同名异刊、ISSN 冲突和带未决冲突的上游记录不会按标题合并，保留独立候选并记录 `conflicts` 供复核。已有 `review` 裁决与关联贡献不会因重复导入改变。
+- 导入判定 `comparison.decision`（`new`、`matched`、`changed`、`conflict`、`incomplete`）与每个地址的 `verification.status`（`pending`、`passed`、`failed`、`blocked`、`deferred`、`withdrawn`）分开保存。每次核验记录时间、模板版本、证据和说明。
+- 贡献记录区分 `openalex`、`title-lead`、`full-submission`、`classification` 与 `retest`，可关联主 Issue、关联 Issue、任务编号与修订号、公开证据、缺项和结论。一个候选可关联多个任务及范围，`history` 保留合并与复核过程。
+- 同名未完成批次可续跑；已完成批次同名重放幂等，换名重放不重复建档。损坏的批次或候选文件会被拒绝，不会覆盖已有记录。与正式目录中已撤回来源对应的候选保留警示且不会据此恢复来源。
+- 仅当刊名、官网、公开 Feed 地址和内容范围齐全时，`toJournalSubmission()` 才返回可交给 [`candidates.mjs`](../scripts/registry/candidates.mjs) 的投稿对象。本地候选编号不是正式 `journalId`；审核后仍需按下方流程提交期刊 YAML 与核验记录。
+
+离线验证：`node --test tests/registry-candidate-store.test.cjs`。
+
 ### 发现模板与逐源核验
 
 [发现工具](../scripts/registry/discover-feeds.mjs)离线读取上一节生成的差异表。它只解析本地输入，不请求投稿地址或打开原文。首轮可直接运行下面的命令，`--input -` 表示从标准输入读取。缺少官网或身份冲突的候选留待核对。

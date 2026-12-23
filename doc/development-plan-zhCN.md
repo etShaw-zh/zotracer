@@ -503,10 +503,12 @@ npm run build:site
 
 #### S3.17.1 候选库与批次管理
 
-- [ ] 扩展 `scripts/registry/import-openalex.mjs`、`openalex-candidates.mjs`，新增 `scripts/registry/candidate-store.mjs`。在已忽略的 `logs/` 下保存本地批次、候选、人工裁决与核验历史。保留上游来源、采集范围、游标、时间和模板版本。手工投稿可用本地候选 ID，正式 ID 由审核确定。
-- [ ] 区分导入比对结果（新增、命中、变更、冲突、待补）与每个地址的核验进度。按 ISSN-L、各介质 ISSN、规范化全名和别名核对。用跨页重复、同名异刊、转刊、缺失 ID、导入中断和损坏批次验证续跑与恢复。重复导入不增加重复项，不覆盖人工裁决或撤回正式来源。
-- [ ] **关联贡献。** 在本地候选记录中保存主 Issue、重复或关联 Issue、`taskId`、修订号、公开证据引用、当前缺项与处理结论。区分 OpenAlex、刊名线索、完整投稿、分类修订和复测。一个候选可关联多项任务，分别记录不同范围和地址的进展。网站只接收人工审核过的摘要。
-- [ ] **验收。** 在 `tests/registry-candidate-store.test.cjs` 重放“仅有刊名 → 另一人补 ISSN 和官网 → 合并 OpenAlex 命中 → 新增两个范围 → 一个通过、一个待查”。合并保留全部贡献引用和复核历史。缺少地址仍可保存线索，四项齐全才交给现有 `candidates.mjs`。
+**本地进度。** 新增[`candidate-store.mjs`](../scripts/registry/candidate-store.mjs)、[`import-openalex.mjs`](../scripts/registry/import-openalex.mjs) 的 `--store-batch` 持久化与[`openalex-candidates.mjs`](../scripts/registry/openalex-candidates.mjs) 的模板版本字段，并在 [`CONTRIBUTING.md`](../registry/CONTRIBUTING.md#本地候选库与批次) 补充维护说明。数据只写入已忽略的 `logs/candidates/`；未抓取真实 OpenAlex 大批量，也未改动正式目录或发布产物。离线测试 7 项覆盖刊名线索到并行范围的交接、重复导入、断点续跑、损坏文件、同名异刊、转刊、缺失 ID、冲突不合并与已撤回来源保护。
+
+- [x] 扩展 `scripts/registry/import-openalex.mjs`、`openalex-candidates.mjs`，新增 `scripts/registry/candidate-store.mjs`。在已忽略的 `logs/` 下保存本地批次、候选、人工裁决与核验历史。保留上游来源、采集范围、游标、时间和模板版本。手工投稿可用本地候选 ID，正式 ID 由审核确定。
+- [x] 区分导入比对结果（新增、命中、变更、冲突、待补）与每个地址的核验进度。按 ISSN-L、各介质 ISSN、规范化全名和别名核对。用跨页重复、同名异刊、转刊、缺失 ID、导入中断和损坏批次验证续跑与恢复。重复导入不增加重复项，不覆盖人工裁决或撤回正式来源。
+- [x] **关联贡献。** 在本地候选记录中保存主 Issue、重复或关联 Issue、`taskId`、修订号、公开证据引用、当前缺项与处理结论。区分 OpenAlex、刊名线索、完整投稿、分类修订和复测。一个候选可关联多项任务，分别记录不同范围和地址的进展。网站只接收人工审核过的摘要。
+- [x] **验收。** 在 `tests/registry-candidate-store.test.cjs` 重放“仅有刊名 → 另一人补 ISSN 和官网 → 合并 OpenAlex 命中 → 新增两个范围 → 一个通过、一个待查”。合并保留全部贡献引用和复核历史。缺少地址仍可保存线索，四项齐全才交给现有 `candidates.mjs`。
 
 #### S3.17.2 学科映射与覆盖分析
 

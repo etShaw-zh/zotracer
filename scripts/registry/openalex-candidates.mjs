@@ -3,6 +3,8 @@ import { readJournalInventory } from "./catalog.mjs";
 import { normalizeIssn, sourceMetadata, titleKey } from "./candidates.mjs";
 import { checkPublicUrl } from "./validate.mjs";
 
+export const CANDIDATE_TEMPLATE_VERSION = 1;
+
 const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 function homepage(raw) {
@@ -207,6 +209,8 @@ export function compareSources(pages, inventory = readJournalInventory()) {
     return result;
   });
   return {
+    upstream: "openalex",
+    templateVersion: CANDIDATE_TEMPLATE_VERSION,
     inventory: catalog.inventory,
     pages: positions,
     summary,
