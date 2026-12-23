@@ -4,13 +4,19 @@ import type {
 } from "./journalRecommendations";
 // @ts-ignore Same preferred-address policy as the S2 subscription action.
 import { safeFeedURL } from "../dashboard/journal-preview.mjs";
+import {
+  createJournalSearch,
+  normalizeText,
+  selectTermIds,
+} from "./journalSearch";
 import type {
   Classification,
   JournalEntry,
   JournalSnapshot,
   JournalSource,
-  Vocabulary,
 } from "./registryTypes";
+
+export { normalizeText };
 
 export type NativeMatch = Readonly<{
   libraryId: number;
@@ -35,26 +41,6 @@ export type JournalFilters = Readonly<{
   unconfirmed?: ReadonlySet<string>;
   unavailable?: ReadonlySet<string>;
 }>;
-
-type Term = Vocabulary["entries"][number];
-export const normalizeText = (value: string) =>
-  value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-const terms = (items: readonly Term[]) =>
-  new Map(items.map((item) => [item.id, item]));
-function names(item: Term) {
-  return [
-    item.id,
-    ...Object.values(item.name),
-    ...(item.aliases ?? []),
-    ...(item.previousIds ?? []),
-  ];
-}
-function selected(ids: readonly string[], vocabulary: readonly Term[]) {
-  const result = new Set(ids);
-  for (const entry of vocabulary)
-    if (entry.previousIds?.some((id) => result.has(id))) result.add(entry.id);
-  return result;
-}
 
 const priority = { all: 0, "online-first": 1, "current-issue": 2, topic: 3 };
 
@@ -98,42 +84,14 @@ export function createJournalView(
   recommendations?: JournalRecommendations,
 ) {
   let recommendationState = recommendations?.state ?? "disabled";
-  const taxonomy = snapshot.taxonomy;
-  const subjects = terms(taxonomy?.disciplines.entries ?? []);
-  const topics = terms(taxonomy?.topics.entries ?? []);
-  const multi = taxonomy?.disciplines.multidisciplinary;
-  if (multi)
-    subjects.set("multidisciplinary", { id: "multidisciplinary", name: multi });
+  const search = createJournalSearch(snapshot.taxonomy);
   const used = new Set<string>();
   const indexed = rows.map((row) => {
     const { journal, source, classification } = row;
-    const disciplines = classification
-      ? [classification.primary, ...(classification.secondary ?? [])]
-      : [];
-    const areas = new Set(disciplines);
-    for (const id of disciplines) {
-      const parent = subjects.get(id)?.parent;
-      if (parent) areas.add(parent);
-    }
-    if (journal.multidisciplinary && !source.classification)
-      areas.add("multidisciplinary");
-    const directions = classification?.topics ?? [];
-    const keywords = [
-      source.sourceId,
-      source.scope,
-      journal.title,
-      ...(journal.aliases ?? []),
-      journal.publisher,
-      journal.publisher.replaceAll("-", " "),
-    ];
-    for (const issn of [journal.issn, journal.eissn])
-      if (issn) keywords.push(issn, issn.replace("-", ""));
-    for (const id of [...areas, ...directions]) {
-      used.add(id);
-      const term = subjects.get(id) ?? topics.get(id);
-      if (term) keywords.push(...names(term));
-    }
-    const text = normalizeText(keywords.join("\n"));
+    const areas = search.areas(journal, source, classification);
+    const directions = search.directions(journal, source, classification);
+    for (const id of [...areas, ...directions]) used.add(id);
+    const text = search.text(journal, source, classification);
     const signal =
       recommendations?.state === "ready"
         ? recommendations.counts.get(journal.journalId)
@@ -162,38 +120,19 @@ export function createJournalView(
         b.journal.read - a.journal.read ||
         b.journal.collected - a.journal.collected,
     );
-  const available = Array.from(subjects.values()).filter((t) => used.has(t.id));
-  const abbreviations = new Set(
-    [...subjects.values(), ...topics.values()]
-      .flatMap((t) => t.aliases ?? [])
-      .filter((a) => /^[A-Z]{2,3}$/.test(a))
-      .map(normalizeText),
-  );
+  const usedOptions = search.usedOptions(used);
   const options = {
-    domains: available.filter((t) => !t.parent),
-    disciplines: available.filter((t) => t.parent),
-    topics: Array.from(topics.values()).filter((t) => used.has(t.id)),
+    domains: usedOptions.domains,
+    disciplines: usedOptions.disciplines,
+    topics: usedOptions.topics,
   };
-  // Use the same vocabulary for the picker and the feed list. CS is a
-  // distinct abbreviation, while "ed" can still find "education".
-  function matchesText(text: string, query: string) {
-    return abbreviations.has(query)
-      ? text.split(/[^a-z0-9]+/).includes(query)
-      : text.includes(query);
-  }
-  function matchesTerm(term: Term, search: string) {
-    const query = normalizeText(search);
-    return (
-      !query ||
-      names(term).some((name) => matchesText(normalizeText(name), query))
-    );
-  }
+  const { matchesText, matchesTerm } = search;
   function filter(filters: JournalFilters = {}) {
-    const areas = selected(
+    const areas = selectTermIds(
       [...(filters.domains ?? []), ...(filters.disciplines ?? [])],
-      available,
+      usedOptions.available,
     );
-    const directions = selected(filters.topics ?? [], options.topics);
+    const directions = selectTermIds(filters.topics ?? [], options.topics);
     const query = normalizeText(filters.search ?? "");
     const matching: JournalRow[] = [];
     const best = new Map<string, JournalRow>();

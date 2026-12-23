@@ -1,0 +1,19 @@
+taskId: "frontiers-in-big-data-verification"
+revision: 1
+journal: "Frontiers in Big Data"
+discipline: computer-science
+platform: frontiers
+status: needs-verification
+participation: [help-wanted, no-code]
+summary:
+  en: "The feed refreshed 20 items twice, but some sampled article links timed out or returned 504. Verify a small sample of public article links across networks."
+  zh: "订阅源连续两次刷新得到 20 条，但部分抽查的文章链接超时或返回 504。请在多个网络环境下核验少量公开文章链接。"
+instructions:
+  en: "Open three to five public article links from the feed in a normal browser. Report the date, system, network type and whether each link loaded, timed out or returned an error."
+  zh: "在普通浏览器中打开订阅源里的三至五条公开文章链接，反馈日期、系统、网络类型，以及每条链接是否成功打开、超时或报错。"
+completion:
+  en: "The original Issue has dated access results for several sample links from at least two independent networks."
+  zh: "原 Issue 记录至少两个独立网络环境下多条样文链接的带日期访问结果。"
+updatedAt: 2026-12-23T00:00:00Z
+open: false
+public: false

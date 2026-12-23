@@ -106,6 +106,18 @@ The release workflow (`.github/workflows/release.yml`) publishes a tagged build,
 
 The notes are bundled with the plugin, so they remain available offline. Do not rely on the GitHub release body for the in-app notice.
 
+## Community resources and issues
+
+You can browse reviewed journal feeds, connectors and skills, search journals and find community tasks on the [community resources page](https://zotracer.xiaojianjun.cn/resources.html) (Chinese: [社区资源](https://zotracer.xiaojianjun.cn/resources-zh.html)) without installing the plugin. The page only reads this build's public catalog and task snapshot; searches stay in your browser.
+
+Most contributions need no development environment:
+
+- **Recommend a journal:** open the [journal request form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal-request.yml) and provide the journal title; ISSN is optional.
+- **Submit a feed:** open the [feed form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal.yml) with journal title, homepage, public feed URL and content scope.
+- **Report a problem or recommend a tool:** use the [problem form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-problem.yml) or the [tool form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-tool.yml).
+
+Maintainers and template developers can follow the [registry contribution guide](registry/CONTRIBUTING.md) for review steps, task replies, classification-only pull requests, discovery templates and declarative adapter templates. Do not include secret links, credentials, private library contents or local configuration in public issues.
+
 ## Product direction
 
 The [product design](doc/product-design-zhCN.md) and [phased development plan](doc/development-plan-zhCN.md) describe the proposed journal feed directory, MCP connector management, and academic skill sync. Both documents are in Simplified Chinese and distinguish planned features from the current development baseline.

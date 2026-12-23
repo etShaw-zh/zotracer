@@ -121,6 +121,8 @@ ZoTracer 会在本机记录阅读、批注和笔记。查找批注、查看统�
 
 **刷新目录** 会检查社区更新并保留仍有效的筛选条件。目录暂时无法更新时可继续使用上次的副本。搜索和订阅匹配在本机完成。反馈前请从公开表单中移除私人链接和账号信息。
 
+无需安装插件，即可在[官网社区资源页](https://zotracer.xiaojianjun.cn/resources-zh.html)浏览期刊订阅源、连接器和技能，搜索期刊并查看经审核的社区任务。参与方式、任务约定和最小示例见[目录贡献指南](https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md)。
+
 <!-- guide:reports #回顾与分享 -->
 
 ## 回顾与分享

@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="{{HTML_LANG}}" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#050807" />
+    <title>{{t:resPageTitle}}</title>
+    <meta name="description" content="{{t:resMetaDescription}}" />
+    <link rel="canonical" href="{{CANONICAL}}" />
+    <link rel="alternate" hreflang="en" href="./resources.html" />
+    <link rel="alternate" hreflang="zh-Hans" href="./resources-zh.html" />
+    <link rel="icon" href="./assets/zotracer-mark.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const stored = localStorage.getItem("zotracer-site-theme");
+        const dark =
+          stored === "dark" ||
+          (!stored && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
+    <link rel="stylesheet" href="./styles.css?v={{STYLES_VERSION}}" />
+  </head>
+  <body class="resources-page">
+    <a class="skip-link" href="#main">{{t:resSkip}}</a>
+    <header class="resources-header" id="top">
+      <div class="container resources-header-inner">
+        <a class="brand" href="./{{HOME}}">
+          <img
+            class="brand-mark"
+            src="./assets/zotracer-mark.svg"
+            width="30"
+            height="30"
+            alt=""
+          />
+          <span class="brand-name">ZOTRACER</span>
+        </a>
+        <nav class="resources-nav" aria-label="{{t:navPrimaryLabel}}">
+          <a href="./{{HOME}}">{{t:guideHome}}</a>
+          <a href="./{{GUIDE}}">{{t:resGuideLink}}</a>
+          <a
+            href="https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md"
+            target="_blank"
+            rel="noopener"
+            >{{t:resContributionGuide}}</a
+          >
+          <a
+            href="https://github.com/etShaw-zh/zotracer/issues"
+            target="_blank"
+            rel="noopener"
+            >{{t:resFeedback}}</a
+          >
+        </nav>
+        <div class="resources-header-controls">
+          <a
+            class="glass-pill"
+            href="./{{OTHER_RESOURCES}}"
+            aria-label="{{t:langToggleLabel}}"
+            >{{t:langButton}}</a
+          >
+          <button
+            type="button"
+            class="glass-pill glass-pill--icon"
+            id="theme-toggle"
+            aria-label="{{t:themeToggleLabel}}"
+          >
+            <svg
+              class="icon-sun"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" />
+              <path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" />
+              <path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" />
+              <path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" />
+              <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+            <svg
+              class="icon-moon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="resources-main">
+      <section class="resources-hero container">
+        <p class="resources-eyebrow">{{t:resEyebrow}}</p>
+        <h1>{{t:resTitle}}</h1>
+        <p class="resources-lead">{{t:resLead}}</p>
+        <div class="resources-hero-actions">
+          <a class="glass-pill" href="./{{GUIDE}}">{{t:resGuideLink}}</a>
+          <a
+            class="glass-pill"
+            href="https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md"
+            target="_blank"
+            rel="noopener"
+            >{{t:resContributionGuide}}</a
+          >
+          <a
+            class="glass-pill"
+            href="https://github.com/etShaw-zh/zotracer/issues"
+            target="_blank"
+            rel="noopener"
+            >{{t:resFeedback}}</a
+          >
+        </div>
+      </section>
+
+      <div class="container resources-shell">
+        <div
+          class="resources-tabs"
+          role="tablist"
+          aria-label="{{t:resTabsLabel}}"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="tab-journals"
+            aria-controls="panel-journals"
+            aria-selected="true"
+            tabindex="0"
+            data-tab="journals"
+          >
+            {{t:resTabJournals}}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-connectors"
+            aria-controls="panel-connectors"
+            aria-selected="false"
+            tabindex="-1"
+            data-tab="connectors"
+          >
+            {{t:resTabConnectors}}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-skills"
+            aria-controls="panel-skills"
+            aria-selected="false"
+            tabindex="-1"
+            data-tab="skills"
+          >
+            {{t:resTabSkills}}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-contribute"
+            aria-controls="panel-contribute"
+            aria-selected="false"
+            tabindex="-1"
+            data-tab="contribute"
+          >
+            {{t:resTabContribute}}
+          </button>
+        </div>
+
+        <section
+          id="panel-journals"
+          class="resources-panel"
+          role="tabpanel"
+          aria-labelledby="tab-journals"
+          tabindex="0"
+        >
+          <p class="resources-note">{{t:resAdvisory}}</p>
+          <form class="resources-filters" id="journal-filters" role="search">
+            <label class="resources-field resources-field--wide">
+              <span>{{t:resSearchLabel}}</span>
+              <input
+                id="journal-search"
+                type="search"
+                autocomplete="off"
+                placeholder="{{t:resSearchPlaceholder}}"
+              />
+            </label>
+            <label class="resources-field">
+              <span>{{t:resFilterDomain}}</span>
+              <select id="journal-domain">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <label class="resources-field">
+              <span>{{t:resFilterDiscipline}}</span>
+              <select id="journal-discipline">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <label class="resources-field">
+              <span>{{t:resFilterTopic}}</span>
+              <select id="journal-topic">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <label class="resources-field">
+              <span>{{t:resFilterPlatform}}</span>
+              <select id="journal-platform">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <label class="resources-field">
+              <span>{{t:resFilterCapability}}</span>
+              <select id="journal-capability">
+                <option value="all">{{t:resFilterAll}}</option>
+                <option value="available">{{t:resCapAvailable}}</option>
+                <option value="pending">{{t:resCapPending}}</option>
+                <option value="none">{{t:resCapNone}}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="glass-pill resources-reset"
+              id="journal-reset"
+            >
+              {{t:resReset}}
+            </button>
+          </form>
+          <div
+            id="journals-status"
+            class="resources-status"
+            role="status"
+            aria-live="polite"
+          ></div>
+          <div id="journals-summary" class="resources-summary"></div>
+          <div id="journals-list" class="resources-list"></div>
+        </section>
+
+        <section
+          id="panel-connectors"
+          class="resources-panel"
+          role="tabpanel"
+          aria-labelledby="tab-connectors"
+          tabindex="0"
+          hidden
+        >
+          <p class="resources-note">{{t:resPrivacyNote}}</p>
+          <div class="resources-filters" data-tool-filters="connectors">
+            <label class="resources-field resources-field--wide">
+              <span>{{t:resToolSearchLabel}}</span>
+              <input
+                id="connectors-search"
+                type="search"
+                autocomplete="off"
+                placeholder="{{t:resToolSearchPlaceholder}}"
+              />
+            </label>
+            <label class="resources-field">
+              <span>{{t:resToolTaskLabel}}</span>
+              <select id="connectors-task">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <label class="resources-field">
+              <span>{{t:resToolAgentLabel}}</span>
+              <select id="connectors-agent">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="glass-pill resources-reset"
+              id="connectors-reset"
+            >
+              {{t:resReset}}
+            </button>
+          </div>
+          <div
+            id="connectors-status"
+            class="resources-status"
+            role="status"
+            aria-live="polite"
+          ></div>
+          <div id="connectors-list" class="resources-list"></div>
+        </section>
+
+        <section
+          id="panel-skills"
+          class="resources-panel"
+          role="tabpanel"
+          aria-labelledby="tab-skills"
+          tabindex="0"
+          hidden
+        >
+          <p class="resources-note">{{t:resPrivacyNote}}</p>
+          <div class="resources-filters" data-tool-filters="skills">
+            <label class="resources-field resources-field--wide">
+              <span>{{t:resToolSearchLabel}}</span>
+              <input
+                id="skills-search"
+                type="search"
+                autocomplete="off"
+                placeholder="{{t:resToolSearchPlaceholder}}"
+              />
+            </label>
+            <label class="resources-field">
+              <span>{{t:resToolTaskLabel}}</span>
+              <select id="skills-task">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <label class="resources-field">
+              <span>{{t:resToolAgentLabel}}</span>
+              <select id="skills-agent">
+                <option value="">{{t:resFilterAll}}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="glass-pill resources-reset"
+              id="skills-reset"
+            >
+              {{t:resReset}}
+            </button>
+          </div>
+          <div
+            id="skills-status"
+            class="resources-status"
+            role="status"
+            aria-live="polite"
+          ></div>
+          <div id="skills-list" class="resources-list"></div>
+        </section>
+
+        <section
+          id="panel-contribute"
+          class="resources-panel"
+          role="tabpanel"
+          aria-labelledby="tab-contribute"
+          tabindex="0"
+          hidden
+        >
+          <p class="resources-lead">{{t:resContributeLead}}</p>
+          <div class="resources-cards">
+            <article class="resources-card">
+              <h2>{{t:resContributeJournal}}</h2>
+              <p>{{t:resContributeJournalDesc}}</p>
+              <a
+                class="pill-cta resources-action"
+                href="https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal-request.yml"
+                target="_blank"
+                rel="noopener"
+                >{{t:resContributeOpen}}</a
+              >
+            </article>
+            <article class="resources-card">
+              <h2>{{t:resContributeFeed}}</h2>
+              <p>{{t:resContributeFeedDesc}}</p>
+              <a
+                class="pill-cta resources-action"
+                href="https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal.yml"
+                target="_blank"
+                rel="noopener"
+                >{{t:resContributeOpen}}</a
+              >
+            </article>
+            <article class="resources-card">
+              <h2>{{t:resContributeProblem}}</h2>
+              <p>{{t:resContributeProblemDesc}}</p>
+              <a
+                class="pill-cta resources-action"
+                href="https://github.com/etShaw-zh/zotracer/issues/new?template=registry-problem.yml"
+                target="_blank"
+                rel="noopener"
+                >{{t:resContributeOpen}}</a
+              >
+            </article>
+            <article class="resources-card">
+              <h2>{{t:resContributeTool}}</h2>
+              <p>{{t:resContributeToolDesc}}</p>
+              <a
+                class="pill-cta resources-action"
+                href="https://github.com/etShaw-zh/zotracer/issues/new?template=registry-tool.yml"
+                target="_blank"
+                rel="noopener"
+                >{{t:resContributeOpen}}</a
+              >
+            </article>
+          </div>
+          <p class="resources-links">
+            <a
+              href="https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md"
+              target="_blank"
+              rel="noopener"
+              >{{t:resContributeGuideDesc}}</a
+            >
+            <a
+              href="https://github.com/etShaw-zh/zotracer/issues"
+              target="_blank"
+              rel="noopener"
+              >{{t:resContributeGitHub}}</a
+            >
+          </p>
+
+          <section class="resources-tasks" aria-labelledby="tasks-heading">
+            <h2 id="tasks-heading">{{t:resTasksTitle}}</h2>
+            <p>{{t:resTasksLead}}</p>
+            <p id="tasks-snapshot" class="resources-snapshot"></p>
+            <form class="resources-filters" id="task-filters" role="search">
+              <label class="resources-field resources-field--wide">
+                <span>{{t:resTaskSearchLabel}}</span>
+                <input
+                  id="task-search"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="{{t:resTaskSearchPlaceholder}}"
+                />
+              </label>
+              <label class="resources-field">
+                <span>{{t:resTaskFilterStatusLabel}}</span>
+                <select id="task-status">
+                  <option value="all">{{t:resTasksAll}}</option>
+                  <option value="needs-source">{{t:resTaskSource}}</option>
+                  <option value="needs-verification">
+                    {{t:resTaskVerification}}
+                  </option>
+                  <option value="needs-adaptation">
+                    {{t:resTaskAdaptation}}
+                  </option>
+                  <option value="needs-fix">{{t:resTaskFix}}</option>
+                </select>
+              </label>
+              <label class="resources-field">
+                <span>{{t:resTaskFilterDiscipline}}</span>
+                <select id="task-discipline">
+                  <option value="">{{t:resFilterAll}}</option>
+                </select>
+              </label>
+              <label class="resources-field">
+                <span>{{t:resTaskFilterPlatform}}</span>
+                <select id="task-platform">
+                  <option value="">{{t:resFilterAll}}</option>
+                </select>
+              </label>
+              <label class="resources-checkbox">
+                <input id="task-nocode" type="checkbox" />
+                <span>{{t:resTaskNoCode}}</span>
+              </label>
+              <button
+                type="button"
+                class="glass-pill resources-reset"
+                id="task-reset"
+              >
+                {{t:resReset}}
+              </button>
+            </form>
+            <div
+              id="tasks-status"
+              class="resources-status"
+              role="status"
+              aria-live="polite"
+            ></div>
+            <div id="tasks-list" class="resources-list"></div>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer resources-footer">
+      <div class="container footer-inner">
+        <p class="footer-tagline">{{t:footerTagline}}</p>
+        <nav class="footer-links" aria-label="{{t:navFooterLabel}}">
+          <a href="./{{HOME}}">{{t:guideHome}}</a>
+          <a href="./{{GUIDE}}">{{t:resGuideLink}}</a>
+          <a
+            href="https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md"
+            target="_blank"
+            rel="noopener"
+            >{{t:resContributionGuide}}</a
+          >
+          <a
+            href="https://github.com/etShaw-zh/zotracer/issues"
+            target="_blank"
+            rel="noopener"
+            >{{t:resFeedback}}</a
+          >
+        </nav>
+      </div>
+    </footer>
+
+    <script type="application/json" id="resources-payload">
+      {{RESOURCES_PAYLOAD}}
+    </script>
+    <script src="./resources.js?v={{RESOURCES_VERSION}}"></script>
+  </body>
+</html>

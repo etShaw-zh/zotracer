@@ -12,6 +12,8 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { buildProjectRegistry } from "./build-registry.mjs";
+import { buildSiteResources } from "./registry/site-resources.mjs";
+import { buildCommunityTasks } from "./registry/community-tasks.mjs";
 import { renderGuideBody } from "../site/scripts/guide.mjs";
 import sharp from "sharp";
 import model from "../src/dashboard/model.mjs";
@@ -35,6 +37,7 @@ const STYLE_FILES = [
   "recap-video.css",
   "responsive.css",
   "guide.css",
+  "resources.css",
 ];
 
 const SCRIPT_FILES = ["particles.js", "sections.js", "main.js"];
@@ -182,6 +185,7 @@ const html = loadTemplate(indexTemplatePath)
   .replace("{{SAMPLE_MEDAL_NAME}}", `{{t:recap-name-${winner}}}`)
   .replace("{{SAMPLE_MEDAL_RULE}}", `{{t:recap-rule-${winner}}}`);
 const guideTemplate = loadTemplate(join(siteSrcDir, "guide.html"));
+const resourcesTemplate = loadTemplate(join(siteSrcDir, "resources.html"));
 
 const DICTS = { en, zh };
 
@@ -199,6 +203,7 @@ const PAGES = [
     file: "index.html",
     guide: "guide.html",
     guideSource: "guide.md",
+    resources: "resources.html",
     path: "/",
   },
   {
@@ -211,9 +216,16 @@ const PAGES = [
     file: "zh.html",
     guide: "guide-zh.html",
     guideSource: "guide-zhCN.md",
+    resources: "resources-zh.html",
     path: "/zh.html",
   },
 ];
+for (const page of PAGES) {
+  const other = PAGES.find((item) => item.lang !== page.lang);
+  page.otherGuide = other.guide;
+  page.otherResources = other.resources;
+  page.home = page.file;
+}
 
 function renderPage(page, template = html) {
   const dict = DICTS[page.lang];
@@ -249,7 +261,15 @@ function renderPage(page, template = html) {
 
   out = out.replaceAll("{{VERSION}}", escapeHtml(version));
   out = out.replaceAll("{{LANG}}", page.lang);
+  out = out.replaceAll("{{HOME}}", page.home ?? page.file);
   out = out.replaceAll("{{GUIDE}}", page.guide);
+  out = out.replaceAll("{{RESOURCES}}", page.resources);
+  out = out.replaceAll(
+    "{{OTHER_RESOURCES}}",
+    page.otherResources ?? page.resources,
+  );
+  out = out.replaceAll("{{RESOURCES_PAYLOAD}}", page.resourcesPayload ?? "");
+  out = out.replaceAll("{{RESOURCES_VERSION}}", assetVersions.resources);
   out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
   out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
   out = out.replaceAll("{{PROMO_LANDSCAPE}}", page.promoLandscape);
@@ -326,24 +346,79 @@ const yearBundle = (
   })
 ).outputFiles[0].contents;
 
+const resourcesBundle = (
+  await build({
+    entryPoints: [join(siteSrcDir, "scripts", "resources.mjs")],
+    bundle: true,
+    write: false,
+    format: "iife",
+    target: "es2022",
+    minify: true,
+  })
+).outputFiles[0].contents;
+
 const assetVersions = {
   styles: assetVersion(cssBundle),
   app: assetVersion(jsBundle),
   year: assetVersion(yearBundle),
+  resources: assetVersion(resourcesBundle),
 };
+
+function renderResources(page) {
+  const dict = DICTS[page.lang];
+  const i18n = {};
+  for (const [key, value] of Object.entries(dict))
+    if (key.startsWith("res")) i18n[key] = value;
+  const data = {
+    lang: page.lang,
+    guide: page.guide,
+    i18n,
+    config: {
+      ...siteResources,
+      base: "./registry/",
+      tasksUrl: "./community/tasks.json",
+    },
+  };
+  const resourcesPayload = JSON.stringify(data)
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("&", "\\u0026");
+  return renderPage(
+    {
+      ...page,
+      file: page.resources,
+      path: "/" + page.resources,
+      home: page.file,
+      resourcesPayload,
+    },
+    resourcesTemplate,
+  );
+}
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 // Both independent indexes and all retained shards go into this Pages upload.
 buildProjectRegistry(join(outDir, "registry"));
+const siteResources = buildSiteResources(join(rootDir, "registry"));
+const buildNow = new Date();
 
 for (const page of PAGES) {
   writeFileSync(join(outDir, page.file), renderPage(page), "utf8");
   writeFileSync(join(outDir, page.guide), renderGuide(page), "utf8");
+  writeFileSync(join(outDir, page.resources), renderResources(page), "utf8");
 }
+mkdirSync(join(outDir, "community"), { recursive: true });
+writeFileSync(
+  join(outDir, "community", "tasks.json"),
+  JSON.stringify(
+    buildCommunityTasks({ root: join(rootDir, "registry"), now: buildNow }),
+  ) + "\n",
+  "utf8",
+);
 writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
 writeFileSync(join(outDir, "year.js"), yearBundle);
+writeFileSync(join(outDir, "resources.js"), resourcesBundle);
 
 function copyMedia(file) {
   copyChecked(join(siteSrcDir, "media", file), join(outDir, "media", file));

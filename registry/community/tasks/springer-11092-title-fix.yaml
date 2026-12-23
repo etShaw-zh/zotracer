@@ -1,0 +1,19 @@
+taskId: "springer-11092-title-fix"
+revision: 1
+journal: "Educational Assessment, Evaluation and Accountability"
+discipline: education
+platform: springer
+status: needs-fix
+participation: [help-wanted, no-code]
+summary:
+  en: "One sample item with inline italic tags in its title appears as the string null in native and Radar results. Reproduce with a sanitized sample and record the expected plain-text title."
+  zh: "一条标题含行内斜体标签的样文在原生条目和雷达中显示为字符串 null。请用脱敏样例复现，并记录预期的纯文本标题。"
+instructions:
+  en: "Subscribe to the official feed in an isolated Zotero profile or inspect the public feed XML, locate the affected article and report the raw title structure, the visible title and the expected plain-text title without sharing private library data."
+  zh: "在隔离 Zotero 配置中订阅官方源或查看公开 Feed XML，定位受影响文章，反馈原始标题结构、显示标题和预期纯文本标题，请勿提供个人文库数据。"
+completion:
+  en: "The issue contains a sanitized title sample, the observed null value and the expected plain-text title for the reviewed advisory step."
+  zh: "Issue 中包含脱敏标题样例、观察到的 null 结果以及核验步骤所需的预期纯文本标题。"
+updatedAt: 2026-12-23T00:00:00Z
+open: false
+public: false

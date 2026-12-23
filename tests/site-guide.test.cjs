@@ -99,6 +99,62 @@ for (const [name, legacy] of Object.entries(aliases)) {
   );
 }
 
+test("published docs link to the community resources page and contribution workflow", () => {
+  const checks = {
+    "README.md": [
+      "https://zotracer.xiaojianjun.cn/resources.html",
+      "registry/CONTRIBUTING.md",
+    ],
+    "README-zhCN.md": [
+      "https://zotracer.xiaojianjun.cn/resources-zh.html",
+      "registry/CONTRIBUTING.md",
+    ],
+    "CONTRIBUTING.md": [
+      "community resources page",
+      "registry-journal-request.yml",
+      "registry-journal.yml",
+      "registry-problem.yml",
+      "registry-tool.yml",
+      "registry/CONTRIBUTING.md",
+      "no development environment",
+    ],
+    "doc/guide.md": [
+      "community resources page",
+      "https://zotracer.xiaojianjun.cn/resources.html",
+      "registry/CONTRIBUTING.md",
+    ],
+    "doc/guide-zhCN.md": [
+      "官网社区资源页",
+      "https://zotracer.xiaojianjun.cn/resources-zh.html",
+      "registry/CONTRIBUTING.md",
+    ],
+    "registry/CONTRIBUTING.md": [
+      "任务、认领与回复",
+      "needs-source",
+      "needs-triage",
+      "good first issue",
+      "no-code",
+      "认领",
+      "交接",
+      "community/tasks.json",
+      "registry-journal-request.yml",
+    ],
+  };
+  for (const [file, needles] of Object.entries(checks)) {
+    const source = readFileSync(file, "utf8");
+    for (const needle of needles)
+      assert.ok(source.includes(needle), file + " missing " + needle);
+  }
+  const template = readFileSync("site/resources.html", "utf8");
+  for (const form of [
+    "registry-journal-request.yml",
+    "registry-journal.yml",
+    "registry-problem.yml",
+    "registry-tool.yml",
+  ])
+    assert.ok(template.includes(form), form);
+});
+
 test("a translated heading may change without changing either ID", () => {
   const { renderGuideBody } = require("../site/scripts/guide.mjs");
   const source =

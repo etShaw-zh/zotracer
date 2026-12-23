@@ -1,0 +1,19 @@
+taskId: "springer-10994-title-fix"
+revision: 1
+journal: "Machine Learning"
+discipline: computer-science
+platform: springer
+status: needs-fix
+participation: [help-wanted, no-code]
+summary:
+  en: "One sample item with inline italic tags in its title becomes null in native and Radar results. Help reproduce the parsing issue and provide a sanitized sample with the expected title."
+  zh: "一条标题含行内斜体标签的样文在原生条目和雷达中变成 null。请帮助复现解析问题，并提供脱敏样例和预期标题。"
+instructions:
+  en: "Check the public article page and feed response for the affected item. Report the title markup, observed output and expected plain-text title with the date and Zotero version, without adding private library details."
+  zh: "核对受影响文章的公开页面和 Feed 响应，反馈标题标记、实际输出和预期纯文本标题，并注明日期与 Zotero 版本，不要附上个人文库信息。"
+completion:
+  en: "The issue includes a reproducible sanitized sample and the expected plain-text title for maintainer follow-up."
+  zh: "Issue 中包含可复现的脱敏样例和供维护者跟进的预期纯文本标题。"
+updatedAt: 2026-12-23T00:00:00Z
+open: false
+public: false

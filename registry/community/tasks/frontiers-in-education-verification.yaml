@@ -1,0 +1,19 @@
+taskId: "frontiers-in-education-verification"
+revision: 1
+journal: "Frontiers in Education"
+discipline: education
+platform: frontiers
+status: needs-verification
+participation: [help-wanted, no-code]
+summary:
+  en: "The feed refreshed 20 items twice, but several sampled article links timed out or returned 504. Check a few public sample article links and record the date and access result."
+  zh: "订阅源连续两次刷新得到 20 条，但抽查的部分文章链接超时或返回 504。请抽查数条公开样文链接，记录日期和访问结果。"
+instructions:
+  en: "Open three to five public article links from the current issue in a normal browser. For each link record whether it opened, timed out, or returned an HTTP error, together with the date, system and network type."
+  zh: "在普通浏览器中打开最新一期里的三至五条公开文章链接。逐条记录是否可打开、超时或返回 HTTP 错误，并注明日期、系统和网络类型。"
+completion:
+  en: "The original Issue includes dated access results for several sample links from at least two independent network environments."
+  zh: "原 Issue 中至少包含两个独立网络环境下、带日期的多条样文访问结果。"
+updatedAt: 2026-12-23T00:00:00Z
+open: false
+public: false

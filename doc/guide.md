@@ -121,6 +121,8 @@ When you preview or refresh a community feed, the service sees the requested fee
 
 **Refresh catalog** checks for community updates and keeps valid filters. You can keep using a previously saved catalog when an update fails. Searches and subscription matching stay on your device. Remove private links and account information before submitting public feedback.
 
+You can browse feeds, connectors and skills, search journals and find reviewed community tasks on the [community resources page](https://zotracer.xiaojianjun.cn/resources.html) without installing the plugin. Contribution options, task conventions and minimal examples are in the [registry contribution guide](https://github.com/etShaw-zh/zotracer/blob/main/registry/CONTRIBUTING.md).
+
 <!-- guide:reports #view-and-share-recaps -->
 
 ## View and share recaps
