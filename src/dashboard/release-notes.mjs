@@ -6,6 +6,56 @@ const syncIssue = {
 };
 
 export const RELEASE_NOTES = {
+  "2.4.0": {
+    "zh-CN": {
+      items: [
+        note(
+          "支持 Zotero 11",
+          "可在多个文库标签页中打开阅读历史，并继续使用已保存的 AI 密钥。",
+        ),
+        note(
+          "连接器 Beta",
+          "MCP 和本地 API 活动记录默认关闭。可在「工具 → 连接器」中分别开启，再到「活动明细 → AI 科研」按 Agent 筛选调用。",
+        ),
+        note(
+          "活动概览与年报",
+          "用矩形树图查看各类活动占比。年报新增「文库生长」「知识归档」和「研究年轮」。",
+        ),
+        note(
+          "文献雷达",
+          "在「研究画像」中调整研究方向和代表文献，在「推荐设置」中选择订阅源和推荐方式。",
+        ),
+        note(
+          "回顾提醒",
+          "移除了「文献回顾」和「随机漫步」独立页面。点击回顾提醒可在 Zotero 中打开文献或定位到对应批注。",
+        ),
+      ],
+    },
+    "en-US": {
+      items: [
+        note(
+          "Zotero 11 support",
+          "Open Reading History in multiple library tabs and keep using your saved AI keys.",
+        ),
+        note(
+          "Connectors Beta",
+          "MCP and local API tracking are off by default. Enable either under Tools → MCP, then filter calls by agent in Activity Details → AI research.",
+        ),
+        note(
+          "Overview and annual recap",
+          "Compare activity types in a treemap. Annual recaps now include Library growth, Curation and Research rings.",
+        ),
+        note(
+          "Literature Radar",
+          "Edit topics and representative papers in Research profile. Use Schedule to choose feeds and a screening mode.",
+        ),
+        note(
+          "Review reminders",
+          "The Review and Wander pages have been removed. Review reminders now open the paper or jump to the matching annotation in Zotero.",
+        ),
+      ],
+    },
+  },
   "2.3.0": {
     "zh-CN": {
       items: [
