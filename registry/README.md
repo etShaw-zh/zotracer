@@ -1,6 +1,6 @@
 # ZoTracer 社区资源目录
 
-这里维护期刊雷达、连接器和学术技能页面共用的公开数据。参阅[投稿、审核与纠错指南](CONTRIBUTING.md)提交 Issue 或 PR。官网“社区资源”页面（`/resources.html`、`/resources-zh.html`）由同一构建读取 `/registry/` 目录和独立任务快照 `/community/tasks.json`，搜索在访客浏览器中完成。[首批期刊实测](pilot-2026-12-22.md)记录最初 40 个通过最低标准的官方源和 6 个待复核源。[分批验收记录](pilot-s3-14.md)列出后续样本、验证版本和开放范围。工具目录可独立发布空分片。插件端自动更新见[开发计划 S1.3](../doc/development-plan-zhCN.md#s13-更新与缓存)。
+这里维护期刊雷达、连接器和学术技能页面共用的公开数据。参阅[投稿、审核与纠错指南](CONTRIBUTING.md)提交 Issue 或 PR。官网“社区资源”页面（`/resources.html`、`/resources-zh.html`）由同一构建读取 `/registry/` 目录和独立任务快照 `/community/tasks.json`，搜索在访客浏览器中完成。[首批期刊实测](pilot-2026-12-22.md)记录最初 40 个通过最低标准的官方源和 6 个待复核源。[分批验收记录](pilot-s3-14.md)列出后续样本、验证版本和开放范围。[S3.17.5 扩充实测](pilot-s3-17-5.md)记录 2026-12-23 的在线复核：正式目录从 41 本扩充到 100 本，4 个未通过或待适配的来源保持待审。工具目录可独立发布空分片。插件端自动更新见[开发计划 S1.3](../doc/development-plan-zhCN.md#s13-更新与缓存)。
 
 ## 文件与身份
 

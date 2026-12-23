@@ -78,7 +78,7 @@ test("OpenAlex review includes pending sources without exposing them in publishe
     review.current[0].sources[0].sourceId,
     "frontiers-in-big-data-all",
   );
-  assert.equal(review.current[0].sources[0].status, "pending");
+  assert.equal(review.current[0].sources[0].status, "degraded");
   assert.ok(review.current[0].sources[0].statusReason);
   assert.equal(added.decision, "new");
   assert.deepEqual(added.disciplines, ["education"]);

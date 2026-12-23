@@ -36,8 +36,11 @@ test("new radar pilot bindings require an explicit reviewed task, exact address 
   const { tmpdir } = require("node:os");
   const { join } = require("node:path");
   const YAML = require("yaml");
-  const { approvedRadarBindings, radarSourceIds } = await import(
+  const { radarSourceIds } = await import(
     "../scripts/registry/radar-adapter-probe.mjs"
+  );
+  const { approvedRadarBindings } = await import(
+    "../scripts/registry/radar-review-bindings.mjs"
   );
   const baseTask = YAML.parse(
     readFileSync("registry/fixtures/community/task-open.yaml", "utf8"),

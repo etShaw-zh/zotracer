@@ -1,0 +1,38 @@
+journalId: frontiers-in-political-science
+title: Frontiers in Political Science
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/political-science
+eissn: 2673-3145
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: political-science
+classificationBasis: Frontiers in Political Science is indexed by OpenAlex under Political Science and International Relations with leading topics Electoral Systems and Political Participation; Political Theory and Democracy; International Relations and Foreign Policy; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-political-science-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/political-science/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:20:37.592Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 17 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

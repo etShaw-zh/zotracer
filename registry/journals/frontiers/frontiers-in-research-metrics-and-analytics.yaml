@@ -1,0 +1,38 @@
+journalId: frontiers-in-research-metrics-and-analytics
+title: Frontiers in Research Metrics and Analytics
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/research-metrics-and-analytics
+eissn: 2504-0537
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: computer-science
+classificationBasis: Frontiers in Research Metrics and Analytics is indexed by OpenAlex under Library and Information Sciences, Management of Technology and Innovation, Information Systems with leading topics scientometrics and bibliometrics research; Research, Science, and Academia; Academic Publishing and Open Access; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-research-metrics-and-analytics-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/research-metrics-and-analytics/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:25:56.877Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 19 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

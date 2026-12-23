@@ -1,12 +1,5 @@
 // Manual live check in an isolated profile. Only the published ID, counts
 // and fixed state labels may leave this process, never native item values.
-import { fileURLToPath } from "node:url";
-import { readAdapters } from "./adapters.mjs";
-import { readCatalog } from "./catalog.mjs";
-import { readCommunityTasks } from "./community-tasks.mjs";
-import { readVerificationTargets } from "./verification-targets.mjs";
-
-const registry = fileURLToPath(new URL("../../registry/", import.meta.url));
 export const RADAR_PILOT_IDS = Object.freeze([
   "frontiers-in-psychology-all",
   "springer-10639-all",
@@ -26,76 +19,6 @@ export function radarSourceIds(ids, { approved = [] } = {}) {
   )
     throw Error("Expected a reviewed radar pilot source ID");
   return ids.length ? ids : [...RADAR_PILOT_IDS];
-}
-
-// New sources may only be exercised in isolation when an open reviewed task
-// binds one exact official address, that address belongs to an available
-// catalog source and an active reviewed adapter binding exists. The default
-// six pilot sources stay the fixed regression sample when nothing is selected.
-export function approvedRadarBindings({
-  root = registry,
-  now = new Date(),
-  catalog,
-} = {}) {
-  const nowMs = now instanceof Date ? now.getTime() : Number(new Date(now));
-  const tasks = new Map(
-    readCommunityTasks(root).map((task) => [task.taskId, task]),
-  );
-  const targets = readVerificationTargets(root);
-  const { rules } = readAdapters(root);
-  const activeBindings = new Map();
-  for (const rule of rules) {
-    if (rule.status !== "active") continue;
-    for (const binding of rule.bindings ?? []) {
-      const list = activeBindings.get(binding.sourceId) ?? [];
-      list.push(rule.id);
-      activeBindings.set(binding.sourceId, list);
-    }
-  }
-  const sources = new Map();
-  for (const journal of catalog ?? readCatalog(root).journals)
-    for (const source of journal.sources) sources.set(source.sourceId, source);
-  const approved = new Map();
-  const ambiguous = new Set();
-  for (const target of targets) {
-    const task = tasks.get(target.taskId);
-    if (
-      !task ||
-      task.open !== true ||
-      task.public !== true ||
-      !Number.isSafeInteger(task.issueNumber) ||
-      task.revision !== target.revision ||
-      Date.parse(target.expiresAt) <= nowMs ||
-      !target.sourceId ||
-      !target.officialUrl ||
-      target.url !== target.officialUrl
-    )
-      continue;
-    const source = sources.get(target.sourceId);
-    if (
-      !source ||
-      !["active", "degraded"].includes(source.status) ||
-      source.officialUrl !== target.officialUrl
-    )
-      continue;
-    const bindings = activeBindings.get(target.sourceId) ?? [];
-    if (bindings.length !== 1) continue;
-    if (RADAR_PILOT_IDS.includes(target.sourceId)) continue;
-    const previous = approved.get(target.sourceId);
-    if (previous && previous.url !== target.url) {
-      ambiguous.add(target.sourceId);
-      continue;
-    }
-    approved.set(target.sourceId, {
-      sourceId: target.sourceId,
-      taskId: target.taskId,
-      revision: target.revision,
-      url: target.url,
-      ruleId: bindings[0],
-    });
-  }
-  for (const id of ambiguous) approved.delete(id);
-  return approved;
 }
 
 const fields = [

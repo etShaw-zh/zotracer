@@ -1,0 +1,40 @@
+journalId: plos-digital-health
+title: PLOS Digital Health
+publisher: plos
+homepage: https://journals.plos.org/digitalhealth/
+eissn: 2767-3170
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: health-sciences
+  secondary:
+    - computer-science
+classificationBasis: PLOS Digital Health is indexed by OpenAlex under Health Informatics, General Health Professions, Health Information Management, Artificial Intelligence with leading topics Artificial Intelligence in Healthcare and Education; Mobile Health and mHealth Applications; Artificial Intelligence in Healthcare; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: plos-digital-health-all
+    scope: all
+    officialUrl: https://journals.plos.org/digitalhealth/feed/atom
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:23:12.969Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 30 条，标题与链接均与原生条目一致。含作者 30 条、日期 30 条、摘要 30 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: native
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

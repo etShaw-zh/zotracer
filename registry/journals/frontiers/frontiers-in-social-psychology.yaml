@@ -1,0 +1,40 @@
+journalId: frontiers-in-social-psychology
+title: Frontiers in Social Psychology
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/social-psychology
+eissn: 2813-7876
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+  secondary:
+    - sociology
+classificationBasis: Frontiers in Social Psychology is indexed by OpenAlex under Sociology and Political Science, Political Science and International Relations, Social Psychology with leading topics Social and Intergroup Psychology; Electoral Systems and Political Participation; Death Anxiety and Social Exclusion; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-social-psychology-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/social-psychology/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:25:42.445Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 19 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

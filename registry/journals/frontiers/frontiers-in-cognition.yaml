@@ -1,0 +1,38 @@
+journalId: frontiers-in-cognition
+title: Frontiers in Cognition
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/cognition
+eissn: 2813-4532
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: psychology
+classificationBasis: Frontiers in Cognition is indexed by OpenAlex under Cognitive Neuroscience, Experimental and Cognitive Psychology with leading topics Memory Processes and Influences; Neural and Behavioral Psychology Studies; Visual perception and processing mechanisms; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-cognition-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/cognition/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:25:38.345Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 19 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -14,31 +14,61 @@
     "sources"
   ],
   "properties": {
-    "journalId": { "$ref": "#/definitions/id" },
-    "title": { "$ref": "#/definitions/text" },
+    "journalId": {
+      "$ref": "#/definitions/id"
+    },
+    "title": {
+      "$ref": "#/definitions/text"
+    },
     "aliases": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "$ref": "#/definitions/text" }
+      "items": {
+        "$ref": "#/definitions/text"
+      }
     },
-    "publisher": { "$ref": "#/definitions/id" },
-    "homepage": { "$ref": "#/definitions/publicUrl" },
-    "issn": { "$ref": "#/definitions/issn" },
-    "eissn": { "$ref": "#/definitions/issn" },
-    "languages": { "$ref": "#/definitions/languages" },
-    "minPluginVersion": { "$ref": "#/definitions/version" },
-    "classificationBasis": { "$ref": "#/definitions/text" },
-    "multidisciplinary": { "const": true },
-    "classification": { "$ref": "#/definitions/classification" },
+    "publisher": {
+      "$ref": "#/definitions/id"
+    },
+    "homepage": {
+      "$ref": "#/definitions/publicUrl"
+    },
+    "issn": {
+      "$ref": "#/definitions/issn"
+    },
+    "eissn": {
+      "$ref": "#/definitions/issn"
+    },
+    "languages": {
+      "$ref": "#/definitions/languages"
+    },
+    "minPluginVersion": {
+      "$ref": "#/definitions/version"
+    },
+    "classificationBasis": {
+      "$ref": "#/definitions/text"
+    },
+    "multidisciplinary": {
+      "const": true
+    },
+    "classification": {
+      "$ref": "#/definitions/classification"
+    },
     "sources": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/definitions/source" }
+      "items": {
+        "$ref": "#/definitions/source"
+      }
     }
   },
   "anyOf": [
-    { "required": ["classification"] },
-    { "required": ["multidisciplinary"] }
+    {
+      "required": ["classification"]
+    },
+    {
+      "required": ["multidisciplinary"]
+    }
   ],
   "definitions": {
     "id": {
@@ -46,9 +76,19 @@
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
       "maxLength": 100
     },
-    "text": { "type": "string", "pattern": "\\S", "maxLength": 1024 },
-    "issn": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{3}[0-9X]$" },
-    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 1024
+    },
+    "issn": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{3}[0-9X]$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
     "languages": {
       "type": "array",
       "minItems": 1,
@@ -69,88 +109,152 @@
     "ids": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "$ref": "#/definitions/id" }
+      "items": {
+        "$ref": "#/definitions/id"
+      }
     },
     "classification": {
       "type": "object",
       "additionalProperties": false,
       "required": ["primary"],
       "properties": {
-        "primary": { "$ref": "#/definitions/id" },
-        "secondary": { "$ref": "#/definitions/ids" },
-        "topics": { "$ref": "#/definitions/ids" }
+        "primary": {
+          "$ref": "#/definitions/id"
+        },
+        "secondary": {
+          "$ref": "#/definitions/ids"
+        },
+        "topics": {
+          "$ref": "#/definitions/ids"
+        }
       }
     },
     "source": {
       "type": "object",
       "required": ["sourceId", "scope", "status"],
       "properties": {
-        "sourceId": { "$ref": "#/definitions/id" },
-        "scope": { "enum": ["online-first", "current-issue", "all", "topic"] },
+        "sourceId": {
+          "$ref": "#/definitions/id"
+        },
+        "scope": {
+          "enum": ["online-first", "current-issue", "all", "topic"]
+        },
         "status": {
           "enum": ["pending", "active", "degraded", "deprecated", "withdrawn"]
         },
-        "statusReason": { "$ref": "#/definitions/text" },
-        "officialUrl": { "$ref": "#/definitions/publicUrl" },
-        "adaptedUrl": { "$ref": "#/definitions/publicUrl" },
+        "statusReason": {
+          "$ref": "#/definitions/text"
+        },
+        "officialUrl": {
+          "$ref": "#/definitions/publicUrl"
+        },
+        "adaptedUrl": {
+          "$ref": "#/definitions/publicUrl"
+        },
         "aliases": {
           "description": "Verified historical URLs of the same source.",
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/definitions/publicUrl" }
+          "items": {
+            "$ref": "#/definitions/publicUrl"
+          }
         },
-        "preferred": { "enum": ["official", "adapted"] },
-        "languages": { "$ref": "#/definitions/languages" },
-        "classification": { "$ref": "#/definitions/classification" },
+        "preferred": {
+          "enum": ["official", "adapted"]
+        },
+        "languages": {
+          "$ref": "#/definitions/languages"
+        },
+        "classification": {
+          "$ref": "#/definitions/classification"
+        },
         "verification": {
           "type": "object",
           "additionalProperties": false,
           "required": ["official"],
           "properties": {
-            "official": { "$ref": "#/definitions/evidence" },
-            "adapted": { "$ref": "#/definitions/evidence" }
+            "official": {
+              "$ref": "#/definitions/evidence"
+            },
+            "adapted": {
+              "$ref": "#/definitions/evidence"
+            }
           }
         }
       },
       "additionalProperties": false,
       "allOf": [
         {
-          "if": { "properties": { "status": { "const": "withdrawn" } } },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "withdrawn"
+              }
+            }
+          },
           "then": {
             "required": ["statusReason"],
             "propertyNames": {
               "enum": ["sourceId", "scope", "status", "statusReason"]
             }
           },
-          "else": { "required": ["officialUrl"] }
+          "else": {
+            "required": ["officialUrl"]
+          }
         },
         {
           "if": {
-            "properties": { "status": { "enum": ["active", "degraded"] } }
+            "properties": {
+              "status": {
+                "enum": ["active", "degraded"]
+              }
+            }
           },
-          "then": { "required": ["preferred", "verification"] }
-        },
-        {
-          "if": {
-            "properties": { "status": { "enum": ["degraded", "deprecated"] } }
-          },
-          "then": { "required": ["statusReason"] }
-        },
-        {
-          "if": { "required": ["adaptedUrl"] },
           "then": {
-            "properties": { "verification": { "required": ["adapted"] } }
+            "required": ["preferred", "verification"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": ["degraded", "deprecated"]
+              }
+            }
+          },
+          "then": {
+            "required": ["statusReason"]
+          }
+        },
+        {
+          "if": {
+            "required": ["adaptedUrl"]
+          },
+          "then": {
+            "properties": {
+              "verification": {
+                "required": ["adapted"]
+              }
+            }
           },
           "else": {
             "properties": {
-              "preferred": { "const": "official" },
-              "verification": { "not": { "required": ["adapted"] } }
+              "preferred": {
+                "const": "official"
+              },
+              "verification": {
+                "not": {
+                  "required": ["adapted"]
+                }
+              }
             }
           }
         }
       ]
     },
-    "field": { "enum": ["native", "corrected", "missing", "invalid"] },
+    "field": {
+      "enum": ["native", "corrected", "missing", "invalid"]
+    },
     "evidence": {
       "type": "object",
       "additionalProperties": false,
@@ -165,11 +269,22 @@
         "fields"
       ],
       "properties": {
-        "verifiedAt": { "type": "string", "format": "date-time" },
-        "platform": { "$ref": "#/definitions/text" },
-        "zoteroVersion": { "$ref": "#/definitions/version" },
-        "stableIds": { "const": true },
-        "deduplicated": { "const": true },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "platform": {
+          "$ref": "#/definitions/text"
+        },
+        "zoteroVersion": {
+          "$ref": "#/definitions/appVersion"
+        },
+        "stableIds": {
+          "const": true
+        },
+        "deduplicated": {
+          "const": true
+        },
         "dateMeaning": {
           "enum": ["online-first", "issue", "updated", "unknown"]
         },
@@ -194,19 +309,43 @@
             "pages"
           ],
           "properties": {
-            "title": { "enum": ["native", "corrected"] },
-            "url": { "enum": ["native", "corrected"] },
-            "authors": { "$ref": "#/definitions/field" },
-            "date": { "$ref": "#/definitions/field" },
-            "abstract": { "$ref": "#/definitions/field" },
-            "doi": { "$ref": "#/definitions/field" },
-            "journal": { "$ref": "#/definitions/field" },
-            "volume": { "$ref": "#/definitions/field" },
-            "issue": { "$ref": "#/definitions/field" },
-            "pages": { "$ref": "#/definitions/field" }
+            "title": {
+              "enum": ["native", "corrected"]
+            },
+            "url": {
+              "enum": ["native", "corrected"]
+            },
+            "authors": {
+              "$ref": "#/definitions/field"
+            },
+            "date": {
+              "$ref": "#/definitions/field"
+            },
+            "abstract": {
+              "$ref": "#/definitions/field"
+            },
+            "doi": {
+              "$ref": "#/definitions/field"
+            },
+            "journal": {
+              "$ref": "#/definitions/field"
+            },
+            "volume": {
+              "$ref": "#/definitions/field"
+            },
+            "issue": {
+              "$ref": "#/definitions/field"
+            },
+            "pages": {
+              "$ref": "#/definitions/field"
+            }
           }
         }
       }
+    },
+    "appVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$"
     }
   }
 }

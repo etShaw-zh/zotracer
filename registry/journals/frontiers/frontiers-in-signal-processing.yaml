@@ -1,0 +1,40 @@
+journalId: frontiers-in-signal-processing
+title: Frontiers in Signal Processing
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/signal-processing
+eissn: 2673-8198
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: computer-science
+  secondary:
+    - electrical-engineering
+classificationBasis: Frontiers in Signal Processing is indexed by OpenAlex under Signal Processing, Aerospace Engineering, Biomedical Engineering with leading topics Speech and Audio Processing; Music and Audio Processing; Radar Systems and Signal Processing; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-signal-processing-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/signal-processing/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:25:53.259Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 20 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

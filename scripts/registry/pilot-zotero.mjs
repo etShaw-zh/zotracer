@@ -22,10 +22,8 @@ import { buildSync } from "esbuild";
 import { safeFeedURL } from "../../src/dashboard/journal-preview.mjs";
 import { maxFeedBytes } from "../../src/modules/feeds/rss.ts";
 import { readCatalog } from "./catalog.mjs";
-import {
-  approvedRadarBindings,
-  radarSourceIds,
-} from "./radar-adapter-probe.mjs";
+import { radarSourceIds } from "./radar-adapter-probe.mjs";
+import { approvedRadarBindings } from "./radar-review-bindings.mjs";
 
 const [mode, ...args] = process.argv.slice(2);
 const subscriptions = mode === "--subscriptions";
@@ -287,8 +285,8 @@ try {
         zotero: {
           id,
           update_url: "https://zotracer.invalid/update.json",
-          strict_min_version: "10.0",
-          strict_max_version: "10.0.*",
+          strict_min_version: "6.999",
+          strict_max_version: "99.0.*",
         },
       },
     }),

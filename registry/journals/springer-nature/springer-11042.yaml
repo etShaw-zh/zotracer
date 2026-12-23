@@ -1,0 +1,39 @@
+journalId: springer-11042
+title: Multimedia Tools and Applications
+publisher: springer-nature
+homepage: https://link.springer.com/journal/11042
+issn: 1380-7501
+eissn: 1573-7721
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: computer-science
+classificationBasis: Multimedia Tools and Applications is indexed by OpenAlex under Computer Vision and Pattern Recognition with leading topics Advanced Neural Network Applications; Advanced Steganography and Watermarking Techniques; Image Retrieval and Classification Techniques; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: springer-11042-all
+    scope: all
+    officialUrl: https://link.springer.com/search.rss?facet-journal-id=11042
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：作者、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:21:58.884Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: online-first
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 0 条、日期 20 条、摘要 0 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: missing
+          date: native
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

@@ -30,24 +30,24 @@ const fixtureJournal = (name) =>
 
 test("the current coverage report reproduces the first release counts", () => {
   const report = buildCoverageReport(inventory);
-  assert.equal(report.totals.journals, 47);
-  assert.equal(report.totals.listedJournals, 41);
-  assert.equal(report.totals.pendingJournals, 6);
-  assert.equal(report.totals.sources, 47);
-  assert.equal(report.totals.listedSources, 41);
-  assert.equal(report.totals.pendingSources, 6);
-  assert.equal(report.byPrimary.listed.education, 30);
-  assert.equal(report.byPrimary.listed["computer-science"], 10);
-  assert.equal(report.byPrimary.listed.psychology, 1);
+  assert.equal(report.totals.journals, 104);
+  assert.equal(report.totals.listedJournals, 100);
+  assert.equal(report.totals.pendingJournals, 4);
+  assert.equal(report.totals.sources, 104);
+  assert.equal(report.totals.listedSources, 100);
+  assert.equal(report.totals.pendingSources, 4);
+  assert.equal(report.byPrimary.listed.education, 31);
+  assert.equal(report.byPrimary.listed["computer-science"], 22);
+  assert.equal(report.byPrimary.listed.psychology, 14);
   assert.equal(report.byPrimary.all.education, 34);
-  assert.equal(report.byPrimary.all["computer-science"], 12);
+  assert.equal(report.byPrimary.all["computer-science"], 23);
   assert.equal(report.byStatus.active, 1);
-  assert.equal(report.byStatus.degraded, 40);
-  assert.equal(report.byStatus.pending, 6);
-  assert.equal(report.listedJournalIds.length, 41);
+  assert.equal(report.byStatus.degraded, 99);
+  assert.equal(report.byStatus.pending, 4);
+  assert.equal(report.listedJournalIds.length, 100);
   assert.equal(
     Object.values(report.byPlatform.listed).reduce((a, b) => a + b, 0),
-    41,
+    100,
   );
   assert.ok(
     report.byLanguage.listed.en > 0 || report.byLanguage.listed["zh-CN"] > 0,
@@ -57,7 +57,7 @@ test("the current coverage report reproduces the first release counts", () => {
   );
   assert.ok(
     report.disciplines.find((row) => row.id === "education").listedJournals ===
-      30,
+      31,
   );
   assert.equal(report.reportVersion, 1);
 });

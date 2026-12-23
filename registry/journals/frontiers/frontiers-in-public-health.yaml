@@ -1,0 +1,38 @@
+journalId: frontiers-in-public-health
+title: Frontiers in Public Health
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/public-health
+eissn: 2296-2565
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: health-sciences
+classificationBasis: Frontiers in Public Health is indexed by OpenAlex under Public Health, Environmental and Occupational Health, Clinical Psychology, Modeling and Simulation with leading topics Physical Activity and Health; COVID-19 and Mental Health; COVID-19 epidemiological studies; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-public-health-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/public-health/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、摘要、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:20:14.535Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 19 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: missing
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing

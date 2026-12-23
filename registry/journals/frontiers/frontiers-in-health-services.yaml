@@ -1,0 +1,38 @@
+journalId: frontiers-in-health-services
+title: Frontiers in Health Services
+publisher: frontiers
+homepage: https://www.frontiersin.org/journals/health-services
+eissn: 2813-0146
+languages:
+  - en
+minPluginVersion: 2.3.0
+classification:
+  primary: health-sciences
+classificationBasis: Frontiers in Health Services is indexed by OpenAlex under General Health Professions, Public Health, Environmental and Occupational Health with leading topics Health Policy Implementation Science; Healthcare Quality and Management; Health Sciences Research and Education; the classification follows these reviewed topic records (OpenAlex, 2026-12-23).
+sources:
+  - sourceId: frontiers-in-health-services-all
+    scope: all
+    officialUrl: https://www.frontiersin.org/journals/health-services/rss
+    preferred: official
+    status: degraded
+    statusReason: 原生条目部分字段缺失或受限：日期、DOI、刊名、卷、期、页码。
+    verification:
+      official:
+        verifiedAt: 2026-12-23T07:21:09.519Z
+        platform: macOS 26.6.2
+        zoteroVersion: "11.0"
+        stableIds: true
+        deduplicated: true
+        dateMeaning: unknown
+        radar: 雷达读取 20 条，标题与链接均与原生条目一致。含作者 20 条、日期 0 条、摘要 20 条、DOI 0 条、刊名 0 条。
+        fields:
+          title: native
+          url: native
+          authors: native
+          date: missing
+          abstract: native
+          doi: missing
+          journal: missing
+          volume: missing
+          issue: missing
+          pages: missing
