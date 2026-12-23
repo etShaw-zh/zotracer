@@ -241,6 +241,7 @@ test("a retained v1 catalog survives corrupt B and only admits B's RSS rules aft
       base + "rss/manifest.json",
     ]),
     base + rss.file.path,
+    base + "rss/v2/manifest.json",
   ]);
   restart.stop();
 });

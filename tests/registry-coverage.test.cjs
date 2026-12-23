@@ -214,7 +214,7 @@ test("OpenAlex mappings cover education, psychology and computer science and fla
   );
   assert.deepEqual(metadata.unknownCodes, ["9999"]);
   assert.deepEqual(metadata.disciplines, []);
-  const duplicate = structuredClone(inventory.taxonomy);
+  const duplicate = global.structuredClone(inventory.taxonomy);
   duplicate.disciplines.entries
     .find((entry) => entry.id === "psychology")
     .openalex.push("3304");

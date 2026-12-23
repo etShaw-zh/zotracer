@@ -278,9 +278,9 @@ export function createRuleRegistry(
       const rawV2 = await platform.read("rules-v2");
       if (rawV2 !== undefined) {
         const cache = checkV2Cache(JSON.parse(rawV2));
-        for (const record of Object.values(cache.records)) {
-          await verify(record.file, platform.encode(record.text));
-          await record(record.withdrawn);
+        for (const cacheRecord of Object.values(cache.records)) {
+          await verify(cacheRecord.file, platform.encode(cacheRecord.text));
+          await record(cacheRecord.withdrawn);
         }
         pendingV2 = cache;
       }
