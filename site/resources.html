@@ -12,10 +12,15 @@
     <link rel="icon" href="./assets/zotracer-mark.svg" type="image/svg+xml" />
     <script>
       try {
+        const query = new URLSearchParams(location.search).get("theme");
         const stored = localStorage.getItem("zotracer-site-theme");
         const dark =
-          stored === "dark" ||
-          (!stored && matchMedia("(prefers-color-scheme: dark)").matches);
+          query === "dark"
+            ? true
+            : query === "light"
+              ? false
+              : stored === "dark" ||
+                (!stored && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
       } catch {
         document.documentElement.dataset.theme = "dark";
