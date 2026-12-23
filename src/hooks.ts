@@ -10,7 +10,11 @@ import { DatabaseManager } from "./modules/database";
 import { McpReceiver } from "./modules/mcpReceiver";
 import { HttpClient } from "./utils/http";
 import { prepareWhatsNew } from "./modules/whatsNew";
-import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
+import {
+  ensureStatusWidgetDefaults,
+  type LibraryView,
+  UIManager,
+} from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
 import {
   startUpdateScheduler,
@@ -196,6 +200,19 @@ async function onMainWindowUnload(win: Window): Promise<void> {
   await UIManager.getInstance().unregisterUI(win);
 }
 
+async function onLibraryViewLoad(win: Window, view: LibraryView) {
+  if (storageStopped || win.closed || !view.loaded) return;
+  try {
+    await UIManager.getInstance().registerReadingHistory(win, view);
+  } catch (error) {
+    ztoolkit.log("[ZoTracer] Error in onLibraryViewLoad:", error);
+  }
+}
+
+async function onLibraryViewUnload(win: Window, view: LibraryView) {
+  await UIManager.getInstance().unregisterReadingHistory(win, view);
+}
+
 async function onShutdown(): Promise<void> {
   // Cleanup database
   await stopStorage();
@@ -312,6 +329,8 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onLibraryViewLoad,
+  onLibraryViewUnload,
   onPrefsEvent,
   onNotify,
   onShortcuts,

@@ -186,6 +186,28 @@ function setup({
   };
 }
 
+test("the sidebar follows the active library view and uses the window for reader tabs", async () => {
+  const ui = setup();
+  const win = ui.window();
+  await ui.manager.registerStatusWidget(win);
+  const { getTarget } = ui.captured[0].sharedSidebar;
+  win.document.getElementById = (id) => ({ id });
+  win.Zotero_Tabs = { selectedType: "library" };
+  assert.equal(getTarget().host.id, "zotero-item-pane");
+  win.Zotero_Tabs.selectedIsLibrary = true;
+  win.ZoteroPane = {
+    libraryView: { getElement: (id) => ({ id: id + "-tab2" }) },
+  };
+  assert.equal(getTarget().host.id, "zotero-item-pane-tab2");
+  assert.equal(getTarget().splitter.id, "zotero-items-splitter-tab2");
+  win.ZoteroPane.libraryView.getElement = () => null;
+  assert.equal(getTarget(), undefined);
+  win.Zotero_Tabs.selectedIsLibrary = false;
+  win.Zotero_Tabs.selectedType = "reader";
+  assert.equal(getTarget().host.id, "zotero-context-pane");
+  await ui.manager.unregisterUI();
+});
+
 test("every metric slot gets a real caption, never undefined", async () => {
   const ui = setup();
   await ui.manager.registerStatusWidget(ui.window());

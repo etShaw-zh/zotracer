@@ -959,19 +959,30 @@ type StatusWidgetState = {
   observers: symbol[];
 };
 
-type WindowBinding = {
+export type LibraryView = {
+  loaded: boolean;
+  collectionsView: any;
+  getElement(id: string): HTMLElement | null;
+};
+
+type HistoryBinding = {
   cancelled: boolean;
   ready: Promise<void>;
   cancel: () => void;
   dispose?: () => void;
   timer?: number;
   wake?: () => void;
-  onUnload: () => void;
 };
 
 export class UIManager {
   private static instance: UIManager;
-  private windows = new Map<Window, WindowBinding>();
+  private windows = new Map<
+    Window,
+    {
+      views: Map<LibraryView | undefined, HistoryBinding>;
+      onUnload: () => void;
+    }
+  >();
   private widgets = new Map<Window, StatusWidgetState>();
   private dashboard: Window | null = null;
   private updatesObserver?: symbol;
@@ -982,38 +993,55 @@ export class UIManager {
     return (this.instance ||= new UIManager());
   }
 
-  public registerReadingHistory(win: Window): Promise<void> {
-    const existing = this.windows.get(win);
+  public async registerReadingHistory(
+    win: Window,
+    libraryView?: LibraryView,
+  ): Promise<void> {
+    // Zotero 11 can start without a library tab. Later tabs arrive via
+    // onLibraryViewLoad. Earlier versions have one tree per window.
+    const pane = (win as any).ZoteroPane;
+    if (!libraryView && pane?.libraryViews) {
+      const views: LibraryView[] = pane.libraryViews;
+      await Promise.all(
+        views.map((view) => this.registerReadingHistory(win, view)),
+      );
+      return;
+    }
+    if (win.closed || libraryView?.loaded === false) return;
+    let state = this.windows.get(win);
+    if (!state) {
+      state = { views: new Map(), onUnload: () => void this.unregisterUI(win) };
+      this.windows.set(win, state);
+      win.addEventListener("unload", state.onUnload, { once: true });
+      win.document.getElementById("ZoTracer-button")?.remove();
+    }
+    const existing = state.views.get(libraryView);
     if (existing) return existing.ready;
     let cancel!: () => void;
     const cancelled = new Promise<void>((resolve) => {
       cancel = resolve;
     });
-    const binding: WindowBinding = {
+    const binding: HistoryBinding = {
       cancelled: false,
       ready: Promise.resolve(),
       cancel,
-      onUnload: () => {
-        void this.unregisterUI(win);
-      },
     };
-    this.windows.set(win, binding);
-    win.addEventListener("unload", binding.onUnload, { once: true });
-    win.document.getElementById("ZoTracer-button")?.remove();
+    state.views.set(libraryView, binding);
     binding.ready = (async () => {
       for (
         let attempt = 0;
         attempt < 100 && !binding.cancelled && !win.closed;
         attempt++
       ) {
-        const view = (win as any).ZoteroPane?.collectionsView;
+        const view = (libraryView ?? (win as any).ZoteroPane)?.collectionsView;
         if (view?.tree || view?.waitForLoad) {
           if (view.waitForLoad)
             await Promise.race([view.waitForLoad(), cancelled]);
-          if (binding.cancelled || win.closed) return;
-          const container = win.document.getElementById(
-            "zotero-collections-tree",
-          );
+          if (binding.cancelled || win.closed || libraryView?.loaded === false)
+            return;
+          const container = libraryView
+            ? libraryView.getElement("zotero-collections-tree")
+            : win.document.getElementById("zotero-collections-tree");
           if (!container)
             throw new Error("Zotero collection tree container unavailable");
           binding.dispose = installReadingHistoryEntry({
@@ -1244,15 +1272,21 @@ export class UIManager {
           win.document.getElementById("tabs-deck")?.parentElement ?? undefined,
         sharedSidebar: {
           getTarget: () => {
+            const tabs = (win as any).Zotero_Tabs;
             const library =
-              (win as any).Zotero_Tabs?.selectedType === "library";
-            const host = win.document.getElementById(
+              tabs?.selectedIsLibrary ?? tabs?.selectedType === "library";
+            const view = library && (win as any).ZoteroPane?.libraryView;
+            const getElement = (id: string) =>
+              view?.getElement
+                ? view.getElement(id)
+                : win.document.getElementById(id);
+            const host = getElement(
               library ? "zotero-item-pane" : "zotero-context-pane",
             );
             return host
               ? {
                   host,
-                  splitter: win.document.getElementById(
+                  splitter: getElement(
                     library
                       ? "zotero-items-splitter"
                       : "zotero-context-splitter",
@@ -1566,6 +1600,34 @@ export class UIManager {
     }
   }
 
+  public async unregisterReadingHistory(
+    win: Window,
+    libraryView?: LibraryView,
+  ): Promise<void> {
+    const state = this.windows.get(win);
+    if (!state) return;
+    const pending = [];
+    for (const [view, binding] of state.views) {
+      if (libraryView && view !== libraryView) continue;
+      state.views.delete(view);
+      binding.cancelled = true;
+      binding.cancel();
+      if (binding.timer !== undefined) win.clearTimeout(binding.timer);
+      binding.wake?.();
+      try {
+        binding.dispose?.();
+      } catch (error) {
+        ztoolkit.log("[ZoTracer] Error removing Reading History entry", error);
+      }
+      pending.push(binding.ready);
+    }
+    if (!state.views.size) {
+      win.removeEventListener("unload", state.onUnload);
+      this.windows.delete(win);
+    }
+    await Promise.all(pending);
+  }
+
   public async unregisterUI(win?: Window) {
     const targets = win
       ? [win]
@@ -1588,20 +1650,7 @@ export class UIManager {
         }
         this.widgets.delete(target);
       }
-      const binding = this.windows.get(target);
-      if (!binding) continue;
-      binding.cancelled = true;
-      binding.cancel();
-      if (binding.timer !== undefined) target.clearTimeout(binding.timer);
-      binding.wake?.();
-      target.removeEventListener("unload", binding.onUnload);
-      try {
-        binding.dispose?.();
-      } catch (error) {
-        ztoolkit.log("[ZoTracer] Error removing Reading History entry", error);
-      }
-      this.windows.delete(target);
-      await binding.ready;
+      await this.unregisterReadingHistory(target);
     }
     if (!win) {
       if (this.updatesObserver) {

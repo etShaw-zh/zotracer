@@ -612,7 +612,7 @@ test("the menu marks the metrics currently in use", async () => {
   const ui = setup();
   await ui.handle.refresh();
   assert.equal(ui.item("primary", "today").getAttribute("checked"), "true");
-  assert.equal(ui.item("secondary", "none").getAttribute("checked"), "false");
+  assert.equal(ui.item("secondary", "none").getAttribute("checked"), null);
 });
 
 test("choosing a metric from the menu stores it and re-renders", async () => {
@@ -625,6 +625,8 @@ test("choosing a metric from the menu stores it and re-renders", async () => {
   );
   assert.equal(ui.slotValue("primary").textContent, "4");
   assert.equal(ui.slotLabel("primary").textContent, "Streak");
+  assert.equal(ui.item("primary", "today").getAttribute("checked"), null);
+  assert.equal(ui.item("primary", "streak").getAttribute("checked"), "true");
 });
 
 test("a left click opens the popover instead of the dashboard", async () => {

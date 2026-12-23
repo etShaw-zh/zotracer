@@ -682,10 +682,9 @@ export function installStatusWidget(
     for (const item of metricItems) {
       const current =
         item.slot === "primary" ? slots.primary : (slots.secondary ?? "none");
-      item.element.setAttribute(
-        "checked",
-        item.metric === current ? "true" : "false",
-      );
+      // Zotero 11 treats the presence of checked as true, even for "false".
+      if (item.metric === current) item.element.setAttribute("checked", "true");
+      else item.element.removeAttribute("checked");
     }
   }
 

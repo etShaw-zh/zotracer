@@ -115,6 +115,41 @@ test("unload cancels a registration waiting for native collection-tree readiness
   await pending;
   assert.equal(e.bindings.length, 0);
 });
+test("Zotero 11 binds loaded library views independently and handles tab reloads", async () => {
+  const e = setup();
+  const win = e.main();
+  const view = () => ({
+    loaded: true,
+    collectionsView: { tree: {} },
+    tree: {},
+    getElement(id) {
+      return id === "zotero-collections-tree" ? this.tree : null;
+    },
+  });
+  const first = view(),
+    second = view(),
+    loading = view();
+  loading.loaded = false;
+  win.ZoteroPane.libraryViews = [];
+  await e.manager.registerReadingHistory(win);
+  assert.equal(e.bindings.length, 0);
+  win.ZoteroPane.libraryViews = [first, second, loading];
+  await e.manager.registerReadingHistory(win);
+  await e.manager.registerReadingHistory(win, second);
+  assert.equal(e.bindings.length, 2);
+  assert.equal(e.bindings[0].container, first.tree);
+  assert.equal(e.bindings[1].container, second.tree);
+  assert.equal(e.bindings[1].view, second.collectionsView);
+  await e.manager.unregisterReadingHistory(win, first);
+  await e.manager.registerReadingHistory(win, second);
+  assert.equal(e.bindings.length, 2);
+  assert.deepEqual(e.events, ["hint-disposed", "disposed"]);
+  loading.loaded = true;
+  await e.manager.registerReadingHistory(win, loading);
+  assert.equal(e.bindings[2].container, loading.tree);
+  await e.manager.unregisterUI(win);
+  assert.equal(e.events.filter((event) => event === "disposed").length, 3);
+});
 test("the entry is installed with the localized collection-tree strings", async () => {
   const e = setup((id) => CATALOG[id] ?? `zotracer-${id}`);
   const win = e.main();

@@ -38,10 +38,11 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
   };
   ctx._globalThis = ctx;
 
-  Services.scriptloader.loadSubScript(
-    `${rootURI}/content/scripts/__addonRef__.js`,
-    ctx,
-  );
+  const script = `${rootURI}content/scripts/__addonRef__.js`;
+  Services.scriptloader.loadSubScriptWithOptions(script, {
+    target: ctx,
+    allowUnsafeURL: true,
+  });
   Zotero.__addonInstance__.hooks.onStartup();
 }
 
@@ -51,6 +52,17 @@ async function onMainWindowLoad({ window }, reason) {
 
 async function onMainWindowUnload({ window }, reason) {
   Zotero.__addonInstance__?.hooks.onMainWindowUnload(window);
+}
+
+function onLibraryViewLoad({ window, libraryView }) {
+  return Zotero.__addonInstance__?.hooks.onLibraryViewLoad(window, libraryView);
+}
+
+function onLibraryViewUnload({ window, libraryView }) {
+  return Zotero.__addonInstance__?.hooks.onLibraryViewUnload(
+    window,
+    libraryView,
+  );
 }
 
 async function shutdown({ id, version, resourceURI, rootURI }, reason) {

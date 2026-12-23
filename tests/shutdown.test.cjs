@@ -110,8 +110,11 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
           getInstance: () => ({
             unregisterUI() {},
             async registerStatusWidget() {},
-            async registerReadingHistory() {
-              events.push("entry-ready");
+            async registerReadingHistory(win, view) {
+              events.push(view ? ["view-ready", win, view] : "entry-ready");
+            },
+            async unregisterReadingHistory(win, view) {
+              events.push(["view-removed", win, view]);
             },
             async openActivityLogWindow() {
               assert.ok(Zotero.ZoTracer.DatabaseManager);
@@ -178,6 +181,23 @@ function loadBootstrap(onShutdown, Cu) {
   vm.runInContext(fs.readFileSync("addon/bootstrap.js", "utf8"), context);
   return context;
 }
+
+test("Zotero 11 library hooks forward the original window and view across tab changes", async () => {
+  const env = setup();
+  const context = loadBootstrap(env.hooks.onShutdown, {});
+  context.Zotero.__addonInstance__.hooks = env.hooks;
+  const win = { closed: false };
+  const view = { loaded: true };
+  const event = { window: win, libraryView: view };
+  await context.onLibraryViewLoad(event);
+  view.loaded = false;
+  await context.onLibraryViewUnload(event);
+  await context.onLibraryViewLoad(event);
+  assert.deepEqual(env.events, [
+    ["view-ready", win, view],
+    ["view-removed", win, view],
+  ]);
+});
 
 test("bootstrap waits for addon cleanup before unloading scripts", async () => {
   const events = [];
