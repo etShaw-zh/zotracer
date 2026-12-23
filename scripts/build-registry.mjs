@@ -353,7 +353,11 @@ function prepare(root, now, prior, baseRoot) {
       throw new Error(dir + " must be a directory");
   }
   const catalog = readCatalog(root, prior?.catalog);
-  if (baseRoot) checkContinuity(readCatalog(baseRoot), catalog);
+  if (baseRoot)
+    checkContinuity(
+      readCatalog(baseRoot, undefined, { legacyTaxonomy: true }),
+      catalog,
+    );
   checkRelease(catalog);
   const manifest = describe(catalog, now.toISOString());
   if (manifest.revision === prior?.manifest.revision)

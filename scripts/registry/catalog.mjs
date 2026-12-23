@@ -91,13 +91,13 @@ export function checkContinuity(previous, current) {
   }
 }
 
-function readTaxonomy(root) {
+function readTaxonomy(root, options = {}) {
   const taxonomy = {};
   for (const kind of ["disciplines", "topics", "tasks", "agents"]) {
     const file = "taxonomy/" + kind + ".yaml";
     taxonomy[kind] = load(root, file, "taxonomy");
   }
-  return { taxonomy, ids: validateTaxonomy(taxonomy) };
+  return { taxonomy, ids: validateTaxonomy(taxonomy, options) };
 }
 
 // For maintainer comparisons only. Pending sources reserve identities too.
@@ -109,8 +109,8 @@ export function readJournalInventory(root = directory) {
   };
 }
 
-export function readCatalog(root = directory, previous) {
-  const { taxonomy, ids } = readTaxonomy(root);
+export function readCatalog(root = directory, previous, options = {}) {
+  const { taxonomy, ids } = readTaxonomy(root, options);
   const current = {
     taxonomy,
     journals: journals(records(root, "journal"), ids),

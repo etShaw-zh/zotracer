@@ -1,5 +1,6 @@
-// Run after validating each vocabulary against taxonomy.schema.json.
-export function validateTaxonomy(taxonomy) {
+// Run after validating each vocabulary against taxonomy.schema.json. Legacy
+// snapshots used only for continuity checks may predate newer evidence fields.
+export function validateTaxonomy(taxonomy, { legacyTaxonomy = false } = {}) {
   const ids = {};
   const seen = new Map([["multidisciplinary", "the combined browsing option"]]);
   for (const kind of ["disciplines", "topics", "tasks", "agents"]) {
@@ -38,7 +39,7 @@ export function validateTaxonomy(taxonomy) {
         );
       openAlexCodes.set(code, "entries[" + i + "]");
     }
-    if (entry.openalex && !entry.openalexBasis)
+    if (!legacyTaxonomy && entry.openalex && !entry.openalexBasis)
       throw new Error(
         "taxonomy/disciplines.yaml.entries[" +
           i +
