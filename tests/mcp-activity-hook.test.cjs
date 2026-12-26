@@ -157,6 +157,47 @@ test("Beaver JSON text results count this page and preserve only a single explic
   );
 });
 
+test("a partially successful Beaver annotation batch counts once against the attachment", () => {
+  const input = { attachment_id: "g42-PAPER123" };
+  const response = {
+    created: [{ annotation_id: "g42-SECRET11" }],
+    total_created: 1,
+    failed: [{ error: "PRIVATE" }],
+    total_failed: 1,
+  };
+  for (const tool of [
+    "create_note_annotations",
+    "create_highlight_annotations",
+  ]) {
+    const report = (result) =>
+      event("mcp__beaver_zotero__" + tool, input, result);
+    const content = [{ type: "text", text: JSON.stringify(response) }];
+    const result = report({ structuredContent: response });
+    assert.ok(result, tool);
+    assert.deepEqual(result, {
+      client: "codex",
+      callId: result.callId,
+      tool,
+      action: "write",
+      groupId: 42,
+      itemKey: "PAPER123",
+    });
+    assert.deepEqual(report({ content }), result);
+    assert.deepEqual(report({ structuredContent: response, content }), result);
+    assert.equal(
+      report({ ...response, total_created: 0, created: [] }),
+      undefined,
+    );
+    assert.equal(report({ ...response, created: [] }), undefined);
+    assert.equal(report({ ...response, success: false }), undefined);
+    assert.equal(
+      report({ isError: true, structuredContent: response }),
+      undefined,
+    );
+  }
+  assert.equal(event("mcp__beaver__list_items", {}, response), undefined);
+});
+
 test("Zotero fulltext reports truncated text, skipping missing items or failed extraction", () => {
   const fulltext = (text) =>
     event(
@@ -456,6 +497,39 @@ test("Zotero batches use returned IDs or verifiable successes, excluding failed 
   assert.deepEqual(batch({ not_found: ["SECRET11"] }).targets, expected);
   assert.equal(batch({ items: [] }).targets, undefined);
   assert.equal(batch({ returned_count: 1 }).targets, undefined);
+});
+
+test("all-failed writes are not calls, but empty searches and partial writes are", () => {
+  const failedRows = [
+    { key: "FIRST123", status: "failed" },
+    { key: "SECOND12", error: "PRIVATE" },
+  ];
+  const args = { item_keys: ["FIRST123", "SECOND12"] };
+  const update = (report) =>
+    event("mcp__zotero__zotero_batch_update", args, report);
+  const none = "Items processed: 2\nItems updated: 0\nItems failed: 2";
+  for (const report of [
+    none,
+    failedRows,
+    { structuredContent: { results: failedRows, total_failed: 2 } },
+    {
+      content: [{ type: "text", text: JSON.stringify({ items: failedRows }) }],
+    },
+  ])
+    assert.equal(update(report), undefined);
+  assert.equal(
+    event(
+      "mcp__zotero__zotero_add_item",
+      {},
+      "# zotero_add_item\nAdded 0/2 items.\n1. ❌ PRIVATE",
+    ),
+    undefined,
+  );
+  assert.equal(update(none + "\n# Batch 2\nItems updated: 1").action, "write");
+  assert.equal(
+    event("mcp__zotero__zotero_search_items", {}, { items: [] }).resultCount,
+    0,
+  );
 });
 
 test("scoped searches reject mismatched libraries and isolate JSON content blocks", () => {

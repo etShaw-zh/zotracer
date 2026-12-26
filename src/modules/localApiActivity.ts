@@ -41,7 +41,7 @@ type Activity = Omit<McpActivityInput, "client" | "callId" | "articles"> & {
 
 // These are display hints, never authentication. Generic HTTP libraries,
 // installed clients and the listening port do not identify the caller.
-function localAgent(request: Request, tool: string) {
+function localAgent(request: Request) {
   const explicit = request.headers["x-zotracer-agent"]?.trim().toLowerCase();
   if (explicit !== undefined)
     return isMcpAgent(explicit) ? explicit : undefined;
@@ -49,11 +49,6 @@ function localAgent(request: Request, tool: string) {
     ?.split(/[/\s]/, 1)[0]
     .toLowerCase();
   if (isMcpAgent(product)) return product;
-  if (
-    tool === "import_items" &&
-    request.searchParams.get("session")?.startsWith("codex-")
-  )
-    return "codex";
 }
 
 const itemLists = new Set([
@@ -86,21 +81,24 @@ function jsonResult(result: Result) {
   }
 }
 
-function describe(tool: string, request: Request) {
+function describe(tool: string, request: Request, source: Activity["agent"]) {
   const { method, headers, pathParams, searchParams } = request;
   const agent = headers["user-agent"] || "";
   if (
     "origin" in headers ||
-    headers["x-zotracer-skip"] === "1" ||
-    /^Mozilla\/|\b(?:zotero[-_ ]?mcp|beaver(?:[-_ ]?zotero)?)\b/i.test(agent)
+    headers["x-zotracer-skip"]?.trim() === "1" ||
+    /^Mozilla\/|\b(?:zotero[-_ ]?mcp|mcp[-_ ]zotero|beaver(?:[-_ ]?zotero)?)\b/i.test(
+      agent,
+    )
   )
     return;
   if (tool === "import_items") {
-    // The browser connector shares this route. Limit it to the Skill's
-    // default session prefix or its Python HTTP client.
+    // The stock Skill uses codex- for imports regardless of the caller.
+    // It can identify a Skill request, but cannot identify its agent.
     if (
       method !== "POST" ||
       !(
+        source ||
         agent.startsWith("Python-urllib/") ||
         searchParams.get("session")?.startsWith("codex-")
       )
@@ -266,9 +264,10 @@ export function observeLocalApi(record: (event: Activity) => void) {
             if (
               active &&
               Zotero.Prefs.get("httpServer.localAPI.enabled") === true
-            )
-              info = describe(tool!, request);
-            if (info) agent = localAgent(request, info.tool);
+            ) {
+              agent = localAgent(request);
+              info = describe(tool!, request, agent);
+            }
           } catch {
             // An unfamiliar request shape must not affect Zotero.
           }

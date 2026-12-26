@@ -25,6 +25,8 @@
 
 原版 Zotero Skill 的检索请求没有专用标识。其他程序访问这些接口也可能计入 AI 活动。ZoTracer 会忽略明确标识为 Zotero MCP 或 Beaver Zotero 的请求。若同一个工具同时经过 MCP 钩子和本地 API，且未标识来源，可在该工具的本地 API 请求上添加 `X-ZoTracer-Skip: 1`，或只开启一种记录方式。
 
+原版 Skill 导入时会默认生成以 `codex-` 开头的会话编号，其他 Agent 也能使用同一脚本。仅凭这个前缀无法判断来源。未提供有效来源标识时，导入仍可计入 AI 活动，来源显示为 **未识别的 Agent**。旧记录保持原样。
+
 ### MCP 接入
 
 请在运行 Zotero 的电脑上安装 Node.js，并使用下方七种客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过 Zotero MCP 或 Beaver 查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
@@ -51,6 +53,8 @@
 在 **活动明细 → AI 科研** 中展开 **关联文献**，按返回顺序查看文章，点击标题可在 Zotero 中定位。筛选文库时，跨库调用只列出所选范围内的文献。同一次调用仍只显示一条记录。未返回可识别条目标识、条目标识对应多个文库且无法判断归属，或只有结果数的旧记录，都无法补出对应文献。手动接入 MCP 的用户需要更新 [上报脚本](../scripts/mcp-activity.cjs)，一键接入的脚本随插件自动更新。
 
 AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部历史计算。调用本身不增加阅读、笔记或批注次数，也不进入月报和年报。
+
+**重复投递与批量操作**　同一 Agent 在同一会话中重复上报相同调用编号，只计一次。并行调用即使参数相同也分别计数。缺少稳定调用编号时，重复投递仍可能多计。Beaver 批量批注部分成功计一次，明确全部失败的写入不计。成功删除文献或批注计一次写入，不给其他文库中恰好同键的文献增加关注次数。
 
 **随后打开**　调阅之后、选定时段结束之前，Zotero 打开过这篇文献或选中过它的阅读标签页。这个标记只表示先后顺序，无法判断谁打开了文献、是否读完或是否引用。全文工具也可能只返回部分内容。
 
@@ -80,6 +84,8 @@ The [launcher](../scripts/zotero_skill.py) calls the installed Skill with the he
 
 The stock Skill sends ordinary HTTP requests. Other apps accessing those endpoints may count as AI activity. ZoTracer skips identifiable Zotero MCP and Beaver Zotero requests. When using an MCP hook with an unmarked local API client, send `X-ZoTracer-Skip: 1` on the underlying API requests or enable just one recording method. ZoTracer saves no search text, URLs, attachment paths or response bodies. Turning recording off keeps previous records.
 
+The stock Skill uses a `codex-` session prefix for imports even when another agent runs it. Without an agent label or recognizable client name, imports can still count as AI activity under **Unknown agent**. Existing records keep their original attribution.
+
 ### MCP setup
 
 Use one of the seven clients below or the [proxy adapter](#proxy) on the same computer as Zotero. First check that your client can already search through [Zotero MCP](https://stevenyuyy.com/zotero-mcp/api.html) or Beaver. Recording is off by default.
@@ -97,6 +103,8 @@ The **AI sources** filter groups calls by agent. For example, Codex calls throug
 A search or batch counts as one AI call. Each distinct paper identified in the returned page or successful batch contributes once to **Top Focus**. A paper, its PDF and its annotations all count toward the same paper. For example, a search returning five papers followed by a lookup of one of them gives two calls. That paper receives two hits and the other four receive one each.
 
 Expand **Linked articles** under **Activity Details → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
+
+**Retries and batches**　Repeated deliveries of a call ID from the same agent and session count once. Parallel calls with different IDs count separately even with identical arguments. Without a stable ID, a replay may count twice. A partially successful Beaver annotation batch counts once. Writes that explicitly report no successes are skipped. Deleting an item or annotation counts as a write without crediting a paper with the same key in another library.
 
 AI activity contributes to badges for active days, distinct papers and revisits. Badges use the full history regardless of the filter. A call alone adds no reading session, note or annotation. Monthly and annual reports exclude MCP calls.
 

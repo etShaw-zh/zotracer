@@ -277,6 +277,48 @@ test("local API recording is independent of MCP and uses the active Zotero port"
   assert.match(text("mcp-local-last"), /2026/);
 });
 
+test("local recording errors update immediately without a receipt or a rescan", async (t) => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  globalThis.window = new globalThis.EventTarget();
+  t.after(() => delete globalThis.window);
+  const ui = fixture();
+  const info = {
+    port: 23124,
+    listening: true,
+    apiEnabled: true,
+    localEnabled: true,
+    observing: true,
+  };
+  const listeners = new Set();
+  const receiver = {
+    isEnabled: () => false,
+    diagnostics: () => info,
+    onLocalErrorChange(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    inspectTracking: t.mock.fn(async () => []),
+  };
+  ui.invalidateActivities = t.mock.fn();
+  const reads = t.mock.method(ui.manager, "getMcpConnectorStatus");
+  await bindConnectors(ui, { ZoTracer: { Mcp: receiver } })();
+  const status = () => ui.byId("mcp-local-state").textContent;
+  assert.equal(status(), "Recording");
+  info.localError = "storage";
+  listeners.forEach((notify) => notify());
+  assert.match(status(), /save/);
+  info.localError = undefined;
+  listeners.forEach((notify) => notify());
+  assert.equal(status(), "Recording");
+  assert.equal(ui.invalidateActivities.mock.callCount(), 0);
+  assert.equal(reads.mock.callCount(), 1);
+  assert.equal(receiver.inspectTracking.mock.callCount(), 1);
+  globalThis.window.dispatchEvent(new globalThis.Event("unload"));
+  assert.equal(listeners.size, 0);
+});
+
 test("diagnostics distinguish a configured port from a listener and explain local failures", async () => {
   const { bindConnectors } = await import(
     "../src/dashboard/mcp-connectors.mjs"

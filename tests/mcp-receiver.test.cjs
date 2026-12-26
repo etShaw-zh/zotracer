@@ -289,6 +289,76 @@ test("bare Zotero MCP keys resolve only when unique across local libraries", asy
   assert.equal(env.events[1].itemKey, undefined);
 });
 
+test("signed deletes count trashed and missing targets but still validate explicit groups", async () => {
+  const env = setup();
+  const token = await env.enable();
+  const send = (data) => env.endpoint().init(request(data, token));
+  const removed = {
+    client: "codex",
+    tool: "zotero_delete_item",
+    action: "write",
+    callId: search.callId,
+  };
+  env.items.set("5:PAPER123", { libraryID: 5, deleted: true });
+  assert.equal(await send({ ...removed, itemKey: "PAPER123" }), 204);
+  const annotation = {
+    ...removed,
+    tool: "zotero_delete_annotation",
+    callId: "c".repeat(32),
+  };
+  assert.equal(
+    await send({ ...annotation, groupId: 123, itemKey: "GONE1234" }),
+    204,
+  );
+  assert.equal(
+    await send({ ...annotation, groupId: 999, itemKey: "GONE1234" }),
+    400,
+  );
+  assert.deepEqual(env.events, [
+    { ...removed, libraryId: null },
+    { ...annotation, libraryId: 6 },
+  ]);
+});
+
+test("delete retries count once and never credit surviving same-key papers", async (t) => {
+  const { Connection } = require("./helpers/sqlite.cjs");
+  const { initializeDatabase } = loadTS("src/modules/db/migration.ts");
+  const { McpRepository } = loadTS("src/modules/db/mcp.ts");
+  const db = new Connection();
+  t.after(() => db.closeDatabase());
+  await initializeDatabase(db);
+  const repo = new McpRepository(db);
+  const env = setup((event) => repo.record(event, Date.now()));
+  const token = await env.enable();
+  // A deletion in the personal library leaves one matching key in a group.
+  env.items.set("6:PAPER123", {
+    libraryID: 6,
+    key: "PAPER123",
+    isRegularItem: () => true,
+  });
+  const deletion = {
+    client: "codex",
+    action: "write",
+    tool: "zotero_delete_item",
+    callId: search.callId,
+  };
+  const call = { ...deletion, itemKey: "PAPER123" };
+  const batch = {
+    ...deletion,
+    targets: [{ itemKey: "PAPER123" }, { itemKey: "GONE1234" }],
+    callId: "d".repeat(32),
+  };
+  for (const data of [call, call, batch])
+    assert.equal(await env.endpoint().init(request(data, token)), 204);
+  const rows = await repo.metrics({});
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.libraryId, null);
+    assert.equal(row.articleKey, null);
+    assert.equal(row.linkedArticles, undefined);
+  }
+});
+
 test("a standalone PDF is a tool call without a bibliographic paper", async () => {
   const env = setup();
   const token = await env.enable();
@@ -352,23 +422,24 @@ test("PostToolUse through a signed request and SQLite to the later-open metric",
       });
     },
   }));
-  const input = Buffer.from(
-    JSON.stringify({
-      hook_event_name: "PostToolUse",
-      session_id: "s",
-      tool_use_id: "tool-1",
-      tool_name: "mcp__beaver_zotero__read_attachment",
-      tool_input: { attachment_id: "u-PDF12345" },
-      tool_response: { content: [{ type: "text", text: "PRIVATE PDF" }] },
-    }),
-  );
-  for (let i = 0; i < 2; i++) {
+  const hook = {
+    hook_event_name: "PostToolUse",
+    session_id: "s",
+    tool_name: "mcp__beaver_zotero__read_attachment",
+    tool_input: { attachment_id: "u-PDF12345" },
+    tool_response: { content: [{ type: "text", text: "PRIVATE PDF" }] },
+  };
+  let receipts = 0;
+  env.receiver.onReceipt(() => receipts++);
+  for (const field of ["tool_use_id", "tool_use_id", "tool_call_id"]) {
+    const input = Buffer.from(JSON.stringify({ ...hook, [field]: "tool-1" }));
     response = undefined;
     await runHook("codex", Readable.from([input]), {
       ZOTRACER_MCP_TOKEN: token,
     });
     assert.equal(await response, 204);
   }
+  assert.equal(receipts, 1);
   assert.equal((await manager.getDashboardSummary()).total, 0);
   assert.equal((await manager.getMcpActivities()).length, 1);
   const calls = await manager.getDashboardActivitiesPage({ actor: "all" });

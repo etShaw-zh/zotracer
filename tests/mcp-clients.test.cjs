@@ -208,6 +208,60 @@ test("native events handle eager calls, multiple Cursor calls in a turn, and str
   assert.equal(activityForHook("gemini-cli", search)?.resultCount, 2);
 });
 
+test("alternate tool call IDs deduplicate replays without collapsing parallel calls", () => {
+  for (const [client, hook] of Object.entries({
+    codex: call,
+    "claude-code": call,
+    "deepseek-harness": call,
+    cursor,
+    antigravity: {
+      ...antigravity,
+      toolCall: { ...antigravity.toolCall, id: undefined },
+    },
+    "grok-build": { ...grok, toolUseId: undefined },
+    "gemini-cli": gemini,
+  })) {
+    const alternate = {
+      ...hook,
+      tool_use_id: undefined,
+      tool_call_id: call.tool_use_id,
+    };
+    const first = activityForHook(client, alternate);
+    assert.ok(first, client);
+    assert.equal(first.callId, activityForHook(client, samples[client]).callId);
+    assert.equal(first.callId, activityForHook(client, alternate).callId);
+    assert.notEqual(
+      first.callId,
+      activityForHook(client, {
+        ...alternate,
+        tool_call_id: "another call",
+      }).callId,
+    );
+    assert.equal(
+      first.callId,
+      activityForHook(client, {
+        ...samples[client],
+        tool_call_id: "ignore when native ID exists",
+      }).callId,
+    );
+    assert.doesNotMatch(JSON.stringify(first), /private/);
+  }
+});
+
+test("an unusable alternate ID does not drop calls or group them under one placeholder", () => {
+  for (const [client, input] of [
+    ["cursor", cursor],
+    ["gemini-cli", gemini],
+  ]) {
+    for (const tool_call_id of [0, 27, "", "   ", {}]) {
+      const event = { ...input, tool_call_id };
+      const first = activityForHook(client, event);
+      assert.equal(first?.action, "pages", client);
+      assert.notEqual(first.callId, activityForHook(client, event)?.callId);
+    }
+  }
+});
+
 test("clients ignore errors, unrelated MCP servers and mismatched proxy replies", () => {
   for (const [client, input] of [
     ["cursor", { ...cursor, tool_input: "broken" }],

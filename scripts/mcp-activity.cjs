@@ -116,14 +116,23 @@ function target(tool, args) {
   if (groupId) return { itemKey: key, groupId };
 }
 
-function failed(value) {
+function failed(value, tool) {
+  // Beaver reports successful annotations in created, outside the usual
+  // result lists. They belong to one write against the input attachment.
+  const partialWrite =
+    (tool === "create_note_annotations" ||
+      tool === "create_highlight_annotations") &&
+    Number.isSafeInteger(value?.total_created) &&
+    value.total_created > 0 &&
+    Array.isArray(value.created) &&
+    value.created.length > 0;
   return (
     value?.isError ||
     value?.is_error ||
     value?.error ||
     value?.success === false ||
     value?.ok === false ||
-    (value?.total_failed > 0 && !pageRows(value)?.length) ||
+    (value?.total_failed > 0 && !partialWrite && !pageRows(value)?.length) ||
     (value?.items?.length === 0 && value?.not_found?.length > 0) ||
     ["error", "failed", "cancelled", "async_launched"].includes(value?.status)
   );
@@ -158,16 +167,19 @@ function resultCount(result) {
   }
 }
 
-function rowRef(tool, row, args) {
-  if (
+function unavailable(row) {
+  return (
     !row ||
     failed(row) ||
     row.deleted ||
     row.data?.deleted ||
     row.not_found === true ||
     ["not_found", "missing", "skipped"].includes(row.status)
-  )
-    return;
+  );
+}
+
+function rowRef(tool, row, args) {
+  if (unavailable(row)) return;
   if (!tool.startsWith("zotero_")) {
     const id =
       typeof row === "string"
@@ -336,14 +348,42 @@ function linkedResults(tool, args, documents, text, scope) {
   return result;
 }
 
+// Some write tools report a completed call even when every item failed.
+// Check explicit per-row outcomes or counts across all batches. Missing
+// item keys alone say nothing about whether a write actually happened.
+function verifiedResult(tool, args, scope, documents, text) {
+  if (tool === "zotero_batch_update" || tool === "zotero_add_item") {
+    let rejected = false;
+    let accepted = false;
+    for (const doc of documents) {
+      const rows = pageRows(doc) ?? (hasItemIdentifier(doc) ? [doc] : []);
+      for (const row of rows) {
+        if (unavailable(row)) rejected = true;
+        else accepted = true;
+      }
+    }
+    const summary =
+      tool === "zotero_batch_update"
+        ? /^Items updated: (\d+)\r?$/gm
+        : /^Added (\d+)\/[1-9]\d* items?\.?\r?$/gm;
+    for (const [, count] of text.matchAll(summary)) {
+      if (Number(count) > 0) accepted = true;
+      else rejected = true;
+    }
+    if (rejected && !accepted) return;
+  }
+  if (scope?.itemKey) return {};
+  return linkedResults(tool, args, documents, text, scope);
+}
+
 // Codex passes CallToolResult. Claude Code may pass its content blocks, or
 // text directly. Some Zotero tools return a text error as a successful result.
 function inspectResult(response, tool, args, scope) {
   if (
     !response ||
     !["object", "string"].includes(typeof response) ||
-    failed(response) ||
-    failed(response.structuredContent)
+    failed(response, tool) ||
+    failed(response.structuredContent, tool)
   )
     return;
   const documents = [],
@@ -351,9 +391,7 @@ function inspectResult(response, tool, args, scope) {
   // Some clients already unwrapped the JSON array. In that case per-row
   // errors belong to individual items, not to MCP content blocks.
   if (Array.isArray(response) && response.some(hasItemIdentifier))
-    return scope?.itemKey
-      ? {}
-      : linkedResults(tool, args, [response], "", scope);
+    return verifiedResult(tool, args, scope, [response], "");
   const primary = Array.isArray(response)
     ? null
     : (response.structuredContent ?? response);
@@ -363,7 +401,7 @@ function inspectResult(response, tool, args, scope) {
   const hasPage = pageRows(primary) || hasItemIdentifier(primary);
   const content = response.content ?? response;
   for (const block of Array.isArray(content) ? content : [content]) {
-    if (failed(block)) return;
+    if (failed(block, tool)) return;
     const text = typeof block === "string" ? block : block?.text;
     if (typeof text !== "string") continue;
     const value = text.trim();
@@ -380,7 +418,7 @@ function inspectResult(response, tool, args, scope) {
     if (value.startsWith("{") || value.startsWith("[")) {
       try {
         const parsed = JSON.parse(value);
-        if (failed(parsed)) return;
+        if (failed(parsed, tool)) return;
         if (!hasPage) documents.push(parsed);
         continue;
       } catch {
@@ -389,8 +427,7 @@ function inspectResult(response, tool, args, scope) {
     }
     texts.push(value);
   }
-  if (scope?.itemKey) return {};
-  return linkedResults(tool, args, documents, texts.join("\n"), scope);
+  return verifiedResult(tool, args, scope, documents, texts.join("\n"));
 }
 
 function decode(value) {
@@ -418,12 +455,17 @@ function googleTool(name) {
 
 function normalize(client, hook) {
   if (!hook || failed(hook)) return;
+  // Accept either per-call field. Never substitute a turn ID, timestamp
+  // or the arguments, all of which can be shared by parallel calls.
+  const callId = [hook.tool_use_id, hook.tool_call_id].find(
+    (id) => typeof id === "string" && id.trim(),
+  );
   switch (client) {
     case "codex":
     case "claude-code":
     case "deepseek-harness":
       if (hook.hook_event_name !== "PostToolUse") return;
-      return hook;
+      return { ...hook, tool_use_id: callId };
     case "cursor": {
       if (hook.hook_event_name !== "afterMCPExecution") return;
       const server = hook.mcp_server_name;
@@ -438,7 +480,7 @@ function normalize(client, hook) {
       return {
         session_id: hook.conversation_id,
         // generation_id is shared by every call in a user turn.
-        tool_use_id: hook.tool_use_id ?? randomUUID(),
+        tool_use_id: callId ?? randomUUID(),
         tool_name: qualified(server, name),
         tool_input: decode(hook.tool_input),
         tool_response: decode(hook.result_json),
@@ -450,7 +492,7 @@ function normalize(client, hook) {
       const lazy = name === "call_mcp_tool";
       return {
         session_id: hook.conversationId,
-        tool_use_id: id,
+        tool_use_id: id ?? callId,
         tool_name: lazy
           ? qualified(args?.ServerName, args?.ToolName)
           : googleTool(name),
@@ -473,7 +515,7 @@ function normalize(client, hook) {
         return;
       return {
         session_id: hook.sessionId ?? hook.session_id,
-        tool_use_id: hook.toolUseId ?? hook.tool_use_id,
+        tool_use_id: hook.toolUseId ?? callId,
         tool_name: name.startsWith("mcp__") ? name : "mcp__" + name,
         tool_input: decode(hook.toolInput ?? hook.tool_input),
         tool_response: hook.toolResult ?? hook.tool_response,
@@ -486,7 +528,7 @@ function normalize(client, hook) {
       return {
         session_id: hook.session_id,
         // Parallel tool calls can share the same millisecond timestamp.
-        tool_use_id: hook.tool_use_id ?? randomUUID(),
+        tool_use_id: callId ?? randomUUID(),
         tool_name: name,
         tool_input: hook.tool_input,
         tool_response: hook.tool_response?.llmContent,

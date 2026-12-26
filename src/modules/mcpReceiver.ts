@@ -251,6 +251,7 @@ export class McpReceiver {
   private stopped = false;
   private endpoint?: (typeof Zotero.Server.Endpoints)[string];
   private listeners = new Set<() => void>();
+  private localErrorListeners = new Set<() => void>();
   private stopLocal?: () => void;
   private localError?: "storage" | "unsupported";
   private syncFailed = false;
@@ -321,7 +322,13 @@ export class McpReceiver {
   private endLocal() {
     this.stopLocal?.();
     this.stopLocal = undefined;
-    this.localError = undefined;
+    this.setLocalError(undefined);
+  }
+
+  private setLocalError(error: typeof this.localError) {
+    if (this.localError === error) return;
+    this.localError = error;
+    this.notify(this.localErrorListeners);
   }
 
   private startLocal() {
@@ -359,14 +366,14 @@ export class McpReceiver {
           return;
         const added = await this.record(event);
         if (!current()) return;
-        this.localError = undefined;
+        this.setLocalError(undefined);
         if (added) this.notify();
       } catch {
-        if (current()) this.localError = "storage";
+        if (current()) this.setLocalError("storage");
       }
     });
     this.stopLocal = stop;
-    this.localError = stop ? undefined : "unsupported";
+    this.setLocalError(stop ? undefined : "unsupported");
   }
 
   // Passive dashboard reads must not restart observers or deploy runtime files.
@@ -439,13 +446,18 @@ export class McpReceiver {
     return () => this.listeners.delete(listener);
   }
 
-  private notify() {
-    for (const listener of this.listeners) {
+  onLocalErrorChange(listener: () => void) {
+    this.localErrorListeners.add(listener);
+    return () => this.localErrorListeners.delete(listener);
+  }
+
+  private notify(listeners = this.listeners) {
+    for (const listener of listeners) {
       try {
         listener();
       } catch {
         // A closing dashboard cannot invalidate an accepted write.
-        this.listeners.delete(listener);
+        listeners.delete(listener);
       }
     }
   }
@@ -494,6 +506,7 @@ export class McpReceiver {
   stop() {
     this.stopped = true;
     this.listeners.clear();
+    this.localErrorListeners.clear();
     this.unregister();
     this.endLocal();
   }
@@ -524,8 +537,15 @@ export class McpReceiver {
         ))
       )
         return 403;
-      const { groupId, itemKey, targets, ...fields } = data;
-      const libraryId = targetLibrary(data);
+      // A delete receipt arrives after the item is gone or in the trash.
+      // A surviving key may belong to another library. Keep explicit scope only.
+      const call =
+        data.tool === "zotero_delete_item" ||
+        data.tool === "zotero_delete_annotation"
+          ? { ...data, itemKey: undefined, targets: undefined }
+          : data;
+      const { groupId, itemKey, targets, ...fields } = call;
+      const libraryId = targetLibrary(call);
       if (libraryId === false) return 400;
       const event: McpActivityInput = { ...fields, libraryId };
       if (itemKey && libraryId) {

@@ -48,6 +48,9 @@ export function bindConnectors(ui, zotero) {
   const open = (client) =>
     zotero.launchURL(guide + (client ? "#" + client : ""));
 
+  function syncLocalState(info) {
+    ui.text("mcp-local-state", l10n.t(localState(info)));
+  }
   function sync() {
     toggle.checked = !!receiver?.isEnabled();
     toggle.disabled = busy || !receiver;
@@ -69,7 +72,7 @@ export function bindConnectors(ui, zotero) {
       "mcp-api-state",
       l10n.t(info.apiEnabled ? "mcp-api-enabled" : "mcp-api-disabled"),
     );
-    ui.text("mcp-local-state", l10n.t(localState(info)));
+    syncLocalState(info);
     ui.text("mcp-skill-url", "ZOTERO_LOCAL_BASE_URL=" + address);
     ui.text("mcp-sync-error", info.syncFailed ? l10n.t("mcp-sync-error") : "");
   }
@@ -271,8 +274,11 @@ export function bindConnectors(ui, zotero) {
     ui.invalidateActivities?.();
     if (ui.view === "connectors") void refresh(false);
   });
-  if (unsubscribe)
-    globalThis.window?.addEventListener("unload", unsubscribe, { once: true });
+  const stopLocalErrors = receiver?.onLocalErrorChange?.(() => {
+    if (ui.view === "connectors") syncLocalState(receiver.diagnostics());
+  });
+  for (const off of [unsubscribe, stopLocalErrors])
+    if (off) globalThis.window?.addEventListener("unload", off, { once: true });
   sync();
   return refresh;
 }

@@ -258,6 +258,12 @@ test("disabling cancels in-flight requests and database failures cannot break Zo
     return true;
   });
   await receiver.setLocalEnabled(true);
+  const errors = [];
+  let receipts = 0;
+  receiver.onReceipt(() => receipts++);
+  const unsubscribe = receiver.onLocalErrorChange(() =>
+    errors.push(receiver.diagnostics().localError),
+  );
   let finish;
   const pending = request(base + "items", {
     response: new Promise((resolve) => {
@@ -270,16 +276,30 @@ test("disabling cancels in-flight requests and database failures cannot break Zo
   await pending;
   await tick();
   assert.equal(receiver.diagnostics().localError, undefined);
+  assert.deepEqual(errors, []);
   request(base + "items");
   await tick();
   assert.equal(receiver.diagnostics().localError, "storage");
+  assert.deepEqual(errors, ["storage"]);
   assert.doesNotMatch(JSON.stringify(receiver.diagnostics()), /PRIVATE/);
+  request(base + "items");
+  await tick();
+  assert.deepEqual(errors, ["storage"]);
+  assert.equal(receipts, 0);
   assert.equal(events.length, 0);
   fail = false;
   request(base + "items");
   await tick();
   assert.equal(events.length, 1);
   assert.equal(receiver.diagnostics().localError, undefined);
+  assert.deepEqual(errors, ["storage", undefined]);
+  assert.equal(receipts, 1);
+  unsubscribe();
+  fail = true;
+  request(base + "items");
+  await tick();
+  assert.deepEqual(errors, ["storage", undefined]);
+  assert.equal(receipts, 1);
 });
 
 test("local API events are visible through the real SQLite activity and connector queries", async (t) => {
@@ -596,7 +616,7 @@ test("agent hints survive Zotero replacing the headers and cannot impersonate a 
       undefined,
       undefined,
       undefined,
-      "codex",
+      undefined, // The stock Skill always generates codex- sessions, regardless of caller.
       "cursor",
     ],
   );
@@ -604,6 +624,34 @@ test("agent hints survive Zotero replacing the headers and cannot impersonate a 
   assert.doesNotMatch(
     JSON.stringify(events),
     /PRIVATE|urllib|user-agent|x-zotracer/i,
+  );
+});
+
+test("explicit import sources work without a session prefix and marked MCP requests stay out", async () => {
+  const { receiver, request, events } = setup();
+  await receiver.setLocalEnabled(true);
+  const headers = {
+    "user-agent": "local-client/1",
+    "x-zotracer-agent": "claude-code",
+  };
+  const submit = (extra) =>
+    request("/connector/import", {
+      method: "POST",
+      headers: { ...headers, ...extra },
+      response: [201],
+    });
+  submit({});
+  submit({ "x-zotracer-agent": "unsupported" });
+  submit({ "x-zotracer-skip": " 1 " });
+  submit({ "user-agent": "Mozilla/5.0" });
+  submit({ origin: "https://example.org" });
+  for (const agent of ["MCP-Zotero/2", "Zotero_MCP/2", "Beaver-Zotero/1"]) {
+    request(base + "items", { headers: { ...headers, "user-agent": agent } });
+  }
+  await tick();
+  assert.deepEqual(
+    events.map((e) => [e.tool, e.agent]),
+    [["import_items", "claude-code"]],
   );
 });
 
