@@ -228,6 +228,41 @@ test("opening Skills reads local state into cards without a second agent table",
   assert.deepEqual(calls, []);
 });
 
+test("all managed older copies count as installed and can be updated together", async (t) => {
+  const { open, card, catalog, mode, field, batch, calls } = fixture(t);
+  const skill = catalog.skills[0];
+  skill.version = skill.target = "1.1.1";
+  for (const agent of skill.agents) {
+    agent.version = "1.1.0";
+    agent.status = "update";
+  }
+  await open();
+  assert.match(card().textContent, /Installed 5\/5/);
+  assert.ok(find(card(), "skill-update-all"));
+  assert.equal(find(card(), "skill-install-all"), undefined);
+  assert.equal(field("mode").hidden, false);
+  mode();
+  select(field("all"));
+  await batch("update").events.click();
+  assert.deepEqual(calls, [
+    {
+      action: "update",
+      pairs: clients.map((client) => target(client, primary, "1.1.1", "1.1.0")),
+    },
+  ]);
+});
+
+test("protected copies are explained on the card without offering an empty bulk selection", async (t) => {
+  const { open, card, catalog, field, menu, calls } = fixture(t);
+  for (const agent of catalog.skills[0].agents) agent.status = "modified";
+  await open();
+  assert.match(card().textContent, /Modified.*Local files kept.*Copies · 5/);
+  assert.equal(field("mode").hidden, true);
+  assert.equal(find(card(), "skill-update-all"), undefined);
+  assert.ok(find(menu("cursor"), "skill-folder"));
+  assert.deepEqual(calls, []);
+});
+
 test("agent logos expose status, the primary action and optional menu in detection order", async (t) => {
   const { open, card, logos, calls, catalog } = fixture(t);
   addSecond(catalog, [

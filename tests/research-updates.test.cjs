@@ -114,6 +114,32 @@ async function fixture() {
   };
 }
 
+test("a fresh profile recognizes the previous built-in Research Notes without learning it from disk", async () => {
+  const { service, prefs, requests } = await fixture();
+  // SHA-256 of JSON.stringify([SKILL.md, agents/openai.yaml]) at 33880ae.
+  const previous =
+    "aa207193c3fc501b8c602a90c3a9cf99597dc00d4536023d0ef3ba0ee3ae71e8";
+  const id = "zotracer-research";
+  const before = new Map(prefs);
+  assert.equal((await service.skillVersions(id)).get(previous), "1.1.0");
+  assert.deepEqual(prefs, before);
+  assert.deepEqual(requests, []);
+
+  // Package history is not part of the bounded per-profile download cache.
+  const saved = await service.skillVersions(id, true);
+  assert.equal(saved.get(previous), "1.1.0");
+  assert.ok(!prefs.get(key + id + ".versions").includes(previous));
+});
+
+test("each built-in Research Notes release records its exact file pair for future upgrades", async () => {
+  const fingerprints = require("../components/skill-fingerprints.json");
+  const skill = await researchSkill();
+  const pair = ["SKILL.md", "agents/openai.yaml"].map(
+    (name) => skill.files.find((f) => f.path === name).text,
+  );
+  assert.equal(fingerprints[baseSkill.version], sha(JSON.stringify(pair)));
+});
+
 test("manual check only fetches the index, installs one verified component and survives restart offline", async () => {
   const { service, create, requests, mcpPath, options } = await fixture();
   const seen = [];

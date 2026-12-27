@@ -6,6 +6,7 @@
 
 1. 修改对应组件，递增其 `version`。使用三段数字版本号，例如 `1.1.1`，每段最多六位。当前组件接口为 `api: 1`。
    - 文献随记使用 `components/skill.json`。可更新 `skills/zotracer-research/SKILL.md` 和 `agents/openai.yaml`。只允许说明、展示信息和调用策略，不接受额外文件或依赖。
+     将新版本及其双文件指纹追加到 `components/skill-fingerprints.json`，保留旧条目。指纹是按上述顺序读取两个文件的 UTF-8 原文、用 `JSON.stringify([md, yaml])` 序列化后计算的 SHA-256。测试会核对当前版本。这样即使更换 Zotero 配置，插件也能识别以前安装的版本。自动管理仍要求安装记录与当前客户端及文件内容相符。
    - MCP 使用 `components/mcp.json`。可调整服务标题、指令和已有工具的描述，可用 `enabled: false` 停用工具或用 `maxLimit` 降低已有结果上限。新增工具、授权、处理逻辑、钩子和 Python 桥接均随插件更新。
 2. 使用 Node.js 24 或更新版本运行 `npm test` 和 `npm run build:components`。产物默认在 `dist/components`。可单独执行 `npm run build:components -- skill` 或 `npm run build:components -- mcp`，在组件名之后可指定输出目录。打包不会上传文件。
 3. 检查 `manifest.json` 和对应的 `<kind>/<version>.json`。同版本必须逐字节相同，旧文件保留。人工复核提示中的来源偏好、隐私边界和写入确认。即使只是文本，更新也可能改变 Agent 的行为。

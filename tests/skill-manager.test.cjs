@@ -194,6 +194,26 @@ test("batch install and removal respect current detection and keep existing manu
   assert.equal(disk.size, 0);
 });
 
+test("a matching receipt for unknown content never grants permission to update or remove it", async () => {
+  const { manager, disk, seed } = await fixture();
+  seed(".codex");
+  const md = disk.get(file(".codex")) + "\nPersonal notes\n";
+  const yaml = disk.get(file(".codex", id, "agents/openai.yaml"));
+  disk.set(file(".codex"), md);
+  const sha256 = sha(JSON.stringify([md, yaml]));
+  disk.set(
+    file(".codex", id, ".zotracer-managed.json"),
+    JSON.stringify({ schema: 1, client: "codex", id, sha256 }) + "\n",
+  );
+  const before = new Map(disk);
+  assert.equal((await manager.list()).skills[0].agents[0].status, "modified");
+  for (const action of ["adopt", "update", "remove"]) {
+    const [result] = await manager.apply(action, [target("codex")]);
+    assert.equal(result.reason, "modified");
+  }
+  assert.deepEqual(disk, before);
+});
+
 test("a remote second skill is discovered without download, fetched once per batch and updated only on checked agents", async () => {
   const { manager, updates, disk, publish, requests } = await fixture();
   const path = publish(second, "1.0.0");
@@ -204,6 +224,7 @@ test("a remote second skill is discovered without download, fetched once per bat
     [id, second],
   );
   assert.equal(skills[1].target, "1.0.0");
+  assert.equal((await updates.skillVersions(second)).size, 0);
   assert.equal(skills[1].name.zh, "测试技能");
   assert.ok(skills[1].agents.every((a) => a.status === "available"));
   assert.deepEqual(requests, ["manifest.json"]);

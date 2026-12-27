@@ -126,6 +126,10 @@
 .skill-entry:has(input[type="checkbox"]) .skill-recording {
   padding-inline-start: 79px;
 }
+.skill-protected {
+  display: block;
+  color: var(--skill-warning);
+}
 #view-skills .skill-entry > .skill-info {
   flex: 1 1 320px;
   min-width: 0;

@@ -1,3 +1,4 @@
+import skillFingerprints from "../../components/skill-fingerprints.json";
 import type { McpAgent } from "./db/mcp";
 import type { ConnectorFiles } from "./mcpFiles";
 import {
@@ -198,6 +199,14 @@ export class ResearchUpdates {
     if (remember && !this.stopped && history.size) {
       const value = JSON.stringify([...history].slice(-historyLimit));
       if (value !== raw) set(key, value);
+    }
+    // Personal skill folders survive profile changes and XPI upgrades.
+    // Fill gaps only after saving, so bundled history never displaces a
+    // verified download or overrides the active version of identical files.
+    if (id === primarySkill) {
+      for (const [release, hash] of Object.entries(skillFingerprints)) {
+        if (!history.has(hash)) history.set(hash, release);
+      }
     }
     return history;
   }

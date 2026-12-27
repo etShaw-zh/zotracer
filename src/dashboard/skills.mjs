@@ -7,6 +7,7 @@ import { coverage, recoveryTargets, skillTargets } from "./skill-model.mjs";
 export { skillTargets };
 const tr = (key, args) => l10n.t("skills-" + key, args);
 const primary = "zotracer-research";
+const batchActions = ["install", "update", "adopt", "remove"];
 const localized = (value) => (/^zh/i.test(l10n.locale()) ? value.zh : value.en);
 const title = (skill) =>
   skill.id === primary ? tr("research") : localized(skill.name);
@@ -158,7 +159,7 @@ export function bindSkills(ui, zotero) {
 
     const actions = [];
     if (selected.size) {
-      for (const action of ["install", "update", "adopt", "remove"]) {
+      for (const action of batchActions) {
         const pairs = skillTargets(catalog.skills, clients, action).filter(
           (pair) => selected.has(pairKey(pair)),
         );
@@ -299,12 +300,16 @@ export function bindSkills(ui, zotero) {
     picks.clear();
     groups.length = 0;
     const hasClients = !!catalog.clients.length && !!catalog.skills.length;
-    if (!hasClients) {
+    const clients = new Set(catalog.clients);
+    const canManage = batchActions.some(
+      (action) => skillTargets(catalog.skills, clients, action).length > 0,
+    );
+    if (!canManage) {
       bulk = false;
       selected.clear();
     }
     field("none").hidden = hasClients || !catalog.skills.length;
-    mode.hidden = !hasClients;
+    mode.hidden = !canManage;
     mode.textContent = tr(bulk ? "batch-done" : "batch-mode");
     mode.setAttribute("aria-pressed", String(bulk));
     field("selection").hidden = !bulk;
@@ -363,6 +368,18 @@ export function bindSkills(ui, zotero) {
         "skill-recording",
         tr(skill.id === primary ? "recording-research" : "recording"),
       );
+      const modified = skill.agents.filter(
+        (a) => a.status === "modified",
+      ).length;
+      if (modified) {
+        scope.append(
+          make(
+            "span",
+            "skill-protected",
+            tr("modified") + " (" + tr("copies", { count: modified }) + ")",
+          ),
+        );
+      }
       card.append(tools, scope);
       return card;
     });
