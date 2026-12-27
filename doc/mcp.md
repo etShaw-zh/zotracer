@@ -77,21 +77,29 @@ ZoTracer 检查当前 Zotero 实例中的 Beaver、cookjohn 和 ZotSeek 插件�
 
 **未检测到** 表示在上述范围内没有找到匹配安装。自定义虚拟环境、容器和远程服务可能属于这种情况。**无法确认安装状态** 表示检测未能完成。两种情况都保留追踪开关和历史记录，仍按原设置接收有效上报。
 
-**查看功能**　点内置 MCP、第三方服务或本地 API 旁的 **功能** 计数，按用途查看完整清单。勾号代表支持追踪，横线代表不追踪。可选 **仅看可追踪**，或点 **显示工具名** 对照 Agent 的工具列表。本地 API 可选 **显示接口**，同类请求合并展示。查看和筛选均不会调用工具或更改权限。
+**查看功能**　点击每个连接器的功能数，按用途查看清单。选择层级可筛选并查看统计口径。点 **显示工具名** 或 **显示接口** 核对实际名称。查看或筛选不会发起调用，也不会改变权限。
+
+| 层级     | 例子                                                                       | 如何统计                                                                     |
+| -------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 科研追踪 | 查找文献、查重、查找相似论文、获取引文、读 PDF、添加批注、合并重复文献     | 每次成功调用计一次。能可靠关联的文献按原有规则参与关注度统计                 |
+| 辅助记录 | 列出文库、分类或标签，管理分类，导出书目，查询附件路径，回顾研究画像或历史 | 仅计入连接器和明细。保留工具和来源等必要信息，不保存结果、文献关联或文件路径 |
+| 不记录   | 系统状态、索引维护、切换文库、授权、底层文件传输                           | 不生成活动记录                                                               |
+
+同一操作按用途划分。列出分类属于辅助记录，查询某个分类中的文献属于科研追踪。明确导出书目属于辅助记录，读取具体文献的引文属于科研追踪。旧版本地 API 的分类、群组、标签列表及文件地址查询按辅助记录展示，不改写原始数据。旧记录没有保存导出格式，无法区分的请求沿用原分类。以前未上报的调用不会补录。
 
 清单离线提供，包含已知的可选和兼容工具。实际可用项由版本、授权和服务设置决定，第三方动态扩展不在清单内。追踪标记表示 ZoTracer 能识别符合条件的调用。调用是否入账还取决于开关、执行结果与上报情况。例如 cookjohn 的全文数据库统计请求不计入活动。
 
-**支持的 MCP 服务** 汇总各文库中能识别服务的全部历史 MCP 调用，不含本地 API 请求。**活动明细** 按所选时段、文库和可见范围筛选，数量可能不同。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。
+**连接器** 按服务累计各文库的科研与辅助调用。本地 API 独立汇总。**活动明细** 按时段、文库和可见范围筛选。未能确定文库的调用只在全部文库下显示。
 
-| 服务                                                                  | 推荐服务名        | 可记录的主要操作                                 |
-| --------------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
-| [Beaver](https://www.beaverapp.ai/docs/mcp-server)                    | `beaver-zotero`   | 检索、详情、附件、批注、笔记及写入               |
-| [Zotero MCP · 54yyyu](https://stevenyuyy.com/zotero-mcp/api.html)     | `54yyyu-zotero`   | 检索、全文、PDF、批注、笔记、关联文献与文库更新  |
-| [Zotero MCP · cookjohn](https://github.com/cookjohn/zotero-mcp)       | `cookjohn-zotero` | 检索、详情、全文、PDF 分页、批注、笔记与文库更新 |
-| [Zotero MCP · kujenga](https://github.com/kujenga/zotero-mcp)         | `kujenga-zotero`  | 检索、详情与全文                                 |
-| [ZotSeek](https://github.com/introfini/ZotSeek/blob/main/docs/MCP.md) | `zotseek`         | 检索、查找相似文献                               |
+| 服务                                                                  | 推荐服务名        | 可记录的主要操作                                                 |
+| --------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------- |
+| [Beaver](https://www.beaverapp.ai/docs/mcp-server)                    | `beaver-zotero`   | 检索、详情、附件、批注、笔记、写入与文库导航                     |
+| [Zotero MCP · 54yyyu](https://stevenyuyy.com/zotero-mcp/api.html)     | `54yyyu-zotero`   | 检索、查重、全文、PDF、批注、笔记、引文分析、文库更新与书目导出  |
+| [Zotero MCP · cookjohn](https://github.com/cookjohn/zotero-mcp)       | `cookjohn-zotero` | 检索、详情、全文、PDF 分页、批注、笔记、文库更新、引文与书目导出 |
+| [Zotero MCP · kujenga](https://github.com/kujenga/zotero-mcp)         | `kujenga-zotero`  | 检索、详情与全文                                                 |
+| [ZotSeek](https://github.com/introfini/ZotSeek/blob/main/docs/MCP.md) | `zotseek`         | 检索、查找相似文献                                               |
 
-已有 `zotero` 等通用名称可继续使用。部分服务的工具同名，无法从工具与结果区分时会保留相应调用但不标注服务。多套服务并用时，建议采用表中的专用名称。旧版一键接入的客户端如显示 **更新规则**，点击后重新打开客户端，按需重新信任钩子。手动接入请同步更新脚本和匹配规则。
+已有 `zotero` 等通用名称可继续使用。54yyyu 的兼容工具 `search` 和 `fetch` 只在服务名明确为 54yyyu 时识别，避免混入其他服务的同名调用。部分服务的工具同名，无法从工具与结果区分时会保留相应调用但不标注服务。多套服务并用时，建议采用表中的专用名称。旧版一键接入的客户端如显示 **更新规则**，点击后重新打开客户端，按需重新信任钩子。手动接入请同步更新脚本和匹配规则。
 
 1. 打开 **ZoTracer → 工具 → 连接器**。页面根据本机的可执行文件、应用目录和配置文件识别客户端，优先显示需要处理的项目。未检测到的客户端默认折叠。仅打开页面不会改动客户端设置。
 2. 若 MCP 接收已开启，在目标客户端旁点击 **一键接入**，否则点击 **开启并接入**。ZoTracer 会部署内置脚本和客户端专用令牌，并向用户级配置添加追踪钩子。已有手动接入请勿重复配置。
@@ -108,9 +116,9 @@ ZoTracer 检查当前 Zotero 实例中的 Beaver、cookjohn 和 ZotSeek 插件�
 1. 把令牌单独保存为主目录下的纯文本文件 `~/.zotracer-mcp-token`，限制为仅本人可读写。也可以给客户端进程设置环境变量 `ZOTRACER_MCP_TOKEN`，它优先于文件。令牌可以签发活动记录，请勿放进聊天、项目或共享配置。
 2. 将 [mcp-activity.cjs](../scripts/mcp-activity.cjs) 下载到本机的固定位置。此脚本无需安装 npm 包，可用 Node.js 24 运行。按下方[客户端配置](#client-configuration)添加钩子。请保留已有设置，把示例里的脚本路径换成本机绝对路径。
 
-在 **活动明细** 中选择 **AI 科研**，可按检索文献、获取全文等七种操作筛选。点击类型栏的 **全部** 返回所有活动类型。**活动概览** 和 **高频关注** 合并统计 Zotero 常规活动、MCP 调用和本地 API 活动。
+在 **活动明细** 中选择 **全部调用** 核对科研和辅助两类调用。选择 **AI 科研** 可按七种科研操作筛选，选择 **辅助记录** 可单独查看辅助调用。点击 **全部** 还可查看人工活动。辅助记录不影响科研次数、活跃日、Agent 统计图、高频关注、里程碑和研究画像。
 
-**AI 来源**　按 Agent 汇总调用次数。例如，Codex 发起的 MCP 调用和注明 Codex 来源的本地请求共用一个筛选项。缺少来源标识的调用显示为 **未识别的 Agent**。前五个来源按次数降序显示，展开 **更多** 查看其他来源。可同时选择多个 Agent。导出 CSV 和分享时沿用筛选结果。CSV 的 **活动来源** 列标明 Agent，**MCP 服务** 列记录可识别的服务。筛选不影响接收设置。
+**AI 来源**　按 Agent 汇总调用次数。例如，Codex 发起的 MCP 调用和注明 Codex 来源的本地请求共用一个筛选项。缺少来源标识的调用显示为 **未识别的 Agent**。前五个来源按次数降序显示，展开 **更多** 查看其他来源。可同时选择多个 Agent。导出 CSV 时保留筛选出的辅助记录。分享统计时只使用人工活动和科研追踪。CSV 的 **活动来源** 列标明 Agent，**MCP 服务** 列记录可识别的服务。筛选不影响接收设置。
 
 **调用和文献怎样计数？** 一次检索或批量请求只记一次 AI 调用。每篇能识别的文献在 **高频关注** 中各加一次。同一请求同时返回论文、它的 PDF 和批注时，三条结果只关联一篇文献。一次检索命中 5 篇，随后再次调阅其中 1 篇，合计 2 次调用。这篇文献累计 2 次关注，其余 4 篇各 1 次。
 
@@ -213,13 +221,21 @@ ZoTracer checks the current Zotero instance for Beaver, cookjohn and ZotSeek. Fo
 
 **Not detected** means no matching installation was found in those locations. Custom environments, containers and remote services can fall outside the scan. **Installation unknown** means the check could not be completed. Both states preserve switches and history. Valid reports still follow your saved settings.
 
-**View features**　Select the **Features** count for the built-in MCP, a third-party service or the local API. A check mark means the operation can be tracked. A dash means it is excluded. Select **Trackable only** to filter, or **Show tool names** to compare with the agent’s tool list. **Show endpoints** displays local API routes grouped by operation. Browsing the list and filtering it never call tools or change permissions.
+**View features**　Expand the count beside each connector. Filter by tier to read how it is counted, and select **Show tool names** or **Show endpoints** to check identifiers. Browsing the catalog never calls a tool or changes permissions.
+
+| Tier         | Examples                                                                                                           | Counting                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Research     | Search, duplicate detection, similar papers, citations, PDF reads, annotations, confirmed merges                   | Each successful call counts once. Only reliably identified papers can receive focus credit         |
+| Auxiliary    | Library, collection and tag lists, collection management, bibliography exports, attachment paths, research reviews | Included in connector totals and activity details. No paper links, results or file paths are saved |
+| Not recorded | Status checks, index maintenance, switching libraries, authorization and file transfers                            | No activity record                                                                                 |
+
+Listing collections is auxiliary. Looking up papers in a collection counts as research. Explicit bibliography exports are auxiliary, while a citation lookup counts as research. Earlier local API calls for collections, groups, tag lists and attachment URLs are classified as auxiliary when read. The original rows are preserved. Old requests without a recorded export format keep their existing classification. Unreported calls cannot be recovered.
 
 This offline catalog includes known optional and legacy tools. Availability depends on version, permissions and service settings. Dynamically registered extensions are outside its scope. Recording also depends on the switches, result and successful reporting. For example, cookjohn full-text database statistics do not count as activity.
 
-**Supported MCP services** shows all-time identified MCP calls across libraries and the last report for each service. Local API requests are excluded. **Activity Details** applies the selected period, library and visibility filters, so its counts can differ. A service can be running without a report, and older calls may lack service labels.
+**Connectors** counts research and auxiliary calls across all libraries by service. Local API requests have a separate total. **Activity Details** applies period, library and visibility filters. Calls without a known library appear only in the all-libraries view.
 
-Use `beaver-zotero` for Beaver, `zotseek` for ZotSeek, and `54yyyu-zotero`, `cookjohn-zotero` or `kujenga-zotero` to distinguish the three Zotero MCP implementations. The existing `zotero` alias still works. Shared tools with ambiguous results can count without a service label. If a connected client shows **Update rules**, select it, reopen the client and approve the hook if prompted. For manual setups, update both the script and matcher.
+Use `beaver-zotero` for Beaver, `zotseek` for ZotSeek, and `54yyyu-zotero`, `cookjohn-zotero` or `kujenga-zotero` to distinguish the three Zotero MCP implementations. The existing `zotero` alias still works. For the generic `search` and `fetch` compatibility tools, use the explicit `54yyyu-zotero` name to avoid ambiguous attribution. Shared tools with ambiguous results can count without a service label. If a connected client shows **Update rules**, select it, reopen the client and approve the hook if prompted. For manual setups, update both the script and matcher.
 
 1. Open **ZoTracer → Tools → MCP**. The dashboard checks known binaries, app directories and configuration files locally. Clients needing attention appear first. Undetected clients are collapsed by default. Viewing the list leaves client settings untouched.
 2. Choose **Connect** beside a detected client. If the receiver is off, choose **Enable and connect** to turn it on at the same time. ZoTracer deploys the bundled script and a client-specific token and adds a user-level hook. Avoid configuring a second hook if one is already installed manually.
@@ -229,9 +245,9 @@ Use `beaver-zotero` for Beaver, `zotseek` for ZotSeek, and `54yyyu-zotero`, `coo
 
 **Last MCP report** shows the client’s last successful MCP delivery. Reports from before the latest pairing or resume are marked **Previous connection**. The timestamp cannot tell you whether the client is online. For example, a direct local API search from Codex updates only **Last local call**. When ZoTracer identifies Codex, **View activity** shows both channels together.
 
-In **Activity Details**, choose **AI research** to see all calls and filter by seven actions, including search and full-text retrieval. Choose **All** to return to the full set of activity types. **Activity Overview** and **Top Focus** combine ordinary Zotero activity, MCP calls and local API requests.
+In **Activity Details**, **All calls** includes both research and auxiliary records. Filter by **AI research** for seven research actions or **Auxiliary** for supporting operations. **All** also includes human activity. Auxiliary calls stay out of research totals, active days, agent charts, paper rankings, milestones and research profiles.
 
-The **AI sources** filter groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Choose **More** for the remaining sources. Selecting several agents includes calls from any of them. CSV exports and sharing follow the selection. The **Activity source** column identifies the agent. Changing the selection leaves recording settings unchanged.
+The **AI sources** filter groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Choose **More** for the remaining sources. Selecting several agents includes calls from any of them. CSV exports include selected auxiliary calls. Shared research statistics exclude them. The **Activity source** column identifies the agent. Changing the selection leaves recording settings unchanged.
 
 A search or batch counts as one AI call. Each distinct paper identified in the returned page or successful batch contributes once to **Top Focus**. A paper, its PDF and its annotations all count toward the same paper. For example, a search returning five papers followed by a lookup of one of them gives two calls. That paper receives two hits and the other four receive one each.
 

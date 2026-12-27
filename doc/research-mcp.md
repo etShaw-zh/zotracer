@@ -18,7 +18,7 @@
 
 > 我同意仅通过客户端原生 ZoTracer MCP 调用一次 `search_papers`，参数用 `{"limit":1}`。告诉我最近添加的文献题名，不重试、不补查、不写入文库。
 
-**怎样看状态**　**已配对** 表示该客户端有专用凭据。**认证成功**、**已返回工具目录** 和 **工具调用成功** 分别表示本次运行中服务端观察到的步骤，仅保存在内存中。工具目录返回后，仍需在客户端确认工具可用。**最近入账** 显示实际记入活动的时间。列工具、回顾研究记录和关闭记录期间的调用不会更新时间。
+**怎样看状态**　**已配对** 表示该客户端有专用凭据。**认证成功**、**已返回工具目录** 和 **工具调用成功** 分别表示本次运行中服务端观察到的步骤，仅保存在内存中。工具目录返回后，仍需在客户端确认工具可用。**最近入账** 显示实际记入活动的时间。成功回顾研究记录也会更新这个时间。列工具和关闭记录期间的调用不会更新时间。
 
 #### 个人配置、备份与撤回
 
@@ -88,11 +88,11 @@ ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括�
 
 打开连接器或点击 **刷新** 可查看[本机安装检测范围](mcp.md#mcp-接入)内的服务状态。未检测到、无法确认或插件已禁用的服务不计入 **追踪中**。现有追踪偏好和历史记录都会保留。
 
-在所选 Agent 旁查看接入状态和最近上报时间。点内置 MCP 的 **连接诊断** 查看本次运行的认证、工具目录和调用时间。点各服务的 **功能** 计数查看[所有已知功能及追踪标记](mcp.md#mcp-接入)。两张卡片底部按服务累计各文库、所有 Agent 已识别的 MCP 调用，不含本地 API 请求。**活动明细** 按所选时段和可见范围筛选。脚本直连第三方 MCP 可能绕过钩子。
+在所选 Agent 旁查看接入状态和最近上报时间。点内置 MCP 的 **连接诊断** 查看本次运行的认证、工具目录和调用时间。点各服务的 **功能** 计数查看[所有已知功能及追踪标记](mcp.md#mcp-接入)。每项服务分别统计科研和辅助调用，涵盖所有文库和 Agent。本地 API 单独汇总。**活动明细** 按所选时段和可见范围筛选。脚本直连第三方 MCP 可能绕过钩子。
 
 点击 **刷新**，分别查看 **最近投递失败** 和 **最近跳过**。即使客户端退出码为 `0`，Beaver 明确要求登录的错误响应也不计成功。仅 Codex、WorkBuddy、Cursor、Antigravity、MiniMax Code 和 DeepSeek Harness 的托管钩子会为此保存最近一次跳过的时间和原因。WorkBuddy 还会提示已识别的 Beaver 参数错误，以及因附件响应过长而无法确认读取成功的情况。请在处理查询的 Zotero 实例中登录 Beaver，核对钩子授权和上报端口，详见[第三方追踪与诊断](mcp.md#mcp-接入)。
 
-MCP 1.0.2 的 `get_research_activity` 仅返回个人文库可见范围内的活动。每条记录的 `paperCount` 为可见关联文献数，最多展示 3 篇。AI 活动可包含 `service` 和 `tool`。仅当 Beaver 的高亮或笔记批注回执直接关联一篇可见文献且新增数已确认时，才返回 `createdCount`。缺少该字段不能推断新增数为零。
+`get_research_activity` 仅返回个人文库可见范围内的科研活动，辅助记录不会出现在回顾结果中。每条记录的 `paperCount` 为可见关联文献数，最多展示 3 篇。AI 活动可包含 `service` 和 `tool`。仅当 Beaver 的高亮或笔记批注回执直接关联一篇可见文献且新增数已确认时，才返回 `createdCount`。缺少该字段不能推断新增数为零。
 
 - 关闭某个第三方服务的追踪开关，会暂停记录所有 Agent 对它的新调用。历史记录保留，Agent 仍可正常调用，MCP 配置和访问权限不变。
 - 卡片顶部总开关优先。关闭后暂停全部第三方追踪，重新开启时沿用各服务的设置。内置 MCP 和独立的本地 API 追踪不受影响。
@@ -102,7 +102,7 @@ MCP 1.0.2 的 `get_research_activity` 仅返回个人文库可见范围内的活
 
 按需展开下方的 **Zotero 本地 API** 和 **手动接入与高级设置**。同时开启本地 API 和第三方 MCP 追踪后，Codex 用户可在高级设置的 **kujenga 去重** 中配置启动器。
 
-内置调用由服务直接计数，无需另装钩子。一次检索返回多篇文献仍计一次，追加详情查询会另计。读取研究记录、列出工具、取消保存或因重复而未新增的操作不计入内置活动。关闭 **记录内置调用** 可停止统计，服务仍可使用。
+内置调用由服务直接计数，无需另装钩子。一次检索返回多篇文献仍计一次，追加详情查询会另计。7 个读取研究画像、活动和雷达的工具只生成辅助记录。可在 **活动明细 → 辅助记录** 核对，不影响科研统计和推荐。列出工具、取消保存或因重复而未新增的操作不生成记录。关闭 **记录内置调用** 可停止统计，服务仍可使用。
 
 ## English
 
@@ -118,7 +118,7 @@ MCP 1.0.2 的 `get_research_activity` 仅返回个人文库可见范围内的活
 
 > I approve one native ZoTracer MCP call to `search_papers` with `{"limit":1}`. Give me the title of my most recently added paper. No retries, follow-up lookups or writes.
 
-**Reading the status**　**Paired** means the agent has a dedicated credential. **Authenticated**, **Tool list returned** and **Tool call succeeded** show the steps observed by the server during this session. These indicators live only in memory. Check the client itself to confirm that it loaded the tools. **Last activity recorded** shows the latest call recorded in activity history. Listing tools, reviewing research history and calling tools while tracking is off leave this time unchanged.
+**Reading the status**　**Paired** means the agent has a dedicated credential. **Authenticated**, **Tool list returned** and **Tool call succeeded** show the steps observed by the server during this session. These indicators live only in memory. Check the client itself to confirm that it loaded the tools. **Last activity recorded** shows the latest call recorded in activity history. Successful history lookups also update this time. Listing tools and calling tools with tracking off leave it unchanged.
 
 #### Personal settings, backups and undo
 
@@ -188,11 +188,11 @@ Enable **Third-party MCP tracking** at the top of the card and select an agent. 
 
 Open Connectors or choose **Refresh** to [check local installations](mcp.md#mcp-setup). **Tracking** excludes undetected services, unknown installations and disabled add-ons. Your tracking preferences and history are preserved.
 
-The selected agent’s status and last report time appear beside the agent. Expand **Connection details** for authentication, tool listing and call times in this session. Select **Features** on a service to see its [known operations and tracking support](mcp.md#mcp-setup). Each card shows all-time identified MCP calls by service across all libraries and agents, excluding local API requests. **Activity Details** applies the selected period and visibility filters. Scripts calling third-party services directly may bypass the hook.
+The selected agent’s status and last report time appear beside the agent. Expand **Connection details** for authentication, tool listing and call times in this session. Select **Features** on a service to see its [known operations and tracking support](mcp.md#mcp-setup). The cards separate research and auxiliary calls across all libraries and agents. Local API requests have their own totals. **Activity Details** applies the selected period and visibility filters. Scripts calling third-party services directly may bypass the hook.
 
 Choose **Refresh** to check **Last delivery failure** and **Last skip** separately. An explicit Beaver sign-in error does not count as a successful call, even if the client exits with code `0`. Only managed hooks for Codex, WorkBuddy, Cursor, Antigravity, MiniMax Code and DeepSeek Harness save the time and reason for the latest such skip. WorkBuddy also reports recognized Beaver argument errors and oversized responses that leave attachment reads unconfirmed. Sign in to Beaver in the Zotero instance handling the query and check hook approval and the delivery port. See [Third-party tracking and diagnostics](mcp.md#mcp-setup).
 
-In MCP 1.0.2, `get_research_activity` returns only activity visible in the personal library. Each event reports the number of visible linked papers in `paperCount` and lists up to three. AI events may include `service` and `tool`. Only confirmed Beaver highlight or note annotation batches linked directly to a single visible paper include `createdCount`. An absent field does not imply zero additions.
+`get_research_activity` returns research activity visible in the personal library. It excludes auxiliary records. Each event reports the number of visible linked papers in `paperCount` and lists up to three. AI events may include `service` and `tool`. Only confirmed Beaver highlight or note annotation batches linked directly to a single visible paper include `createdCount`. An absent field does not imply zero additions.
 
 - Turn off a service’s switch to stop tracking new calls to it from all agents. Past activity stays visible. Agents can still call the service with the same MCP configuration and permissions.
 - The top switch overrides individual switches. Turn it off to pause all third-party tracking. Turn it back on to resume with your saved choices. Built-in MCP tracking and independent local API tracking are unaffected.
@@ -202,7 +202,7 @@ If you see **Tracking points to another instance**, check which Zotero instance 
 
 Expand **Zotero local API** or **Manual setup and advanced settings** below as needed. With both local API and third-party tracking enabled, Codex users can configure the launcher under **kujenga deduplication** in advanced settings.
 
-The built-in service counts calls directly. Skip extra reporting hooks. A search counts once regardless of result count. A follow-up lookup counts separately. Research history queries, listing tools, cancelled saves and duplicate saves that add nothing do not count. Turning off **Track built-in calls** leaves the service available.
+The built-in service counts calls directly. Skip extra reporting hooks. A search counts once regardless of result count. A follow-up lookup counts separately. The seven history, profile and Radar tools appear under **Activity Details → Auxiliary** without affecting research statistics or recommendations. Listing tools, cancelled saves and duplicate saves that add nothing create no records. Turning off **Track built-in calls** leaves the service available.
 
 ## Tools
 

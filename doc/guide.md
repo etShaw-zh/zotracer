@@ -57,6 +57,7 @@ In **Activity → Activity Details**, choose a period and library. Select **Anno
 
 The page controls show both record and group counts. Consecutive actions can share a group, and the page size counts groups. Expand **Details** to see the time and tool name for each AI call.
 
+- **Auxiliary** shows collection lists, bibliography exports and research history lookups. They appear in details and CSV exports and stay out of statistics, rankings, research profiles and shared cards.
 - **AI research** shows seven actions, including search and full-text retrieval. Select **All sources** to clear the agent filter and keep your action selection. Select **All** in the activity types to clear both filters.
 - **AI sources** groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Select **More** for the remaining sources. You can select several agents.
 - Expand **Linked articles** and select a title to locate the paper in Zotero. CSV exports use your filters. When sharing a research card, choose **Current selection** to use the same filters.
@@ -210,15 +211,15 @@ In [MiniMax Code](mcp.md#minimax-code), review the global hooks and the ZoTracer
 
 ### Check tracked actions and sources
 
-Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga. The **Third-party MCP tracking** card shows which actions ZoTracer can track, cumulative identified calls and the last report for each service.
+Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga. Expand the feature count for a service to filter by **Research**, **Auxiliary** or **Not recorded** and see how each tool is counted.
 
 - **Pause one service** — Turn off the switch beside a service to stop tracking new calls to it from all agents. Past activity stays visible. Agents can still call the service with the same MCP configuration and permissions.
-- **Pause all third-party tracking** — The switch at the top overrides individual switches. Turning it back on restores your choices. “Tracking 3/5” means tracking is on for three of the five services. Built-in MCP tracking and independent local API tracking are unaffected.
+- **Pause all third-party tracking** — The switch at the top overrides individual switches. Turning it back on restores your choices. The tracking total includes detected, enabled services with tracking turned on. Built-in MCP tracking and independent local API tracking are unaffected.
 - **Older hooks** — If a report omits the service name and a paused service is among the possible sources, ZoTracer skips that report. If a client shows **Update rules**, use it and reopen the client to approve the updated hook if prompted.
 
 **kujenga deduplication**　When Codex uses kujenga with both local API and third-party MCP tracking enabled, expand **Manual setup and advanced settings** and choose **Copy Codex configuration**. Follow the [setup guide](mcp.md#kujenga-with-codex) to replace the existing service entry and restart Codex. With kujenga tracking on, each tool call counts once. Standalone Python scripts still count per request.
 
-Select **AI research** to review calls across sources. Choose **View activity** beside a client for that agent’s MCP and local API calls in the selected period and libraries. **More actions → Disconnect** keeps previous records.
+Select **All calls** to review research and auxiliary calls across sources. Choose **View activity** beside a client for that agent’s MCP and local API calls in the selected period and libraries. **More actions → Disconnect** keeps previous records.
 
 Direct local API clients can identify themselves with a request header. For example, Codex can send `X-ZoTracer-Agent: codex`. On supported versions of Zotero 11 for macOS, you can enable local tracking and select **Identify curl sources (experimental)**. This option is off by default. ZoTracer checks local program names and, when needed, whether curl is attached to a terminal. It skips command-line arguments. Unclear sources remain under **Unknown agent**.
 
@@ -257,7 +258,7 @@ Under **Statistics scope**, expand **Excluded collections**, select collections 
 
 ### Status & alerts
 
-Enable **Show the records summary**, choose one or two metrics and check the preview. The summary combines human and AI activity regardless of temporary dashboard filters. It counts each recorded call once and each active day once. The rolling 7-day and 30-day totals end today.
+Enable **Show the records summary**, choose one or two metrics and check the preview. The summary combines human and AI activity regardless of temporary dashboard filters. It counts each research call once and each active day once. Auxiliary calls are excluded. The rolling 7-day and 30-day totals end today.
 
 Under **Alerts**, choose badge, report and review reminders. With **Review reminder** on, you can also choose to prioritize papers that share tags with your recent reading.
 
