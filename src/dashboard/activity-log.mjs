@@ -1707,6 +1707,7 @@ const ZoTracerActivityLog = {
     close.setAttribute("aria-label", msg("whats-new-dismiss"));
     heading.append(title, close);
     const history = this.node("div", "whats-new-history");
+    const currentVersion = this.whatsNewNotes()?.version;
     for (const version of releaseNotesVersions()) {
       const notes = releaseNotesFor(version, appLocale());
       if (!notes) continue;
@@ -1717,7 +1718,7 @@ const ZoTracerActivityLog = {
         "whats-new-version-head",
         "ZoTracer v" +
           version +
-          (version === data.version ? " · " + msg("whats-new-current") : ""),
+          (version === currentVersion ? " · " + msg("whats-new-current") : ""),
       );
       const list = this.node("ul", "whats-new-list");
       for (const item of notes.items) this.appendNoteItem(list, item);

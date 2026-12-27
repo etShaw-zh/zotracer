@@ -1,6 +1,6 @@
 # ZoTracer MCP · 文献随记 / Research Notes
 
-**3.0 开发预览，尚未发布。** · **Unreleased 3.0 development preview.**
+**适用于 ZoTracer 3.0** · **For ZoTracer 3.0**
 
 [中文](#中文) · [English](#english) · [工具清单 / Tools](#tools)
 

@@ -212,6 +212,36 @@ function frontend(options = {}) {
   };
 }
 
+test("opening an old update expands its notes but marks the installed version as current", () => {
+  const { version } = require("../package.json");
+  const {
+    releaseNotesVersions,
+  } = require("../src/dashboard/release-notes.mjs");
+  const previous = releaseNotesVersions().find((v) => v !== version);
+  const body = new Element("body");
+  const view = require("node:vm").runInNewContext(
+    CONTROLLER + "\nZoTracerActivityModule.default",
+    {
+      Zotero: { ZoTracer: { version } },
+      window: { addEventListener() {} },
+      document: { body, addEventListener() {} },
+    },
+  );
+  const { ui } = frontend();
+  view.node = ui.node;
+  view.byId = ui.byId;
+  view.openRelease(previous);
+  const entries = body.all().filter((node) => node.tag === "details");
+  const heading = (node) => node.children[0].textContent;
+  assert.deepEqual(entries.filter((node) => node.open).map(heading), [
+    "ZoTracer v" + previous,
+  ]);
+  assert.deepEqual(
+    entries.map(heading).filter((text) => text.includes("Current")),
+    ["ZoTracer v" + version + " · Current"],
+  );
+});
+
 test("version comparison only reports strictly newer releases", () => {
   assert.equal(api.isNewer("v1.2.0", "1.1.9"), true);
   assert.equal(api.isNewer("1.0.6", "v1.0.6"), false);

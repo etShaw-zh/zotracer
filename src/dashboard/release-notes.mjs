@@ -5,10 +5,7 @@ export const RELEASE_NOTES = {
   "3.0.0": {
     "zh-CN": {
       items: [
-        note(
-          "内置 MCP",
-          "Agent 可检索个人文库，经你确认后添加文献和笔记。",
-        ),
+        note("内置 MCP", "Agent 可检索个人文库，经你确认后添加文献和笔记。"),
         note("学术技能", "可为多个 Agent 批量安装和更新「文献随记」等技能。"),
         note("连接器", "可预览、验证和撤回 Codex 与 WorkBuddy 的接入配置。"),
         note("第三方 MCP 追踪", "自动检测已安装的服务，可分别开启或暂停追踪。"),
