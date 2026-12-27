@@ -1378,11 +1378,7 @@ type="text/css"?>
               </html:div>
             </html:div>
 
-            <html:div class="mcp-service-summary">
-              <html:span
-                id="research-actions"
-                class="mcp-service-actions"
-              ></html:span>
+            <html:div id="research-actions" class="mcp-service-summary">
               <html:span
                 id="research-history"
                 class="mcp-history-info"
@@ -1474,14 +1470,32 @@ type="text/css"?>
               </html:div>
             </html:div>
 
-            <html:div class="mcp-service-caption">
-              <html:span id="mcp-shared-tracking"></html:span>
-              <html:span id="mcp-services-caption"></html:span>
-            </html:div>
+            <html:p
+              id="mcp-service-master-off"
+              data-l10n-id="mcp-service-master-off"
+              hidden="hidden"
+              >Enable third-party tracking first. Your settings are
+              saved.</html:p
+            >
+            <html:p id="mcp-services-caption" role="status"></html:p>
             <html:ul
               id="mcp-services"
               data-l10n-aria-label="mcp-services-title"
             ></html:ul>
+            <html:details class="mcp-service-caption">
+              <html:summary data-l10n-id="mcp-feature-about"
+                >How tracking works</html:summary
+              >
+              <html:p
+                id="mcp-shared-tracking"
+                data-l10n-id="mcp-shared-tracking"
+                >Only detected services can count toward the tracking
+                total.</html:p
+              >
+              <html:p data-l10n-id="mcp-services-history"
+                >Call counts cover all libraries.</html:p
+              >
+            </html:details>
           </html:section>
           <html:section class="card" id="mcp-extras">
             <html:details id="mcp-local">
@@ -1527,7 +1541,7 @@ type="text/css"?>
                 </html:label>
                 <html:span id="mcp-local-last"></html:span
               ></html:div>
-              <html:div class="mcp-service-actions" id="mcp-local-actions">
+              <html:div class="mcp-service-summary" id="mcp-local-actions">
               </html:div>
               <html:details id="mcp-local-details">
                 <html:summary>

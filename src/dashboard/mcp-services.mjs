@@ -1,23 +1,8 @@
 import l10n from "./l10n.mjs";
-import { aiCategoryDefinitions, serviceName } from "./model.mjs";
+import { serviceName } from "./model.mjs";
 import { connectorDates } from "./connector-controls.mjs";
-
-// These are tracked actions, independent of the client's connection state.
-const allActions = aiCategoryDefinitions.map((category) => category.labelId);
-export const serviceActions = new Map([
-  ["zotracer", allActions.filter((key) => key !== "mcp-pages")],
-  ["beaver", allActions.filter((key) => key !== "mcp-fulltext")],
-  ["54yyyu", allActions],
-  ["cookjohn", allActions],
-  ["kujenga", ["mcp-search", "mcp-metadata", "mcp-fulltext"]],
-  ["zotseek", ["mcp-search"]],
-]);
-
-function capabilities(actions) {
-  return [l10n.t("mcp-recordable"), ...actions.map((key) => l10n.t(key))].join(
-    " · ",
-  );
-}
+import { features } from "./connector-features.mjs";
+import { featureList } from "./connector-feature-list.mjs";
 
 // Keep the switches mounted when a live receipt refreshes the counts. These
 // preferences filter third-party deliveries, never the agent's MCP access.
@@ -30,21 +15,20 @@ export function bindServiceTracking(ui, receiver, afterChange) {
   let receiving = false,
     busy = false;
 
-  ui.text("research-actions", capabilities(serviceActions.get("zotracer")));
-  ui.text(
-    "mcp-local-actions",
-    capabilities(["mcp-search", "mcp-metadata", "mcp-fulltext", "mcp-write"]),
-  );
-
-  for (const [id, actions] of serviceActions) {
-    if (id === "zotracer") continue;
+  for (const id of Object.keys(features)) {
+    const { button, panel } = featureList(ui, id);
+    if (id === "zotracer" || id === "local") {
+      ui.byId(id === "local" ? "mcp-local-actions" : "research-actions").append(
+        button,
+        panel,
+      );
+      continue;
+    }
     const name = serviceName(id);
     const item = ui.node("li", "mcp-controls");
     item.id = "mcp-service-" + id;
     const label = ui.node("label");
     const input = ui.node("input");
-    const scope = ui.node("span", "mcp-service-actions", capabilities(actions));
-    scope.id = item.id + "-scope";
     input.type = "checkbox";
     input.setAttribute("role", "switch");
     input.setAttribute(
@@ -55,14 +39,14 @@ export function bindServiceTracking(ui, receiver, afterChange) {
     installation.id = item.id + "-installation";
     input.setAttribute(
       "aria-describedby",
-      [installation.id, scope.id, "mcp-shared-tracking"].join(" "),
+      [installation.id, button.id, "mcp-shared-tracking"].join(" "),
     );
     label.append(input, ui.node("strong", "", name));
     const state = ui.node("span", "mcp-service-state");
     state.setAttribute("role", "status");
     const history = ui.node("span", "mcp-history-info");
     histories.set(id, history);
-    item.append(label, installation, state, history, scope);
+    item.append(label, installation, state, history, button, panel);
     const row = {
       item,
       input,
@@ -165,10 +149,7 @@ export function bindServiceTracking(ui, receiver, afterChange) {
           ? l10n.t("mcp-service-active-count", { active, total })
           : l10n.t("mcp-service-unknown"),
     );
-    ui.text(
-      "mcp-shared-tracking",
-      l10n.t(enabled ? "mcp-shared-tracking" : "mcp-service-master-off"),
-    );
+    ui.byId("mcp-service-master-off").hidden = enabled;
   }
 
   function history(stats) {
@@ -201,10 +182,7 @@ export function bindServiceTracking(ui, receiver, afterChange) {
         holder.append(date);
       }
     }
-    ui.text(
-      "mcp-services-caption",
-      l10n.t(stats ? "mcp-services-history" : "mcp-services-error"),
-    );
+    ui.text("mcp-services-caption", stats ? "" : l10n.t("mcp-services-error"));
   }
   return { inspect, sync, history };
 }

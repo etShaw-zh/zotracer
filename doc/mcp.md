@@ -77,7 +77,11 @@ ZoTracer 检查当前 Zotero 实例中的 Beaver、cookjohn 和 ZotSeek 插件�
 
 **未检测到** 表示在上述范围内没有找到匹配安装。自定义虚拟环境、容器和远程服务可能属于这种情况。**无法确认安装状态** 表示检测未能完成。两种情况都保留追踪开关和历史记录，仍按原设置接收有效上报。
 
-**支持的 MCP 服务** 汇总各文库中能识别服务的全部历史 MCP 调用，不含本地 API 请求。点 **追踪范围** 查看操作类型。**活动明细** 按所选时段、文库和可见范围筛选，数量可能不同。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。
+**查看功能**　点内置 MCP、第三方服务或本地 API 旁的 **功能** 计数，按用途查看完整清单。勾号代表支持追踪，横线代表不追踪。可选 **仅看可追踪**，或点 **显示工具名** 对照 Agent 的工具列表。本地 API 可选 **显示接口**，同类请求合并展示。查看和筛选均不会调用工具或更改权限。
+
+清单离线提供，包含已知的可选和兼容工具。实际可用项由版本、授权和服务设置决定，第三方动态扩展不在清单内。追踪标记表示 ZoTracer 能识别符合条件的调用。调用是否入账还取决于开关、执行结果与上报情况。例如 cookjohn 的全文数据库统计请求不计入活动。
+
+**支持的 MCP 服务** 汇总各文库中能识别服务的全部历史 MCP 调用，不含本地 API 请求。**活动明细** 按所选时段、文库和可见范围筛选，数量可能不同。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。
 
 | 服务                                                                  | 推荐服务名        | 可记录的主要操作                                 |
 | --------------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
@@ -209,7 +213,11 @@ ZoTracer checks the current Zotero instance for Beaver, cookjohn and ZotSeek. Fo
 
 **Not detected** means no matching installation was found in those locations. Custom environments, containers and remote services can fall outside the scan. **Installation unknown** means the check could not be completed. Both states preserve switches and history. Valid reports still follow your saved settings.
 
-**Supported MCP services** shows all-time identified MCP calls across libraries and the last report for each service. Local API requests are excluded. Expand **Tracked actions** for coverage. **Activity Details** applies the selected period, library and visibility filters, so its counts can differ. A service can be running without a report, and older calls may lack service labels.
+**View features**　Select the **Features** count for the built-in MCP, a third-party service or the local API. A check mark means the operation can be tracked. A dash means it is excluded. Select **Trackable only** to filter, or **Show tool names** to compare with the agent’s tool list. **Show endpoints** displays local API routes grouped by operation. Browsing the list and filtering it never call tools or change permissions.
+
+This offline catalog includes known optional and legacy tools. Availability depends on version, permissions and service settings. Dynamically registered extensions are outside its scope. Recording also depends on the switches, result and successful reporting. For example, cookjohn full-text database statistics do not count as activity.
+
+**Supported MCP services** shows all-time identified MCP calls across libraries and the last report for each service. Local API requests are excluded. **Activity Details** applies the selected period, library and visibility filters, so its counts can differ. A service can be running without a report, and older calls may lack service labels.
 
 Use `beaver-zotero` for Beaver, `zotseek` for ZotSeek, and `54yyyu-zotero`, `cookjohn-zotero` or `kujenga-zotero` to distinguish the three Zotero MCP implementations. The existing `zotero` alias still works. Shared tools with ambiguous results can count without a service label. If a connected client shows **Update rules**, select it, reopen the client and approve the hook if prompted. For manual setups, update both the script and matcher.
 

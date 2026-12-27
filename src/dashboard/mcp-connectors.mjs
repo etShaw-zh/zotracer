@@ -11,8 +11,6 @@ import {
   connectorDates,
 } from "./connector-controls.mjs";
 
-export { serviceActions } from "./mcp-services.mjs";
-
 const guide = "https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md";
 
 const clients = new Map([
@@ -65,6 +63,7 @@ export function bindConnectors(ui, zotero) {
   const external = clientList(ui, "mcp", "mcp-clients");
   const agents = clientList(ui, "research", "research-agents");
   const agentButtons = new Map();
+  const openDiagnostics = new Set();
   const services = bindServiceTracking(ui, receiver, (id) => {
     if (id === "kujenga") syncKujenga(receiver.diagnostics?.());
   });
@@ -403,7 +402,14 @@ export function bindConnectors(ui, zotero) {
       action,
     );
     if (diagnostics) {
-      const panel = ui.node("div", "mcp-connection-stages");
+      const panel = ui.node("details", "mcp-connection-stages");
+      panel.open = openDiagnostics.has(client);
+      panel.append(ui.node("summary", "", l10n.t("mcp-feature-diagnostics")));
+      panel.addEventListener("toggle", () => {
+        if (panel.isConnected === false) return;
+        if (panel.open) openDiagnostics.add(client);
+        else openDiagnostics.delete(client);
+      });
       for (const [key, label] of [
         ["authenticatedAt", "research-authenticated"],
         ["listedAt", "research-listed"],

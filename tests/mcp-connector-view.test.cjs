@@ -122,7 +122,7 @@ test("built-in permissions share the MCP header without a disclosure", () => {
   assert.deepEqual(ids, ["context", "write", "tracking"]);
 });
 
-test("built-in and third-party MCP each expose controls, a logo picker and service capabilities without tables or disclosures", () => {
+test("built-in and third-party MCP keep setup and service controls outside help disclosures", () => {
   const html = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   assert.doesNotMatch(html, /\sid="research-(?:client|pair|revoke|last)"/);
   assert.doesNotMatch(html, /id="mcp-(?:coverage-panel|scope-toggle)"/);
@@ -143,7 +143,8 @@ test("built-in and third-party MCP each expose controls, a logo picker and servi
     );
     assert.ok(card, id);
     assert.match(card[0], /class="[^"]*\bcard\b/);
-    assert.doesNotMatch(card[1], /<html:(?:table|details)\b/);
+    assert.doesNotMatch(card[1], /<html:table\b/);
+    const controls = card[1].split("<html:details")[0];
     assert.match(
       card[1],
       new RegExp(
@@ -158,7 +159,7 @@ test("built-in and third-party MCP each expose controls, a logo picker and servi
       ...fields,
     ]) {
       const key = prefix + "-" + field;
-      assert.ok(card[1].includes('id="' + key + '"'), key);
+      assert.ok(controls.includes('id="' + key + '"'), key);
     }
   }
   for (const id of ["mcp-local", "mcp-advanced"]) {
@@ -1640,10 +1641,7 @@ test("each third-party switch only saves that service and live receipts preserve
   await toggle.events.change();
   assert.equal(input.disabled, true);
   assert.equal(trackingRow(ui, "beaver").input.disabled, true);
-  assert.match(
-    ui.byId("mcp-shared-tracking").textContent,
-    /enable third-party/i,
-  );
+  assert.equal(ui.byId("mcp-service-master-off").hidden, false);
   input.checked = true;
   await input.events.change();
   assert.deepEqual(changed, [["kujenga", false]]);
@@ -1699,9 +1697,7 @@ test("a failed per-service save rolls back, never exposes errors and cannot race
 });
 
 test("each card shows its own supported actions and service history regardless of pairing or receiver state", async () => {
-  const { serviceActions } = await import(
-    "../src/dashboard/mcp-connectors.mjs"
-  );
+  const { features } = await import("../src/dashboard/connector-features.mjs");
   const { serviceName } = await import("../src/dashboard/model.mjs");
   const { default: l10n } = await import("../src/dashboard/l10n.mjs");
   const { SERVICE_TOOLS } = require("../scripts/mcp-activity.cjs");
@@ -1730,34 +1726,38 @@ test("each card shows its own supported actions and service history regardless o
     /Last MCP report.*:35:42/,
   );
   assert.deepEqual(
-    [...serviceActions.keys()].sort(),
-    ["zotracer", ...Object.keys(SERVICE_TOOLS)].sort(),
+    Object.keys(features).sort(),
+    ["zotracer", "local", ...Object.keys(SERVICE_TOOLS)].sort(),
   );
-  for (const [id, actions] of serviceActions) {
-    const actionSet = new Set(
+  for (const [id, groups] of Object.entries(features)) {
+    const container =
       id === "zotracer"
-        ? ["search", "metadata", "fulltext", "annotations", "notes", "write"]
-        : Object.values(SERVICE_TOOLS[id]),
+        ? field("actions")
+        : id === "local"
+          ? ui.byId("mcp-local-actions")
+          : service(id);
+    const [button, panel] = container.children.slice(-2);
+    const tools = Object.values(groups).flat();
+    const total = tools.length;
+    const tracked = tools.filter((t) => t.tracked).length;
+    const name = id === "local" ? l10n.t("mcp-local-title") : serviceName(id);
+    if (service(id)) assert.equal(trackingRow(ui, id).name.textContent, name);
+    assert.equal(
+      button.textContent,
+      l10n.t("mcp-feature-summary", { total, tracked }),
     );
-    if (id === "cookjohn") {
-      actionSet.add("pages");
-      actionSet.add("notes");
-    }
-    assert.deepEqual(
-      [...actions].sort(),
-      [...actionSet].map((a) => "mcp-" + a).sort(),
-    );
-    const label =
-      id === "zotracer" ? field("actions") : service(id).children.at(-1);
-    if (id !== "zotracer") {
-      assert.equal(label.className, "mcp-service-actions");
-      assert.equal(trackingRow(ui, id).name.textContent, serviceName(id));
-    }
-    assert.notEqual(label.hidden, true);
-    assert.deepEqual(label.textContent.split(" · "), [
-      l10n.t("mcp-recordable"),
-      ...actions.map((key) => l10n.t(key)),
-    ]);
+    assert.ok(button.attrs["aria-label"].includes(name));
+    assert.equal(button.attrs["aria-expanded"], "false");
+    assert.equal(button.attrs["aria-controls"], panel.id);
+    assert.equal(panel.hidden, true);
+    assert.equal(panel.children.length, 0);
+    button.click();
+    assert.equal(button.attrs["aria-expanded"], "true");
+    assert.equal(panel.hidden, false);
+    for (const { id: tool } of tools)
+      assert.ok(text(panel).includes(tool), tool);
+    button.click();
+    assert.equal(panel.hidden, true);
   }
   rows.push({ service: "cookjohn", calls: 1, lastAt });
   rows.push({ service: "zotracer", calls: 3, lastAt: lastAt + 60000 });
@@ -1774,9 +1774,46 @@ test("each card shows its own supported actions and service history regardless o
   assert.match(ui.byId("mcp-services-caption").textContent, /unavailable/);
   assert.doesNotMatch(text(history), /PRIVATE|No reports|[123] calls?/);
   assert.equal(text(builtin).trim(), "—");
-  assert.match(field("actions").textContent, /Search/);
-  assert.match(text(service("zotseek")), /Search/);
+  assert.match(text(field("actions")), /Search/);
+  assert.match(text(service("zotseek")), /Semantic search/);
   assert.equal(ui.byId("mcp-count").textContent, "0");
+});
+
+test("feature filters, identifiers and expansion survive receipts without touching agent access", async () => {
+  const { ui, changes, copies, refresh } = await researchFixture({
+    enabled: false,
+  });
+  const { item, actions: button } = trackingRow(ui, "beaver");
+  const panel = item.children.at(-1);
+  button.click();
+  const [bar, ...body] = panel.children;
+  const [only, names] = bar.children.filter((n) => n.tag === "button");
+  const groups = body.filter((n) => n.className === "mcp-feature-group");
+  const rows = groups.flatMap((g) => g.children[1].children);
+  const codes = rows.map((r) => r.children[1].children.at(-1));
+  assert.equal(rows.length, 13);
+  assert.ok(codes.every((c) => c.hidden));
+  assert.match(rows.at(-1).title, /Not tracked.*list_tags/);
+  only.click();
+  names.click();
+  assert.equal(only.attrs["aria-pressed"], "true");
+  assert.ok(groups.at(-1).hidden);
+  assert.equal(rows.filter((r) => !r.hidden).length, 10);
+  assert.ok(codes.every((c) => !c.hidden));
+  assert.equal(codes[0].textContent, "search_by_topic");
+  await refresh(false);
+  await refresh();
+  assert.equal(trackingRow(ui, "beaver").item.children.at(-1), panel);
+  assert.equal(panel.hidden, false);
+  assert.equal(names.attrs["aria-pressed"], "true");
+  assert.equal(trackingRow(ui, "cookjohn").item.children.at(-1).hidden, true);
+  button.click();
+  button.click();
+  only.click();
+  assert.ok(groups.every((g) => !g.hidden));
+  assert.equal(rows.filter((r) => !r.hidden).length, 13);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(copies, []);
 });
 
 test("old managed matchers are updated explicitly, without changing receiver settings", async () => {
@@ -2142,9 +2179,13 @@ test("built-in milestones do not imply an activity was recorded or a client load
     codex: { authenticatedAt: 123456, listedAt: 123457, calledAt: 123458 },
   };
   await refresh();
-  const stages = row()
-    .children[4].children.map((node) => node.textContent)
-    .join(" ");
+  const details = row().children[4];
+  assert.equal(details.tag, "details");
+  assert.equal(details.open, false);
+  assert.equal(details.children[0].tag, "summary");
+  details.open = true;
+  details.events.toggle();
+  const stages = details.children.map((node) => node.textContent).join(" ");
   assert.match(
     stages,
     /Authenticated.*Tool list returned.*Tool call succeeded/,
@@ -2153,6 +2194,7 @@ test("built-in milestones do not imply an activity was recorded or a client load
   assert.equal(row().children[2].textContent, "No recorded activity");
   state.last.codex = 123459;
   await refresh();
+  assert.equal(row().children[4].open, true);
   assert.equal(row().children[2].attrs["data-label"], "Last activity recorded");
 });
 

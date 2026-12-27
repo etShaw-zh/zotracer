@@ -9,7 +9,11 @@
   color: var(--green);
 }
 #view-connectors {
-  --connector-text: var(--tone-6d7b71, #6d7b71);
+  --connector-text: color-mix(
+    in srgb,
+    var(--ink) 68%,
+    var(--tone-ffffff, #fff)
+  );
   --connector-warning: #a15c12;
   container-type: inline-size;
 }
@@ -17,15 +21,15 @@
   --connector-warning: #ffc27c;
 }
 #view-connectors .card {
-  padding: 18px 23px;
+  padding: 20px 24px;
 }
 .mcp-service-card {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 #view-connectors #mcp-extras {
   padding-block: 3px;
   color: var(--connector-text);
-  font-size: 12px;
+  font-size: 13px;
 }
 #mcp-extras > details + details {
   border-top: 1px solid var(--line);
@@ -61,7 +65,7 @@
 }
 .mcp-summary-state {
   margin-inline-start: auto;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 450;
   color: var(--connector-text);
   text-align: end;
@@ -94,11 +98,11 @@
 }
 #mcp-sync-error:not(:empty) {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 #mcp-address {
   font-weight: 400;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--connector-text);
   user-select: text;
   overflow-wrap: anywhere;
@@ -135,8 +139,8 @@
 .mcp-controls label {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 14px;
   color: var(--ink);
   font-weight: 550;
   cursor: pointer;
@@ -195,7 +199,7 @@
 }
 #view-connectors summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--connector-text);
   font-weight: 550;
 }
@@ -228,9 +232,9 @@
   user-select: all;
 }
 #view-connectors .text-button {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  min-height: 28px;
+  min-height: 32px;
 }
 #view-connectors .text-button:is(:hover, :focus-visible) {
   color: var(--green);
@@ -242,12 +246,12 @@
 }
 .mcp-service-card {
   color: var(--connector-text);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 #research-title,
 #mcp-third-title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 650;
 }
 #research-mcp-version {
@@ -269,7 +273,7 @@
   gap: 12px 20px;
 }
 .research-switches label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
 }
 .research-switches label:has(input:disabled) {
@@ -282,7 +286,7 @@
 }
 .mcp-tag {
   color: var(--green);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 550;
   padding: 2px 7px;
   margin-inline-start: 3px;
@@ -310,15 +314,16 @@
   color: var(--green);
 }
 .mcp-connection-stages {
-  display: flex;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-  gap: 4px 14px;
+  order: 1;
   color: var(--connector-text);
-  font-size: 11px;
 }
-.mcp-connection-stages small {
+.mcp-connection-stages[open] {
   flex-basis: 100%;
+}
+.mcp-connection-stages > span {
+  display: inline-block;
+  margin: 6px 18px 0 0;
+  font-size: 13px;
 }
 #research-error:not(:empty) {
   margin-top: 8px;
@@ -386,44 +391,52 @@
 }
 
 .mcp-service-summary,
-.mcp-service-caption,
-.mcp-history-info,
-#mcp-services li {
+.mcp-history-info {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 6px 16px;
   font-variant-numeric: tabular-nums;
 }
-.mcp-service-summary,
-.mcp-service-caption {
+.mcp-service-summary {
+  margin-top: 12px;
   justify-content: space-between;
-  margin-top: 10px;
-}
-.mcp-service-caption,
-.mcp-service-actions {
-  color: var(--connector-text);
-  font-size: 11.5px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
 }
 #mcp-local-actions {
   margin-top: 6px;
 }
+.mcp-service-caption {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.mcp-service-caption p {
+  margin-top: 6px;
+}
+#mcp-service-master-off:not([hidden]),
+#mcp-services-caption:not(:empty) {
+  margin-top: 12px;
+}
 #mcp-services {
   list-style: none;
-  margin: 5px 0 0;
+  margin: 8px 0 0;
   padding: 0;
 }
-#mcp-services li {
-  padding-block: 11px;
-  gap: 4px 12px;
+#mcp-services > li {
+  display: grid;
+  grid-template-columns:
+    minmax(226px, 1fr) minmax(112px, 0.65fr) minmax(160px, 1fr)
+    minmax(182px, 0.95fr);
+  grid-template-areas: "service installation history toggle";
+  padding: 11px 0;
+  gap: 8px 16px;
 }
-#mcp-services li + li {
+#mcp-services > li + li {
   border-top: 1px solid var(--line);
 }
-#mcp-services li:last-child {
-  padding-bottom: 0;
+#mcp-services label {
+  grid-area: service;
 }
 #mcp-services strong {
   font-size: 14px;
@@ -435,36 +448,191 @@
   color: var(--connector-text);
 }
 #mcp-services .mcp-history-info {
-  margin-inline-start: auto;
+  grid-area: history;
+  justify-content: flex-end;
+  text-align: end;
 }
-.mcp-service-state,
+.mcp-service-state {
+  grid-column: 1 / -1;
+  padding-inline-start: 40px;
+}
 .mcp-service-installation {
-  font-size: 11.5px;
-  color: var(--connector-text);
+  grid-area: installation;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.mcp-service-installation::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 7px;
+  vertical-align: 0.1em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
 }
 .mcp-service-installation[data-installation="installed"] {
   color: var(--green);
 }
+.mcp-service-installation:is(
+    [data-installation="installed"],
+    [data-installation="disabled"]
+  )::before {
+  opacity: 1;
+}
+#mcp-services-caption,
 .mcp-service-installation[data-installation="disabled"],
 .mcp-service-state[data-error="true"] {
   color: var(--connector-warning);
 }
-#mcp-services .mcp-service-actions {
-  flex-basis: 100%;
-  padding-inline-start: 39px;
-}
 .mcp-history-info:has(.mcp-service-date) .mcp-service-count {
-  font-weight: 550;
+  font-weight: 600;
   color: var(--green);
 }
 .mcp-service-date {
-  min-width: 118px;
-  text-align: end;
+  font-size: 13px;
+}
+#mcp-services .mcp-feature-toggle {
+  grid-area: toggle;
+  justify-self: end;
+}
+.mcp-feature-toggle {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 8px;
+  color: var(--green);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mcp-feature-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--tone-e8f4ed, #e8f4ed);
+}
+.mcp-feature-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+.mcp-feature-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.mcp-feature-panel {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  min-width: 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.mcp-feature-bar,
+.mcp-feature-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mcp-feature-bar {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-bottom: 12px;
+}
+.mcp-feature-legend {
+  font-weight: 550;
+}
+.mcp-feature-option {
+  background: var(--tone-ffffff, #fff);
+  border: 1px solid var(--line);
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.mcp-feature-option:first-of-type {
+  margin-inline-start: auto;
+}
+.mcp-feature-option:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: var(--green);
+  color: var(--green);
+}
+.mcp-feature-option[aria-pressed="true"] {
+  background: var(--tone-e8f4ed, #e8f4ed);
+}
+.mcp-feature-group {
+  display: grid;
+  grid-template-columns: minmax(100px, 15%) 1fr;
+  gap: 10px 20px;
+  padding-block: 13px;
+  border-top: 1px solid var(--line);
+}
+.mcp-feature-group h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.mcp-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
+  gap: 10px 16px;
+}
+.mcp-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.mcp-feature code {
+  display: block;
+  margin-top: 2px;
+  color: var(--connector-text);
+  font-size: 13px;
+  user-select: text;
+}
+.feature-yes,
+.feature-no {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1;
+}
+.mcp-feature :is(.feature-yes, .feature-no) {
+  margin-top: 2px;
+}
+.feature-yes {
+  background: var(--green);
+  color: var(--tone-ffffff, #fff);
+}
+.feature-yes svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.feature-no {
+  color: var(--connector-text);
+  border: 1px solid var(--line);
+}
+.mcp-feature-note {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: var(--connector-text);
+  font-size: 13px;
 }
 #mcp-feedback:not(:empty),
 #mcp-health:not(:empty) {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 #mcp-sync-error,
 #mcp-local-state:is(.mcp-local-unsupported, .mcp-local-storage),
@@ -537,7 +705,7 @@
 }
 .mcp-client {
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .mcp-details .mcp-date:not(:empty)::before {
@@ -579,7 +747,7 @@
   display: block;
   margin-top: 3px;
   color: var(--connector-text);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
 }
 .mcp-actions {
@@ -669,6 +837,25 @@
     padding: 14px;
   }
 }
+@container (max-width: 850px) {
+  #mcp-services > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "service installation" "history toggle";
+    gap: 4px 12px;
+  }
+  .mcp-service-installation {
+    text-align: end;
+  }
+  #mcp-services .mcp-history-info {
+    justify-content: flex-start;
+    text-align: start;
+    padding-inline-start: 40px;
+    font-size: 13px;
+  }
+  .mcp-feature-group {
+    grid-template-columns: 1fr;
+  }
+}
 @container (max-width: 800px) {
   .research-switches {
     flex-basis: 100%;
@@ -676,6 +863,15 @@
   }
 }
 @container (max-width: 600px) {
+  .mcp-feature-panel {
+    padding: 12px;
+  }
+  .mcp-feature-option:first-of-type {
+    margin-inline-start: 0;
+  }
+  #mcp-services .mcp-history-info {
+    padding-inline-start: 0;
+  }
   .mcp-actions {
     flex-basis: 100%;
     margin-inline-start: 0;
