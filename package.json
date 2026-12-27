@@ -1,7 +1,7 @@
 {
   "name": "zotracer",
-  "version": "2.5.0",
-  "description": "Your research journey, at a glance: a local research history and dashboard for Zotero.",
+  "version": "3.0.0",
+  "description": "Track your research in Zotero, understand your evolving interests, discover relevant literature, and collaborate with AI assistants. / 在 Zotero 中记录研究轨迹，洞察研究兴趣，发现相关文献，并与 AI 助手协同开展研究。",
   "config": {
     "addonName": "ZoTracer",
     "addonID": "zotracer@euclpts.com",

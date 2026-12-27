@@ -2,6 +2,44 @@
 const note = (title, text) => ({ title, text });
 
 export const RELEASE_NOTES = {
+  "3.0.0": {
+    "zh-CN": {
+      items: [
+        note(
+          "内置 ZoTracer MCP",
+          "Agent 可检索个人文库，经你确认后添加文献和笔记。",
+        ),
+        note("学术技能", "可为多个 Agent 批量安装和更新「文献随记」等技能。"),
+        note("连接器", "可预览、验证和撤回 Codex 与 WorkBuddy 的接入配置。"),
+        note("第三方 MCP 追踪", "自动检测已安装的服务，可分别开启或暂停追踪。"),
+        note("活动明细", "可分组查看连续调用，辅助记录不计入科研统计。"),
+      ],
+    },
+    "en-US": {
+      items: [
+        note(
+          "Built-in ZoTracer MCP",
+          "Agents can search your library and add papers and notes with your approval.",
+        ),
+        note(
+          "Academic Skills",
+          "Install and update skills like Research Notes across multiple agents.",
+        ),
+        note(
+          "Connectors",
+          "Preview, verify and undo setup for Codex and WorkBuddy.",
+        ),
+        note(
+          "Third-party MCP tracking",
+          "Turn tracking on or off for each detected service.",
+        ),
+        note(
+          "Activity Details",
+          "Review consecutive calls in groups. Auxiliary calls stay out of research totals.",
+        ),
+      ],
+    },
+  },
   "2.5.0": {
     "zh-CN": {
       items: [
