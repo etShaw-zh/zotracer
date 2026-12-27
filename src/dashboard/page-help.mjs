@@ -12,6 +12,7 @@ const chapters = new Map([
   ["profile", "radar-profile"],
   ["insights", "radar"],
   ["connectors", "connectors"],
+  ["skills", "skills"],
   ["feedback", "feedback"],
   ["share", "share"],
   ["settings", "settings"],

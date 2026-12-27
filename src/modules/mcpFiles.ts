@@ -9,6 +9,8 @@ export interface ConnectorFiles {
   env(name: string): string;
   join(...parts: string[]): string;
   exists(path: string): Promise<boolean>;
+  childNames?(path: string): Promise<string[]>;
+  removeEmptyDirectory?(path: string): Promise<void>;
   executable?(path: string): Promise<boolean>;
   read(path: string): Promise<string | undefined>;
   write(
@@ -59,6 +61,17 @@ export function localConnectorFiles(): ConnectorFiles {
     env: (key) => environment.get(key) || "",
     join: (...parts) => paths.join(...parts),
     exists,
+    async childNames(path) {
+      check(path);
+      if (!(await exists(path))) return [];
+      return (await io.getChildren(path)).map((child) => paths.filename(child));
+    },
+    async removeEmptyDirectory(path) {
+      // nsIFile.remove(false) refuses a directory containing any files.
+      const file = Zotero.File.pathToFile(path);
+      if (file.exists() && !file.isSymlink() && file.isDirectory())
+        file.remove(false);
+    },
     read,
     async executable(path) {
       if (!(await exists(path))) return false;

@@ -71,6 +71,705 @@ function fixture() {
   return ui;
 }
 
+function agentIcon(ui, prefix, name, missing = false) {
+  const details = missing
+    ? "missing-list"
+    : prefix === "research"
+      ? "agents"
+      : "clients";
+  const cards = ui.byId(prefix + "-" + details).children;
+  const icons = ui.byId(
+    prefix + (missing ? "-missing-icons" : "-icons"),
+  ).children;
+  assert.equal(icons.length, cards.length);
+  const index = cards.findIndex(
+    (card) => card.children[0].textContent === name,
+  );
+  assert.notEqual(index, -1, name);
+  const icon = icons[index];
+  assert.equal(icon.tag, "button");
+  assert.ok(icon.attrs["aria-label"].includes(name));
+  assert.equal(icon.attrs["aria-controls"], cards[index].id);
+  return icon;
+}
+
+test("built-in permissions share the MCP header without a disclosure", () => {
+  const html = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const card = html.slice(
+    html.indexOf('id="research-card"'),
+    html.indexOf('id="research-agents-card"'),
+  );
+  assert.doesNotMatch(card, /research-(?:options|permissions|access)\b/);
+  assert.doesNotMatch(card, /<html:details\b|aria-expanded=/);
+  assert.match(
+    card,
+    /class="mcp-controls">\s*<html:div class="research-service">[\s\S]*?id="research-enabled"[\s\S]*?<\/html:div>\s*<html:div class="research-switches">/,
+  );
+  const switches = card.match(
+    /class="research-switches">([\s\S]*?)<\/html:div>/,
+  );
+  const labels = [
+    ...switches[1].matchAll(/<html:label\b[\s\S]*?<\/html:label>/g),
+  ];
+  const ids = labels.map(([label]) => {
+    const id = label.match(/\sid="research-(tracking|context|write)"/)?.[1];
+    assert.match(label, /role="switch"/);
+    assert.doesNotMatch(label, /\shidden\b/);
+    if (id !== "tracking")
+      assert.match(label, /aria-describedby="research-scope"/);
+    return id;
+  });
+  assert.deepEqual(ids, ["context", "write", "tracking"]);
+});
+
+test("built-in and third-party MCP each expose controls, a logo picker and service capabilities without tables or disclosures", () => {
+  const html = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  assert.doesNotMatch(html, /\sid="research-(?:client|pair|revoke|last)"/);
+  assert.doesNotMatch(html, /id="mcp-(?:coverage-panel|scope-toggle)"/);
+  for (const [id, prefix, fields] of [
+    [
+      "research-card",
+      "research",
+      ["agents-card", "agents", "actions", "history"],
+    ],
+    ["mcp-third-party", "mcp", ["clients", "services", "services-count"]],
+  ]) {
+    const card = html.match(
+      new RegExp(
+        '<html:section\\b[^>]*id="' +
+          id +
+          '"[^>]*>([\\s\\S]*?)<\\/html:section>',
+      ),
+    );
+    assert.ok(card, id);
+    assert.match(card[0], /class="[^"]*\bcard\b/);
+    assert.doesNotMatch(card[1], /<html:(?:table|details)\b/);
+    assert.match(
+      card[1],
+      new RegExp(
+        'class="mcp-controls[^"]*">[\\s\\S]*?id="' + prefix + '-enabled"',
+      ),
+    );
+    for (const field of [
+      "icons",
+      "missing-icons",
+      "missing-list",
+      "show-missing",
+      ...fields,
+    ]) {
+      const key = prefix + "-" + field;
+      assert.ok(card[1].includes('id="' + key + '"'), key);
+    }
+  }
+  for (const id of ["mcp-local", "mcp-advanced"]) {
+    const detail = html.match(
+      new RegExp('<html:details\\b[^>]*id="' + id + '"[^>]*>'),
+    );
+    assert.ok(detail, id);
+    assert.doesNotMatch(detail[0], /\sopen\b/);
+  }
+});
+
+test("each agent copies its own guide prompt offline, even with receiving off or the client missing", async () => {
+  const { agentClients, bindConnectors, clientName } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const { agentPrompts } = await import("../site/scripts/guide.mjs");
+  const expected = agentPrompts(fs.readFileSync("doc/mcp.md", "utf8"), "en");
+  const ui = fixture();
+  const changes = [],
+    writes = [];
+  class Clipboard {
+    addText(text) {
+      writes.push(text);
+      return this;
+    }
+    copy() {}
+  }
+  const receiver = {
+    isEnabled: () => false,
+    inspectTracking: async () =>
+      agentClients.map((client, i) => ({
+        client,
+        detected: i !== 0,
+        managed: i === 2,
+        issue: i === 1 ? "manual" : i === 2 ? "repair" : undefined,
+      })),
+    copyToken: () => changes.push("token"),
+    connect: () => changes.push("connect"),
+    setEnabled: () => changes.push("enable"),
+  };
+  await bindConnectors(ui, {
+    ZoTracer: { Mcp: receiver, data: { ztoolkit: { Clipboard } } },
+  })();
+  ui.byId("mcp-show-missing").click();
+  const rows = [
+    ...ui.byId("mcp-clients").children,
+    ...ui.byId("mcp-missing-list").children,
+  ];
+  const copyButtons = (row) =>
+    row.children[3].children.filter(
+      (b) => b.textContent === "Copy tracking prompt",
+    );
+  assert.equal(rows.flatMap(copyButtons).length, agentClients.length);
+  for (const row of rows) {
+    assert.equal(row.tag, "div");
+    assert.equal(row.children.length, 4);
+    assert.deepEqual(
+      row.children.slice(1, 3).map((cell) => cell.attrs["data-label"]),
+      ["Third-party tracking", "Last third-party report"],
+    );
+  }
+  for (const { id, text } of expected) {
+    const name = clientName(id);
+    const row = rows.find((r) => r.children[0].textContent === name);
+    const icon = agentIcon(
+      ui,
+      "mcp",
+      name,
+      ui.byId("mcp-missing-list").children.includes(row),
+    );
+    const before = writes.length;
+    icon.click();
+    assert.equal(writes.length, before);
+    assert.equal(icon.attrs["aria-pressed"], "true");
+    assert.deepEqual(
+      rows.filter((detail) => !detail.hidden),
+      [row],
+    );
+    const [copy] = copyButtons(row);
+    assert.equal(copy.attrs["aria-label"], name + " · Copy tracking prompt");
+    await copy.click();
+    assert.equal(writes.at(-1), text);
+    assert.match(ui.byId("mcp-prompt-status").textContent, /Copied/);
+    assert.ok(ui.byId("mcp-prompt-status").textContent.includes(name));
+  }
+  assert.equal(writes.length, agentClients.length);
+  assert.deepEqual(changes, []);
+  assert.equal(ui.byId("mcp-enabled").checked, false);
+});
+
+async function researchFixture({ clipboard = true, enabled = true } = {}) {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const state = {
+    enabled,
+    listening: true,
+    url: "http://127.0.0.1:23124/zotracer/research/mcp",
+    tracking: true,
+    context: false,
+    write: false,
+    paired: [],
+    last: {},
+    skillVersion: "1.0.0",
+  };
+  const changes = [],
+    copies = [];
+  const ui = fixture();
+  const Research = {
+    status: () => ({ ...state, paired: [...state.paired] }),
+    async setEnabled(value) {
+      changes.push(["enabled", value]);
+      state.enabled = value;
+    },
+    async setPermission(key, value) {
+      changes.push([key, value]);
+      state[key] = value;
+    },
+    async pair(client) {
+      changes.push(["pair", client]);
+      state.paired.push(client);
+      return "Setup " + client;
+    },
+    async instructions(client) {
+      return "Setup " + client;
+    },
+    async revoke(client) {
+      changes.push(["revoke", client]);
+      state.paired = state.paired.filter((id) => id !== client);
+    },
+  };
+  const Mcp = {
+    isEnabled: () => false,
+    async inspectTracking() {
+      return [{ client: "codex", detected: true }];
+    },
+    async connect() {
+      changes.push("installed external hook");
+    },
+    async setEnabled() {
+      changes.push("changed external receiver");
+    },
+  };
+  class Clipboard {
+    addText(value) {
+      if (!clipboard) throw new Error("PRIVATE");
+      copies.push(value);
+      return this;
+    }
+    copy() {}
+  }
+  const refresh = bindConnectors(ui, {
+    ZoTracer: { Research, Mcp, data: { ztoolkit: { Clipboard } } },
+  });
+  await refresh();
+  const field = (name) => ui.byId("research-" + name);
+  const row = (name = "Codex") =>
+    field("agents").children.find((r) => r.children[0].textContent === name);
+  const external = (name = "Codex") =>
+    ui
+      .byId("mcp-clients")
+      .children.find((r) => r.children[0].textContent === name);
+  const actions = (name) => row(name).children[3].children;
+  const primary = (name) => actions(name)[0];
+  const menu = (label, name) =>
+    actions(name)
+      .at(-1)
+      .children[1].children.find((b) => b.textContent === label);
+  const copy = () => {
+    const label = state.paired.includes("codex")
+      ? "Copy setup prompt"
+      : "Pair and copy setup prompt";
+    assert.equal(primary().textContent, label);
+    assert.equal(primary().attrs["aria-label"], "Codex · " + label);
+    return primary().click();
+  };
+  return {
+    state,
+    ui,
+    changes,
+    copies,
+    field,
+    refresh,
+    Research,
+    Mcp,
+    row,
+    external,
+    actions,
+    primary,
+    menu,
+    copy,
+  };
+}
+
+test("selecting an Agent only switches that card's details, and a refresh keeps both selections by client", async () => {
+  const { ui, field, state, refresh, row, external, changes, copies } =
+    await researchFixture();
+  const cursor = agentIcon(ui, "research", "Cursor");
+  const codex = agentIcon(ui, "research", "Codex");
+  const thirdParty = agentIcon(ui, "mcp", "TRAE AI");
+  assert.equal(codex.attrs["aria-pressed"], "true");
+  assert.equal(cursor.attrs["aria-pressed"], "false");
+  cursor.click();
+  assert.equal(codex.attrs["aria-pressed"], "false");
+  assert.equal(cursor.attrs["aria-pressed"], "true");
+  assert.equal(external().hidden, false);
+  thirdParty.click();
+  assert.equal(thirdParty.attrs["aria-pressed"], "true");
+  assert.equal(external().hidden, true);
+  assert.equal(row("Cursor").tag, "div");
+  assert.equal(row("Cursor").hidden, false);
+  assert.equal(row().hidden, true);
+  state.paired.push("cursor");
+  ui.manager.getMcpConnectorStatus = async () => [
+    { client: "trae", lastReceived: 10 },
+  ];
+  await refresh(false);
+  for (const [prefix, details, name] of [
+    ["research", field("agents"), "Cursor"],
+    ["mcp", ui.byId("mcp-clients"), "TRAE AI"],
+  ]) {
+    assert.equal(agentIcon(ui, prefix, name).attrs["aria-pressed"], "true");
+    assert.deepEqual(
+      details.children
+        .filter((item) => !item.hidden)
+        .map((item) => item.children[0].textContent),
+      [name],
+    );
+  }
+  assert.deepEqual(changes, []);
+  assert.deepEqual(copies, []);
+});
+
+test("the selected agent pairs on request, copies without re-pairing and can revoke while off", async () => {
+  const {
+    field,
+    ui,
+    changes,
+    copies,
+    state,
+    refresh,
+    actions,
+    primary,
+    menu,
+    copy,
+    row,
+    external,
+  } = await researchFixture({ enabled: false });
+  assert.equal(field("card").hidden, false);
+  assert.doesNotMatch(
+    fs.readFileSync("addon/content/activityLog.xhtml", "utf8"),
+    /\sid="research-(?:updates|version)"/,
+  );
+  assert.equal(field("agents").children.length, 10);
+  assert.equal(row("MCP proxy"), undefined);
+  assert.ok(external("MCP proxy"));
+  assert.equal(primary().disabled, true);
+  assert.equal(menu("Revoke access"), undefined);
+  for (const name of ["context", "write", "tracking"]) {
+    assert.notEqual(field(name).hidden, true);
+    assert.equal(field(name).disabled, true);
+    await field(name).events.change();
+  }
+  assert.notEqual(field("tracking-label").hidden, true);
+  assert.match(field("hint").textContent, /Enable ZoTracer MCP/);
+  assert.equal(row().children[1].textContent, "Not paired");
+  assert.equal(row().children[2].textContent, "—");
+  assert.deepEqual(
+    row()
+      .children.slice(1, 3)
+      .map((cell) => cell.attrs["data-label"]),
+    ["Built-in MCP", "Last call"],
+  );
+  assert.deepEqual(changes, []);
+  field("enabled").checked = true;
+  await field("enabled").events.change();
+  assert.equal(primary().disabled, false);
+  assert.equal(field("url").textContent, state.url);
+  assert.equal(field("tracking").checked, true);
+  assert.equal(field("tracking").disabled, false);
+  assert.equal(field("hint").hidden, true);
+  assert.equal(field("context").disabled, false);
+  assert.equal(field("write").disabled, false);
+  assert.equal(field("write").checked, false);
+  assert.equal(field("context").checked, false);
+  await copy();
+  assert.deepEqual(changes, [
+    ["enabled", true],
+    ["pair", "codex"],
+  ]);
+  assert.deepEqual(copies, ["Setup codex"]);
+  assert.equal(row().children[1].textContent, "Paired");
+  assert.equal(row().children[2].textContent, "Waiting for first call");
+  assert.equal(external().children[1].textContent, "Not connected");
+  assert.equal(external().children[2].textContent, "—");
+  assert.ok(menu("Revoke access"));
+  assert.ok(ui.byId("mcp-prompt-status").textContent.includes("Codex"));
+  await copy();
+  assert.equal(copies[1], "Setup codex");
+  assert.equal(changes.length, 2);
+  const [more, panel] = actions().at(-1).children;
+  more.click();
+  assert.equal(panel.hidden, false);
+  await menu("Copy third-party setup prompt").click();
+  const { agentPrompt } = await import("../src/dashboard/agent-prompts.mjs");
+  assert.equal(copies[2], agentPrompt("codex", "en"));
+  state.last.codex = new Date(2026, 9, 25, 15, 26, 42).getTime();
+  await refresh(false);
+  assert.match(row().children[2].textContent, /:26/);
+  assert.match(row().children[2].title, /:26:42/);
+  assert.ok(menu("View activity"));
+  assert.equal(ui.byId("mcp-enabled").checked, false);
+  assert.equal(ui.byId("mcp-count").textContent, "0");
+  assert.equal(row("TRAE AI").children[2].textContent, "—");
+  assert.equal(menu("Revoke access", "TRAE AI"), undefined);
+  field("enabled").checked = false;
+  await field("enabled").events.change();
+  assert.equal(menu("Revoke access").disabled, false);
+  assert.equal(row().children[1].textContent, "Paired");
+  assert.equal(primary().disabled, true);
+  await primary().click();
+  assert.equal(copies.length, 3);
+  await menu("Revoke access").click();
+  assert.equal(menu("Revoke access"), undefined);
+  assert.equal(row().children[1].textContent, "Not paired");
+  assert.equal(row().children[2].textContent, "—");
+  assert.deepEqual(changes.slice(2), [
+    ["enabled", false],
+    ["revoke", "codex"],
+  ]);
+});
+
+test("paired agents sort by built-in calls independently of missing devices, old hooks and third-party receipts", async () => {
+  const {
+    field,
+    ui,
+    state,
+    Mcp,
+    row,
+    external,
+    menu,
+    refresh,
+    copy,
+    copies,
+    changes,
+  } = await researchFixture();
+  state.paired.push("codex", "trae", "cursor");
+  state.last.codex = new Date(2026, 1, 1, 16, 35).getTime();
+  state.last.cursor = state.last.codex + 60000;
+  Mcp.isEnabled = () => true;
+  Mcp.inspectTracking = async () => [
+    { client: "codex", detected: true, managed: true, issue: "other-profile" },
+    { client: "trae", detected: false },
+    { client: "workbuddy", detected: false },
+    { client: "cursor", detected: true },
+    { client: "claude-code", detected: true, managed: true },
+  ];
+  ui.manager.getMcpConnectorStatus = async () => [
+    { client: "claude-code", lastReceived: state.last.cursor + 60000 },
+  ];
+  await refresh();
+  const names = () =>
+    field("agents").children.map((r) => r.children[0].textContent);
+  assert.deepEqual(names().slice(0, 3), ["Cursor", "Codex", "TRAE AI"]);
+  assert.equal(row().children[1].textContent, "Paired");
+  assert.match(row().children[2].textContent, /:35/);
+  assert.equal(
+    external().children[1].textContent,
+    "Tracking points to another instance",
+  );
+  assert.equal(external().children[2].textContent, "—");
+  assert.equal(menu("Connect third-party tracking"), undefined);
+  assert.equal(row("Claude Code").children[2].textContent, "—");
+  assert.equal(
+    external("Claude Code").children[1].textContent,
+    "Activity received",
+  );
+  assert.equal(ui.byId("mcp-reported").textContent, "Reporting clients · 1");
+  agentIcon(ui, "research", "Codex").click();
+  await copy();
+  assert.deepEqual(copies, ["Setup codex"]);
+  assert.deepEqual(changes, []);
+  const trae = row("TRAE AI");
+  assert.equal(trae.children[1].textContent, "Paired");
+  assert.equal(trae.children[2].textContent, "Waiting for first call");
+  assert.ok(!trae.children[2].title);
+  assert.equal(row("WorkBuddy"), undefined);
+  const missing = field("missing-list");
+  assert.equal(missing.hidden, true);
+  assert.equal(field("missing-icons").hidden, true);
+  assert.equal(field("missing-count").textContent, "1");
+  assert.equal(missing.children[0].children[0].textContent, "WorkBuddy");
+  field("show-missing").click();
+  assert.equal(missing.hidden, false);
+  assert.equal(field("missing-icons").hidden, false);
+  assert.equal(ui.byId("mcp-missing-list").hidden, true);
+  agentIcon(ui, "research", "WorkBuddy", true).click();
+  assert.equal(missing.children[0].hidden, false);
+  assert.equal(row().hidden, true);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(copies, ["Setup codex"]);
+  await missing.children[0].children[3].children[0].click();
+  assert.deepEqual(changes, [["pair", "workbuddy"]]);
+  assert.deepEqual(copies, ["Setup codex", "Setup workbuddy"]);
+  assert.equal(row("WorkBuddy").children[1].textContent, "Paired");
+  assert.equal(row("WorkBuddy").hidden, false);
+  assert.equal(
+    agentIcon(ui, "research", "WorkBuddy").attrs["aria-pressed"],
+    "true",
+  );
+  assert.equal(field("missing-row").hidden, true);
+  state.last.trae = state.last.cursor + 120000;
+  await refresh(false);
+  assert.equal(names()[0], "TRAE AI");
+  const hidden = ui.byId("mcp-missing-list");
+  const target = hidden.children.find(
+    (r) => r.children[0].textContent === "TRAE AI",
+  );
+  let focused = false;
+  target.focus = () => {
+    focused = true;
+  };
+  agentIcon(ui, "research", "TRAE AI").click();
+  menu("Manage third-party tracking", "TRAE AI").click();
+  assert.equal(hidden.hidden, false);
+  assert.equal(target.hidden, false);
+  assert.equal(
+    agentIcon(ui, "mcp", "TRAE AI", true).attrs["aria-pressed"],
+    "true",
+  );
+  assert.equal(focused, true);
+  assert.equal(field("missing-list").hidden, true);
+});
+
+test("the built-in menu selects the matching third-party Agent and connects only on explicit request", async () => {
+  const { ui, external, actions, menu, changes, copies } =
+    await researchFixture();
+  const cursor = agentIcon(ui, "mcp", "Cursor");
+  cursor.click();
+  assert.equal(external().hidden, true);
+  const [toggle] = actions().at(-1).children;
+  const [other] = external().children[3].children.at(-1).children;
+  assert.notEqual(toggle.attrs["aria-controls"], other.attrs["aria-controls"]);
+  toggle.click();
+  menu("Manage third-party tracking").click();
+  assert.equal(cursor.attrs["aria-pressed"], "false");
+  assert.equal(agentIcon(ui, "mcp", "Codex").attrs["aria-pressed"], "true");
+  assert.equal(external().hidden, false);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(copies, []);
+  await menu("Connect third-party tracking").click();
+  assert.deepEqual(changes, ["installed external hook"]);
+  assert.deepEqual(copies, []);
+});
+
+test("a stale setup button cannot silently replace a revoked pairing", async () => {
+  const { state, refresh, primary, copies, changes } = await researchFixture();
+  state.paired.push("codex");
+  await refresh();
+  const stale = primary();
+  assert.equal(stale.textContent, "Copy setup prompt");
+  state.paired = [];
+  await stale.click();
+  assert.deepEqual(copies, []);
+  assert.deepEqual(changes, []);
+  assert.equal(primary().textContent, "Pair and copy setup prompt");
+});
+
+test("a failed third-party scan or history load leaves built-in setup and revocation available", async () => {
+  for (const failScan of [true, false]) {
+    const { ui, Mcp, refresh, copy, copies, menu, changes, row } =
+      await researchFixture();
+    const fail = async () => {
+      throw new Error("PRIVATE");
+    };
+    if (failScan) Mcp.inspectTracking = fail;
+    else ui.manager.getMcpConnectorStatus = fail;
+    await refresh();
+    assert.equal(ui.byId("mcp-count").textContent, "—");
+    assert.equal(ui.byId("mcp-clients").children.length, 0);
+    assert.equal(ui.byId("mcp-icons").children.length, 0);
+    assert.equal(ui.byId("mcp-missing-icons").children.length, 0);
+    assert.ok(agentIcon(ui, "research", "Codex"));
+    assert.doesNotMatch(JSON.stringify(row()), /PRIVATE/);
+    await copy();
+    assert.deepEqual(copies, ["Setup codex"]);
+    assert.equal(row().children[1].textContent, "Paired");
+    await menu("Revoke access").click();
+    assert.deepEqual(changes, [
+      ["pair", "codex"],
+      ["revoke", "codex"],
+    ]);
+  }
+});
+
+test("built-in permissions are explicit, independent and restored on errors", async () => {
+  const {
+    field,
+    state,
+    changes,
+    refresh,
+    Research,
+    ui,
+    copies,
+    primary,
+    menu,
+    copy,
+  } = await researchFixture({ clipboard: false });
+  for (const name of ["tracking", "context", "write"]) {
+    field(name).checked = !state[name];
+    await field(name).events.change();
+  }
+  assert.deepEqual(changes, [
+    ["tracking", false],
+    ["context", true],
+    ["write", true],
+  ]);
+  await copy();
+  assert.equal(ui.byId("mcp-prompt-text").value, "Setup codex");
+  assert.equal(ui.byId("mcp-prompt-text").hidden, false);
+  assert.deepEqual(copies, []);
+  Research.setPermission = async () => {
+    throw new Error("PRIVATE");
+  };
+  field("write").checked = false;
+  await field("write").events.change();
+  assert.equal(field("write").checked, true);
+  assert.equal(field("write").disabled, false);
+  assert.ok(field("error").textContent);
+  assert.doesNotMatch(field("error").textContent, /PRIVATE/);
+  state.listening = false;
+  await refresh();
+  assert.equal(field("hint").hidden, false);
+  assert.ok(field("hint").textContent);
+  assert.equal(primary().disabled, true);
+  assert.equal(menu("Revoke access").disabled, false);
+  await menu("Revoke access").click();
+  assert.equal(ui.byId("mcp-prompt-text").value, "");
+  assert.equal(ui.byId("mcp-prompt-text").hidden, true);
+});
+
+test("built-in setup ignores stale results and never substitutes a third-party prompt after failure", async () => {
+  const { ui, field, state, copies, Research, refresh, copy, primary, menu } =
+    await researchFixture();
+  const pending = Promise.withResolvers();
+  state.paired.push("trae");
+  await refresh();
+  let calls = 0;
+  Research.pair = () => {
+    calls++;
+    return pending.promise;
+  };
+  const pair = copy();
+  assert.equal(primary().disabled, true);
+  assert.equal(primary("TRAE AI").disabled, true);
+  assert.equal(menu("Revoke access", "TRAE AI").disabled, true);
+  await primary().click();
+  assert.equal(calls, 1);
+  ui.view = "overview";
+  pending.resolve("Delayed prompt");
+  await pair;
+  assert.deepEqual(copies, []);
+  assert.equal(ui.byId("mcp-prompt-text").value, "");
+  ui.view = "connectors";
+  state.paired.push("codex");
+  await refresh();
+  Research.instructions = async () => {
+    throw new Error("PRIVATE");
+  };
+  await copy();
+  assert.ok(field("error").textContent);
+  assert.doesNotMatch(field("error").textContent, /PRIVATE/);
+  assert.deepEqual(copies, []);
+  assert.equal(ui.byId("mcp-prompt-text").value, "");
+  assert.equal(primary().disabled, false);
+});
+
+test("clipboard failure offers the exact prompt for manual copy without exposing errors", async () => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const { agentPrompt } = await import("../src/dashboard/agent-prompts.mjs");
+  const ui = fixture();
+  const input = ui.byId("mcp-prompt-text");
+  let selected = false;
+  input.select = () => {
+    selected = true;
+  };
+  class Clipboard {
+    addText() {
+      throw new Error("PRIVATE");
+    }
+  }
+  const Mcp = { isEnabled: () => true, inspectTracking: async () => [] };
+  const refresh = bindConnectors(ui, {
+    ZoTracer: { Mcp, data: { ztoolkit: { Clipboard } } },
+  });
+  await refresh();
+  const row = ui
+    .byId("mcp-clients")
+    .children.find((r) => r.children[0].textContent === "DeepSeek Harness");
+  await row.children[3].children
+    .find((b) => b.textContent === "Copy tracking prompt")
+    .click();
+  assert.equal(input.hidden, false);
+  assert.equal(input.value, agentPrompt("deepseek-harness", "en"));
+  assert.equal(selected, true);
+  assert.match(ui.byId("mcp-prompt-status").textContent, /manually/);
+  assert.doesNotMatch(ui.byId("mcp-prompt-status").textContent, /PRIVATE/);
+});
+
 test("connector refresh announces only the last successful, current update", async (t) => {
   const { bindConnectors } = await import(
     "../src/dashboard/mcp-connectors.mjs"
@@ -166,6 +865,7 @@ test("setup puts errors first, folds missing clients and isolates earlier receip
   expand.click();
   assert.equal(missing.hidden, false);
   assert.equal(expand.attrs["aria-expanded"], "true");
+  agentIcon(ui, "mcp", "Cursor").click();
   assert.equal(cell(3).children[0].textContent, "Enable and connect");
   await cell(3).children[0].click();
   assert.equal(cell(1).textContent, "Waiting for a call");
@@ -181,6 +881,7 @@ test("setup puts errors first, folds missing clients and isolates earlier receip
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(scans, before);
   assert.equal(cell(1).textContent, "Activity received");
+  assert.equal(agentIcon(ui, "mcp", "Cursor").attrs["aria-pressed"], "true");
   assert.equal(cell(1).children.length, 0);
   const more = cell(3).children.at(-1);
   const [toggle, panel] = more.children;
@@ -200,11 +901,22 @@ test("setup puts errors first, folds missing clients and isolates earlier receip
 test("manual pairing is collapsed and failed setup does not expose the error or a credential", async () => {
   const html = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const details = html.match(
-    /<html:details id="mcp-advanced">([\s\S]*?)<\/html:details>/,
+    /<html:details\b[^>]*id="mcp-advanced"[^>]*>([\s\S]*?)<\/html:details>/,
   );
   assert.ok(details);
-  for (const id of ["mcp-copy", "mcp-guide", "mcp-manual-links"])
+  for (const id of [
+    "mcp-copy",
+    "mcp-guide",
+    "mcp-manual-links",
+    "mcp-kujenga",
+    "mcp-kujenga-copy",
+    "research-url",
+  ])
     assert.ok(details[1].includes('id="' + id + '"'));
+  assert.equal(html.match(/id="mcp-kujenga"/g).length, 1);
+  assert.ok(
+    html.indexOf('id="mcp-services"') < html.indexOf('id="mcp-advanced"'),
+  );
   const { bindConnectors } = await import(
     "../src/dashboard/mcp-connectors.mjs"
   );
@@ -242,9 +954,14 @@ test("Codex name migration is explicit and disappears after completion", async (
   };
   const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
   await refresh();
-  const buttons = () => ui.byId("mcp-clients").children[0].children[3].children;
-  const rename = () => buttons().find((b) => b.textContent === "Update name");
+  const menu = () =>
+    ui.byId("mcp-clients").children[0].children[3].children.at(-1);
+  const rename = () =>
+    menu().children[1].children.find((b) => b.textContent === "Update name");
   assert.equal(updates, 0);
+  assert.equal(menu().children[1].hidden, true);
+  menu().children[0].click();
+  assert.equal(menu().children[1].hidden, false);
   assert.ok(rename());
   await rename().click();
   assert.equal(updates, 1);
@@ -386,7 +1103,7 @@ test("the curl control starts hidden and its privacy notice describes the checkb
   const html = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const local = html.slice(
     html.indexOf('id="mcp-local"'),
-    html.indexOf('id="mcp-enabled"'),
+    html.indexOf('id="mcp-advanced"'),
   );
   assert.match(local, /id="mcp-curl"[^>]*hidden="hidden"/);
   assert.match(
@@ -598,7 +1315,10 @@ test("summary counts current client reports only and keeps local calls separate"
   assert.equal(ui.byId("mcp-show-missing").hidden, true);
   assert.match(ui.byId("mcp-local-last").textContent, /Last local call.*:36/);
   const row = ui.byId("mcp-clients").children[0];
-  assert.match(row.children[0].children[0].attrs.src, /codex\.svg$/);
+  const logo = agentIcon(ui, "mcp", "Codex");
+  assert.match(logo.children[0].attrs.src, /codex\.svg$/);
+  assert.equal(logo.attrs["aria-pressed"], "true");
+  assert.equal(row.hidden, false);
   assert.match(row.children[2].textContent, /:35/);
   assert.doesNotMatch(row.children[2].textContent, /:42/);
   assert.match(row.children[2].title, /:35:42/);
@@ -696,38 +1416,184 @@ test("a failed inspection never turns old reports into confirmed clients on loca
   assert.equal(ui.byId("mcp-health").textContent, "");
 });
 
-test("supported MCP services show identified call history, independently of paired clients and current receiver state", async () => {
-  const { bindConnectors, serviceActions } = await import(
+function trackingRow(ui, id) {
+  const item = ui
+    .byId("mcp-services")
+    .children.find((row) => row.id === "mcp-service-" + id);
+  if (!item) return;
+  const [label, state, history, actions] = item.children;
+  const [input, name] = label.children;
+  return { item, input, name, state, history, actions };
+}
+
+test("each third-party switch only saves that service and live receipts preserve its controls and history", async () => {
+  const { bindConnectors } = await import(
     "../src/dashboard/mcp-connectors.mjs"
   );
-  const { SERVICE_TOOLS } = require("../scripts/mcp-activity.cjs");
+  const { ui, receiver, copy } = kujengaFixture();
+  const changed = [];
+  const settings = new Map();
+  let master = true,
+    receipt,
+    inspections = 0;
+  receiver.isEnabled = () => master;
+  receiver.isServiceEnabled = (id) => settings.get(id) ?? true;
+  receiver.setServiceEnabled = async (id, enabled) => {
+    settings.set(id, enabled);
+    changed.push([id, enabled]);
+  };
+  receiver.setEnabled = async (value) => {
+    master = value;
+  };
+  receiver.onReceipt = (fn) => {
+    receipt = fn;
+  };
+  const inspect = receiver.inspectTracking;
+  receiver.inspectTracking = () => {
+    inspections++;
+    return inspect();
+  };
+  const stats = [{ service: "kujenga", calls: 7, lastAt: Date.now() }];
+  ui.manager.getMcpServiceStats = async () => stats;
+  const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  await refresh();
+  for (const id of ["beaver", "54yyyu", "cookjohn", "kujenga", "zotseek"]) {
+    const { input, name, actions } = trackingRow(ui, id);
+    assert.equal(input.type, "checkbox");
+    assert.equal(input.attrs.role, "switch");
+    assert.ok(input.attrs["aria-label"].includes(name.textContent));
+    assert.ok(input.attrs["aria-describedby"].split(" ").includes(actions.id));
+    assert.equal(input.checked, true);
+    assert.equal(input.disabled, false);
+  }
+  assert.equal(trackingRow(ui, "zotracer"), undefined);
+  assert.deepEqual(changed, []);
+  const { input, history, state } = trackingRow(ui, "kujenga");
+  assert.equal(copy.disabled, false);
+  input.checked = false;
+  await input.events.change();
+  assert.equal(input.checked, false);
+  assert.equal(state.hidden, false);
+  assert.match(state.textContent, /paused/i);
+  assert.equal(ui.byId("mcp-services-count").textContent, "Tracking 4/5");
+  assert.equal(history.children[0].textContent, "7 calls");
+  assert.equal(copy.disabled, true);
+  assert.equal(trackingRow(ui, "beaver").input.checked, true);
+  assert.equal(master, true);
+  assert.equal(ui.byId("mcp-local-enabled").checked, true);
+  assert.equal(inspections, 1);
+  assert.deepEqual(changed, [["kujenga", false]]);
+  stats.push({ service: "beaver", calls: 1, lastAt: Date.now() });
+  receipt();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(trackingRow(ui, "kujenga").input, input);
+  assert.equal(input.checked, false);
+  assert.equal(
+    trackingRow(ui, "beaver").history.children[0].textContent,
+    "1 call",
+  );
+
+  const toggle = ui.byId("mcp-enabled");
+  toggle.checked = false;
+  await toggle.events.change();
+  assert.equal(input.disabled, true);
+  assert.equal(trackingRow(ui, "beaver").input.disabled, true);
+  assert.match(
+    ui.byId("mcp-shared-tracking").textContent,
+    /enable third-party/i,
+  );
+  input.checked = true;
+  await input.events.change();
+  assert.deepEqual(changed, [["kujenga", false]]);
+  toggle.checked = true;
+  await toggle.events.change();
+  assert.equal(input.checked, false);
+  assert.equal(input.disabled, false);
+  assert.equal(trackingRow(ui, "beaver").input.checked, true);
+  input.checked = true;
+  await input.events.change();
+  assert.equal(state.hidden, true);
+  assert.equal(copy.disabled, false);
+  assert.deepEqual(changed, [
+    ["kujenga", false],
+    ["kujenga", true],
+  ]);
+});
+
+test("a failed per-service save rolls back, never exposes errors and cannot race a second write", async () => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
   const ui = fixture();
-  const refresh = bindConnectors(ui, {
-    ZoTracer: {
-      Mcp: { isEnabled: () => false, inspectTracking: async () => [] },
-    },
-  });
+  let reject,
+    writes = 0;
+  const receiver = {
+    isEnabled: () => true,
+    isServiceEnabled: () => true,
+    setServiceEnabled: () =>
+      new Promise((_, fail) => {
+        reject = fail;
+        writes++;
+      }),
+  };
+  const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  await refresh();
+  const { input, state } = trackingRow(ui, "beaver");
+  input.checked = false;
+  const save = input.events.change();
+  await input.events.change();
+  assert.equal(writes, 1);
+  reject(new Error("PRIVATE"));
+  await save;
+  assert.equal(input.disabled, false);
+  assert.equal(input.checked, true);
+  assert.equal(state.hidden, false);
+  assert.match(state.textContent, /Beaver/);
+  assert.doesNotMatch(state.textContent, /PRIVATE/);
+  assert.equal(trackingRow(ui, "cookjohn").state.hidden, true);
+  assert.equal(ui.byId("mcp-enabled").checked, true);
+  await refresh();
+  assert.equal(writes, 1);
+});
+
+test("each card shows its own supported actions and service history regardless of pairing or receiver state", async () => {
+  const { serviceActions } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const { serviceName } = await import("../src/dashboard/model.mjs");
+  const { default: l10n } = await import("../src/dashboard/l10n.mjs");
+  const { SERVICE_TOOLS } = require("../scripts/mcp-activity.cjs");
+  const { ui, field, refresh } = await researchFixture({ enabled: false });
   const history = ui.byId("mcp-services");
+  const builtin = field("history");
   const text = (node) =>
     [node.textContent, ...node.children.map(text)].join(" ");
-  const toggle = ui.byId("mcp-scope-toggle");
-  const rows = [{ service: "zotseek", calls: 2, lastAt: Date.now() }];
+  const lastAt = new Date(2026, 11, 22, 12, 35, 42).getTime();
+  const rows = [{ service: "zotseek", calls: 2, lastAt }];
   ui.manager.getMcpServiceStats = async () => rows;
   await refresh();
   assert.equal(history.children.length, 5);
+  assert.equal(ui.byId("mcp-services-count").textContent, "Services · 5");
   assert.equal(ui.byId("mcp-count").textContent, "0");
-  assert.match(text(history), /ZotSeek 2 calls/);
+  assert.match(text(builtin), /No reports yet/);
+  assert.match(text(history), /ZotSeek\s+2 calls/);
   assert.equal(text(history).match(/No reports yet/g).length, 4);
-  assert.equal(
-    history.children.at(-1).children[2].title.startsWith("Last MCP report"),
-    true,
+  const service = (id) => trackingRow(ui, id)?.item;
+  assert.equal(service("zotracer"), undefined);
+  assert.match(
+    trackingRow(ui, "zotseek").history.children[1].title,
+    /Last MCP report.*:35:42/,
   );
   assert.deepEqual(
     [...serviceActions.keys()].sort(),
-    Object.keys(SERVICE_TOOLS).sort(),
+    ["zotracer", ...Object.keys(SERVICE_TOOLS)].sort(),
   );
   for (const [id, actions] of serviceActions) {
-    const actionSet = new Set(Object.values(SERVICE_TOOLS[id]));
+    const actionSet = new Set(
+      id === "zotracer"
+        ? ["search", "metadata", "fulltext", "annotations", "notes", "write"]
+        : Object.values(SERVICE_TOOLS[id]),
+    );
     if (id === "cookjohn") {
       actionSet.add("pages");
       actionSet.add("notes");
@@ -736,21 +1602,35 @@ test("supported MCP services show identified call history, independently of pair
       [...actions].sort(),
       [...actionSet].map((a) => "mcp-" + a).sort(),
     );
+    const label =
+      id === "zotracer" ? field("actions") : service(id).children.at(-1);
+    if (id !== "zotracer") {
+      assert.equal(label.className, "mcp-service-actions");
+      assert.equal(trackingRow(ui, id).name.textContent, serviceName(id));
+    }
+    assert.notEqual(label.hidden, true);
+    assert.deepEqual(label.textContent.split(" · "), [
+      l10n.t("mcp-recordable"),
+      ...actions.map((key) => l10n.t(key)),
+    ]);
   }
-  toggle.click();
-  assert.equal(toggle.attrs["aria-expanded"], "true");
-  rows.push({ service: "cookjohn", calls: 1, lastAt: Date.now() });
+  rows.push({ service: "cookjohn", calls: 1, lastAt });
+  rows.push({ service: "zotracer", calls: 3, lastAt: lastAt + 60000 });
   await refresh(false);
-  assert.match(text(history), /cookjohn 1 call/);
-  assert.equal(history.attrs["data-expanded"], "true");
-  toggle.click();
-  assert.equal(history.attrs["data-expanded"], "false");
+  assert.match(text(history), /cookjohn\s+1 call/);
+  assert.doesNotMatch(text(history), /ZoTracer|3 calls/);
+  assert.match(text(builtin), /3 calls/);
+  assert.match(builtin.children[1].title, /:36:42/);
+  assert.doesNotMatch(text(builtin), /No reports|1 call|2 calls/);
   ui.manager.getMcpServiceStats = async () => {
     throw new Error("PRIVATE");
   };
   await refresh();
   assert.match(ui.byId("mcp-services-caption").textContent, /unavailable/);
-  assert.doesNotMatch(text(history), /PRIVATE|No reports|2 calls/);
+  assert.doesNotMatch(text(history), /PRIVATE|No reports|[123] calls?/);
+  assert.equal(text(builtin).trim(), "—");
+  assert.match(field("actions").textContent, /Search/);
+  assert.match(text(service("zotseek")), /Search/);
   assert.equal(ui.byId("mcp-count").textContent, "0");
 });
 
@@ -916,7 +1796,7 @@ test("disabled MiniMax hooks offer setup without enabling commands and still all
     "../src/dashboard/mcp-connectors.mjs"
   );
   const ui = fixture();
-  let disconnected, focused, url;
+  let disconnected, url;
   const clients = ["workbuddy", "trae", "minimax-code"];
   ui.manager.getMcpConnectorStatus = async () =>
     clients.map((client) => ({ client, lastReceived: 42 }));
@@ -949,19 +1829,79 @@ test("disabled MiniMax hooks offer setup without enabling commands and still all
   assert.match(state.className, /mcp-hooks-disabled/);
   assert.equal(ui.byId("mcp-count").textContent, "2");
   assert.equal(actions.children[0].textContent, "Setup");
-  const help = ui
-    .byId("mcp-manual-links")
-    .children.find((b) => b.textContent === "MiniMax Code");
-  help.focus = () => {
-    focused = true;
-  };
   actions.children[0].click();
-  assert.equal(ui.byId("mcp-advanced").open, true);
-  assert.equal(focused, true);
-  help.click();
   assert.match(url, /mcp\.md#minimax-code$/);
+  assert.equal(disconnected, undefined);
   const [toggle, panel] = actions.children.at(-1).children;
   toggle.click();
   await panel.children.find((b) => b.textContent === "Disconnect").click();
   assert.equal(disconnected, "minimax-code");
+});
+
+test("a stale managed hook needs explicit confirmation to move third-party reporting", async (t) => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const ui = fixture();
+  const changes = [],
+    prompts = [];
+  let accepted = false;
+  const original = globalThis.window;
+  t.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  globalThis.window = {
+    confirm(text) {
+      prompts.push(text);
+      return accepted;
+    },
+  };
+  const receiver = {
+    isEnabled: () => true,
+    inspectTracking: async () => [
+      {
+        client: "codex",
+        detected: true,
+        managed: true,
+        matcherUpdate: true,
+        nameUpdate: true,
+        issue: "other-profile",
+        delivery: { at: 30, error: "token" },
+      },
+    ],
+    switchProfile: async (id) => changes.push(id),
+  };
+  ui.manager.getMcpConnectorStatus = async () => [
+    { client: "codex", lastReceived: 20 },
+  ];
+  const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  const row = () => ui.byId("mcp-clients").children[0].children;
+  const action = () => row()[3].children[0];
+  await refresh();
+  assert.equal(row()[1].textContent, "Tracking points to another instance");
+  assert.equal(ui.byId("mcp-count").textContent, "0");
+  assert.equal(row()[2].children.length, 1);
+  assert.equal(action().textContent, "Switch third-party tracking");
+  assert.equal(
+    row()[3]
+      .children.at(-1)
+      .children[1].children.some((b) => b.textContent === "Disconnect"),
+    false,
+  );
+  assert.deepEqual(prompts, []);
+  await action().click();
+  assert.match(prompts[0], /Codex.*previous instance.*trust/);
+  assert.deepEqual(changes, []);
+  accepted = true;
+  await action().click();
+  assert.deepEqual(changes, ["codex"]);
+  receiver.switchProfile = async () => {
+    throw new Error("private");
+  };
+  await action().click();
+  assert.match(row()[1].children.at(-1).textContent, /Couldn’t complete/);
+  delete receiver.switchProfile;
+  await refresh();
+  assert.equal(action().textContent, "Setup");
 });

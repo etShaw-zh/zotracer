@@ -89,6 +89,7 @@ test("language switching and dashboard links share the same chapter IDs", () => 
     milestones: [null],
     reports: [null],
     connectors: [null],
+    skills: [null],
     profile: [null],
     share: [null],
     feedback: [null],

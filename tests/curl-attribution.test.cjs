@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { webcrypto } = require("node:crypto");
-const { loadTS } = require("./helpers/sqlite.cjs");
+const { Connection, hash, loadTS } = require("./helpers/sqlite.cjs");
 
 const tick = () => new Promise(setImmediate);
 const port = 23124;
@@ -106,6 +106,7 @@ function fixture(run, mac = true) {
   }
   return {
     receiver,
+    Server,
     calls,
     events,
     prefs,
@@ -192,6 +193,9 @@ test("explicit labels, skips, browsers, sync, foreign sockets and other clients 
   for (const headers of [
     { "x-zotracer-agent": "cursor" },
     { "x-zotracer-agent": "bogus" },
+    { "X-ZoTracer-Agent": "codex" },
+    { "X-ZoTracer-Agent": "unsupported" },
+    { "X-ZoTracer-Skip": "1" },
     { "x-zotracer-skip": "1" },
     { origin: "http://localhost" },
     { "user-agent": "Python-urllib/3.14" },
@@ -203,8 +207,48 @@ test("explicit labels, skips, browsers, sync, foreign sockets and other clients 
   await request(65536);
   await tick();
   assert.equal(calls.length, 0);
-  assert.equal(events.length, 6);
-  assert.deepEqual(events.map((e) => e.agent).filter(Boolean), ["cursor"]);
+  assert.equal(events.length, 8);
+  assert.deepEqual(events.map((e) => e.agent).filter(Boolean), [
+    "cursor",
+    "codex",
+  ]);
+});
+
+test("Codex curl calls keep their local transport and count once under the agent in SQLite and the dashboard", async (t) => {
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      DBConnection: Connection,
+      Libraries: { getAll: () => [] },
+      Utilities: { Internal: { md5: hash } },
+    },
+  });
+  const db = DatabaseManager.getInstance();
+  const { enable, request, receiver, events } = fixture((cmd, args) => {
+    if (cmd === "/usr/bin/nettop") return socket(50000, 101);
+    if (args.includes("101")) return "102 /usr/bin/curl";
+    return codex;
+  });
+  t.after(() => {
+    receiver.stop();
+    return db.cleanup();
+  });
+  await enable();
+  await request();
+  await tick();
+  assert.equal(events.length, 1);
+  assert.equal(await db.recordMcpActivity(events[0]), true);
+  assert.equal(await db.recordMcpActivity(events[0]), false);
+  const rows = await db.getDashboardActivitiesPage({ actor: "ai" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].client, "local-api");
+  assert.equal(rows[0].agent, "codex");
+  assert.equal(rows[0].service, undefined);
+  const model = await import("../src/dashboard/model.mjs");
+  assert.deepEqual([...model.clientActivityCounts(rows)], [["codex", 1]]);
+  assert.equal(
+    model.filterActivities(rows, { clients: ["unknown"] }).length,
+    0,
+  );
 });
 
 test("ambiguous pairs, wrong ports, helper failures and timeouts leave successful requests unlabelled", async () => {
@@ -250,6 +294,40 @@ test("failed requests stay uncounted and disabling discovery discards pending at
   await tick();
   assert.equal(events.length, 1);
   assert.equal(events[0].agent, undefined);
+});
+
+test("a slow local endpoint cannot reuse a curl attribution across listener or opt-in changes", async () => {
+  for (const change of ["port", "permission", "unchanged"]) {
+    const { enable, request, receiver, events, Server, calls } = fixture(
+      (cmd, args) => {
+        if (cmd === "/usr/bin/nettop") return socket(50000, 100);
+        if (args.includes("100")) return "200 /usr/bin/curl";
+        return codex;
+      },
+    );
+    await enable();
+    let finish;
+    const pending = request(50000, {
+      response: new Promise((resolve) => {
+        finish = resolve;
+      }),
+    });
+    await tick();
+    assert.equal(calls.length, 3);
+    if (change === "port") Server.port = 23119;
+    if (change === "permission") {
+      await receiver.setCurlEnabled(false);
+      await receiver.setCurlEnabled(true);
+    }
+    finish([200, {}]);
+    await pending;
+    await tick();
+    assert.deepEqual(
+      events.map((e) => [e.client, e.agent]),
+      [["local-api", change === "unchanged" ? "codex" : undefined]],
+    );
+    receiver.stop();
+  }
 });
 
 test("private server hooks may be locked before or after enabling without breaking local recording", async () => {

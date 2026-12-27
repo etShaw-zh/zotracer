@@ -152,6 +152,7 @@ function frontend(options = {}) {
     ZoTracer: {
       DatabaseManager: { getInstance: () => manager },
       Updater: options.updater,
+      Research: options.research,
     },
   };
   const ui = {
@@ -185,6 +186,7 @@ function frontend(options = {}) {
   };
   if (options.onboardingGate) ui.onboardingGate = options.onboardingGate;
   const win = {
+    addEventListener: options.addEventListener,
     confirm: options.confirm,
     browsingContext: { id: "dashboard-context" },
     document: { activeElement: { id: "" } },
@@ -1324,4 +1326,351 @@ test("the Flomo shortcut opens Data and prompts for configuration without sendin
   assert.match(f.find("settings-flomo-status").textContent, /save.*first/i);
   assert.equal(f.prefs.has(flomoPref), false);
   assert.deepEqual(f.launched, []);
+});
+
+async function updateFixture() {
+  const row = (version) => ({
+    version,
+    bundled: version,
+    latest: "",
+    mode: "notify",
+    status: "idle",
+    external: false,
+    canRevert: false,
+  });
+  const state = {
+    checking: false,
+    checkedAt: 0,
+    error: "",
+    mcp: row("2.0.0"),
+    skill: row("1.1.0"),
+  };
+  const calls = [],
+    stops = [];
+  let listener,
+    subscriptions = 0;
+  const data = (id) =>
+    state[id] || state.skills.find((skill) => skill.id === id);
+  const publish = () => listener(state);
+  const updates = {
+    getState: () => state,
+    subscribe(fn) {
+      subscriptions++;
+      listener = fn;
+      return () => {
+        calls.push("off");
+      };
+    },
+    async check() {
+      calls.push("check");
+      state.checkedAt = Date.now();
+      state.skill.latest = "1.2.0";
+      state.skill.status = "available";
+      publish();
+    },
+    async setMode(id, mode) {
+      calls.push([id, mode]);
+      data(id).mode = mode;
+      publish();
+    },
+    async install(id) {
+      calls.push(["install", id]);
+      Object.assign(data(id), {
+        version: data(id).latest,
+        status: "installed",
+        external: true,
+        canRevert: ["mcp", "skill"].includes(id),
+      });
+      publish();
+    },
+    async revert(id) {
+      calls.push(["revert", id]);
+      Object.assign(data(id), {
+        version: data(id).bundled,
+        status: "restored",
+        external: false,
+        canRevert: false,
+        mode: "manual",
+      });
+      publish();
+    },
+  };
+  const changes = [];
+  const f = frontend({
+    research: { updates, setEnabled: (value) => changes.push(value) },
+    addEventListener(event, fn) {
+      if (event === "unload") stops.push(fn);
+    },
+  });
+  const refresh = async () => {
+    f.ui.renderSettings();
+    await flush();
+  };
+  await refresh();
+  const field = (name) => f.find("research-" + name);
+  const [mcp, skill] = field("update-list").children.map((node) => {
+    const [name, status, controls] = node.children;
+    const [select, install, revert] = controls.children;
+    return { name, status, select, install, revert };
+  });
+  return {
+    f,
+    field,
+    changes,
+    refresh,
+    updates,
+    state,
+    publish,
+    calls,
+    mcp,
+    skill,
+    unload: () => stops.forEach((fn) => fn()),
+    subscriptions: () => subscriptions,
+  };
+}
+
+test("component updates live beside plugin updates with help independently collapsed", async () => {
+  const { f, field, subscriptions, refresh, calls } = await updateFixture();
+  const group = f.find("settings-group-update");
+  assert.ok(group.all().includes(field("updates")));
+  assert.equal(field("updates").tag, "details");
+  const help = field("update-help");
+  assert.equal(help.tag, "details");
+  assert.ok(help.all().includes(field("update-sync")));
+  assert.ok(help.all().includes(field("update-scope")));
+  assert.ok(!help.all().includes(field("update-check")));
+  assert.ok(!help.all().includes(field("update-list")));
+  assert.equal(subscriptions(), 1);
+  f.find("settings-tab-ai").listeners.click();
+  f.ui.switchView = (view) => {
+    assert.equal(view, "settings");
+    f.ui.view = view;
+    f.ui.renderSettings();
+  };
+  f.ui.view = "skills";
+  f.ui.openComponentUpdates();
+  assert.equal(f.ui.currentSettingsTab(), "personal");
+  assert.equal(field("updates").open, true);
+  help.open = true;
+  await refresh();
+  assert.equal(field("update-help"), help);
+  assert.equal(field("update-help").open, true);
+  assert.equal(subscriptions(), 1);
+  assert.deepEqual(calls, []);
+});
+
+test("installed extra skills appear dynamically, with independent update modes and no built-in restore", async () => {
+  const { field, state, publish, calls, skill } = await updateFixture();
+  const extra = {
+    id: "zotracer-demo",
+    name: { zh: "示例", en: "Paper Checklist" },
+    version: "1.0.0",
+    latest: "1.1.0",
+    mode: "manual",
+    status: "available",
+    canRevert: false,
+  };
+  state.skills = [{ ...extra, id: "zotracer-uninstalled", version: "" }, extra];
+  publish();
+  const rows = field("update-list").children;
+  assert.equal(rows.length, 3);
+  const [name, status, controls] = rows[2].children;
+  assert.equal(name.textContent, "Paper Checklist v1.0.0");
+  assert.match(status.textContent, /1\.1\.0/);
+  const [select, install, revert] = controls.children;
+  assert.equal(select.value, "manual");
+  assert.equal(install.hidden, false);
+  assert.equal(revert.hidden, true);
+  select.value = "auto";
+  await select.listeners.change();
+  assert.equal(skill.select.value, "notify");
+  await install.listeners.click();
+  assert.equal(name.textContent, "Paper Checklist v1.1.0");
+  assert.equal(revert.hidden, true);
+  assert.equal(field("update-indicator").textContent, "");
+  assert.deepEqual(calls, [
+    ["zotracer-demo", "auto"],
+    ["install", "zotracer-demo"],
+  ]);
+  extra.modified = true;
+  publish();
+  assert.match(field("update-indicator").textContent, /needs sync/);
+  state.skills = [];
+  publish();
+  assert.equal(field("update-list").children.length, 2);
+  await select.listeners.change();
+  assert.equal(calls.length, 2);
+});
+
+test("component updates work independently with the service off and no checks on refresh", async () => {
+  const { field, changes, refresh, skill, mcp, calls } = await updateFixture();
+  assert.equal(field("updates").hidden, false);
+  assert.equal(mcp.name.textContent, "ZoTracer MCP v2.0.0");
+  assert.equal(skill.name.textContent, "Research Notes Skill v1.1.0");
+  assert.deepEqual(
+    skill.select.children.map((n) => n.value),
+    ["manual", "notify", "auto"],
+  );
+  assert.equal(skill.select.value, "notify");
+  assert.equal(skill.install.hidden, true);
+  assert.equal(mcp.revert.hidden, true);
+  field("updates").open = true;
+  await refresh();
+  assert.deepEqual(calls, []);
+  skill.select.value = "auto";
+  await skill.select.listeners.change();
+  assert.equal(mcp.select.value, "notify");
+  assert.equal(skill.select.value, "auto");
+  await field("update-check").listeners.click();
+  assert.match(field("update-last").textContent, /Last checked/);
+  assert.match(field("update-indicator").textContent, /Update available/);
+  assert.match(skill.status.textContent, /1\.2\.0/);
+  assert.equal(mcp.install.hidden, true);
+  assert.equal(skill.install.hidden, false);
+  await skill.install.listeners.click();
+  assert.equal(skill.name.textContent, "Research Notes Skill v1.2.0");
+  assert.equal(skill.status.textContent, "Updated");
+  assert.equal(skill.revert.hidden, false);
+  assert.match(skill.revert.title, /1\.1\.0/);
+  await skill.revert.listeners.click();
+  assert.equal(skill.name.textContent, "Research Notes Skill v1.1.0");
+  assert.equal(skill.status.textContent, "Built-in version restored");
+  assert.equal(skill.revert.hidden, true);
+  assert.equal(field("update-indicator").textContent, "");
+  assert.equal(skill.select.value, "manual");
+  assert.equal(field("updates").open, true);
+  assert.deepEqual(calls, [
+    ["skill", "auto"],
+    "check",
+    ["install", "skill"],
+    ["revert", "skill"],
+  ]);
+  assert.deepEqual(changes, []);
+});
+
+test("collapsed component updates surface actionable states and clear resolved warnings", async () => {
+  const { field, state, publish, calls } = await updateFixture();
+  field("updates").open = false;
+  const check = (message) => {
+    publish();
+    assert.equal(field("update-indicator").textContent, message);
+    assert.equal(field("updates").open, false);
+  };
+  state.mcp.status = "available";
+  check("Update available");
+  for (const status of ["incompatible", "failed"]) {
+    state.mcp.status = status;
+    check("Needs attention");
+  }
+  state.mcp.status = "current";
+  state.skill.modified = true;
+  state.skill.status = "restored";
+  check("Skill needs sync");
+  assert.equal(field("update-indicator").attributes["data-warning"], "true");
+  state.skill.modified = false;
+  check("");
+  assert.equal(field("update-indicator").attributes["data-warning"], "false");
+  for (const error of ["network", "invalid"]) {
+    state.error = error;
+    check("Check failed");
+  }
+  state.error = "";
+  check("");
+  assert.deepEqual(calls, []);
+});
+
+test("Chinese restore confirmation stays visible alongside the local Skill warning", async (t) => {
+  const original = globalThis.Zotero;
+  t.after(() => {
+    if (original === undefined) delete globalThis.Zotero;
+    else globalThis.Zotero = original;
+  });
+  const { default: l10n } = await import("../src/dashboard/l10n.mjs");
+  globalThis.Zotero = {
+    Prefs: { get: (key) => (key === l10n.languagePref ? "zh-CN" : undefined) },
+  };
+  const { field, skill, state } = await updateFixture();
+  await field("update-check").listeners.click();
+  await skill.install.listeners.click();
+  assert.equal(skill.status.textContent, "已更新");
+  state.skill.modified = true;
+  await skill.revert.listeners.click();
+  assert.equal(
+    skill.status.textContent,
+    "已恢复内置版 · 本地修改已保留，请手动同步。",
+  );
+  await field("update-check").listeners.click();
+  assert.match(skill.status.textContent, /^有新版本 v1\.2\.0/);
+});
+
+test("component updates report incompatible releases, preserve modified copies and redact failures", async () => {
+  const { field, state, publish, updates, skill, mcp, calls } =
+    await updateFixture();
+  Object.assign(state.mcp, { status: "incompatible", latest: "2.1.0" });
+  state.skill.status = "modified";
+  publish();
+  assert.match(mcp.status.textContent, /Incompatible/);
+  await mcp.install.listeners.click();
+  assert.deepEqual(calls, []);
+  assert.match(skill.status.textContent, /Local edits kept/);
+  Object.assign(state.skill, { status: "current", modified: true });
+  state.mcp.status = "available";
+  publish();
+  assert.match(skill.status.textContent, /Sync manually/);
+  assert.match(field("update-indicator").textContent, /Update available/);
+  assert.match(field("update-indicator").textContent, /Skill needs sync/);
+  await mcp.install.listeners.click();
+  assert.equal(mcp.name.textContent, "ZoTracer MCP v2.1.0");
+  await mcp.revert.listeners.click();
+  assert.equal(mcp.name.textContent, "ZoTracer MCP v2.0.0");
+  assert.equal(mcp.status.textContent, "Built-in version restored");
+  assert.deepEqual(calls, [
+    ["install", "mcp"],
+    ["revert", "mcp"],
+  ]);
+  for (const [error, detail] of [
+    ["network", /connection/],
+    ["invalid", /verify/],
+    ["unpublished", /No release/],
+  ]) {
+    state.error = error;
+    publish();
+    assert.match(field("update-error").textContent, detail);
+  }
+  state.error = "";
+  state.mcp.status = "available";
+  publish();
+  updates.install = async () => {
+    throw new Error("private");
+  };
+  await mcp.install.listeners.click();
+  assert.match(field("update-error").textContent, /failed/);
+  assert.doesNotMatch(field("update-error").textContent, /private/);
+  assert.equal(mcp.install.disabled, false);
+  assert.equal(mcp.name.textContent, "ZoTracer MCP v2.0.0");
+});
+
+test("component checks block duplicate clicks and detach before late updates", async () => {
+  const { field, state, publish, updates, skill, mcp, calls, unload, refresh } =
+    await updateFixture();
+  const deferred = Promise.withResolvers();
+  updates.check = () => {
+    calls.push("check");
+    return deferred.promise;
+  };
+  const check = field("update-check");
+  const pending = check.listeners.click();
+  await refresh();
+  assert.equal(check, field("update-check"));
+  assert.equal(check.disabled, true);
+  assert.equal(skill.select.disabled, true);
+  assert.equal(mcp.select.disabled, true);
+  await check.listeners.click();
+  unload();
+  state.skill.version = "9.9.9";
+  publish();
+  deferred.resolve();
+  await pending;
+  assert.equal(skill.name.textContent, "Research Notes Skill v1.1.0");
+  assert.deepEqual(calls, ["check", "off"]);
 });

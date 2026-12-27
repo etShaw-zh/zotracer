@@ -2,7 +2,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
-async function setup(receiver = { isEnabled: () => false }) {
+function connectorCell(row, name) {
+  return row.children.find((cell) =>
+    cell.className?.split(" ").includes("mcp-" + name),
+  );
+}
+
+async function setup(receiver = { isEnabled: () => false }, research) {
   const { bindConnectors } = await import(
     "../src/dashboard/mcp-connectors.mjs"
   );
@@ -42,7 +48,9 @@ async function setup(receiver = { isEnabled: () => false }) {
     manager: {},
     view: "connectors",
   };
-  ui.refreshConnectors = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  ui.refreshConnectors = bindConnectors(ui, {
+    ZoTracer: { Mcp: receiver, Research: research },
+  });
   return { ui, byId };
 }
 
@@ -92,12 +100,13 @@ test("an unavailable receiver leaves stored history accessible", async () => {
   assert.equal(ui.colors.size, 0);
 });
 
-test("Tools shows the connector controls without a placeholder Skills page", async () => {
+test("Tools shows independent MCP and Skill pages", async () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const sequence = [
     'data-view="insights"',
     'data-l10n-id="nav-caption-tools"',
     'data-view="connectors"',
+    'data-view="skills"',
     'class="account-block"',
   ];
   let previous = -1;
@@ -111,8 +120,12 @@ test("Tools shows the connector controls without a placeholder Skills page", asy
   assert.ok(!controller.isDiscoveryView("connectors"));
   assert.match(xhtml, /id="view-connectors"[^>]+hidden="hidden"/);
   assert.match(xhtml, /id="mcp-local-enabled"/);
-  assert.doesNotMatch(xhtml, /data-view="skills"|id="view-skills"|nav-skills/);
-  assert.equal(controller.isStaticView("skills"), false);
+  assert.match(xhtml, /id="view-skills"[^>]+hidden="hidden"/);
+  assert.equal(controller.isStaticView("skills"), true);
+  assert.equal(controller.isDiscoveryView("skills"), false);
+  for (const id of ["list", "mode", "selection", "feedback"])
+    assert.match(xhtml, new RegExp('id="skills-' + id + '"'));
+  assert.doesNotMatch(xhtml, /id="skills-(?:agents|targets|rows)"/);
   assert.ok(
     xhtml.indexOf('id="mcp-enabled"') > xhtml.indexOf('id="view-connectors"'),
   );
@@ -120,9 +133,9 @@ test("Tools shows the connector controls without a placeholder Skills page", asy
   assert.match(xhtml, /id="mcp-history"/);
 });
 
-test("an old Skills link cannot replace the current dashboard view", async () => {
+test("unknown links cannot replace the current dashboard view", async () => {
   const { ui } = await setup();
-  ui.switchView("skills");
+  ui.switchView("unknown-route");
   assert.equal(ui.view, "connectors");
 });
 
@@ -145,6 +158,7 @@ test("connector status never claims live presence or old pairing and stale loads
   pending[0]([]);
   await first;
   const rows = byId("mcp-clients").children;
+  const icons = byId("mcp-icons").children;
   const { agentClients, clientName } = await import(
     "../src/dashboard/mcp-connectors.mjs"
   );
@@ -152,9 +166,22 @@ test("connector status never claims live presence or old pairing and stale loads
     rows.map((row) => row.children[0].textContent).sort(),
     [...agentClients, "proxy"].map(clientName).sort(),
   );
+  assert.deepEqual(
+    icons.map((icon) => icon.attrs["aria-controls"]),
+    rows.map((row) => row.id),
+  );
+  assert.deepEqual(
+    rows.filter((row) => !row.hidden).map((row) => row.children[0].textContent),
+    ["Gemini CLI"],
+  );
+  assert.match(icons[0].attrs["aria-label"], /Gemini CLI.*Activity received/);
+  assert.equal(icons[0].attrs["aria-pressed"], "true");
   const state = (name) =>
-    rows.find((r) => r.children[0].textContent === name).children[1]
-      .textContent;
+    connectorCell(
+      rows.find((r) => r.children[0].textContent === name),
+      "state",
+    ).textContent;
+  assert.equal(connectorCell(rows[0], "builtin"), undefined);
   for (const name of ["Cursor", "MiniMax Code", "WorkBuddy", "TRAE AI"])
     assert.equal(state(name), "Waiting for a call");
   assert.equal(state("Gemini CLI"), "Activity received");
@@ -163,7 +190,10 @@ test("connector status never claims live presence or old pairing and stale loads
     { client: "cursor", lastReceived: 900 },
   ];
   await ui.refreshConnectors();
-  assert.equal(byId("mcp-clients").children[0].children[1].textContent, "Off");
+  assert.equal(
+    connectorCell(byId("mcp-clients").children[0], "state").textContent,
+    "Off",
+  );
   ui.manager.getMcpConnectorStatus = async () => {
     throw new Error("private");
   };
@@ -172,6 +202,7 @@ test("connector status never claims live presence or old pairing and stale loads
     JSON.stringify(byId("mcp-clients")),
     /private|Activity received/,
   );
+  assert.equal(byId("mcp-icons").children.length, 0);
 });
 
 test("receipts invalidate the shared snapshot while viewing human or AI activities", async () => {
@@ -196,9 +227,11 @@ test("connector activity opens only the chosen Agent and the header returns to a
     isEnabled: () => true,
     inspectTracking: async () => [
       { client: "codex", detected: true, managed: true },
+      { client: "cursor", detected: true, managed: true },
     ],
   });
   ui.manager.getMcpConnectorStatus = async () => [
+    { client: "cursor", lastReceived: 200 },
     { client: "codex", lastReceived: 100 },
   ];
   await ui.refreshConnectors();
@@ -209,8 +242,17 @@ test("connector activity opens only the chosen Agent and the header returns to a
   ui.colors.add("#ffd400");
   ui.period = "month";
   ui.scope = "personal";
-  const row = byId("mcp-clients").children[0];
-  const view = row.children[3].children.find(
+  const [first, row] = byId("mcp-clients").children;
+  assert.equal(first.children[0].textContent, "Cursor");
+  assert.equal(row.children[0].textContent, "Codex");
+  assert.equal(row.hidden, true);
+  byId("mcp-icons").children[1].listeners.click();
+  assert.equal(first.hidden, true);
+  assert.equal(row.hidden, false);
+  assert.equal(ui.view, "connectors");
+  assert.deepEqual([...ui.selectedClients], ["cursor"]);
+  assert.equal(ui.colors.size, 1);
+  const view = connectorCell(row, "actions").children.find(
     (b) => b.textContent === "View activity",
   );
   assert.ok(view);
@@ -224,4 +266,47 @@ test("connector activity opens only the chosen Agent and the header returns to a
   ui.view = "connectors";
   byId("mcp-history").listeners.click();
   assert.equal(ui.selectedClients.size, 0);
+});
+
+test("built-in activity opens from the chosen logo's details even without a third-party receiver", async () => {
+  const now = Date.now();
+  const { ui, byId } = await setup(null, {
+    status: () => ({
+      enabled: true,
+      listening: true,
+      tracking: true,
+      paired: ["codex", "trae"],
+      last: { codex: now, trae: now - 1000 },
+    }),
+  });
+  ui.manager.getMcpConnectorStatus = async () => [];
+  await ui.refreshConnectors();
+  assert.equal(byId("research-agents-card").hidden, false);
+  assert.equal(byId("mcp-enabled").disabled, true);
+  const [first, row] = byId("research-agents").children;
+  assert.equal(first.children[0].textContent, "Codex");
+  assert.equal(row.children[0].textContent, "TRAE AI");
+  assert.equal(row.hidden, true);
+  byId("research-icons").children[1].listeners.click();
+  assert.equal(row.hidden, false);
+  assert.equal(first.hidden, true);
+  assert.equal(ui.view, "connectors");
+  const [toggle, panel] = connectorCell(row, "actions").children.at(
+    -1,
+  ).children;
+  toggle.listeners.click();
+  assert.equal(panel.hidden, false);
+  ui.switchView = (view) => {
+    ui.view = view;
+  };
+  ui.selectedClients.add("codex");
+  const view = panel.children.find(
+    (button) => button.textContent === "View activity",
+  );
+  assert.ok(view);
+  view.listeners.click();
+  assert.equal(ui.view, "activity");
+  assert.equal(byId("filter-type").value, "ai");
+  assert.deepEqual([...ui.selectedClients], ["trae"]);
+  ui.selectedClients.clear();
 });

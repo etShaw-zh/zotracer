@@ -186,22 +186,23 @@ Open **Share & export** in report details. Exports cover the full report period 
 
 ## Connectors
 
-Open **Tools → MCP** to reach **Connectors** (Beta). Check the Zotero service, local API and MCP receiver here. You can enable the two recording options independently.
+**3.0 development preview** — Open **Tools → MCP** to reach **Connectors** (Beta). The **ZoTracer MCP** and **Third-party MCP tracking** cards each start with one agent selected. Clicking a logo only changes the selection. Below the logos, check the agent’s name, status, last call or report time, setup buttons and **⋯** menu.
 
-- For **Zotero Skill and the local API**, allow local API access in Zotero, then enable **Local API tracking**. Expand **Setup details** to copy the address. Check **Last local call** after a successful item query. Queries from other apps may also count as AI research. ZoTracer does not store search terms or document contents from these requests.
-- For **MCP**, first check that your client can search via a supported service. Select **Connect**, or **Enable and connect** if the receiver is off. Follow any authorization prompts. In Codex, review and trust the ZoTracer hook in Settings or `/hooks`. Run a search and check **Last MCP report**. The timestamp shows the last receipt time, even if the client has since gone offline.
+- **ZoTracer MCP** — Enable the service at the top of the card. Set permissions and **Track built-in calls** there. Select an agent, choose **Pair and copy setup prompt** and send it the prompt. The service records built-in calls directly.
+- **Third-party MCP tracking** — Check that your agent can already search through a supported MCP service. Select the agent, choose **Connect** or **Enable and connect**, and follow the authorization prompts. In Codex, review and trust the ZoTracer hook in Settings or `/hooks`. Run a search and check the last report time.
+- **Zotero local API** — Allow local API access in Zotero, then expand **Zotero local API** below the cards and enable **Local API tracking**. Expand **Setup details** to copy the address. Check **Last local call** after a successful item query. Queries from other apps may also count as AI research. ZoTracer does not store search terms or document contents from these requests.
 
 <!-- guide:agent-setup -->
 
 ### Ask your agent to set up tracking
 
-Open the Zotero instance you want to track. Choose your client and paste its prompt into that client's chat. The agent will check your existing Zotero MCP service and help configure tracking. Review hook commands yourself before approving them. Keep tokens and API keys out of chat.
+Open the Zotero instance you want to track. On the **Third-party MCP tracking** card, select your client, choose **Copy tracking prompt** and paste it into that client’s chat. The agent will check your existing Zotero MCP service and help configure tracking. Review hook commands yourself before approving them. Keep tokens and API keys out of chat.
 
 <!-- agent-prompts -->
 
 [All client prompts and manual examples](mcp.md#client-configuration). On GitHub, select your client, expand the setup prompt and copy the English block.
 
-**Verify the connection.** The prompt includes one read-only search. When it returns, choose **View activity** beside the client. Check the time and source. One search should add one entry even if it returns several papers. If you still see **Waiting for a call**, check the Zotero instance and hook permissions. After a [DeepSeek Harness](mcp.md#deepseek-harness) update, also check compatibility of the bridge and protocol packages.
+**Verify the connection.** Check that third-party tracking and tracking for the service you use are both on. The prompt includes one read-only search. When it returns, choose **View activity** beside the client. Check the time and source. One search should add one entry even if it returns several papers. If you still see **Waiting for a call**, check the Zotero instance and hook permissions. After a [DeepSeek Harness](mcp.md#deepseek-harness) update, also check compatibility of the bridge and protocol packages.
 
 In [MiniMax Code](mcp.md#minimax-code), review the global hooks and the ZoTracer command before enabling them. [WorkBuddy desktop](mcp.md#workbuddy) and its alias WorkBd share one connection. [TRAE AI](mcp.md#trae) has one entry for both IDE editions. ZoTracer keeps an existing connection or prefers TRAE CN when detected.
 
@@ -209,9 +210,13 @@ In [MiniMax Code](mcp.md#minimax-code), review the global hooks and the ZoTracer
 
 ### Check tracked actions and sources
 
-**Supported MCP services** covers Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga. The panel shows cumulative identified calls and the last report per service. Expand **Tracked actions** to review coverage. If a client shows **Update rules**, use it and reopen the client to approve the updated hook if prompted.
+Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga. The **Third-party MCP tracking** card shows which actions ZoTracer can track, cumulative identified calls and the last report for each service.
 
-**kujenga deduplication**　When Codex uses kujenga with both local API and MCP tracking enabled, choose **Copy Codex configuration** below the service list. Follow the [setup guide](mcp.md#kujenga-with-codex) to replace the existing service entry and restart Codex. Each tool call counts once. Standalone Python scripts still count per request.
+- **Pause one service** — Turn off the switch beside a service to stop tracking new calls to it from all agents. Past activity stays visible. Agents can still call the service with the same MCP configuration and permissions.
+- **Pause all third-party tracking** — The switch at the top overrides individual switches. Turning it back on restores your choices. “Tracking 3/5” means tracking is on for three of the five services. Built-in MCP tracking and independent local API tracking are unaffected.
+- **Older hooks** — If a report omits the service name and a paused service is among the possible sources, ZoTracer skips that report. If a client shows **Update rules**, use it and reopen the client to approve the updated hook if prompted.
+
+**kujenga deduplication**　When Codex uses kujenga with both local API and third-party MCP tracking enabled, expand **Manual setup and advanced settings** and choose **Copy Codex configuration**. Follow the [setup guide](mcp.md#kujenga-with-codex) to replace the existing service entry and restart Codex. With kujenga tracking on, each tool call counts once. Standalone Python scripts still count per request.
 
 Select **AI research** to review calls across sources. Choose **View activity** beside a client for that agent’s MCP and local API calls in the selected period and libraries. **More actions → Disconnect** keeps previous records.
 
@@ -221,9 +226,18 @@ For manual setup or a proxy, expand **Manual setup and advanced settings** and f
 
 <!-- guide:skills -->
 
-### Configure an existing Zotero Skill
+### Skills
 
-In **Setup details**, select **Copy variable** and set `ZOTERO_LOCAL_BASE_URL` to the address of the Zotero instance you are using. Check it again after switching instances or ports. Skill installation and sync are unavailable in this dashboard.
+**3.0 development preview** — Open **Tools → Skill** and find the **Research Notes** card. **Refresh** checks for new skills and versions without installing them. **Component updates** opens the update settings.
+
+- Click an agent’s logo to install a missing copy. For managed copies, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
+- **Install on all**, **Update on all** and **Remove from all** apply only to eligible agents on that skill card.
+- Choose **Bulk actions** and select agent logos across cards. Each card’s checkbox selects all eligible agents on that card. Use the top bar to **Select all** or apply actions. Choose **Done** to exit.
+- For verified manual installations, including older versions, choose **Manage with ZoTracer** first. This keeps the installed version. Choose **Update** separately to upgrade it. Local edits are preserved.
+- Choose **Retry failed items** or **Retry download** after a failure. **Install local version** is available only if a new installation fails during download or verification and a local package is available.
+- Installing a skill does not connect to Zotero automatically. Choose **Configure connectors** if needed. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers. ZoTracer records calls via MCP or the local API. Coverage depends on the tool used.
+
+**Existing Zotero Skill** — In the connector’s **Setup details**, select **Copy variable** and set `ZOTERO_LOCAL_BASE_URL` to the address of the Zotero instance you are using. Check it again after switching instances or ports.
 
 <!-- guide:settings #data-and-privacy -->
 

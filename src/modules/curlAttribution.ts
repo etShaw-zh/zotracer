@@ -196,7 +196,15 @@ export class CurlAttribution {
       listeningPort() !== local.port
     )
       return;
-    return this.probe(peer.port, local.port);
+    // An endpoint can finish long after the process match. Discard it if
+    // discovery was restarted or Zotero changed listeners in the meantime.
+    const connections = this.connections;
+    const server = local.port;
+    return {
+      probe: this.probe(peer.port, server),
+      current: () =>
+        this.connections === connections && listeningPort() === server,
+    };
   }
 
   private probe(client: number, server: number) {

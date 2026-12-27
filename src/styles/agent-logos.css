@@ -1,0 +1,30 @@
+#view-skills .skill-logo,
+#view-connectors .mcp-logo {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0;
+  background: var(--tone-ffffff, #fff);
+}
+.skill-logo img,
+.mcp-logo img {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+.skill-logo::after,
+.mcp-logo::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -2px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--tone-ffffff, #fff);
+  background: var(--green);
+}

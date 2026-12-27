@@ -967,3 +967,47 @@ test("MCP service migration leaves historical calls unlabelled and tolerates ret
     [{ service: "beaver", calls: 1, lastAt: at + 1000 }],
   );
 });
+
+test("built-in calls count once per returned paper without marking third-party pairing healthy", async (t) => {
+  const { manager, tick } = await setup(t);
+  const native = {
+    ...search,
+    service: "zotracer",
+    tool: "search_papers",
+    resultCount: 3,
+    articles: ["PAPER001", "PAPER001", "PAPER002"].map((itemKey) => ({
+      itemKey,
+      libraryId: 1,
+    })),
+  };
+  assert.equal(await manager.recordMcpActivity(native), true);
+  assert.equal(await manager.recordMcpActivity(native), false);
+  assert.equal((await manager.getMcpConnectorStatus()).length, 0);
+  const summary = await manager.getDashboardSummary({ actor: "all" });
+  assert.equal(summary.ai, 1);
+  assert.equal(summary.articles, 2);
+  const [row] = await manager.getDashboardActivitiesPage({ actor: "all" });
+  assert.equal(row.service, "zotracer");
+  assert.equal(row.linkedArticles.length, 2);
+  tick(1000);
+  await manager.recordMcpActivity({
+    ...fulltext,
+    service: "beaver",
+    tool: "read_attachment",
+    action: "pages",
+  });
+  const [recent] = await manager.getMcpConnectorStatus();
+  tick(1000);
+  await manager.recordMcpActivity({ ...native, callId: "c".repeat(32) });
+  assert.equal(
+    (await manager.getMcpConnectorStatus())[0].lastReceived,
+    recent.lastReceived,
+  );
+  assert.deepEqual(
+    Array.from(await manager.getMcpServiceStats(), (r) => [r.service, r.calls]),
+    [
+      ["beaver", 1],
+      ["zotracer", 2],
+    ],
+  );
+});

@@ -131,6 +131,47 @@ function checkMiniMax(text: string) {
     throw new Error("MiniMax hook limit exceeded");
 }
 
+// A different profile is a switch candidate only when its entire rule
+// matches one we generate today. Treat paths as data, never open or execute
+// anything from the other profile. In particular, do not adopt an old token.
+function otherProfileRule(client: Client, script: string, entry: any) {
+  if (client === "deepseek-harness") return false;
+  const handler = client === "cursor" ? entry : entry?.hooks?.[0];
+  const command = handler?.command;
+  if (typeof command !== "string") return false;
+  const fields = /^"([^"]+)" "([^"]+)" ([a-z-]+) --managed$/.exec(command);
+  if (!fields || fields[3] !== client) return false;
+  const [, node, other] = fields;
+  const win = /^[A-Za-z]:\\/.test(script);
+  const sep = win ? "\\" : "/";
+  const absolute = win ? /^[A-Za-z]:\\/ : /^\//;
+  if (
+    !absolute.test(node) ||
+    !absolute.test(other) ||
+    !node.endsWith(sep + (win ? "node.exe" : "node")) ||
+    !other.endsWith(sep + "zotracer-mcp" + sep + "mcp-activity.cjs") ||
+    other.split(sep).length < 4 ||
+    other.toLowerCase() === script.toLowerCase() ||
+    /[`$%!]/.test(command) ||
+    Array.from(command).some((c) => c.charCodeAt(0) < 32)
+  )
+    return false;
+  for (const p of [node, other]) {
+    if (
+      p.includes(win ? "/" : "\\") ||
+      p
+        .split(sep)
+        .slice(1)
+        .some((part) => !part || part === "." || part === "..")
+    )
+      return false;
+  }
+  const name = client === "codex" ? handler.statusMessage : undefined;
+  if (client === "codex" && !Object.values(codexNames).includes(name))
+    return false;
+  return same(entry, ruleFor(client, command, name));
+}
+
 export function hookConfig(
   client: Client,
   original: string | undefined,
@@ -209,17 +250,36 @@ export function hookConfig(
     settings(next);
     return next;
   }
-  const manual =
-    !current && JSON.stringify(doc[group] ?? {}).includes("mcp-activity.cjs");
-  function change(connect: boolean, node: string) {
+  const references =
+    JSON.stringify([doc.hooks, doc.zotracer]).match(/mcp-activity[.]cjs/gi)
+      ?.length ?? 0;
+  if (references > 1) throw new Error("Duplicate hooks");
+  const otherIndex =
+    !current && references === 1 && (!versioned || doc.version === 1)
+      ? rules.findIndex((entry: any) => otherProfileRule(client, script, entry))
+      : -1;
+  const otherProfile = otherIndex >= 0;
+  const manual = !current && !otherProfile && references > 0;
+  function change(connect: boolean, node: string, switchProfile = false) {
     if (connect && disabled) throw new Error("MiniMax hooks disabled");
     if (manual) throw new Error("Manual configuration");
+    if (switchProfile !== otherProfile || (switchProfile && !connect))
+      throw new Error("Check the target profile");
     if (!connect && !current) return original;
     const command = '"' + node + '"' + suffix;
     if (connect && current?.command === command)
       return updateMatcher(nameUpdate ? rename() : source);
     const edit = (s: string, keys: (string | number)[], value: unknown) =>
       applyEdits(s, modify(s, keys, value, {}));
+    if (switchProfile) {
+      // Preserve the existing matcher, language, comments and every other hook.
+      const path = [group, event, otherIndex];
+      if (client !== "cursor") path.push("hooks", 0);
+      const next = edit(source, [...path, "command"], command);
+      settings(next);
+      if (minimax) checkMiniMax(next);
+      return next;
+    }
     let next = source;
     if (connect && versioned && !("version" in doc))
       next = edit(next, ["version"], 1);
@@ -240,6 +300,7 @@ export function hookConfig(
   }
   return {
     manual,
+    otherProfile,
     disabled,
     installed: !!current,
     command: current?.command,

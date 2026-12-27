@@ -135,6 +135,17 @@ type="text/css"?>
             >
             <html:span class="nav-beta">Beta</html:span>
           </html:button>
+          <html:button
+            class="nav-button"
+            data-view="skills"
+            aria-label="Skill"
+            title="Skill"
+          >
+            <html:span data-icon="sparkles"></html:span>
+            <html:span class="nav-label" data-l10n-id="nav-skills"
+              >Skill</html:span
+            >
+          </html:button>
         </html:nav>
         <html:div class="account-block">
           <html:button
@@ -236,6 +247,26 @@ type="text/css"?>
             <html:button class="page-help-button" id="mcp-refresh">
               <html:span data-icon="refresh"></html:span>
               <html:span data-l10n-id="subs-refresh">Refresh</html:span>
+            </html:button>
+          </html:div>
+          <html:div id="skills-toolbar" hidden="hidden">
+            <html:button
+              class="page-help-button"
+              id="skills-refresh"
+              type="button"
+            >
+              <html:span data-icon="refresh" aria-hidden="true"></html:span>
+              <html:span data-l10n-id="skills-refresh">Refresh</html:span>
+            </html:button>
+            <html:button
+              class="page-help-button"
+              id="skills-settings"
+              type="button"
+            >
+              <html:span data-icon="settings" aria-hidden="true"></html:span>
+              <html:span data-l10n-id="research-updates"
+                >Component updates</html:span
+              >
             </html:button>
           </html:div>
           <html:div id="milestones-toolbar" hidden="hidden">
@@ -1226,31 +1257,258 @@ type="text/css"?>
           hidden="hidden"
           data-l10n-aria-label="view-connectors-title"
         >
-          <html:section class="card mcp-overview">
-            <html:dl class="mcp-overview-grid">
-              <html:div>
-                <html:dt data-l10n-id="mcp-service">Zotero service</html:dt>
-                <html:dd
-                  ><html:span id="mcp-listening">—</html:span>
-                  <html:span id="mcp-address"></html:span
-                ></html:dd>
-              </html:div>
-              <html:div>
-                <html:dt data-l10n-id="mcp-api">Local API</html:dt>
-                <html:dd><html:span id="mcp-api-enabled">—</html:span></html:dd>
-              </html:div>
-              <html:div>
-                <html:dt data-l10n-id="mcp-receiving">MCP receiver</html:dt>
-                <html:dd><html:span id="mcp-receiving">—</html:span></html:dd>
-              </html:div>
-              <html:div>
-                <html:dt data-l10n-id="mcp-active-clients"
-                  >Clients reporting via MCP</html:dt
+          <html:section
+            class="card mcp-service-card"
+            id="research-card"
+            aria-labelledby="research-title"
+            hidden="hidden"
+          >
+            <html:div class="mcp-controls">
+              <html:div class="research-service">
+                <html:label data-l10n-title="research-scope">
+                  <html:input
+                    id="research-enabled"
+                    type="checkbox"
+                    role="switch"
+                    aria-describedby="research-scope"
+                    disabled="disabled"
+                  />
+                  <html:strong id="research-title">ZoTracer MCP</html:strong>
+                </html:label>
+                <html:span id="research-mcp-version"></html:span>
+                <html:span class="mcp-tag" data-l10n-id="skills-builtin"
+                  >Built-in</html:span
                 >
-                <html:dd id="mcp-count">—</html:dd>
               </html:div>
-            </html:dl>
-            <html:div id="mcp-local">
+              <html:div class="research-switches">
+                <html:label data-l10n-title="research-scope">
+                  <html:input
+                    id="research-context"
+                    type="checkbox"
+                    role="switch"
+                    disabled="disabled"
+                    aria-describedby="research-scope"
+                  />
+                  <html:span data-l10n-id="research-context"
+                    >Read profile, activity and radar</html:span
+                  >
+                </html:label>
+                <html:label data-l10n-title="research-scope">
+                  <html:input
+                    id="research-write"
+                    type="checkbox"
+                    role="switch"
+                    disabled="disabled"
+                    aria-describedby="research-scope"
+                  />
+                  <html:span data-l10n-id="research-write"
+                    >Add papers and notes</html:span
+                  >
+                </html:label>
+                <html:label id="research-tracking-label">
+                  <html:input
+                    id="research-tracking"
+                    type="checkbox"
+                    role="switch"
+                    disabled="disabled"
+                  />
+                  <html:span data-l10n-id="research-tracking"
+                    >Track built-in calls</html:span
+                  >
+                </html:label>
+              </html:div>
+            </html:div>
+            <html:p
+              id="research-scope"
+              class="visually-hidden"
+              data-l10n-id="research-scope"
+              >Paired agents can read your personal library, PDFs, annotations
+              and notes. These permissions apply to all paired agents.</html:p
+            >
+            <html:span
+              id="research-hint"
+              role="status"
+              hidden="hidden"
+            ></html:span>
+            <html:p id="research-error" role="status"></html:p
+            ><html:div
+              class="mcp-connections"
+              id="research-agents-card"
+              role="group"
+              aria-labelledby="research-title"
+            >
+              <html:div class="mcp-pickers">
+                <html:div
+                  id="research-icons"
+                  class="mcp-icons"
+                  role="group"
+                  data-l10n-aria-label="research-agents"
+                ></html:div>
+                <html:div id="research-missing-row" hidden="hidden">
+                  <html:button
+                    id="research-show-missing"
+                    type="button"
+                    class="text-button"
+                    aria-expanded="false"
+                    aria-controls="research-missing-icons research-missing-list"
+                    hidden="hidden"
+                  >
+                    <html:span
+                      data-icon="chevron"
+                      aria-hidden="true"
+                    ></html:span>
+                    <html:span data-l10n-id="mcp-unavailable-clients"
+                      >Clients not detected</html:span
+                    >
+                    <html:span id="research-missing-count"></html:span>
+                  </html:button>
+                </html:div>
+                <html:div
+                  class="mcp-icons"
+                  id="research-missing-icons"
+                  hidden="hidden"
+                  role="group"
+                  data-l10n-aria-label="mcp-unavailable-clients"
+                ></html:div>
+              </html:div>
+              <html:div class="mcp-details">
+                <html:div id="research-agents"></html:div>
+                <html:div id="research-missing-list" hidden="hidden"></html:div>
+              </html:div>
+            </html:div>
+
+            <html:div class="mcp-service-summary">
+              <html:span
+                id="research-actions"
+                class="mcp-service-actions"
+              ></html:span>
+              <html:span
+                id="research-history"
+                class="mcp-history-info"
+                data-l10n-title="mcp-services-history"
+              ></html:span>
+            </html:div>
+          </html:section>
+          <html:div id="mcp-prompt-feedback">
+            <html:div id="mcp-prompt-status" role="status"></html:div>
+            <html:textarea
+              id="mcp-prompt-text"
+              readonly="readonly"
+              hidden="hidden"
+              rows="5"
+              aria-labelledby="mcp-prompt-status"
+            ></html:textarea>
+          </html:div>
+          <html:section
+            class="card mcp-service-card"
+            id="mcp-third-party"
+            aria-labelledby="mcp-third-title"
+          >
+            <html:div class="mcp-controls">
+              <html:label>
+                <html:input
+                  id="mcp-enabled"
+                  type="checkbox"
+                  role="switch"
+                  disabled="disabled"
+                  data-l10n-aria-label="mcp-enabled"
+                  aria-describedby="mcp-shared-tracking"
+                />
+                <html:strong id="mcp-third-title" data-l10n-id="mcp-third-party"
+                  >Third-party MCP tracking</html:strong
+                >
+              </html:label>
+              <html:span id="mcp-services-count"></html:span>
+              <html:span
+                id="mcp-reported"
+                class="mcp-summary-state"
+              ></html:span>
+            </html:div>
+            <html:div id="mcp-sync-error" role="status"></html:div>
+            <html:p id="mcp-health" role="status"></html:p>
+            <html:p id="mcp-feedback" role="status"></html:p>
+            <html:div
+              class="mcp-connections"
+              id="mcp-agents-card"
+              role="group"
+              aria-labelledby="mcp-third-title"
+            >
+              <html:div class="mcp-pickers">
+                <html:div
+                  id="mcp-icons"
+                  class="mcp-icons"
+                  role="group"
+                  data-l10n-aria-label="research-agents"
+                ></html:div>
+                <html:div id="mcp-missing-row" hidden="hidden">
+                  <html:button
+                    id="mcp-show-missing"
+                    type="button"
+                    class="text-button"
+                    aria-expanded="false"
+                    aria-controls="mcp-missing-icons mcp-missing-list"
+                    hidden="hidden"
+                  >
+                    <html:span
+                      data-icon="chevron"
+                      aria-hidden="true"
+                    ></html:span>
+                    <html:span data-l10n-id="mcp-unavailable-clients"
+                      >Clients not detected</html:span
+                    >
+                    <html:span id="mcp-missing-count"></html:span>
+                  </html:button>
+                </html:div>
+                <html:div
+                  class="mcp-icons"
+                  id="mcp-missing-icons"
+                  hidden="hidden"
+                  role="group"
+                  data-l10n-aria-label="mcp-unavailable-clients"
+                ></html:div>
+              </html:div>
+              <html:div class="mcp-details">
+                <html:div id="mcp-clients"></html:div>
+                <html:div id="mcp-missing-list" hidden="hidden"></html:div>
+              </html:div>
+            </html:div>
+
+            <html:div class="mcp-service-caption">
+              <html:span id="mcp-shared-tracking"></html:span>
+              <html:span id="mcp-services-caption"></html:span>
+            </html:div>
+            <html:ul
+              id="mcp-services"
+              data-l10n-aria-label="mcp-services-title"
+            ></html:ul>
+          </html:section>
+          <html:section class="card" id="mcp-extras">
+            <html:details id="mcp-local">
+              <html:summary>
+                <html:span data-l10n-id="mcp-local-title"
+                  >Zotero local API</html:span
+                >
+                <html:span
+                  id="mcp-local-state"
+                  class="mcp-summary-state"
+                  role="status"
+                ></html:span>
+              </html:summary>
+              <html:dl class="mcp-overview-grid">
+                <html:div>
+                  <html:dt data-l10n-id="mcp-service">Zotero service</html:dt>
+                  <html:dd
+                    ><html:span id="mcp-listening">—</html:span>
+                    <html:span id="mcp-address"></html:span
+                  ></html:dd>
+                </html:div>
+                <html:div>
+                  <html:dt data-l10n-id="mcp-api">Local API</html:dt>
+                  <html:dd
+                    ><html:span id="mcp-api-enabled">—</html:span></html:dd
+                  >
+                </html:div>
+              </html:dl>
               <html:div class="mcp-controls">
                 <html:label>
                   <html:input
@@ -1266,20 +1524,9 @@ type="text/css"?>
                     >Local API tracking</html:span
                   >
                 </html:label>
-                <html:span id="mcp-local-state" role="status"></html:span>
-                <html:span id="mcp-local-last"></html:span>
-                <html:label id="mcp-curl" hidden="hidden">
-                  <html:input
-                    id="mcp-curl-enabled"
-                    type="checkbox"
-                    role="switch"
-                    disabled="disabled"
-                    aria-describedby="mcp-curl-info"
-                  />
-                  <html:span data-l10n-id="mcp-curl-label"
-                    >Identify curl sources (experimental)</html:span
-                  >
-                </html:label>
+                <html:span id="mcp-local-last"></html:span
+              ></html:div>
+              <html:div class="mcp-service-actions" id="mcp-local-actions">
               </html:div>
               <html:details id="mcp-local-details">
                 <html:summary>
@@ -1335,6 +1582,20 @@ type="text/css"?>
                     activity. ZoTracer saves no search terms or content for
                     these calls.</html:p
                   >
+                  <html:div class="mcp-controls">
+                    <html:label id="mcp-curl" hidden="hidden">
+                      <html:input
+                        id="mcp-curl-enabled"
+                        type="checkbox"
+                        role="switch"
+                        disabled="disabled"
+                        aria-describedby="mcp-curl-info"
+                      />
+                      <html:span data-l10n-id="mcp-curl-label"
+                        >Identify curl sources (experimental)</html:span
+                      >
+                    </html:label>
+                  </html:div>
                   <html:p
                     id="mcp-curl-info"
                     hidden="hidden"
@@ -1344,48 +1605,25 @@ type="text/css"?>
                   >
                 </html:div>
               </html:details>
-            </html:div>
-          </html:section>
-          <html:section class="card mcp-clients-card">
-            <html:div class="mcp-controls">
-              <html:label>
-                <html:input
-                  id="mcp-enabled"
-                  type="checkbox"
-                  role="switch"
-                  disabled="disabled"
-                />
-                <html:span data-l10n-id="mcp-enabled"
-                  >Receive MCP activity</html:span
-                >
-              </html:label>
-              <html:span id="mcp-sync-error" role="status"></html:span>
-            </html:div>
-            <html:section
-              class="mcp-catalog"
-              aria-labelledby="mcp-services-title"
-            >
-              <html:div class="mcp-controls">
-                <html:h3
-                  id="mcp-services-title"
-                  data-l10n-id="mcp-services-title"
-                  >Supported MCP services</html:h3
-                >
-                <html:span id="mcp-services-caption"></html:span>
-                <html:button
-                  id="mcp-scope-toggle"
-                  class="text-button"
-                  type="button"
-                  aria-expanded="false"
-                  aria-controls="mcp-services"
-                >
-                  <html:span data-l10n-id="mcp-coverage"
-                    >Tracked actions</html:span
-                  >
-                  <html:span aria-hidden="true" class="mcp-caret"></html:span>
-                </html:button>
+            </html:details>
+            <html:details id="mcp-advanced">
+              <html:summary data-l10n-id="mcp-advanced"
+                >Manual setup and advanced settings</html:summary
+              >
+              <html:div class="research-endpoint">
+                <html:strong>ZoTracer MCP</html:strong>
+                <html:code id="research-url"></html:code>
               </html:div>
-              <html:ul id="mcp-services"></html:ul>
+              <html:div class="mcp-controls mcp-manual-status">
+                <html:h3 data-l10n-id="mcp-third-party"
+                  >Third-party MCP tracking</html:h3
+                >
+                <html:span id="mcp-receiving">—</html:span>
+                <html:span data-l10n-id="mcp-active-clients"
+                  >Third-party clients reporting</html:span
+                >
+                <html:strong id="mcp-count">—</html:strong>
+              </html:div>
               <html:div class="mcp-controls" id="mcp-kujenga" hidden="hidden">
                 <html:strong
                   id="mcp-kujenga-title"
@@ -1406,52 +1644,6 @@ type="text/css"?>
                   >
                 </html:button>
               </html:div>
-            </html:section>
-            <html:p id="mcp-feedback" role="status"></html:p>
-            <html:p id="mcp-health" role="status"></html:p>
-            <html:table class="data-table mcp-connections">
-              <html:thead
-                ><html:tr>
-                  <html:th scope="col" data-l10n-id="mcp-client"
-                    >Client</html:th
-                  >
-                  <html:th scope="col" data-l10n-id="mcp-state">Status</html:th>
-                  <html:th scope="col" data-l10n-id="mcp-last"
-                    >Last MCP report</html:th
-                  >
-                  <html:th scope="col" data-l10n-id="mcp-actions"
-                    >Actions</html:th
-                  >
-                </html:tr></html:thead
-              >
-              <html:tbody id="mcp-clients"></html:tbody>
-              <html:tbody
-                ><html:tr id="mcp-missing-row" hidden="hidden"
-                  ><html:td colspan="4">
-                    <html:button
-                      id="mcp-show-missing"
-                      type="button"
-                      class="text-button"
-                      aria-expanded="false"
-                      aria-controls="mcp-missing-list"
-                      hidden="hidden"
-                    >
-                      <html:span
-                        data-icon="chevron"
-                        aria-hidden="true"
-                      ></html:span>
-                      <html:span data-l10n-id="mcp-unavailable-clients"
-                        >Clients not detected</html:span
-                      >
-                      <html:span id="mcp-missing-count"></html:span>
-                    </html:button> </html:td></html:tr
-              ></html:tbody>
-              <html:tbody id="mcp-missing-list" hidden="hidden"></html:tbody>
-            </html:table>
-            <html:details id="mcp-advanced">
-              <html:summary data-l10n-id="mcp-advanced"
-                >Manual setup and advanced settings</html:summary
-              >
               <html:p data-l10n-id="mcp-setup"
                 >For manual setup, enable receiving and copy the token.</html:p
               >
@@ -1472,6 +1664,77 @@ type="text/css"?>
               </html:div>
               <html:div id="mcp-manual-links"></html:div>
             </html:details>
+          </html:section>
+        </html:section>
+        <html:section
+          id="view-skills"
+          class="view-panel"
+          hidden="hidden"
+          data-l10n-aria-label="view-skills-title"
+        >
+          <html:section
+            class="card"
+            id="skills-catalog"
+            aria-labelledby="skills-catalog-title"
+          >
+            <html:div class="skills-heading">
+              <html:h2 id="skills-catalog-title" data-l10n-id="skills-catalog"
+                >Available skills</html:h2
+              >
+              <html:button
+                type="button"
+                id="skills-mode"
+                class="text-button"
+                aria-pressed="false"
+                aria-controls="skills-selection skills-list"
+              ></html:button>
+              <html:button
+                type="button"
+                id="skills-connectors"
+                class="text-button"
+                aria-describedby="skills-hint"
+                data-l10n-title="skills-hint"
+              >
+                <html:span data-l10n-id="skills-connectors"
+                  >Set up connectors</html:span
+                >
+                <html:span data-icon="arrow" aria-hidden="true"></html:span>
+              </html:button>
+              <html:span
+                id="skills-hint"
+                class="visually-hidden"
+                data-l10n-id="skills-hint"
+                >Installing a skill does not connect Zotero. Use the built-in
+                MCP, a third-party MCP or the local API.</html:span
+              >
+            </html:div>
+            <html:div id="skills-selection" hidden="hidden">
+              <html:label id="skills-choose-all">
+                <html:input type="checkbox" id="skills-all" />
+                <html:span data-l10n-id="discovery-select-all"
+                  >Select all</html:span
+                >
+              </html:label>
+              <html:span id="skills-selected" role="status"></html:span>
+              <html:div class="skill-actions" id="skills-batch"></html:div>
+            </html:div>
+            <html:div
+              id="skills-feedback"
+              role="status"
+              aria-live="polite"
+            ></html:div>
+            <html:p id="skills-none" hidden="hidden" data-l10n-id="skills-none"
+              >No agents found.</html:p
+            >
+            <html:div id="skills-list"></html:div>
+            <html:div id="skills-copy-status" role="status"></html:div>
+            <html:textarea
+              id="skills-copy-text"
+              hidden="hidden"
+              rows="3"
+              readonly="readonly"
+              aria-labelledby="skills-copy-status"
+            ></html:textarea>
           </html:section>
         </html:section>
         <html:section

@@ -789,3 +789,83 @@
 #settings-flomo-save:enabled:hover {
   background: #056649;
 }
+
+/* Component releases have their own feed, independently of plugin updates. */
+#research-updates > summary {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 44px;
+}
+#research-update-indicator {
+  margin-inline-start: auto;
+  color: var(--green);
+  text-align: end;
+  font-size: 12px;
+}
+.research-update-header,
+.research-update-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.research-update-header {
+  padding-bottom: 12px;
+}
+#research-update-check {
+  order: 1;
+  margin-inline-start: auto;
+}
+.research-update-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: center;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.research-update-state {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.research-update-state:empty {
+  display: none;
+}
+.research-update-controls {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-content: end;
+}
+.research-update-row:has(.research-update-state:empty)
+  .research-update-controls {
+  grid-row: 1;
+}
+#research-update-indicator[data-warning="true"],
+.research-update-row[data-warning="true"] .research-update-state {
+  color: var(--settings-warning, #9d5c10);
+}
+#research-update-help {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+#research-update-help p {
+  line-height: 1.55;
+  margin: 0 0 8px;
+}
+@container (max-width: 660px) {
+  .research-update-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .research-update-row .research-update-controls,
+  .research-update-row:has(.research-update-state:empty)
+    .research-update-controls {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: start;
+    margin-top: 4px;
+  }
+}

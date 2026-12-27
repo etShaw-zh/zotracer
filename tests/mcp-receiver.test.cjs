@@ -129,6 +129,185 @@ test("MCP endpoint is opt-in, survives restarts, rotates on re-enable and unregi
   assert.equal(endpoints[route], Other);
 });
 
+// Each pair here also occurs without a service name on older signed hooks.
+// Use shared aliases so a service preference cannot become a tool-name ban.
+const serviceCalls = [
+  ["54yyyu", "zotero_search_items", "search"],
+  ["kujenga", "zotero_search_items", "search"],
+  ["beaver", "get_item_details", "metadata"],
+  ["cookjohn", "get_item_details", "metadata"],
+  ["zotseek", "find_similar", "search"],
+];
+
+test("each third-party switch filters only that service and fails closed for ambiguous legacy tools", async () => {
+  const env = setup();
+  const { receiver, events } = env;
+  const token = await env.enable();
+  let refreshes = 0,
+    sequence = 0;
+  receiver.onReceipt(() => refreshes++);
+  const send = async (fields) => {
+    const callId = (++sequence).toString(16).padStart(32, "0");
+    const data = { ...search, ...fields, callId };
+    assert.equal(await env.endpoint().init(request(data, token)), 204);
+  };
+  for (const [off, tool, action] of serviceCalls) {
+    const start = events.length;
+    await receiver.setServiceEnabled(off, false);
+    await send({ tool, action });
+    if (off === "beaver") await send({ tool: "list_items" });
+    assert.equal(events.length, start, off);
+    const expected = [];
+    for (const [service, tool, action] of serviceCalls) {
+      assert.equal(receiver.isServiceEnabled(service), service !== off);
+      await send({ service, tool, action });
+      if (service !== off) expected.push(service);
+    }
+    assert.deepEqual(
+      events.slice(start).map((e) => e.service),
+      expected,
+    );
+    // Disabling an unrelated adapter must not suppress legacy hooks.
+    await send({ tool: off === "beaver" ? "search" : "list_items" });
+    assert.equal(events.length, start + expected.length + 1);
+    assert.equal(events.at(-1).service, undefined);
+    await receiver.setServiceEnabled(off, true);
+    await send({ tool, action });
+    assert.equal(events.length, start + expected.length + 2);
+    assert.equal(events.at(-1).service, undefined);
+    assert.equal(refreshes, events.length);
+  }
+});
+
+test("service preferences persist without enabling the endpoint, rotating its token or changing native tracking", async () => {
+  const env = setup();
+  const { receiver, prefs, events } = env;
+  for (const [id] of serviceCalls)
+    assert.equal(receiver.isServiceEnabled(id), true);
+  assert.equal(prefs.size, 0);
+  for (const [id] of serviceCalls) await receiver.setServiceEnabled(id, false);
+  assert.equal(receiver.isEnabled(), false);
+  await env.enable();
+  await receiver.setEnabled(false);
+  const token = await env.enable();
+  const since = receiver.enabledSince();
+  receiver.stop();
+  const next = env.create();
+  for (const [id] of serviceCalls)
+    assert.equal(next.isServiceEnabled(id), false);
+  const send = () =>
+    env.endpoint().init(request({ ...search, service: "kujenga" }, token));
+  assert.equal(await send(), 204);
+  assert.equal(events.length, 0);
+  const native = {
+    ...search,
+    service: "zotracer",
+    tool: "search_papers",
+    libraryId: null,
+  };
+  assert.equal(await next.recordNative(native), true);
+  assert.deepEqual(events, [native]);
+  await next.setServiceEnabled("kujenga", true);
+  assert.equal(await send(), 204);
+  assert.equal(events[1].service, "kujenga");
+  assert.equal(next.enabledSince(), since);
+  assert.equal(next.isServiceEnabled("54yyyu"), false);
+  next.stop();
+});
+
+test("invalid service identifiers, non-boolean values and stopped receivers cannot change preferences", async () => {
+  const { receiver, prefs } = setup();
+  for (const id of [
+    "zotracer",
+    "local-api",
+    "proxy",
+    "unknown",
+    "__proto__",
+    "toString",
+    "beaver.enabled",
+    null,
+    ["beaver"],
+  ]) {
+    assert.equal(receiver.isServiceEnabled(id), false);
+    await assert.rejects(async () => receiver.setServiceEnabled(id, false));
+  }
+  for (const value of [0, 1, null, undefined, "false", {}])
+    await assert.rejects(async () =>
+      receiver.setServiceEnabled("beaver", value),
+    );
+  receiver.stop();
+  await assert.rejects(async () => receiver.setServiceEnabled("beaver", false));
+  assert.equal(prefs.size, 0);
+});
+
+test("a disabled service still validates the receipt and pairing before skipping all library lookups", async () => {
+  const env = setup();
+  const { receiver, Zotero, events, prefs } = env;
+  const token = await env.enable();
+  await receiver.setServiceEnabled("beaver", false);
+  let lookups = 0;
+  Zotero.Groups.getLibraryIDFromGroupID = () => {
+    lookups++;
+    return 6;
+  };
+  Zotero.Items.getByLibraryAndKeyAsync = async () => {
+    lookups++;
+  };
+  const data = {
+    ...search,
+    service: "beaver",
+    tool: "list_items",
+    groupId: 123,
+    targets: [{ itemKey: "PAPER001" }],
+  };
+  const send = (message) => env.endpoint().init(message);
+  const signed = request(data, token);
+  assert.equal(
+    await send({ ...signed, data: { ...data, resultCount: 2 } }),
+    403,
+  );
+  assert.equal(await send(request({ ...data, query: "PRIVATE" }, token)), 400);
+  assert.equal(await send(request({ ...data, tool: "search" }, token)), 400);
+  assert.equal(await send(signed), 204);
+  signed.headers["x-zotracer-managed"] = "1";
+  assert.equal(await send(signed), 403);
+  prefs.set("extensions.zotero.zotracer.mcp.connected.codex", "1");
+  assert.equal(await send(signed), 204);
+  assert.equal(lookups, 0);
+  assert.deepEqual(events, []);
+});
+
+test("turning off a service while resolving a paper prevents a later write and notification", async () => {
+  const env = setup();
+  const token = await env.enable();
+  const started = Promise.withResolvers(),
+    pending = Promise.withResolvers();
+  let refreshes = 0;
+  env.receiver.onReceipt(() => refreshes++);
+  env.Zotero.Items.getByLibraryAndKeyAsync = async () => {
+    started.resolve();
+    return pending.promise;
+  };
+  const receipt = env.endpoint().init(
+    request(
+      {
+        ...search,
+        service: "beaver",
+        tool: "read_attachment",
+        action: "pages",
+        itemKey: "PDF12345",
+      },
+      token,
+    ),
+  );
+  await started.promise;
+  await env.receiver.setServiceEnabled("beaver", false);
+  pending.resolve({ libraryID: 5, key: "PAPER123", isRegularItem: () => true });
+  assert.equal(await receipt, 204);
+  assert.equal(refreshes, 0);
+  assert.deepEqual(env.events, []);
+});
+
 test("kujenga setup requires an active MCP receiver and a listening local API, and serializes configuration changes", async () => {
   const { receiver, prefs, Zotero } = setup();
   let prepared = 0;
@@ -148,6 +327,10 @@ test("kujenga setup requires an active MCP receiver and a listening local API, a
   await assert.rejects(receiver.prepareKujenga());
   assert.equal(prepared, 0);
   prefs.set("httpServer.localAPI.enabled", true);
+  await receiver.setServiceEnabled("kujenga", false);
+  await assert.rejects(receiver.prepareKujenga());
+  assert.equal(prepared, 0);
+  await receiver.setServiceEnabled("kujenga", true);
   const preparing = receiver.prepareKujenga();
   await assert.rejects(receiver.prepareKujenga());
   assert.equal(await preparing, "codex-config");

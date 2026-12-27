@@ -1,0 +1,180 @@
+# ZoTracer MCP · 文献随记 / Research Notes
+
+**3.0 开发预览，尚未发布。** · **Unreleased 3.0 development preview.**
+
+[中文](#中文) · [English](#english) · [工具清单 / Tools](#tools)
+
+## 中文
+
+**ZoTracer MCP** 让本机 Agent 访问个人文库和获准使用的研究记录。**文献随记 Skill** 帮 Agent 判断何时适合查重、回顾旧笔记或提出保存建议。Agent 仍可在库外检索。**ZoTracer** 可以记录实际的文库操作，普通聊天和外网检索不会自动归档。
+
+### 首次接入
+
+1. 保持目标 Zotero 实例运行。打开 **研究面板 → 工具 → 连接器**，在 **ZoTracer MCP** 卡片顶部开启服务。两张卡片各自默认选中一个 Agent，点击图标只切换选择。
+2. 在 **ZoTracer MCP** 卡片选择 Agent，核对图标下方的客户端名称和配对状态。点 **配对并复制指令**，已配对时点 **复制配置指令**。每个客户端单独配对。只将指令发给对应客户端，按提示加载配置并授权。勿分享凭据或配置文件。
+3. 优先使用 HTTP。若客户端无法设置请求头，可改用随包提供的 Python 3 标准输入输出桥接。两种方式选一种。配对指令只配置 MCP，不安装或修改技能。可以单独使用 MCP，也可以稍后在 **工具 → 技能** 安装文献随记。
+4. 保留默认的 **记录内置调用**，让 Agent 完成一次只读验证。若配置时已经验证，无需重复查询。对照所选 Agent 的 **最近调用** 和 **活动明细 → AI 科研** 的新增记录。
+
+> 请只调用一次 ZoTracer MCP 的 `search_papers`，参数用 `{"limit":1}`。告诉我最近添加的文献题名，不继续查询详情，不写入文库。
+
+### 调整权限和撤销配对
+
+在 **ZoTracer MCP** 卡片顶部调整权限和调用记录开关。已配对的 Agent 可读取个人文库中的可见文献、PDF 文本、批注和笔记。群组库和已排除的条目不在范围内。服务在本机运行，工具返回的内容会交给所选 Agent 处理。
+
+- **读取研究画像、活动和文献雷达** 与 **新增文献和笔记** 默认关闭，分别授权，对所有已配对的 Agent 生效。更改后可让客户端刷新工具列表。写入还需在 Zotero 中逐次确认。若结果不明，先核对文库再决定是否重试。
+- 关闭服务可暂停访问并保留配对。选中 Agent，点 **⋯ → 撤销配对** 可使其凭据失效，服务关闭时也可操作。撤销配对会保留已安装的技能。若要清理客户端中的 MCP 配置，请在该客户端移除。
+
+### 为选定的 Agent 安装、更新或移除技能
+
+打开 **研究面板 → 工具 → 技能**。当前只内置 **文献随记**。点 **刷新** 可重新检测 Agent 并从 GitHub 获取技能目录，不会下载或安装技能。
+
+- **单个 Agent**　在技能卡片上单击 Agent 图标即可安装。已由 ZoTracer 管理时，单击会提示确认移除，即使有新版也是如此。右键点击图标可单独 **更新** 或 **查看安装目录**。
+- **整张卡片**　**一键安装** 补齐缺少的副本，**一键更新** 升级可更新的副本，**一键移除** 只移除未经修改的受管副本。操作仅限这张卡片的技能。
+- **自选范围**　点 **批量管理**，在不同卡片上点击要处理的 Agent 图标。勾选卡片可选中该卡所有可管理的 Agent，顶部 **全选** 覆盖所有卡片。用顶部按钮批量操作，点 **完成** 退出。
+
+**手动安装的副本**　对于可验证的副本（含旧版），单击图标会提示确认 **纳入管理**。确认后保留原版本，需要升级时再右键点 **更新**。ZoTracer 会保留本地改动和 MCP 配对。部分客户端需重启才能生效。
+
+**安装或更新失败**　按提示点 **重试失败项** 或 **重试下载**，只重试状态和版本仍符合条件的失败项。仅当新安装时下载或校验失败，且本机已有可用技能包，才会显示 **安装本地版本**。更新失败会保留已安装版本。
+
+### 文献随记什么时候出现
+
+安装技能不会自动连接 Zotero。尚未连接时，点 **配置连接器**，可使用内置 MCP、第三方 MCP 或本地 API。在 **文献随记** 卡片点 **复制体验指令**，粘贴到 Agent 中发送，试着只读回顾近期阅读并找出值得深入的问题。
+
+ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括检索、阅读、查看批注和笔记、添加文献和笔记，具体取决于所用工具和追踪设置。
+
+不需要在问题里写出 Zotero。可以从「这两项研究评估的都是写作能力，为什么结论相反？」开始。Agent 会优先比较你提供的材料。有值得回看的发现时，它可以建议整理一条对照笔记。只要成稿、翻译或润色时，一般不会附加保存建议。
+
+想找旧文章时，提供题名片段或 DOI。希望保留想法时，可以说「这个疑问下次做综述时还有用，帮我记一下」。去向不明确时，先在对话里看草稿。确认存到 Zotero 后才写入。不同客户端对自动触发的支持各异。
+
+### 管理技能和 MCP 的组件更新
+
+在 **偏好设置 → 常规 → 版本更新** 展开 **组件更新**，或在 **技能** 页点 **组件更新** 直达。可分别为 ZoTracer MCP、文献随记和已下载的其他技能选择更新方式。
+
+启用内置服务后，默认 **每天检查** 并提示新版。选择 **自动更新** 会立即检查并安装兼容的新版，之后每天检查。选择 **手动** 可停止该组件的后台检查。需要手动升级时，在 **组件更新** 中点 **检查更新**，再点目标组件的 **立即更新**。
+
+从设置更新技能或自动更新时，ZoTracer 会同步所有已纳入管理且未经修改的副本。若只想更新部分 Agent，请在 **工具 → 技能 → 批量管理** 中选中对应图标并点 **更新**。若希望其他客户端保持原版本，请将该技能设为 **手动**。只有随插件提供的组件可 **恢复内置版**，恢复后该组件切回手动模式。
+
+检查更新从项目的 GitHub 获取版本清单，不发送文库数据、对话或配对凭据。MCP 可更新工具定义、说明、提示和受限配置，执行代码仍随 ZoTracer 升级。网络或校验失败会保留当前可用版本。第三方 MCP 不受影响。更新后可在 Agent 中刷新工具或重开会话。[组件维护与发布](research-component-updates.md)
+
+### 与第三方 MCP 共用
+
+检索遵循你和工作区的设置。已有 Beaver 偏好时可继续用它找文献，用授权的 ZoTracer 工具回顾阅读或研究画像。没有指定偏好时，优先使用已配对的内置服务。同一次查询不用再换服务重复执行。
+
+在 **第三方 MCP 追踪** 卡片顶部开启接收，选择 Agent，点 **复制追踪指令** 发给它，或点 **一键接入** 并按提示授权。每个 Agent 接入一次即可追踪 Beaver、ZotSeek 和 54yyyu、cookjohn、kujenga 的 Zotero MCP。
+
+图标下方显示所选 Agent 的接入状态和最近上报时间。两张卡片底部按服务汇总所有 Agent 的已识别调用，显示可记录的操作、累计调用次数和最近上报时间。
+
+- 关闭某个第三方服务的追踪开关，会暂停记录所有 Agent 对它的新调用。历史记录保留，Agent 仍可正常调用，MCP 配置和访问权限不变。
+- 卡片顶部总开关优先。关闭后暂停全部第三方追踪，重新开启时沿用各服务的设置。内置 MCP 和独立的本地 API 追踪不受影响。
+- 旧版钩子上报时若未注明服务，且可能的来源中包含已暂停的服务，ZoTracer 会跳过这次记录。
+
+如果显示 **追踪指向其他实例**，先核对查询服务使用的 Zotero。仅在需要把该客户端的第三方追踪移到当前实例时，点 **切换第三方追踪** 并确认。原实例将停止通过这条钩子接收活动。内置配对、文库和查询服务保持不变，历史调用不会补记。核对客户端的钩子信任提示和自定义规则，必要时重新打开客户端。
+
+按需展开下方的 **Zotero 本地 API** 和 **手动接入与高级设置**。同时开启本地 API 和第三方 MCP 追踪后，Codex 用户可在高级设置的 **kujenga 去重** 中配置启动器。
+
+内置调用由服务直接计数，无需另装钩子。一次检索返回多篇文献仍计一次，追加详情查询会另计。读取研究记录、列出工具、取消保存或因重复而未新增的操作不计入内置活动。关闭 **记录内置调用** 可停止统计，服务仍可使用。
+
+## English
+
+**ZoTracer MCP** gives a local agent access to your personal library and permitted research history. The optional **Research Notes Skill** suggests when to check duplicates, revisit notes or save an idea. Your agent can still search outside Zotero. **ZoTracer** tracks library operations without automatically archiving chats or web searches.
+
+### Pair and verify
+
+1. Keep the intended Zotero instance open. In the dashboard, go to **Tools → MCP** and enable the service at the top of the **ZoTracer MCP** card. Each card starts with one agent selected. Clicking a logo only changes the selection.
+2. Select an agent on the **ZoTracer MCP** card and check its name and pairing status below the logos. Choose **Pair and copy setup prompt** or, for a paired client, **Copy setup prompt**. Pair each client separately. Send only the prompt to that client and finish setup and approval there. Keep credentials and configuration files private.
+3. Use HTTP when available. If the client cannot set request headers, use the bundled Python 3 stdio adapter instead. Configure one transport. The pairing prompt configures MCP only. It leaves skills untouched. You can use MCP on its own or install Research Notes later under **Tools → Skill**.
+4. Leave **Track built-in calls** on for the default read-only check. If setup already ran the check, skip the prompt below. Compare the selected agent’s **Last call** time with the new entry in **Activity Details → AI research**.
+
+> Call ZoTracer MCP’s `search_papers` once with `{"limit":1}`. Give me the title of my most recently added paper. Skip follow-up lookups and writes.
+
+### Permissions and revocation
+
+Set permissions and call logging at the top of the **ZoTracer MCP** card. Paired agents can read visible personal papers, PDF text, annotations and notes. Group libraries and excluded items are out of scope. The service runs locally. Your selected agent receives the tool results.
+
+- **Read profile, activity and radar** and **Add papers and notes** start off. Both permissions apply to every paired agent. Refresh the client’s tool list after changes. Confirm each write in Zotero. If the result is unclear, check the library before retrying.
+- Turning off the service preserves pairings. Open the client’s **⋯** menu and choose **Revoke access** to invalidate its credential, even while the service is off. Revoking access leaves installed skills in place. Remove any remaining MCP configuration in the client itself.
+
+### Install, update or remove skills for selected agents
+
+Open **Tools → Skill** in the dashboard. **Research Notes** is the only bundled skill. **Refresh** detects agents again and fetches the catalog from GitHub without downloading or installing skills.
+
+- **One agent** — Click an agent’s logo on a skill card to install a missing copy. For a managed copy, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
+- **One card** — **Install on all** adds missing copies. **Update on all** upgrades eligible copies. **Remove from all** removes only unmodified copies managed by ZoTracer. Each action applies only to that card’s skill.
+- **Custom selection** — Choose **Bulk actions** and click agent logos across cards. A card’s checkbox selects all eligible agents on that card. **Select all** at the top covers every card. Apply actions from the top bar, then choose **Done** to exit.
+
+**Manual copies** — For a verified manual installation, including an older version, click the logo and confirm **Manage with ZoTracer**. This keeps the installed version. To upgrade it, right-click the logo and choose **Update**. ZoTracer preserves local edits and MCP pairings. Some clients need a restart.
+
+**Failed installations or updates** — Choose **Retry failed items** or **Retry download**. Only failed items that still qualify for the same versions are retried. **Install local version** appears only when a new installation fails during download or verification and a local package is available. Failed updates keep the installed version.
+
+### When Research Notes helps
+
+Installing a skill does not connect to Zotero automatically. If needed, choose **Configure connectors** to set up the built-in MCP, a third-party MCP or the local API. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers and possible follow-up questions.
+
+ZoTracer records calls via MCP or the local API. Depending on the tool and tracking settings, this can include searches, reading, viewing annotations and notes, and adding papers and notes.
+
+Try “These two studies both measure writing ability. Why do they disagree?” Your agent can compare the material you provide and offer a single note about the disagreement. A request for translation, proofreading or just the finished paragraph generally needs no save prompt.
+
+Give a title fragment or DOI to revisit a paper. If you say “Keep this question for my next review” without naming a destination, expect a draft in chat first. Confirm the destination before saving to Zotero. Automatic invocation depends on your client.
+
+### Manage skill and MCP component updates
+
+Go to **Settings → General → Version updates** and expand **Component updates**, or choose **Component updates** on the **Skill** page. Set a separate update mode for ZoTracer MCP, Research Notes and each additional skill you have downloaded.
+
+With the built-in service enabled, **Check daily** shows available updates here by default. **Update automatically** checks and installs compatible updates immediately and then daily. **Manual** disables background checks for that component. Choose **Check for updates** and then **Update now** to install a specific update.
+
+Automatic updates and updates from Settings sync all unmodified copies managed by ZoTracer. To update just a few agents, select their logos under **Tools → Skill → Bulk actions** and choose **Update**. Set the skill to **Manual** to keep other agents on their current versions. **Restore built-in version** is available for bundled components only and switches that component to manual mode.
+
+Checks request the project’s GitHub manifest without sending library data, conversations or pairing credentials. MCP updates cover tool definitions, descriptions, instructions and limited settings. Executable code ships with ZoTracer. A failed download or validation keeps the working version. Third-party MCP services are unaffected. Refresh the client’s tools or start a new session after updating.
+
+### Using third-party MCP services
+
+Your agent follows your tool and workspace preferences. You can keep Beaver for paper searches and use authorized ZoTracer tools for reading history or research profiles. With no preference set, the paired built-in service is preferred. Reuse results across services.
+
+Enable **Third-party MCP tracking** at the top of the card and select an agent. Choose **Copy tracking prompt** and send the prompt to your agent, or choose **Connect** and follow the authorization prompts. Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga.
+
+The selected agent’s status and last report time appear below the logos. The bottom of each card shows the actions ZoTracer can track for each service, its total identified calls across all agents and its last report time.
+
+- Turn off a service’s switch to stop tracking new calls to it from all agents. Past activity stays visible. Agents can still call the service with the same MCP configuration and permissions.
+- The top switch overrides individual switches. Turn it off to pause all third-party tracking. Turn it back on to resume with your saved choices. Built-in MCP tracking and independent local API tracking are unaffected.
+- If an older hook omits the service name and a paused service is among the possible sources, ZoTracer skips that report.
+
+If you see **Tracking points to another instance**, check which Zotero instance handles your queries. Choose **Switch third-party tracking** and confirm only if you want to move this client's third-party tracking here. The previous instance stops receiving events through that hook. Switching preserves built-in pairing, library data and query services. Past activity is not replayed. Review trust prompts and custom hooks, then reopen the client if needed.
+
+Expand **Zotero local API** or **Manual setup and advanced settings** below as needed. With both local API and third-party tracking enabled, Codex users can configure the launcher under **kujenga deduplication** in advanced settings.
+
+The built-in service counts calls directly. Skip extra reporting hooks. A search counts once regardless of result count. A follow-up lookup counts separately. Research history queries, listing tools, cancelled saves and duplicate saves that add nothing do not count. Turning off **Track built-in calls** leaves the service available.
+
+## Tools
+
+| 工具 / Tool                     | 用途                               | Purpose                                                         |
+| ------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| **默认只读 / Read only**        |                                    |                                                                 |
+| `search_papers`                 | 检索文献，省略关键词按添加时间倒序 | Search metadata or omit the query for recent additions          |
+| `get_paper`                     | 查看元数据、摘要和 PDF 键          | Get metadata, abstract and PDF keys                             |
+| `read_pdf`                      | 按字符偏移读取 PDF 文本            | Read PDF text by character offset                               |
+| `get_annotations`               | 查看高亮、批注和评论               | Read attachment annotations and comments                        |
+| `get_notes`                     | 按文献键或笔记键读取笔记           | Read notes by paper or note key                                 |
+| `find_related_notes`            | 按文本查找笔记                     | Find notes by text                                              |
+| `check_duplicates`              | 按 DOI 或题名查重                  | Check DOI or title matches                                      |
+| **研究记录 / Research history** |                                    |                                                                 |
+| `get_research_profile`          | 读取已保存的研究画像和方法         | Read the saved profile and methods                              |
+| `get_recent_reading`            | 查看本人近期阅读                   | List papers you recently opened                                 |
+| `get_top_focus`                 | 按关注分查看高频文献               | Rank papers by focus score                                      |
+| `get_reading_history`           | 回顾单篇文献的阅读、批注和笔记活动 | Review your reading, annotation and note activity for one paper |
+| `get_research_activity`         | 按时间和参与者回顾活动             | Review activity by period and actor                             |
+| `get_radar_recommendations`     | 查看已保存的雷达推荐               | Read a saved radar issue                                        |
+| `get_research_context`          | 汇总画像、近期阅读、高频关注和雷达 | Combine profile, recent reading, focus and radar                |
+| **新增 / Additions**            |                                    |                                                                 |
+| `save_paper`                    | 按核实的书目信息新增文献           | Add a paper from verified metadata                              |
+| `save_note`                     | 新建独立笔记或子笔记               | Create a standalone or child note                               |
+| `save_research_idea`            | 保存研究灵感                       | Save an idea as a note                                          |
+| `save_research_question`        | 保存待验证的问题                   | Save a question to revisit                                      |
+| `save_literature_synthesis`     | 在一条笔记中综合多篇文献           | Save a synthesis with source links                              |
+
+**研究回顾 / Research example** · `get_research_context` · `{"days":14,"limit":3}`
+
+**确认后新增笔记 / Create a note after approval** · `save_research_question` · `{"title":"观察期与研究结果","content":"观察期长短是否会影响结果？"}`
+
+笔记使用纯文本。填写 `itemKey` 可将笔记附在指定文献下，省略则新建独立笔记。`sourceKeys` 最多可关联 12 篇已核实的文库文献。
+
+Notes accept plain text. Set `itemKey` for a child note or omit it for a standalone note. Use `sourceKeys` to link up to 12 verified papers in your library.

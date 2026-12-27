@@ -22,6 +22,10 @@ function loadTS(file, globals = {}, cache = new Map()) {
         return globals.__imports[name];
       if (name.startsWith(".")) {
         const target = path.resolve(path.dirname(file), name);
+        if (target.endsWith(".json")) {
+          const data = require(target);
+          return { ...data, default: data };
+        }
         if (fs.existsSync(target + ".ts"))
           return loadTS(target + ".ts", globals, cache);
         if (fs.existsSync(target) && target.endsWith(".mjs"))

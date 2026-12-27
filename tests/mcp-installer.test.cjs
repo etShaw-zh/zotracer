@@ -296,6 +296,219 @@ test("a stale update cannot rewrite a manual hook or an edited managed rule", as
   assert.equal(disk.get(file), custom);
 });
 
+function alternateProfile(client = "codex", win = false) {
+  const env = setup(win);
+  const { at, files, node, disk, vault, Zotero } = env;
+  const [, signal, config] = cases.find(([id]) => id === client);
+  const file = at(config);
+  const otherRoot = at("Another Zotero profile/zotracer-mcp");
+  const { hookConfig } = loadTS("src/modules/mcpConfig.ts");
+  const { McpConnectors } = loadTS("src/modules/mcpConnectors.ts", { Zotero });
+  const connectors = new McpConnectors(files, vault);
+  const script = files.join(otherRoot, "mcp-activity.cjs");
+  const original = hookConfig(client, undefined, script, "zh").change(
+    true,
+    node,
+  );
+  disk.set(at(signal), "directory");
+  disk.set(file, original);
+  const move = () => connectors.change(client, true, async () => {}, true);
+  return { ...env, file, otherRoot, original, connectors, move };
+}
+
+test("switching profiles is explicit, scoped and keeps the previous profile private", async () => {
+  for (const [client] of cases) {
+    if (client === "deepseek-harness") continue;
+    for (const win of [false, true]) {
+      const {
+        r,
+        info,
+        root,
+        files,
+        disk,
+        prefs,
+        secrets,
+        file,
+        otherRoot,
+        original,
+        move,
+      } = alternateProfile(client, win);
+      const reads = [];
+      for (const op of ["read", "exists", "write"]) {
+        const existing = files[op];
+        files[op] = async (p, ...args) => {
+          reads.push(p);
+          return existing(p, ...args);
+        };
+      }
+      const before = new Map(disk);
+      const state = await info(client);
+      assert.equal(state.issue, "other-profile", client);
+      assert.equal(state.managed, false);
+      assert.equal(state.detected, true);
+      assert.ok(!JSON.stringify(state).includes("Another Zotero profile"));
+      await assert.rejects(r.connect(client));
+      await assert.rejects(r.disconnect(client));
+      assert.deepEqual(disk, before);
+      assert.equal(prefs.size, 0);
+      assert.equal(secrets.size, 0);
+      await move();
+      assert.equal(
+        disk.get(file),
+        original.replace("Another Zotero profile", "Zotero profile"),
+      );
+      assert.equal((await info(client)).issue, undefined);
+      assert.match(secrets.get(client), /^[0-9a-f]{32}$/);
+      assert.equal(
+        disk.get(files.join(root, client + ".token")),
+        secrets.get(client),
+      );
+      assert.equal(
+        reads.some((p) => p.startsWith(otherRoot)),
+        false,
+      );
+      await assert.rejects(move());
+    }
+  }
+});
+
+test("profile switch edits only the command and preserves localized labels, JSONC and unrelated commands", async () => {
+  const { disk, file, original, move, info } = alternateProfile();
+  const before = original
+    .replace('"command":', '/* user comment */ "command":')
+    .replace(
+      '"PostToolUse": [',
+      '"PostToolUse": [\n// keep my hook\n{"hooks":[{"command":"echo mine"}]},',
+    );
+  disk.set(file, before);
+  await move();
+  assert.equal(
+    disk.get(file),
+    before.replace("Another Zotero profile", "Zotero profile"),
+  );
+  assert.equal((await info("codex")).nameUpdate, true);
+});
+
+test("profile switching leaves the DeepSeek bridge and disabled MiniMax handlers alone", async () => {
+  const { deepSeekPatch } = loadTS("src/modules/mcpConfig.ts");
+  const deep = alternateProfile("deepseek-harness");
+  const foreignBridge = deepSeekPatch(
+    undefined,
+    deep.files.join(deep.otherRoot, "deepseek-hooks.json"),
+  ).change(true);
+  deep.disk.set(deep.file, foreignBridge);
+  assert.equal((await deep.info("deepseek-harness")).issue, "manual");
+  await assert.rejects(deep.move());
+  assert.equal(deep.disk.get(deep.file), foreignBridge);
+
+  const mini = alternateProfile("minimax-code");
+  const disabled = mini.original.replace('"enabled": true', '"enabled": false');
+  mini.disk.set(mini.file, disabled);
+  assert.equal((await mini.info("minimax-code")).issue, "hooks-disabled");
+  await assert.rejects(mini.move());
+  assert.equal(mini.disk.get(mini.file), disabled);
+});
+
+test("a profile switch cannot disconnect or install when the managed command has disappeared", async () => {
+  const { disk, file, original, move, connectors, secrets } =
+    alternateProfile();
+  await assert.rejects(connectors.change("codex", false, async () => {}, true));
+  assert.equal(disk.get(file), original);
+  disk.delete(file);
+  await assert.rejects(move());
+  assert.equal(disk.has(file), false);
+  assert.equal(secrets.size, 0);
+});
+
+test("foreign scripts require one exact managed rule for this client, never manual, legacy or conflicting rules", async () => {
+  const { r, disk, file, original, info, move, secrets } = alternateProfile();
+  const doc = JSON.parse(original);
+  const entry = doc.hooks.PostToolUse[0];
+  const extra = (rule) =>
+    JSON.stringify({ hooks: { PostToolUse: [entry, rule] } });
+  for (const text of [
+    original.replace(" --managed", ""),
+    original.replace("codex --managed", "cursor --managed"),
+    original.replace("zotracer-mcp/", "manual/"),
+    original.replace("Another Zotero profile", "an/../other"),
+    original.replace("/usr/bin/node", "/usr/bin/other"),
+    original.replace("/usr/bin/node", "./node"),
+    original.replace("Another Zotero profile", "$HOME"),
+    original.replace(entry.matcher, legacyMatcher("codex")),
+    original.replace("ZoTracer · 记录 Zotero 文献操作", "User label"),
+    original.replace('"timeout": 3', '"timeout": 30'),
+    extra(entry),
+    extra({ hooks: [{ command: "node /tmp/mcp-activity.cjs" }] }),
+    extra(
+      JSON.parse(original.replace("Another Zotero profile", "Zotero profile"))
+        .hooks.PostToolUse[0],
+    ),
+  ]) {
+    assert.notEqual(text, original);
+    disk.set(file, text);
+    const state = await info("codex");
+    assert.ok(["manual", "conflict"].includes(state.issue), state.issue);
+    await assert.rejects(move());
+    await assert.rejects(r.connect("codex"));
+    assert.equal(disk.get(file), text);
+    assert.equal(secrets.size, 0);
+  }
+  disk.set(file, "{}");
+  await assert.rejects(move());
+  assert.equal(disk.get(file), "{}");
+});
+
+test("profile switch rolls back on concurrent edits and on a failed enable", async () => {
+  const { connectors, disk, file, original, move, secrets, files } =
+    alternateProfile();
+  const snapshot = new Map(disk);
+  await assert.rejects(
+    connectors.change(
+      "codex",
+      true,
+      async () => {
+        throw new Error("busy");
+      },
+      true,
+    ),
+  );
+  assert.deepEqual(disk, snapshot);
+  assert.equal(secrets.size, 0);
+  const previous = files.write;
+  files.write = async (p, ...args) => {
+    if (p === file) disk.set(file, original + "\n// concurrent edit");
+    await previous(p, ...args);
+  };
+  await assert.rejects(move());
+  snapshot.set(file, original + "\n// concurrent edit");
+  assert.deepEqual(disk, snapshot);
+  assert.equal(secrets.size, 0);
+});
+
+test("a leftover local pairing cannot opt another profile into repair, and may be revoked separately", async () => {
+  const { r, info, disk, file, original, secrets, connectors } =
+    alternateProfile();
+  disk.set(file, "{}");
+  await r.connect("codex");
+  const previous = secrets.get("codex");
+  disk.set(file, original);
+  const state = await info("codex");
+  assert.equal(state.managed, true);
+  assert.equal(state.issue, "other-profile");
+  assert.equal(await connectors.codexHookHere(), false);
+  await assert.rejects(r.connect("codex"));
+  await assert.rejects(r.updateCodexName());
+  assert.equal(disk.get(file), original);
+  await r.switchProfile("codex");
+  assert.equal(await connectors.codexHookHere(), true);
+  await assert.rejects(r.switchProfile("codex"));
+  assert.notEqual(previous, secrets.get("codex"));
+  disk.set(file, original);
+  assert.equal(await r.disconnect("codex"), "revoked");
+  assert.equal(disk.get(file), original);
+  assert.ok(!secrets.has("codex"));
+});
+
 test("repair and disconnect recognize legacy rules before a matcher upgrade", async () => {
   const { r, disk, at, root, info } = setup();
   const file = at(".codex/hooks.json");

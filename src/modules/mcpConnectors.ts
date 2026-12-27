@@ -30,7 +30,13 @@ function fileChanges(files: ConnectorFiles) {
     },
   };
 }
-type Issue = "node" | "manual" | "conflict" | "repair" | "hooks-disabled";
+type Issue =
+  | "node"
+  | "manual"
+  | "conflict"
+  | "repair"
+  | "hooks-disabled"
+  | "other-profile";
 const deliveryErrors = [
   "network",
   "timeout",
@@ -256,6 +262,19 @@ function paths(files: ConnectorFiles) {
   };
 }
 
+// Skill installation needs only the presence of an agent, not a working
+// Node runtime, configured hooks, or a reporting credential.
+export async function detectedAgents(files: ConnectorFiles) {
+  const locations = paths(files);
+  const found = await Promise.all(
+    clients.map(async (client) => {
+      const location = await locations.locate(client).catch(() => null);
+      return location?.detected ? client : undefined;
+    }),
+  );
+  return found.filter((client): client is Client => !!client);
+}
+
 export class McpConnectors {
   constructor(
     private files: ConnectorFiles,
@@ -304,6 +323,19 @@ export class McpConnectors {
     }
   }
 
+  // Check just the existing Codex rule. A historical pairing timestamp alone
+  // doesn't prove that kujenga's hook is still routed to this profile.
+  async codexHookHere() {
+    const f = this.files;
+    const { path } = await paths(f).locate("codex");
+    const hooks = hookConfig(
+      "codex",
+      await f.read(path),
+      f.join(f.root, "mcp-activity.cjs"),
+    );
+    return hooks.installed && !hooks.matcherUpdate;
+  }
+
   private async inspect(
     client: Client,
     locations: ReturnType<typeof paths>,
@@ -337,6 +369,7 @@ export class McpConnectors {
     if (hooks.disabled) issue = "hooks-disabled";
     else if (hooks.manual || bridge?.manual) issue = "manual";
     else if (!node && (detected || managed)) issue = "node";
+    else if (hooks.otherProfile) issue = "other-profile";
     else if (
       managed &&
       (!installed ||
@@ -348,7 +381,7 @@ export class McpConnectors {
       issue = "repair";
     const state: State = {
       client,
-      detected: detected || managed || !!hooks.manual,
+      detected: detected || managed || !!hooks.manual || hooks.otherProfile,
       managed,
       since: connectorSince(client),
       issue,
@@ -367,8 +400,8 @@ export class McpConnectors {
         const after = hooks.rename();
         if (after !== before) await f.write(config, after, before);
       },
-      changes(connect: boolean): Snapshot[] {
-        const next = hooks.change(connect, node);
+      changes(connect: boolean, switchProfile: boolean): Snapshot[] {
+        const next = hooks.change(connect, node, switchProfile);
         return [
           {
             path: config,
@@ -497,16 +530,22 @@ export class McpConnectors {
     );
   }
 
-  async change(id: string, connect: boolean, enable: () => Promise<void>) {
+  async change(
+    id: string,
+    connect: boolean,
+    enable: () => Promise<void>,
+    switchProfile = false,
+  ) {
     const client = clients.find((c) => c === id);
     if (!client) throw new Error("Unknown connector");
+    if (switchProfile && !connect) throw new Error("Invalid profile switch");
     const f = this.files;
     const locations = paths(f);
     const node = await locations.node();
     let plan, configs;
     try {
       plan = await this.inspect(client, locations, node);
-      configs = plan.changes(connect);
+      configs = plan.changes(connect, switchProfile);
     } catch (error) {
       // A user edit can prevent removing a command. Still allow revocation
       // without rewriting the changed file.
@@ -536,7 +575,8 @@ export class McpConnectors {
       : undefined;
     const fresh =
       connect &&
-      (!plan.state.managed ||
+      (switchProfile ||
+        !plan.state.managed ||
         !/^[0-9a-f]{32}$/.test(previous) ||
         plan.state.issue === "repair" ||
         failure?.error === "token" ||

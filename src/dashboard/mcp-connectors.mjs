@@ -1,69 +1,20 @@
 import l10n from "./l10n.mjs";
 import { copyTextToClipboard } from "./clipboard.mjs";
-import { aiCategoryDefinitions, serviceName } from "./model.mjs";
+import { bindServiceTracking } from "./mcp-services.mjs";
 import { connectorRows } from "./connector-model.mjs";
+import { bindResearch } from "./research-connectors.mjs";
 import {
   bindLocalCopy,
+  bindPromptCopy,
+  clientList,
   clientMenus,
   connectorDates,
 } from "./connector-controls.mjs";
 
-const guide = "https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md";
-// These are tracked actions, independent of the client's connection state.
-const allActions = aiCategoryDefinitions.map((category) => category.labelId);
-export const serviceActions = new Map([
-  ["beaver", allActions.filter((key) => key !== "mcp-fulltext")],
-  ["54yyyu", allActions],
-  ["cookjohn", allActions],
-  ["kujenga", ["mcp-search", "mcp-metadata", "mcp-fulltext"]],
-  ["zotseek", ["mcp-search"]],
-]);
+export { serviceActions } from "./mcp-services.mjs";
 
-function renderServices(ui, stats) {
-  const dates = connectorDates();
-  const number = new Intl.NumberFormat(l10n.locale());
-  const history = new Map(stats?.map((row) => [row.service, row]));
-  const nodes = [];
-  for (const [id, actions] of serviceActions) {
-    const row = history.get(id);
-    const item = ui.node("li", row ? "has-reports" : "");
-    const name = ui.node("strong", "", serviceName(id));
-    const count = ui.node(
-      "span",
-      "mcp-service-count",
-      row
-        ? l10n.t(
-            row.calls === 1
-              ? "activity-call-count-one"
-              : "activity-call-count-other",
-            { count: number.format(row.calls) },
-          )
-        : stats
-          ? l10n.t("mcp-no-reports")
-          : "—",
-    );
-    item.append(name, count);
-    if (row?.lastAt) {
-      const date = ui.node("span", "mcp-service-date", dates.short(row.lastAt));
-      date.title = l10n.t("mcp-last") + " · " + dates.full(row.lastAt);
-      date.setAttribute("aria-label", date.title);
-      item.append(date);
-    }
-    item.append(
-      ui.node(
-        "span",
-        "mcp-service-actions",
-        actions.map((key) => l10n.t(key)).join(" · "),
-      ),
-    );
-    nodes.push(item);
-  }
-  ui.byId("mcp-services").replaceChildren(...nodes);
-  ui.text(
-    "mcp-services-caption",
-    l10n.t(stats ? "mcp-services-history" : "mcp-services-error"),
-  );
-}
+const guide = "https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md";
+
 const clients = new Map([
   ["codex", "Codex"],
   ["claude-code", "Claude Code"],
@@ -109,19 +60,24 @@ export function bindConnectors(ui, zotero) {
     curl = ui.byId("mcp-curl-enabled"),
     kujenga = ui.byId("mcp-kujenga-copy"),
     copy = ui.byId("mcp-copy"),
-    list = ui.byId("mcp-clients"),
-    missing = ui.byId("mcp-missing-list"),
-    expand = ui.byId("mcp-show-missing"),
     reload = ui.byId("mcp-refresh");
   const receiver = zotero?.ZoTracer?.Mcp;
-  const coverage = ui.byId("mcp-scope-toggle");
-  let expanded = false;
-  coverage.addEventListener("click", () => {
-    expanded = !expanded;
-    coverage.setAttribute("aria-expanded", String(expanded));
-    ui.byId("mcp-services").setAttribute("data-expanded", String(expanded));
+  const external = clientList(ui, "mcp", "mcp-clients");
+  const agents = clientList(ui, "research", "research-agents");
+  const agentButtons = new Map();
+  const services = bindServiceTracking(ui, receiver, (id) => {
+    if (id === "kujenga") syncKujenga(receiver.diagnostics?.());
   });
   const setAddress = bindLocalCopy(ui, zotero);
+  const { copy: copyPrompt, clear: clearPrompt } = bindPromptCopy(ui, zotero);
+  const research = bindResearch(ui, zotero, {
+    clients: agentClients,
+    clientName,
+    copyPrompt,
+    clearPrompt,
+    refresh,
+    syncRows: syncAgentButtons,
+  });
   const menus = clientMenus(ui);
   let notice;
   let busy = false,
@@ -131,20 +87,16 @@ export function bindConnectors(ui, zotero) {
     notice = client ? { client, key } : null;
     ui.text("mcp-feedback", key && !client ? l10n.t(key) : "");
   };
-  function showMissing(show) {
-    missing.hidden = !show;
-    expand.setAttribute("aria-expanded", String(show));
-  }
-  showMissing(false);
-  expand.addEventListener("click", () => showMissing(missing.hidden));
   const open = (client) =>
     zotero.launchURL(guide + (client ? "#" + client : ""));
 
-  // Keep the button outside the periodically rebuilt service list so live
-  // receipts do not replace a focused button or clear its copy instructions.
   let kujengaResult;
   function syncKujenga(info) {
-    const both = local.checked && toggle.checked && !!receiver?.prepareKujenga;
+    const both =
+      local.checked &&
+      toggle.checked &&
+      !!receiver?.prepareKujenga &&
+      receiver.isServiceEnabled?.("kujenga") !== false;
     ui.byId("mcp-kujenga").hidden = !both;
     const codex = devices?.get("codex");
     const paired = codex?.managed && !codex.issue && !codex.matcherUpdate;
@@ -166,15 +118,17 @@ export function bindConnectors(ui, zotero) {
     syncKujenga(info);
     const key = localState(info);
     ui.text("mcp-local-state", l10n.t(key));
-    ui.byId("mcp-local-state").className = key;
+    ui.byId("mcp-local-state").className = "mcp-summary-state " + key;
   }
   function indicator(id, value, on = "mcp-on", off = "mcp-off") {
     ui.text(id, value ? l10n.t(on) : l10n.t(off));
     ui.byId(id).className = value ? "mcp-indicator on" : "mcp-indicator";
   }
   function sync() {
+    research.sync();
     toggle.checked = !!receiver?.isEnabled();
     toggle.disabled = busy || !receiver;
+    services.sync(toggle.checked, busy);
     copy.disabled = busy || !toggle.checked;
     reload.disabled = busy;
     const info = receiver?.diagnostics?.();
@@ -243,8 +197,9 @@ export function bindConnectors(ui, zotero) {
           config &&
           (await copyTextToClipboard(config, zotero, globalThis.window));
         kujengaResult = copied ? "mcp-kujenga-copied" : "mcp-kujenga-failed";
-      } else if (action === "connect") {
-        await receiver.connect(client);
+      } else if (action === "connect" || action === "switch-profile") {
+        if (action === "switch-profile") await receiver.switchProfile(client);
+        else await receiver.connect(client);
         message(client === "codex" ? "mcp-review" : "mcp-next", client);
       } else if (action === "rename") {
         await receiver.updateCodexName();
@@ -265,7 +220,10 @@ export function bindConnectors(ui, zotero) {
     } finally {
       busy = false;
       sync();
-      if (action !== "copy" && ui.view === "connectors") await refresh();
+      if (action !== "copy" && ui.view === "connectors") {
+        await refresh();
+        if (client && notice?.client === client) external.select(client);
+      }
     }
   }
   toggle.addEventListener("change", () => change("toggle"));
@@ -275,55 +233,196 @@ export function bindConnectors(ui, zotero) {
   copy.addEventListener("click", () => change("copy"));
   ui.byId("mcp-guide").addEventListener("click", () => open());
   const manual = ui.byId("mcp-manual-links");
-  const instructions = new Map();
   for (const client of clients.keys()) {
     const button = ui.node("button", "text-button", clientName(client));
     button.addEventListener("click", () => open(client));
     manual.append(button);
-    instructions.set(client, button);
   }
   function history(client) {
-    // Agent history includes tagged local calls, even though only signed
-    // MCP reports can change the client's reception state.
+    // History includes the built-in service and tagged local calls. Only
+    // third-party reports can change third-party connection status.
     ui.colors.clear();
     ui.activityColorsOpen = false;
     ui.openActivityDetails("ai", client);
   }
   ui.byId("mcp-history").addEventListener("click", () => history());
 
+  function clientEntry(client, row, tone) {
+    const [, state, last] = row.children;
+    return {
+      client,
+      row,
+      tone,
+      name: clientName(client),
+      icon: clientIcon(client),
+      status: state.textContent,
+      detail: last.title || last.textContent,
+    };
+  }
+
+  function clientButton(client, key, handler, style = "") {
+    const b = ui.node("button", "text-button " + style, l10n.t(key));
+    b.type = "button";
+    b.setAttribute("aria-label", clientName(client) + " · " + b.textContent);
+    b.addEventListener("click", handler);
+    return b;
+  }
+
+  function syncAgentButtons() {
+    for (const [client, { prompt, revoke }] of agentButtons) {
+      prompt.disabled = !research.canCopy(client);
+      if (revoke) revoke.disabled = !research.canRevoke(client);
+    }
+  }
+
+  function showTracking(client) {
+    const row = external.select(client) || ui.byId("mcp-third-party");
+    row.scrollIntoView?.({ block: "center" });
+    row.focus?.({ preventScroll: true });
+  }
+
+  // Pairing and built-in activity belong to the agent, regardless of whether
+  // a third-party hook exists or points to a different Zotero profile.
+  function renderAgent(client, date) {
+    const row = ui.node("div", "mcp-detail");
+    const paired = research.paired(client);
+    const time = research.last(client);
+    const builtin = ui.node(
+      "span",
+      paired ? "mcp-builtin is-paired" : "mcp-builtin",
+      research.pairingLabel(client),
+    );
+    builtin.setAttribute("data-label", l10n.t("research-builtin-column"));
+    const last = ui.node(
+      "span",
+      "mcp-date",
+      time
+        ? date.short(time)
+        : !paired
+          ? "—"
+          : l10n.t(
+              !research.active(client) || !research.tracking()
+                ? "research-no-calls"
+                : "research-waiting",
+            ),
+    );
+    last.title = date.full(time);
+    last.setAttribute("data-label", l10n.t("research-last"));
+
+    const button = (key, handler, style) =>
+      clientButton(client, key, handler, style);
+    const prompt = button(
+      paired ? "mcp-copy-prompt" : "research-pair",
+      () => research.copy(client, paired),
+      "mcp-primary mcp-prompt",
+    );
+    prompt.append(ui.icon("copy"));
+    prompt.title = !research.enabled()
+      ? l10n.t("research-enable-hint")
+      : !research.listening()
+        ? l10n.t("mcp-stopped")
+        : "ZoTracer MCP · " + prompt.textContent;
+
+    const more = [
+      button("mcp-activity", () => history(client), "mcp-activity"),
+    ];
+    const device = devices?.get(client);
+    if (
+      device?.detected &&
+      !device.managed &&
+      !device.issue &&
+      receiver?.connect
+    ) {
+      more.push(
+        button("mcp-external-connect", async () => {
+          if (busy || devices?.get(client) !== device) return;
+          await change("connect", client);
+          if (ui.view === "connectors") showTracking(client);
+        }),
+      );
+    }
+    more.push(
+      button("mcp-external-manage", () => showTracking(client)),
+      button("mcp-copy-external", () => copyPrompt(client, clientName(client))),
+      button("mcp-configure", () => open(client)),
+    );
+    let revoke;
+    if (paired) {
+      revoke = button(
+        "research-revoke",
+        () => research.revoke(client),
+        "mcp-revoke",
+      );
+      more.push(revoke);
+    }
+    agentButtons.set(client, { prompt, revoke });
+    const action = ui.node("div", "mcp-actions");
+    action.append(
+      prompt,
+      menus.create("research-" + client, clientName(client), ...more),
+    );
+    row.append(
+      ui.node("strong", "mcp-client", clientName(client)),
+      builtin,
+      last,
+      action,
+    );
+    return clientEntry(client, row, paired ? "active" : "idle");
+  }
+
+  function renderAgents() {
+    menus.close();
+    agentButtons.clear();
+    ui.byId("research-agents-card").hidden = !research.available();
+    const visible = [],
+      hidden = [];
+    if (research.available()) {
+      const date = connectorDates();
+      const sorted = [...agentClients].sort(
+        (a, b) =>
+          Number(research.paired(b)) - Number(research.paired(a)) ||
+          (research.last(b) || 0) - (research.last(a) || 0),
+      );
+      for (const client of sorted) {
+        const device = devices?.get(client);
+        const missing =
+          device && !device.detected && !device.managed && !device.issue;
+        (missing && !research.paired(client) ? hidden : visible).push(
+          renderAgent(client, date),
+        );
+      }
+    }
+    agents.replace(visible, hidden);
+    syncAgentButtons();
+  }
+
   function renderClient(
     { client, device, time, status, failed, repair, previous },
     date,
   ) {
-    const { managed, detected, issue, delivery } = device || {};
-    const row = ui.node("tr");
-    const name = ui.node("td", "mcp-client", clientName(client));
-    const image = ui.node("img");
-    image.setAttribute("src", clientIcon(client));
-    image.setAttribute("alt", "");
-    name.append(image);
-    const action = ui.node("td", "mcp-actions");
-    const button = (key, handler, style = "") => {
-      const b = ui.node("button", "text-button " + style, l10n.t("mcp-" + key));
-      b.type = "button";
-      b.setAttribute("aria-label", clientName(client) + " · " + b.textContent);
-      b.addEventListener("click", handler);
-      return b;
-    };
+    const { detected, issue, delivery } = device || {};
+    const otherProfile = issue === "other-profile";
+    const managed = device?.managed && !otherProfile;
+    const row = ui.node("div", "mcp-detail");
+    row.setAttribute("tabindex", "-1");
+    const action = ui.node("div", "mcp-actions");
+    const button = (key, handler, style) =>
+      clientButton(client, "mcp-" + key, handler, style);
     const reason = failed ? l10n.t("mcp-delivery-" + delivery.error) : "";
     const state = ui.node(
-      "td",
+      "span",
       "mcp-state mcp-" + status,
       status === "delivery-error" ? reason : l10n.t("mcp-" + status),
     );
+    state.setAttribute("data-label", l10n.t("mcp-state"));
     if (failed) {
       const address = delivery.port ? " · 127.0.0.1:" + delivery.port : "";
       if (issue) state.append(ui.node("small", "", reason));
       state.append(ui.node("small", "", date.full(delivery.at) + address));
     }
-    const report = ui.node("td", "mcp-date", date.short(time));
+    const report = ui.node("span", "mcp-date", date.short(time));
     report.title = date.full(time);
-    report.setAttribute("data-label", l10n.t("mcp-last"));
+    report.setAttribute("data-label", l10n.t("mcp-external-last"));
     if (previous || (time && ["unpaired", "missing"].includes(status)))
       report.append(ui.node("small", "", l10n.t("mcp-previous")));
 
@@ -334,52 +433,44 @@ export function bindConnectors(ui, zotero) {
     }
     if (notice?.client === client) feedback(notice.key);
 
+    const more = [];
+    // Leave one contextual shortcut beside the prompt. Less frequent
+    // management actions stay available through the row's disclosure.
+    let shortcut;
     if (detected && (repair || (!managed && !issue))) {
       const key = repair
         ? "fix"
         : toggle.checked
           ? "connect"
           : "enable-connect";
-      action.append(
-        button(key, () => change("connect", client), "mcp-primary"),
-      );
+      shortcut = button(key, () => change("connect", client));
     }
     if (managed && device.matcherUpdate && !repair)
-      action.append(
-        button("update-rules", () => change("matcher", client), "mcp-primary"),
-      );
+      shortcut = button("update-rules", () => change("matcher", client));
     if (
       managed &&
       client === "codex" &&
       device.nameUpdate &&
       !device.matcherUpdate
     )
-      action.append(
-        button(
-          "rename",
-          () => change("rename", client),
-          repair ? "" : "mcp-primary",
-        ),
-      );
+      more.push(button("rename", () => change("rename", client)));
     if (detected && issue === "node")
-      action.append(
+      more.push(
         button("runtime", () =>
           zotero.launchURL("https://nodejs.org/en/download"),
         ),
       );
-    if (
-      issue === "conflict" ||
-      issue === "manual" ||
-      issue === "hooks-disabled" ||
-      !device ||
-      !detected
-    )
-      action.append(
-        button("configure", () => {
-          ui.byId("mcp-advanced").open = true;
-          instructions.get(client).focus();
-        }),
-      );
+    const setup = button("configure", () => open(client));
+    row.append(
+      ui.node("strong", "mcp-client", clientName(client)),
+      state,
+      report,
+      action,
+    );
+    if (client === "proxy") {
+      action.append(setup);
+      return row;
+    }
     if (
       managed &&
       client === "codex" &&
@@ -387,24 +478,53 @@ export function bindConnectors(ui, zotero) {
       !device.matcherUpdate &&
       !device.nameUpdate
     )
-      action.append(
-        button("trust", () => {
-          if (notice?.client === client && notice.key === "mcp-review") return;
-          message("mcp-review", client);
-          feedback("mcp-review");
-        }),
+      shortcut = button("trust", () => {
+        if (notice?.client === client && notice.key === "mcp-review") return;
+        message("mcp-review", client);
+        feedback("mcp-review");
+      });
+    if (issue === "hooks-disabled") shortcut = setup;
+    if (otherProfile) {
+      const win = globalThis.window;
+      shortcut =
+        detected && receiver?.switchProfile && win?.confirm
+          ? button("switch-profile", () => {
+              if (busy || devices?.get(client) !== device) return;
+              if (
+                win.confirm(
+                  l10n.t("mcp-switch-confirm", { client: clientName(client) }),
+                )
+              )
+                return change("switch-profile", client);
+            })
+          : setup;
+    }
+    if (managed || time) {
+      const view = button("activity", () => history(client), "mcp-activity");
+      if (shortcut || !time) more.push(view);
+      else shortcut = view;
+    }
+    if (shortcut) action.append(shortcut);
+    const prompt = button(
+      "copy-tracking",
+      () => copyPrompt(client, clientName(client)),
+      "mcp-primary mcp-prompt",
+    );
+    prompt.append(ui.icon("copy"));
+    action.append(prompt);
+    if (shortcut !== setup) more.push(setup);
+    if (managed) {
+      const disconnect = button("disconnect", () =>
+        change("disconnect", client),
       );
-    if (client !== "proxy" && (managed || time))
-      action.append(button("activity", () => history(client), "mcp-activity"));
-    if (managed)
-      action.append(
-        menus.create(
-          client,
-          clientName(client),
-          button("disconnect", () => change("disconnect", client)),
-        ),
+      disconnect.title = l10n.t("mcp-external-disconnect");
+      disconnect.setAttribute(
+        "aria-label",
+        clientName(client) + " · " + disconnect.title,
       );
-    row.append(name, state, report, action);
+      more.push(disconnect);
+    }
+    action.append(menus.create(client, clientName(client), ...more));
     return row;
   }
 
@@ -435,7 +555,13 @@ export function bindConnectors(ui, zotero) {
       (row) => row.status === "received" && row.client !== "proxy",
     );
     ui.text("mcp-count", String(current.length));
-    ui.byId("mcp-count").title = current
+    ui.text(
+      "mcp-reported",
+      toggle.checked
+        ? l10n.t("mcp-reported-count", { count: current.length })
+        : l10n.t("mcp-off"),
+    );
+    ui.byId("mcp-reported").title = current
       .map((row) => clientName(row.client))
       .join(", ");
     if (
@@ -448,25 +574,31 @@ export function bindConnectors(ui, zotero) {
     const visible = [],
       hidden = [];
     for (const model of clientsByStatus) {
-      (model.missing ? hidden : visible).push(renderClient(model, date));
-      if (model.missing && notice?.client === model.client) showMissing(true);
+      const row = renderClient(model, date);
+      const warn =
+        model.failed ||
+        model.repair ||
+        ["conflict", "hooks-disabled", "node", "other-profile"].includes(
+          model.status,
+        );
+      const tone = warn
+        ? "warning"
+        : model.status === "received"
+          ? "active"
+          : "idle";
+      (model.missing ? hidden : visible).push(
+        clientEntry(model.client, row, tone),
+      );
     }
-    menus.close();
-    list.replaceChildren(...visible);
-    missing.replaceChildren(...hidden);
-    expand.hidden = ui.byId("mcp-missing-row").hidden = !hidden.length;
-    ui.text("mcp-missing-count", String(hidden.length));
-    if (!hidden.length) showMissing(false);
+    external.replace(visible, hidden);
   }
 
   function clearClients() {
     menus.close();
-    list.replaceChildren();
-    missing.replaceChildren();
-    expand.hidden = ui.byId("mcp-missing-row").hidden = true;
-    showMissing(false);
+    external.replace([], []);
+    ui.text("mcp-reported", "—");
     ui.text("mcp-count", "—");
-    ui.byId("mcp-count").title = "";
+    ui.byId("mcp-reported").title = "";
     ui.text("mcp-health", l10n.t("mcp-failed"));
   }
 
@@ -489,8 +621,9 @@ export function bindConnectors(ui, zotero) {
       if (states !== undefined)
         devices = states && new Map(states.map((s) => [s.client, s]));
       sync();
+      renderAgents();
       renderRows(rows);
-      renderServices(ui, stats);
+      services.history(stats);
       if (devices) {
         const updated = l10n.t("status-updated", {
           time: new Date().toLocaleTimeString(l10n.locale(), {
@@ -505,8 +638,9 @@ export function bindConnectors(ui, zotero) {
       if (request !== revision) return;
       devices = null;
       sync();
+      renderAgents();
       clearClients();
-      renderServices(ui, null);
+      services.history(null);
       ui.byId("mcp-local-last").title = "";
       ui.text("mcp-local-last", "");
     } finally {

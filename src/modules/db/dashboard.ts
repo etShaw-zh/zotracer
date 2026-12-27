@@ -151,6 +151,7 @@ async function readHumanMetricRows(
         articleId: r.articleId,
         articleKey: r.articleKey,
         libraryId: r.libraryId,
+        pageTurnUnits: r.pageTurnUnits,
         attribution: d.attribution,
         itemType: kind,
         activityType: activityTypeFor(r.sourceType, r.sourceEvent, kind, d),

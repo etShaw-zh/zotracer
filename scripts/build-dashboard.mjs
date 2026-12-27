@@ -2,10 +2,17 @@
 // Every source is an ES module under src/dashboard; the entry imports them in
 // order and calls install/attach shims or start() where the module needs the
 // controller to exist first.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
+import { agentPrompts } from "../site/scripts/guide.mjs";
 
 /** Window order. `attach`/`install` modules are mounted by generated shims. */
 export const DASHBOARD_ENTRIES = [
@@ -35,11 +42,28 @@ export const DASHBOARD_MODULES = DASHBOARD_ENTRIES.filter(
 
 const CONTROLLER = "src/dashboard/activity-log.mjs";
 
+// Keep a static snapshot for direct dashboard imports and offline use.
+// Avoid rewriting it on every development rebuild, which would retrigger serve.
+export function syncAgentPrompts(root) {
+  const guide = readFileSync(join(root, "doc/mcp.md"), "utf8");
+  const prompts = {};
+  for (const lang of ["en", "zh"]) {
+    prompts[lang] = Object.fromEntries(
+      agentPrompts(guide, lang).map(({ id, text }) => [id, text]),
+    );
+  }
+  const target = join(root, "src/dashboard/agent-prompts.json");
+  const data = JSON.stringify(prompts, null, 2) + "\n";
+  if (!existsSync(target) || readFileSync(target, "utf8") !== data)
+    writeFileSync(target, data);
+}
+
 export async function buildDashboardBundle({
   root = process.cwd(),
   outfile,
 } = {}) {
   if (!outfile) throw new Error("Dashboard bundle outfile is required");
+  syncAgentPrompts(root);
   const work = mkdtempSync(join(tmpdir(), "zt-dashboard-"));
   try {
     const imports = [];

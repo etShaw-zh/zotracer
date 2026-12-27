@@ -40,13 +40,35 @@ type Activity = Omit<McpActivityInput, "client" | "callId" | "articles"> & {
   itemKeys?: string[];
 };
 
+// Do not mutate the object Zotero uses to dispatch the request. Wrappers may
+// preserve HTTP header case. Never copy credentials or other unrelated fields.
+const trackingHeaders = new Set([
+  "origin",
+  "user-agent",
+  "x-zotracer-agent",
+  "x-zotracer-skip",
+  "x-zotracer-mcp",
+]);
+function localHeaders(input: Request["headers"]) {
+  const fields: Request["headers"] = {};
+  for (const key of Object.keys(input)) {
+    const name = key.toLowerCase();
+    if (!trackingHeaders.has(name)) continue;
+    if (name in fields && fields[name] !== input[key]) {
+      // Conflicting source hints must not fall back to a different caller.
+      if (name !== "x-zotracer-agent") return;
+      fields[name] = "";
+    } else fields[name] = input[key];
+  }
+  return fields;
+}
+
 // These are display hints, never authentication. Generic HTTP libraries,
 // installed clients and the listening port do not identify the caller.
-function localAgent(request: Request) {
-  const explicit = request.headers["x-zotracer-agent"]?.trim().toLowerCase();
+function localAgent(headers: Request["headers"]) {
+  const explicit = headers["x-zotracer-agent"]?.trim().toLowerCase();
   const product =
-    explicit ??
-    request.headers["user-agent"]?.split(/[/\s]/, 1)[0].toLowerCase();
+    explicit ?? headers["user-agent"]?.split(/[/\s]/, 1)[0].toLowerCase();
   if (product === "workbd") return "workbuddy";
   if (product === "trae-cn" || product === "trae-ai" || product === "trae ai")
     return "trae";
@@ -87,10 +109,11 @@ function jsonResult(result: Result) {
 function describe(
   tool: string,
   request: Request,
+  headers: Request["headers"],
   source: Activity["agent"],
   kujengaActive: () => boolean,
 ) {
-  const { method, headers, pathParams, searchParams } = request;
+  const { method, pathParams, searchParams } = request;
   const agent = headers["user-agent"] || "";
   if (headers["x-zotracer-skip"]?.trim() === "1") {
     // The managed launcher may outlive its Codex hook. Resume counting its
@@ -276,7 +299,7 @@ export function observeLocalApi(
 
         init(request: Request) {
           let info;
-          let lookup: Promise<Activity["agent"]> | undefined;
+          let lookup: ReturnType<CurlAttribution["lookup"]>;
           let agent: Activity["agent"];
           try {
             // Zotero replaces the input header map during init().
@@ -284,9 +307,13 @@ export function observeLocalApi(
               active &&
               Zotero.Prefs.get("httpServer.localAPI.enabled") === true
             ) {
-              agent = localAgent(request);
-              info = describe(tool!, request, agent, kujengaActive);
-              if (info && !agent) lookup = curl?.lookup(request.headers);
+              const headers = localHeaders(request.headers);
+              if (headers) {
+                agent = localAgent(headers);
+                info = describe(tool!, request, headers, agent, kujengaActive);
+                if (info && !agent && !("x-zotracer-agent" in headers))
+                  lookup = curl?.lookup(request.headers);
+              }
             }
           } catch {
             // An unfamiliar request shape must not affect Zotero.
@@ -296,9 +323,9 @@ export function observeLocalApi(
           // Run the endpoint immediately. Only opted-in bare curl calls may
           // briefly hold the response while the OS still knows the socket.
           const response = lookup
-            ? Promise.all([result, lookup.catch(() => undefined)]).then(
+            ? Promise.all([result, lookup.probe.catch(() => undefined)]).then(
                 ([value, source]) => {
-                  agent = source;
+                  if (lookup?.current()) agent = source;
                   return value;
                 },
               )

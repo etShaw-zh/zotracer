@@ -33,6 +33,7 @@ import { takeWhatsNew } from "./whatsNew";
 import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import {
   readDashboardSummary,
+  readMetricRows,
   readPersonalReportSummary,
 } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
@@ -447,6 +448,17 @@ export class DatabaseManager {
         { ...options, excludedItems: await excludedItemKeys() },
         this.feedLibraryIDs(),
       ),
+    );
+  }
+
+  /** Use the dashboard's session and batch rules without reading note or annotation contents. */
+  public getResearchMetrics(options: DashboardActivityRange) {
+    return this.run(async () =>
+      readMetricRows(this.db, {
+        ...options,
+        libraryId: Zotero.Libraries.userLibraryID,
+        excludedItems: await excludedItemKeys(),
+      }),
     );
   }
 

@@ -665,6 +665,27 @@ test("MiniMax, WorkBuddy and TRAE use canonical agent IDs on the local API", asy
   assert.ok(events.every((e) => e.client === "local-api" && !e.service));
 });
 
+test("case variants preserve explicit local labels, duplicate protection and unknown sources", async () => {
+  const { receiver, events, request } = setup();
+  await receiver.setLocalEnabled(true);
+  for (const headers of [
+    { "X-ZoTracer-Agent": "Codex", "User-Agent": "curl/8.7.1" },
+    { "X-ZoTracer-Agent": "codex", "X-ZoTracer-Skip": "1" },
+    { "X-ZOTRACER-AGENT": "codex", "User-Agent": "Beaver-Zotero/1.0" },
+    { "X-ZoTracer-Agent": "codex", Origin: "http://localhost" },
+    { "x-zotracer-agent": "codex", "X-ZoTracer-Agent": "cursor" },
+    { "X-ZoTracer-Agent": "codex-unrelated", "user-agent": "Cursor/1.0" },
+    { "User-Agent": "Python-urllib/3.14" },
+  ])
+    request(base + "items", { headers });
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.agent),
+    ["codex", undefined, undefined, undefined],
+  );
+  assert.ok(events.every((e) => e.client === "local-api" && !e.service));
+});
+
 test("explicit import sources work without a session prefix and marked MCP requests stay out", async () => {
   const { receiver, request, events } = setup();
   await receiver.setLocalEnabled(true);
@@ -707,12 +728,39 @@ const managedKujenga = {
 };
 const pairedCodex = "extensions.zotero.zotracer.mcp.connected.codex";
 
+async function verifyCodexTarget(receiver, issue) {
+  receiver.connectors = () => ({
+    states: async () => [{ client: "codex", managed: true, issue }],
+  });
+  await receiver.inspectTracking();
+}
+
+test("kujenga resumes local recording when an old pairing points to a different profile", async () => {
+  const { receiver, request, events, prefs } = setup();
+  await receiver.setLocalEnabled(true);
+  await receiver.setEnabled(true);
+  prefs.set(pairedCodex, "1");
+  const emit = () => request(base + "items", { headers: managedKujenga });
+  await verifyCodexTarget(receiver);
+  emit();
+  await verifyCodexTarget(receiver, "other-profile");
+  emit();
+  await verifyCodexTarget(receiver);
+  emit();
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.tool),
+    ["list_items"],
+  );
+});
+
 test("managed kujenga reads do not suppress concurrent independent Python requests, even with the legacy exclusion", async () => {
   const { receiver, request, events, prefs } = setup();
   prefs.set("extensions.zotero.zotracer.localAPI.skipPyzotero", true);
   await receiver.setLocalEnabled(true);
   await receiver.setEnabled(true);
   prefs.set(pairedCodex, "1");
+  await verifyCodexTarget(receiver);
   const python = { "user-agent": managedKujenga["user-agent"] };
   const response = Promise.resolve([200, { "Total-Results": "3" }]);
   for (const headers of [
@@ -736,6 +784,39 @@ test("managed kujenga reads do not suppress concurrent independent Python reques
   assert.doesNotMatch(JSON.stringify(events), /kujenga|pyzotero|x-zotracer/i);
 });
 
+test("an explicit kujenga opt-out prevents local fallback without filtering direct API users", async () => {
+  const { receiver, request, events, prefs } = setup();
+  await receiver.setLocalEnabled(true);
+  await receiver.setEnabled(true);
+  prefs.set(pairedCodex, "1");
+  await verifyCodexTarget(receiver);
+  await receiver.setServiceEnabled("kujenga", false);
+  await receiver.setServiceEnabled("beaver", false);
+  const managed = () => request(base + "items", { headers: managedKujenga });
+  managed();
+  prefs.set(pairedCodex, "0");
+  managed();
+  await receiver.setEnabled(false);
+  managed();
+  request(base + "items", {
+    headers: { "user-agent": managedKujenga["user-agent"] },
+  });
+  request(base + "items", { headers: { "x-zotracer-agent": "codex" } });
+  await tick();
+  assert.deepEqual(
+    events.map(({ client, tool, agent }) => [client, tool, agent]),
+    [
+      ["local-api", "list_items", undefined],
+      ["local-api", "list_items", "codex"],
+    ],
+  );
+  await receiver.setServiceEnabled("kujenga", true);
+  managed();
+  await tick();
+  assert.equal(events.length, 3);
+  assert.equal(events.at(-1).client, "local-api");
+});
+
 test("only managed kujenga GETs fall back to the local API if MCP is paused or Codex disconnects", async () => {
   const { receiver, request, events, prefs } = setup();
   await receiver.setLocalEnabled(true);
@@ -749,6 +830,7 @@ test("only managed kujenga GETs fall back to the local API if MCP is paused or C
     request(base + "items", { headers: managedKujenga, method: "DELETE" });
   };
   prefs.set(pairedCodex, "1");
+  await verifyCodexTarget(receiver);
   emit();
   await tick();
   assert.equal(events.length, 0);

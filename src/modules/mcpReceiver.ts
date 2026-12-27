@@ -4,7 +4,6 @@ import { AIStorage } from "./aiStorage";
 import {
   MCP_CLIENTS,
   MCP_SERVICES,
-  isMcpService,
   type McpService,
   type McpActivityInput,
 } from "./db/mcp";
@@ -33,7 +32,10 @@ const FIELDS = new Set([
 // The downloadable hook is a standalone script. Check its allowlist against
 // this receiver in tests so neither side accepts background maintenance tools.
 type Action = McpActivityInput["action"];
-const tools: Record<McpService, Partial<Record<Action, string[]>>> = {
+const tools: Record<
+  (typeof MCP_SERVICES)[number],
+  Partial<Record<Action, string[]>>
+> = {
   "54yyyu": {
     search: [
       "zotero_search_items",
@@ -115,19 +117,24 @@ const tools: Record<McpService, Partial<Record<Action, string[]>>> = {
   zotseek: { search: ["search", "find_similar"] },
 };
 
+function servicePref(service: string) {
+  if (MCP_SERVICES.some((id) => id === service))
+    return "extensions.zotero.zotracer.mcp.service." + service + ".enabled";
+}
+
 // Older signed hooks and ambiguous shared aliases may omit the service.
-// Never upgrade an ambiguous tool name to a specific service on receipt.
-function acceptsTool(
+// Keep every possible match for filtering, without inferring attribution.
+function matchingServices(
   service: McpService | undefined,
   action: Action,
   tool: string,
 ) {
-  const accepts = (id: McpService) =>
-    Object.prototype.hasOwnProperty.call(tools[id], action) &&
-    !!tools[id][action]?.includes(tool);
-  return service === undefined
-    ? MCP_SERVICES.some(accepts)
-    : isMcpService(service) && accepts(service);
+  return MCP_SERVICES.filter(
+    (id) =>
+      (service === undefined || service === id) &&
+      Object.prototype.hasOwnProperty.call(tools[id], action) &&
+      tools[id][action]?.includes(tool),
+  );
 }
 
 type Target = {
@@ -190,7 +197,7 @@ export function validMcpActivity(value: unknown): value is Payload {
     /^[a-f0-9]{32}$/.test(callId) &&
     typeof action === "string" &&
     typeof tool === "string" &&
-    acceptsTool(service, action, tool) &&
+    matchingServices(service, action, tool).length > 0 &&
     (itemKey === undefined ||
       (action !== "search" &&
         typeof itemKey === "string" &&
@@ -328,6 +335,8 @@ export class McpReceiver {
   private syncFailed = false;
   private syncing?: Promise<void>;
   private syncedPort?: number;
+  private codexHookHere = false;
+  private codexRevision = 0;
 
   constructor(
     private record: (activity: McpActivityInput) => Promise<boolean>,
@@ -357,8 +366,15 @@ export class McpReceiver {
     if (port === this.syncedPort && !this.syncFailed) return;
     this.syncing = (async () => {
       try {
-        if (MCP_CLIENTS.some(connectorSince))
-          await this.connectors().syncManaged();
+        if (MCP_CLIENTS.some(connectorSince)) {
+          const connectors = this.connectors();
+          await connectors.syncManaged();
+          if (connectorSince("codex")) {
+            const revision = ++this.codexRevision;
+            const here = await connectors.codexHookHere().catch(() => false);
+            if (revision === this.codexRevision) this.codexHookHere = here;
+          }
+        }
         this.syncFailed = false;
         this.syncedPort = port;
       } catch {
@@ -459,7 +475,11 @@ export class McpReceiver {
         }
       },
       this.curl,
-      () => this.isEnabled() && connectorSince("codex") > 0,
+      // Never let a muted launcher's calls fall back to local API activity.
+      // This callback is only consulted for marked kujenga reads.
+      () =>
+        !this.isServiceEnabled("kujenga") ||
+        (this.isEnabled() && this.codexHookHere && connectorSince("codex") > 0),
     );
     this.stopLocal = stop;
     if (stop && Zotero.Prefs.get(CURL_ENABLED, true) === true)
@@ -468,8 +488,18 @@ export class McpReceiver {
   }
 
   // Passive dashboard reads must not restart observers or deploy runtime files.
-  inspectTracking() {
-    return this.connectors().states();
+  async inspectTracking() {
+    const revision = ++this.codexRevision;
+    const states = await this.connectors().states();
+    if (revision === this.codexRevision) {
+      const codex = states.find((state) => state.client === "codex");
+      this.codexHookHere = !!(
+        codex?.managed &&
+        !codex.issue &&
+        !codex.matcherUpdate
+      );
+    }
+    return states;
   }
 
   async clientStates() {
@@ -479,6 +509,9 @@ export class McpReceiver {
   }
   connect(client: string) {
     return this.configure(client, true);
+  }
+  switchProfile(client: string) {
+    return this.configure(client, "switch");
   }
   disconnect(client: string) {
     return this.configure(client, false);
@@ -493,6 +526,7 @@ export class McpReceiver {
     return this.withConnectorChange(() => {
       if (
         !this.isEnabled() ||
+        !this.isServiceEnabled("kujenga") ||
         !listeningPort() ||
         Zotero.Prefs.get("httpServer.localAPI.enabled") !== true
       )
@@ -500,11 +534,27 @@ export class McpReceiver {
       return this.connectors().prepareKujenga();
     });
   }
-  private configure(client: string, connect: boolean | "rename" | "matcher") {
+  private configure(
+    client: string,
+    connect: boolean | "rename" | "matcher" | "switch",
+  ) {
     return this.withConnectorChange(async () => {
       if (connect === "rename") return this.connectors().updateCodexName();
-      if (connect === "matcher") return this.connectors().updateMatcher(client);
-      return this.connectors().change(client, connect, () => this.enable(true));
+      const connectors = this.connectors();
+      const result =
+        connect === "matcher"
+          ? await connectors.updateMatcher(client)
+          : await connectors.change(
+              client,
+              connect !== false,
+              () => this.enable(true),
+              connect === "switch",
+            );
+      if (client === "codex") {
+        this.codexRevision++;
+        this.codexHookHere = connect !== false;
+      }
+      return result;
     });
   }
   private async withConnectorChange<T>(action: () => Promise<T>) {
@@ -546,6 +596,19 @@ export class McpReceiver {
     return !!this.endpoint && Zotero.Server.Endpoints[ROUTE] === this.endpoint;
   }
 
+  // Service filters persist independently of the shared receiver and its keys.
+  isServiceEnabled(service: string) {
+    const pref = servicePref(service);
+    return !!pref && Zotero.Prefs.get(pref, true) !== false;
+  }
+
+  async setServiceEnabled(service: string, enabled: boolean) {
+    const pref = servicePref(service);
+    if (this.stopped || !pref || typeof enabled !== "boolean")
+      throw new Error("Invalid or unavailable MCP service");
+    Zotero.Prefs.set(pref, enabled, true);
+  }
+
   enabledSince() {
     return Number(Zotero.Prefs.get(PAIRED_AT, true)) || 0;
   }
@@ -553,6 +616,15 @@ export class McpReceiver {
   onReceipt(listener: () => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  // Native calls enter through their own authenticated endpoint. Never accept
+  // them from the hook allowlist, even when third-party tracking is enabled.
+  async recordNative(event: McpActivityInput) {
+    if (this.stopped || event.service !== "zotracer") return false;
+    const inserted = await this.record(event);
+    if (inserted) this.notify();
+    return inserted;
   }
 
   onLocalErrorChange(listener: () => void) {
@@ -585,6 +657,8 @@ export class McpReceiver {
     if (this.stopped) throw new Error("Receiver closed");
     if (!value) {
       this.unregister();
+      this.codexRevision++;
+      this.codexHookHere = false;
       this.syncedPort = undefined;
       Zotero.Prefs.set(ENABLED, false, true);
       await this.vault.saveMcpToken("");
@@ -646,6 +720,20 @@ export class McpReceiver {
         ))
       )
         return 403;
+      // Authenticate before acknowledging a filtered delivery. Legacy reports
+      // may be recorded only if all matching adapters are allowed.
+      const services = matchingServices(data.service, data.action, data.tool);
+      const skip = () => {
+        if (
+          this.endpoint !== endpoint ||
+          !this.isEnabled() ||
+          (managed && pairing !== connectorSince(data.client))
+        )
+          return 403;
+        if (!services.every((id) => this.isServiceEnabled(id))) return 204;
+      };
+      const initial = skip();
+      if (initial) return initial;
       // A delete receipt arrives after the item is gone or in the trash.
       // A surviving key may belong to another library. Keep explicit scope only.
       const call =
@@ -660,22 +748,18 @@ export class McpReceiver {
       const event: McpActivityInput = { ...fields, libraryId };
       if (itemKey && libraryId) {
         const parent = await articleKey(libraryId, itemKey);
-        if (parent === undefined) return 400;
+        if (parent === undefined) return skip() ?? 400;
         if (parent) event.itemKey = parent;
       } else if (targets?.length) {
         const articles = await resolveArticles(
           targets,
           libraryId,
-          () => this.endpoint === endpoint,
+          () => !skip(),
         );
         if (articles.length) event.articles = articles;
       }
-      if (
-        this.endpoint !== endpoint ||
-        !this.isEnabled() ||
-        (managed && pairing !== connectorSince(data.client))
-      )
-        return 403;
+      const final = skip();
+      if (final) return final;
       if (await this.record(event)) this.notify();
       return 204;
     } catch {

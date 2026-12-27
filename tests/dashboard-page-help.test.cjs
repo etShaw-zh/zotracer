@@ -15,6 +15,7 @@ const routes = [
   ["insights", "profile", "radar-profile"],
   ["insights", "settings", "radar-settings"],
   ["connectors", null, "connectors"],
+  ["skills", null, "skills"],
   ["feedback", null, "feedback"],
   ["share", null, "share"],
   ["settings", "personal", "settings-general"],
@@ -44,7 +45,6 @@ test("absent or untrusted sections fall back to the parent without including use
     base + ".html#settings",
   );
   assert.equal(guideURL(secret, "ai", "en-GB"), base + ".html#dashboard");
-  assert.equal(guideURL("skills", null, "en-US"), base + ".html#dashboard");
 });
 
 function dashboard(launchURL, dialogs = {}) {

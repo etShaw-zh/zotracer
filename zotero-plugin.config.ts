@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
 import { buildDashboardBundle } from "./scripts/build-dashboard.mjs";
+import { buildResearchSkill } from "./scripts/build-research.mjs";
 import { formatReleaseNotes } from "./scripts/release-notes.mjs";
 
 export default defineConfig({
-  source: ["src", "addon"],
+  source: ["src", "addon", "skills/zotracer-research", "components"],
   dist: "build",
   name: pkg.config.addonName,
   id: pkg.config.addonID,
@@ -33,6 +34,7 @@ export default defineConfig({
     // The dashboard scripts ship as one bundle built from src/dashboard.
     hooks: {
       "build:bundle": async (ctx) => {
+        await buildResearchSkill(join(ctx.dist, "addon/content"));
         await copyFile(
           "scripts/mcp-activity.cjs",
           join(ctx.dist, "addon/content/mcp-activity.cjs"),

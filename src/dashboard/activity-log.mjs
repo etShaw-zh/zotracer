@@ -13,6 +13,7 @@ import {
   heatmapWeekdays,
 } from "./heatmap.mjs";
 import { releaseNotesFor, releaseNotesVersions } from "./release-notes.mjs";
+import { bindSkills } from "./skills.mjs";
 import { bindConnectors, clientIcon, clientName } from "./mcp-connectors.mjs";
 /* global Zotero, URLSearchParams */
 import l10n from "./l10n.mjs";
@@ -34,6 +35,7 @@ const DASHBOARD_VIEWS = [
   "profile",
   "insights",
   "connectors",
+  "skills",
   "settings",
 ];
 const isAIType = (type) => type === "ai" || type.startsWith("mcp_");
@@ -496,6 +498,7 @@ const ZoTracerActivityLog = {
       this.refreshDashboard(),
     );
     this.refreshConnectors = bindConnectors(this, globalThis.Zotero);
+    this.refreshSkills = bindSkills(this, globalThis.Zotero);
     for (const { id, labelId } of this.model.aiCategoryDefinitions) {
       const option = this.node("option", "", msg(labelId));
       option.value = id;
@@ -898,7 +901,13 @@ const ZoTracerActivityLog = {
   },
   // Views that show neither the period toolbar nor the activity filters.
   isStaticView(view = this.view) {
-    return ["milestones", "settings", "reports", "connectors"].includes(view);
+    return [
+      "milestones",
+      "settings",
+      "reports",
+      "connectors",
+      "skills",
+    ].includes(view);
   },
   getPeriod(view = this.view) {
     return this.isRankingView(view) ? this.rankingPeriod : this.period;
@@ -1311,6 +1320,7 @@ const ZoTracerActivityLog = {
   },
   switchView(view) {
     if (!DASHBOARD_VIEWS.includes(view)) return;
+    if (this.view === "skills" && view !== "skills") this.leaveSkills?.();
     if (this.view === "insights" && view !== "insights")
       this.suspendRadar?.(view);
     if (this.view === "profile" && view !== "profile") this.suspendProfile?.();
@@ -1338,6 +1348,7 @@ const ZoTracerActivityLog = {
       "profile",
       "insights",
       "connectors",
+      "skills",
       "settings",
     ].includes(view);
     this.text("page-subtitle", msg("view-" + view + "-subtitle"));
@@ -1380,6 +1391,7 @@ const ZoTracerActivityLog = {
       ["profile-toolbar", "profile"],
       ["discovery-toolbar", "insights"],
       ["connectors-toolbar", "connectors"],
+      ["skills-toolbar", "skills"],
     ]) {
       const bar = this.byId(id);
       if (bar) bar.hidden = view !== destination;
@@ -1409,6 +1421,7 @@ const ZoTracerActivityLog = {
     this.renderDiscovery();
     if (view === "settings") this.renderSettings?.();
     if (view === "connectors") void this.refreshConnectors?.();
+    if (view === "skills") void this.refreshSkills?.();
     const workspaceScroll =
       globalThis.document.querySelector(".workspace-scroll");
     if (workspaceScroll) workspaceScroll.scrollTop = 0;

@@ -8,6 +8,7 @@ import { createZToolkit } from "./utils/ztoolkit";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
 import { McpReceiver } from "./modules/mcpReceiver";
+import { ResearchServer } from "./modules/researchServer";
 import { HttpClient } from "./utils/http";
 import { prepareWhatsNew } from "./modules/whatsNew";
 import {
@@ -25,11 +26,14 @@ let notifierID: string | undefined;
 let storageStopped = false;
 let updateScheduler: UpdateScheduler | undefined;
 let mcpReceiver: McpReceiver | undefined;
+let researchServer: ResearchServer | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
   diagnostics.record("storage.stopping");
+  researchServer?.stop();
+  researchServer = undefined;
   mcpReceiver?.stop();
   mcpReceiver = undefined;
   updateScheduler?.stop();
@@ -56,6 +60,7 @@ async function onStartup() {
     ZoTracer?: {
       DatabaseManager?: typeof DatabaseManager;
       Mcp?: McpReceiver;
+      Research?: ResearchServer;
       HttpClient?: typeof HttpClient;
       ResearchNavigation?: ResearchNavigation;
       Diagnostics?: DiagnosticLog;
@@ -109,6 +114,9 @@ async function onStartup() {
   plugin.DatabaseManager = DatabaseManager;
   mcpReceiver = new McpReceiver((event) => dbManager.recordMcpActivity(event));
   plugin.Mcp = mcpReceiver;
+  researchServer = new ResearchServer(dbManager, mcpReceiver, version);
+  plugin.Research = researchServer;
+  researchServer.updates.start();
   plugin.ResearchNavigation = ResearchNavigation.getInstance();
   if (typeof __env__ !== "undefined" && __env__ === "development") {
     try {

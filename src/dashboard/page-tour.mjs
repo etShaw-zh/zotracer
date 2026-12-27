@@ -215,13 +215,22 @@ function steps(ui, doc) {
       ];
     case "insights":
       return radarSteps(ui, doc);
+    case "skills":
+      return [
+        ["page-tour-skills-catalog", "#skills-catalog"],
+        ["page-tour-skills-agents", "#skills-mode"],
+        ["page-tour-skills-settings", "#skills-settings"],
+      ];
     case "connectors":
       return [
-        ["page-tour-services", ".mcp-overview-grid", "#mcp-listening"],
-        doc.querySelector("#mcp-local")?.hidden
-          ? ["mcp-local-unsupported", "#mcp-api-enabled", ".mcp-overview-grid"]
-          : ["mcp-local-info", "#mcp-local"],
-        ["page-tour-mcp", "#mcp-enabled", "#mcp-clients"],
+        ...(doc.querySelector("#research-card")?.hidden === false
+          ? [["page-tour-research", "#research-card"]]
+          : []),
+        ...(doc.querySelector("#research-agents-card")?.hidden === false
+          ? [["page-tour-mcp", "#research-agents-card"]]
+          : []),
+        ["page-tour-services", "#mcp-third-party"],
+        ["page-tour-advanced", "#mcp-extras"],
         ["page-tour-history", "#mcp-history"],
       ];
     case "settings":
@@ -411,7 +420,7 @@ export function attach(ui, zotero, win) {
       "h2",
       "title",
       "",
-      ["reports", "connectors", "settings"].includes(ui.view)
+      ["reports", "connectors", "skills", "settings"].includes(ui.view)
         ? l10n.t("view-" + ui.view + "-title")
         : tr(ui.view),
     );

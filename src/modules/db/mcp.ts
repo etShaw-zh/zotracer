@@ -23,10 +23,12 @@ export const MCP_SERVICES = [
   "zotseek",
 ] as const;
 
-export type McpService = (typeof MCP_SERVICES)[number];
+// Only the five original adapters can submit signed third-party hook events.
+export const ALL_MCP_SERVICES = [...MCP_SERVICES, "zotracer"] as const;
+export type McpService = (typeof ALL_MCP_SERVICES)[number];
 
 export function isMcpService(value: unknown): value is McpService {
-  return MCP_SERVICES.some((id) => id === value);
+  return ALL_MCP_SERVICES.some((id) => id === value);
 }
 
 export type McpAgent = Exclude<(typeof MCP_CLIENTS)[number], "proxy">;
@@ -321,7 +323,7 @@ export class McpRepository {
   /** Connection health is independent of research periods and paper metadata. */
   async connectorStatus() {
     const rows = await this.db.queryAsync(
-      "SELECT client, MAX(occurred_at) AS last_received FROM mcp_activities GROUP BY client ORDER BY client",
+      "SELECT client, MAX(occurred_at) AS last_received FROM mcp_activities WHERE service IS NULL OR service <> 'zotracer' GROUP BY client ORDER BY client",
     );
     return rows.map((row) => ({
       client: row.client,

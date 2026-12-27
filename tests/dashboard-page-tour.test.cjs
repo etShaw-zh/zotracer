@@ -33,6 +33,8 @@ test("every dashboard language offers an independent, dismissible page tour", as
       "preview",
       "timing",
       "services",
+      "advanced",
+      "research",
       "mcp",
       "history",
       "settings-tabs",
@@ -469,9 +471,10 @@ test("guide readers to reporting, connection and ranking controls without export
     );
   }
   await walkthrough("connectors", [
-    ".mcp-overview-grid",
-    "#mcp-local",
-    "#mcp-enabled",
+    "#research-card",
+    "#research-agents-card",
+    "#mcp-third-party",
+    "#mcp-extras",
     "#mcp-history",
   ]);
   await walkthrough(
@@ -481,15 +484,34 @@ test("guide readers to reporting, connection and ranking controls without export
   );
 });
 
-test("when local tracking is unavailable, the tour points to API status instead of a hidden switch", async () => {
+test("the connector tour keeps optional settings closed and skips unavailable sections", async () => {
   const { click, find, put } = await dashboard("connectors");
+  put("#research-card").hidden = true;
+  put("#research-agents-card").hidden = true;
   put("#mcp-local").hidden = true;
-  put("#mcp-api-enabled").box = rect(355, 210);
+  put("#mcp-third-party").box = rect(375, 210);
+  const panels = [put("#mcp-advanced"), put("#mcp-local")];
+  for (const panel of panels) panel.open = false;
+  put("#mcp-extras").box = rect(355, 210);
+  put("#mcp-history").box = rect(140, 80);
   click();
+  assert.match(find("page-tour-message").textContent, /third-party MCP/i);
+  assert.equal(find("page-tour-highlight").style.left, "375px");
   click("next");
-  assert.match(find("page-tour-message").textContent, /unavailable/i);
+  assert.match(find("page-tour-message").textContent, /local API/i);
   assert.equal(find("page-tour-highlight").style.left, "355px");
+  click("next");
+  assert.equal(find("page-tour-highlight").style.left, "140px");
+  for (const panel of panels) assert.equal(panel.open, false);
   click("exit");
+});
+
+test("Skill tour highlights the catalog, batch management and component preferences", async () => {
+  await walkthrough("skills", [
+    "#skills-catalog",
+    "#skills-mode",
+    "#skills-settings",
+  ]);
 });
 
 test("every preferences tab has a tour and switching tabs releases the old highlights", async () => {

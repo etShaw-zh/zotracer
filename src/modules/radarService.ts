@@ -460,6 +460,37 @@ export class RadarService {
   get(id: string) {
     return this.store((r) => r.get(id));
   }
+  // Agent reads must not rebuild a profile, acknowledge a notification, or
+  // start a feed scan / AI request. A scope change invalidates cached fields.
+  async readProfileSnapshot() {
+    const excluded = await excludedItemKeys();
+    const settings = await this.store((r) => r.settings());
+    const saved = cached(
+      settings,
+      profileScope(settings, excluded),
+      Date.now(),
+    );
+    const profile = { ...saved, ...settings.profileEdits };
+    // A title pasted into an override can refer to a now-excluded item.
+    // Resolving it would require scanning the library during a read.
+    if (excluded && settings.profileEdits.representatives)
+      delete profile.representatives;
+    return { profile, cached: !!saved };
+  }
+  async readSavedRecommendations(offset: number) {
+    return this.store(async (r) => {
+      const [summary] = await r.list(1, offset);
+      const run = summary && (await r.get(summary.id));
+      if (!run) return null;
+      const feedback = await r.feedbackMap();
+      return {
+        day: run.day,
+        items: run.items.filter(
+          ({ id }) => feedback[id] !== "dismiss" && feedback[id] !== "less",
+        ),
+      };
+    });
+  }
   async markRead(id: string) {
     if (!/^daily-\d{4}-\d{2}-\d{2}$/.test(id)) throw new Error("unavailable");
     await this.store((r) => r.markRead(id));

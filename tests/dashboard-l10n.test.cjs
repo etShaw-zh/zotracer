@@ -38,7 +38,9 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   assert.ok(labels.length >= 9);
   assert.equal(zh.get("nav-milestones"), "里程碑");
   assert.deepEqual(
-    labels.filter((label) => !/^[\u4e00-\u9fff]{3,4}$/.test(label)),
+    labels.filter(
+      (label) => label !== "技能" && !/^[\u4e00-\u9fff]{3,4}$/.test(label),
+    ),
     [],
   );
   assert.ok(xhtml.includes('id="nav-new-recap"'));

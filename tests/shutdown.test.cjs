@@ -80,6 +80,9 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
         Zotero,
         ztoolkit,
       }),
+      "./modules/researchServer": loadTS("src/modules/researchServer.ts", {
+        Zotero,
+      }),
       "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
       "./modules/whatsNew": { prepareWhatsNew() {} },

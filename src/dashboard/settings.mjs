@@ -4,6 +4,7 @@ import L10n from "./l10n.mjs";
 import { LANGUAGES, STATUS_METRICS } from "./settings-options.mjs";
 import { createCollectionPicker } from "./settings-collections.mjs";
 import { createFlomoSettings } from "./settings-flomo.mjs";
+import { createResearchUpdates } from "./research-updates.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
 const RELEASES =
@@ -510,6 +511,7 @@ function attach(ui, zotero, win) {
     preference("releases");
   }
 
+  let components;
   function buildUpdate(panel) {
     const update = card(panel, "settings-update-auto", "refresh");
     switchRow(
@@ -635,6 +637,12 @@ function attach(ui, zotero, win) {
         ),
       );
     }
+    components ??= createResearchUpdates(
+      ui,
+      zotero.ZoTracer?.Research?.updates,
+      win,
+    );
+    components?.mount(panel);
   }
 
   const buildFlomo = createFlomoSettings({
@@ -1209,6 +1217,11 @@ function attach(ui, zotero, win) {
   ui.openAISettings = function () {
     state.tab = "ai";
     ui.switchView("settings");
+  };
+  ui.openComponentUpdates = function () {
+    ui.settingsTab = "personal";
+    ui.switchView("settings");
+    components?.open();
   };
   ui.renderSettings = function () {
     draw.call(this);

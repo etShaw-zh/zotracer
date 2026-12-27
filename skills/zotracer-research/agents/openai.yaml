@@ -1,0 +1,6 @@
+interface:
+  display_name: "ZoTracer · 文献随记"
+  short_description: "找回读过的论文，比较研究，留住讨论中的假设、质疑与线索"
+  default_prompt: "用 $zotracer-research 帮我梳理这次研究讨论中值得回看的问题和来源，先给我草稿。"
+policy:
+  allow_implicit_invocation: true

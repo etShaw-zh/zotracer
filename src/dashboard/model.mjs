@@ -616,6 +616,7 @@ function libraryStats(relations, libraries = []) {
     );
 }
 const serviceNames = new Map([
+  ["zotracer", "ZoTracer MCP"],
   ["beaver", "Beaver"],
   ["54yyyu", "Zotero MCP · 54yyyu"],
   ["cookjohn", "Zotero MCP · cookjohn"],

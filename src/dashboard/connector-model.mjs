@@ -3,10 +3,11 @@
 function connectorRow(client, device, time, since, enabled) {
   const { managed, detected, issue, delivery } = device || {};
   const paired = Math.max(since, device?.since || 0);
-  const previous = !!time && time < paired;
+  const previous = !!time && (time < paired || issue === "other-profile");
   const received = enabled && !!time && !previous;
   const failed = !!(
     managed &&
+    issue !== "other-profile" &&
     enabled &&
     delivery?.at >= paired &&
     delivery.at > (time || 0)
@@ -30,7 +31,9 @@ function connectorRow(client, device, time, since, enabled) {
 function priority({ status, device, failed, missing }) {
   if (
     failed ||
-    ["conflict", "repair", "node", "hooks-disabled"].includes(status)
+    ["conflict", "repair", "node", "hooks-disabled", "other-profile"].includes(
+      status,
+    )
   )
     return 0;
   if (status === "received") return 1;

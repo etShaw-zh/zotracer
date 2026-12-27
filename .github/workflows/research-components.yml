@@ -1,0 +1,181 @@
+name: Publish research components
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Component to publish
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - mcp
+          - skill
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-components
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'etShaw-zh/zotracer'
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.previous.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check component sources
+        run: |
+          set -euo pipefail
+          for dir in components skills scripts; do
+            test ! -L "$dir"
+          done
+          test -z "$(find components skills scripts -type l -print -quit)"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test tests/research-publish.test.cjs tests/research-definitions.test.cjs
+
+      # Never check out or run code from the data branch. Inspect every
+      # entry before extracting it, including the mode of parent paths.
+      - name: Read previous component packages
+        id: previous
+        run: |
+          set -euo pipefail
+          feed="$RUNNER_TEMP/feed"
+          mkdir "$feed"
+          ref=refs/heads/component-updates
+          found=$(git ls-remote --heads origin "$ref")
+          if [[ -n "$found" ]]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            git ls-tree -r FETCH_HEAD | awk '
+              $1 != "100644" || $2 != "blob" || NF != 4 ||
+              $4 !~ /^(manifest[.]json|(mcp|skill|skills\/zotracer-[a-z0-9]+(-[a-z0-9]+)*)\/[0-9]+[.][0-9]+[.][0-9]+[.]json)$/ { exit 1 }'
+            git archive FETCH_HEAD | tar -xf - -C "$feed"
+            test -f "$feed/manifest.json"
+            echo "base=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build selected component
+        env:
+          TARGET: ${{ inputs.target }}
+        run: node scripts/build-components.mjs "$TARGET" "$RUNNER_TEMP/feed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: component-data
+          path: ${{ runner.temp }}/feed
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'etShaw-zh/zotracer'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: component-data
+          path: feed
+
+      # A clean runner with no checkout or dependencies. Only parse JSON.
+      - name: Verify data tree
+        working-directory: feed
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const { createHash } = require("node:crypto");
+          const assert = require("node:assert/strict");
+          const kinds = ["mcp", "skill"];
+          const stable = /^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
+          const entries = (dir) => fs.readdirSync(dir, { withFileTypes: true });
+          const packages = new Map();
+          const extra = new Map();
+          function scan(dir, kind, id, output) {
+            for (const file of entries(dir)) {
+              assert(file.isFile() && file.name.endsWith(".json"));
+              const version = file.name.slice(0, -5);
+              assert(stable.test(version));
+              const bytes = fs.readFileSync(dir + "/" + file.name);
+              assert(bytes.length <= 256 * 1024);
+              const pkg = JSON.parse(bytes);
+              assert(pkg.kind === kind && pkg.version === version && pkg.api === 1);
+              if (kind === "skill") {
+                assert(pkg.skill.frontmatter.name === (id === "skill" ? "zotracer-research" : id));
+                assert.deepEqual(pkg.skill.files.map(f => f.path).sort(), ["SKILL.md", "agents/openai.yaml"]);
+              }
+              const previous = output.get(id);
+              if (!previous || version.localeCompare(previous.version, "en", { numeric: true }) > 0) {
+                output.set(id, { version, api: 1, sha256: createHash("sha256").update(bytes).digest("hex") });
+              }
+            }
+          }
+          for (const item of entries(".")) {
+            if (item.name === "manifest.json" && item.isFile()) continue;
+            assert(item.isDirectory());
+            if (item.name === "skills") {
+              for (const sub of entries("skills")) {
+                const id = sub.name;
+                assert(sub.isDirectory() && id !== "zotracer-research" && id.length <= 64 && /^zotracer-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id));
+                scan("skills/" + id, "skill", id, extra);
+              }
+            } else {
+              assert(kinds.includes(item.name));
+              scan(item.name, item.name, item.name, packages);
+            }
+          }
+          assert(packages.size > 0);
+          assert(fs.statSync("manifest.json").size <= 8192);
+          const index = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+          const expected = { schema: 1, components: Object.fromEntries(packages) };
+          assert(extra.size <= 32);
+          if (extra.size) {
+            for (const [id, data] of extra) {
+              const { name, description } = index.skills[id];
+              for (const [pair, limit] of [[name, 96], [description, 512]]) {
+                assert.deepEqual(Object.keys(pair).sort(), ["en", "zh"]);
+                for (const v of Object.values(pair)) assert(typeof v === "string" && v.trim() && v.length <= limit && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(v));
+              }
+              Object.assign(data, { name, description });
+            }
+            expected.skills = Object.fromEntries(extra);
+          }
+          assert.deepEqual(index, expected);
+          NODE
+
+      - name: Commit immutable packages and manifest
+        id: commit
+        working-directory: feed
+        env:
+          BASE: ${{ needs.build.outputs.base }}
+        run: |
+          set -euo pipefail
+          git init --initial-branch=component-updates
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if [[ -n "$BASE" ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/component-updates
+            test "$(git rev-parse FETCH_HEAD)" = "$BASE"
+            git reset --mixed FETCH_HEAD
+          fi
+          git add -- .
+          if git diff --cached --quiet; then exit 0; fi
+          test -z "$(git diff --cached --name-only --diff-filter=a -- mcp/ skill/ skills/)"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(components): publish research data from $GITHUB_SHA"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Fast-forward component-updates
+        if: steps.commit.outputs.changed == 'true'
+        working-directory: feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/component-updates
