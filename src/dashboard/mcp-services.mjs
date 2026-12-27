@@ -18,10 +18,15 @@ export function bindServiceTracking(ui, receiver, afterChange) {
   for (const id of Object.keys(features)) {
     const { button, panel } = featureList(ui, id);
     if (id === "zotracer" || id === "local") {
-      ui.byId(id === "local" ? "mcp-local-actions" : "research-actions").append(
-        button,
-        panel,
+      const summary = ui.byId(
+        id === "local" ? "mcp-local-actions" : "research-actions",
       );
+      if (id === "local") {
+        const history = ui.node("span", "mcp-history-info");
+        histories.set("local-api", history);
+        summary.append(history);
+      }
+      summary.append(button, panel);
       continue;
     }
     const name = serviceName(id);
@@ -171,7 +176,23 @@ export function bindServiceTracking(ui, receiver, afterChange) {
             : "—",
       );
       holder.replaceChildren(count);
-      if (row?.lastAt) {
+      if (row) {
+        const auxiliary = row.auxiliary ?? 0;
+        const breakdown = l10n.t("mcp-feature-history", {
+          research: number.format(row.calls - auxiliary),
+          auxiliary: number.format(auxiliary),
+        });
+        count.title = breakdown;
+        holder.append(
+          ui.node(
+            "span",
+            auxiliary ? "mcp-service-split" : "visually-hidden",
+            breakdown,
+          ),
+        );
+      }
+      // The local API card already shows the latest request next to its switch.
+      if (id !== "local-api" && row?.lastAt) {
         const date = ui.node(
           "span",
           "mcp-service-date",

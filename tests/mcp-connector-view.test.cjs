@@ -1722,7 +1722,7 @@ test("each card shows its own supported actions and service history regardless o
   const service = (id) => trackingRow(ui, id)?.item;
   assert.equal(service("zotracer"), undefined);
   assert.match(
-    trackingRow(ui, "zotseek").history.children[1].title,
+    trackingRow(ui, "zotseek").history.children.at(-1).title,
     /Last MCP report.*:35:42/,
   );
   assert.deepEqual(
@@ -1739,13 +1739,9 @@ test("each card shows its own supported actions and service history regardless o
     const [button, panel] = container.children.slice(-2);
     const tools = Object.values(groups).flat();
     const total = tools.length;
-    const tracked = tools.filter((t) => t.tracked).length;
     const name = id === "local" ? l10n.t("mcp-local-title") : serviceName(id);
     if (service(id)) assert.equal(trackingRow(ui, id).name.textContent, name);
-    assert.equal(
-      button.textContent,
-      l10n.t("mcp-feature-summary", { total, tracked }),
-    );
+    assert.equal(button.textContent, l10n.t("mcp-feature-summary", { total }));
     assert.ok(button.attrs["aria-label"].includes(name));
     assert.equal(button.attrs["aria-expanded"], "false");
     assert.equal(button.attrs["aria-controls"], panel.id);
@@ -1754,8 +1750,18 @@ test("each card shows its own supported actions and service history regardless o
     button.click();
     assert.equal(button.attrs["aria-expanded"], "true");
     assert.equal(panel.hidden, false);
-    for (const { id: tool } of tools)
-      assert.ok(text(panel).includes(tool), tool);
+    for (const { id: tool, route } of tools)
+      assert.ok(text(panel).includes(route ?? tool), tool);
+    for (const tier of ["research", "auxiliary", "none"]) {
+      const count = tools.filter((tool) => tool.tier === tier).length;
+      const label = l10n.t("mcp-feature-" + tier) + " " + count;
+      assert.equal(button.title.includes(label), count > 0, id + " " + tier);
+      assert.equal(
+        text(panel.children[0]).includes(label),
+        count > 0,
+        id + " " + tier,
+      );
+    }
     button.click();
     assert.equal(panel.hidden, true);
   }
@@ -1765,7 +1771,7 @@ test("each card shows its own supported actions and service history regardless o
   assert.match(text(history), /cookjohn\s+Installation unknown\s+1 call/);
   assert.doesNotMatch(text(history), /ZoTracer|3 calls/);
   assert.match(text(builtin), /3 calls/);
-  assert.match(builtin.children[1].title, /:36:42/);
+  assert.match(builtin.children.at(-1).title, /:36:42/);
   assert.doesNotMatch(text(builtin), /No reports|1 call|2 calls/);
   ui.manager.getMcpServiceStats = async () => {
     throw new Error("PRIVATE");
@@ -1779,6 +1785,75 @@ test("each card shows its own supported actions and service history regardless o
   assert.equal(ui.byId("mcp-count").textContent, "0");
 });
 
+test("research and auxiliary history share a total but stay separate by connector", async () => {
+  const { ui, field, refresh } = await researchFixture({ enabled: false });
+  const lastAt = new Date(2026, 11, 22, 12, 35, 42).getTime();
+  const rows = [
+    { service: "beaver", calls: 6, auxiliary: 2, lastAt },
+    { service: "zotracer", calls: 3, auxiliary: 3, lastAt },
+    { service: "local-api", calls: 9, auxiliary: 1, lastAt },
+    { service: "kujenga", calls: 1, lastAt },
+  ];
+  let options;
+  ui.manager.getMcpServiceStats = async (args) => {
+    options = args;
+    return rows;
+  };
+  await refresh();
+  assert.equal(options.includeLocal, true);
+  const local = ui.byId("mcp-local-actions").children[0];
+  const beaver = trackingRow(ui, "beaver").history;
+  const history = (node) => node.children.map((child) => child.textContent);
+  assert.deepEqual(history(local), ["9 calls", "Research 8 · Auxiliary 1"]);
+  assert.deepEqual(history(beaver).slice(0, 2), [
+    "6 calls",
+    "Research 4 · Auxiliary 2",
+  ]);
+  assert.deepEqual(history(field("history")).slice(0, 2), [
+    "3 calls",
+    "Research 0 · Auxiliary 3",
+  ]);
+  assert.equal(
+    trackingRow(ui, "kujenga").history.children[0].title,
+    "Research 1 · Auxiliary 0",
+  );
+  rows[0].calls++;
+  rows[0].auxiliary++;
+  await refresh(false);
+  assert.deepEqual(history(beaver).slice(0, 2), [
+    "7 calls",
+    "Research 4 · Auxiliary 3",
+  ]);
+  ui.manager.getMcpServiceStats = async () => [];
+  await refresh(false);
+  for (const node of [beaver, local, field("history")])
+    assert.deepEqual(history(node), ["No reports yet"]);
+});
+
+test("the unrecorded filter shows system operations without changing preferences", async () => {
+  const { ui, changes } = await researchFixture({ enabled: false });
+  const { item, actions } = trackingRow(ui, "54yyyu");
+  actions.click();
+  const [bar, ...body] = item.children.at(-1).children;
+  const [all, research, auxiliary, none, names] = bar.children;
+  assert.equal(none.children.at(-1).textContent, "Not recorded 5");
+  none.click();
+  assert.equal(none.attrs["aria-pressed"], "true");
+  assert.match(body.at(-1).textContent, /System checks/);
+  for (const other of [all, research, auxiliary, names])
+    assert.equal(other.attrs["aria-pressed"], "false");
+  const rows = body
+    .filter((n) => n.className === "mcp-feature-group")
+    .flatMap((group) => group.children[1].children)
+    .filter((row) => !row.hidden);
+  assert.equal(rows.length, 5);
+  assert.ok(rows.every((row) => row.children[0].className === "feature-none"));
+  assert.ok(
+    rows.some((row) => row.title.includes("zotero_update_search_database")),
+  );
+  assert.deepEqual(changes, []);
+});
+
 test("feature filters, identifiers and expansion survive receipts without touching agent access", async () => {
   const { ui, changes, copies, refresh } = await researchFixture({
     enabled: false,
@@ -1787,16 +1862,22 @@ test("feature filters, identifiers and expansion survive receipts without touchi
   const panel = item.children.at(-1);
   button.click();
   const [bar, ...body] = panel.children;
-  const [only, names] = bar.children.filter((n) => n.tag === "button");
+  const [all, research, auxiliary, names] = bar.children.filter(
+    (n) => n.tag === "button",
+  );
   const groups = body.filter((n) => n.className === "mcp-feature-group");
   const rows = groups.flatMap((g) => g.children[1].children);
   const codes = rows.map((r) => r.children[1].children.at(-1));
   assert.equal(rows.length, 13);
   assert.ok(codes.every((c) => c.hidden));
-  assert.match(rows.at(-1).title, /Not tracked.*list_tags/);
-  only.click();
+  assert.match(rows.at(-1).title, /Auxiliary.*list_tags/);
+  assert.match(rows.at(-1).title, /research statistics/);
+  assert.equal(all.attrs["aria-pressed"], "true");
+  research.click();
   names.click();
-  assert.equal(only.attrs["aria-pressed"], "true");
+  assert.match(body.at(-1).textContent, /Counts toward research statistics/);
+  assert.equal(research.attrs["aria-pressed"], "true");
+  assert.equal(all.attrs["aria-pressed"], "false");
   assert.ok(groups.at(-1).hidden);
   assert.equal(rows.filter((r) => !r.hidden).length, 10);
   assert.ok(codes.every((c) => !c.hidden));
@@ -1805,11 +1886,25 @@ test("feature filters, identifiers and expansion survive receipts without touchi
   await refresh();
   assert.equal(trackingRow(ui, "beaver").item.children.at(-1), panel);
   assert.equal(panel.hidden, false);
+  assert.equal(research.attrs["aria-pressed"], "true");
+  assert.equal(rows.filter((r) => !r.hidden).length, 10);
   assert.equal(names.attrs["aria-pressed"], "true");
   assert.equal(trackingRow(ui, "cookjohn").item.children.at(-1).hidden, true);
   button.click();
   button.click();
-  only.click();
+  auxiliary.click();
+  assert.equal(auxiliary.attrs["aria-pressed"], "true");
+  assert.match(body.at(-1).textContent, /without affecting research/);
+  assert.equal(research.attrs["aria-pressed"], "false");
+  assert.equal(groups.at(-1).hidden, false);
+  assert.deepEqual(
+    rows
+      .filter((r) => !r.hidden)
+      .map((r) => r.children[1].children.at(-1).textContent),
+    ["list_libraries", "list_collections", "list_tags"],
+  );
+  all.click();
+  assert.match(body.at(-1).textContent, /optional and legacy tools/);
   assert.ok(groups.every((g) => !g.hidden));
   assert.equal(rows.filter((r) => !r.hidden).length, 13);
   assert.deepEqual(changes, []);

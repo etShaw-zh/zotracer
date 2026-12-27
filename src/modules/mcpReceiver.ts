@@ -46,12 +46,20 @@ const tools: Record<
       "zotero_semantic_search",
       "zotero_get_recent",
       "zotero_get_collection_items",
+      "zotero_find_duplicates",
+      "zotero_find_related_papers",
+      "zotero_get_feed_items",
+      "scite_enrich_search",
+      "search",
     ],
     metadata: [
       "zotero_get_item_metadata",
       "zotero_get_item_children",
       "zotero_get_pdf_outline",
       "zotero_get_item_related",
+      "scite_enrich_item",
+      "scite_check_retractions",
+      "fetch",
     ],
     fulltext: ["zotero_get_item_fulltext"],
     pages: ["zotero_read_pdf_pages", "zotero_get_page_layout"],
@@ -71,6 +79,22 @@ const tools: Record<
       "zotero_set_item_collections",
       "zotero_add_item_relation",
       "zotero_remove_item_relation",
+      "zotero_merge_duplicates",
+      "zotero_copy_items_between_libraries",
+    ],
+    auxiliary: [
+      "zotero_library_coverage",
+      "zotero_list_feeds",
+      "zotero_get_attachment_path",
+      "zotero_list_libraries",
+      "zotero_get_tags",
+      "zotero_get_collections",
+      "zotero_search_collections",
+      "zotero_manage_collection",
+      "zotero_create_collection",
+      "zotero_update_collection",
+      "zotero_delete_collection",
+      "zotero_export_bibliography",
     ],
   },
   beaver: {
@@ -79,6 +103,7 @@ const tools: Record<
     pages: ["read_attachment"],
     annotations: ["find_annotations"],
     notes: ["read_note"],
+    auxiliary: ["list_libraries", "list_collections", "list_tags"],
     write: [
       "create_highlight_annotations",
       "create_note",
@@ -94,7 +119,25 @@ const tools: Record<
       "get_collection_items",
       "fulltext_database",
     ],
-    metadata: ["get_item_details", "get_item_abstract", "get_content"],
+    metadata: [
+      "get_item_details",
+      "get_item_abstract",
+      "get_content",
+      "get_citation",
+    ],
+    auxiliary: [
+      "get_libraries",
+      "search_libraries",
+      "get_collections",
+      "search_collections",
+      "get_collection_details",
+      "get_subcollections",
+      "create_collection",
+      "update_collection",
+      "delete_collection",
+      "export_bibliography",
+      "list_citation_styles",
+    ],
     fulltext: ["get_content", "fulltext_database"],
     pages: ["get_content"],
     annotations: ["search_annotations", "get_annotations"],
@@ -199,6 +242,13 @@ export function validMcpActivity(value: unknown): value is Payload {
     typeof action === "string" &&
     typeof tool === "string" &&
     matchingServices(service, action, tool).length > 0 &&
+    // A navigation/export receipt can never contribute targets, library
+    // identity or result counts, even if a signed sender provides them.
+    (action !== "auxiliary" ||
+      (itemKey === undefined &&
+        targets === undefined &&
+        groupId === undefined &&
+        resultCount === undefined)) &&
     (itemKey === undefined ||
       (action !== "search" &&
         typeof itemKey === "string" &&

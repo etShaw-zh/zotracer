@@ -511,7 +511,56 @@ test("the standalone hook and receiver agree on the accepted actions", () => {
   const { TOOL_ACTIONS } = require("../scripts/mcp-activity.cjs");
   const { validMcpActivity } = loadTS("src/modules/mcpReceiver.ts");
   for (const [tool, action] of Object.entries(TOOL_ACTIONS))
-    assert.ok(validMcpActivity({ ...search, tool, action }), tool);
+    assert.ok(
+      validMcpActivity({
+        ...search,
+        tool,
+        action,
+        resultCount: action === "auxiliary" ? undefined : search.resultCount,
+      }),
+      tool,
+    );
+});
+
+test("auxiliary deliveries are signed, filtered per service and never resolve targets", async () => {
+  const { activityForHook } = require("../scripts/mcp-activity.cjs");
+  const env = setup();
+  const token = await env.enable();
+  const send = (data, signature = token) =>
+    env.endpoint().init(request(data, signature));
+  const data = activityForHook("codex", {
+    session_id: "private",
+    tool_use_id: "private",
+    hook_event_name: "PostToolUse",
+    tool_name: "mcp__beaver__list_tags",
+    tool_input: { library: "g123" },
+    tool_response: {
+      structuredContent: {
+        items: [{ item_id: "g123-PAPER001" }],
+        tags: ["private"],
+      },
+    },
+  });
+  assert.equal(data.action, "auxiliary");
+  for (const extra of [
+    { action: "search" },
+    { service: "zotracer" },
+    { tool: "search_by_topic" },
+    { tool: "index_status" },
+    { itemKey: "PAPER001" },
+    { targets: [{ itemKey: "PAPER001", personal: true }] },
+    { groupId: 123 },
+    { resultCount: 1 },
+  ]) {
+    assert.equal(await send({ ...data, ...extra }), 400);
+  }
+  assert.equal(await send(data, "wrong"), 403);
+  await env.receiver.setServiceEnabled("beaver", false);
+  assert.equal(await send(data), 204);
+  assert.deepEqual(env.events, []);
+  await env.receiver.setServiceEnabled("beaver", true);
+  assert.equal(await send(data), 204);
+  assert.deepEqual(env.events, [{ ...data, libraryId: null }]);
 });
 
 test("an unscoped search has no personal library attribution", async () => {
@@ -1109,7 +1158,13 @@ test("signed submissions only allow declared service, tool and action combinatio
   for (const service of MCP_SERVICES) {
     for (const [tool, action] of Object.entries(SERVICE_TOOLS[service])) {
       assert.equal(
-        validMcpActivity({ ...search, tool, action, service }),
+        validMcpActivity({
+          ...search,
+          tool,
+          action,
+          service,
+          resultCount: action === "auxiliary" ? undefined : search.resultCount,
+        }),
         true,
         service + " " + tool,
       );

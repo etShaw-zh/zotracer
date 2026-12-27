@@ -701,7 +701,9 @@ export function bindConnectors(ui, zotero) {
       const [rows, states, stats] = await Promise.all([
         ui.manager.getMcpConnectorStatus(),
         scanning,
-        ui.manager.getMcpServiceStats?.().catch(() => null),
+        ui.manager
+          .getMcpServiceStats?.({ includeLocal: true })
+          .catch(() => null),
       ]);
       if (request !== revision || ui.view !== "connectors") return;
       if (states !== undefined)

@@ -681,7 +681,7 @@ test("ignores non-MCP, background, unsuccessful, malformed and unknown calls", (
     "mcp__other__read_attachment",
     "mcp__zotero__zotero_update_search_database",
     "mcp__zotero__toString",
-    "mcp__beaver__list_libraries",
+    "mcp__beaver__list_servers",
     "mcp__beaver__search_by_topic__spoof",
   ])
     assert.equal(event(tool_name, {}), undefined);
@@ -725,6 +725,345 @@ test("ignores non-MCP, background, unsuccessful, malformed and unknown calls", (
     { tool_input: { run_in_background: true } },
   ])
     assert.equal(activityForHook("codex", { ...call, ...change }), undefined);
+});
+
+test("navigation and export receipts never retain content, counts or paper references", () => {
+  const { SERVICE_TOOLS } = require("../scripts/mcp-activity.cjs");
+  for (const [service, tools] of Object.entries(SERVICE_TOOLS)) {
+    const alias = service === "beaver" ? "beaver-zotero" : service + "-zotero";
+    for (const [tool, action] of Object.entries(tools)) {
+      if (action !== "auxiliary") continue;
+      const name = `mcp__${alias}__${tool}`;
+      const input = {
+        attachment_id: "g123-PAPER001",
+        item_key: "PAPER001",
+        itemKeys: ["PAPER001"],
+        collectionKey: "SECRET12",
+        library: "g123",
+        action: "create",
+      };
+      const payload = {
+        success: true,
+        key: "SECRET12",
+        items: [{ item_id: "u-PAPER001" }],
+        results: [{ name: "private", key: "SECRET12" }],
+        count: 8,
+        content: "private",
+        exportedCount: 1,
+      };
+      const output = {
+        zotero_manage_collection: "Successfully created collection private",
+        zotero_create_collection: "Successfully created collection private",
+        zotero_update_collection: "Updated collection private",
+        zotero_delete_collection: "Deleted collection private",
+        zotero_export_bibliography: "# Bibliography (apa)\n1. private",
+      }[tool] ?? { structuredContent: payload };
+      const result = event(name, input, output);
+      assert.deepEqual(
+        result,
+        { client: "codex", service, tool, action, callId: result?.callId },
+        tool,
+      );
+      assert.equal(event(name, input, { isError: true }), undefined, tool);
+      assert.equal(
+        event(name, input, { structuredContent: { success: false } }),
+        undefined,
+        tool,
+      );
+    }
+  }
+  assert.equal(event("mcp__beaver__list_libraries", {}).action, "auxiliary");
+  assert.equal(event("mcp__zotero__get_collections", {}).action, "auxiliary");
+  assert.equal(
+    event(
+      "mcp__zotero__zotero_manage_collection",
+      { action: "update" },
+      "No change: collection already matches.",
+    ),
+    undefined,
+  );
+  assert.equal(
+    event(
+      "mcp__zotero__zotero_export_bibliography",
+      {},
+      "No bibliography entries produced.",
+    ),
+    undefined,
+  );
+  assert.equal(
+    event(
+      "mcp__cookjohn-zotero__create_collection",
+      { name: "private" },
+      { data: { error: "denied" } },
+    ),
+    undefined,
+  );
+  assert.equal(
+    event(
+      "mcp__cookjohn-zotero__delete_collection",
+      { dryRun: true },
+      { success: true },
+    ),
+    undefined,
+  );
+  assert.equal(
+    event(
+      "mcp__cookjohn-zotero__export_bibliography",
+      {},
+      { exportedCount: 0 },
+    ),
+    undefined,
+  );
+});
+
+test("54yyyu collection error headings do not turn failures into navigation events", () => {
+  const run = (tool, text) =>
+    event(
+      "mcp__54yyyu-zotero__" + tool,
+      {},
+      {
+        content: [{ type: "text", text }],
+      },
+    );
+  for (const newline of ["\n", "\r\n"]) {
+    const heading = "# Zotero Collections" + newline + newline;
+    assert.equal(
+      run(
+        "zotero_get_collections",
+        heading + "Error fetching collections: offline",
+      ),
+      undefined,
+    );
+    for (const body of [
+      "No collections found in your Zotero library.",
+      "- **Error fetching collections: offline** (Key: SECRET12)",
+    ])
+      assert.equal(
+        run("zotero_get_collections", heading + body).action,
+        "auxiliary",
+      );
+  }
+  assert.equal(
+    run("zotero_get_tags", "Error fetching tags: offline"),
+    undefined,
+  );
+  assert.equal(
+    run(
+      "zotero_list_feeds",
+      "# RSS Feeds\n\n- **Last checked:** yesterday (error: offline)",
+    ).action,
+    "auxiliary",
+  );
+  const hit = run(
+    "zotero_search_items",
+    "# Search Results\n\n## 1. Error fetching collections: offline\n**Item Key:** PAPER001",
+  );
+  assert.deepEqual(hit.targets, [{ itemKey: "PAPER001" }]);
+});
+
+test("duplicate discovery and merge distinguish a plan from a committed change", () => {
+  const name = "mcp__zotero__zotero_find_duplicates";
+  const hits = event(
+    name,
+    {},
+    "# Found 1 duplicate groups (1 by DOI, 0 by title)\n## Group: PRIVATE1\n- `PAPER001` — title 1\n- `PAPER002` — title 2",
+  );
+  assert.equal(hits.action, "search");
+  assert.equal(hits.resultCount, 2);
+  assert.deepEqual(hits.targets, [
+    { itemKey: "PAPER001" },
+    { itemKey: "PAPER002" },
+  ]);
+  assert.equal(event(name, {}, "No duplicates found.").resultCount, 0);
+  const merge = (args, text) =>
+    event("mcp__zotero__zotero_merge_duplicates", args, text);
+  const args = {
+    keeper_key: "PAPER001",
+    duplicate_keys: ["PAPER002"],
+    confirm: true,
+  };
+  for (const text of [
+    "# Merge Preview (dry run)",
+    "Merge partially completed.",
+    "Nothing to merge",
+    "# Auto-merge complete\n\n- Groups merged: **0** of 2 planned",
+  ]) {
+    assert.equal(merge(args, text), undefined);
+  }
+  assert.equal(merge({ confirm: false }, "Merge complete."), undefined);
+  assert.equal(
+    merge(
+      { confirm: true, auto: true },
+      "# Auto-merge complete\n\n- Groups merged: **0** of 2 planned",
+    ),
+    undefined,
+  );
+  const one = merge(
+    args,
+    "Merge complete.\n\n- Duplicates trashed: `PAPER002`",
+  );
+  assert.equal(one.action, "write");
+  assert.equal(one.itemKey, "PAPER001");
+  assert.doesNotMatch(JSON.stringify(one), /PAPER002/);
+  const auto = merge(
+    { auto: true, confirm: true },
+    "# Auto-merge complete\n\n- Groups merged: **1** of 2 planned",
+  );
+  assert.equal(auto.action, "write");
+  assert.equal(auto.targets, undefined);
+});
+
+test("cross-library copy links only confirmed creations in their destination", () => {
+  const copy = (status, target = "ID=123 (type=group)", extra = {}) =>
+    event(
+      "mcp__54yyyu-zotero__zotero_copy_items_between_libraries",
+      { item_keys: ["SOURCE01", "SOURCE02"], ...extra },
+      "# zotero_copy_items_between_libraries\n\n- **Source library:** ID=0 (type=user)\n- **Target library:** " +
+        target +
+        "\n\n### ✅ private\n- **Status:** " +
+        status +
+        "\n- **Source Key:** `SOURCE01`\n- **Target Key:** `NEWITEM1`\n### ✅ private\n- **Status:** Skipped\n- **Source Key:** `SOURCE02`\n- **Target Key:** `PRIVATE1`",
+    );
+  assert.equal(copy("Skipped"), undefined);
+  assert.equal(copy("Reused"), undefined);
+  assert.equal(
+    copy("Copied", undefined, { item_keys: ["SOURCE02"] }),
+    undefined,
+  );
+  assert.equal(
+    copy("Copied", undefined, { target_library_id: 456 }).targets,
+    undefined,
+  );
+  const result = copy("Copied");
+  assert.equal(result.action, "write");
+  assert.deepEqual(result.targets, [{ itemKey: "NEWITEM1", groupId: 123 }]);
+  assert.doesNotMatch(JSON.stringify(result), /SOURCE|PRIVATE|private/);
+  assert.deepEqual(copy("Copied", "ID=0 (type=user)").targets, [
+    { itemKey: "NEWITEM1", personal: true },
+  ]);
+});
+
+test("feed, related-paper and Scite results exclude external identifiers and failures", () => {
+  const run = (tool, response, args = {}) =>
+    event("mcp__54yyyu-zotero__" + tool, args, response);
+  const feed = run(
+    "zotero_get_feed_items",
+    "# Feed: private\n### article\n- **Status:** Unread\n**Item Key:** EXTERNAL",
+  );
+  assert.equal(feed.resultCount, 1);
+  assert.equal(feed.targets, undefined);
+  assert.equal(
+    run("zotero_get_feed_items", "No feed found with libraryID=1."),
+    undefined,
+  );
+  const related = run(
+    "zotero_find_related_papers",
+    "# Related Papers for: private\n\nSource DOI: PRIVATE1\nFound 2 references, 1 citations, 1 already in library.\n**Item Key:** EXTERNAL",
+  );
+  assert.equal(related.resultCount, 3);
+  assert.equal(related.targets, undefined);
+  for (const text of [
+    "OpenAlex has no record for DOI",
+    "Could not resolve a DOI",
+    "# Related Papers for: private\nFound 0 references (INCOMPLETE: an OpenAlex lookup failed), 0 already in library.",
+    "# Related Papers for: private\nFound citations lookup FAILED (this is not a zero), 0 already in library.",
+  ])
+    assert.equal(run("zotero_find_related_papers", text), undefined);
+  assert.equal(
+    run("scite_enrich_item", "No Scite data found for DOI: private"),
+    undefined,
+  );
+  assert.equal(
+    run(
+      "scite_check_retractions",
+      "Could not reach Scite API — try again later.",
+    ),
+    undefined,
+  );
+  const notice = run(
+    "scite_check_retractions",
+    "# Editorial Notice Alerts\n**Item Key:** EXTERNAL",
+    { item_keys: ["PAPER001", "PAPER002"] },
+  );
+  assert.equal(notice.action, "metadata");
+  assert.equal(notice.targets, undefined);
+  assert.equal(
+    run("scite_enrich_item", "# Scite Report: private", {
+      item_key: "PAPER001",
+    }).itemKey,
+    "PAPER001",
+  );
+  assert.equal(
+    run("scite_enrich_item", "# Scite Report: private", {
+      doi: "external",
+      item_key: "PAPER001",
+    }).itemKey,
+    undefined,
+  );
+  assert.deepEqual(
+    run(
+      "scite_enrich_search",
+      "# Search Results for 'abc' (Scite-enriched)\n**Item Key:** PAPER002",
+    ).targets,
+    [{ itemKey: "PAPER002" }],
+  );
+});
+
+test("ChatGPT envelopes need the specific server alias and validated Zotero links", () => {
+  const query = { query: "private" };
+  const output = JSON.stringify({
+    results: [
+      { id: "PAPER001", url: "zotero://select/items/PAPER001" },
+      { id: "PRIVATE1", url: "" },
+    ],
+  });
+  assert.equal(event("mcp__zotero__search", query, output), undefined);
+  assert.equal(
+    event("mcp__zotero__fetch", { id: "PAPER001" }, output),
+    undefined,
+  );
+  const hit = event("mcp__54yyyu-zotero__search", query, output);
+  assert.equal(hit.service, "54yyyu");
+  assert.equal(hit.resultCount, 2);
+  assert.deepEqual(hit.targets, [{ itemKey: "PAPER001" }]);
+  const fetch = (doc) =>
+    event("mcp__54yyyu_zotero__fetch", { id: "PAPER001" }, JSON.stringify(doc));
+  assert.equal(
+    fetch({ id: "PAPER001", metadata: { error: "private" } }),
+    undefined,
+  );
+  assert.equal(fetch({ id: "OTHER001", text: "private" }), undefined);
+  assert.equal(
+    fetch({ id: "PAPER001", text: "private", metadata: { key: "OTHER001" } }),
+    undefined,
+  );
+  const item = fetch({
+    id: "PAPER001",
+    text: "private",
+    metadata: { key: "PAPER001" },
+  });
+  assert.equal(item.itemKey, "PAPER001");
+  assert.equal(item.action, "metadata");
+});
+
+test("cookjohn CSL links only cited items, ignoring missing and skipped inputs", () => {
+  const cite = (data) =>
+    event(
+      "mcp__cookjohn-zotero__get_citation",
+      { itemKeys: '["PAPER001","PAPER002","OTHER001"]' },
+      { content: [{ type: "text", text: JSON.stringify(data) }] },
+    );
+  const hit = cite({
+    itemCount: 1,
+    content: "private",
+    missingKeys: ["OTHER001"],
+    skippedKeys: ["PAPER002"],
+  });
+  assert.equal(hit.action, "metadata");
+  assert.deepEqual(hit.targets, [{ itemKey: "PAPER001" }]);
+  assert.doesNotMatch(JSON.stringify(hit), /private|PAPER002|OTHER001/);
+  assert.equal(cite({ itemCount: 0, content: "" }), undefined);
+  assert.equal(cite({ itemCount: 1, content: "private" }).targets, undefined);
 });
 
 test("stdin posts only the signed, compact activity to the fixed loopback endpoint", async (t) => {

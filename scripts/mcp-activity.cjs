@@ -7,6 +7,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const MAX_INPUT_BYTES = 8 * 1024 * 1024;
+const MAX_TARGETS = 100_000;
 const RETRY_DELAY_MS = 75;
 const missingSearchField =
   /^At least one search field must be provided(?:[.:]|$)/i;
@@ -34,6 +35,9 @@ const SERVICE_TOOLS = Object.freeze({
     create_highlight_annotations: "write",
     create_note: "write",
     create_note_annotations: "write",
+    list_libraries: "auxiliary",
+    list_collections: "auxiliary",
+    list_tags: "auxiliary",
   }),
   "54yyyu": Object.freeze({
     zotero_search_items: "search",
@@ -43,6 +47,14 @@ const SERVICE_TOOLS = Object.freeze({
     zotero_semantic_search: "search",
     zotero_get_recent: "search",
     zotero_get_collection_items: "search",
+    zotero_find_duplicates: "search",
+    zotero_find_related_papers: "search",
+    zotero_get_feed_items: "search",
+    scite_enrich_search: "search",
+    search: "search",
+    fetch: "metadata",
+    scite_enrich_item: "metadata",
+    scite_check_retractions: "metadata",
     zotero_get_item_metadata: "metadata",
     zotero_get_item_children: "metadata",
     zotero_get_pdf_outline: "metadata",
@@ -66,6 +78,20 @@ const SERVICE_TOOLS = Object.freeze({
     zotero_set_item_collections: "write",
     zotero_add_item_relation: "write",
     zotero_remove_item_relation: "write",
+    zotero_merge_duplicates: "write",
+    zotero_copy_items_between_libraries: "write",
+    zotero_library_coverage: "auxiliary",
+    zotero_list_feeds: "auxiliary",
+    zotero_get_attachment_path: "auxiliary",
+    zotero_list_libraries: "auxiliary",
+    zotero_get_tags: "auxiliary",
+    zotero_get_collections: "auxiliary",
+    zotero_search_collections: "auxiliary",
+    zotero_manage_collection: "auxiliary",
+    zotero_create_collection: "auxiliary",
+    zotero_update_collection: "auxiliary",
+    zotero_delete_collection: "auxiliary",
+    zotero_export_bibliography: "auxiliary",
   }),
   kujenga: Object.freeze({
     zotero_search_items: "search",
@@ -85,6 +111,7 @@ const SERVICE_TOOLS = Object.freeze({
     fulltext_database: "search",
     get_item_details: "metadata",
     get_item_abstract: "metadata",
+    get_citation: "metadata",
     get_content: "fulltext",
     search_annotations: "annotations",
     get_annotations: "annotations",
@@ -96,6 +123,17 @@ const SERVICE_TOOLS = Object.freeze({
     remove_items_from_collection: "write",
     add_by_identifier: "write",
     trash_item: "write",
+    get_libraries: "auxiliary",
+    search_libraries: "auxiliary",
+    get_collections: "auxiliary",
+    search_collections: "auxiliary",
+    get_collection_details: "auxiliary",
+    get_subcollections: "auxiliary",
+    create_collection: "auxiliary",
+    update_collection: "auxiliary",
+    delete_collection: "auxiliary",
+    export_bibliography: "auxiliary",
+    list_citation_styles: "auxiliary",
   }),
 });
 const TOOL_ACTIONS = Object.freeze(
@@ -114,6 +152,8 @@ function serviceFor(server, tool, args) {
   const alias = server.split(/[-_]/)[0];
   if (alias !== "zotero")
     return Object.hasOwn(SERVICE_TOOLS[alias], tool) ? alias : undefined;
+  // These generic connector names are shared by unrelated MCP servers.
+  if (tool === "search" || tool === "fetch") return;
   if (tool === "zotero_search_items") return "shared";
   if (Object.hasOwn(SERVICE_TOOLS["54yyyu"], tool)) return "54yyyu";
   if (Object.hasOwn(SERVICE_TOOLS.kujenga, tool)) return "kujenga";
@@ -156,6 +196,30 @@ function beaverRef(id, library) {
 }
 
 function target(service, tool, args, documents) {
+  // Never treat collection keys, exported references, attachment paths or
+  // the source side of a cross-library copy as the paper read or changed.
+  if (
+    TOOL_ACTIONS[tool] === "auxiliary" ||
+    tool === "get_citation" ||
+    tool === "zotero_copy_items_between_libraries"
+  )
+    return;
+  if (service === "54yyyu") {
+    if (TOOL_ACTIONS[tool] === "search" || tool === "scite_check_retractions")
+      return;
+    if (tool === "fetch")
+      return validKey(args.id) ? { itemKey: args.id } : undefined;
+    if (tool === "scite_enrich_item") {
+      if (!args.doi && validKey(args.item_key))
+        return { itemKey: args.item_key };
+      return;
+    }
+    if (tool === "zotero_merge_duplicates") {
+      if (!args.auto && validKey(args.keeper_key))
+        return { itemKey: args.keeper_key };
+      return;
+    }
+  }
   if (service === "zotseek") {
     // find_similar's library_key scopes the source paper only.
     if (tool === "search" && typeof args.library_key === "string") {
@@ -440,7 +504,9 @@ function batchInput(tool, args) {
   const input =
     tool === "get_item_details"
       ? args.item_ids
-      : (args.item_keys ?? args.item_key);
+      : tool === "get_citation"
+        ? args.itemKeys
+        : (args.item_keys ?? args.item_key);
   if (Array.isArray(input)) return input;
   if (typeof input !== "string") return [];
   const list = decode(input);
@@ -645,10 +711,143 @@ function linkedResults(service, tool, action, args, documents, text, scope) {
       (ref.groupId ?? (ref.personal ? "u" : "?")) + ":" + ref.itemKey,
       ref,
     );
-    if (unique.size === 100000) break;
+    if (unique.size === MAX_TARGETS) break;
   }
   if (unique.size) result.targets = [...unique.values()];
   return result;
+}
+
+function auxiliaryResult(service, tool, args, documents, text) {
+  // Do not pass auxiliary output to the generic paper parser. Collection
+  // keys use the same syntax as item keys and exports may contain full text.
+  if (args.dryRun || args.dry_run) return;
+  if (service === "54yyyu") {
+    if (
+      /^zotero_(?:manage|create|delete|update)_collection$/.test(tool) &&
+      !/^(?:Successfully created|Deleted|Updated) collection\b/.test(text)
+    )
+      return;
+    if (
+      tool === "zotero_export_bibliography" &&
+      !/^# (?:Bibliography|Citations|BibTeX)\b/m.test(text)
+    )
+      return;
+  }
+  if (service === "cookjohn") {
+    const payloads = documents.map((d) => d.data ?? d);
+    if (
+      /^(?:create|update|delete)_collection$/.test(tool) &&
+      !payloads.some((d) => d.success === true || validKey(d.key))
+    )
+      return;
+    if (
+      tool === "export_bibliography" &&
+      !payloads.some(
+        (d) =>
+          Number.isSafeInteger(d.exportedCount) &&
+          d.exportedCount > 0 &&
+          typeof d.content === "string" &&
+          d.content.trim(),
+      )
+    )
+      return;
+  }
+  return {};
+}
+
+// cookjohn reports the count but lists only rejected keys. If the counts
+// disagree, the call is still known to have succeeded but its targets aren't.
+function citationResult(args, documents) {
+  const receipt = documents
+    .map((d) => d.data ?? d)
+    .find((d) => d.itemCount !== undefined);
+  if (
+    !Number.isSafeInteger(receipt?.itemCount) ||
+    receipt.itemCount < 1 ||
+    typeof receipt.content !== "string" ||
+    !receipt.content.trim()
+  )
+    return;
+  const { missingKeys = [], skippedKeys = [] } = receipt;
+  if (!Array.isArray(missingKeys) || !Array.isArray(skippedKeys)) return {};
+  const rejected = new Set([...missingKeys, ...skippedKeys]);
+  const keys = batchInput("get_citation", args).filter(
+    (k) => validKey(k) && !rejected.has(k),
+  );
+  if (keys.length !== receipt.itemCount) return {};
+  return {
+    targets: [...new Set(keys)]
+      .slice(0, MAX_TARGETS)
+      .map((itemKey) => ({ itemKey })),
+  };
+}
+
+// The 54yyyu copy report includes two libraries and a source and
+// destination for every match, even when the source was skipped. Only a
+// fresh copy identifies a confirmed change and its portable destination.
+function copiedItems(args, text) {
+  if (!text.startsWith("# zotero_copy_items_between_libraries")) return;
+  const destination =
+    /^- \*\*Target library:\*\* ID=(\d+) \(type=(user|group)\)\r?$/m.exec(text);
+  const groupId = groupIdFor(destination?.[1]);
+  const requested = new Set(
+    batchInput("zotero_copy_items_between_libraries", args),
+  );
+  const targets = new Set();
+  for (const [, source, itemKey] of text.matchAll(
+    /^- \*\*Status:\*\* Copied\r?\n- \*\*Source Key:\*\* `([A-Z0-9]{8})`\r?\n- \*\*Target Key:\*\* `([A-Z0-9]{8})`\r?$/gm,
+  )) {
+    if (requested.size && !requested.has(source)) continue;
+    targets.add(itemKey);
+    if (targets.size === MAX_TARGETS) break;
+  }
+  if (!targets.size) return;
+  if (
+    !destination ||
+    (args.target_library_type && args.target_library_type !== destination[2]) ||
+    (destination[2] === "group" &&
+      (!groupId ||
+        (args.target_library_id != null &&
+          groupIdFor(args.target_library_id) !== groupId)))
+  )
+    return {};
+  const library = destination[2] === "user" ? { personal: true } : { groupId };
+  return {
+    targets: [...targets].map((itemKey) => ({ itemKey, ...library })),
+  };
+}
+
+// Accept only confirmed discovery results. An OpenAlex/Scite identifier
+// or a feed item is not a Zotero key, even if it happens to look like one.
+function relatedPapers(text) {
+  if (!text.startsWith("# Related Papers for:")) return;
+  const summary = /^Found (.+)$/m.exec(text)?.[1];
+  if (!summary) return;
+  let count = 0;
+  let complete = false;
+  for (const [, n, partial] of summary.matchAll(
+    /(?:^|, )(\d{1,6}) (?:references|citations)( \(INCOMPLETE)?/g,
+  )) {
+    count += Number(n);
+    if (!partial) complete = true;
+  }
+  if (!complete && !count) return;
+  return { resultCount: count };
+}
+
+function connectorSearch(documents) {
+  const rows = documents.find((d) => Array.isArray(d.results))?.results;
+  if (!rows) return;
+  const keys = new Set();
+  for (const row of rows) {
+    if (validKey(row?.id) && row.url === "zotero://select/items/" + row.id)
+      keys.add(row.id);
+    if (keys.size === MAX_TARGETS) break;
+  }
+  return {
+    resultCount: rows.length,
+    ...(keys.size && { targets: [...keys].map((itemKey) => ({ itemKey })) }),
+  };
 }
 
 // Some write tools report a completed call even when every item failed.
@@ -718,6 +917,79 @@ function verifiedResult(service, tool, action, args, scope, documents, text) {
       if (rows.length && rows.every(unavailable)) return;
     }
   }
+
+  if (action === "auxiliary")
+    return auxiliaryResult(service, tool, args, documents, text);
+  if (tool === "get_citation") return citationResult(args, documents);
+  if (service === "54yyyu") {
+    switch (tool) {
+      case "zotero_merge_duplicates":
+        if (args.confirm !== true || args.dry_run || args.dryRun) return;
+        if (
+          args.auto
+            ? /^# Auto-merge complete\s+- Groups merged: \*\*[1-9]\d*\*\*/.test(
+                text,
+              )
+            : /^Merge complete\./.test(text)
+        )
+          return {};
+        return;
+      case "zotero_copy_items_between_libraries":
+        if (args.dry_run || args.dryRun) return;
+        return copiedItems(args, text);
+      case "zotero_find_duplicates":
+        if (/^No duplicates found\./.test(text)) return { resultCount: 0 };
+        if (!/^# Found \d+ duplicate groups\b/.test(text)) return;
+        documents = [
+          [...text.matchAll(/^- `([A-Z0-9]{8})` — /gm)].map(([, key]) => key),
+        ];
+        break;
+      case "zotero_find_related_papers":
+        return relatedPapers(text);
+      case "zotero_get_feed_items":
+        if (/^No items found in feed /.test(text)) return { resultCount: 0 };
+        if (!text.startsWith("# Feed:")) return;
+        return {
+          resultCount: (
+            text.match(/^- \*\*Status:\*\* (?:Read|Unread)\r?$/gm) ?? []
+          ).length,
+        };
+      case "scite_enrich_search":
+        if (/^No items found matching query:/.test(text))
+          return { resultCount: 0 };
+        if (!/^# Search Results for .+ \(Scite-enriched\)/.test(text)) return;
+        documents = [markdownHits(text)];
+        break;
+      case "scite_enrich_item":
+        if (text.startsWith("# Scite Report:")) return {};
+        return;
+      case "scite_check_retractions":
+        if (
+          /^(?:# Editorial Notice Alerts|All clear! Checked \d+ items)/.test(
+            text,
+          )
+        )
+          return {};
+        return;
+      case "search":
+        return connectorSearch(documents);
+      case "fetch":
+        if (
+          scope?.itemKey &&
+          documents.some(
+            (d) =>
+              d.id === scope.itemKey &&
+              !d.metadata?.error &&
+              d.metadata?.key === scope.itemKey &&
+              typeof d.text === "string" &&
+              d.text.trim(),
+          )
+        )
+          return {};
+        return;
+    }
+  }
+
   if (tool === "zotero_batch_update" || tool === "zotero_add_item") {
     let rejected = false;
     let accepted = false;
@@ -856,6 +1128,13 @@ function inspectEnvelope(response, tool, client) {
     const value = text.trim();
     // WorkBuddy can forward the validation message without isError.
     if (client === "workbuddy" && invalidParameters.test(value)) return;
+    // 54yyyu keeps the collections heading on failure. A collection
+    // title further down the list can contain the same error text.
+    if (
+      tool === "zotero_get_collections" &&
+      /^# Zotero Collections\s+Error fetching collections:/i.test(value)
+    )
+      return;
     if (tool === "zotero_set_item_collections" && /^Failed\b/.test(value)) {
       texts.push(value);
       continue;
