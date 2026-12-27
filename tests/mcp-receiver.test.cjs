@@ -712,6 +712,78 @@ test("six client envelopes preserve one highlight per call through replay and pa
   }
 });
 
+test("Antigravity retries a lost acknowledgement and a 503 without double counting either batch", async (t) => {
+  const { runHook } = require("../scripts/mcp-activity.cjs");
+  const { Readable } = require("node:stream");
+  const repo = await memoryRepository(t);
+  let failNext = false;
+  const env = setup((event) => {
+    if (failNext) {
+      failNext = false;
+      throw new Error("Temporary database failure");
+    }
+    return repo.record(event, Date.now());
+  });
+  const token = await env.enable();
+  let receipts = 0;
+  env.receiver.onReceipt(() => receipts++);
+  const attempts = mockPdfDeliveries(t, env);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const [id, status, total] of [
+    ["first", 204, 1],
+    ["second", 503, 2],
+  ]) {
+    failNext = status === 503;
+    const hook = {
+      hookEventName: "PostToolUse",
+      conversationId: "session",
+      toolCall: {
+        id,
+        name: "call_mcp_tool",
+        args: {
+          ServerName: "beaver-zotero",
+          ToolName: "create_highlight_annotations",
+          Arguments: { attachment_id: "u-PDF12345" },
+        },
+      },
+      result: JSON.stringify({ total_created: 9 }),
+    };
+    const input = Readable.from([Buffer.from(JSON.stringify(hook))]);
+    await runHook("antigravity", input, { ZOTRACER_MCP_TOKEN: token });
+    const first = attempts.at(-1);
+    assert.equal(await first.response, status);
+    // The first batch committed before the socket reset. The next batch
+    // failed before insertion, so both scenarios have exactly one row here.
+    assert.equal((await repo.metrics({})).length, 1);
+    if (status === 204) first.req.emit("error", { code: "ECONNRESET" });
+    else first.req.emit("response", { statusCode: status, resume() {} });
+    t.mock.timers.tick(3000);
+    assert.equal(attempts.length, total * 2);
+    const retry = attempts.at(-1);
+    assert.equal(retry.body, first.body);
+    assert.deepEqual(retry.headers, first.headers);
+    assert.equal(await retry.response, 204);
+    retry.req.emit("response", { statusCode: 204, resume() {} });
+    t.mock.timers.tick(3000);
+    assert.equal(attempts.length, total * 2);
+    assert.equal(receipts, total);
+    const rows = await repo.metrics({});
+    assert.equal(rows.length, total);
+    assert.ok(
+      rows.every(
+        (row) =>
+          row.client === "antigravity" &&
+          row.resultCount === 9 &&
+          row.articleKey === "PAPER123",
+      ),
+    );
+  }
+  assert.notEqual(
+    JSON.parse(attempts[0].body).callId,
+    JSON.parse(attempts[2].body).callId,
+  );
+});
+
 test("delete retries count once and never credit surviving same-key papers", async (t) => {
   const repo = await memoryRepository(t);
   const env = setup((event) => repo.record(event, Date.now()));

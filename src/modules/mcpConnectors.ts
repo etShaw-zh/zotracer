@@ -46,6 +46,14 @@ const deliveryErrors = [
   "token",
   "port",
 ] as const;
+const skipClients = new Set<Client>([
+  "codex",
+  "workbuddy",
+  "deepseek-harness",
+  "cursor",
+  "antigravity",
+  "minimax-code",
+]);
 type State = {
   client: Client;
   detected: boolean;
@@ -54,12 +62,36 @@ type State = {
   issue?: Issue;
   nameUpdate?: boolean;
   matcherUpdate?: boolean;
+  skip?: { at: number; reason: "oversize" | "validation" | "beaver-login" };
   delivery?: {
     at: number;
     port: number;
     error: (typeof deliveryErrors)[number];
   };
 };
+
+async function lastSkip(
+  f: ConnectorFiles,
+  { client, since }: State,
+): Promise<State["skip"]> {
+  if (!Number.isSafeInteger(since) || since <= 0) return;
+  try {
+    const raw = await f.read(f.join(f.root, client + ".skip.json"));
+    if (!raw) return;
+    const { at, reason } = JSON.parse(raw);
+    if (
+      Number.isSafeInteger(at) &&
+      at >= since &&
+      at <= Date.now() &&
+      (reason === "beaver-login" ||
+        (client === "workbuddy" &&
+          (reason === "oversize" || reason === "validation")))
+    )
+      return { at, reason };
+  } catch {
+    // An optional skip notice must not mask delivery errors or pairing state.
+  }
+}
 
 async function lastFailure(
   f: ConnectorFiles,
@@ -389,6 +421,7 @@ export class McpConnectors {
     };
     return {
       state,
+      installed,
       script,
       token,
       matcherUpdate: hooks.matcherUpdate,
@@ -505,7 +538,7 @@ export class McpConnectors {
     return Promise.all(
       clients.map(async (client): Promise<State> => {
         try {
-          const { state, matcherUpdate } = await this.inspect(
+          const { state, installed, matcherUpdate } = await this.inspect(
             client,
             locations,
             node,
@@ -515,6 +548,8 @@ export class McpConnectors {
             if ((await runtime).length) state.issue ??= "repair";
             if (!state.issue && matcherUpdate) state.matcherUpdate = true;
             state.delivery = await lastFailure(this.files, state);
+            if (installed && skipClients.has(client))
+              state.skip = await lastSkip(this.files, state);
           }
           return state;
         } catch {

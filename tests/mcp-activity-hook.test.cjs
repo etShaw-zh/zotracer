@@ -827,6 +827,7 @@ test("manual loopback port overrides accept only valid decimal ports", async (t)
 });
 
 test("managed failures persist only the time, port and a redacted reason", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "zotracer-managed-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const script = path.join(root, "mcp-activity.cjs");
@@ -860,6 +861,7 @@ test("managed failures persist only the time, port and a redacted reason", async
       {},
       true,
     );
+    t.mock.timers.tick(3000);
     if (!expected) return assert.equal(fs.existsSync(diagnostic), false);
     const record = JSON.parse(fs.readFileSync(diagnostic, "utf8"));
     assert.ok(record.at > 0 && record.at <= Date.now());
@@ -894,6 +896,421 @@ test("managed failures persist only the time, port and a redacted reason", async
     "mcp-activity.cjs",
     "port",
   ]);
+});
+
+function delivery(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "zotracer-delivery-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const script = path.join(root, "mcp-activity.cjs");
+  fs.copyFileSync(require.resolve("../scripts/mcp-activity.cjs"), script);
+  const { runHook } = require(script);
+  const token = path.join(root, "workbuddy.token");
+  const port = path.join(root, "port");
+  const diagnostic = path.join(root, "workbuddy.failure.json");
+  const skip = path.join(root, "workbuddy.skip.json");
+  fs.writeFileSync(port, "23124");
+  fs.writeFileSync(token, "b".repeat(32));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent = [];
+  const outcomes = [];
+  t.mock.method(http, "request", (options) => {
+    const listeners = {};
+    return {
+      on(type, fn) {
+        listeners[type] = fn;
+      },
+      end(body) {
+        sent.push({ options, body });
+        const code = outcomes.shift();
+        if (typeof code === "number")
+          listeners.response({ statusCode: code, resume() {} });
+        else listeners.error({ code, message: "PRIVATE" });
+        // A late socket error must not create a second retry or diagnostic.
+        listeners.error({ code: "ECONNRESET", message: "PRIVATE" });
+      },
+    };
+  });
+  const send = (hook = call, env, client = "workbuddy") =>
+    runHook(
+      client,
+      Readable.from([Buffer.from(JSON.stringify(hook))]),
+      env ?? {},
+      env === undefined,
+    );
+  return { sent, outcomes, send, root, token, port, diagnostic, skip };
+}
+
+test("retry only transient receipt failures once and retain the signed body and port", async (t) => {
+  const { send, sent, outcomes, diagnostic, root } = delivery(t);
+  const batch = {
+    ...call,
+    tool_name: "mcp__beaver_zotero__create_highlight_annotations",
+    tool_input: { attachment_id: "u-PAPER123", items: [{ text: "PRIVATE" }] },
+    tool_response: { total_created: 1 },
+  };
+  for (const code of [
+    500,
+    503,
+    "ABORT_ERR",
+    "ETIMEDOUT",
+    "ECONNREFUSED",
+    "ECONNRESET",
+    "EPIPE",
+  ]) {
+    sent.length = 0;
+    outcomes.push(code, 204);
+    await send(batch);
+    assert.equal(sent.length, 1);
+    t.mock.timers.tick(3000);
+    assert.equal(sent.length, 2, code);
+    assert.equal(
+      sent[1].body,
+      JSON.stringify(activityForHook("workbuddy", batch)),
+    );
+    assert.equal(sent[1].body, sent[0].body);
+    assert.deepEqual(sent[1].options.headers, sent[0].options.headers);
+    assert.notEqual(sent[1].options.signal, sent[0].options.signal);
+    for (const { options } of sent) {
+      assert.equal(options.hostname, "127.0.0.1");
+      assert.equal(options.port, 23124);
+      assert.equal(options.path, "/zotracer/mcp");
+    }
+    assert.doesNotMatch(JSON.stringify(sent), /PRIVATE|private|bbbbbbbbbbbb/);
+    assert.equal(fs.existsSync(diagnostic), false);
+  }
+  sent.length = 0;
+  outcomes.push("ETIMEDOUT", 503);
+  await send();
+  t.mock.timers.tick(3000);
+  assert.equal(sent.length, 2);
+  assert.equal(JSON.parse(fs.readFileSync(diagnostic)).error, "unavailable");
+  assert.deepEqual(fs.readdirSync(root).sort(), [
+    "mcp-activity.cjs",
+    "port",
+    "workbuddy.failure.json",
+    "workbuddy.token",
+  ]);
+});
+
+test("no second delivery after permanent status, re-pair, revocation, port change or expired budget", async (t) => {
+  const { send, sent, outcomes, token, port } = delivery(t);
+  let now = 0;
+  t.mock.method(globalThis.performance, "now", () => now);
+  for (const [code, change] of [
+    ...[204, 302, 400, 401, 403, 404, 408, 429, "EACCES"].map((code) => [code]),
+    [503, () => fs.writeFileSync(token, "a".repeat(32))],
+    ["ETIMEDOUT", () => fs.unlinkSync(token)],
+    ["ECONNREFUSED", () => fs.writeFileSync(port, "23119")],
+    [500, () => fs.unlinkSync(port)],
+    [
+      503,
+      () => {
+        now += 3000;
+      },
+    ],
+  ]) {
+    fs.writeFileSync(token, "b".repeat(32));
+    fs.writeFileSync(port, "23124");
+    sent.length = 0;
+    outcomes.push(code);
+    await send();
+    change?.();
+    t.mock.timers.tick(3000);
+    assert.equal(sent.length, 1, code);
+  }
+});
+
+test("a cancelled retry keeps the original port failure only for the same pairing", async (t) => {
+  const { send, sent, outcomes, token, port, diagnostic } = delivery(t);
+  outcomes.push("ECONNREFUSED");
+  await send();
+  fs.writeFileSync(port, "23119");
+  t.mock.timers.tick(3000);
+  assert.equal(sent.length, 1);
+  const failure = JSON.parse(fs.readFileSync(diagnostic));
+  assert.deepEqual(failure, { at: failure.at, port: 23124, error: "network" });
+  fs.unlinkSync(diagnostic);
+  outcomes.push(503);
+  await send();
+  fs.writeFileSync(token, "c".repeat(32));
+  t.mock.timers.tick(3000);
+  assert.equal(sent.length, 2);
+  assert.equal(fs.existsSync(diagnostic), false);
+});
+
+test("an in-flight delivery cannot replace a new pairing's diagnostic", async (t) => {
+  const { send, token, diagnostic } = delivery(t);
+  let response;
+  t.mock.method(http, "request", () => ({
+    on(type, fn) {
+      if (type === "response") response = fn;
+    },
+    end() {},
+  }));
+  await send();
+  fs.writeFileSync(token, "d".repeat(32));
+  fs.writeFileSync(diagnostic, "new pairing");
+  response({ statusCode: 403, resume() {} });
+  assert.equal(fs.readFileSync(diagnostic, "utf8"), "new pairing");
+});
+
+test("manual retries fit the remaining budget and stop if the supplied credential disappears", async (t) => {
+  const { send, sent, outcomes } = delivery(t);
+  const env = {
+    ZOTRACER_MCP_TOKEN: "a".repeat(32),
+    ZOTRACER_MCP_PORT: "23119",
+  };
+  const timeouts = [];
+  let now = 0;
+  t.mock.method(globalThis.performance, "now", () => now);
+  t.mock.method(globalThis.AbortSignal, "timeout", (ms) => {
+    timeouts.push(ms);
+    return {};
+  });
+  outcomes.push(503, 204);
+  await send(call, env);
+  now = 1800;
+  t.mock.timers.tick(3000);
+  assert.deepEqual(timeouts, [750, 200]);
+  assert.equal(sent[0].body, sent[1].body);
+  outcomes.push("ECONNRESET");
+  await send(call, env);
+  delete env.ZOTRACER_MCP_TOKEN;
+  t.mock.method(fs, "readFileSync", () => "a".repeat(32));
+  t.mock.timers.tick(3000);
+  assert.equal(sent.length, 3);
+  assert.equal(fs.readFileSync.mock.callCount(), 0);
+});
+
+test("managed WorkBuddy skips are local, redacted and independent from delivery failures", async (t) => {
+  const { send, sent, skip, diagnostic, token } = delivery(t);
+  fs.writeFileSync(diagnostic, "unchanged");
+  const run = (tool, text, env) =>
+    send(
+      {
+        ...call,
+        tool_name: "mcp__beaver-zotero__" + tool,
+        tool_response: [{ type: "text", text }],
+      },
+      env,
+    );
+  const large =
+    "Error: result (300,547 characters) exceeds maximum allowed tokens. Output saved to /PRIVATE/tool-results/file.txt";
+  await run("read_attachment", large, { ZOTRACER_MCP_TOKEN: "a".repeat(32) });
+  await run("read_attachment", "Error: PRIVATE");
+  await run("unknown", large);
+  assert.equal(fs.existsSync(skip), false);
+  for (const [tool, text, reason] of [
+    ["read_attachment", large, "oversize"],
+    [
+      "search_by_metadata",
+      "At least one search field must be provided: PRIVATE",
+      "validation",
+    ],
+    [
+      "create_highlight_annotations",
+      'Parameter validation failed for tool "PRIVATE": invalid color',
+      "validation",
+    ],
+  ]) {
+    await run(tool, text);
+    const stored = JSON.parse(fs.readFileSync(skip));
+    assert.ok(stored.at > 0 && stored.at <= Date.now());
+    assert.deepEqual(stored, { at: stored.at, reason });
+  }
+  if (process.platform !== "win32")
+    assert.equal(fs.statSync(skip).mode & 0o777, 0o600);
+  fs.unlinkSync(skip);
+  fs.unlinkSync(token);
+  await run("read_attachment", large);
+  assert.equal(fs.existsSync(skip), false);
+  assert.equal(fs.readFileSync(diagnostic, "utf8"), "unchanged");
+  assert.equal(sent.length, 0);
+});
+
+const loginMessage =
+  "Error: User is not logged into Beaver. Please open Zotero and sign in to Beaver before using this tool.";
+const loginResult = {
+  isError: true,
+  content: [{ type: "text", text: loginMessage }],
+};
+
+test("serialized and mirrored Beaver sign-in failures stay out of managed deliveries", async (t) => {
+  const { root, send, sent } = delivery(t);
+  for (const [client, tool_response] of [
+    ["workbuddy", JSON.stringify(loginResult.content)],
+    ["deepseek-harness", JSON.stringify({ content: loginResult.content })],
+    ["deepseek-harness", { content: [], value: loginResult }],
+    [
+      "minimax-code",
+      { details: { mcp: { content: [] } }, output: { mcp: loginResult } },
+    ],
+    ["minimax-code", JSON.stringify({ details: { mcp: loginResult } })],
+  ]) {
+    const hook = { ...call, tool_response };
+    const skip = path.join(root, client + ".skip.json");
+    fs.writeFileSync(path.join(root, client + ".token"), "a".repeat(32));
+    assert.equal(activityForHook(client, hook), undefined, client);
+    await send(hook, undefined, client);
+    assert.equal(
+      JSON.parse(fs.readFileSync(skip)).reason,
+      "beaver-login",
+      client,
+    );
+    fs.unlinkSync(skip);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test("six managed clients diagnose Beaver sign-in errors without sending a receipt", async (t) => {
+  const { root, send, sent } = delivery(t);
+  const direct = { ...call, tool_response: loginResult };
+  for (const [client, input] of [
+    ["codex", direct],
+    ["codex", { ...call, tool_response: { structuredContent: loginResult } }],
+    [
+      "codex",
+      { ...call, tool_response: { ...loginResult, structuredContent: {} } },
+    ],
+    ["workbuddy", { ...call, tool_response: loginResult.content }],
+    ["deepseek-harness", { ...call, tool_response: loginMessage }],
+    [
+      "deepseek-harness",
+      { ...call, tool_response: JSON.stringify(loginResult) },
+    ],
+    [
+      "deepseek-harness",
+      {
+        ...call,
+        tool_response: {
+          isError: true,
+          error: { message: loginMessage },
+          content: [{ type: "text", text: "Error: " + loginMessage }],
+        },
+      },
+    ],
+    ["deepseek-harness", { ...call, tool_response: "Error: " + loginMessage }],
+    [
+      "deepseek-harness",
+      {
+        ...call,
+        tool_response: { isError: true, error: { message: loginMessage } },
+      },
+    ],
+    [
+      "minimax-code",
+      { ...call, tool_response: { details: { mcp: loginResult } } },
+    ],
+    [
+      "minimax-code",
+      { ...call, tool_response: { output: { mcp: loginResult } } },
+    ],
+    [
+      "cursor",
+      {
+        hook_event_name: "afterMCPExecution",
+        conversation_id: call.session_id,
+        tool_name: "list_items",
+        mcp_server_name: "beaver-zotero",
+        tool_input: "{}",
+        result_json: JSON.stringify(loginResult),
+      },
+    ],
+    [
+      "antigravity",
+      {
+        hookEventName: "PostToolUse",
+        conversationId: call.session_id,
+        toolCall: {
+          id: call.tool_use_id,
+          name: "call_mcp_tool",
+          args: {
+            ServerName: "beaver-zotero",
+            ToolName: "list_items",
+            Arguments: "{}",
+          },
+        },
+        result: loginResult,
+      },
+    ],
+  ]) {
+    const file = path.join(root, client + ".skip.json");
+    const failure = path.join(root, client + ".failure.json");
+    fs.writeFileSync(path.join(root, client + ".token"), "a".repeat(32));
+    fs.writeFileSync(failure, "previous");
+    assert.equal(activityForHook(client, input), undefined, client);
+    await send(input, undefined, client);
+    assert.ok(fs.existsSync(file), client);
+    const stored = JSON.parse(fs.readFileSync(file));
+    assert.ok(stored.at > 0 && stored.at <= Date.now());
+    assert.deepEqual(stored, { at: stored.at, reason: "beaver-login" });
+    assert.equal(fs.readFileSync(failure, "utf8"), "previous");
+    fs.unlinkSync(file);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test("a zero-exit managed hook still records the native Beaver login failure", (t) => {
+  const { root, port, skip, diagnostic } = delivery(t);
+  fs.unlinkSync(port); // A regression must never reach a live port.
+  const result = spawnSync(
+    process.execPath,
+    [path.join(root, "mcp-activity.cjs"), "workbuddy", "--managed"],
+    {
+      input: JSON.stringify({
+        ...call,
+        exit_code: 0,
+        tool_response: loginResult,
+      }),
+      encoding: "utf8",
+      timeout: 3000,
+    },
+  );
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout + result.stderr, "");
+  assert.equal(fs.existsSync(diagnostic), false);
+  assert.equal(JSON.parse(fs.readFileSync(skip)).reason, "beaver-login");
+});
+
+test("Beaver login notices require a known tool, exact error and current managed client", async (t) => {
+  const { root, send, token, sent, outcomes } = delivery(t);
+  const direct = { ...call, tool_response: loginResult };
+  for (const fields of [
+    { tool_name: "mcp__cookjohn-zotero__get_item_details" },
+    { tool_name: "mcp__beaver__unknown" },
+    { hook_event_name: "PreToolUse" },
+    { tool_response: loginMessage + " PRIVATE" },
+    { tool_response: { type: "image", text: loginMessage } },
+    { tool_response: { item_id: "u-PAPER123", text: loginMessage } },
+    {
+      tool_response: {
+        isError: true,
+        content: [...loginResult.content, { type: "text", text: "PRIVATE" }],
+      },
+    },
+    { tool_response: { isError: false, content: loginResult.content } },
+  ])
+    await send({ ...direct, ...fields });
+  fs.writeFileSync(path.join(root, "claude-code.token"), "a".repeat(32));
+  await send(direct, undefined, "claude-code");
+  await send(direct, { ZOTRACER_MCP_TOKEN: "b".repeat(32) });
+  assert.equal(sent.length, 0);
+  outcomes.push(204);
+  await send({
+    ...call,
+    tool_response: {
+      structuredContent: { results: [{ title: loginMessage }] },
+      content: [{ type: "text", text: "Abstract quotes " + loginMessage }],
+    },
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(JSON.parse(sent[0].body).resultCount, 1);
+  fs.unlinkSync(token);
+  await send(direct);
+  assert.deepEqual(
+    fs.readdirSync(root).filter((name) => name.endsWith(".skip.json")),
+    [],
+  );
 });
 
 test("one call collects JSON lists split between content blocks without duplicating a structured page", () => {

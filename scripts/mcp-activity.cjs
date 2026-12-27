@@ -7,9 +7,20 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const MAX_INPUT_BYTES = 8 * 1024 * 1024;
+const RETRY_DELAY_MS = 75;
 const missingSearchField =
   /^At least one search field must be provided(?:[.:]|$)/i;
 const invalidParameters = /^Parameter validation failed for tool\b/i;
+const beaverLoginError =
+  "Error: User is not logged into Beaver. Please open Zotero and sign in to Beaver before using this tool.";
+const skipClients = new Set([
+  "codex",
+  "workbuddy",
+  "cursor",
+  "antigravity",
+  "minimax-code",
+  "deepseek-harness",
+]);
 
 const SERVICE_TOOLS = Object.freeze({
   beaver: Object.freeze({
@@ -1101,11 +1112,73 @@ function readSetting(file) {
   }
 }
 
-function writeFailure(client, port, error) {
-  const file = path.join(__dirname, client + ".failure.json");
+function loginError(text) {
+  if (typeof text !== "string") return false;
+  const value = text.trim();
+  // DeepSeek Harness can prepend its own error label to Beaver's message.
+  return value === beaverLoginError || value === "Error: " + beaverLoginError;
+}
+
+function beaverLoginFailure(response) {
+  if (response?.isError === false || response?.is_error === false) return false;
+  const structured = response?.structuredContent;
+  if (structured?.isError === true || structured?.is_error === true)
+    response = structured;
+  if (loginError(response?.error?.message ?? response?.error)) return true;
+  if (structured && !response?.isError && !response?.is_error) return false;
+  const block = single(response?.content ?? response);
+  return loginError(
+    typeof block === "string" ? block : block?.type === "text" && block.text,
+  );
+}
+
+// Inspect only an already rejected receipt. Never search papers, notes or
+// arbitrary nested fields for error text, or follow a WorkBuddy file notice.
+function skipReason(client, input) {
+  if (!skipClients.has(client)) return;
+  const hook = normalize(client, input);
+  if (!hook || typeof hook.tool_name !== "string") return;
+  const match = qualifiedName.exec(hook.tool_name);
+  if (
+    !match ||
+    serviceFor(match[1], match[2], hook.tool_input ?? {}) !== "beaver"
+  )
+    return;
+  const tool = match[2];
+  const results = clientResults(
+    hook.tool_response ?? (failed(input) ? input : undefined),
+    client,
+  );
+  if (results.some(beaverLoginFailure)) return "beaver-login";
+  if (client !== "workbuddy") return;
+  const [response] = results;
+  const content = response?.content ?? response;
+  for (const block of Array.isArray(content) ? content : [content]) {
+    const text = typeof block === "string" ? block : block?.text;
+    if (typeof text !== "string") continue;
+    const value = text.trim();
+    if (
+      tool === "read_attachment" &&
+      /^Error: result(?: \([\d,]+ characters\))? exceeds maximum allowed tokens\b/i.test(
+        value,
+      )
+    )
+      return "oversize";
+    if (
+      invalidParameters.test(value) ||
+      (tool === "search_by_metadata" && missingSearchField.test(value))
+    )
+      return "validation";
+  }
+}
+
+// Keep the latest delivery failure separate from a deliberately skipped
+// call. Only locally selected fields and fixed reason codes are written.
+function writeDiagnostic(name, fields) {
+  const file = path.join(__dirname, name);
   const temp = file + "." + randomUUID();
   try {
-    fs.writeFileSync(temp, JSON.stringify({ at: Date.now(), port, error }), {
+    fs.writeFileSync(temp, JSON.stringify({ at: Date.now(), ...fields }), {
       flag: "wx",
       mode: 0o600,
     });
@@ -1119,6 +1192,9 @@ function writeFailure(client, port, error) {
 }
 
 async function runHook(client, input, env, managed = false) {
+  // Managed commands have a three-second timeout, including process startup.
+  const { performance } = globalThis;
+  const deadline = performance.now() + 2000;
   const chunks = [];
   let size = 0;
   for await (const chunk of input) {
@@ -1127,40 +1203,52 @@ async function runHook(client, input, env, managed = false) {
     if (size <= MAX_INPUT_BYTES) chunks.push(chunk);
   }
   if (size > MAX_INPUT_BYTES) return;
-  const event = activityForHook(
-    client,
-    JSON.parse(Buffer.concat(chunks).toString("utf8")),
-    env.TRAE_PROJECT_DIR,
-  );
-  if (!event || (managed && client === "proxy")) return;
+  const hook = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const event = activityForHook(client, hook, env.TRAE_PROJECT_DIR);
+  const managedToken = managed && path.join(__dirname, client + ".token");
+  if (!event) {
+    const reason = managed && skipReason(client, hook);
+    if (reason && fs.existsSync(managedToken))
+      writeDiagnostic(client + ".skip.json", { reason });
+    return;
+  }
+  if (managed && client === "proxy") return;
   // A managed command belongs to exactly one profile. Never fall back to
   // a different instance when its port setting is missing or malformed.
-  const raw = managed
-    ? readSetting(path.join(__dirname, "port"))
-    : (env.ZOTRACER_MCP_PORT ?? "23119");
+  const readPort = () =>
+    managed
+      ? readSetting(path.join(__dirname, "port"))
+      : (env.ZOTRACER_MCP_PORT ?? "23119");
+  const raw = readPort();
   if (!/^[1-9]\d{0,4}$/.test(raw) || Number(raw) > 65535) {
-    if (managed) writeFailure(client, 0, "port");
+    if (managed)
+      writeDiagnostic(client + ".failure.json", { port: 0, error: "port" });
     return;
   }
   const port = Number(raw);
-  const fail = (error) => {
-    if (managed) writeFailure(client, port, error);
+  const fromEnv = !managed && env.ZOTRACER_MCP_TOKEN != null;
+  const readToken = () => {
+    if (managed) return readSetting(managedToken);
+    // Never switch to a different credential source between attempts.
+    if (fromEnv !== (env.ZOTRACER_MCP_TOKEN != null)) return "";
+    return fromEnv
+      ? env.ZOTRACER_MCP_TOKEN.trim()
+      : readSetting(path.join(os.homedir(), ".zotracer-mcp-token"));
   };
-  const token = (
-    managed
-      ? readSetting(path.join(__dirname, client + ".token"))
-      : (env.ZOTRACER_MCP_TOKEN ??
-        readSetting(path.join(os.homedir(), ".zotracer-mcp-token")))
-  ).trim();
+  const token = readToken();
+  const fail = (error) => {
+    // An old, in-flight request must not overwrite a new pairing's notice.
+    if (managed && readToken() === token)
+      writeDiagnostic(client + ".failure.json", { port, error });
+  };
   if (!/^[0-9a-f]{32}$/.test(token)) return fail("token");
   const body = JSON.stringify(event);
-  const request = http.request({
+  const options = {
     hostname: "127.0.0.1",
     port,
     path: "/zotracer/mcp",
     method: "POST",
     agent: false,
-    signal: AbortSignal.timeout(750),
     headers: {
       ...(managed ? { "X-ZoTracer-Managed": "1" } : {}),
       "Content-Type": "application/json",
@@ -1169,19 +1257,57 @@ async function runHook(client, input, env, managed = false) {
         .update(body)
         .digest("hex"),
     },
-  });
-  request.on("response", (response) => {
-    response.resume();
-    const status = response.statusCode;
-    if (status === 204) return;
-    if (status === 401 || status === 403) fail("auth");
-    else if (status === 404 || status >= 500) fail("unavailable");
-    else fail("rejected");
-  });
-  request.on("error", ({ code }) =>
-    fail(code === "ABORT_ERR" || code === "ETIMEDOUT" ? "timeout" : "network"),
-  );
-  request.end(body);
+  };
+  // Only retry the identical signed receipt. The receiver deduplicates on
+  // (client, callId), including when the original acknowledgement was lost.
+  function deliver(retryError) {
+    if (retryError && readToken() !== token) return;
+    if (retryError && readPort() !== raw) return fail(retryError);
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining <= 0) return fail("timeout");
+    const request = http.request({
+      ...options,
+      signal: AbortSignal.timeout(Math.min(750, remaining)),
+    });
+    let settled = false;
+    function finish(error, transient = false) {
+      if (settled) return;
+      settled = true;
+      if (!error) return;
+      if (
+        !retryError &&
+        transient &&
+        performance.now() + RETRY_DELAY_MS < deadline
+      )
+        globalThis.setTimeout(() => deliver(error), RETRY_DELAY_MS);
+      else fail(error);
+    }
+    request.on("response", (response) => {
+      response.resume();
+      const status = response.statusCode;
+      if (status === 204) finish();
+      else if (status === 401 || status === 403) finish("auth");
+      else if (status === 404) finish("unavailable");
+      else if (status >= 500 && status < 600) finish("unavailable", true);
+      else finish("rejected");
+    });
+    request.on("error", ({ code }) => {
+      if (code === "ABORT_ERR" || code === "ETIMEDOUT") finish("timeout", true);
+      else
+        finish(
+          "network",
+          [
+            "ECONNREFUSED",
+            "ECONNRESET",
+            "EPIPE",
+            "EHOSTUNREACH",
+            "ENETUNREACH",
+          ].includes(code),
+        );
+    });
+    request.end(body);
+  }
+  deliver();
 }
 
 if (require.main === module) {

@@ -62,7 +62,11 @@ ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括�
 
 在 **第三方 MCP 追踪** 卡片顶部开启接收，选择 Agent，点 **复制追踪指令** 发给它，或点 **一键接入** 并按提示授权。每个 Agent 接入一次即可追踪 Beaver、ZotSeek 和 54yyyu、cookjohn、kujenga 的 Zotero MCP。
 
-图标下方显示所选 Agent 的接入状态和最近上报时间。两张卡片底部按服务汇总所有 Agent 的已识别调用，显示可记录的操作、累计调用次数和最近上报时间。
+图标下方显示所选 Agent 的接入状态和最近上报时间。两张卡片底部按服务累计各文库、所有 Agent 已识别的 MCP 调用，不含本地 API 请求。**活动明细** 按所选时段和可见范围筛选。脚本直连第三方 MCP 可能绕过钩子。
+
+点击 **刷新**，分别查看 **最近投递失败** 和 **最近跳过**。即使客户端退出码为 `0`，Beaver 明确要求登录的错误响应也不计成功。仅 Codex、WorkBuddy、Cursor、Antigravity、MiniMax Code 和 DeepSeek Harness 的托管钩子会为此保存最近一次跳过的时间和原因。WorkBuddy 还会提示已识别的 Beaver 参数错误，以及因附件响应过长而无法确认读取成功的情况。请在处理查询的 Zotero 实例中登录 Beaver，核对钩子授权和上报端口，详见[第三方追踪与诊断](mcp.md#mcp-接入)。
+
+MCP 1.0.2 的 `get_research_activity` 仅返回个人文库可见范围内的活动。每条记录的 `paperCount` 为可见关联文献数，最多展示 3 篇。AI 活动可包含 `service` 和 `tool`。仅当 Beaver 的高亮或笔记批注回执直接关联一篇可见文献且新增数已确认时，才返回 `createdCount`。缺少该字段不能推断新增数为零。
 
 - 关闭某个第三方服务的追踪开关，会暂停记录所有 Agent 对它的新调用。历史记录保留，Agent 仍可正常调用，MCP 配置和访问权限不变。
 - 卡片顶部总开关优先。关闭后暂停全部第三方追踪，重新开启时沿用各服务的设置。内置 MCP 和独立的本地 API 追踪不受影响。
@@ -132,7 +136,11 @@ Your agent follows your tool and workspace preferences. You can keep Beaver for 
 
 Enable **Third-party MCP tracking** at the top of the card and select an agent. Choose **Copy tracking prompt** and send the prompt to your agent, or choose **Connect** and follow the authorization prompts. Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga.
 
-The selected agent’s status and last report time appear below the logos. The bottom of each card shows the actions ZoTracer can track for each service, its total identified calls across all agents and its last report time.
+The selected agent’s status and last report time appear below the logos. Each card shows all-time identified MCP calls by service across all libraries and agents, excluding local API requests. **Activity Details** applies the selected period and visibility filters. Scripts calling third-party services directly may bypass the hook.
+
+Choose **Refresh** to check **Last delivery failure** and **Last skip** separately. An explicit Beaver sign-in error does not count as a successful call, even if the client exits with code `0`. Only managed hooks for Codex, WorkBuddy, Cursor, Antigravity, MiniMax Code and DeepSeek Harness save the time and reason for the latest such skip. WorkBuddy also reports recognized Beaver argument errors and oversized responses that leave attachment reads unconfirmed. Sign in to Beaver in the Zotero instance handling the query and check hook approval and the delivery port. See [Third-party tracking and diagnostics](mcp.md#mcp-setup).
+
+In MCP 1.0.2, `get_research_activity` returns only activity visible in the personal library. Each event reports the number of visible linked papers in `paperCount` and lists up to three. AI events may include `service` and `tool`. Only confirmed Beaver highlight or note annotation batches linked directly to a single visible paper include `createdCount`. An absent field does not imply zero additions.
 
 - Turn off a service’s switch to stop tracking new calls to it from all agents. Past activity stays visible. Agents can still call the service with the same MCP configuration and permissions.
 - The top switch overrides individual switches. Turn it off to pause all third-party tracking. Turn it back on to resume with your saved choices. Built-in MCP tracking and independent local API tracking are unaffected.

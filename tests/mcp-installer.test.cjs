@@ -985,6 +985,143 @@ test("managed client diagnostics only expose valid failure fields from the curre
   assert.equal((await info("codex")).delivery, undefined);
 });
 
+test("WorkBuddy skip diagnostics preserve earlier delivery failures and never expose tool output", async () => {
+  const { at, disk, root, r, info, files, prefs } = setup();
+  disk.set(at(".workbuddy"), "directory");
+  await r.connect("workbuddy");
+  const file = path.join(root, "workbuddy.skip.json");
+  const sinceKey = "extensions.zotero.zotracer.mcp.connected.workbuddy";
+  const since = Date.now() - 1000;
+  prefs.set(sinceKey, String(since));
+  const failure = { at: since, port: 23119, error: "network" };
+  disk.set(path.join(root, "workbuddy.failure.json"), JSON.stringify(failure));
+  for (const reason of ["oversize", "validation"]) {
+    const skip = { at: since + 1, reason };
+    disk.set(
+      file,
+      JSON.stringify({ ...skip, content: "PRIVATE", port: 23124 }),
+    );
+    const before = new Map(disk);
+    const state = await info("workbuddy");
+    assert.deepEqual({ ...state.skip }, skip);
+    assert.deepEqual({ ...state.delivery }, failure);
+    assert.equal(state.issue, undefined);
+    assert.deepEqual(disk, before);
+  }
+  for (const invalid of [
+    { at: since - 1 },
+    { at: since + 0.5 },
+    { at: String(since) },
+    { at: Date.now() + 60000 },
+    { reason: "network" },
+    { reason: ["oversize"] },
+  ]) {
+    disk.set(
+      file,
+      JSON.stringify({ at: since, reason: "oversize", ...invalid }),
+    );
+    assert.equal((await info("workbuddy")).skip, undefined);
+  }
+  const read = files.read;
+  for (const raw of ["bad json", "null", undefined]) {
+    files.read = async (p) => {
+      if (p !== file) return read(p);
+      if (raw === undefined) throw new Error("PRIVATE");
+      return raw;
+    };
+    const state = await info("workbuddy");
+    assert.equal(state.skip, undefined);
+    assert.deepEqual({ ...state.delivery }, failure);
+    assert.equal(state.issue, undefined);
+  }
+});
+
+test("Beaver login skips expose only the time and reason for six managed clients in the current pairing", async () => {
+  const { at, disk, root, r, prefs } = setup();
+  const supported = [
+    "codex",
+    "workbuddy",
+    "deepseek-harness",
+    "cursor",
+    "antigravity",
+    "minimax-code",
+  ];
+  const since = Date.now() - 1000;
+  for (const [client, signal] of cases) {
+    disk.set(at(signal), signal.endsWith(".json") ? "{}" : "directory");
+    await r.connect(client);
+    prefs.set(
+      "extensions.zotero.zotracer.mcp.connected." + client,
+      String(since),
+    );
+  }
+  for (const notice of [
+    { at: since, reason: "beaver-login" },
+    { at: since - 1, reason: "beaver-login" },
+    { at: since, reason: "oversize" },
+    { at: since, reason: "validation" },
+  ]) {
+    for (const [client] of cases)
+      disk.set(
+        path.join(root, client + ".skip.json"),
+        JSON.stringify({
+          ...notice,
+          content: "PRIVATE",
+          tool: "read_attachment",
+        }),
+      );
+    const states = await r.inspectTracking();
+    assert.doesNotMatch(JSON.stringify(states), /PRIVATE|read_attachment/);
+    for (const { client, skip } of states) {
+      const allowed =
+        notice.reason === "beaver-login"
+          ? supported.includes(client)
+          : client === "workbuddy";
+      if (allowed && notice.at >= since)
+        assert.deepEqual({ ...skip }, notice, client);
+      else assert.equal(skip, undefined, client);
+    }
+  }
+});
+
+test("skip notices are read only for the current managed pairing of a supported client", async () => {
+  const { at, disk, files, root, r, info, prefs } = setup();
+  disk.set(at(".claude"), "directory");
+  disk.set(at(".workbuddy"), "directory");
+  await r.connect("claude-code");
+  const file = path.join(root, "workbuddy.skip.json");
+  const reads = [];
+  const read = files.read;
+  files.read = async (p) => {
+    if (p.endsWith(".skip.json")) reads.push(p);
+    return read(p);
+  };
+  disk.set(file, JSON.stringify({ at: Date.now(), reason: "beaver-login" }));
+  assert.equal((await info("workbuddy")).skip, undefined);
+  assert.deepEqual(reads, []);
+  await r.connect("workbuddy");
+  const sinceKey = "extensions.zotero.zotracer.mcp.connected.workbuddy";
+  const since = Number(prefs.get(sinceKey));
+  disk.set(file, JSON.stringify({ at: since, reason: "beaver-login" }));
+  const states = await r.inspectTracking();
+  assert.deepEqual(reads, [file]);
+  assert.equal(states.find((s) => s.client === "claude-code").skip, undefined);
+  assert.equal(states.find((s) => s.client === "workbuddy").skip.at, since);
+  reads.length = 0;
+  const config = at(".workbuddy/settings.json");
+  const owned = disk.get(config);
+  disk.set(config, owned.replace("Zotero profile", "Another Zotero profile"));
+  assert.equal((await info("workbuddy")).skip, undefined);
+  disk.set(config, owned);
+  prefs.delete(sinceKey);
+  assert.equal((await info("workbuddy")).skip, undefined);
+  prefs.set(sinceKey, String(since));
+  await r.disconnect("workbuddy");
+  assert.equal((await info("workbuddy")).skip, undefined);
+  assert.deepEqual(reads, []);
+  assert.ok(disk.has(file));
+});
+
 test("repair refreshes a rejected token and clears the failed delivery notice", async () => {
   const { at, disk, root, r, info, secrets, post } = setup();
   disk.set(at(".codex"), "directory");

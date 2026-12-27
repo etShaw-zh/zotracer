@@ -1905,3 +1905,53 @@ test("a stale managed hook needs explicit confirmation to move third-party repor
   await refresh();
   assert.equal(action().textContent, "Setup");
 });
+
+test("a recent WorkBuddy skip remains distinct from both recovery and last delivery failure", async () => {
+  const { Mcp, ui, external, refresh } = await researchFixture();
+  Mcp.isEnabled = () => true;
+  Mcp.inspectTracking = async () => [
+    {
+      client: "workbuddy",
+      managed: true,
+      detected: true,
+      since: 10,
+      delivery: { at: 30, error: "network", port: 23124 },
+      skip: { at: 40, reason: "oversize" },
+    },
+  ];
+  ui.manager.getMcpConnectorStatus = async () => [
+    { client: "workbuddy", lastReceived: 50 },
+  ];
+  await refresh();
+  const status = external("WorkBuddy").children[1];
+  assert.equal(status.textContent, "Activity received");
+  const notes = status.children.map((node) => node.textContent).join(" ");
+  assert.match(notes, /Last delivery failure.*23124/);
+  assert.match(notes, /Last skip.*Oversized/);
+});
+
+test("a Beaver login skip explains why the connector is still waiting for a successful call", async () => {
+  const { Mcp, external, refresh } = await researchFixture();
+  const device = {
+    client: "codex",
+    managed: true,
+    detected: true,
+    since: 10,
+    skip: { at: 20, reason: "beaver-login", content: "PRIVATE" },
+  };
+  Mcp.isEnabled = () => true;
+  Mcp.inspectTracking = async () => [device];
+  await refresh();
+  const status = external().children[1];
+  assert.equal(status.textContent, "Waiting for a call");
+  assert.equal(external().children[2].textContent, "—");
+  const notes = status.children.map((node) => node.textContent).join(" ");
+  assert.match(
+    notes,
+    /Last skip.*Beaver requires sign-in.*not recorded as successful/,
+  );
+  assert.doesNotMatch(notes, /PRIVATE/);
+  device.since = 21;
+  await refresh();
+  assert.equal(external().children[1].children.length, 0);
+});

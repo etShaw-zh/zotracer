@@ -420,6 +420,31 @@ export function bindConnectors(ui, zotero) {
       if (issue) state.append(ui.node("small", "", reason));
       state.append(ui.node("small", "", date.full(delivery.at) + address));
     }
+    if (managed && !failed && delivery?.at >= device.since) {
+      const reason = l10n.t("mcp-delivery-" + delivery.error);
+      const address = delivery.port ? " · 127.0.0.1:" + delivery.port : "";
+      state.append(
+        ui.node(
+          "small",
+          "",
+          l10n.t("mcp-past-failure", { reason }) +
+            " · " +
+            date.full(delivery.at) +
+            address,
+        ),
+      );
+    }
+    if (managed && device.skip?.at >= device.since) {
+      state.append(
+        ui.node(
+          "small",
+          "",
+          l10n.t("mcp-skip-" + device.skip.reason) +
+            " · " +
+            date.full(device.skip.at),
+        ),
+      );
+    }
     const report = ui.node("span", "mcp-date", date.short(time));
     report.title = date.full(time);
     report.setAttribute("data-label", l10n.t("mcp-external-last"));

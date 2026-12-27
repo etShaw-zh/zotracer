@@ -69,7 +69,7 @@ ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行
 
 请在运行 Zotero 的电脑上安装 Node.js，并使用下方列出的客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过下表中的服务查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
 
-**支持的 MCP 服务** 显示各服务可识别的历史调用次数和最近上报时间。点 **追踪范围** 查看操作类型。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。这里不检测第三方服务是否在线。
+**支持的 MCP 服务** 汇总各文库中能识别服务的全部历史 MCP 调用，不含本地 API 请求。点 **追踪范围** 查看操作类型。**活动明细** 按所选时段、文库和可见范围筛选，数量可能不同。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。这里不检测第三方服务是否在线。
 
 | 服务                                                                  | 推荐服务名        | 可记录的主要操作                                 |
 | --------------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
@@ -84,8 +84,8 @@ ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行
 1. 打开 **ZoTracer → 工具 → 连接器**。页面根据本机的可执行文件、应用目录和配置文件识别客户端，优先显示需要处理的项目。未检测到的客户端默认折叠。仅打开页面不会改动客户端设置。
 2. 若 MCP 接收已开启，在目标客户端旁点击 **一键接入**，否则点击 **开启并接入**。ZoTracer 会部署内置脚本和客户端专用令牌，并向用户级配置添加追踪钩子。已有手动接入请勿重复配置。
 3. 若提示需要 Node.js，请先安装 [Node.js](https://nodejs.org/en/download) 并刷新。若配置文件格式不兼容、已自行修改追踪钩子或安装在特殊位置，请查看 **手动接入与高级设置**。DeepSeek Harness 使用实验性桥接插件，需要客户端提供该插件。
-4. 重新打开客户端，按提示检查并信任钩子。保持 Zotero 主窗口打开，让客户端通过 MCP 检索一次，再调阅一篇已收录论文的附件（ZotSeek 可改为查找相似文献）。在 **连接器** 中确认对应客户端从 **等待调用** 变为 **已收到活动**。点击该客户端的 **查看活动**，确认时间线中出现这两次调用。此入口保留当前时段和文库筛选，若找不到记录，请选择 **全部** 文库和相应日期。
-5. 在 Zotero 中打开同一篇论文，再刷新。选择涵盖调阅和打开操作的日期范围，查看调阅记录上的 **随后打开** 标记。
+4. 重新打开客户端，按提示检查并信任钩子。保持 Zotero 主窗口打开，用客户端原生 MCP 工具做一次获准的只读检索。在 **连接器** 中确认对应客户端从 **等待调用** 变为 **已收到活动**。点击该客户端的 **查看活动**，确认时间线新增一条。若找不到记录，请选择 **全部** 文库和相应日期。
+5. 如需检查 **随后打开**，在 Zotero 中打开检索命中的一篇论文，再刷新。选择涵盖检索和打开操作的日期范围，查看该标记。
 
 **最近 MCP 上报** 显示该客户端上一次成功上报的时间。早于本次接入或恢复接收的记录会标注 **上次接入期间**。这个时间无法说明客户端当前是否在线。例如，Codex 直接通过本地 API 检索时，只会更新 **最近本地调用**。若已识别出 Codex，可在 **查看活动** 中看到这两种渠道的记录。
 
@@ -106,7 +106,11 @@ ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行
 
 AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部历史计算。调用本身不增加阅读、笔记或批注次数，也不进入月报和年报。
 
-**重复投递与批量操作**　同一 Agent 在同一会话中重复上报相同调用编号，只计一次。并行调用即使参数相同也分别计数。缺少稳定调用编号时，重复投递仍可能多计。Beaver 批量批注部分成功计一次，明确全部失败的写入不计。成功删除文献或批注计一次写入，不给其他文库中恰好同键的文献增加关注次数。
+**重复投递与批量操作**　同一 Agent 在同一会话中重复上报相同调用编号，只计一次。并行调用即使参数相同也分别计数。缺少稳定调用编号时，重复投递仍可能多计。成功删除文献或批注计一次写入，不给其他文库中恰好同键的文献增加关注次数。
+
+**批注数量**　Beaver 一批新增 7 条批注、失败 2 条时，活动明细显示 1 次写入、新增 7 条批注。明确零新增或全部失败时不计写入。旧回执缺少数量时保留调用，省略未知的新增数和分组合计。批注条数不增加该文献的 AI 调用次数。
+
+**客户端限制**　正常检索即使返回 0 条也计一次。明确的参数错误不计成功。WorkBuddy 只向钩子提供超长结果的错误提示时，ZoTracer 无法确认读取成功，会跳过该次上报，不访问客户端的缓存文件。使用原生工具并按需分段读取附件。脚本直连第三方服务可能绕过追踪钩子。
 
 **随后打开**　调阅之后、选定时段结束之前，Zotero 打开过这篇文献或选中过它的阅读标签页。这个标记只表示先后顺序，无法判断谁打开了文献、是否读完或是否引用。全文工具也可能只返回部分内容。
 
@@ -114,7 +118,16 @@ AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部�
 
 **端口与诊断**　已一键接入的上报脚本随当前 Zotero 实例自动更新端口。手动脚本默认使用 `23119`，其他端口请在客户端进程中设置 `ZOTRACER_MCP_PORT`。MCP 服务本身的地址需指向安装了该服务的实例，例如 `http://127.0.0.1:23124/beaver/mcp`。ZoTracer 不会改写第三方服务的地址。
 
-点击 **刷新** 查看托管脚本最近一次失败的时间、端口和原因。连接失败或超时请检查监听地址。令牌无效或缺失时，请确认配对后使用 **修复接入**。若脚本已由用户修改，自动升级会保留文件并提示检查配置。钩子未执行时无法提供投递诊断，请检查服务名、脚本路径、Node.js 和客户端授权。钩子不会补录离线调用、直接执行的 CLI 命令或历史对话。超过 8 MiB 的钩子输入、已识别的失败、后台索引和未支持的工具会跳过，发送超时不重试。
+点击 **刷新**，分别查看托管钩子的 **最近投递失败** 和 **最近跳过**。
+
+- **投递失败** 保留最近一次失败的时间、端口和原因。连接失败或超时请核对监听地址。令牌无效或缺失时，请确认配对后使用 **修复接入**。
+- **跳过** 仅保留该客户端最近一次跳过的时间和原因，不保存工具内容或文件路径。Codex、WorkBuddy、Cursor、Antigravity、MiniMax Code 和 DeepSeek Harness 的托管钩子收到 Beaver 明确要求登录的错误响应时，会记录这一原因，调用不计成功。WorkBuddy 还会提示已识别的 Beaver 参数错误，以及因附件响应过长而无法确认读取成功的情况。手动钩子、超过 8 MiB 的钩子输入、未支持的工具和后台索引都不会生成这条提示。
+
+客户端进程退出码为 `0` 时，仍需查看工具响应。若提示登录，请在处理查询的 Zotero 实例中登录 Beaver。若没有记录或提示，请核对查询地址和钩子上报端口是否指向同一实例，再检查服务名、脚本路径、Node.js 和客户端是否已信任并执行钩子。
+
+**有限重投**　遇到超时、瞬时网络错误或 HTTP 5xx，钩子在时间允许时最多重投一次相同的签名摘要，沿用调用编号、端口和凭据。每次发送最多 750 毫秒，两次之间等待 75 毫秒，从开始读入到发送共预留 2 秒。端口或凭据发生变化、凭据失效或收到 HTTP 4xx 时停止。重投不执行原工具，不会再次检索或写入。钩子不保存待发队列，不补录离线调用、直接执行的 CLI 命令或历史对话。
+
+托管脚本随插件更新。若脚本已由用户修改，自动升级会保留文件并提示检查配置。手动安装的副本请自行更新[上报脚本](../scripts/mcp-activity.cjs)和匹配规则。
 
 ## English setup
 
@@ -180,15 +193,15 @@ Independent Pyzotero scripts still count per successful request. Use `X-ZoTracer
 
 Use one of the clients below or the [proxy adapter](#proxy) on the same computer as Zotero. First check that your client can already search through a supported service. Recording is off by default.
 
-**Supported MCP services** shows cumulative identified calls and the most recent report for each service. Expand **Tracked actions** for coverage. These figures describe recorded history. A service can be running without a report, and older calls may lack service labels.
+**Supported MCP services** shows all-time identified MCP calls across libraries and the last report for each service. Local API requests are excluded. Expand **Tracked actions** for coverage. **Activity Details** applies the selected period, library and visibility filters, so its counts can differ. A service can be running without a report, and older calls may lack service labels.
 
 Use `beaver-zotero` for Beaver, `zotseek` for ZotSeek, and `54yyyu-zotero`, `cookjohn-zotero` or `kujenga-zotero` to distinguish the three Zotero MCP implementations. The existing `zotero` alias still works. Shared tools with ambiguous results can count without a service label. If a connected client shows **Update rules**, select it, reopen the client and approve the hook if prompted. For manual setups, update both the script and matcher.
 
 1. Open **ZoTracer → Tools → MCP**. The dashboard checks known binaries, app directories and configuration files locally. Clients needing attention appear first. Undetected clients are collapsed by default. Viewing the list leaves client settings untouched.
 2. Choose **Connect** beside a detected client. If the receiver is off, choose **Enable and connect** to turn it on at the same time. ZoTracer deploys the bundled script and a client-specific token and adds a user-level hook. Avoid configuring a second hook if one is already installed manually.
 3. Install [Node.js](https://nodejs.org/en/download) if prompted and refresh. For unusual locations or customized settings, use **Manual setup and advanced settings**. DeepSeek Harness requires its experimental Claude Code bridge.
-4. Restart the client and review the hook. With Zotero open, ask for one MCP search and one attachment retrieval (or two searches for ZotSeek). Under **Tools → MCP**, check that **Waiting for a call** changes to **Activity received**. Choose **View activity** beside that client and look for both calls in the timeline. This keeps the current period and library filters. If either call is missing, select **All** libraries and check the date range.
-5. Open the same paper in Zotero and refresh. Choose a period that includes both actions. Look for **Opened later** on the retrieval.
+4. Restart the client and review the hook. With Zotero open, approve one read-only search through the client's native MCP tools. Under **Tools → MCP**, check that **Waiting for a call** changes to **Activity received**. Choose **View activity** beside that client and look for one new call in the timeline. If it is missing, select **All** libraries and check the date range.
+5. To check **Opened later**, open a paper from the results in Zotero and refresh. Choose a period that includes both the search and the open.
 
 **Last MCP report** shows the client’s last successful MCP delivery. Reports from before the latest pairing or resume are marked **Previous connection**. The timestamp cannot tell you whether the client is online. For example, a direct local API search from Codex updates only **Last local call**. When ZoTracer identifies Codex, **View activity** shows both channels together.
 
@@ -200,13 +213,28 @@ A search or batch counts as one AI call. Each distinct paper identified in the r
 
 Expand **Linked articles** under **Activity Details → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
 
-**Retries and batches**　Repeated deliveries of a call ID from the same agent and session count once. Parallel calls with different IDs count separately even with identical arguments. Without a stable ID, a replay may count twice. A partially successful Beaver annotation batch counts once. Writes that explicitly report no successes are skipped. Deleting an item or annotation counts as a write without crediting a paper with the same key in another library.
+**Retries and batches**　Repeated deliveries of a call ID from the same agent and session count once. Parallel calls with different IDs count separately even with identical arguments. Without a stable ID, a replay may count twice. Deleting an item or annotation counts as a write without crediting a paper with the same key in another library.
+
+**Annotation counts**　If Beaver creates seven annotations and two fail, Activity Details shows one write and seven added annotations. Explicit zero additions or total failures do not count as writes. Older successful receipts without counts retain the call, with the unknown quantity and group total omitted. Batch size does not increase a paper’s AI call count.
+
+**Client limits**　A successful search with no matches counts once. Explicit input errors are skipped. If WorkBuddy passes only an oversized-result error to the hook, ZoTracer skips that unconfirmed read and leaves the client cache untouched. Use native tools and read attachments in short sections. Scripts calling third-party services directly may bypass tracking.
 
 AI activity contributes to badges for active days, distinct papers and revisits. Badges use the full history regardless of the filter. A call alone adds no reading session, note or annotation. Monthly and annual reports exclude MCP calls.
 
 **Opened later** means Zotero opened the paper or selected its reader tab after the retrieval and by the end of the selected period. This measures sequence only. It cannot tell who opened the paper, how much was read or whether a model cited it. Full-text tools can truncate their output.
 
-Managed hooks follow the instance’s listening port automatically. For a manual hook on a non-default port, set `ZOTRACER_MCP_PORT` in the client environment. Check that your MCP server URL points to the profile running that service. ZoTracer leaves that URL unchanged. Refresh the connector list for the time, port and cause of the most recent managed delivery failure. Check the listener for timeouts and connection errors, or repair pairing for credential errors. Unapproved or missing hooks cannot report failures.
+Managed hooks follow the instance’s listening port automatically. For a manual hook on a non-default port, set `ZOTRACER_MCP_PORT` in the client environment. Check that your MCP server URL points to the profile running that service. ZoTracer leaves that URL unchanged.
+
+Choose **Refresh** to check two separate diagnostics for managed hooks.
+
+- **Last delivery failure** shows the time, port and reason. Check the listener for timeouts and connection errors, or repair pairing for credential errors.
+- **Last skip** keeps only the time and reason for the most recent skip per client. It stores no tool content or file paths. When Beaver explicitly asks the user to sign in, managed hooks for Codex, WorkBuddy, Cursor, Antigravity, MiniMax Code and DeepSeek Harness record that reason. The call does not count as successful. WorkBuddy also reports recognized Beaver argument errors and oversized responses that leave attachment reads unconfirmed. Manual hooks, inputs over 8 MiB, unsupported tools and background indexing do not produce this notice.
+
+Check the tool response even when the client exits with code `0`. If prompted, sign in to Beaver in the Zotero instance handling the query. If both the activity and the notice are missing, check that the query URL and hook delivery port point to the same instance. Verify the server name, script path and Node.js installation, then confirm the client approved and ran the hook.
+
+**Delivery retry**　After a timeout, a transient network error or an HTTP 5xx response, the hook can resend the same signed summary once, using the original call ID, port and credential. It waits 75 ms between attempts. Each attempt has a 750 ms limit within a two-second budget starting when the hook begins reading input. An HTTP 4xx response or a changed port, changed credential or revoked pairing stops the retry. The hook never reruns the tool or queues deliveries on disk. It cannot reconstruct offline calls, direct CLI commands or past conversations.
+
+Managed hooks update with the plugin. ZoTracer preserves locally modified scripts and prompts you to review them. For manual copies, update the [hook script](../scripts/mcp-activity.cjs) and matcher yourself.
 
 To disconnect a managed client, choose **More actions → Disconnect** in its row. Previous activity remains available. For a manual integration, remove its hook and token file yourself. Disabling and re-enabling receipt rotates the manual token.
 
@@ -739,6 +767,7 @@ An existing proxy can run the command above once per completed call. Write one J
 
 - The client passes tool inputs and results to the script on standard input. The script processes them in memory. It sends only the client, a digest identifying the call, the tool and action, and, when available, the result count and item keys with their library references. It sends no prompt, search text, paper content, transcript path, or model answer. The receiver adds the local time. Detailed Zotero debug logs may include the compact request.
 - The receiver registers `POST /zotracer/mcp` on Zotero’s existing local server. The hook uses the loopback address and profile port, signs the compact JSON body with HMAC-SHA256 and sends the hex signature in `X-ZoTracer-Signature`. Zotero verifies signatures against its login vault. A managed hook reads its own token file and sets `X-ZoTracer-Managed: 1`. A manual hook uses the separate manual token. This endpoint returns no library content.
-- A managed hook keeps the latest delivery failure time, port and reason code in the profile. It stores no event payload there. Each client and call ID pair is stored once. When a client provides no stable call ID, replaying a hook may count it twice. Only allowlisted calls with a result and no recognized failure are sent. Inputs above 8 MiB are skipped. Requests time out after 750 ms with no disk queue or retries. Leave the Zotero main window open. If no records appear, check the server name, hook approval, script path, Node availability, port and token.
+- Managed hooks store the most recent delivery failure in `<client>.failure.json` under the profile’s `zotracer-mcp` directory. The six clients listed under **Last skip** keep the time and reason for the last recognized skip in `<client>.skip.json`. The reason is `beaver-login` for a sign-in error. WorkBuddy also supports `validation` and `oversize`. Neither file contains an event payload. Only allowlisted calls with a result and no recognized failure are sent. Inputs above 8 MiB are skipped.
+- The receiver stores each client and call ID pair once. A transient delivery failure allows one retry of the same signed event, including its original ID. A separate replay by a client without a stable call ID can still count twice. No deliveries are queued on disk. Leave the Zotero main window open.
 - Where possible, the receiver resolves attachments, notes and annotations to their parent paper. Bare Zotero MCP keys must match a unique local library. An ambiguous key or a standalone attachment contributes no paper to the ranking. Other identifiable results in the same call still count. Calls with no identifiable library appear only under **All**. The dashboard uses a local title when available and otherwise displays the item key.
 - ZoTracer stores MCP calls separately from Zotero notifications. Real changes such as creating a note or opening a reader can still trigger standard Zotero notifications and the normal content recording rules. Full database exports include both MCP tables. Merge imports leave both tables alone.
