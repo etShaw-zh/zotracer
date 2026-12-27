@@ -170,7 +170,7 @@ export class DatabaseManager {
     const at = Date.now();
     return this.run(async () => {
       const added = await new McpRepository(this.db).record(event, at);
-      if (added) {
+      if (added && event.action !== "auxiliary") {
         this.activityCache.invalidateCalls(at);
         this.badgeCache.invalidate(new Date(at));
       }
@@ -182,8 +182,8 @@ export class DatabaseManager {
     return this.run(() => new McpRepository(this.db).connectorStatus());
   }
 
-  public getMcpServiceStats() {
-    return this.run(() => new McpRepository(this.db).serviceStats());
+  public getMcpServiceStats(options?: { includeLocal?: boolean }) {
+    return this.run(() => new McpRepository(this.db).serviceStats(options));
   }
 
   public getMcpActivities(options: { from?: number; to?: number } = {}) {

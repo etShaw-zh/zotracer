@@ -759,3 +759,61 @@ test("monthly and annual reports and covers keep only human activity and badge d
     }
   }
 });
+
+test("auxiliary receipts remain filterable without contributing to research, ranks, hours, milestones or agent shares", async () => {
+  const { agentBreakdown } = await import("../src/dashboard/overview.mjs");
+  const lookup = {
+    id: -1,
+    client: "codex",
+    type: "mcp",
+    actor: "ai",
+    tool: "get_item_details",
+    activityType: "mcp_metadata",
+    timestamp: "2026-12-01 09:00:00",
+    libraryId: 1,
+    articleKey: "PAPER001",
+  };
+  // Even a stale projection with an item key cannot grant focus credit.
+  const review = {
+    ...lookup,
+    id: -2,
+    client: "cursor",
+    activityType: "mcp_auxiliary",
+    action: "auxiliary",
+    tool: "get_file_url",
+    timestamp: "2026-12-02 10:00:00",
+  };
+  const mixed = [lookup, review];
+  assert.equal(model.filterActivities(mixed, { type: "mcp_calls" }).length, 2);
+  assert.deepEqual(model.filterActivities(mixed, { type: "ai" }), [lookup]);
+  assert.deepEqual(
+    model.filterActivities(mixed, {
+      type: "mcp_auxiliary",
+      clients: ["cursor"],
+    }),
+    [review],
+  );
+  assert.deepEqual(model.summarize(mixed), model.summarize([lookup]));
+  assert.deepEqual(model.daily(mixed), model.daily([lookup]));
+  assert.deepEqual(model.rankArticles(mixed), model.rankArticles([lookup]));
+  assert.equal(model.topActivityCoverage(mixed, model.rankArticles(mixed)), 1);
+  assert.deepEqual(
+    model.collectionBreakdown(mixed, [], []),
+    model.collectionBreakdown([lookup], [], []),
+  );
+  const now = new Date(2026, 11, 3);
+  assert.deepEqual(
+    model.milestones(mixed, { now }),
+    model.milestones([lookup], { now }),
+  );
+  const period = {
+    start: new Date(2026, 11, 2),
+    end: new Date(2026, 11, 2, 23, 59, 59),
+  };
+  assert.ok(
+    model
+      .trendBuckets([review], period, "hour", { now })
+      .every((hour) => hour.total === 0),
+  );
+  assert.deepEqual(agentBreakdown(mixed), agentBreakdown([lookup]));
+});

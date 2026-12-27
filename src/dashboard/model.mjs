@@ -26,6 +26,17 @@ const aiCategoryDefinitions = [
   { id: "mcp_write", name: "Library update", color: "#dc784d" },
 ].map((c) => ({ ...c, labelId: c.id.replace("_", "-") }));
 const aiTypes = new Set(aiCategoryDefinitions.map((c) => c.id));
+aiTypes.add("mcp_auxiliary");
+// A successful call can be useful in Records without being research evidence.
+// Keep these rows out of the seven research categories and all paper metrics.
+function isAuxiliary(row) {
+  return row.activityType === "mcp_auxiliary" || row.action === "auxiliary";
+}
+function researchRows(rows) {
+  return rows.some(isAuxiliary)
+    ? rows.filter((row) => !isAuxiliary(row))
+    : rows;
+}
 const countFields = [...categoryDefinitions, ...aiCategoryDefinitions].map(
   (c) => c.id,
 );
@@ -98,6 +109,7 @@ function articleKey(row) {
 }
 // Keep the event as the counting unit. Only article-based views visit its hits.
 function articleTargets(row) {
+  if (isAuxiliary(row)) return [];
   if (!row.linkedArticles?.length) return [row];
   const seen = new Set();
   return row.linkedArticles.filter((article) => {
@@ -193,6 +205,7 @@ function groupActivities(rows, sourceRows = rows) {
   return groups;
 }
 function category(row) {
+  if (isAuxiliary(row)) return "mcp_auxiliary";
   if (actorOf(row) === "ai") return "ai";
   if (
     row.itemType === "annotation" ||
@@ -270,7 +283,11 @@ function filterActivities(rows, options = {}) {
       (hour != null && date.getHours() !== hour)
     )
       return false;
-    if (type !== "all" && category(row) !== type && row.activityType !== type)
+    if (
+      type === "mcp_calls"
+        ? actorOf(row) !== "ai"
+        : type !== "all" && category(row) !== type && row.activityType !== type
+    )
       return false;
     return !colors.length || colors.includes(row.annotationColor);
   });
@@ -355,7 +372,7 @@ function effectiveRows(rows) {
   );
 }
 function summarize(rows, actor = "all") {
-  const effective = effectiveRows(filterActor(rows, actor));
+  const effective = effectiveRows(researchRows(filterActor(rows, actor)));
   const counts = { total: effective.length, ...emptyCounts };
   const days = new Set();
   const articles = new Set();
@@ -381,7 +398,7 @@ function summarize(rows, actor = "all") {
 }
 function daily(rows) {
   const groups = new Map();
-  for (const row of effectiveRows(rows)) {
+  for (const row of effectiveRows(researchRows(rows))) {
     const day = dayKey(row.timestamp);
     if (!day) continue;
     let group = groups.get(day);
@@ -520,6 +537,7 @@ function countRankedEntities(ranks) {
 // Coauthors and multi-paper searches can hit several of the displayed leaders.
 // Count each activity once, keeping untargeted calls in the denominator.
 function topActivityCoverage(rows, sortedRanks) {
+  rows = researchRows(rows);
   if (!rows.length || !sortedRanks.length) return 0;
   const ids = new Set(
     sortedRanks.slice(0, 3).flatMap((rank) => rank.articleIDs ?? [rank.id]),
@@ -938,7 +956,7 @@ function sortMilestones(list, mode = "all") {
   });
 }
 function isEngagedActivity(row, scope) {
-  if (!row) return false;
+  if (!row || isAuxiliary(row)) return false;
   if (scope === "personal" && row.attribution === "shared-unattributed")
     return false;
   if (actorOf(row) === "ai") return true;
@@ -1395,6 +1413,7 @@ function trendStart(selectedStart, { contextDays, contextMonths }) {
   return start;
 }
 function trendBuckets(rows, range, unit = "day", options = {}) {
+  rows = researchRows(rows);
   const { fullPeriod = false } = options;
   const now = localCutoff(options.now);
   if (!rows.length && +dateOf(range.start) === 0) return [];
@@ -1544,6 +1563,8 @@ const api = {
   READING_SESSION_GAP_MS,
   categoryDefinitions,
   aiCategoryDefinitions,
+  isAuxiliary,
+  researchRows,
   categoriesFor,
   filterActor,
   dateOf,
@@ -1591,6 +1612,8 @@ export {
   trendBuckets,
   categoryDefinitions,
   aiCategoryDefinitions,
+  isAuxiliary,
+  researchRows,
   categoriesFor,
   filterActor,
   dateOf,

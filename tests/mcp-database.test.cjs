@@ -1049,3 +1049,147 @@ test("built-in calls count once per returned paper without marking third-party p
     ],
   );
 });
+
+test("auxiliary calls stay in the timeline and connector totals without affecting research metrics", async (t) => {
+  const { manager, db, tick } = await setup(t);
+  const auxiliary = {
+    ...search,
+    action: "auxiliary",
+    service: "beaver",
+    tool: "list_tags",
+    itemKey: "PAPER001",
+    articles: [{ libraryId: 1, itemKey: "PAPER001" }],
+  };
+  const options = { actor: "all" };
+  assert.equal(await manager.recordMcpActivity(auxiliary), true);
+  assert.equal(await manager.recordMcpActivity(auxiliary), false);
+  assert.equal((await manager.getDashboardSummary(options)).total, 0);
+  assert.equal((await manager.getActivitySummary()).today, 0);
+  assert.equal(
+    (await manager.getActivityHistory("all", null, "ai")).activeDays,
+    0,
+  );
+  assert.equal(await manager.countDashboardActivities(options), 1);
+  const [row] = await manager.getDashboardActivitiesPage(options);
+  assert.equal(row.activityType, "mcp_auxiliary");
+  assert.equal(row.itemKey, null);
+  assert.equal(row.articleId, null);
+  assert.equal(row.resultCount, null);
+  assert.equal(row.linkedArticles, undefined);
+  assert.equal(
+    (await manager.getDashboardDetails([row.id]))[0].tool,
+    "list_tags",
+  );
+  assert.equal(
+    (await db.queryAsync("SELECT * FROM mcp_activity_articles")).length,
+    0,
+  );
+  assert.equal((await manager.getMcpConnectorStatus())[0].lastReceived, at);
+  tick(86400000);
+  await manager.recordMcpActivity({
+    ...fulltext,
+    service: "beaver",
+    tool: "read_attachment",
+    action: "pages",
+  });
+  const stats = await manager.getMcpServiceStats();
+  assert.deepEqual(
+    { ...stats[0] },
+    { service: "beaver", calls: 2, auxiliary: 1, lastAt: at + 86400000 },
+  );
+  assert.equal((await manager.getActivitySummary()).total, 1);
+  assert.equal(
+    (await manager.getActivityHistory("all", null, "all")).activeDays,
+    1,
+  );
+  const summary = await manager.getDashboardSummary(options);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.ai, 1);
+  assert.equal(summary.daily.length, 1);
+  assert.equal(await manager.countDashboardActivities(options), 2);
+  assert.equal(
+    (
+      await manager.getDashboardActivitiesPage({
+        ...options,
+        offset: 1,
+        limit: 1,
+      })
+    )[0].id,
+    row.id,
+  );
+});
+
+test("legacy local navigation and file URLs are reclassified on read without rewriting history or attributing papers", async (t) => {
+  const { manager, db } = await setup(t);
+  const { readMetricRows } = loadTS("src/modules/db/dashboard.ts");
+  for (const tool of [
+    "list_tags",
+    "list_collections",
+    "list_groups",
+    "get_file_url",
+  ]) {
+    await db.queryAsync(
+      "INSERT INTO mcp_activities(occurred_at,timestamp,client,agent,call_id,tool,action,library_id,item_key,result_count) VALUES(?,?,'local-api','codex',?,?,?,1,?,9)",
+      [
+        at,
+        "2026-01-15 09:30:05",
+        tool,
+        tool,
+        tool === "get_file_url" ? "metadata" : "search",
+        tool === "get_file_url" ? "PAPER001" : null,
+      ],
+    );
+  }
+  assert.equal((await manager.getActivitySummary()).total, 0);
+  assert.equal((await readMetricRows(db, { actor: "ai", to: at })).length, 0);
+  for (const rows of [
+    await manager.getDashboardActivitiesPage({ actor: "all" }),
+    await manager.getMcpActivities(),
+  ]) {
+    assert.equal(rows.length, 4);
+    for (const row of rows) {
+      assert.equal(row.action, "auxiliary");
+      assert.equal(row.itemKey, null);
+      assert.equal(row.resultCount, null);
+      assert.equal(row.articleId, null);
+      assert.equal(row.agent, "codex");
+    }
+  }
+  assert.equal(
+    (
+      await db.queryAsync(
+        "SELECT COUNT(*) AS n FROM mcp_activities WHERE action='auxiliary'",
+      )
+    )[0].n,
+    0,
+  );
+  await manager.recordMcpActivity({
+    ...search,
+    client: "local-api",
+    tool: "list_collection_items",
+  });
+  assert.equal((await manager.getActivitySummary()).total, 1);
+});
+
+test("local connector totals include auxiliary calls only on request", async (t) => {
+  const { manager } = await setup(t);
+  await manager.recordMcpActivity({
+    ...search,
+    client: "local-api",
+    tool: "list_items",
+  });
+  await manager.recordMcpActivity({
+    ...fulltext,
+    client: "local-api",
+    tool: "list_tags",
+    action: "auxiliary",
+  });
+  assert.equal((await manager.getMcpServiceStats()).length, 0);
+  assert.deepEqual(
+    Array.from(
+      await manager.getMcpServiceStats({ includeLocal: true }),
+      (s) => ({ ...s }),
+    ),
+    [{ service: "local-api", calls: 2, auxiliary: 1, lastAt: at }],
+  );
+});

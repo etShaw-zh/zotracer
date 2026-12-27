@@ -66,6 +66,7 @@ export interface McpActivityInput extends McpSource {
     | "pages"
     | "annotations"
     | "notes"
+    | "auxiliary"
     | "write";
   resultCount?: number;
   /** Null when a search or batch spans libraries or its scope is unknown. */
@@ -106,8 +107,17 @@ export interface McpActivity
 const READER_OPEN = `visible=1 AND ((source_type='file' AND source_event='open')
   OR (source_type='tab' AND source_event='select'))`;
 
+// Older local observers labeled navigation as search and attachment URLs as
+// metadata. Project those rows consistently without rewriting the original
+// receipts. Keep the original scope available to the exclusion predicates.
+export const RESEARCH_CALL = `(m.action<>'auxiliary' AND NOT
+  (m.client='local-api' AND m.tool IN ('list_collections','list_groups','list_tags','get_file_url')))`;
+const DISPLAY_ACTION = `CASE WHEN ${RESEARCH_CALL} THEN m.action ELSE 'auxiliary' END`;
+const DISPLAY_KEY = `CASE WHEN ${RESEARCH_CALL} THEN m.item_key END`;
+const DISPLAY_COUNT = `CASE WHEN ${RESEARCH_CALL} THEN m.result_count END`;
 const MCP_JOIN = `FROM mcp_activities m LEFT JOIN items p
   ON p.library_id=m.library_id AND p.zotero_key=m.item_key
+  AND ${RESEARCH_CALL}
   AND EXISTS (SELECT 1 FROM articles WHERE item_id=p.id)`;
 
 interface McpScope {
@@ -171,8 +181,8 @@ export function mcpDashboardQuery(options: McpScope) {
   const { where, params, to } = filterCalls(options);
   return {
     sql: `SELECT json_object('id',-m.id,'timestamp',m.timestamp,'occurred_at',m.occurred_at,'source_type','mcp',
-      'source_event',m.action,'client',m.client,'agent',m.agent,'service',m.service,'tool',m.tool,'result_count',m.result_count,
-      'library_id',m.library_id,'article_key',m.item_key,'article_local_id',p.local_item_id,
+      'source_event',${DISPLAY_ACTION},'client',m.client,'agent',m.agent,'service',m.service,'tool',m.tool,'result_count',${DISPLAY_COUNT},
+      'library_id',m.library_id,'article_key',${DISPLAY_KEY},'article_local_id',p.local_item_id,
       'article_title',p.title,'collection_ids',p.collection_ids,'item_type',p.item_type,
       'subject_tags',json((SELECT json_group_array(json_object('tag',t.name,'type',it.tag_type))
         FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=p.id)),
@@ -218,6 +228,18 @@ export class McpRepository {
 
   /** Store one successful call, without touching item snapshots or research events. */
   async record(input: McpActivityInput, at: number): Promise<boolean> {
+    // Auxiliary calls identify a client, tool and optional library only.
+    // Never let a result payload produce a paper link or a result count.
+    if (input.action === "auxiliary")
+      return this.insertCall(
+        {
+          ...input,
+          itemKey: undefined,
+          resultCount: undefined,
+          articles: undefined,
+        },
+        at,
+      );
     if (!input.articles?.length) return this.insertCall(input, at);
     const articles = JSON.stringify(
       input.articles.map((a) => [a.libraryId, a.itemKey]),
@@ -269,6 +291,7 @@ export class McpRepository {
   async withArticles<
     T extends {
       id: number;
+      action?: string;
       articleKey?: string | null;
       itemKey?: string | null;
     },
@@ -283,7 +306,8 @@ export class McpRepository {
     >();
     for (const row of rows) {
       // Ignore human rows and calls already carrying a direct target.
-      if (view !== "list" && row.id >= 0) continue;
+      if (row.action === "auxiliary" || (view !== "list" && row.id >= 0))
+        continue;
       if (!row.articleKey && !row.itemKey) calls.set(Math.abs(row.id), row);
     }
     if (!calls.size) return rows;
@@ -332,23 +356,43 @@ export class McpRepository {
   }
 
   /** Count identified calls across all clients, regardless of linked articles. */
-  async serviceStats(): Promise<
-    { service: McpService; calls: number; lastAt: number }[]
+  async serviceStats({ includeLocal = false } = {}): Promise<
+    {
+      service: McpService | "local-api";
+      calls: number;
+      auxiliary?: number;
+      lastAt: number;
+    }[]
   > {
     const rows = await this.db.queryAsync(
-      `SELECT service,COUNT(*) AS calls,MAX(occurred_at) AS last_at
-      FROM mcp_activities WHERE service IS NOT NULL AND client<>'local-api'
-      GROUP BY service ORDER BY service`,
+      `SELECT service,COUNT(*) AS calls,SUM(action='auxiliary') AS auxiliary,MAX(occurred_at) AS last_at
+      FROM mcp_activities WHERE service IS NOT NULL AND client<>'local-api' AND service<>'local-api'
+      GROUP BY service
+      ${
+        includeLocal
+          ? `UNION ALL
+        SELECT 'local-api',COUNT(*),SUM(NOT ${RESEARCH_CALL}),MAX(occurred_at)
+        FROM mcp_activities m WHERE client='local-api' HAVING COUNT(*)>0`
+          : ""
+      }
+      ORDER BY service`,
     );
     return rows
-      .filter((row) => isMcpService(row.service))
+      .filter(
+        (row) =>
+          isMcpService(row.service) ||
+          (includeLocal && row.service === "local-api"),
+      )
       .map((row) => ({
         service: row.service,
         calls: row.calls,
+        ...(row.auxiliary ? { auxiliary: row.auxiliary } : {}),
         lastAt: row.last_at,
       }));
   }
 
+  // Match paginated details, including auxiliary calls. Day counts below
+  // feed the status widget and research history and only include research.
   async count(options: McpScope) {
     const { where, params } = filterCalls(options);
     const [row] = await this.db.queryAsync(
@@ -364,7 +408,7 @@ export class McpRepository {
     const { where, params } = filterCalls(options);
     return this.db.queryAsync(
       `SELECT substr(m.timestamp,1,10) AS day, COUNT(*) AS count
-       FROM mcp_activities m ${where} GROUP BY day`,
+       FROM mcp_activities m ${where} AND ${RESEARCH_CALL} GROUP BY day`,
       params,
     );
   }
@@ -379,7 +423,7 @@ export class McpRepository {
     const rows = await this.db.queryAsync(
       `SELECT -m.id AS id,m.timestamp,m.action,m.client,m.agent,m.service,m.tool,m.result_count,
         m.library_id,m.item_key,p.id AS article_id,p.item_type
-       ${MCP_JOIN} ${where} ORDER BY m.timestamp,m.occurred_at,m.id`,
+       ${MCP_JOIN} ${where} AND ${RESEARCH_CALL} ORDER BY m.timestamp,m.occurred_at,m.id`,
       params,
     );
     const results = rows.map((r) => ({
@@ -411,7 +455,8 @@ export class McpRepository {
     const options = { ...range, excludedItems, excludedLibraryIDs };
     const { where, params, to } = filterCalls(options);
     const rows = await this.db.queryAsync(
-      `SELECT m.id,m.timestamp,m.client,m.agent,m.service,m.tool,m.action,m.result_count,m.library_id,m.item_key,
+      `SELECT m.id,m.timestamp,m.client,m.agent,m.service,m.tool,${DISPLAY_ACTION} AS action,
+        ${DISPLAY_COUNT} AS result_count,m.library_id,${DISPLAY_KEY} AS item_key,
         p.local_item_id,p.title,EXISTS (
           SELECT 1 FROM activities WHERE article_id=p.id AND ${READER_OPEN}
           AND occurred_at>m.occurred_at AND occurred_at<=?

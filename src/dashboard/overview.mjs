@@ -5,6 +5,7 @@ import {
   articleTargets,
   category,
   clientActivityCounts,
+  researchRows,
   serviceName,
   shiftPeriod,
   localCutoff,
@@ -13,6 +14,7 @@ import {
 // Count calls by source exactly as in Records. A multi-hit search contributes
 // one call and can touch several papers, including papers seen by other agents.
 export function agentBreakdown(rows) {
+  rows = researchRows(rows);
   const counts = clientActivityCounts(rows);
   const groups = new Map();
   const papers = new Set();

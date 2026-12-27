@@ -1,4 +1,5 @@
 import { radarTitleAlias } from "../radarIdentity";
+import { RESEARCH_CALL } from "./mcp";
 import {
   effectiveOrderedReadingRows,
   READING_SESSION_GAP_MS,
@@ -283,6 +284,7 @@ export class RadarRepository {
          AND p.zotero_key=COALESCE(l.item_key,m.item_key)
        WHERE m.occurred_at BETWEEN ? AND ?
          AND m.action IN ('fulltext','pages','annotations','notes','metadata')
+         AND ${RESEARCH_CALL}
          AND (m.client<>'local-api' OR m.agent IS NOT NULL)
          AND COALESCE(m.result_count,1)>0
          AND NOT EXISTS (SELECT 1 FROM mcp_activity_articles batch

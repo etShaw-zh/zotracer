@@ -196,3 +196,21 @@ test("profile feedback uses the time of the useful vote, not import or publicati
     feedback.map((f) => f.paper),
   );
 });
+
+test("legacy file URLs and reviews cannot seed a profile or inflate paper metadata evidence", async (t) => {
+  const { repo, call } = await setup(t);
+  const local = { client: "local-api", agent: "codex" };
+  await call("metadata", "PAPER001", now, { ...local, tool: "get_item" });
+  const before = plain(await repo.profileActivity(1, "", now));
+  assert.equal(before.length, 1);
+  await call("metadata", "PAPER001", now - day, {
+    ...local,
+    tool: "get_file_url",
+  });
+  await call("metadata", "PAPER002", now, { ...local, tool: "get_file_url" });
+  await call("auxiliary", "PAPER003", now, {
+    service: "zotracer",
+    tool: "get_research_activity",
+  });
+  assert.deepEqual(plain(await repo.profileActivity(1, "", now)), before);
+});

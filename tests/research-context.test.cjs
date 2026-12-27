@@ -210,6 +210,34 @@ test("research tools use dashboard focus and session rules while filtering live 
   assert.equal(writes(), before);
 });
 
+test("auxiliary history reads and library navigation do not feed research history or rankings", async (t) => {
+  const { run, record } = await fixture(t);
+  await record({
+    service: "zotracer",
+    tool: "get_paper",
+    action: "metadata",
+    itemKey: "PAPER001",
+  });
+  const before = await run("get_research_context");
+  const history = await run("get_research_activity", { actor: "ai" });
+  assert.equal(history.total, 1);
+  await record({
+    service: "zotracer",
+    tool: "get_research_activity",
+    action: "auxiliary",
+  });
+  await record({
+    service: "beaver",
+    tool: "list_collections",
+    action: "auxiliary",
+  });
+  assert.deepEqual(
+    await run("get_research_activity", { actor: "ai" }),
+    history,
+  );
+  assert.deepEqual(await run("get_research_context"), before);
+});
+
 test("AI activity returns only scoped paper counts and known MCP labels", async (t) => {
   const { record, run, exclude, papers } = await fixture(t);
   exclude('["library:1:key:PAPER005"]');
