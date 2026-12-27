@@ -6,6 +6,17 @@ English | [简体中文](README-zhCN.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Zotero 7–11](https://img.shields.io/badge/Zotero-7%E2%80%9311-green)](https://www.zotero.org)
 
+<p align="center">
+  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4" title="Play the 28-second demo with sound">
+    <picture>
+      <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="doc/imgs/readme/promo-preview.webp">
+      <img src="doc/imgs/readme/promo-cover.jpg" width="760" alt="Watch the 28-second ZoTracer demo with sound, featuring reading and agent activity, Literature Radar and annotation navigation.">
+    </picture>
+  </a>
+  <br>
+  28-second demo · <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4">Landscape</a> · <a href="https://zotracer.xiaojianjun.cn/media/promo-portrait-en.mp4">Portrait</a>
+</p>
+
 ZoTracer is an open-source Zotero plugin that tracks your reading, annotations and notes. Find a passage you highlighted, pick your next paper from your RSS feeds or look back on a year of research.
 
 **[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Installation](#install-and-get-started) · [Website](https://zotracer.xiaojianjun.cn/) · [User guide](doc/guide.md)

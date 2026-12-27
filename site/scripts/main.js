@@ -147,6 +147,72 @@
     });
   }
 
+  function setupPromo() {
+    var link = document.querySelector(".hero-promo");
+    var dialog = document.getElementById("promo-player");
+    if (!link || !dialog || !dialog.showModal) return;
+    var video = dialog.querySelector("video");
+    var error = dialog.querySelector('[role="status"]');
+    var portraitCover = link.querySelector("source");
+    var landscapeCover = link.querySelector("img");
+    var mobile = window.matchMedia(portraitCover.media);
+    var switchButton = dialog.querySelector("[data-promo-switch]");
+
+    function selectVideo(portrait, time, play) {
+      var dict = getDict();
+      error.hidden = true;
+      dialog.classList.toggle("is-portrait", portrait);
+      switchButton.textContent = portrait
+        ? dict.promoLandscape
+        : dict.promoPortrait;
+      video.poster = portrait ? portraitCover.srcset : landscapeCover.src;
+      if (!dialog.open) dialog.showModal();
+      // With preload="none", switching while paused leaves the poster at 0:00.
+      // Allow the requested frame to load only while the viewer is open.
+      video.preload = "auto";
+      video.src = portrait ? link.dataset.portrait : link.href;
+      if (time) video.currentTime = time;
+      if (play) {
+        video.play().catch(function () {
+          // Native controls stay available if automatic playback is blocked.
+        });
+      }
+    }
+
+    link.addEventListener("click", function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      // Pick once per viewing so rotating the device never restarts the film.
+      selectVideo(mobile.matches, 0, true);
+    });
+    switchButton.addEventListener("click", function () {
+      selectVideo(
+        !dialog.classList.contains("is-portrait"),
+        video.ended ? 0 : video.currentTime,
+        !video.paused,
+      );
+    });
+    video.addEventListener("error", function () {
+      if (dialog.open) error.hidden = false;
+    });
+    dialog
+      .querySelector("[data-promo-close]")
+      .addEventListener("click", function () {
+        dialog.close();
+      });
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", function () {
+      video.pause();
+      video.removeAttribute("src");
+      video.preload = "none";
+      video.load();
+      error.hidden = true;
+    });
+  }
+
   function setupLightbox() {
     var lightbox = document.getElementById("lightbox");
     var lightboxImg = document.getElementById("lightbox-img");
@@ -511,6 +577,7 @@
     }
 
     setupScrollHeader();
+    setupPromo();
     setupLightbox();
     setupMobileMenu();
     hydrateFromGitHub();

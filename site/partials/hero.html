@@ -22,27 +22,36 @@
         ><span data-download-label>{{t:heroDownload}}</span
         ><span class="cta-version" data-version-label hidden></span
       ></a>
-      <a class="hero-gallery" href="#gallery">
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          aria-hidden="true"
-        >
-          <rect x="3" y="3" width="7" height="7" rx="1.4" />
-          <rect x="14" y="3" width="7" height="7" rx="1.4" />
-          <rect x="3" y="14" width="7" height="7" rx="1.4" />
-          <rect x="14" y="14" width="7" height="7" rx="1.4" />
-        </svg>
-        {{t:heroGallery}}
+      <a
+        class="hero-promo"
+        href="./media/{{PROMO_LANDSCAPE}}.mp4"
+        data-portrait="./media/{{PROMO_PORTRAIT}}.mp4"
+        aria-haspopup="dialog"
+        aria-controls="promo-player"
+      >
+        <span class="promo-cover" aria-hidden="true">
+          <picture>
+            <source
+              media="(orientation: portrait) and (max-width: 1024px)"
+              srcset="./media/{{PROMO_PORTRAIT}}.jpg"
+            />
+            <img src="./media/{{PROMO_LANDSCAPE}}.jpg" alt="" />
+          </picture>
+          <svg width="16" height="16" viewBox="0 0 16 16">
+            <path
+              d="M4 2.8a.8.8 0 0 1 1.2-.7l8.1 5.2a.8.8 0 0 1 0 1.4l-8.1 5.2A.8.8 0 0 1 4 13.2Z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+        {{t:promoWatch}}
+        <span class="promo-duration">0:28</span>
       </a>
     </div>
     <div class="hero-meta">
       <span>{{t:heroDetails}}</span>
       <span class="hero-links">
+        <a href="#gallery">{{t:heroGallery}}</a>
         <a href="#year-in-review" id="play-recap">{{t:yearTry}}</a>
         <a href="./{{GUIDE}}" data-i18n="heroDocs">{{t:heroDocs}}</a>
       </span>
@@ -174,3 +183,34 @@
     </p>
   </div>
 </section>
+
+<dialog id="promo-player" class="promo-player" aria-label="{{t:promoTitle}}">
+  <div class="promo-toolbar">
+    <button type="button" data-promo-switch>{{t:promoPortrait}}</button>
+    <button type="button" data-promo-close aria-label="{{t:promoClose}}">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          d="m5 5 10 10M15 5 5 15"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
+  </div>
+  <video controls playsinline preload="none" aria-label="{{t:promoTitle}}">
+    <track
+      kind="subtitles"
+      src="./media/promo-en.vtt"
+      srclang="en"
+      label="English"
+    />
+    <track
+      kind="subtitles"
+      src="./media/promo-zh.vtt"
+      srclang="zh-CN"
+      label="简体中文"
+    />
+  </video>
+  <p role="status" hidden>{{t:promoError}}</p>
+</dialog>

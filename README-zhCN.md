@@ -6,6 +6,17 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Zotero 7–11](https://img.shields.io/badge/Zotero-7%E2%80%9311-green)](https://www.zotero.org)
 
+<p align="center">
+  <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape.mp4" title="播放有声演示（28 秒）">
+    <picture>
+      <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="doc/imgs/readme/promo-preview-zhCN.webp">
+      <img src="doc/imgs/readme/promo-cover-zhCN.jpg" width="760" alt="观看 ZoTracer 有声演示（28 秒），了解阅读与 Agent 活动、文献雷达和批注导航。">
+    </picture>
+  </a>
+  <br>
+  28 秒演示 · <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape.mp4">横屏</a> · <a href="https://zotracer.xiaojianjun.cn/media/promo-portrait.mp4">竖屏</a>
+</p>
+
 ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。你可以找回曾经划过的段落，从 RSS 订阅里挑选下一篇要读的论文，也可以回顾一整年的研究进展。
 
 **[下载插件](https://github.com/etShaw-zh/zotracer/releases)** · [安装说明](#安装与使用) · [官网](https://zotracer.xiaojianjun.cn/zh.html) · [使用指南](doc/guide-zhCN.md)
