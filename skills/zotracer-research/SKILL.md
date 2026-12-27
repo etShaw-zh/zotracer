@@ -1,13 +1,13 @@
 ---
 name: zotracer-research
 description: >-
-  讨论论文和研究想法时主动使用。找学术论文、找回读过或收藏的文章、比较两项研究、解释结论分歧、综述中发现线索、质疑研究方法、把想法提炼成假设或设计验证办法，以及「帮我记一下」「下次接着看」等科研随记。即使没提 Zotero，也先判断是否值得关联已有文献或保留新发现，可与学术写作、检索技能配合。纯润色、翻译和普通概念解释跳过。
-  Use for paper searches and comparisons, research hypotheses, methodological critiques and ideas worth revisiting. Offer a relevant Zotero link or research note when useful, even if the user never names the library.
+  找论文、比较研究、质疑方法、批注 PDF、回顾阅读与科研活动、查看研究画像，或把研究想法整理成随记。即使没提 Zotero，也可先用已有材料提炼假设和验证办法。纯润色、翻译和普通概念解释跳过。
+  Use for paper searches and comparisons, PDF annotations, reading history, research profiles, methodological critiques and ideas worth revisiting. Start with supplied material. Access Zotero only when needed.
 ---
 
 # 文献随记
 
-在检索或选择保存位置前，先辨别用户在找旧资料、探索新问题，还是想留住一个想法。用用户的语言完成原任务，不讲解工具选择过程。学术写作和检索技能可以处理正文或来源，本技能负责把有价值的发现和用户的研究联系起来。
+先用用户给出的材料回答。分清用户在找文献、回顾研究，还是想留下一个想法。用用户的语言完成原任务。仅在需要时查库，沿用已有结果。
 
 ## 什么时候提 Zotero
 
@@ -31,9 +31,23 @@ description: >-
 
 ## 按现有能力执行
 
-用户或工作区指定的服务优先，包括已有 Beaver 偏好。没有偏好时，优先使用已配对且能完成任务的 ZoTracer MCP。按需调用，沿用已有结果；同一目的只走一条路径。仅在能力缺失或连接失败时考虑其他获准的服务。空结果不代表服务不可用。首次检索无匹配时，最多再用一条有实质区别的线索查一次，仍无法确定就请用户提供题名片段、作者或 DOI。明确要求系统综述或全面检索时按研究方案执行。
+遵循用户和工作区的工具偏好。未指定时，优先使用能完成任务的已授权 ZoTracer 工具。同一查询只走一个服务，不并行比对，不为追踪补查。空结果时沿用原服务，最多换一条有实质区别的线索再查一次，仍无法确定就请用户补充题名片段、作者或 DOI。明确要求系统综述或全面检索时按研究方案执行。
 
-- **个人文库**。用户明确想查库、继续已有研究或已授权时才读取所需资料。ZoTracer 可用 `search_papers`、`check_duplicates`、`get_paper`，按需读取 `read_pdf`、`get_annotations`、`get_notes`。Beaver 可用 `search_by_metadata`、`search_by_topic`、`get_item_details`。沿用第三方 MCP 的实际工具与引用格式。确认个人库和真实条目键后可用 `zotero://select/library/items/{key}`，不猜测群组 ID。
-- **研究回顾**。需要联结旧笔记、关注点或推荐时，用 ZoTracer 已获准的 `find_related_notes`、`get_research_context` 或对应的画像、活动、阅读历史、高频关注、雷达工具。区分本人读过、Agent 查过、系统推荐。未开放的能力不擅自开启。
-- **确认后新增**。ZoTracer 提供 `save_paper`、`save_note`、`save_research_idea`、`save_research_question`、`save_literature_synthesis`。父文献用已核实的 `itemKey`，跨篇用 `sourceKeys`。执行前核对工具权限和目标，尊重 Zotero 确认框。
-- **没有 MCP**。有权限时可用 Zotero Skill 或已启用的本地只读 API，先确认实例和监听地址。独立请求附真实客户端名，例如 Codex 用 `X-ZoTracer-Agent: codex`，不发送会话 ID。只在同一次底层请求已由钩子追踪时使用 `X-ZoTracer-Skip: 1`。内置调用自动计数，不额外上报。无可用工具时提供草稿或可导入的已核实书目，不改设置或重启应用。
+- **「最近加入的一篇」**。选用 ZoTracer 时只调 `search_papers({"limit":1})`。若指定 Beaver，则只调 `list_items`，按 `dateAdded` 降序（`desc`），`limit=1`。区分添加时间与出版时间，现有结果够用就停。
+- **「帮我找某篇文章」**。按题名或作者用 ZoTracer 的 `search_papers`，或按偏好用 Beaver 的 `search_by_metadata`、`search_by_topic`。需要摘要、附件时再用同一服务的 `get_paper` 或 `get_item_details`。沿用工具返回的链接，确认个人库和真实条目键后才可构造 `zotero://select/library/items/{key}`。
+- **「这个分类里有哪些文章」**。用 Beaver 浏览分类时，给 `list_items` 的 `collection` 传分类名或键。在分类内用 `search_by_metadata` 检索时至少填写 `title_query`、`author_query`、`publication_query` 中的一项，只传 `collections_filter` 无效。
+- **「我最近读了什么」「Agent 今天查了什么」**。研究回顾优先用已授权的 ZoTracer。最近读的一篇用 `get_recent_reading({"limit":1})`，单篇阅读史用 `get_reading_history`，今天记录到的 Agent 活动用 `get_research_activity({"actor":"ai","days":1})`。汇总时按 `nextOffset` 翻页，说明仅覆盖个人文库可见范围中已追踪的活动。区分用户阅读和 Agent 查询。
+- **「看看我的研究画像」「接着上次的讨论」**。只看画像用 `get_research_profile({})`。综合回顾用 `get_research_context`，复用返回的画像、阅读、高频关注与雷达推荐，避免逐项再查。需要时用 `find_related_notes` 找笔记、`get_notes` 读内容。区分系统推荐和用户观点。
+- **「把这个问题存到 Zotero」**。目标明确且已授权时，优先用 ZoTracer 的 `save_research_question`。一般笔记、灵感、综述分别用 `save_note`、`save_research_idea`、`save_literature_synthesis`。父文献用已核实的 `itemKey`，跨篇用 `sourceKeys`。新增书目先 `check_duplicates`，再按授权 `save_paper`。遵循 Zotero 确认框，区分已有记录与实际新增。
+
+## 阅读 PDF 和批注
+
+1. **读原文**。文献或附件版本不明确时先问清目标，再读 PDF。使用 ZoTracer 时从 `get_paper` 的结果中选定 `attachmentKey`，避免误读默认的首个 PDF。`read_pdf` 按字符读取短段，需要时用 `nextOffset` 续读。字符偏移不能当页码或高亮坐标。`get_annotations` 只读已有批注。只要求总结时直接回答。
+2. **定位高亮**。需要在 PDF 上标注时，选用已获准且能提供位置和写入能力的工具。例如 Beaver 可先用 `find_annotations` 检查已有标注，再用 `read_attachment` 读取目标页，设置 `include_annotation_locations=true` 获取原文位置，不猜测坐标。复用已读片段，长段截断或定位失败时只补读相关页。逐条核对附件、原句和位置，无法定位的留在草稿中。按用户要求使用工具支持的颜色，未指定时省略可选颜色，沿用工具默认值。
+3. **批量写入**。确认目标和本批授权后，只提交一次 `create_highlight_annotations`。按回执 `total_created`、`total_failed` 分别报告新增与失败条数。缺少回执或只成功一部分时，先核查已有批注，不自动重试。缺少高亮能力时保留批注草稿，不改存笔记。
+
+## 工具不可用时
+
+权限不足或用户拒绝时停止受限操作，不绕过授权直连端点、读本地数据库或改走其他服务。配对验证只用客户端原生工具。尚未加载时说明需重开客户端，不读取配对凭据自行直连。
+
+普通查库遇到工具缺失或连接失败时，仅在另有读取授权时考虑其他只读途径，例如 Zotero Skill 或已启用的本地只读 API。先核对实例和监听地址。独立请求附真实客户端名，例如 Codex 用 `X-ZoTracer-Agent: codex`，不发送会话 ID。仅当同一底层请求已有钩子追踪时使用 `X-ZoTracer-Skip: 1`。内置调用自动计数，不额外上报。没有可用工具时提供草稿或已核实的书目，不改设置或重启应用。

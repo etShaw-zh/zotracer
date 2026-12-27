@@ -223,6 +223,43 @@ test("pairing guides preserve tool preferences and separate third-party tracking
   assert.equal(events.length, 0);
 });
 
+test("setup guides forbid exposing credentials and require a native, separately approved single check", async () => {
+  const { server, Zotero, events, auth } = fixture();
+  await server.setEnabled(true);
+  for (const id of ["workbuddy", "deepseek-harness", "codex"]) {
+    Zotero.locale = "zh-CN";
+    const zh = await server.pair(id);
+    Zotero.locale = "en-US";
+    const en = await server.instructions(id);
+    const ext = id === "codex" ? "toml" : "json";
+    for (const guide of [zh, en]) {
+      assert.ok(guide.includes("http." + ext));
+      assert.ok(guide.includes("stdio." + ext));
+      assert.ok(!guide.includes(auth(id)));
+      assert.doesNotMatch(guide, /Bearer|zt3\.|[a-f0-9]{32}/);
+      assert.equal(guide.match(/search_papers/g)?.length, 1);
+      assert.ok(guide.includes('search_papers({"limit":1})'));
+      assert.match(guide, /tools\/list[\s\S]*search_papers/);
+    }
+    assert.match(zh, /先备份.*只合并 zotracer/);
+    assert.match(zh, /凭据.*命令参数.*日志.*不提交/);
+    assert.match(zh, /Python 3.*同意.*stdio/);
+    assert.match(zh, /原生.*tools\/list/);
+    assert.match(zh, /未加载.*重开.*不.*直连/);
+    assert.match(zh, /单独同意.*一次.*search_papers.*不重试.*不写入/);
+    assert.match(en, /Back up.*merge only zotracer/);
+    assert.match(en, /credentials.*command arguments.*logs.*commit/);
+    assert.match(en, /Python 3.*approval.*stdio/);
+    assert.match(en, /native.*tools\/list/);
+    assert.match(en, /not loaded.*reopen.*direct/i);
+    assert.match(
+      en,
+      /separate approval.*once.*search_papers.*[Nn]o retries.*writes/,
+    );
+  }
+  assert.equal(events.length, 0);
+});
+
 test("read-only native search records one attributed call without hook or self-tracking", async () => {
   const { server, tracker, events, rpc, call, validMcpActivity, auth } =
     fixture();

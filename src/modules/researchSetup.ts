@@ -48,6 +48,23 @@ const clients: Record<McpAgent, string> = {
 function directory(files: ConnectorFiles, client: McpAgent) {
   return files.join(files.profile, "zotracer-research", client);
 }
+function verificationSteps(zh: boolean) {
+  return zh
+    ? [
+        "请我完成必要授权，先查客户端原生工具目录（tools/list）。未加载时请说明如何重开客户端并停止，不用脚本直连代验。遇到错误请报告失败阶段。",
+        '经我单独同意后，仅通过原生 zotracer 调用一次 search_papers({"limit":1})。不重试、不补查、不写入。若已验证请跳过。',
+      ].join("\n")
+    : [
+        "Request any necessary approvals, then check the native client tool list (tools/list). If not loaded, tell me to reopen the client and stop. Do not substitute a direct scripted request. Report the stage of any failure.",
+        'With my separate approval, use native zotracer just once to call search_papers({"limit":1}). No retries, follow-up queries or writes. Skip this if already verified.',
+      ].join("\n");
+}
+export function verificationGuide(zh: boolean) {
+  const scope = zh
+    ? "仅验证已配置的 ZoTracer MCP，保留配置、技能、钩子和工作区规则。不读取配对文件或输出凭据。"
+    : "Only verify the configured ZoTracer MCP. Keep settings, skills, hooks and workspace rules unchanged. Never read pairing files or display credentials.";
+  return scope + "\n" + verificationSteps(zh);
+}
 export function setupGuide(
   files: ConnectorFiles,
   client: McpAgent,
@@ -59,36 +76,18 @@ export function setupGuide(
   const alt = client === "codex" ? "stdio.toml" : "stdio.json";
   return zh
     ? [
-        "请帮我把 " +
-          name +
-          " 接入当前 Zotero 的 ZoTracer MCP。本机配对目录是 " +
-          target +
-          "。",
-        "先备份，只合并 zotracer。同名服务地址不同时先问我。保留其他 MCP、钩子和工作区规则。核对已有第三方追踪钩子与其查询所用的 Zotero 实例和端口，发现不一致请告知我，不自行切换。",
-        "在本机用程序合并 " +
-          fragment +
-          " 到客户端个人配置，按需调整格式。凭据不得显示、上传、提交、粘贴或放入共享项目。如不支持 HTTP 请求头，先检查 Python 3，再改用 " +
-          alt +
-          "。只选一种，内置服务无需额外追踪钩子。",
-        "本次只配置 MCP。技能由我在 ZoTracer 的「工具 → 技能」里单独管理，不要安装或改动。",
-        "遵循我和工作区指定的工具偏好。同一查询只走一个服务。讨论论文或研究想法时，先用已有材料。回顾研究记录、画像或保存笔记时优先用已授权的 ZoTracer 工具。写入须经我明确同意。目标不明时先给草稿并问我，不查最近条目猜测，也不转存其他服务。",
-        "请我完成必要授权，检查 MCP 工具是否可用。经我同意后只调用一次 zotracer 的 search_papers，limit 设为 1。不要写入文库。说明验证结果和需重开客户端后再验证的项目。",
+        `请将 ${name} 接入当前 Zotero 的 ZoTracer MCP。本机配对目录为 ${target}。`,
+        "只配置 MCP。技能由我在「工具 → 技能」管理，不要安装或改动。保留其他 MCP、钩子、工作区规则和工具偏好。核对第三方追踪与查询的实例和端口，报告差异，不自行切换或添加钩子。",
+        `先备份客户端个人配置，用本机程序从 ${fragment} 只合并 zotracer。同名服务地址不同先问我。若不支持 HTTP 请求头，先检查 Python 3，经我同意后改用 ${alt}。只选一种传输。`,
+        "不输出配置原文，凭据不得进入命令参数、日志、聊天或项目，不上传、不提交、不粘贴。目标不清时先给脱敏草稿并问我。",
+        verificationSteps(true),
       ].join("\n")
     : [
-        "Connect " +
-          name +
-          " to this Zotero profile's ZoTracer MCP. The local pairing folder is " +
-          target +
-          ".",
-        "Back up settings and merge only zotracer. Ask before replacing a different endpoint. Keep other MCP servers, hooks and workspace rules intact. Check third-party hooks against their query service's Zotero profile and port. Report mismatches without switching.",
-        "Merge " +
-          fragment +
-          " locally using code in the client's private settings format. Never print, upload, commit or paste credentials. If HTTP headers are unsupported, check local Python 3 and use " +
-          alt +
-          " instead. Choose one transport. Built-in tracking needs no extra hook.",
-        "Configure MCP only. I manage skills separately under Tools → Skill in ZoTracer. Do not install or change skills.",
-        "Respect my tool preferences and workspace rules. Use one service per lookup. For paper comparisons or research ideas, start with the supplied material. Prefer authorized ZoTracer tools for research history, profiles and notes. Get explicit consent before writing. If the destination is unclear, offer a draft and ask. Never guess from recent items or save elsewhere.",
-        "Ask me to complete approvals. Check the MCP tool list. With my permission call search_papers on zotracer once with limit 1. Do not write to Zotero. Report results and any checks pending restart.",
+        `Connect ${name} to this Zotero profile's ZoTracer MCP using the local pairing folder ${target}.`,
+        "Configure MCP only. I manage skills under Tools → Skill. Do not install or change skills. Keep other servers, hooks, workspace rules and tool preferences. Compare third-party tracking and query profiles and ports. Report mismatches without switching or adding hooks.",
+        `Back up my personal settings and use local code to merge only zotracer from ${fragment}. Ask before replacing a different endpoint. If HTTP headers are unsupported, check Python 3 and get my approval before using ${alt}. Choose one transport.`,
+        "Never print raw settings or put credentials in command arguments, logs, chat or projects. Never upload, commit or paste them. If the target is unclear, show a redacted draft and ask.",
+        verificationSteps(false),
       ].join("\n");
 }
 
