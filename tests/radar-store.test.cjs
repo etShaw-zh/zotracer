@@ -580,6 +580,25 @@ test("radar uses the session start across midnight and respects a close or a gap
   const [reopened] = await repo.signals(1, "", now);
   assert.equal(reopened.opens, 2);
   assert.equal(reopened.days, 2);
+  await record("pageChange", "2026-06-14T00:07:59");
+  await record("pageChange", "2026-06-14T00:08:00");
+  await record("pageChange", "2026-06-14T00:09:00");
+  await record("close", "2026-06-14T00:09:15");
+  await record("open", "2026-06-14T02:00:00");
+  await record("pageChange", "2026-06-14T02:01:00");
+  const [profile] = await repo.profileActivity(1, "", now);
+  // A session crossing midnight belongs to its start day. Reopening a
+  // paper never stacks the same day's bonuses or changes the reading days.
+  assert.deepEqual(plain(profile.pageTurnUnitsByDay), {
+    "2026-06-13": 1,
+    "2026-06-14": 2,
+  });
+  assert.equal(profile.opens, 2);
+  assert.equal(profile.days, 2);
+  assert.deepEqual(plain(profile.readingDays), ["2026-06-13", "2026-06-14"]);
+  const [direct] = await repo.signals(1, "", now);
+  assert.equal(direct.opens, 2);
+  assert.equal(direct.pageTurnUnitsByDay, undefined);
   await db.closeDatabase();
 });
 

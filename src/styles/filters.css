@@ -212,7 +212,11 @@
    Size the numeric headers and let the name take the remaining space. */
 .ranking-table {
   table-layout: fixed;
-  min-width: 820px;
+  min-width: 880px;
+}
+/* Keep space for author names and actions beside the wider English headers. */
+.ranking-table:lang(en) {
+  min-width: 924px;
 }
 .ranking-table th,
 .ranking-table td {
@@ -241,6 +245,14 @@
 }
 .ranking-table th:nth-child(n + 3) {
   width: 68px;
+}
+.ranking-table th[data-l10n-id$="ranking-focus-score"] {
+  width: 88px;
+}
+.ranking-table .rank-focus-score {
+  color: var(--green);
+  font-weight: 600;
+  cursor: help;
 }
 .ranking-table:lang(en) th[data-l10n-id="ranking-col-activities"] {
   width: 80px;

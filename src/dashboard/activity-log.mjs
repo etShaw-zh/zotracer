@@ -2,6 +2,7 @@ import { agentBreakdown, previousPeriod, trendRows } from "./overview.mjs";
 import { renderAgentChart } from "./agent-activity.mjs";
 import { readFlomoWebhook } from "./settings-flomo.mjs";
 import defaultModel from "./model.mjs";
+import { pageTurnBonus } from "./reading-sessions.mjs";
 import { rankingIndex, readRankingChoices } from "./ranking-identities.mjs";
 import { renderJournalTools } from "./journal-review.mjs";
 import { appendIdentityAction } from "./ranking-dialog.mjs";
@@ -2405,7 +2406,10 @@ const ZoTracerActivityLog = {
     });
   },
   rankingMetrics() {
-    return ["count", "reading", "annotations", "notes", "ai"];
+    return ["focusScore", "count", "reading", "annotations", "notes", "ai"];
+  },
+  rankingSort() {
+    return this.rankSort || { key: "focusScore", direction: "descending" };
   },
   dailyColumns() {
     return [
@@ -3323,14 +3327,20 @@ const ZoTracerActivityLog = {
     const metrics = this.rankingMetrics();
     if (kind !== "articles") metrics.unshift("articles");
     else if (this.rankSort?.key === "articles") this.rankSort = null;
+    const sort = this.rankingSort();
     const sorted = this.model.sortRows(
       ranks.map((r) => ({
         ...r,
         share: rows.length ? r.count / rows.length : 0,
       })),
-      this.rankSort?.key || "count",
-      this.rankSort?.direction || "descending",
+      sort.key,
+      sort.direction,
     );
+    const scoreFormat = new Intl.NumberFormat(appLocale(), {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    const scoreHint = msg("ranking-focus-hint");
     const percentFormat = new Intl.NumberFormat(appLocale(), {
       style: "percent",
     });
@@ -3399,6 +3409,20 @@ const ZoTracerActivityLog = {
       identity.appendChild(wrapper);
       tr.append(number, identity);
       for (const key of metrics) {
+        if (key === "focusScore") {
+          const cell = this.node(
+            "td",
+            "rank-focus-score",
+            scoreFormat.format(rank.focusScore),
+          );
+          const breakdown = msg("ranking-focus-breakdown", {
+            count: this.number(rank.count),
+            bonus: scoreFormat.format(pageTurnBonus(rank.pageTurnUnits)),
+          });
+          cell.title = breakdown + "\n" + scoreHint;
+          tr.appendChild(cell);
+          continue;
+        }
         const cell = this.node("td", "", this.compact(rank[key] || 0));
         if (key === "count") {
           // Attachment and library activity contribute to totals as well.

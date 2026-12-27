@@ -8,6 +8,7 @@ import {
 } from "./profileTerms";
 import { radarIdentity, radarTitleAlias } from "./radarIdentity";
 import { profilePapers } from "./profilePapers";
+import { pageTurnBonus } from "./readingSessions";
 import type {
   ProfileActivity,
   RadarPaper,
@@ -52,6 +53,19 @@ function calendarDay(at: number) {
 // not 24-hour intervals through daylight saving transitions.
 const ordinal = (day: string) => Date.parse(day + "T00:00:00Z") / 86400000;
 const unique = (dates: string[]) => [...new Set(dates)].sort();
+
+// Use the same three-day cap as ordinary reading. A day contributes at
+// most one session's bonus, including when two copies share a DOI.
+function readingDepth(signal: ProfileActivity) {
+  const days = Math.min(3, signal.opens);
+  const base = days * 2;
+  if (!days || !signal.pageTurnUnitsByDay) return base;
+  const units = Object.values(signal.pageTurnUnitsByDay)
+    .sort((a, b) => b - a)
+    .slice(0, days)
+    .reduce((sum, n) => sum + n, 0);
+  return base + pageTurnBonus(units);
+}
 
 function summarize(papers: Paper[]) {
   const signals = papers.flatMap((p) => (p.signal ? [p.signal] : []));
@@ -255,7 +269,7 @@ export function buildResearchProfile(
         Math.min(2, signal.notes) * 6 +
         Math.min(2, signal.comments) * 5 +
         Math.min(3, signal.highlights) * 3 +
-        Math.min(3, signal.opens) * 2;
+        readingDepth(signal);
       score +=
         (Math.min(humanDepth, signal.days * 8) +
           Math.min(3, Math.max(0, human.length - 1)) * 4) *

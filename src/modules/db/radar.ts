@@ -32,7 +32,7 @@ function activityStart(now: number) {
 
 type HumanActivity = {
   days: Set<string>;
-  opens: Set<string>;
+  opens: Map<string, number>;
   notes: Set<number>;
   annotations: Set<number>;
   comments: Set<number>;
@@ -226,7 +226,7 @@ export class RadarRepository {
       const day = row.timestamp.slice(0, 10);
       const group = groups.get(row.key) ?? {
         days: new Set<string>(),
-        opens: new Set<string>(),
+        opens: new Map<string, number>(),
         notes: new Set<number>(),
         annotations: new Set<number>(),
         comments: new Set<number>(),
@@ -234,7 +234,12 @@ export class RadarRepository {
       };
       group.days.add(day);
       group.lastAt = lastAt;
-      if (row.reading) group.opens.add(day);
+      if (row.reading) {
+        group.opens.set(
+          day,
+          Math.max(group.opens.get(day) ?? 0, row.pageTurnUnits ?? 0),
+        );
+      }
       if (row.kind === "note") group.notes.add(row.subject);
       if (row.kind === "annotation") {
         group.annotations.add(row.subject);
@@ -304,12 +309,15 @@ export class RadarRepository {
       const entry: ProfileActivity = {
         ...signal(libraryId, key, g),
         activeDays: g ? [...g.days] : [],
-        readingDays: g ? [...g.opens] : [],
+        readingDays: g ? [...g.opens.keys()] : [],
         agentDays: [],
         agentReads: 0,
         agentDetailDays: [],
         agentDetails: 0,
       };
+      for (const [day, units] of g?.opens ?? []) {
+        if (units) (entry.pageTurnUnitsByDay ??= {})[day] = units;
+      }
       byKey.set(key, entry);
       return entry;
     }

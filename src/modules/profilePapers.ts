@@ -14,6 +14,10 @@ const union = (a: string[], b: string[]) => [...new Set([...a, ...b])].sort();
 function combine(a: ProfileActivity, b: ProfileActivity): ProfileActivity {
   const activeDays = union(a.activeDays, b.activeDays);
   const readingDays = union(a.readingDays, b.readingDays);
+  const pageTurnUnitsByDay = { ...a.pageTurnUnitsByDay };
+  for (const [day, units] of Object.entries(b.pageTurnUnitsByDay ?? {})) {
+    pageTurnUnitsByDay[day] = Math.max(pageTurnUnitsByDay[day] ?? 0, units);
+  }
   const agentDays = union(a.agentDays, b.agentDays);
   const agentDetailDays = union(a.agentDetailDays, b.agentDetailDays);
   // Older aggregate-only inputs cannot distinguish actions on overlapping
@@ -29,6 +33,7 @@ function combine(a: ProfileActivity, b: ProfileActivity): ProfileActivity {
     key: a.key,
     activeDays,
     readingDays,
+    pageTurnUnitsByDay,
     days: activeDays.length,
     opens: readingDays.length,
     lastAt: Math.max(a.lastAt, b.lastAt),

@@ -74,6 +74,8 @@ export interface RadarSignal {
 export interface ProfileActivity extends RadarSignal {
   activeDays: string[];
   readingDays: string[];
+  /** The strongest reading session on each local day, in tenths of a point. */
+  pageTurnUnitsByDay?: Record<string, number>;
   agentDays: string[];
   /** Per-day read categories for combining duplicate copies locally. */
   agentActions?: string[];

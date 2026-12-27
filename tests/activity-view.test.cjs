@@ -1541,14 +1541,15 @@ test("rankings combine tab counts with deduplicated coverage in the current sort
   assert.match(byId("ranking-coverage").textContent, /90%/);
   assert.equal(byId("ranking-meter-fill").style.width, "90%");
   const rows = byId("ranking-rows");
-  assert.equal(rows.children[0].children.length, 9);
+  assert.equal(rows.children[0].children.length, 10);
 
   // An ascending sort places the three less active articles first (1+1+2).
   view.rankSort = { key: "count", direction: "ascending" };
   view.renderRankings();
   assert.equal(byId("ranking-meter-fill").style.width, "40%");
   assert.equal(rows.children[0].children[0].children[0].textContent, 1);
-  assert.equal(rows.children[0].children[2].textContent, "1");
+  assert.equal(rows.children[0].children[2].textContent, "1.0");
+  assert.equal(rows.children[0].children[3].textContent, "1");
 
   // Auth 1, 2 and 3 cover the same two articles, so 8/10, not 16/10.
   view.rankSort = null;
@@ -1556,7 +1557,7 @@ test("rankings combine tab counts with deduplicated coverage in the current sort
   view.renderRankings();
   assert.match(byId("ranking-coverage").textContent, /80%/);
   assert.equal(byId("ranking-meter-fill").style.width, "80%");
-  assert.equal(rows.children[0].children.length, 10);
+  assert.equal(rows.children[0].children.length, 11);
   assert.equal(rows.children[0].children[2].textContent, "2");
 });
 

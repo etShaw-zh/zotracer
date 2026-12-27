@@ -578,7 +578,7 @@ test("daily AI counts open that day's calls in the selected group, separately fr
   assert.equal(ui.filtered.length, 3);
 });
 
-test("ranking headers align across tabs and keep the first visible result at rank one", async () => {
+async function rankingTable() {
   const { ui, byId } = setup("zh-CN");
   const html = require("node:fs").readFileSync(
     "addon/content/activityLog.xhtml",
@@ -589,7 +589,7 @@ test("ranking headers align across tabs and keep the first visible result at ran
     html.indexOf('id="ranking-rows"'),
   );
   const headings = [
-    ...panel.matchAll(/<html:th (?:data-l10n-id|id)="([^"]+)"/g),
+    ...panel.matchAll(/<html:th\s+(?:data-l10n-id|id)="([^"]+)"/g),
   ].map(([, id]) => {
     const th = ui.node("th");
     if (id !== "ranking-title") th.dataset.l10nId = id;
@@ -609,6 +609,70 @@ test("ranking headers align across tabs and keep the first visible result at ran
       window: {},
     })
     .install(ui);
+  const first = () => rows.children[0].children;
+  const click = (key) =>
+    headings
+      .find((h) => h.dataset.l10nId === key)
+      .children[0].listeners.click();
+  return { ui, byId, headings, scroll, first, click };
+}
+
+test("focus scores sort all rankings without inflating counts, shares or coverage", async () => {
+  const { ui, byId, headings, first, click } = await rankingTable();
+  const reading = (id, articleId, minute, event = "open") => ({
+    id,
+    articleId,
+    libraryId: 1,
+    attachmentId: articleId,
+    articleTitle: "Paper " + articleId,
+    type: "file",
+    event,
+    activityType: event + "_file",
+    timestamp: "2026-12-18 09:0" + minute + ":00",
+  });
+  ui.rankingRows = ui.model.effectiveRows([
+    reading(1, 1, 0),
+    reading(2, 1, 1, "pageChange"),
+    reading(3, 1, 2, "pageChange"),
+    reading(4, 2, 3),
+    reading(5, 3, 4),
+    reading(6, 4, 5),
+  ]);
+  ui.relations = [1, 2, 3, 4].map((articleId) => ({
+    articleId,
+    libraryId: 1,
+    authors: [{ id: articleId, name: "Author " + articleId }],
+    journal: { id: articleId, name: "Journal " + articleId },
+  }));
+  for (const kind of ["articles", "authors", "journals"]) {
+    ui.ranking = kind;
+    ui.renderRankings();
+    const col = kind === "articles" ? 2 : 3;
+    assert.equal(headings[3].attributes["aria-sort"], "descending");
+    assert.equal(first()[col].textContent, "1.2");
+    assert.match(first()[col].title, /1.*0\.2[\s\S]*60/);
+    assert.equal(first()[col + 1].textContent, "1");
+    assert.equal(first()[col + 2].textContent, "1");
+    assert.equal(first().at(-1).children[0].textContent, "25.0%");
+    assert.equal(byId("ranking-meter-fill").style.width, "75%");
+  }
+  click("ranking-focus-score");
+  assert.equal(headings[3].attributes["aria-sort"], "ascending");
+  assert.equal(first()[3].textContent, "1.0");
+  click("ranking-col-activities");
+  assert.equal(headings[4].attributes["aria-sort"], "descending");
+  assert.equal(headings[3].attributes["aria-sort"], "none");
+  ui.ranking = "articles";
+  ui.renderRankings();
+  assert.equal(headings[4].attributes["aria-sort"], "descending");
+  // Tied record counts still prefer the most recent paper.
+  assert.equal(first()[2].textContent, "1.0");
+  click("ranking-focus-score");
+  assert.equal(first()[2].textContent, "1.2");
+});
+
+test("ranking headers align across tabs and keep the first visible result at rank one", async () => {
+  const { ui, byId, headings, scroll, first, click } = await rankingTable();
   const records = [
     ["open_file", 1],
     ["add_item", 1, "attachment"],
@@ -631,31 +695,27 @@ test("ranking headers align across tabs and keep the first visible result at ran
     authors: [{ id: 1, name: "Author" }],
   }));
   ui.renderRankings();
-  const first = () => rows.children[0].children;
-  assert.equal(headings.length, 10);
+  assert.equal(headings.length, 11);
   assert.equal(headings[0].children.length, 0);
   assert.equal(headings[2].hidden, true);
-  assert.equal(first().length, 9);
-  assert.match(first()[2].title, /阅读 1.*附件 1.*文库整理 1/);
-  const click = (key) =>
-    headings
-      .find((h) => h.dataset.l10nId === "ranking-col-" + key)
-      .children[0].listeners.click();
-  click("notes");
+  assert.equal(first().length, 10);
+  assert.equal(first()[2].textContent, "3.0");
+  assert.match(first()[3].title, /阅读 1.*附件 1.*文库整理 1/);
+  click("ranking-col-notes");
   assert.equal(first()[0].children[0].textContent, 1);
-  assert.equal(first()[5].textContent, "1");
+  assert.equal(first()[6].textContent, "1");
   assert.equal(scroll.scrollTop, 0);
-  click("ai");
-  assert.equal(first()[6].textContent, "2");
-  click("reading");
-  assert.equal(first()[3].textContent, "1");
+  click("ranking-col-ai");
+  assert.equal(first()[7].textContent, "2");
+  click("ranking-col-reading");
+  assert.equal(first()[4].textContent, "1");
   ui.ranking = "authors";
   ui.renderRankings();
   assert.equal(headings[2].hidden, false);
   assert.equal(first()[2].textContent, "3");
-  assert.equal(first().length, 10);
+  assert.equal(first().length, 11);
   assert.equal(byId("ranking-summary").hidden, true);
-  click("articles");
+  click("ranking-col-articles");
   ui.ranking = "articles";
   ui.renderRankings();
   assert.equal(headings[2].hidden, true);

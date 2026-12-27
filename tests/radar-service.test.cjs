@@ -708,6 +708,47 @@ test("The automatic profile drops deleted representative titles before sending a
   assert.equal((await service.profileOverview()).evidence.summary.papers, 0);
 });
 
+test("profile rebuilds from local page turns after restart and keeps daily bonuses out of Radar", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  await service.configure({ ...daily, mode: "confirm" });
+  state.library = ["AI", "CSCL"].map((title, i) => ({
+    ...paper(50 + i),
+    libraryId: 1,
+    title,
+  }));
+  const date = "2026-01-03";
+  const rows = state.library.map(({ key }) => ({
+    key,
+    libraryId: 1,
+    lastAt: +new Date(2026, 0, 3, 11),
+    notes: 0,
+    highlights: 0,
+    comments: 0,
+    days: 1,
+    opens: 1,
+    activeDays: [date],
+    readingDays: [date],
+    agentDays: [],
+    agentDetailDays: [],
+    agentReads: 0,
+    agentDetails: 0,
+  }));
+  repo.profileActivity = async () => rows;
+  assert.equal((await service.profile()).representatives[0], "AI");
+  service.stop();
+  rows[1].pageTurnUnitsByDay = { [date]: 5 };
+  service.start();
+  const next = await service.profileOverview();
+  assert.equal(next.refreshed, true);
+  assert.equal(next.profile.representatives[0], "CSCL");
+  const run = await service.refresh(true);
+  assert.doesNotMatch(
+    JSON.stringify([next, run.preview.content, await service.get(run.id)]),
+    /pageTurn|readingDays|2026-01-03/,
+  );
+  assert.equal(state.requests.length, 0);
+});
+
 test("Radar displays the next regular local slot without enabling or running a scan", () => {
   const { nextRadarRun } = loadTS("src/modules/radarService.ts");
   const enabled = { ...daily, enabledAt: +monday - 60000 };

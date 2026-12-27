@@ -78,6 +78,7 @@ export function profileEvidence({ data, ui, node, button }) {
       "profile-info",
       "language",
       "evidence-info",
+      "evidence-page-turns",
       "evidence-classification",
       "evidence-local",
     ]) {

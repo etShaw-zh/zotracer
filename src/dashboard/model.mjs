@@ -1,3 +1,9 @@
+import {
+  collapseReadingSessions,
+  pageTurnBonus,
+  READING_SESSION_GAP_MS,
+} from "./reading-sessions.mjs";
+
 // Dashboard model: pure activity grouping, filtering and analytics.
 const humanCategories = [
   { id: "reading", name: "Opening and paging", color: "#12b981" },
@@ -285,6 +291,13 @@ function filterActivities(rows, options = {}) {
     (a, b) => dateOf(b.timestamp) - dateOf(a.timestamp) || b.id - a.id,
   );
 }
+function countRankActivity(group, row) {
+  group.count++;
+  countActivity(group, row);
+  group.pageTurnUnits += row.pageTurnUnits ?? 0;
+  group.focusScore = group.count + pageTurnBonus(group.pageTurnUnits);
+}
+
 function rankArticles(rows) {
   const groups = new Map();
   for (const row of rows) {
@@ -303,13 +316,14 @@ function rankArticles(rows) {
           articleKey: article.articleKey,
           libraryId: article.libraryId,
           count: 0,
+          pageTurnUnits: 0,
           ...emptyCounts,
           lastSeen: row.timestamp,
         };
         groups.set(key, group);
       }
-      group.count++;
-      countActivity(group, row);
+
+      countRankActivity(group, row);
       if (dateOf(row.timestamp) > dateOf(group.lastSeen))
         group.lastSeen = row.timestamp;
     }
@@ -321,71 +335,19 @@ function rankArticles(rows) {
       a.id.localeCompare(b.id),
   );
 }
-const READING_SESSION_GAP_MS = 30 * 60 * 1000;
-
-function isReadingRow(row) {
-  const type = row?.type || "";
-  const event = row?.event || "";
-  return (
-    type === "chartero" ||
-    (type === "tab" && (event === "select" || event === "close")) ||
-    (type === "file" && ["open", "close", "pageChange"].includes(event))
-  );
-}
-
-function readingSessionKey(row) {
-  if (row?.attachmentId != null) return `a:${row.attachmentId}`;
-  if (row?.attachmentKey)
-    return `ak:${row.libraryId ?? "legacy"}:${row.attachmentKey}`;
-  if (row?.articleId != null) return `r:${row.articleId}`;
-  if (row?.articleKey) return `rk:${articleKey(row)}`;
-  return `s:${row?.id ?? ""}`;
-}
-
-/**
- * Keep raw rows for the timeline, but expose one row per reading session to
- * aggregate statistics. Page turns and closes do not add a second activity.
- */
-// Survives object spread when the dashboard enriches rows after removing closes.
-const sessionStart = Symbol("sessionStart");
 function effectiveRows(rows) {
   const sorted = [...(rows || [])].sort((a, b) => {
     const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
     if (Number.isFinite(delta) && delta !== 0) return delta;
     return Number(a.id || 0) - Number(b.id || 0);
   });
-  const lastByKey = new Map();
-  const result = [];
-  for (const row of sorted) {
-    if (!isReadingRow(row)) {
-      result.push(row);
-      continue;
-    }
-    if (row.type === "chartero") {
-      result.push(row);
-      continue;
-    }
-    const key = readingSessionKey(row);
-    if (row.event === "close") {
-      lastByKey.delete(key);
-      continue;
-    }
-    const at = +dateOf(row.timestamp);
-    const previous = lastByKey.get(key);
-    if (
-      row[sessionStart] ||
-      previous === undefined ||
-      !Number.isFinite(at) ||
-      at - previous > READING_SESSION_GAP_MS
-    ) {
-      result.push(row[sessionStart] ? row : { ...row, [sessionStart]: true });
-    }
-    if (Number.isFinite(at)) lastByKey.set(key, at);
-    else lastByKey.delete(key);
-  }
-  return result;
+  return collapseReadingSessions(
+    sorted,
+    (value) => +dateOf(value),
+    READING_SESSION_GAP_MS,
+    true,
+  );
 }
-
 function summarize(rows, actor = "all") {
   const effective = effectiveRows(filterActor(rows, actor));
   const counts = { total: effective.length, ...emptyCounts };
@@ -583,6 +545,7 @@ function rankEntities(rows, relations, kind, index = entityIndex(relations)) {
             ...(entity.unresolved ? { unresolved: true } : {}),
             title: kind === "authors" ? displayAuthorName(entity) : entity.name,
             count: 0,
+            pageTurnUnits: 0,
             ...emptyCounts,
             articleIDs: new Set(),
           };
@@ -591,10 +554,10 @@ function rankEntities(rows, relations, kind, index = entityIndex(relations)) {
         group.articleIDs.add(id);
         if (seen.has(key)) continue;
         seen.add(key);
-        group.count++;
+
         if (!group.lastSeen || dateOf(row.timestamp) > dateOf(group.lastSeen))
           group.lastSeen = row.timestamp;
-        countActivity(group, row);
+        countRankActivity(group, row);
       }
     }
   }

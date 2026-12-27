@@ -70,6 +70,8 @@ Returning via the sidebar keeps your agent filters. Selecting a category in Acti
 
 Choose dates on the left and switch between **Articles**, **Authors** and **Journals** on the right. The ranking period is independent of Activity Details. Rankings combine ordinary and AI activity across personal and group libraries, excluding RSS feeds. Select an entry to see the activity behind it for that period.
 
+Rankings default to **Focus score**, highest first. Each record earns 1 point. Turning a page at least 60 seconds after starting or earning the last bonus adds 0.1 points, up to 0.5 per session. Hover over a score to see the breakdown. Five page turns a minute apart can earn 1.5 points in a single read. Select **Records** to sort by count. Activity shares and top-three coverage always use counts.
+
 Select a column heading such as **Reads**, **Notes** or **AI calls** to change the order and update the ranks. The bar shows the share of activity for the period covered by the first three entries. Each activity counts once. Hover over a number in **Records** for a breakdown that includes attachment and library activity.
 
 Each search or batch counts as one AI call. Each distinct parent paper receives one hit, even if the results also include its attachments.
@@ -103,6 +105,8 @@ Open **Discovery → Research profile** to review your core topics, recent focus
 ZoTracer generates suggestions on your device as needed, using the past year of activity in your personal library. It skips group libraries and excluded collections. Suggestions are cached for up to 7 days. Select **Refresh suggestions** to update them sooner.
 
 Core topics reflect sustained interest across months. Recent focus shows where you’ve spent time lately. Emerging topics are new or gaining attention quickly. ZoTracer identifies methods in titles and selects representative papers based on your engagement and the range of topics they cover.
+
+For each paper, the profile uses the highest page turn bonus per day from up to three days with the largest bonuses. A session spanning midnight belongs to the day it began. Page turns do not add reading days.
 
 Select a suggested topic, method or paper title to see the activity counts and papers behind it. Under **How suggestions work**, open **How counts work** for details. For each paper, ZoTracer counts agent reads of full text, annotations and notes once per day for each type of action. Searches do not count. Activity details, counts and local scores stay on your device. Agent reading can suggest interests, with less weight than personal engagement.
 

@@ -61,6 +61,41 @@ const build = (library, signals = [], feedback = [], settings = {}) =>
   );
 const entry = (result, kind) =>
   result.evidence.entries.find((e) => e.kind === kind);
+test("sustained page turns influence profile ranking without adding reading days or exposing dates", () => {
+  const papers = [paper("A", "AI"), paper("B", "CSCL")];
+  const compare = (left, right) =>
+    build(papers, [activity("A", [0], left), activity("B", [0], right)]);
+  const base = compare();
+  const turns = { pageTurnUnitsByDay: { [day(0)]: 5 } };
+  const weighted = compare({}, turns);
+  assert.equal(base.profile.representatives[0], "AI");
+  assert.equal(weighted.profile.representatives[0], "CSCL");
+  assert.equal(weighted.profile.recent[0], "CSCL");
+  assert.deepEqual(weighted.evidence.summary, base.evidence.summary);
+  assert.doesNotMatch(JSON.stringify(weighted), /pageTurn|2026-12-15/);
+  assert.equal(
+    compare({ highlights: 1 }, turns).profile.representatives[0],
+    "AI",
+  );
+  // Notes already reach the daily depth limit, leaving no extra credit.
+  assert.equal(
+    compare({ notes: 1 }, { notes: 1, ...turns }).profile.representatives[0],
+    "AI",
+  );
+});
+test("only the three strongest reading days contribute a page-turn bonus", () => {
+  const ages = [0, 1, 2, 3];
+  const signal = (key, units) =>
+    activity(key, ages, {
+      pageTurnUnitsByDay: Object.fromEntries(units.map((n, i) => [day(i), n])),
+    });
+  const result = build(
+    [paper("A", "AI"), paper("B", "CSCL")],
+    [signal("A", [1, 5, 5, 5]), signal("B", [5, 5, 5, 5])],
+  );
+  assert.equal(result.profile.representatives[0], "AI");
+  assert.equal(result.evidence.summary.days, 4);
+});
 test("only sustained engagement becomes a core interest and passing day 30 is not a promotion", () => {
   const p = paper("A");
   assert.equal(build([p]).profile.emerging.length, 0);

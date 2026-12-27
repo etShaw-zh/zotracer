@@ -47,6 +47,7 @@ test("local profile combines activity, papers and latest votes by normalized DOI
   });
   const signals = [
     signal("A", first, {
+      pageTurnUnitsByDay: { [first]: 4 },
       agentDays: [first],
       agentReads: 2,
       agentActions: [first + ":fulltext", first + ":notes"],
@@ -55,6 +56,9 @@ test("local profile combines activity, papers and latest votes by normalized DOI
     }),
     signal("B", second, {
       activeDays: [first, second],
+      readingDays: [first, second],
+      opens: 2,
+      pageTurnUnitsByDay: { [first]: 2, [second]: 1 },
       days: 2,
       agentDays: [first, second],
       agentReads: 3,
@@ -87,6 +91,10 @@ test("local profile combines activity, papers and latest votes by normalized DOI
   assert.equal(merged.opens, 2);
   assert.deepEqual([...merged.activeDays], [first, second]);
   assert.deepEqual([...merged.readingDays], [first, second]);
+  assert.deepEqual(plain(merged.pageTurnUnitsByDay), {
+    [first]: 4,
+    [second]: 1,
+  });
   assert.equal(merged.lastAt, Date.parse(second));
   assert.equal(merged.notes, 2);
   assert.equal(merged.agentReads, 4);

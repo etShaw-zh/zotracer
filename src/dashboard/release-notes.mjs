@@ -16,7 +16,7 @@ export const RELEASE_NOTES = {
         ),
         note("Agent 活动", "概览按客户端统计调用，分享卡可展示前三名的图标。"),
         note("研究画像", "独立成页，可查看画像依据并调整文献雷达推荐。"),
-        note("高频关注", "可关联同一作者的不同署名，批量核对同名期刊。"),
+        note("高频关注", "翻页可提高关注分，支持关联作者署名和批量核对期刊。"),
       ],
     },
     "en-US": {
@@ -36,7 +36,7 @@ export const RELEASE_NOTES = {
         ),
         note(
           "Top Focus",
-          "Link author name variants and review matching journal titles in bulk.",
+          "Page turns boost focus scores. Link author names and review journals.",
         ),
       ],
     },

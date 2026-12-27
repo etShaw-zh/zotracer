@@ -908,6 +908,11 @@ export function install(ui) {
   }
   function sortHeaders(id, keys, stateName, render) {
     const table = ui.byId(id).closest("table");
+    const currentSort = () =>
+      stateName === "rankSort"
+        ? ui.rankingSort()
+        : ui.dailySort || { key: "date", direction: "descending" };
+    const sort = currentSort();
     [...table.querySelectorAll("thead th")].forEach((th, i) => {
       const key = keys[i];
       if (!key) return;
@@ -928,10 +933,7 @@ export function install(ui) {
         }
         th.replaceChildren(button);
         button.addEventListener("click", () => {
-          const old = ui[stateName] || {
-            key: stateName === "dailySort" ? "date" : "count",
-            direction: "descending",
-          };
+          const old = currentSort();
           ui[stateName] = {
             key,
             direction:
@@ -946,10 +948,8 @@ export function install(ui) {
           render();
         });
       } else if (th.dataset.l10nId) button.textContent = label;
-      const selected =
-        (ui[stateName]?.key ||
-          (stateName === "dailySort" ? "date" : "count")) === key;
-      const direction = ui[stateName]?.direction || "descending";
+      const selected = sort.key === key;
+      const direction = sort.direction;
       th.setAttribute("aria-sort", selected ? direction : "none");
       button.dataset.direction = selected ? direction : "";
     });
