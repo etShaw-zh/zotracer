@@ -6,7 +6,7 @@ export const RELEASE_NOTES = {
     "zh-CN": {
       items: [
         note(
-          "内置 ZoTracer MCP",
+          "内置 MCP",
           "Agent 可检索个人文库，经你确认后添加文献和笔记。",
         ),
         note("学术技能", "可为多个 Agent 批量安装和更新「文献随记」等技能。"),

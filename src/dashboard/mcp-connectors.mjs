@@ -63,7 +63,6 @@ export function bindConnectors(ui, zotero) {
   const external = clientList(ui, "mcp", "mcp-clients");
   const agents = clientList(ui, "research", "research-agents");
   const agentButtons = new Map();
-  const openDiagnostics = new Set();
   const services = bindServiceTracking(ui, receiver, (id) => {
     if (id === "kujenga") syncKujenga(receiver.diagnostics?.());
   });
@@ -255,8 +254,19 @@ export function bindConnectors(ui, zotero) {
       name: clientName(client),
       icon: clientIcon(client),
       status: state.textContent,
-      detail: last.title || last.textContent,
+      detail: last.title || (last.hidden ? "" : last.textContent),
     };
+  }
+
+  function clientDate(date, time, label, placeholder) {
+    const cell = ui.node(
+      "span",
+      "mcp-date",
+      time ? date.short(time) : placeholder || "—",
+    );
+    cell.hidden = !time && !placeholder;
+    if (time) cell.title = l10n.t(label) + " · " + date.full(time);
+    return cell;
   }
 
   function clientButton(client, key, handler, style = "") {
@@ -294,32 +304,25 @@ export function bindConnectors(ui, zotero) {
     const row = ui.node("div", "mcp-detail");
     const paired = research.paired(client);
     const time = research.last(client);
-    const diagnostics = research.diagnostics(client);
+    const reportsActivity = paired && research.reportsActivity();
     const builtin = ui.node(
       "span",
       paired ? "mcp-builtin is-paired" : "mcp-builtin",
       research.pairingLabel(client),
     );
     builtin.setAttribute("data-label", l10n.t("research-builtin-column"));
-    const last = ui.node(
-      "span",
-      "mcp-date",
-      time
-        ? date.short(time)
-        : diagnostics
-          ? l10n.t("research-unrecorded")
-          : !paired
-            ? "—"
-            : l10n.t(
-                !research.active(client) || !research.tracking()
-                  ? "research-no-calls"
-                  : "research-waiting",
-              ),
-    );
-    last.title = date.full(time);
-    last.setAttribute(
-      "data-label",
-      l10n.t(diagnostics ? "research-recorded" : "research-last"),
+    const last = clientDate(
+      date,
+      time,
+      reportsActivity ? "research-recorded" : "research-last",
+      reportsActivity
+        ? l10n.t("research-unrecorded")
+        : paired &&
+            l10n.t(
+              !research.active(client) || !research.tracking()
+                ? "research-no-calls"
+                : "research-waiting",
+            ),
     );
 
     const button = (key, handler, style) =>
@@ -337,7 +340,10 @@ export function bindConnectors(ui, zotero) {
           : research.copy(client, paired),
       native && paired ? "" : "mcp-primary mcp-prompt",
     );
-    if (!native) prompt.append(ui.icon("copy"));
+    if (!native) {
+      prompt.append(ui.icon("copy"));
+      prompt.setAttribute("data-tour", "page-tour-mcp-manual");
+    }
     prompt.title = !research.enabled()
       ? l10n.t("research-enable-hint")
       : !research.listening()
@@ -358,6 +364,7 @@ export function bindConnectors(ui, zotero) {
           "mcp-primary mcp-prompt",
         );
         verify.append(ui.icon("copy"));
+        verify.setAttribute("data-tour", "page-tour-mcp-verify");
       }
       if (research.undoable(client)) {
         undo = button("research-undo", () => research.undo(client));
@@ -406,32 +413,6 @@ export function bindConnectors(ui, zotero) {
       last,
       action,
     );
-    if (diagnostics) {
-      const panel = ui.node("details", "mcp-connection-stages");
-      panel.open = openDiagnostics.has(client);
-      panel.append(ui.node("summary", "", l10n.t("mcp-feature-diagnostics")));
-      panel.addEventListener("toggle", () => {
-        if (panel.isConnected === false) return;
-        if (panel.open) openDiagnostics.add(client);
-        else openDiagnostics.delete(client);
-      });
-      for (const [key, label] of [
-        ["authenticatedAt", "research-authenticated"],
-        ["listedAt", "research-listed"],
-        ["calledAt", "research-called"],
-      ]) {
-        const at = diagnostics[key];
-        const item = ui.node(
-          "span",
-          "",
-          l10n.t(label) + " · " + date.short(at),
-        );
-        item.title = date.full(at);
-        panel.append(item);
-      }
-      panel.append(ui.node("small", "", l10n.t("research-stages")));
-      row.append(panel);
-    }
     return clientEntry(client, row, paired ? "active" : "idle");
   }
 
@@ -510,10 +491,13 @@ export function bindConnectors(ui, zotero) {
         ),
       );
     }
-    const report = ui.node("span", "mcp-date", date.short(time));
-    report.title = date.full(time);
-    report.setAttribute("data-label", l10n.t("mcp-external-last"));
-    if (previous || (time && ["unpaired", "missing"].includes(status)))
+    const report = clientDate(date, time, "mcp-external-last");
+    if (otherProfile && time) {
+      // This receipt belongs to a previous connection, not the current target.
+      report.hidden = true;
+      report.title = l10n.t("mcp-previous") + " · " + report.title;
+      state.title = report.title;
+    } else if (previous || (time && ["unpaired", "missing"].includes(status)))
       report.append(ui.node("small", "", l10n.t("mcp-previous")));
 
     function feedback(key) {

@@ -254,20 +254,24 @@
   font-weight: 600;
   cursor: help;
 }
-.ranking-table:lang(en) th[data-l10n-id="ranking-col-activities"] {
+.ranking-table:lang(en) th[data-l10n-id$="ranking-col-activities"] {
   width: 80px;
 }
-.ranking-table:lang(en) th[data-l10n-id="ranking-col-annotations"] {
+.ranking-table:lang(en) th[data-l10n-id$="ranking-focus-score"],
+.ranking-table:lang(en) th[data-l10n-id$="ranking-col-annotations"] {
   width: 100px;
 }
 .ranking-table th:nth-last-child(2) {
   width: 98px;
 }
 .rank-name {
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   min-width: 0;
 }
 .rank-name > div {
+  /* Move the identity action below a narrow name instead of splitting words. */
+  flex: 1 1 96px;
   min-width: 0;
 }
 .rank-avatar {
@@ -323,8 +327,8 @@
   grid-area: 1 / 1;
   display: flex;
 }
-/* Keep the wrap point independent of the active view and library selection. */
-.toolbar > .toolbar-actions > #group-filter[hidden],
+/* Reserve group controls only in views that can switch library scope. */
+.toolbar-actions:has(#workspace-scope:not([hidden])) > #group-filter[hidden],
 .toolbar-modes > [hidden] {
   display: flex !important;
   visibility: hidden;
@@ -341,8 +345,9 @@
   height: 16px;
 }
 .toolbar > .toolbar-dates {
-  /* Keep space for translated ranges and both date inputs even in All time. */
-  flex: 0 0 266px;
+  /* Reserve both date inputs, but let longer translated ranges grow. */
+  flex: none;
+  min-width: min(266px, 100%);
   min-height: 34px;
   max-width: 100%;
 }
@@ -370,7 +375,6 @@
   }
 }
 .toolbar-dates {
-  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;

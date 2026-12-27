@@ -53,6 +53,8 @@ for (const [name, legacy] of Object.entries(aliases)) {
       "builtin-mcp",
       "agent-setup",
       "skills",
+      "skills-try",
+      "skills-manage",
       "radar",
       "radar-profile",
       "radar-settings",

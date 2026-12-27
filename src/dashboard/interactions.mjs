@@ -962,9 +962,6 @@ export function install(ui) {
   ui.bind = function () {
     bind.call(this);
     this.byId("theme-toggle")?.addEventListener("click", toggleTheme);
-    this.byId("github-link").addEventListener("click", () =>
-      Zotero.launchURL("https://github.com/etShaw-zh/zotracer"),
-    );
     this.byId("expand-trend").addEventListener("click", expandTrend);
     doc.addEventListener("pointerdown", (e) => {
       if (tooltip && !tooltip.contains(e.target) && !anchor?.contains(e.target))

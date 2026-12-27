@@ -801,6 +801,18 @@ test("the activity toolbar keeps dates on the left, then group selection, mode, 
   }
 });
 
+test("Top Focus excludes the group filter and sizes packaged English headers", () => {
+  const css = fs.readFileSync("src/styles/filters.css", "utf8");
+  assert.match(
+    css,
+    /\.toolbar-actions:has\(#workspace-scope:not\(\[hidden\]\)\)\s*>\s*#group-filter\[hidden\]/,
+  );
+  // The scaffold prefixes Fluent IDs with "zotracer-" in the packaged XHTML.
+  for (const column of ["activities", "annotations"]) {
+    assert.ok(css.includes(`th[data-l10n-id$="ranking-col-${column}"]`));
+  }
+});
+
 test("toolbar reset has its own icon, translated tooltip and accessible name", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const reset = xhtml.match(

@@ -107,6 +107,7 @@ test("share dialog waits for art before image export and ignores obsolete render
   const first = ui.openShareDialog();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(images.length > 0);
+  assert.match(get("share-summary").textContent, / · 1 record$/);
   const original = get("share-save-png");
   assert.equal(original.disabled, true);
   assert.equal(get("share-copy-image").disabled, true);

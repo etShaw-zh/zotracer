@@ -248,15 +248,27 @@ For manual setup or a proxy, expand **Manual setup and advanced settings** and f
 
 ## Academic Skills
 
-Open **Tools → Skills** and find the built-in **Research Notes** card. **Refresh** scans for agents again and fetches the skill catalog from GitHub without installing anything. **Component updates** opens the update settings.
+<!-- guide:skills-try -->
+
+### Try Research Notes
+
+1. Open **Tools → Skills**. On the **Research Notes** card, click your assistant’s icon to install the skill. A green dot means it’s already installed.
+2. Choose **Copy sample prompt** and send it in your assistant’s chat. The prompt asks for a read-only review of three papers you’ve read recently and one follow-up question. If reading history is unavailable, it asks the assistant to use recently added papers and say so.
+3. If the assistant can’t access your library, choose **Configure connectors**. Installing a skill doesn’t connect the assistant to Zotero.
+
+Reading history through ZoTracer MCP requires **Read profile, activity and radar**. This permission applies to all paired assistants. With built-in tracking on, you can check the history lookup under **Details → Auxiliary**.
+
+<!-- guide:skills-manage -->
+
+### Manage skills
+
+**Refresh** scans for agents again and fetches the skill catalog from GitHub without installing anything. **Component updates** opens the update settings.
 
 - Click an agent’s logo to install a missing copy. For managed copies, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
 - **Install on all**, **Update on all** and **Remove from all** apply only to eligible agents on that skill card.
 - Choose **Bulk actions** and select agent logos across cards. Each card’s checkbox selects all eligible agents on that card. Use the top bar to **Select all** or apply actions. Choose **Done** to exit.
 - For verified manual installations, including older versions, choose **Manage with ZoTracer** first. This keeps the installed version. Choose **Update** separately to upgrade it. Local edits are preserved.
 - Choose **Retry failed items** or **Retry download** after a failure. **Install local version** is available only if a new installation fails during download or verification and a local package is available.
-
-**Try Research Notes** — Installing a skill does not connect to Zotero automatically. Choose **Configure connectors** if needed. To review reading history through ZoTracer MCP, enable **Read profile, activity and radar** first. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers. With built-in tracking on, the history lookup appears under **Details → Auxiliary**.
 
 **Existing Zotero Skill** — In the connector’s **Setup details**, select **Copy variable** and set `ZOTERO_LOCAL_BASE_URL` to the address of the Zotero instance you are using. Check it again after switching instances or ports.
 

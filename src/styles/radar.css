@@ -85,7 +85,10 @@
 }
 .radar-spread {
   display: grid;
-  grid-template-columns: clamp(172px, 19%, 224px) minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, clamp(172px, 19%, 224px)) minmax(
+      0,
+      1fr
+    );
   min-height: 0;
   flex: 1;
 }
@@ -151,7 +154,6 @@
   margin-inline-start: auto;
   font-size: 12px;
   font-weight: 500;
-  white-space: nowrap;
 }
 .radar-day:not(.is-unread) .radar-dot {
   visibility: hidden;
@@ -169,6 +171,7 @@
   align-items: center;
   justify-content: space-between;
   text-align: start;
+  white-space: nowrap;
   gap: 6px;
   padding: 11px 10px;
   margin: 3px 0;
@@ -846,9 +849,6 @@
   .radar-count {
     font-size: 11px;
   }
-  .radar-day {
-    flex-wrap: wrap;
-  }
   .radar-stat {
     font-size: 12px;
   }
@@ -864,7 +864,7 @@
   }
 
   .radar-spread {
-    grid-template-columns: 148px minmax(0, 1fr);
+    grid-template-columns: minmax(min-content, 148px) minmax(0, 1fr);
   }
   .radar-dates {
     padding-inline: 7px;

@@ -45,7 +45,7 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   assert.ok(!xhtml.includes('data-view="reports"'));
 });
 
-test("sidebar keeps three named groups and a localized label for sharing", () => {
+test("sidebar keeps three groups and an icon-only Share button with a localized name and hint", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const sidebar = xhtml.slice(
     xhtml.indexOf("<html:aside"),
@@ -57,15 +57,21 @@ test("sidebar keeps three named groups and a localized label for sharing", () =>
     ),
     ["workspace", "discovery", "tools"],
   );
-  assert.doesNotMatch(sidebar, /sidebar-tagline/);
-  assert.match(
+  assert.doesNotMatch(
     sidebar,
-    /id="share-dashboard"[^>]*data-l10n-aria-label="share-button-aria"[^]*?data-l10n-id="sidebar-share"/,
+    /sidebar-tagline|github-link|github-stars|sidebar-star/,
   );
+  const share = sidebar.match(
+    /id="share-dashboard"([^>]*)>([\s\S]*?)<\/html:button/,
+  );
+  assert.ok(share);
+  assert.match(share[1], /data-l10n-aria-label="share-button-aria"/);
+  assert.match(share[1], /data-l10n-title="share-button-aria"/);
+  assert.match(share[2], /data-icon="shareCard"/);
+  assert.equal(share[2].replace(/<[^>]+>/g, "").trim(), "");
   for (const locale of LOCALES) {
-    assert.ok(messages(locale).get("sidebar-share")?.trim(), locale);
+    assert.ok(messages(locale).get("share-button-aria")?.trim(), locale);
   }
-  assert.equal(messages("zh-CN").get("sidebar-share"), "分享");
 });
 
 test("English sidebar markup matches the localized labels before Fluent loads", () => {

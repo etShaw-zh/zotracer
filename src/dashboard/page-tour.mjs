@@ -107,7 +107,9 @@ function radarSteps(ui, doc) {
       generate,
     ];
   }
-  return [sources, profile, mode, generate];
+  return hasSources === false
+    ? [sources, generate]
+    : [sources, profile, mode, generate];
 }
 
 // Resolve targets again after rendering. Tabs, lists and report covers rebuild.
@@ -115,24 +117,24 @@ function radarSteps(ui, doc) {
 function steps(ui, doc) {
   switch (ui.view) {
     case "overview": {
+      if (!ui.filtered.length) return [empty];
       const agent = "#agent-chart button.agent-row";
       return [
         period,
         ["page-tour-distribution", "#category-cards", "#overview-summary"],
-        ui.filtered.length
-          ? [
-              "page-tour-category",
-              "#category-cards .category-card:enabled",
-              "#category-cards",
-              "#activity-grid",
-            ]
-          : empty,
+        [
+          "page-tour-category",
+          "#category-cards .category-card:enabled",
+          "#category-cards",
+          "#activity-grid",
+        ],
         ...(doc.querySelector(agent)
           ? [["page-tour-agents", agent, ".agent-card"]]
           : []),
       ];
     }
     case "activity": {
+      if (!ui.filtered.length) return [empty];
       const types = "#activity-type-filters";
       if (ui.activeActor?.() === "ai") {
         const field = doc.querySelector("#client-filter-field");
@@ -156,24 +158,21 @@ function steps(ui, doc) {
           "#activity-colors-toggle",
           "#activity-tags-toggle",
         ],
-        ui.filtered.length
-          ? [
-              "page-tour-locate",
-              "#activity-list .operation-excerpt-link",
-              "#activity-list .operation-locate",
-              "#activity-list .activity-group-details",
-              "#activity-list",
-            ]
-          : empty,
+        [
+          "page-tour-locate",
+          "#activity-list .operation-excerpt-link",
+          "#activity-list .operation-locate",
+          "#activity-list .activity-group-details",
+          "#activity-list",
+        ],
       ];
     }
     case "rankings":
+      if (!ui.rankingRows?.length) return [empty];
       return [
         ["page-tour-ranking-type", "#ranking-control"],
         period,
-        ui.rankingRows?.length
-          ? ["page-tour-rank", "#ranking-rows .rank-title", "#ranking-rows"]
-          : empty,
+        ["page-tour-rank", "#ranking-rows .rank-title", "#ranking-rows"],
       ];
     case "milestones": {
       const hasReport = doc.querySelector(yearReport);
@@ -215,24 +214,50 @@ function steps(ui, doc) {
       ];
     case "insights":
       return radarSteps(ui, doc);
-    case "skills":
+    case "skills": {
+      const updates = ["page-tour-skills-settings", "#skills-settings"];
+      if (
+        doc.querySelector("#skills-mode")?.getAttribute("aria-pressed") ===
+        "true"
+      )
+        return [
+          ["page-tour-skills-agents", ".skill-logos", "#skills-selection"],
+          updates,
+        ];
+      if (doc.querySelector("#skills-none")?.hidden === false)
+        return [["skills-none", "#skills-refresh", "#skills-none"]];
+      const trial = [];
+      if (doc.querySelector(".skill-logo.is-available:enabled"))
+        trial.push([
+          "page-tour-skills-catalog",
+          ".skill-logos",
+          "#skills-catalog",
+        ]);
+      if (doc.querySelector(".skill-try"))
+        trial.push(["page-tour-skills-try", ".skill-try"]);
       return [
-        ["page-tour-skills-catalog", "#skills-catalog"],
-        ["page-tour-skills-agents", "#skills-mode"],
-        ["page-tour-skills-settings", "#skills-settings"],
+        ...(trial.length ? trial : [updates]),
+        ["skills-hint", "#skills-connectors"],
       ];
-    case "connectors":
-      return [
-        ...(doc.querySelector("#research-card")?.hidden === false
-          ? [["page-tour-research", "#research-card"]]
-          : []),
-        ...(doc.querySelector("#research-agents-card")?.hidden === false
-          ? [["page-tour-mcp", "#research-agents-card"]]
-          : []),
-        ["page-tour-services", "#mcp-third-party"],
-        ["page-tour-advanced", "#mcp-extras"],
-        ["page-tour-history", "#mcp-history"],
-      ];
+    }
+    case "connectors": {
+      const setup = [];
+      const builtin = doc.querySelector("#research-card")?.hidden === false;
+      if (builtin) setup.push(["page-tour-research", "#research-card"]);
+      if (doc.querySelector("#research-agents-card")?.hidden === false) {
+        const action =
+          "#research-agents-card .mcp-detail:not([hidden]) .mcp-primary";
+        const hint =
+          doc.querySelector(action)?.getAttribute("data-tour") ||
+          "page-tour-mcp";
+        setup.push([hint, action, "#research-agents-card"]);
+      }
+      if (!builtin || doc.querySelector("#mcp-third-party details[open]"))
+        setup.push(["page-tour-services", "#mcp-third-party"]);
+      if (!builtin || doc.querySelector("#mcp-extras details[open]"))
+        setup.push(["page-tour-advanced", "#mcp-extras"]);
+      return [...setup, ["page-tour-history", "#mcp-history"]];
+    }
     case "settings":
       return [
         ["page-tour-settings-tabs", "#settings-toolbar"],

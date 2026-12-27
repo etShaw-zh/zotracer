@@ -313,18 +313,6 @@
   margin-top: 8px;
   color: var(--green);
 }
-.mcp-connection-stages {
-  order: 1;
-  color: var(--connector-text);
-}
-.mcp-connection-stages[open] {
-  flex-basis: 100%;
-}
-.mcp-connection-stages > span {
-  display: inline-block;
-  margin: 6px 18px 0 0;
-  font-size: 13px;
-}
 #research-error:not(:empty) {
   margin-top: 8px;
   color: var(--connector-warning);
@@ -720,7 +708,7 @@ button.mcp-feature-filter[aria-pressed="true"] {
   flex: 1 1 520px;
 }
 .mcp-detail {
-  gap: 7px 14px;
+  gap: 7px 10px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -734,9 +722,6 @@ button.mcp-feature-filter[aria-pressed="true"] {
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
-}
-.mcp-details .mcp-date:not(:empty)::before {
-  content: attr(data-label) " · ";
 }
 .mcp-detail .mcp-state:has(small) {
   flex-basis: 100%;
@@ -858,6 +843,11 @@ button.mcp-feature-filter[aria-pressed="true"] {
 }
 #mcp-manual-links {
   margin-top: 8px;
+}
+@container (max-width: 1024px) {
+  .mcp-icons {
+    column-gap: 4px;
+  }
 }
 @container (max-width: 920px) {
   #view-connectors .card {

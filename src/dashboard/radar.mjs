@@ -397,14 +397,13 @@ export function attach(ui, zotero, win) {
         "radar-day" + (row.unread ? " is-unread" : ""),
       );
       const read = label(row.unread ? "unread-state" : "read-state");
-      const picks = row.count
-        ? tr("report-change-articles", { count: number(row.count) })
-        : label("no-picks");
+      const count = number(row.count);
+      const picks = tr("report-change-articles", { count });
       const accessibleCount = row.count
         ? tr(row.count === 1 ? "count-articles-one" : "count-articles-other", {
-            count: number(row.count),
+            count,
           })
-        : picks;
+        : label("no-picks");
       day.setAttribute(
         "aria-label",
         [dateText(row.day, true), accessibleCount, read].join(" · "),

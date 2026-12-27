@@ -305,37 +305,54 @@
 .zotracer-updates-list {
   flex: 1;
   min-height: 0;
+  border-top: 1px solid var(--zr-hair);
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior-y: contain;
 }
 
-/* Annotation navigation */
+/* Keep the first controls and the scrolling lists aligned across tabs. */
 .zotracer-nav-toolbar,
 .zotracer-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 6px;
   padding: 10px 16px;
   flex: none;
   font-size: 12px;
 }
-.zotracer-nav-scope {
-  appearance: auto;
+.zotracer-nav-scope,
+.zotracer-updates-filter {
+  box-sizing: border-box;
   font: inherit;
+  margin: 0;
   min-width: 0;
   max-width: 100%;
-  padding: 4px 6px;
+  min-height: 2.5em;
+  padding: 0 8px;
   color: var(--zr-body);
   border: 1px solid var(--zr-hair);
   border-radius: 6px;
   background-color: var(--panel-background);
   cursor: pointer;
 }
-.zotracer-nav-scope:hover {
+.zotracer-nav-scope:hover,
+.zotracer-updates-filter:hover {
   background-color: var(--zr-soft);
+}
+
+/* Annotation navigation */
+.zotracer-nav-scope {
+  appearance: auto;
+  padding-inline: 4px;
+}
+.zotracer-nav-toolbar > .zotracer-nav-count {
+  flex: 1 1 5em;
+  text-align: end;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 .zotracer-nav-count {
   font-size: 11px;
@@ -396,7 +413,7 @@
 .zotracer-nav-empty-action:hover {
   background: var(--zr-tint);
 }
-.zotracer-nav-group {
+.zotracer-nav-group + .zotracer-nav-group {
   border-top: 1px solid var(--zr-hair);
 }
 .zotracer-nav-group-title {
@@ -591,7 +608,6 @@
 }
 
 /* Research updates */
-.zotracer-updates-filter,
 .zotracer-updates-more,
 .zotracer-updates-retry,
 .zotracer-updates-mark-all {
@@ -599,14 +615,6 @@
   font-size: 12px;
   padding-block: 5px;
   border-radius: 5px;
-}
-.zotracer-updates-filter {
-  padding-inline: 9px;
-  color: var(--zr-body);
-  border: 1px solid var(--zr-hair);
-}
-.zotracer-updates-filter:hover {
-  background: var(--zr-soft);
 }
 .zotracer-updates-filter[aria-pressed="true"] {
   color: var(--zr-green);
@@ -646,7 +654,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 8px 10px;
+  padding: 4px 8px 10px;
 }
 .zotracer-updates-list > * {
   flex-shrink: 0;

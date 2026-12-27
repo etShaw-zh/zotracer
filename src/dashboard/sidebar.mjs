@@ -1,5 +1,5 @@
 import L10n from "./l10n.mjs";
-const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
+const tr = (id) => L10n.t(id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
 const updatesRevision = "extensions.zotero.zotracer.updates.revision";
 
@@ -137,51 +137,7 @@ export function installReportIndicator(ui, zotero, win) {
   );
 }
 
-const starTTL = 6 * 60 * 60 * 1000;
-function starCache(raw) {
-  try {
-    const value = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return value &&
-      Number.isSafeInteger(value.count) &&
-      value.count >= 0 &&
-      Number.isFinite(value.fetchedAt) &&
-      value.fetchedAt > 0
-      ? { count: value.count, fetchedAt: value.fetchedAt }
-      : null;
-  } catch {
-    return null;
-  }
-}
-async function getStarCount({ read, write, request, now = Date.now }) {
-  let cache = null;
-  try {
-    cache = starCache(read());
-  } catch {
-    /* Preferences may be unavailable. */
-  }
-  if (cache && cache.fetchedAt <= now() && now() - cache.fetchedAt < starTTL)
-    return { ...cache, stale: false };
-  try {
-    const result = await request();
-    if (
-      !Number.isSafeInteger(result?.stargazers_count) ||
-      result.stargazers_count < 0
-    )
-      throw new Error("Invalid GitHub star count");
-    const value = { count: result.stargazers_count, fetchedAt: now() };
-    try {
-      write(JSON.stringify(value));
-    } catch {
-      /* A valid response is still useful without caching. */
-    }
-    return { ...value, stale: false };
-  } catch {
-    return { ...(cache || { count: null, fetchedAt: null }), stale: true };
-  }
-}
-function attach(ui, Zotero, win) {
-  const compact = (value) =>
-    ui.compact ? ui.compact(value) : ui.number(value);
+export function attach(ui, Zotero, win) {
   const app = ui.byId("dashboard-app");
   let disposed = false;
   let collapsed = false;
@@ -198,51 +154,6 @@ function attach(ui, Zotero, win) {
     setLabel(ui, button, label);
   }
   applyCollapsed();
-  function showStars(value) {
-    const button = ui.byId("github-link"),
-      count = value.count;
-    ui.text("github-stars", count === null ? "—" : compact(count));
-    const label =
-      count === null
-        ? tr("sidebar-github-unavailable")
-        : tr(
-            value.stale
-              ? "sidebar-github-stars-cached"
-              : "sidebar-github-stars",
-            { count: compact(count) },
-          );
-    setLabel(ui, button, label);
-    button.dataset.starState =
-      count === null ? "unavailable" : value.stale ? "cached" : "live";
-  }
-  function loadStars() {
-    const read = () => Zotero.Prefs.get(prefix + "githubStars", true);
-    let cached = null;
-    try {
-      cached = starCache(read());
-    } catch {
-      /* first launch */
-    }
-    showStars({ ...cached, count: cached?.count ?? null, stale: true });
-    void getStarCount({
-      read,
-      write: (value) => Zotero.Prefs.set(prefix + "githubStars", value, true),
-      request: async () => {
-        const xhr = await Zotero.HTTP.request(
-          "GET",
-          "https://api.github.com/repos/etShaw-zh/zotracer",
-          {
-            responseType: "json",
-            timeout: 5000,
-            headers: { Accept: "application/vnd.github+json" },
-          },
-        );
-        return xhr.response;
-      },
-    }).then((value) => {
-      if (!disposed && !win.closed) showStars(value);
-    });
-  }
   const bind = ui.bind;
   ui.bind = function () {
     bind.call(this);
@@ -266,7 +177,6 @@ function attach(ui, Zotero, win) {
         /* In-memory state remains usable. */
       }
     });
-    loadStars();
   };
   win.addEventListener(
     "unload",
@@ -277,6 +187,4 @@ function attach(ui, Zotero, win) {
   );
 }
 
-const api = { starCache, getStarCount, attach };
-export { starCache, getStarCount, attach };
-export default api;
+export default { attach };

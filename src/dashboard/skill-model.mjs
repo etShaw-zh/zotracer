@@ -7,15 +7,6 @@ const actions = {
   remove: ["installed", "update"],
   adopt: ["existing"],
 };
-const installed = new Set(["installed", "update", "existing"]);
-
-export function coverage(skills) {
-  const copies = skills.flatMap((skill) => skill.agents);
-  return {
-    installed: copies.filter(({ status }) => installed.has(status)).length,
-    total: copies.length,
-  };
-}
 
 export function skillTargets(skills, clients, action) {
   const items = [];

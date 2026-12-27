@@ -1125,9 +1125,12 @@ test("Radar history shows original pick counts and filters unread dates without 
   const f = radarFixture();
   f.runs[2].items = [];
   await f.ui.renderRadar();
-  assert.equal(
-    f.days()[2].querySelector(".radar-count").textContent,
-    l10n.t("radar-no-picks"),
+  assert.deepEqual(
+    f.days().map((day) => day.querySelector(".radar-count").textContent),
+    [1, 1, 0].map((count) => l10n.t("report-change-articles", { count })),
+  );
+  assert.ok(
+    f.days()[2].getAttribute("aria-label").includes(l10n.t("radar-no-picks")),
   );
   const unread = () => f.button("radar-unread-only");
   await unread().listeners.click();
@@ -1144,6 +1147,10 @@ test("Radar history shows original pick counts and filters unread dates without 
   assert.equal(f.days().length, 1);
   await f.days()[0].listeners.click();
   assert.equal(f.days().length, 0);
+  const empty = f.ui.byId("discovery-insights").querySelector(".radar-empty");
+  assert.ok(
+    empty.all().some((n) => n.textContent === l10n.t("radar-no-picks")),
+  );
   assert.ok(all(f).some((n) => n.textContent === l10n.t("radar-unread-empty")));
   await unread().listeners.click();
   assert.equal(f.days().length, 3);

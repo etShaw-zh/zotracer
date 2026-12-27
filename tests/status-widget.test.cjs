@@ -902,6 +902,21 @@ test("global title count is separate from the displayed scope and refreshes afte
   assert.equal(action.parentNode.parentNode.attrs["data-hidden"], "true");
 });
 
+test("the navigation scope and unread filter share scalable control dimensions", () => {
+  const css = require("node:fs").readFileSync(
+    "addon/content/statusWidget.css",
+    "utf8",
+  );
+  const controls =
+    css.match(
+      /\.zotracer-nav-scope,\s*\.zotracer-updates-filter\s*\{([^}]*)\}/,
+    )?.[1] ?? "";
+  assert.match(controls, /box-sizing:\s*border-box;/);
+  assert.match(controls, /margin:\s*0;/);
+  assert.match(controls, /min-height:\s*[\d.]+em;/);
+  assert.match(controls, /font:\s*inherit;/);
+});
+
 test("navigation and updates reserve scrollbar space before the lists overflow", () => {
   const css = require("node:fs").readFileSync(
     "addon/content/statusWidget.css",

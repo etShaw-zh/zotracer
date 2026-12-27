@@ -88,10 +88,8 @@ export function bindResearch(
     native(client) && !busy && enabled() && listening();
   const undoable = (client) =>
     paired(client) && state.undoable?.includes(client);
-  const diagnostics = (client) =>
-    paired(client) && state.diagnostics
-      ? (state.diagnostics[client] ?? {})
-      : undefined;
+  // Older services only expose a last call, without a separate activity status.
+  const reportsActivity = () => !!state?.diagnostics;
 
   function sync() {
     const previous = state;
@@ -252,7 +250,7 @@ export function bindResearch(
     verify,
     undoable,
     undo,
-    diagnostics,
+    reportsActivity,
     paired,
     pairingLabel,
     active,

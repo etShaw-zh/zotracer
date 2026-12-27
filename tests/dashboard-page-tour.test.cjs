@@ -50,9 +50,16 @@ test("every dashboard language offers an independent, dismissible page tour", as
 test("the built-in connector tour explains verification and conditional trust in the client", async () => {
   const { tables } = (await import("../src/dashboard/l10n.mjs")).default;
   for (const [locale, messages] of Object.entries(tables)) {
-    const hint = messages["page-tour-mcp"];
-    assert.ok(hint.includes(messages["research-verify"]), locale);
-    assert.ok(hint.includes("zotracer"), locale);
+    for (const key of [
+      "page-tour-mcp",
+      "page-tour-mcp-verify",
+      "page-tour-mcp-manual",
+    ]) {
+      const hint = messages[key];
+      if (key !== "page-tour-mcp-manual")
+        assert.ok(hint.includes(messages["research-verify"]), locale);
+      assert.ok(hint.includes("zotracer"), locale);
+    }
   }
   assert.match(
     tables["zh-CN"]["page-tour-mcp"],
@@ -313,8 +320,7 @@ test("a new target after redraw is highlighted and the panel stays on screen on 
   controls.delete("#activity-type-filters");
   redraw();
   ui.filtered = [];
-  click("next");
-  click("next");
+  redraw();
   assert.match(find("page-tour-message").textContent, /filter|range/i);
   click("exit");
   assert.equal(overlays.length, 0);
@@ -441,13 +447,21 @@ test("a missing year directs the reader to record activity and the final step hi
   assert.equal(find("page-tour-highlight").style.left, "412px");
 });
 
+test("empty activity views offer one way to get started without pointing to missing results", async () => {
+  for (const view of ["overview", "activity", "rankings"]) {
+    await walkthrough(view, [".period-control"], ({ ui }) => {
+      ui.filtered = [];
+      ui.rankingRows = [];
+    });
+  }
+});
+
 test("the first digest tour points back to checking feeds if no subscriptions are available", async () => {
   const { click, find, put, radar } = await dashboard("insights");
   radar.hasSources = false;
   put("#view-insights .radar-empty .radar-primary").box = rect(280, 340);
   click();
-  click("next");
-  click("next");
+  assert.match(find("page-tour-progress").textContent, /1\s*\/\s*2/);
   click("next");
   assert.match(find("page-tour-message").textContent, /check the feeds again/i);
   assert.equal(find("page-tour-highlight").style.top, "340px");
@@ -495,8 +509,6 @@ test("guide readers to reporting, connection and ranking controls without export
   await walkthrough("connectors", [
     "#research-card",
     "#research-agents-card",
-    "#mcp-third-party",
-    "#mcp-extras",
     "#mcp-history",
   ]);
   await walkthrough(
@@ -528,12 +540,43 @@ test("the connector tour keeps optional settings closed and skips unavailable se
   click("exit");
 });
 
-test("Skill tour highlights the catalog, batch management and component preferences", async () => {
-  await walkthrough("skills", [
-    "#skills-catalog",
-    "#skills-mode",
-    "#skills-settings",
-  ]);
+test("the connector tour follows the selected agent and skips advanced setup by default", async () => {
+  const { click, find, put } = await dashboard("connectors");
+  put("#research-card");
+  put("#research-agents-card");
+  const button = put(
+    "#research-agents-card .mcp-detail:not([hidden]) .mcp-primary",
+  );
+  button.box = rect(404, 258);
+  for (const [hint, expected] of [
+    ["page-tour-mcp-verify", /Copy verification prompt/],
+    ["page-tour-mcp-manual", /setup prompt/],
+  ]) {
+    button.setAttribute("data-tour", hint);
+    click();
+    click("next");
+    const text = find("page-tour-message").textContent;
+    assert.match(text, expected);
+    assert.match(text, /trust zotracer/);
+    assert.doesNotMatch(text, /Preview setup/);
+    assert.equal(find("page-tour-highlight").style.left, "404px");
+    click("exit");
+  }
+});
+
+test("the skill tour offers a sample and skips installation when no install target remains", async () => {
+  await walkthrough(
+    "skills",
+    [".skill-logos", ".skill-try", "#skills-connectors"],
+    ({ put }) => put(".skill-logo.is-available:enabled"),
+  );
+  await walkthrough("skills", [".skill-try", "#skills-connectors"]);
+  await walkthrough("skills", [".skill-logos", "#skills-settings"], ({ put }) =>
+    put("#skills-mode").setAttribute("aria-pressed", "true"),
+  );
+  await walkthrough("skills", ["#skills-refresh"], ({ put }) =>
+    put("#skills-none"),
+  );
 });
 
 test("every preferences tab has a tour and switching tabs releases the old highlights", async () => {

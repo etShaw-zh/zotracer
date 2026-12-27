@@ -216,9 +216,10 @@ test("each agent copies its own guide prompt offline, even with receiving off or
   for (const row of rows) {
     assert.equal(row.tag, "div");
     assert.equal(row.children.length, 4);
-    assert.deepEqual(
-      row.children.slice(1, 3).map((cell) => cell.attrs["data-label"]),
-      ["Third-party tracking", "Last third-party report"],
+    assert.equal(row.children[1].attrs["data-label"], "Third-party tracking");
+    assert.equal(
+      row.children[2].hidden,
+      row.children[0].textContent !== "Cursor",
     );
   }
   for (const { id, text } of expected) {
@@ -427,12 +428,8 @@ test("the selected agent pairs on request, copies without re-pairing and can rev
   assert.match(field("hint").textContent, /Enable ZoTracer MCP/);
   assert.equal(row().children[1].textContent, "Not paired");
   assert.equal(row().children[2].textContent, "—");
-  assert.deepEqual(
-    row()
-      .children.slice(1, 3)
-      .map((cell) => cell.attrs["data-label"]),
-    ["Built-in MCP", "Last call"],
-  );
+  assert.equal(row().children[1].attrs["data-label"], "Built-in MCP");
+  assert.equal(row().children[2].hidden, true);
   assert.deepEqual(changes, []);
   field("enabled").checked = true;
   await field("enabled").events.change();
@@ -540,11 +537,12 @@ test("paired agents sort by built-in calls independently of missing devices, old
   assert.deepEqual(names().slice(0, 3), ["Cursor", "Codex", "TRAE AI"]);
   assert.equal(row().children[1].textContent, "Paired");
   assert.match(row().children[2].textContent, /:35/);
-  assert.equal(
-    external().children[1].textContent,
-    "Tracking points to another instance",
+  assert.equal(external().children[1].textContent, "Other Zotero instance");
+  assert.equal(external().children[2].hidden, true);
+  assert.doesNotMatch(
+    agentIcon(ui, "mcp", "Codex").title,
+    /Previous connection/,
   );
-  assert.equal(external().children[2].textContent, "—");
   assert.equal(menu("Connect third-party tracking"), undefined);
   assert.equal(row("Claude Code").children[2].textContent, "—");
   assert.equal(
@@ -1336,7 +1334,10 @@ test("summary counts current client reports only and keeps local calls separate"
   assert.equal(row.hidden, false);
   assert.match(row.children[2].textContent, /:35/);
   assert.doesNotMatch(row.children[2].textContent, /:42/);
-  assert.match(row.children[2].title, /:35:42/);
+  assert.equal(row.children[2].hidden, false);
+  assert.equal(row.children[2].attrs["data-label"], undefined);
+  assert.match(row.children[2].title, /Last third-party report.*:35:42/);
+  assert.match(logo.attrs["aria-label"], /Last third-party report.*:35:42/);
   enabled = false;
   await refresh();
   assert.equal(ui.byId("mcp-count").textContent, "0");
@@ -2150,22 +2151,30 @@ test("a stale managed hook needs explicit confirmation to move third-party repor
     switchProfile: async (id) => changes.push(id),
   };
   ui.manager.getMcpConnectorStatus = async () => [
-    { client: "codex", lastReceived: 20 },
+    {
+      client: "codex",
+      lastReceived: new Date(2026, 11, 27, 15, 18, 42).getTime(),
+    },
   ];
   const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
   const row = () => ui.byId("mcp-clients").children[0].children;
   const action = () => row()[3].children[0];
   await refresh();
-  assert.equal(row()[1].textContent, "Tracking points to another instance");
+  assert.equal(row()[1].textContent, "Other Zotero instance");
   assert.equal(ui.byId("mcp-count").textContent, "0");
-  assert.equal(row()[2].children.length, 1);
-  assert.equal(action().textContent, "Switch third-party tracking");
-  assert.equal(
-    row()[3]
-      .children.at(-1)
-      .children[1].children.some((b) => b.textContent === "Disconnect"),
-    false,
+  assert.equal(row()[2].hidden, true);
+  assert.match(row()[1].title, /Previous connection.*:18:42/);
+  const logo = agentIcon(ui, "mcp", "Codex");
+  assert.match(
+    logo.title,
+    /Other Zotero instance.*Previous connection.*:18:42/,
   );
+  assert.equal(logo.attrs["aria-label"], logo.title);
+  assert.equal(action().textContent, "Track here");
+  assert.equal(row()[3].children[1].textContent, "Copy tracking prompt");
+  const menu = row()[3].children.at(-1).children[1].children;
+  assert.ok(menu.some((button) => button.textContent === "View activity"));
+  assert.ok(!menu.some((button) => button.textContent === "Disconnect"));
   assert.deepEqual(prompts, []);
   await action().click();
   assert.match(prompts[0], /Codex.*previous instance.*trust/);
@@ -2315,31 +2324,26 @@ test("WorkBuddy verification stays separate from setup and follows service avail
   assert.deepEqual(changes, []);
 });
 
-test("built-in milestones do not imply an activity was recorded or a client loaded the list", async () => {
-  const { state, refresh, row } = await researchFixture();
+test("built-in activity stays visible without a diagnostics panel", async () => {
+  const { state, Research, refresh, row, actions } = await researchFixture();
   state.paired.push("codex");
+  state.configurable = ["codex"];
+  Research.configure = async () => {};
   state.tracking = false;
   state.diagnostics = {
     codex: { authenticatedAt: 123456, listedAt: 123457, calledAt: 123458 },
   };
   await refresh();
-  const details = row().children[4];
-  assert.equal(details.tag, "details");
-  assert.equal(details.open, false);
-  assert.equal(details.children[0].tag, "summary");
-  details.open = true;
-  details.events.toggle();
-  const stages = details.children.map((node) => node.textContent).join(" ");
-  assert.match(
-    stages,
-    /Authenticated.*Tool list returned.*Tool call succeeded/,
-  );
-  assert.match(stages, /Check tool availability in the client/);
+  const hasPanel = () => row().children.some((node) => node.tag === "details");
+  assert.equal(hasPanel(), false);
+  assert.equal(row().children[1].textContent, "Paired");
   assert.equal(row().children[2].textContent, "No recorded activity");
+  assert.equal(actions()[0].textContent, "Preview setup");
+  assert.equal(actions()[1].textContent, "Copy verification prompt");
   state.last.codex = 123459;
   await refresh();
-  assert.equal(row().children[4].open, true);
-  assert.equal(row().children[2].attrs["data-label"], "Last activity recorded");
+  assert.equal(hasPanel(), false);
+  assert.match(row().children[2].title, /^Last activity recorded · /);
 });
 
 test("a recent WorkBuddy skip remains distinct from both recovery and last delivery failure", async () => {

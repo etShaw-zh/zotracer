@@ -57,84 +57,6 @@ test("missing library metadata remains a separate named group and duplicate arti
   assert.equal(result.find((l) => l.id === null).articles, 1);
   assert.ok(result.every((l) => l.name));
 });
-const stars = () => sidebar.getStarCount;
-test("fresh star cache avoids a request and valid zero is preserved", async () => {
-  const now = 100000000;
-  let calls = 0;
-  const cached = await stars()({
-    read: () => JSON.stringify({ count: 0, fetchedAt: now - 1000 }),
-    write() {},
-    now: () => now,
-    request: async () => {
-      calls++;
-    },
-  });
-  assert.equal(cached.count, 0);
-  assert.equal(calls, 0);
-  let stored;
-  const fresh = await stars()({
-    read: () => null,
-    write: (value) => (stored = value),
-    now: () => now,
-    request: async () => ({ stargazers_count: 42 }),
-  });
-  assert.equal(fresh.count, 42);
-  assert.equal(JSON.parse(stored).count, 42);
-});
-test("failed or invalid star responses retain stale data and never invent zero", async () => {
-  const now = 100000000,
-    read = () => JSON.stringify({ count: 12, fetchedAt: 1 });
-  const stale = await stars()({
-    read,
-    write() {},
-    now: () => now,
-    request: async () => {
-      throw Error("offline");
-    },
-  });
-  assert.equal(stale.count, 12);
-  assert.equal(stale.stale, true);
-  const empty = await stars()({
-    read: () => "{bad",
-    write() {},
-    now: () => now,
-    request: async () => ({ message: "rate limited" }),
-  });
-  assert.equal(empty.count, null);
-  const invalid = await stars()({
-    read: () => JSON.stringify({ count: -1, fetchedAt: now }),
-    write() {},
-    now: () => now,
-    request: async () => ({ stargazers_count: NaN }),
-  });
-  assert.equal(invalid.count, null);
-});
-test("future-dated star cache is refreshed and preference failures do not hide a valid response", async () => {
-  let calls = 0;
-  const value = await stars()({
-    read: () => JSON.stringify({ count: 8, fetchedAt: 2000 }),
-    write() {
-      throw Error("read-only prefs");
-    },
-    now: () => 1000,
-    request: async () => {
-      calls++;
-      return { stargazers_count: 9 };
-    },
-  });
-  assert.equal(calls, 1);
-  assert.equal(value.count, 9);
-  assert.equal(value.stale, false);
-  const noPrefs = await stars()({
-    read() {
-      throw Error("prefs unavailable");
-    },
-    write() {},
-    request: async () => ({ stargazers_count: 0 }),
-  });
-  assert.equal(noPrefs.count, 0);
-});
-
 test("the sidebar follows the inbox and opening a personal report clears only that period", async () => {
   const { installReportIndicator } = await import(
     "../src/dashboard/sidebar.mjs"
@@ -256,13 +178,13 @@ function sidebarFixture(collapsed) {
     rail = element();
   const toggle = element(),
     connector = element("连接器"),
-    github = element(),
+    share = element("分享研究卡片"),
     reports = element("Milestones");
-  const buttons = [toggle, connector, github, reports];
+  const buttons = [toggle, connector, share, reports];
   const nodes = {
     "dashboard-app": app,
     "sidebar-toggle": toggle,
-    "github-link": github,
+    "share-dashboard": share,
     "nav-milestones": reports,
     "nav-new-recap": element(),
   };
@@ -283,21 +205,18 @@ function sidebarFixture(collapsed) {
         connector.title = connector["aria-label"];
       });
     },
-    number: String,
-    text() {},
     node: () => element(),
     byId: (id) => nodes[id],
     manager: { unreadReportIds: async () => ["report:year:2025"] },
   };
   const saved = [];
   const Prefs = {
-    get: (key) =>
-      key.endsWith("sidebarCollapsed")
-        ? collapsed
-        : { count: 29, fetchedAt: Date.now() },
+    get: (key) => key.endsWith("sidebarCollapsed") && collapsed,
     set: (key, value) => saved.push([key, value]),
   };
-  sidebar.attach(ui, { Prefs }, win);
+  const requests = [];
+  const HTTP = { request: async (...args) => requests.push(args) };
+  sidebar.attach(ui, { Prefs, HTTP }, win);
   ui.bind();
   return {
     ui,
@@ -306,10 +225,11 @@ function sidebarFixture(collapsed) {
     rail,
     toggle,
     connector,
-    github,
+    share,
     reports,
     hint: nodes["sidebar-hint"],
     saved,
+    requests,
   };
 }
 
@@ -346,8 +266,14 @@ test("collapsed sidebar shows localized hints immediately and dismisses them on 
   assert.equal(hint.hidden, true);
 });
 
-test("live report and GitHub labels replace native titles only while collapsed", async () => {
-  const { ui, toggle, connector, github, reports, hint, saved } =
+test("binding the sidebar does not request repository metadata", async () => {
+  const { requests, win } = sidebarFixture(false);
+  await win.document.l10n.ready;
+  assert.deepEqual(requests, []);
+});
+
+test("report and Share labels replace native titles only while collapsed", async () => {
+  const { ui, toggle, connector, share, reports, hint, saved } =
     sidebarFixture(false);
   connector.emit("mouseenter");
   assert.ok(hint?.hidden);
@@ -355,15 +281,15 @@ test("live report and GitHub labels replace native titles only while collapsed",
   toggle.emit("click");
   await ui.refreshReportIndicator();
   assert.match(reports["aria-label"], /new research report/i);
-  assert.match(github["aria-label"], /29/);
-  for (const button of [reports, github]) {
+  assert.equal(share["aria-label"], "分享研究卡片");
+  for (const button of [reports, share]) {
     assert.equal(button.title, undefined);
     button.emit("focus");
     assert.equal(hint.textContent, button["aria-label"]);
   }
   toggle.emit("click");
   assert.equal(hint.hidden, true);
-  for (const button of [connector, reports, github, toggle]) {
+  for (const button of [connector, reports, share, toggle]) {
     assert.equal(button.title, button["aria-label"]);
   }
   const key = "extensions.zotero.zotracer.dashboard.sidebarCollapsed";

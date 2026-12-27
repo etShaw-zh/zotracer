@@ -216,7 +216,7 @@ test("opening Skills reads local state into cards without a second agent table",
     fixture(t);
   catalog.skills[0].agents[1].version = "1.0.0";
   await open();
-  assert.match(card().textContent, /Installed 3\/5/);
+  assert.doesNotMatch(card().textContent, /Installed \d+\/\d+/);
   assert.match(logo("cursor").title, /v1\.0\.0/);
   assert.match(card().textContent, /v1\.1\.0/);
   assert.equal(field("selection").hidden, true);
@@ -228,8 +228,8 @@ test("opening Skills reads local state into cards without a second agent table",
   assert.deepEqual(calls, []);
 });
 
-test("all managed older copies count as installed and can be updated together", async (t) => {
-  const { open, card, catalog, mode, field, batch, calls } = fixture(t);
+test("outdated copies show their versions on the logos and can be updated together", async (t) => {
+  const { open, card, catalog, mode, field, batch, calls, logos } = fixture(t);
   const skill = catalog.skills[0];
   skill.version = skill.target = "1.1.1";
   for (const agent of skill.agents) {
@@ -237,7 +237,10 @@ test("all managed older copies count as installed and can be updated together", 
     agent.status = "update";
   }
   await open();
-  assert.match(card().textContent, /Installed 5\/5/);
+  assert.doesNotMatch(card().textContent, /Installed \d+\/\d+/);
+  assert.equal(find(card(), "skill-protected"), undefined);
+  for (const logo of logos())
+    assert.match(logo.title, /Update available v1\.1\.0 → v1\.1\.1/);
   assert.ok(find(card(), "skill-update-all"));
   assert.equal(find(card(), "skill-install-all"), undefined);
   assert.equal(field("mode").hidden, false);
@@ -320,12 +323,15 @@ test("agent logos expose status, the primary action and optional menu in detecti
     }
   }
   assert.equal(logos(1).length, clients.length);
-  assert.match(find(card(), "skill-recording").textContent, /annotations/);
-  assert.match(find(card(1), "skill-recording").textContent, /MCP/);
-  assert.doesNotMatch(
-    find(card(1), "skill-recording").textContent,
-    /annotations/,
-  );
+  for (const entry of [card(), card(1)]) {
+    assert.equal(find(entry, "skill-coverage"), undefined);
+    assert.equal(find(entry, "skill-recording"), undefined);
+    assert.match(
+      find(entry, "skill-protected").textContent,
+      /Local files kept/,
+    );
+  }
+  assert.equal(find(card(1), "skill-tools"), undefined);
   for (const logo of logos(1)) {
     assert.ok(logo.disabled || logo.attrs["aria-disabled"] === "true");
     await logo.events.click?.();
@@ -615,7 +621,11 @@ test("switching modes drops old action handlers and hides immediate card actions
   assert.equal(card().children[0].tag, "label");
   assert.equal(check().type, "checkbox");
   assert.match(check().attrs["aria-label"], /Research Notes/);
+  assert.match(find(card(), "skill-protected").textContent, /Local files kept/);
   for (const style of [
+    "skill-tools",
+    "skill-coverage",
+    "skill-recording",
     "skill-install-all",
     "skill-update-all",
     "skill-remove-all",
@@ -648,6 +658,7 @@ test("the read-only sample is opt-in, supports manual copying, and navigation cl
   assert.equal(clipboard.length, 0);
   await find(card(), "skill-try").events.click();
   assert.match(clipboard[0], /read-only/i);
+  assert.match(clipboard[0], /recently added/i);
   assert.match(field("copy-status").textContent, /copied/i);
   global.window.navigator = {};
   await find(card(), "skill-try").events.click();

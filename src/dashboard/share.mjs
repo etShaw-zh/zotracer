@@ -2975,10 +2975,12 @@ function attach(ui, zotero, win) {
       agentRow.hidden = !latestData.hasAgentIcons;
       const { scopeLabel, locale, stats, topCollection, showcaseMilestones } =
         latestData;
-      subtitle.textContent = tr("share-preview-summary", {
-        scope: scopeLabel,
-        count: new Intl.NumberFormat(locale).format(stats.total),
-      });
+      const count = new Intl.NumberFormat(locale).format(stats.total);
+      const records = tr(
+        stats.total === 1 ? "count-activities-one" : "count-activities-other",
+        { count },
+      );
+      subtitle.textContent = scopeLabel + " · " + records;
       collectionName.hidden = !state.includeTopCollection;
       collectionName.textContent = state.includeTopCollection
         ? topCollection?.name || tr("share-collection-empty")

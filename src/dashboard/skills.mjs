@@ -2,7 +2,7 @@ import l10n from "./l10n.mjs";
 import { clientName, clientIcon } from "./mcp-connectors.mjs";
 import { skillMenu } from "./skill-menu.mjs";
 import { copyTextToClipboard } from "./clipboard.mjs";
-import { coverage, recoveryTargets, skillTargets } from "./skill-model.mjs";
+import { recoveryTargets, skillTargets } from "./skill-model.mjs";
 
 export { skillTargets };
 const tr = (key, args) => l10n.t("skills-" + key, args);
@@ -345,34 +345,11 @@ export function bindSkills(ui, zotero) {
             : localized(skill.description),
         ),
       );
-      label.append(mark, info);
-      label.title = skill.id;
-      card.append(label);
-      const tools = make("div", "skill-tools");
-      const count = coverage([skill]);
-      if (count.total) {
-        const progress = make("span", "skill-coverage");
-        if (count.installed === count.total) progress.append(ui.icon("check"));
-        progress.append(make("span", "", tr("coverage", count)));
-        tools.append(progress);
-        cardActions(skill, card, tools, input);
-      }
-      if (!bulk && skill.id === primary) {
-        const copy = button(tr("try"), "try", copyExample);
-        copy.append(ui.icon("copy"));
-        copy.title = tr("example");
-        tools.append(copy);
-      }
-      const scope = make(
-        "span",
-        "skill-recording",
-        tr(skill.id === primary ? "recording-research" : "recording"),
-      );
       const modified = skill.agents.filter(
         (a) => a.status === "modified",
       ).length;
       if (modified) {
-        scope.append(
+        info.append(
           make(
             "span",
             "skill-protected",
@@ -380,7 +357,18 @@ export function bindSkills(ui, zotero) {
           ),
         );
       }
-      card.append(tools, scope);
+      label.append(mark, info);
+      label.title = skill.id;
+      card.append(label);
+      const tools = make("div", "skill-tools");
+      if (skill.agents.length) cardActions(skill, card, tools, input);
+      if (!bulk && skill.id === primary) {
+        const copy = button(tr("try"), "try", copyExample);
+        copy.append(ui.icon("copy"));
+        copy.title = tr("example");
+        tools.append(copy);
+      }
+      if (tools.children.length) card.append(tools);
       return card;
     });
     if (!entries.length) entries.push(make("p", "", tr("empty")));

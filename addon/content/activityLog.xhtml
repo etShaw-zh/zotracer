@@ -182,33 +182,18 @@ type="text/css"?>
             ><html:span data-icon="arrow"></html:span
           ></html:button>
         </html:div>
-        <html:div class="sidebar-bottom"
-          ><html:div class="sidebar-utilities"
-            ><html:button
-              id="share-dashboard"
-              class="share-trigger"
-              type="button"
-              aria-label="Share research card"
-              data-l10n-aria-label="share-button-aria"
-              title="Share research card"
-              data-l10n-title="share-button-aria"
-              ><html:span data-icon="shareCard"></html:span
-              ><html:span class="share-label" data-l10n-id="sidebar-share"
-                >Share</html:span
-              ></html:button
-            >
-            <html:button
-              id="github-link"
-              class="github-pill"
-              aria-label="Open ZoTracer on GitHub"
-              ><html:span data-icon="github"></html:span
-              ><html:span class="github-label" data-l10n-id="sidebar-star"
-                >Star</html:span
-              ><html:span id="github-stars" class="github-count"
-                >—</html:span
-              ></html:button
-            >
-          </html:div>
+        <html:div class="sidebar-bottom">
+          <html:button
+            id="share-dashboard"
+            class="share-trigger"
+            type="button"
+            aria-label="Share research card"
+            data-l10n-aria-label="share-button-aria"
+            title="Share research card"
+            data-l10n-title="share-button-aria"
+          >
+            <html:span data-icon="shareCard" aria-hidden="true"></html:span>
+          </html:button>
         </html:div>
       </html:div>
     </html:aside>
@@ -1724,8 +1709,8 @@ type="text/css"?>
                 id="skills-hint"
                 class="visually-hidden"
                 data-l10n-id="skills-hint"
-                >Installing a skill does not connect Zotero. Use the built-in
-                MCP, a third-party MCP or the local API.</html:span
+                >If your assistant can’t access your library, choose “Configure
+                connectors” to connect it to Zotero.</html:span
               >
             </html:div>
             <html:div id="skills-selection" hidden="hidden">
@@ -1744,7 +1729,8 @@ type="text/css"?>
               aria-live="polite"
             ></html:div>
             <html:p id="skills-none" hidden="hidden" data-l10n-id="skills-none"
-              >No agents found.</html:p
+              >No AI assistants detected. Open your assistant, then choose
+              Refresh.</html:p
             >
             <html:div id="skills-list"></html:div>
             <html:div id="skills-copy-status" role="status"></html:div>

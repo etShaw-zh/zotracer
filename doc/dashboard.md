@@ -113,7 +113,7 @@ The collection-tree entry uses isolated instance hooks verified against installe
 
 ## Activity, Explore and Tools
 
-The sidebar contains ACTIVITY (Overview, Details, Top Focus, **Milestones**), EXPLORE ([Research profile](#research-profile), [Literature Radar](#literature-radar)), TOOLS ([MCP](mcp.md), [Skills](guide.md#academic-skills)), and account actions (Settings, Feedback, Open Zotero), with share and GitHub star controls at the bottom of the rail. In the collapsed rail, hover or focus the brand icon to reveal the expand chevron. The expanded header chevron switches between an expanded sidebar and a compact icon rail. The choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`. Settings provides appearance (Light/Dark/System), interface language (Follow Zotero / English / 简体中文), automatic update checks, debug logging, and local SQLite database statistics plus export/import.
+The sidebar contains ACTIVITY (Overview, Details, Top Focus, **Milestones**), EXPLORE ([Research profile](#research-profile), [Literature Radar](#literature-radar)), TOOLS ([MCP](mcp.md), [Skills](guide.md#academic-skills)), and account actions (Settings, Feedback, Open Zotero), with a **Share** icon at the bottom of the rail. In the collapsed rail, hover or focus the brand icon to reveal the expand chevron. The expanded header chevron switches between an expanded sidebar and a compact icon rail. The choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`. Settings provides appearance (Light/Dark/System), interface language (Follow Zotero / English / 简体中文), automatic update checks, debug logging, and local SQLite database statistics plus export/import.
 
 **Connectors** detects ten local clients and offers per-client setup, repair and removal. These include [MiniMax Code](mcp.md#minimax-code), [WorkBuddy desktop](mcp.md#workbuddy) and [TRAE AI](mcp.md#trae). WorkBd shares the WorkBuddy entry. For TRAE, managed setup selects one IDE edition and keeps its existing connection when possible.
 
@@ -151,7 +151,7 @@ AI settings keeps provider, API key and model selection visible. Connection opti
 
 Manage and refresh RSS subscriptions in Zotero. [Literature Radar](#literature-radar) scans the feed items Zotero has already downloaded without changing them.
 
-The theme control uses SVG sun/moon/system icons. The GitHub pill opens the ZoTracer repository and displays its public star count. An anonymous GitHub API request runs independently of dashboard loading, has a five-second timeout and caches successful counts for six hours in `extensions.zotero.zotracer.dashboard.githubStars`. Failure retains a labelled cached count or displays an em dash; it never substitutes a fabricated zero. No library or activity data is sent with this request. A valid zero-star response is displayed as zero.
+The theme control uses SVG sun/moon/system icons.
 
 ## Library history recovery
 
