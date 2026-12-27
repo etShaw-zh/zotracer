@@ -1443,6 +1443,7 @@ mcp-annotations = 查看批注
 mcp-notes = 查看笔记
 mcp-write = 更新文献库
 mcp-results = 返回 { $count } 条结果
+mcp-annotations-added = 新增 { $count } 条批注
 mcp-linked-articles = 关联文献 · { $count } 篇
 
 # Tools

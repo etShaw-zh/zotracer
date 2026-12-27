@@ -852,6 +852,59 @@ test("AI cards summarize each caller once and keep tools in the drill-down", asy
   assert.match(text(details), /Cursor · get_item_details/);
 });
 
+test("Beaver annotation receipts distinguish calls from newly created annotations", () => {
+  const { ui } = setup();
+  const first = {
+    id: -1,
+    actor: "ai",
+    client: "minimax-code",
+    service: "beaver",
+    activityType: "mcp_write",
+    event: "write",
+    tool: "create_highlight_annotations",
+    articleId: 101,
+    resultCount: 13,
+    timestamp: "2026-12-20 10:00:00",
+  };
+  const next = { ...first, id: -2, resultCount: 12 };
+  const labels = (...rows) => {
+    const [group] = ui.model.groupActivities(rows);
+    return ui
+      .renderActivityGroup(group)
+      .children[1].children[0].children.map((node) => node.textContent)
+      .join(" ");
+  };
+  assert.match(labels(first), /1 call.*Annotations added · 13/);
+  assert.match(labels(first, next), /2 calls.*Annotations added · 25/);
+  assert.match(ui.originLabel(next), /Annotations added · 12/);
+  const note = { ...next, tool: "create_note_annotations", resultCount: 1 };
+  assert.match(ui.originLabel(note), /Annotations added · 1/);
+  assert.match(setup("zh-CN").ui.originLabel(first), /新增 13 条批注/);
+  const read = {
+    ...first,
+    id: -3,
+    event: "pages",
+    activityType: "mcp_pages",
+    tool: "read_attachment",
+    resultCount: 5,
+  };
+  assert.match(labels(read, first, note), /3 calls.*Annotations added · 14/);
+
+  // Older receipts cannot supply a reliable group total.
+  const old = { ...next, resultCount: null };
+  assert.doesNotMatch(labels(first, old), /Annotations added/);
+  assert.doesNotMatch(ui.originLabel(old), /added|Results/);
+  // Before service attribution, the same tool could be logged just by name.
+  const legacy = { ...old, service: undefined };
+  assert.doesNotMatch(labels(legacy, first), /Annotations added/);
+  assert.doesNotMatch(labels(first, { ...legacy, resultCount: 2 }), /added/);
+  assert.match(ui.originLabel(first), /Annotations added · 13/);
+  assert.match(
+    ui.originLabel({ ...first, tool: "create_note" }),
+    /Results · 13/,
+  );
+});
+
 test("AI searches distinguish all results from filtered links, including empty searches", () => {
   const { ui } = setup();
   const search = {

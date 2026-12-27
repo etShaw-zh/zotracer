@@ -277,6 +277,32 @@ const ZoTracerActivityLog = {
     const id = ACTION_IDS[row.activityType];
     return id ? msg(id) : msg("action-fallback");
   },
+  mcpResultLabel(rows) {
+    // A visit can include reads alongside multiple batches of highlights,
+    // underlines or note annotations. Old receipts have no reliable count.
+    let created = 0;
+    for (const row of rows) {
+      if (
+        row.event !== "write" ||
+        !["create_highlight_annotations", "create_note_annotations"].includes(
+          row.tool,
+        )
+      )
+        continue;
+      // A pre-attribution receipt in the visit makes the total uncertain.
+      if (!row.service && rows.length > 1) return "";
+      if (row.service !== "beaver") continue;
+      if (!Number.isSafeInteger(row.resultCount) || row.resultCount <= 0)
+        return "";
+      created += row.resultCount;
+      if (!Number.isSafeInteger(created)) return "";
+    }
+    if (created)
+      return msg("mcp-annotations-added", { count: this.number(created) });
+    return rows.length === 1 && rows[0].resultCount != null
+      ? msg("mcp-results", { count: this.number(rows[0].resultCount) })
+      : "";
+  },
   originLabel(row) {
     if (row.actor === "ai") {
       const agent = defaultModel.activityClient(row);
@@ -285,10 +311,7 @@ const ZoTracerActivityLog = {
       if (agent === "unknown" && ["local-api", "proxy"].includes(row.client))
         details.push(clientName(row.client));
       details.push(defaultModel.serviceName(row.service), row.tool);
-      if (row.resultCount != null)
-        details.push(
-          msg("mcp-results", { count: this.number(row.resultCount) }),
-        );
+      details.push(this.mcpResultLabel([row]));
       if (
         row.articleKey &&
         row.event !== "search" &&
@@ -3020,14 +3043,9 @@ const ZoTracerActivityLog = {
       badge.dataset.category = this.model.category(action);
       actions.appendChild(badge);
     }
-    if (ai && group.rows.length === 1 && row.resultCount != null)
-      actions.appendChild(
-        this.node(
-          "span",
-          "activity-results",
-          msg("mcp-results", { count: this.number(row.resultCount) }),
-        ),
-      );
+    const resultLabel = ai && this.mcpResultLabel(group.rows);
+    if (resultLabel)
+      actions.appendChild(this.node("span", "activity-results", resultLabel));
     content.appendChild(actions);
     const annotationIds = [
       ...new Set(

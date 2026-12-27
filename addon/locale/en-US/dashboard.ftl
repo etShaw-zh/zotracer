@@ -1443,6 +1443,7 @@ mcp-annotations = Annotations
 mcp-notes = Notes
 mcp-write = Library update
 mcp-results = Results · { $count }
+mcp-annotations-added = Annotations added · { $count }
 mcp-linked-articles = Linked articles · { $count }
 
 # Tools

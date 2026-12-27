@@ -1443,6 +1443,7 @@ mcp-annotations = 注釈
 mcp-notes = ノート
 mcp-write = ライブラリの更新
 mcp-results = 結果 { $count } 件
+mcp-annotations-added = 追加した注釈 · { $count } 件
 mcp-linked-articles = 関連文献 { $count } 件
 
 # Tools

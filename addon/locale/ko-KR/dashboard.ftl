@@ -1443,6 +1443,7 @@ mcp-annotations = 주석
 mcp-notes = 노트
 mcp-write = 라이브러리 업데이트
 mcp-results = 결과 { $count }건
+mcp-annotations-added = 추가한 주석 · { $count }개
 mcp-linked-articles = 연결된 문헌 { $count }편
 
 # Tools

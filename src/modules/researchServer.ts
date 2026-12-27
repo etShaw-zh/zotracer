@@ -17,7 +17,7 @@ import { localConnectorFiles, type ConnectorFiles } from "./mcpFiles";
 import { randomToken } from "./mcpConnectors";
 import { listeningPort, mcpPort } from "./mcpPort";
 import { contextTools } from "./researchContext";
-import { libraryTools } from "./researchLibrary";
+import { libraryAction, libraryTools } from "./researchLibrary";
 import {
   dispatchResearch,
   type Request,
@@ -40,15 +40,6 @@ const set = (name: string, value: string | boolean) =>
   Zotero.Prefs.set(pref + name, value, true);
 const paired = (client: McpAgent) => get("paired." + client) === true;
 const tools = [...libraryTools, ...contextTools];
-const actions: Record<string, McpActivityInput["action"]> = {
-  search_papers: "search",
-  check_duplicates: "search",
-  get_paper: "metadata",
-  read_pdf: "fulltext",
-  get_annotations: "annotations",
-  get_notes: "notes",
-  find_related_notes: "notes",
-};
 function chinese() {
   const locale = Zotero.Prefs.get(
     "extensions.zotero.zotracer.dashboard.language",
@@ -457,7 +448,7 @@ export class ResearchServer {
       get("tracking") !== false
     ) {
       const keys = [...new Set(result.itemKeys ?? [])];
-      const action = tool.permission === "write" ? "write" : actions[tool.name];
+      const action = libraryAction(tool);
       const multiple = action === "search" || keys.length > 1;
       const event: McpActivityInput = {
         client,

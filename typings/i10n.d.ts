@@ -329,6 +329,7 @@ export type FluentMessageId =
   | 'mcp-activity'
   | 'mcp-advanced'
   | 'mcp-annotations'
+  | 'mcp-annotations-added'
   | 'mcp-api'
   | 'mcp-api-disabled'
   | 'mcp-api-enabled'

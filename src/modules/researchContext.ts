@@ -6,7 +6,10 @@ import {
 import type { DatabaseManager } from "./database";
 import type { RadarService } from "./radarService";
 import type { ActivityActor } from "./db/types";
+import { isMcpAgent, isMcpService, type McpService } from "./db/mcp";
+import { matchingServices } from "./mcpReceiver";
 import { doiValue } from "./radarIdentity";
+import { libraryAction, libraryTools } from "./researchLibrary";
 import { itemsById } from "./researchLibraryData";
 // @ts-ignore - same session categories, article counts and ranking as Top Focus
 import model from "../dashboard/model.mjs";
@@ -21,12 +24,18 @@ type Paper = {
   libraryId: number;
   articleTitle: string;
 };
+type CallDetails = {
+  agent: string;
+  service?: McpService;
+  tool?: string;
+  createdCount?: number;
+};
 type Event = {
   timestamp: string;
   actor: "human" | "ai";
   activityType: string;
   category: string;
-  agent?: string;
+  call?: CallDetails;
   pageTurnUnits?: number;
   linkedArticles: Paper[];
 };
@@ -121,6 +130,10 @@ function options(args: Record<string, unknown>) {
 }
 type Options = ReturnType<typeof options>;
 
+const aiActivityTypes = new Set(
+  model.aiCategoryDefinitions.map(({ id }: { id: string }) => id),
+);
+
 function page<T>(values: T[], { offset, limit }: Options) {
   const end = offset + limit;
   return {
@@ -166,6 +179,43 @@ function targets(row: Metric): Target[] {
   if (row.actor === "ai" && row.linkedArticles?.length)
     return row.linkedArticles;
   return row.articleKey ? [row] : [];
+}
+
+function callDetails(
+  row: Extract<Metric, { actor: "ai" }>,
+  papers: Paper[],
+): CallDetails {
+  const agent = model.activityClient(row);
+  const details: CallDetails = { agent: isMcpAgent(agent) ? agent : "unknown" };
+  const { service, tool, action, resultCount } = row;
+  // Keep legacy calls unattributed. Never return arbitrary historical tool text.
+  if (!isMcpService(service)) return details;
+  details.service = service;
+  if (!aiActivityTypes.has(row.activityType)) return details;
+  const known =
+    service === "zotracer"
+      ? libraryTools.some(
+          (entry) => entry.name === tool && libraryAction(entry) === action,
+        )
+      : matchingServices(service, action, tool).length > 0;
+  if (!known) return details;
+  details.tool = tool;
+
+  // A batch can include hidden targets even when only one visible link remains.
+  // Only a direct Beaver annotation receipt belongs to a single visible paper.
+  if (
+    service === "beaver" &&
+    action === "write" &&
+    (tool === "create_highlight_annotations" ||
+      tool === "create_note_annotations") &&
+    papers.length === 1 &&
+    row.libraryId === papers[0].libraryId &&
+    row.articleKey === papers[0].articleKey &&
+    Number.isSafeInteger(resultCount) &&
+    resultCount > 0
+  )
+    details.createdCount = resultCount;
+  return details;
 }
 
 async function timeline(
@@ -216,9 +266,12 @@ async function timeline(
       timestamp: row.timestamp,
       actor: row.actor,
       category,
-      activityType: row.activityType,
+      activityType:
+        row.actor === "ai" && !aiActivityTypes.has(row.activityType)
+          ? "mcp_unknown"
+          : row.activityType,
       ...(row.actor === "ai"
-        ? { agent: model.activityClient(row) }
+        ? { call: callDetails(row, linkedArticles) }
         : { pageTurnUnits: row.pageTurnUnits }),
       linkedArticles,
     });
@@ -268,7 +321,7 @@ function activity(events: Event[], opt: Options) {
       actor: row.actor,
       category: row.category,
       activityType: row.activityType,
-      agent: row.agent,
+      ...row.call,
       paperCount: row.linkedArticles.length,
       papers: row.linkedArticles
         .slice(0, 3)
@@ -396,7 +449,7 @@ export const contextTools: ResearchTool[] = [
   ),
   tool(
     "get_research_activity",
-    "Review personal activity, newest first. Returns up to three matching papers per event, without note or annotation text.",
+    "Review events in the visible personal library, newest first. Each event includes paperCount and up to three matching papers. AI events may include service, tool and createdCount for confirmed annotation batches. This lookup does not record activity.",
     { ...paging, ...period, actor },
     async (ctx, opt) => activity(await timeline(ctx, opt), opt),
   ),

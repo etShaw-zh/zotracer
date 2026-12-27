@@ -13,6 +13,8 @@ async function fixture(t) {
     "PRIVATE excluded",
     "PRIVATE removed",
     "PRIVATE hidden",
+    "Seminar participation",
+    "Review methods",
   ];
   const papers = titles.map((title, index) => ({
     libraryID: 1,
@@ -69,6 +71,15 @@ async function fixture(t) {
     allowed: (p) => p.key !== "PAPER003",
     check() {},
   };
+  let call = 0;
+  async function record(fields) {
+    await db.recordMcpActivity({
+      client: "codex",
+      callId: (++call).toString(16).padStart(32, "0"),
+      libraryId: 1,
+      ...fields,
+    });
+  }
   async function run(name, args = {}) {
     const tool = contextTools.find((t) => t.name === name);
     assert.equal(tool.permission, "context");
@@ -82,6 +93,7 @@ async function fixture(t) {
     db,
     ctx,
     run,
+    record,
     papers,
     exclude(value) {
       excluded = value;
@@ -196,6 +208,153 @@ test("research tools use dashboard focus and session rules while filtering live 
   assert.equal(combined.profile.cached, false);
   assert.equal(combined.radar.day, null);
   assert.equal(writes(), before);
+});
+
+test("AI activity returns only scoped paper counts and known MCP labels", async (t) => {
+  const { record, run, exclude, papers } = await fixture(t);
+  exclude('["library:1:key:PAPER005"]');
+  await record({
+    service: "beaver",
+    tool: "list_items",
+    action: "search",
+    libraryId: null,
+    articles: [
+      ...papers.map((p) => ({ libraryId: 1, itemKey: p.key })),
+      { libraryId: 2, itemKey: "PAPER001" },
+    ],
+    resultCount: 957,
+  });
+  await record({
+    service: "zotracer",
+    tool: "get_paper",
+    action: "metadata",
+    itemKey: "PAPER002",
+    resultCount: 1,
+  });
+  const history = await run("get_research_activity", { actor: "ai" });
+  assert.equal(history.total, 2);
+  assert.doesNotMatch(JSON.stringify(history), /957|resultCount|callId/);
+  const search = history.items.find((row) => row.activityType === "mcp_search");
+  assert.equal(search.service, "beaver");
+  assert.equal(search.tool, "list_items");
+  assert.equal(search.paperCount, 4);
+  assert.equal(search.papers.length, 3);
+  const detail = history.items.find(
+    (row) => row.activityType === "mcp_metadata",
+  );
+  assert.equal(detail.service, "zotracer");
+  assert.equal(detail.tool, "get_paper");
+  assert.ok(!("createdCount" in detail));
+  const filtered = await run("get_research_activity", { query: "peer" });
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.items[0].paperCount, 1);
+  assert.equal(filtered.items[0].papers[0].itemKey, "PAPER001");
+});
+
+test("activity hides unrecognized historical actions and contradictory tool labels", async (t) => {
+  const { record, run } = await fixture(t);
+  for (const fields of [
+    { service: "beaver", tool: "list_items", action: "PRIVATE query" },
+    { service: "zotracer", tool: "save_note", action: "search" },
+    { service: "zotracer", tool: "get_paper", action: "write" },
+    { service: "zotracer", tool: "get_paper", action: "fulltext" },
+    { service: "zotracer", tool: "search_papers", action: "metadata" },
+  ])
+    await record({ ...fields, itemKey: "PAPER001" });
+  const history = await run("get_research_activity", { actor: "ai" });
+  assert.equal(history.total, 5);
+  assert.ok(history.items.some((row) => row.activityType === "mcp_unknown"));
+  assert.ok(history.items.every((row) => !row.tool));
+});
+
+test("annotation receipts count new annotations separately from calls and papers", async (t) => {
+  const { record, run, store } = await fixture(t);
+  for (const [tool, resultCount] of [
+    ["create_highlight_annotations", 13],
+    ["create_note_annotations", 12],
+  ]) {
+    await record({
+      service: "beaver",
+      tool,
+      action: "write",
+      itemKey: "PAPER001",
+      resultCount,
+    });
+  }
+  const changes = () =>
+    store.sqlite.prepare("SELECT total_changes() AS n").get().n;
+  const before = changes();
+  const result = await run("get_research_activity");
+  assert.equal(result.total, 2);
+  // Both calls share a millisecond. The later receipt still comes first.
+  assert.deepEqual(
+    result.items.map((r) => r.createdCount),
+    [12, 13],
+  );
+  assert.ok(
+    result.items.every((r) => r.paperCount === 1 && !("resultCount" in r)),
+  );
+  const focus = await run("get_top_focus", { actor: "ai" });
+  assert.equal(focus.items[0].ai, 2);
+  assert.equal(focus.items[0].count, 2);
+  assert.equal(changes(), before);
+});
+
+test("activity omits unknown, unsafe and out-of-scope annotation counts", async (t) => {
+  const { record, run } = await fixture(t);
+  const unconfirmed = [
+    { resultCount: undefined },
+    { resultCount: 0 },
+    { resultCount: 1.5 },
+    { service: undefined },
+    {
+      client: "local-api",
+      agent: "cursor",
+      tool: "list_items",
+      action: "search",
+    },
+    { client: "PRIVATE client", service: undefined, tool: "PRIVATE" },
+    { tool: "create_note" },
+    { itemKey: undefined },
+    { action: "search" },
+    { tool: "PRIVATE input" },
+    { service: "zotracer", tool: "save_note" },
+    { service: "zotracer", tool: "PRIVATE query" },
+    { service: "PRIVATE service", tool: "PRIVATE token" },
+    {
+      articles: [
+        { libraryId: 1, itemKey: "PAPER001" },
+        { libraryId: 2, itemKey: "PAPER002" },
+      ],
+    },
+  ];
+  for (const fields of [
+    ...unconfirmed,
+    { itemKey: "PAPER003" },
+    { itemKey: "PAPER004" },
+    { libraryId: 2 },
+  ]) {
+    await record({
+      service: "beaver",
+      tool: "create_highlight_annotations",
+      action: "write",
+      itemKey: "PAPER001",
+      resultCount: 47,
+      ...fields,
+    });
+  }
+  const history = await run("get_research_activity", {
+    actor: "ai",
+    limit: 20,
+  });
+  assert.equal(history.total, unconfirmed.length);
+  assert.doesNotMatch(JSON.stringify(history), /createdCount|resultCount/);
+  const local = history.items.find((row) => row.agent === "cursor");
+  assert.ok(local && !local.service && !local.tool);
+  assert.ok(history.items.some((row) => row.agent === "unknown"));
+  assert.ok(history.items.some((row) => row.agent === "codex" && !row.service));
+  assert.ok(history.items.some((r) => r.service === "zotracer" && !r.tool));
+  assert.ok(history.items.some((r) => r.service === "beaver" && !r.tool));
 });
 
 test("profile snapshots obey the live collection scope and overrides, and saved radar excludes rejected papers without marking anything read", async (t) => {

@@ -124,7 +124,7 @@ function servicePref(service: string) {
 
 // Older signed hooks and ambiguous shared aliases may omit the service.
 // Keep every possible match for filtering, without inferring attribution.
-function matchingServices(
+export function matchingServices(
   service: McpService | undefined,
   action: Action,
   tool: string,

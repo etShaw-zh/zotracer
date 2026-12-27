@@ -1,3 +1,4 @@
+import type { McpActivityInput } from "./db/mcp";
 import {
   ResearchError,
   type ResearchTool,
@@ -20,6 +21,21 @@ import {
   visiblePage,
 } from "./researchLibraryData";
 import { saveNote, savePaper, serializeSave } from "./researchLibrarySave";
+
+const readActions: Record<string, McpActivityInput["action"]> = {
+  search_papers: "search",
+  check_duplicates: "search",
+  get_paper: "metadata",
+  read_pdf: "fulltext",
+  get_annotations: "annotations",
+  get_notes: "notes",
+  find_related_notes: "notes",
+};
+
+// Use the same mapping when recording calls and validating historical labels.
+export function libraryAction(tool: ResearchTool): McpActivityInput["action"] {
+  return tool.permission === "write" ? "write" : readActions[tool.name];
+}
 
 const string = (maxLength: number, description: string) => ({
   type: "string",
