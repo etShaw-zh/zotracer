@@ -1039,7 +1039,7 @@ page-tour-mcp = Wählen Sie den Agenten über sein Logo aus. Klicken Sie auf „
 page-tour-skills-catalog = Klicken Sie auf ein Agentenlogo, um den Skill zu installieren oder das Entfernen zu bestätigen. Per Rechtsklick können Sie diese Kopie aktualisieren oder den Installationsordner öffnen.
 page-tour-skills-agents = Wählen Sie „Mehrfachauswahl“ und markieren Sie Agentenlogos auf mehreren Karten. Das Kästchen einer Karte wählt alle dort verwaltbaren Agenten aus. Oben können Sie alle auswählen und Aktionen ausführen. „Fertig“ beendet die Auswahl.
 page-tour-skills-settings = Legen Sie fest, wie MCP und einzelne Skills aktualisiert werden.
-page-tour-history = Öffnen Sie „KI-Recherche“, um Aufrufe nach Aktion und Quelle zu prüfen. Bei unklarer Herkunft bleibt die Zuordnung „Unbekannter Agent“.
+page-tour-history = Öffne „Alle Aufrufe“, um nach Quelle zu filtern. Nur Forschungsaufrufe zählen für die Statistik. Hilfsaufrufe bleiben einsehbar.
 page-tour-settings-tabs = Wählen Sie einen Tab, um die Einstellungen anzupassen. Jeder Tab hat eine eigene Führung.
 page-tour-settings-ai = Wählen Sie Anbieter und Modell. Prüfen Sie vor dem Speichern, ob Kurztitel für Anmerkungen automatisch erstellt werden sollen.
 
@@ -1424,6 +1424,8 @@ actor-ai = KI
 actor-all-title = Alle Aktivitäten
 actor-human-title = Menschliche Aktivitäten
 actor-ai-title = KI-Recherche
+mcp-all-calls = Alle Aufrufe
+mcp-auxiliary-count = davon { $count } Hilfsaufrufe
 mcp-tab = KI-Recherche
 category-ai = KI-Recherche
 filter-type-ai = KI-Recherche

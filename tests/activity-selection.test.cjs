@@ -2099,3 +2099,126 @@ test("MiniMax Code, WorkBuddy and TRAE AI stay distinct in the Agent chart and c
   }
   assert.equal(colors.size, 3);
 });
+
+test("the records page separates auxiliary calls by source and keeps them out of overview, focus and sharing", async () => {
+  const { ui, byId } = setup("zh-CN");
+  const call = {
+    id: -1,
+    libraryId: 1,
+    timestamp: "2026-12-20 12:00:00",
+    actor: "ai",
+    type: "mcp",
+    service: "beaver",
+    client: "codex",
+    event: "search",
+    activityType: "mcp_search",
+    tool: "search_by_topic",
+  };
+  const auxiliary = {
+    ...call,
+    id: -2,
+    activityType: "mcp_auxiliary",
+    event: "auxiliary",
+    tool: "list_tags",
+  };
+  ui.activities = [
+    call,
+    auxiliary,
+    {
+      ...auxiliary,
+      id: -3,
+      client: "cursor",
+      service: "zotracer",
+      tool: "get_top_focus",
+    },
+  ];
+  ui.period = "all";
+  ui.switchView("overview");
+  assert.equal(ui.filtered.length, 1);
+  assert.equal(ui.workspaceRows("all").length, 1);
+  assert.equal(ui.rankingRows.length, 1);
+  ui.switchView("activity");
+  assert.equal(ui.filtered.length, 3);
+  assert.equal(ui.currentShareSelection().rows.length, 1);
+  const chips = () =>
+    Object.fromEntries(
+      byId("activity-type-filters").children.map((n) => [
+        n.attributes["data-activity-type"],
+        n,
+      ]),
+    );
+  assert.equal(chips().mcp_auxiliary.children.at(-1).textContent, "2");
+  assert.equal(chips().ai.children.at(-1).textContent, "1");
+  chips().mcp_auxiliary.listeners.click();
+  assert.equal(ui.filtered.length, 2);
+  assert.equal(ui.currentShareSelection().rows.length, 0);
+  const entry = ui.renderActivityGroup(
+    ui.model.groupActivities([auxiliary])[0],
+  );
+  const content = entry.children[1];
+  assert.equal(entry.dataset.category, "mcp_auxiliary");
+  const labels = content.children[0].children
+    .map((node) => node.textContent)
+    .join(" ");
+  assert.match(labels, /Codex/);
+  assert.match(labels, /Beaver/);
+  assert.match(labels, /辅助记录/);
+  assert.match(labels, /列出标签/);
+  assert.equal(ui.exportActionLabel(auxiliary), "辅助记录 · 列出标签");
+  assert.equal(ui.currentShareSelection().valid, false);
+  assert.ok(!content.children.some((n) => n.className === "article-link"));
+  assert.match(ui.originLabel(auxiliary), /list_tags/);
+  ui.selectedClients.add("codex");
+  ui.render();
+  assert.equal(ui.filtered.length, 1);
+  chips().mcp_calls.listeners.click();
+  assert.deepEqual(Array.from(ui.filtered, (row) => row.tool).sort(), [
+    "list_tags",
+    "search_by_topic",
+  ]);
+  chips().ai.listeners.click();
+  assert.equal(ui.filtered.length, 1);
+  assert.equal(ui.filtered[0].id, -1);
+  const research = ui.renderActivityGroup(
+    ui.model.groupActivities(ui.filtered)[0],
+  );
+  const actions = research.children[1].children[0].children.map(
+    (n) => n.textContent,
+  );
+  assert.ok(actions.includes("科研追踪"));
+  assert.ok(actions.includes("按主题检索"));
+  ui.switchView("overview");
+  assert.equal(ui.filtered.length, 1);
+});
+
+test("auxiliary-only activity remains accessible with no research calls or human events", () => {
+  const { ui, byId } = setup();
+  ui.activities = [
+    {
+      id: -1,
+      actor: "ai",
+      type: "mcp",
+      activityType: "mcp_auxiliary",
+      event: "auxiliary",
+      tool: "list_groups",
+      client: "local-api",
+      libraryId: null,
+      timestamp: "2026-12-20 12:00:00",
+    },
+  ];
+  ui.period = "all";
+  ui.switchView("activity");
+  assert.equal(ui.filtered.length, 1);
+  assert.equal(ui.workspaceRows("ai").length, 0);
+  assert.ok(
+    byId("activity-type-filters").children.some(
+      (n) => n.attributes["data-activity-type"] === "mcp_auxiliary",
+    ),
+  );
+  ui.setActivityType("mcp_auxiliary");
+  assert.equal(ui.filtered.length, 1);
+  ui.setScope("personal");
+  assert.equal(ui.filtered.length, 0);
+  ui.switchView("overview");
+  assert.equal(ui.filtered.length, 0);
+});

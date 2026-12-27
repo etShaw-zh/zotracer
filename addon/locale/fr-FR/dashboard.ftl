@@ -1039,7 +1039,7 @@ page-tour-mcp = Cliquez sur le logo de l’agent pour le sélectionner. Choisiss
 page-tour-skills-catalog = Cliquez sur le logo d’un agent pour installer le skill ou confirmer son retrait. Un clic droit permet de mettre à jour cette copie ou d’afficher le dossier d’installation.
 page-tour-skills-agents = Choisissez « Actions groupées » et sélectionnez des logos sur plusieurs cartes. La case de chaque carte sélectionne tous ses agents éligibles. La barre du haut permet de tout sélectionner et d’appliquer les actions. Cliquez sur « Terminé » pour quitter.
 page-tour-skills-settings = Choisissez le mode de mise à jour de MCP et de chaque skill.
-page-tour-history = Ouvrez « Recherche avec l’IA » pour consulter les appels par action et par source. Si la source est incertaine, ils restent sous « Agent inconnu ».
+page-tour-history = Ouvrez Tous les appels pour filtrer par source. Seuls les appels de recherche alimentent les statistiques. Les appels auxiliaires restent consultables.
 page-tour-settings-tabs = Sélectionnez un onglet pour modifier ses paramètres. Chaque onglet propose sa propre visite guidée.
 page-tour-settings-ai = Choisissez un fournisseur et un modèle. Avant d’enregistrer, vérifiez si vous souhaitez générer automatiquement des titres courts pour les annotations.
 
@@ -1424,6 +1424,8 @@ actor-ai = IA
 actor-all-title = Toutes les activités
 actor-human-title = Activités humaines
 actor-ai-title = Activités de recherche avec l’IA
+mcp-all-calls = Tous les appels
+mcp-auxiliary-count = dont { $count } auxiliaires
 mcp-tab = Recherche avec l’IA
 category-ai = Recherche avec l’IA
 filter-type-ai = Recherche avec l’IA

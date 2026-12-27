@@ -242,7 +242,7 @@ export function bindConnectors(ui, zotero) {
     // third-party reports can change third-party connection status.
     ui.colors.clear();
     ui.activityColorsOpen = false;
-    ui.openActivityDetails("ai", client);
+    ui.openActivityDetails("mcp_calls", client);
   }
   ui.byId("mcp-history").addEventListener("click", () => history());
 

@@ -1039,7 +1039,7 @@ page-tour-mcp = Haz clic en el logotipo para elegir un agente. Pulsa «Vincular 
 page-tour-skills-catalog = Haz clic en el logotipo de un agente para instalar el skill o confirmar su eliminación. Haz clic derecho para actualizar solo esa copia o ver la carpeta de instalación.
 page-tour-skills-agents = Elige «Acciones en lote» y marca logotipos en varias tarjetas. La casilla de cada tarjeta selecciona todos sus agentes gestionables. En la barra superior puedes seleccionar todo y aplicar acciones. Pulsa «Listo» para salir.
 page-tour-skills-settings = Elige cómo actualizar MCP y cada skill.
-page-tour-history = Abre «Investigación con IA» para revisar las llamadas por acción y origen. Las de origen incierto figuran en «Agente desconocido».
+page-tour-history = Abre Todas las llamadas para filtrar por origen. Solo las llamadas de investigación cuentan en las estadísticas. Las auxiliares se pueden consultar.
 page-tour-settings-tabs = Elige una pestaña para cambiar sus ajustes. Cada pestaña tiene su propio recorrido.
 page-tour-settings-ai = Elige un proveedor y un modelo. Antes de guardar, comprueba si quieres generar automáticamente títulos breves para las anotaciones.
 
@@ -1424,6 +1424,8 @@ actor-ai = IA
 actor-all-title = Toda la actividad
 actor-human-title = Actividad humana
 actor-ai-title = Actividad de investigación con IA
+mcp-all-calls = Todas las llamadas
+mcp-auxiliary-count = { $count } auxiliares
 mcp-tab = Investigación con IA
 category-ai = Investigación con IA
 filter-type-ai = Investigación con IA

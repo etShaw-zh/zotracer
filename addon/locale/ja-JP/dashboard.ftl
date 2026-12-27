@@ -1039,7 +1039,7 @@ page-tour-mcp = ロゴをクリックしてエージェントを選び、「ペ�
 page-tour-skills-catalog = エージェントのロゴをクリックすると、スキルのインストールまたは削除の確認ができます。右クリックで個別に更新したり、インストール先を表示したりできます。
 page-tour-skills-agents = 「一括管理」で複数のカードからロゴを選べます。カードにチェックを入れると、そのカードで管理できるすべてのエージェントが選択されます。上部で全選択や一括操作ができます。「完了」で終了します。
 page-tour-skills-settings = MCP と各スキルの更新方法を設定します。
-page-tour-history = 「AI を使った研究」で操作や呼び出し元別に履歴を確認します。呼び出し元が不明な記録は「不明なエージェント」のままです。
+page-tour-history = 「すべての呼び出し」で呼び出し元を絞り込めます。研究の統計には研究操作のみを集計し、補助記録は明細で確認できます。
 page-tour-settings-tabs = 変更する設定のタブを選びます。タブごとに専用のガイドがあります。
 page-tour-settings-ai = プロバイダーとモデルを選びます。保存する前に、注釈の短いタイトルを自動生成するかどうかを確認してください。
 
@@ -1424,6 +1424,8 @@ actor-ai = AI
 actor-all-title = すべてのアクティビティ
 actor-human-title = 手動の操作
 actor-ai-title = AI を使った研究活動
+mcp-all-calls = すべての呼び出し
+mcp-auxiliary-count = うち補助記録 { $count } 件
 mcp-tab = AI を使った研究
 category-ai = AI を使った研究
 filter-type-ai = AI を使った研究

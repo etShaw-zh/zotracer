@@ -15,6 +15,7 @@ import {
 import { releaseNotesFor, releaseNotesVersions } from "./release-notes.mjs";
 import { bindSkills } from "./skills.mjs";
 import { bindConnectors, clientIcon, clientName } from "./mcp-connectors.mjs";
+import { featureLabelKey } from "./connector-features.mjs";
 /* global Zotero, URLSearchParams */
 import l10n from "./l10n.mjs";
 const msg = (id, args) => (l10n ? l10n.t(id, args) : id);
@@ -40,6 +41,8 @@ const DASHBOARD_VIEWS = [
 ];
 const isAIType = (type) => type === "ai" || type.startsWith("mcp_");
 const ACTION_IDS = {
+  mcp_calls: "mcp-all-calls",
+  mcp_auxiliary: "mcp-feature-auxiliary",
   ...Object.fromEntries(
     defaultModel.aiCategoryDefinitions.map(({ id, labelId }) => [id, labelId]),
   ),
@@ -277,7 +280,23 @@ const ZoTracerActivityLog = {
     const id = ACTION_IDS[row.activityType];
     return id ? msg(id) : msg("action-fallback");
   },
+  operationLabel(row) {
+    const key =
+      row.actor === "ai" &&
+      featureLabelKey(
+        row.client === "local-api" ? "local-api" : row.service,
+        row.tool,
+      );
+    return key ? msg(key) : this.actionLabel(row);
+  },
+  exportActionLabel(row) {
+    const label = this.actionLabel(row);
+    if (row.actor !== "ai") return label;
+    const operation = this.operationLabel(row);
+    return operation === label ? label : label + " · " + operation;
+  },
   mcpResultLabel(rows) {
+    if (rows.some(defaultModel.isAuxiliary)) return "";
     // A visit can include reads alongside multiple batches of highlights,
     // underlines or note annotations. Old receipts have no reliable count.
     let created = 0;
@@ -311,6 +330,10 @@ const ZoTracerActivityLog = {
       if (agent === "unknown" && ["local-api", "proxy"].includes(row.client))
         details.push(clientName(row.client));
       details.push(defaultModel.serviceName(row.service), row.tool);
+      if (defaultModel.isAuxiliary(row)) {
+        details.push(this.libraries?.find((l) => l.id === row.libraryId)?.name);
+        return details.filter(Boolean).join(" · ");
+      }
       details.push(this.mcpResultLabel([row]));
       if (
         row.articleKey &&
@@ -1016,12 +1039,19 @@ const ZoTracerActivityLog = {
             this.workspaceNextEvent = Math.min(this.workspaceNextEvent, time);
           return time <= now;
         });
-      this.workspaceByActor = new Map([["all", rows]]);
+      // Records is the only view that includes auxiliary receipts. All other
+      // views, including reports and the sharing dialog, use research rows.
+      this.workspaceByActor = new Map([
+        ["records", rows],
+        ["all", this.model.researchRows(rows)],
+      ]);
     }
     if (!this.workspaceByActor.has(actor))
       this.workspaceByActor.set(
         actor,
-        this.model.filterActor(this.workspaceByActor.get("all"), actor),
+        actor === "calls"
+          ? this.model.filterActor(this.workspaceByActor.get("records"), "ai")
+          : this.model.filterActor(this.workspaceByActor.get("all"), actor),
       );
     return this.workspaceByActor.get(actor);
   },
@@ -1726,7 +1756,13 @@ const ZoTracerActivityLog = {
   },
   focusedRows() {
     if (this.reportFocus) return this.reportActivityRows();
-    const rows = this.scopedRows();
+    const showRecords =
+      this.view === "activity" &&
+      !this.milestoneFocus &&
+      !this.focusedArticles &&
+      !this.collectionFocus &&
+      !this.trendDetail?.size;
+    const rows = this.scopedRows(showRecords ? "records" : "all");
     if (this.milestoneFocus) {
       // Refresh the contributing records with the full history, including new visits.
       const badge = this.getMilestones().find(
@@ -1790,13 +1826,17 @@ const ZoTracerActivityLog = {
             : action.labelId,
         ),
       );
+    const rows = ranking
+      ? this.rankingRows
+      : this.model.researchRows(this.filtered);
     return {
-      rows: ranking ? this.rankingRows : this.filtered,
+      rows,
       actor: ranking ? "all" : this.activeActor(),
       periodLabel,
       range: { start: range.start, end: range.end, period },
       filterLabel: detail.join(" · "),
-      valid: true,
+      valid:
+        type !== "mcp_auxiliary" && (rows.length > 0 || !this.filtered.length),
     };
   },
   clearInvalidRange() {
@@ -2053,14 +2093,30 @@ const ZoTracerActivityLog = {
     const actor = this.activeActor();
     const counts = this.model.summarize(rows, actor);
     const choices = [{ id: "all", count: allCount }];
-    // Keep both the route back to all records and the AI subtotal visible
-    // when drilling into one of the seven AI actions.
+    const type = this.activeType();
+    const auxiliary = rows.filter(this.model.isAuxiliary).length;
+    const showCalls =
+      auxiliary > 0 || type === "mcp_calls" || type === "mcp_auxiliary";
+    if (showCalls)
+      choices.push({
+        id: "mcp_calls",
+        labelId: "mcp-all-calls",
+        count: counts.ai + auxiliary,
+      });
     if (actor === "ai")
       choices.push({
         ...this.model.categoryDefinitions.find((c) => c.id === "ai"),
         count: counts.ai,
       });
-    choices.push(...counts.categories);
+    if (type !== "mcp_auxiliary" && type !== "mcp_calls")
+      choices.push(...counts.categories);
+    if (showCalls)
+      choices.push({
+        id: "mcp_auxiliary",
+        labelId: "mcp-feature-auxiliary",
+        color: "#4385ee",
+        count: auxiliary,
+      });
     for (const choice of choices) {
       const selected = this.byId("filter-type").value === choice.id;
       const button = this.node(
@@ -2070,19 +2126,28 @@ const ZoTracerActivityLog = {
       button.type = "button";
       button.setAttribute("aria-pressed", String(selected));
       button.setAttribute("data-activity-type", choice.id);
+      const label = msg(
+        choice.id === "all"
+          ? "filter-type-all"
+          : choice.labelId || "category-" + choice.id,
+      );
+      if (choice.id === "mcp_auxiliary" || choice.id === "ai") {
+        button.title = msg(
+          choice.id === "ai"
+            ? "mcp-feature-research-hint"
+            : "mcp-feature-auxiliary-hint",
+        );
+        button.setAttribute(
+          "aria-label",
+          label + " " + this.number(choice.count),
+        );
+      }
       const dot = this.node("i", "category-dot");
-      dot.style.backgroundColor = choice.color || "var(--muted)";
+      dot.style.backgroundColor =
+        choice.id === "ai" ? "var(--green)" : choice.color || "var(--muted)";
       button.append(
         dot,
-        this.node(
-          "span",
-          "",
-          msg(
-            choice.id === "all"
-              ? "filter-type-all"
-              : choice.labelId || "category-" + choice.id,
-          ),
-        ),
+        this.node("span", "", label),
         this.node("strong", "", this.compact(choice.count)),
       );
       button.addEventListener("click", () => {
@@ -2918,6 +2983,7 @@ const ZoTracerActivityLog = {
     return this.node("p", "operation-excerpt", text);
   },
   activityArticleTitle(row) {
+    if (this.model.isAuxiliary(row)) return "";
     // A batch is navigated through its linked list, never through the first hit.
     if (row.linkedArticles?.length > 1) return "";
     if (row.linkedArticles?.length) {
@@ -2989,10 +3055,12 @@ const ZoTracerActivityLog = {
       category = this.model.category(row);
     const entry = this.node("article", "activity-entry");
     entry.dataset.category = category;
+    const ai = isAIType(category);
+    const auxiliary = this.model.isAuxiliary(row);
     const symbol = this.node("span", "activity-symbol");
     symbol.appendChild(
       this.icon(
-        category === "ai"
+        ai
           ? "sparkles"
           : category === "annotations"
             ? "pen"
@@ -3005,7 +3073,6 @@ const ZoTracerActivityLog = {
     );
     const content = this.node("div", "activity-group-content");
     const actions = this.node("div", "activity-actions");
-    const ai = category === "ai";
     if (ai) {
       // Visits can involve more than one client, even for a single article.
       for (const [client, count] of this.model.clientActivityCounts(
@@ -3014,7 +3081,11 @@ const ZoTracerActivityLog = {
         const services = new Set(
           group.rows
             .filter((op) => defaultModel.activityClient(op) === client)
-            .map((op) => defaultModel.serviceName(op.service)),
+            .map((op) =>
+              op.client === "local-api"
+                ? msg("mcp-local-title")
+                : defaultModel.serviceName(op.service),
+            ),
         );
         // A mixed visit is broken down by service in its expanded operations.
         const service = services.size === 1 ? [...services][0] : "";
@@ -3031,17 +3102,38 @@ const ZoTracerActivityLog = {
           ),
         );
       }
+      const label = auxiliary
+        ? "mcp-feature-auxiliary"
+        : "mcp-feature-research";
+      const tier = this.node("span", "activity-action-badge", msg(label));
+      tier.dataset.category = category;
+      tier.title = msg(label + "-hint");
+      actions.appendChild(tier);
     }
-    for (const { type, itemType, count } of group.types) {
-      const action = { activityType: type, itemType };
-      const badge = this.node(
+    // Show a single tool's specific operation. Mixed visits retain their
+    // action subtotals and reveal each tool in the expanded details.
+    if (ai && group.rows.length === 1) {
+      const tool = this.node(
         "span",
-        "activity-action-badge",
-        this.actionLabel(action) +
-          (count > 1 ? " ×" + this.compact(count) : ""),
+        "activity-tool",
+        row.service || row.client === "local-api" || auxiliary
+          ? this.operationLabel(row)
+          : this.actionLabel(row),
       );
-      badge.dataset.category = this.model.category(action);
-      actions.appendChild(badge);
+      tool.title = row.tool || "";
+      actions.appendChild(tool);
+    } else {
+      for (const { type, itemType, count } of group.types) {
+        const action = { activityType: type, itemType };
+        const badge = this.node(
+          "span",
+          "activity-action-badge",
+          this.actionLabel(action) +
+            (count > 1 ? " ×" + this.compact(count) : ""),
+        );
+        badge.dataset.category = this.model.category(action);
+        actions.appendChild(badge);
+      }
     }
     const resultLabel = ai && this.mcpResultLabel(group.rows);
     if (resultLabel)
@@ -3159,7 +3251,11 @@ const ZoTracerActivityLog = {
           const operation = { ...source, ...(lookup.get(source.id) || {}) };
           const item = this.node("div", "activity-group-operation");
           item.append(
-            this.node("span", "activity-action", this.actionLabel(operation)),
+            this.node(
+              "span",
+              "activity-action",
+              this.operationLabel(operation),
+            ),
             this.node(
               "time",
               "activity-time",
@@ -3214,7 +3310,7 @@ const ZoTracerActivityLog = {
         : this.filtered;
     const groups = this.model.groupActivities(
       ordered,
-      this.workspaceRows(this.activeActor()),
+      this.workspaceRows(this.activeActor() === "ai" ? "calls" : "records"),
     );
     const pages = Math.max(1, Math.ceil(groups.length / this.pageSize));
     this.page = Math.min(this.page, pages - 1);
@@ -3227,9 +3323,9 @@ const ZoTracerActivityLog = {
     if (!ordered.length && this.filterValid !== false) {
       const empty = this.node("div", "empty-state");
       const noAI =
-        this.activeActor() === "ai" && !this.workspaceRows("ai").length;
+        this.activeActor() === "ai" && !this.workspaceRows("calls").length;
       const noMatch =
-        this.loadedFrom !== null || this.workspaceRows("all").length > 0;
+        this.loadedFrom !== null || this.workspaceRows("records").length > 0;
       empty.append(
         this.node(
           "strong",
@@ -3252,6 +3348,7 @@ const ZoTracerActivityLog = {
       }
       parent.appendChild(empty);
     }
+    const auxiliary = ordered.filter(this.model.isAuxiliary).length;
     this.text(
       "activity-totals",
       ordered.length
@@ -3262,6 +3359,9 @@ const ZoTracerActivityLog = {
             msg(countId("activity-groups", groups.length), {
               count: this.number(groups.length),
             }),
+            ...(auxiliary
+              ? [msg("mcp-auxiliary-count", { count: this.number(auxiliary) })]
+              : []),
           ].join(" · ")
         : "",
     );
@@ -3860,13 +3960,15 @@ const ZoTracerActivityLog = {
           headers,
           ...rows.map((r) => [
             r.timestamp,
-            this.actionLabel(r),
+            this.exportActionLabel(r),
             r.actor === "ai"
               ? msg("actor-ai") +
                 " · " +
                 clientName(defaultModel.activityClient(r))
               : msg("actor-human"),
-            defaultModel.serviceName(r.service),
+            r.client === "local-api"
+              ? msg("mcp-local-title")
+              : defaultModel.serviceName(r.service),
             ...["articleTitle", "libraryId", "articleKey"].map((key) =>
               r.linkedArticles?.length
                 ? r.linkedArticles.map((a) => a[key]).join(" | ")

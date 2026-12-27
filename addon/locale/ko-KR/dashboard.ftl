@@ -1039,7 +1039,7 @@ page-tour-mcp = 로고를 클릭해 에이전트를 선택하세요. 아래에�
 page-tour-skills-catalog = 에이전트 로고를 클릭해 스킬을 설치하거나 제거를 확인하세요. 마우스 오른쪽 버튼을 클릭하면 해당 사본만 업데이트하거나 설치 폴더를 열 수 있습니다.
 page-tour-skills-agents = ‘일괄 관리’를 누르고 여러 카드에서 에이전트 로고를 선택하세요. 카드의 체크박스를 선택하면 그 카드에서 관리할 수 있는 모든 에이전트가 선택됩니다. 상단에서 전체 선택과 일괄 작업을 할 수 있습니다. ‘완료’를 눌러 종료하세요.
 page-tour-skills-settings = MCP와 각 스킬의 업데이트 방식을 설정하세요.
-page-tour-history = ‘AI 연구’에서 작업과 출처별로 호출을 확인하세요. 출처가 불분명한 기록은 ‘알 수 없는 에이전트’로 남습니다.
+page-tour-history = 모든 호출에서 출처별로 필터링할 수 있습니다. 연구 호출만 통계에 반영되며 보조 기록은 세부 내역에서 확인할 수 있습니다.
 page-tour-settings-tabs = 설정을 변경할 탭을 선택하세요. 탭마다 별도의 안내가 있습니다.
 page-tour-settings-ai = 서비스 제공자와 모델을 선택하세요. 저장하기 전에 주석의 짧은 제목을 자동으로 생성할지 확인하세요.
 
@@ -1424,6 +1424,8 @@ actor-ai = AI
 actor-all-title = 전체 활동
 actor-human-title = 직접 수행한 활동
 actor-ai-title = AI 연구 활동
+mcp-all-calls = 모든 호출
+mcp-auxiliary-count = 보조 기록 { $count }건 포함
 mcp-tab = AI 연구
 category-ai = AI 연구
 filter-type-ai = AI 연구

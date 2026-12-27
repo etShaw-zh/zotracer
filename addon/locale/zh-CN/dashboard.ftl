@@ -1039,7 +1039,7 @@ page-tour-mcp = 点图标选择 Agent，再点下方的「配对并复制指令�
 page-tour-skills-catalog = 点击 Agent 图标安装技能或确认移除。右键点击图标，可单独更新或查看安装目录。
 page-tour-skills-agents = 点「批量管理」，跨卡片选择 Agent 图标。勾选卡片可选中该卡所有可管理的 Agent。顶部可全选和批量操作，点「完成」退出。
 page-tour-skills-settings = 在这里设置 MCP 和各项技能的更新方式。
-page-tour-history = 打开「AI 科研」，按操作和来源核对调用。来源不明确的记录会保留为「未识别的 Agent」。
+page-tour-history = 打开「全部调用」按来源筛选。科研追踪计入统计，辅助记录仅供核对。
 page-tour-settings-tabs = 选择要调整的设置。每个标签页都有自己的引导。
 page-tour-settings-ai = 选择服务商和模型。保存配置前，确认是否需要自动生成批注短标题。
 
@@ -1424,6 +1424,8 @@ actor-ai = AI
 actor-all-title = 全部活动
 actor-human-title = 人工活动
 actor-ai-title = AI 科研活动
+mcp-all-calls = 全部调用
+mcp-auxiliary-count = 其中辅助记录 { $count } 条
 mcp-tab = AI 科研
 category-ai = AI 科研
 filter-type-ai = AI 科研

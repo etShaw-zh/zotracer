@@ -95,7 +95,7 @@ test("an unavailable receiver leaves stored history accessible", async () => {
   ui.colors.add("#ffd400");
   byId("mcp-history").listeners.click();
   assert.deepEqual(visits, ["activity"]);
-  assert.equal(byId("filter-type").value, "ai");
+  assert.equal(byId("filter-type").value, "mcp_calls");
   assert.equal(ui.selectedClients.size, 0);
   assert.equal(ui.colors.size, 0);
 });
@@ -258,7 +258,7 @@ test("connector activity opens only the chosen Agent and the header returns to a
   assert.ok(view);
   view.listeners.click();
   assert.equal(ui.view, "activity");
-  assert.equal(byId("filter-type").value, "ai");
+  assert.equal(byId("filter-type").value, "mcp_calls");
   assert.deepEqual([...ui.selectedClients], ["codex"]);
   assert.equal(ui.colors.size, 0);
   assert.equal(ui.period, "month");
@@ -306,7 +306,7 @@ test("built-in activity opens from the chosen logo's details even without a thir
   assert.ok(view);
   view.listeners.click();
   assert.equal(ui.view, "activity");
-  assert.equal(byId("filter-type").value, "ai");
+  assert.equal(byId("filter-type").value, "mcp_calls");
   assert.deepEqual([...ui.selectedClients], ["trae"]);
   ui.selectedClients.clear();
 });

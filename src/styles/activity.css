@@ -340,6 +340,10 @@
 .activity-entry {
   padding: 15px 0;
 }
+.activity-entry .activity-time {
+  font-size: 12px;
+  color: var(--muted);
+}
 .activity-actions {
   display: flex;
   flex-wrap: wrap;
@@ -352,7 +356,7 @@
 }
 .activity-caller,
 .activity-results {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-inline: 3px;
 }
@@ -362,7 +366,7 @@
   color: var(--ink);
 }
 .activity-action-badge {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   padding: 2px 7px;
   border-radius: 5px;
@@ -382,7 +386,7 @@
   width: fit-content;
   cursor: pointer;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 0;
 }
 .activity-group-details > summary:hover {
@@ -505,7 +509,7 @@
   line-height: 1.4;
   background: none;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .activity-type-chip .category-dot {
@@ -970,7 +974,8 @@
 
 .activity-origin {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
   margin: 5px 0 0;
 }
 
@@ -978,4 +983,14 @@
 .activity-action-badge[data-category="ai"] {
   color: var(--green);
   background: var(--soft);
+}
+.activity-tool {
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.activity-entry[data-category="mcp_auxiliary"] .activity-symbol,
+.activity-action-badge[data-category="mcp_auxiliary"] {
+  color: color-mix(in srgb, #4385ee 73%, var(--ink));
+  background: color-mix(in srgb, #4385ee 10%, var(--soft));
 }

@@ -1039,7 +1039,7 @@ page-tour-mcp = Click an agent’s logo to select it. Choose “Pair and copy se
 page-tour-skills-catalog = Click an agent’s logo to install the skill or confirm removal. Right-click to update just that copy or show its installation folder.
 page-tour-skills-agents = Choose “Bulk actions” and select agent logos across cards. Each card’s checkbox selects all eligible agents on that card. Use the top bar to select all or apply actions. Choose “Done” to exit.
 page-tour-skills-settings = Choose how to update MCP and each skill.
-page-tour-history = Open AI research to check calls by action and source. Calls without a reliable source remain unattributed.
+page-tour-history = Open All calls to filter by source. Only research calls count toward research statistics. Auxiliary calls remain available for review.
 page-tour-settings-tabs = Choose a tab to adjust its settings. You can start a separate tour in each tab.
 page-tour-settings-ai = Choose a provider and model. Check the automatic annotation title option before saving your configuration.
 
@@ -1424,6 +1424,8 @@ actor-ai = AI
 actor-all-title = All activity
 actor-human-title = Human activity
 actor-ai-title = AI research activity
+mcp-all-calls = All calls
+mcp-auxiliary-count = { $count } auxiliary
 mcp-tab = AI research
 category-ai = AI research
 filter-type-ai = AI research
