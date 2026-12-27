@@ -13,8 +13,9 @@
 1. 保持目标 Zotero 实例运行。打开 **研究面板 → 工具 → 连接器**，在 **ZoTracer MCP** 卡片顶部开启服务。两张卡片各自默认选中一个 Agent，点击图标只切换选择。
 2. 选择 **Codex** 或 **WorkBuddy**，点 **预览接入**。核对目标端口和拟修改字段，在本机确认后，插件才会通过 HTTP 配置 `zotracer`。若同名服务指向其他地址或使用 stdio，请确认是否切换。已禁用的服务保留禁用状态。其他 MCP、钩子、工作区规则和技能保持原样。其他客户端或不支持的配置可用下方的手动接入方式。
 3. 预览中的第三方查询端口和追踪端口来自本机配置，核对时间随预览显示。**调用时动态选择** 表示代理需在发起查询时决定实例。显示 **未知** 或指向其他实例时，请在查询客户端核对实际连接。预览不会探测第三方服务或切换追踪目标。
-4. 重新打开客户端，按提示授权。可从 **⋯ → 复制验证指令** 取得不含凭据和路径的指令，发给对应客户端。先在客户端自己的工具目录（`tools/list`）确认能看到 `zotracer`。脚本直连无法验证客户端是否加载。回到连接器点 **刷新**，核对下面的状态。
-5. 如需验证实际检索，确认目标实例后另行授权一次。已验证过就跳过。开启 **记录内置调用** 时，可在 **最近入账** 和 **活动明细 → AI 科研** 核对记录。
+4. 重新打开客户端，按提示授权。Codex 或 WorkBuddy 配对后，点 **预览接入** 旁的 **复制验证指令**，将指令发给对应客户端。指令不含凭据和路径。
+5. 在客户端自己的工具目录（`tools/list`）中查看 `zotracer` 提供的工具。脚本直连无法验证客户端是否已加载工具。若仍无法连接，请到该客户端的 MCP 设置中核对 `zotracer` 是否已启用，并按提示完成信任或授权后再验证。回到连接器点 **刷新**，核对下面的状态。
+6. 如需测试检索，请确认目标实例并单独授权一次只读查询。已验证过就跳过。开启 **记录内置调用** 时，可在 **最近入账** 和 **活动明细 → AI 科研** 核对记录。
 
 > 我同意仅通过客户端原生 ZoTracer MCP 调用一次 `search_papers`，参数用 `{"limit":1}`。告诉我最近添加的文献题名，不重试、不补查、不写入文库。
 
@@ -113,8 +114,9 @@ ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括�
 1. Keep the intended Zotero instance open. In the dashboard, go to **Tools → MCP** and enable the service at the top of the **ZoTracer MCP** card. Each card starts with one agent selected. Clicking a logo only changes the selection.
 2. Select **Codex** or **WorkBuddy** and choose **Preview setup**. Check the target port and fields to change. Confirm locally to configure `zotracer` over HTTP. If the existing service uses another endpoint or stdio, confirm the switch first. A disabled service stays disabled. Other MCP servers, hooks, workspace rules and skills stay intact. For other clients or unsupported settings, use the manual steps below.
 3. The preview shows when ZoTracer checked the local settings for third-party query and tracking ports. **Routed at call time** means a proxy selects the instance for each query. If you see **Unknown** or a different instance, check the actual connection in the client. The preview does not probe third-party services or switch tracking to another instance.
-4. Reopen the client and approve access when prompted. **⋯ → Copy verification prompt** gives you instructions without paths or credentials to send to that client. Check the client’s native tool list (`tools/list`) for tools from `zotracer`. A direct scripted request cannot verify client discovery. Return to the connector page and choose **Refresh** to review the status.
-5. For an optional search check, confirm the intended instance and separately approve a single call. Skip this step if already verified. With **Track built-in calls** enabled, check **Last activity recorded** and **Activity Details → AI research**.
+4. Reopen the client and approve access when prompted. After pairing Codex or WorkBuddy, choose **Copy verification prompt** next to **Preview setup** and send the prompt to that client. It contains no credentials or paths.
+5. Check the client’s native tool list (`tools/list`) for tools from `zotracer`. A direct scripted request cannot verify that the client loaded the tools. If the connection fails, open the client’s MCP settings. Confirm that `zotracer` is enabled and that the client trusts it or has authorized access, then verify again. Return to the connector page and choose **Refresh** to review the status.
+6. To test a search, confirm the intended instance and authorize one read-only query separately. Skip this step if already verified. With **Track built-in calls** enabled, check **Last activity recorded** and **Activity Details → AI research**.
 
 > I approve one native ZoTracer MCP call to `search_papers` with `{"limit":1}`. Give me the title of my most recently added paper. No retries, follow-up lookups or writes.
 

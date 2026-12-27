@@ -335,7 +335,7 @@ export function bindConnectors(ui, zotero) {
         native
           ? research.configure(client, paired)
           : research.copy(client, paired),
-      "mcp-primary mcp-prompt",
+      native && paired ? "" : "mcp-primary mcp-prompt",
     );
     if (!native) prompt.append(ui.icon("copy"));
     prompt.title = !research.enabled()
@@ -352,8 +352,12 @@ export function bindConnectors(ui, zotero) {
       manual = button("research-manual", () => research.copy(client, paired));
       more.push(manual);
       if (paired) {
-        verify = button("research-verify", () => research.verify(client));
-        more.unshift(verify);
+        verify = button(
+          "research-verify",
+          () => research.verify(client),
+          "mcp-primary mcp-prompt",
+        );
+        verify.append(ui.icon("copy"));
       }
       if (research.undoable(client)) {
         undo = button("research-undo", () => research.undo(client));
@@ -391,8 +395,9 @@ export function bindConnectors(ui, zotero) {
     }
     agentButtons.set(client, { prompt, revoke, manual, verify, undo });
     const action = ui.node("div", "mcp-actions");
+    action.append(prompt);
+    if (verify) action.append(verify);
     action.append(
-      prompt,
       menus.create("research-" + client, clientName(client), ...more),
     );
     row.append(

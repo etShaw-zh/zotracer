@@ -47,6 +47,28 @@ test("every dashboard language offers an independent, dismissible page tour", as
   assert.equal(tables["en-US"]["page-tour-button"], "Page tour");
 });
 
+test("the built-in connector tour explains verification and conditional trust in the client", async () => {
+  const { tables } = (await import("../src/dashboard/l10n.mjs")).default;
+  for (const [locale, messages] of Object.entries(tables)) {
+    const hint = messages["page-tour-mcp"];
+    assert.ok(hint.includes(messages["research-verify"]), locale);
+    assert.ok(hint.includes("zotracer"), locale);
+  }
+  assert.match(
+    tables["zh-CN"]["page-tour-mcp"],
+    /若.*未连通.*客户端.*设置.*信任/,
+  );
+  const { click, find, put } = await dashboard("connectors");
+  put("#research-card");
+  put("#research-agents-card");
+  click();
+  click("next");
+  assert.match(
+    find("page-tour-message").textContent,
+    /If .*connect.*MCP settings.*trust/i,
+  );
+});
+
 function rect(left = 100, top = 90, width = 200, height = 32) {
   return {
     left,

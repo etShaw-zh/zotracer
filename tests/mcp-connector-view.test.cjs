@@ -2184,8 +2184,17 @@ test("a stale managed hook needs explicit confirmation to move third-party repor
 });
 
 test("native setup previews conflicts without installing hooks or copying secrets, offers separate verification and guarded undo", async (t) => {
-  const { Research, state, primary, refresh, menu, copies, changes, field } =
-    await researchFixture();
+  const {
+    Research,
+    state,
+    primary,
+    actions,
+    refresh,
+    menu,
+    copies,
+    changes,
+    field,
+  } = await researchFixture();
   const win = global.window;
   t.after(() => {
     global.window = win;
@@ -2232,6 +2241,7 @@ test("native setup previews conflicts without installing hooks or copying secret
   assert.equal(primary().textContent, "Preview setup");
   assert.equal(primary("WorkBuddy").textContent, "Preview setup");
   assert.equal(primary("Cursor").textContent, "Pair and copy setup prompt");
+  assert.equal(actions().length, 2);
   assert.ok(menu("Copy manual setup prompt"));
   await primary().click();
   assert.deepEqual(changes, []);
@@ -2248,7 +2258,14 @@ test("native setup previews conflicts without installing hooks or copying secret
   assert.deepEqual(changes, [["configure", "codex"]]);
   assert.deepEqual(copies, []);
   assert.match(field("feedback").textContent, /Reopen/);
-  await menu("Copy verification prompt").click();
+  assert.match(field("feedback").textContent, /MCP settings.*trust/i);
+  const [preview, verify, more] = actions();
+  assert.equal(preview.textContent, "Preview setup");
+  assert.equal(verify.textContent, "Copy verification prompt");
+  assert.equal(verify.attrs["aria-label"], "Codex · Copy verification prompt");
+  assert.equal(more.className, "mcp-more");
+  assert.equal(menu("Copy verification prompt"), undefined);
+  await verify.click();
   assert.deepEqual(copies, ["Verification only"]);
   allow = false;
   await menu("Undo setup").click();
@@ -2258,12 +2275,44 @@ test("native setup previews conflicts without installing hooks or copying secret
   assert.match(dialogs.at(-1), /revoked/);
   assert.deepEqual(changes.at(-1), ["undo", "codex"]);
   assert.equal(menu("Undo setup"), undefined);
+  assert.equal(actions().length, 2);
   Research.configure = async () => {
     throw Error("PRIVATE");
   };
   await primary().click();
   assert.match(field("error").textContent, /Setup stopped/);
   assert.doesNotMatch(field("error").textContent, /PRIVATE/);
+});
+
+test("WorkBuddy verification stays separate from setup and follows service availability", async () => {
+  const { Research, state, actions, refresh, menu, copies, changes, ui } =
+    await researchFixture();
+  state.configurable = ["codex", "workbuddy"];
+  state.paired = ["workbuddy", "cursor"];
+  Research.configure = () => assert.fail("verification must not configure");
+  Research.verification = (client) => "Verify " + client;
+  await refresh();
+  const verify = () => actions("WorkBuddy")[1];
+  assert.equal(
+    verify().attrs["aria-label"],
+    "WorkBuddy · Copy verification prompt",
+  );
+  assert.equal(menu("Copy verification prompt", "WorkBuddy"), undefined);
+  assert.ok(menu("Copy manual setup prompt", "WorkBuddy"));
+  assert.equal(actions("Cursor").length, 2);
+  assert.equal(actions("Codex").length, 2);
+  await verify().click();
+  assert.deepEqual(copies, ["Verify workbuddy"]);
+  assert.match(ui.byId("mcp-prompt-status").textContent, /WorkBuddy/);
+  for (const key of ["listening", "enabled"]) {
+    state[key] = false;
+    await refresh();
+    assert.equal(verify().disabled, true);
+    await verify().click();
+    state[key] = true;
+  }
+  assert.deepEqual(copies, ["Verify workbuddy"]);
+  assert.deepEqual(changes, []);
 });
 
 test("built-in milestones do not imply an activity was recorded or a client loaded the list", async () => {

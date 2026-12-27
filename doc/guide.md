@@ -197,7 +197,9 @@ Open **Tools → MCP** to reach **Connectors**. Enable **ZoTracer MCP** to give 
 2. Select your agent.
    - **Codex or WorkBuddy** — Choose **Preview setup**. Review the Zotero port and proposed changes to your personal settings before applying them. For a custom configuration directory, choose **⋯ → Copy manual setup prompt**.
    - **Other agents** — Choose **Pair and copy setup prompt** and send the prompt to that agent. For an existing pairing, choose **Copy setup prompt**. Keep pairing files and tokens out of chat.
-3. Reopen the client, approve access when prompted and check that its tool list includes `zotracer`. Paired Codex and WorkBuddy clients offer **⋯ → Copy verification prompt**. To test a search, authorize one read-only query separately. With tracking on, check **Activity Details → AI research** for the result.
+3. Reopen the client and approve access when prompted. If you paired Codex or WorkBuddy, choose **Copy verification prompt** next to **Preview setup** and send the prompt to that client.
+4. Check the client’s tool list for tools from `zotracer`. If the connection fails, open the client’s MCP settings. Confirm that `zotracer` is enabled and that the client trusts it or has authorized access, then verify again.
+5. To test a search, authorize one read-only query separately. With tracking on, check **Activity Details → AI research** for the result.
 
 **Permissions** — Paired agents can read visible papers, PDF text, annotations and notes in your personal library. **Read profile, activity and radar** and **Add papers and notes** are off by default. Set each permission separately for all paired agents. Each write still requires confirmation in Zotero.
 
