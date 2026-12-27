@@ -3,7 +3,11 @@ import type {
   NavigationAnnotation,
   TitleGenerationResult,
 } from "./researchNavigation";
+import { createBrandOutlineIcon } from "./brandIcon";
+
 export interface NavigationOptions {
+  showUpdates?: () => void;
+  pendingTitleCount?: () => Promise<number>;
   generateTitles?: (
     progress: (value: {
       done: number;
@@ -31,6 +35,34 @@ export function installNavigationView(
     return node;
   };
   const t = (id: string) => options.strings[id] || id;
+  const paths = {
+    chevron: "M6 3.5 10.5 8 6 12.5",
+    arrow: "M2 8h12M9 3l5 5-5 5",
+    comment:
+      "M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7L3 14v-2.5A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5Z",
+  };
+  const icon = (name: keyof typeof paths) => {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = doc.createElementNS(svgNS, "svg");
+    svg.setAttribute(
+      "class",
+      "zotracer-nav-" + (name === "comment" ? "comment-icon" : name),
+    );
+    const size = name === "comment" ? "12" : "14";
+    svg.setAttribute("width", size);
+    svg.setAttribute("height", size);
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const path = doc.createElementNS(svgNS, "path");
+    path.setAttribute("d", paths[name]);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.5");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+    return svg;
+  };
   const scope = el("select", "zotracer-nav-scope") as HTMLSelectElement;
   scope.setAttribute("aria-label", t("scope"));
   for (const value of ["open", "current"]) {
@@ -40,6 +72,7 @@ export function installNavigationView(
   }
   const count = el("span", "zotracer-nav-count");
   const toolbar = el("div", "zotracer-nav-toolbar");
+  toolbar.setAttribute("data-hidden", "true");
   toolbar.append(scope, count);
   const list = el("div", "zotracer-nav-list");
   const status = el("div", "zotracer-nav-message");
@@ -59,11 +92,50 @@ export function installNavigationView(
       .replace(/<[^>]*>/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  function renderEmpty(allLabel: string) {
+    const filtered = documents.length > 0;
+    const empty = el("div", "zotracer-nav-empty");
+    const book = createBrandOutlineIcon(doc, "zotracer-nav-empty-icon");
+    book.setAttribute("width", "28");
+    book.setAttribute("height", "28");
+    empty.append(
+      book,
+      el(
+        "strong",
+        "zotracer-nav-empty-title",
+        t(filtered ? "noCurrent" : "empty"),
+      ),
+      el(
+        "p",
+        "zotracer-nav-empty-hint",
+        t(filtered ? "noCurrentHint" : "emptyHint"),
+      ),
+    );
+    if (filtered || options.showUpdates) {
+      const action = el(
+        "button",
+        "zotracer-nav-empty-action",
+        filtered ? allLabel : t("viewUpdates"),
+      ) as HTMLButtonElement;
+      action.type = "button";
+      action.append(icon("arrow"));
+      action.addEventListener("click", () => {
+        if (!filtered) return options.showUpdates?.();
+        scope.value = "open";
+        render();
+        scope.focus();
+      });
+      empty.append(action);
+    }
+    list.append(empty);
+  }
   function render() {
     const old = list.scrollTop;
-    (scope.options[0] as HTMLOptionElement).textContent = t(
+    const allLabel = t(
       documents.length && documents.every((d) => d.recent) ? "recent" : "open",
     );
+    scope.options[0].textContent = allLabel;
+    toolbar.setAttribute("data-hidden", String(!documents.length));
     const focus = (doc.activeElement as HTMLElement)?.getAttribute(
       "data-navigation-focus",
     );
@@ -71,31 +143,33 @@ export function installNavigationView(
       scope.value === "current"
         ? documents.filter((d) => d.current)
         : documents;
+    list.replaceChildren();
+    list.setAttribute("data-empty", String(!rows.length));
+    if (!rows.length) {
+      count.textContent = "";
+      renderEmpty(allLabel);
+      return;
+    }
     count.textContent = t("counts")
       .replace("{documents}", String(rows.length))
       .replace(
         "{annotations}",
         String(rows.reduce((n, d) => n + d.annotations.length, 0)),
       );
-    list.replaceChildren();
-    if (!rows.length) {
-      list.append(el("p", "zotracer-nav-message", t("empty")));
-      return;
-    }
+    const active = rows.find((d) => d.current) || rows[0];
     for (const document of rows) {
       const group = el("details", "zotracer-nav-group") as HTMLDetailsElement;
-      group.open =
-        folds.get(document.id) ??
-        (document.current ||
-          (!rows.some((d) => d.current) && document.id === rows[0]?.id));
+      group.setAttribute("data-current", String(document.current));
+      group.open = folds.get(document.id) ?? document === active;
       const heading = el("summary", "zotracer-nav-group-title");
+      const titleText = document.title || t("untitled");
+      const title = el("span", "zotracer-nav-document", titleText);
+      title.title = titleText;
+      heading.append(icon("chevron"), title);
+      if (document.current)
+        heading.append(el("span", "zotracer-nav-active", t("active")));
       heading.append(
-        el("span", "zotracer-nav-document", document.title || t("untitled")),
-        el(
-          "span",
-          "zotracer-nav-count",
-          document.current ? t("active") : String(document.annotations.length),
-        ),
+        el("span", "zotracer-nav-count", String(document.annotations.length)),
       );
       group.append(heading);
       group.addEventListener("toggle", () => {
@@ -115,29 +189,35 @@ export function installNavigationView(
         jump.type = "button";
         jump.setAttribute("data-navigation-focus", key);
         const head = el("span", "zotracer-nav-rowtitle");
-        head.append(
-          el(
-            "span",
-            "zotracer-nav-shorttitle",
-            row.title ||
-              preview(row.text || row.comment).slice(0, 60) ||
-              t("untitled"),
-          ),
-          el("span", "zotracer-nav-page", row.page ? "p." + row.page : ""),
+        const text = row.text.trim();
+        const comment = preview(row.comment);
+        const ai = row.aiComment?.trim() || "";
+        const sourceTitle =
+          row.title.trim() || text || comment || ai || t("untitled");
+        const shortTitle =
+          !row.title && sourceTitle.length > 100
+            ? sourceTitle.slice(0, 100) + "…"
+            : sourceTitle;
+        head.append(el("span", "zotracer-nav-shorttitle", shortTitle));
+        if (row.page)
+          head.append(el("span", "zotracer-nav-page", "p." + row.page));
+        jump.append(head);
+        // A quote or comment used in place of a title should appear only once.
+        const excerpt = [ai, comment, text].find(
+          (value) => value && value !== sourceTitle,
         );
-        jump.append(
-          head,
-          el(
-            "span",
-            "zotracer-nav-excerpt",
-            row.aiComment
-              ? "AI · " + row.aiComment
-              : row.comment
-                ? "💬 " + preview(row.comment)
-                : preview(row.text),
-          ),
-        );
-        jump.title = t("locate");
+        if (excerpt) {
+          const line = el("span", "zotracer-nav-excerpt");
+          const kind =
+            excerpt === ai ? "ai" : excerpt === comment ? "comment" : "text";
+          line.setAttribute("data-kind", kind);
+          if (kind === "comment") {
+            line.title = t("comment");
+            line.append(icon("comment"), el("span", "", excerpt));
+          } else line.textContent = kind === "ai" ? "AI · " + excerpt : excerpt;
+          jump.append(line);
+        }
+        jump.title = t("locate") + "\n" + shortTitle;
         jump.addEventListener("click", () => {
           selected = key;
           status.textContent = "";
@@ -146,12 +226,13 @@ export function installNavigationView(
             if (!disposed) status.textContent = t("unavailable");
           });
         });
-        const more = el(
-          "button",
-          "zotracer-nav-expand",
-          expanded.has(key) ? "⌃" : "⌄",
-        ) as HTMLButtonElement;
+        block.append(jump);
+        group.append(block);
+        if (!text && !comment && !ai) continue;
+        const more = el("button", "zotracer-nav-expand") as HTMLButtonElement;
         more.type = "button";
+        more.append(icon("chevron"));
+        more.title = t("preview");
         more.setAttribute("aria-label", t("preview"));
         more.setAttribute("aria-expanded", String(expanded.has(key)));
         more.setAttribute("data-navigation-focus", key + ":preview");
@@ -160,22 +241,19 @@ export function installNavigationView(
           else expanded.add(key);
           render();
         });
-        block.append(jump, more);
-        group.append(block);
+        block.append(more);
         if (expanded.has(key)) {
           const full = el("div", "zotracer-nav-preview");
-          if (row.text)
-            full.append(el("small", "", t("text")), el("p", "", row.text));
-          if (row.comment)
-            full.append(
-              el("small", "", t("comment")),
-              el("p", "", preview(row.comment)),
-            );
-          if (row.aiComment)
-            full.append(
-              el("small", "", "AI · " + t("comment")),
-              el("p", "", row.aiComment),
-            );
+          for (const [kind, label, value] of [
+            ["text", t("text"), text],
+            ["comment", t("comment"), comment],
+            ["ai", "AI · " + t("comment"), ai],
+          ]) {
+            if (!value) continue;
+            const heading = el("small", "", label);
+            heading.setAttribute("data-kind", kind);
+            full.append(heading, el("p", "", value));
+          }
           group.append(full);
         }
       }
@@ -203,12 +281,13 @@ export function installNavigationView(
       if (disposed) return;
       const nextSignature = JSON.stringify(next);
       if (nextSignature !== signature) {
-        signature = nextSignature;
         documents = next;
         status.textContent = "";
         render();
+        signature = nextSignature;
       }
     } catch {
+      signature = "";
       if (!disposed) status.textContent = t("failed");
     } finally {
       loading = false;

@@ -117,7 +117,7 @@ test("buildShareCardData aggregates stats, respects privacy defaults, and toggle
   assert.equal(currentWithCol.unlockedCount, allData.unlockedCount);
 });
 
-test("share heatmap colors use the peak within its visible weeks", () => {
+test("share heatmap keeps a single activity light and excludes future rows", () => {
   const rows = [
     ...makeSampleRows().map((r) => ({ ...r, timestamp: "2023-01-10" })),
     { timestamp: "2025-03-02", activityType: "open_file" },
@@ -128,7 +128,47 @@ test("share heatmap colors use the peak within its visible weeks", () => {
   const heatmap = share.buildHeatmap(model, rows, new Date(2025, 2, 20, 12));
   assert.equal(heatmap.maxCount, 1);
   assert.equal(heatmap.cells.filter((cell) => cell.count).length, 1);
-  assert.equal(heatmap.cells.find((cell) => cell.count).level, 4);
+  assert.equal(heatmap.cells.find((cell) => cell.count).level, 1);
+});
+
+test("heatmaps use fixed count bands across 182 local days, leaving partial weeks blank", () => {
+  for (let day = 0; day < 7; day++) {
+    const now = new Date(2026, 11, 20 + day, 12);
+    const date = (offset) => new Date(2026, 11, 20 + day + offset, 9);
+    const counts = [0, 1, 2, 4, 5, 19, 20, 100];
+    const rows = counts.flatMap((n, i) =>
+      Array.from({ length: n }, () => ({ timestamp: date(i - 7) })),
+    );
+    rows.push({ timestamp: date(-182) }, { timestamp: date(-181) });
+    const map = share.buildHeatmap(model, rows, now);
+    assert.equal(map.cells.length, 182);
+    assert.equal(map.cells[0].count, 1);
+    assert.equal(map.columns, day === 6 ? 26 : 27);
+    const offset = (day + 1) % 7;
+    map.cells.forEach((cell, index) => {
+      assert.equal(cell.date, model.dayKey(date(index - 181)));
+      assert.equal(cell.col * 7 + cell.row, index + offset);
+    });
+    assert.deepEqual(
+      map.cells.slice(-8).map((cell) => cell.level),
+      [0, 1, 2, 2, 3, 3, 4, 4],
+    );
+  }
+});
+
+test("all-time shares end today while historical shares keep the selected records visible", () => {
+  const now = new Date(2026, 11, 20, 12);
+  const rows = [{ timestamp: "2025-03-15", activityType: "add_note" }];
+  const args = { model, now, allRows: rows, currentRows: rows };
+  const recent = share.buildShareCardData(args).heatmap;
+  assert.equal(recent.cells.at(-1).date, "2026-12-20");
+  assert.ok(recent.cells.every((cell) => cell.level === 0));
+  const historical = share.buildShareCardData({
+    ...args,
+    rangeMode: "current",
+  }).heatmap;
+  assert.equal(historical.cells.at(-1).date, "2025-03-15");
+  assert.equal(historical.cells.at(-1).level, 1);
 });
 
 test("current share highlights stay in range while badges retain workspace history", () => {
@@ -519,6 +559,14 @@ for (const locale of require("node:fs")
           { get: (target, key) => target[key] ?? (() => {}) },
         );
         render({ getContext: () => ctx }, poster, { tr });
+        if (poster === data) {
+          for (const label of ["0", "1", "2–4", "5–19", "20+"])
+            assert.ok(texts.includes(label));
+          const monday = new Date(2026, 0, 5).toLocaleDateString(locale, {
+            weekday: "short",
+          });
+          assert.ok(texts.includes(monday));
+        }
         assert.ok(texts.includes(tr("share-footer-reflection")));
         assert.ok(texts.includes(tr("share-card-kicker")));
         assert.doesNotMatch(texts.join("\n"), /share-[a-z-]+/);
@@ -637,19 +685,21 @@ test("report posters count creations in the headline but all activities in the c
 
 function captureCanvas() {
   const texts = [];
+  const images = [];
   const canvas = {
     getContext: () =>
       new Proxy(
         {
           measureText: (text) => ({ width: String(text).length * 9 }),
           fillText: (text) => texts.push(String(text)),
+          drawImage: (...args) => images.push(args),
           createLinearGradient: () => ({ addColorStop() {} }),
           createRadialGradient: () => ({ addColorStop() {} }),
         },
         { get: (target, key) => target[key] ?? (() => {}) },
       ),
   };
-  return { canvas, texts };
+  return { canvas, texts, images };
 }
 
 test("the current share toggle takes its label and rows from one selection", async () => {
@@ -661,6 +711,7 @@ test("the current share toggle takes its label and rows from one selection", asy
         dataset: {},
         classList: { toggle() {} },
         append() {},
+        replaceChildren() {},
         setAttribute() {},
         focus() {},
         addEventListener(event, fn) {
@@ -697,7 +748,9 @@ test("the current share toggle takes its label and rows from one selection", asy
       texts.length = 0;
       toggle.click();
       assert.ok(texts.includes("Ranking period"));
-      assert.ok(texts.includes(l10n.t("share-quote-steady", { count: 7 })));
+      assert.ok(
+        texts.join(" ").includes(l10n.t("share-quote-steady", { count: 7 })),
+      );
     }
   }
 });
@@ -931,4 +984,285 @@ test("renderReportShareCard renders annual and monthly reports across all locale
       }
     }
   }
+});
+
+function researchPoster(data) {
+  const { canvas, texts } = captureCanvas();
+  share.renderShareCard(canvas, data, { tr: l10n.t });
+  assert.equal(canvas.width, 1080);
+  assert.equal(canvas.height, 1540);
+  return texts;
+}
+
+test("AI collaboration is a subset of research activity, without names or double counting", () => {
+  const paper = (articleId) => ({ libraryId: 1, articleId });
+  const rows = [
+    { activityType: "open_file", ...paper(1) },
+    {
+      activityType: "mcp_search",
+      client: "codex",
+      linkedArticles: [paper(1), paper(2), paper(2)],
+    },
+    {
+      activityType: "mcp_notes",
+      client: "local-api",
+      agent: "codex",
+      ...paper(2),
+    },
+    { activityType: "mcp_annotations", client: "proxy", ...paper(3) },
+    { activityType: "mcp_notes", client: "cursor", ...paper(1) },
+  ].map((r, i) => ({ ...r, id: i + 1, timestamp: "2026-02-04 11:05:00" }));
+  const options = {
+    model,
+    allRows: rows,
+    currentRows: rows,
+    tr: l10n.t,
+    now: new Date(2026, 1, 15),
+    periodLabel: "Feb 2026",
+    range: {
+      start: new Date(2026, 1, 1),
+      end: new Date(2026, 1, 28, 23, 59),
+      period: "month",
+    },
+  };
+  const all = share.buildShareCardData(options);
+  assert.equal(all.stats.total, 5);
+  assert.equal(all.stats.articles, 3);
+  assert.equal(all.stats.ai, 4);
+  assert.deepEqual(all.collaboration, { calls: 4, articles: 3, agents: 2 });
+  assert.equal(all.rhythm.kind, "heatmap");
+  const poster = researchPoster(all);
+  assert.ok(poster.includes(l10n.t("share-collaboration")));
+  assert.ok(poster.includes(l10n.t("share-agent-count-other", { count: 2 })));
+  assert.equal(poster.filter((t) => t === "ZoTracer").length, 1);
+  assert.doesNotMatch(
+    poster.join(" ") + share.buildShareText(all, l10n.t),
+    /codex|cursor|local-api/i,
+  );
+  const current = share.buildShareCardData({
+    ...options,
+    rangeMode: "current",
+    actor: "ai",
+  });
+  assert.equal(current.stats.total, 4);
+  assert.equal(current.stats.notes, 0);
+  assert.equal(current.stats.mcp_notes, 2);
+  assert.equal(current.rhythm.kind, "calendar");
+  assert.equal(
+    current.heatmap.cells.reduce((n, c) => n + c.count, 0),
+    4,
+  );
+  const aiText = researchPoster(current);
+  assert.ok(aiText.includes(l10n.t("share-card-hero-current")));
+  assert.ok(aiText.includes(l10n.t("share-lifetime-milestones")));
+  assert.ok(aiText.includes(l10n.t("share-mcp-notes")));
+  assert.ok(!aiText.includes(l10n.t("share-stat-notes")));
+  const caption = share.buildShareText(current, l10n.t);
+  assert.ok(caption.includes("Feb 2026"));
+  assert.ok(caption.includes(l10n.t("actor-ai-title")));
+  assert.ok(
+    caption.includes(l10n.t("share-ai-summary", { calls: 4, articles: 3 })),
+  );
+  const human = share.buildShareCardData({
+    ...options,
+    rangeMode: "current",
+    actor: "human",
+  });
+  assert.equal(human.collaboration, null);
+  assert.ok(!researchPoster(human).includes(l10n.t("share-collaboration")));
+  assert.equal(human.stats.total, 1);
+});
+
+test("research posters show only the top three identified clients, with the full count and an unchanged caption", () => {
+  const clients = [
+    "proxy",
+    "proxy",
+    "proxy",
+    "proxy",
+    "deepseek-harness",
+    "codex",
+    "cursor",
+    "claude-code",
+    "cursor",
+    "local-api",
+    "codex",
+    "claude-code",
+  ];
+  const options = {
+    model,
+    tr: l10n.t,
+    allRows: clients.map((client, i) => ({
+      id: i + 1,
+      client,
+      agent: client === "local-api" ? "codex" : undefined,
+      activityType: "mcp_search",
+      timestamp: "2026-02-12 08:52:03",
+      articleId: 1,
+    })),
+  };
+  const hidden = share.buildShareCardData(options);
+  assert.deepEqual(hidden.agentIcons, []);
+  const agentImages = new Map(clients.map((id) => [id, { id }]));
+  for (const theme of ["forest", "editorial"]) {
+    const data = share.buildShareCardData({
+      ...options,
+      theme,
+      showAgentIcons: true,
+    });
+    assert.deepEqual(data.agentIcons, ["codex", "claude-code", "cursor"]);
+    assert.deepEqual(data.collaboration, { calls: 12, articles: 1, agents: 4 });
+    assert.equal(
+      share.buildShareText(data, l10n.t),
+      share.buildShareText(hidden, l10n.t),
+    );
+    const { canvas, texts, images } = captureCanvas();
+    share.renderShareCard(canvas, data, { tr: l10n.t, agentImages });
+    assert.ok(texts.includes(l10n.t("share-agent-count-other", { count: 4 })));
+    assert.doesNotMatch(texts.join(" "), /codex|claude|cursor|deepseek|proxy/i);
+    assert.deepEqual(
+      images.map(([image]) => image.id),
+      data.agentIcons,
+    );
+    let right = 64;
+    for (const [, x, y, w, h] of images) {
+      assert.ok(x > right && x + w < 1016);
+      assert.ok(y > 471 && y + h < 559 && w === h);
+      right = x + w;
+    }
+    // An unavailable image must not displace the count or promote fourth place.
+    const partial = captureCanvas();
+    share.renderShareCard(partial.canvas, data, {
+      tr: l10n.t,
+      agentImages: new Map([
+        ["cursor", { id: "cursor" }],
+        ["deepseek-harness", {}],
+      ]),
+    });
+    assert.deepEqual(
+      partial.images.map(([image]) => image.id),
+      ["cursor"],
+    );
+    assert.deepEqual(partial.texts, texts);
+    assert.deepEqual(researchPoster(data), texts);
+  }
+});
+
+test("small positive shares stay visible and unknown agents never inflate the source count", () => {
+  const allRows = Array.from({ length: 2318 }, (_, i) => ({
+    id: i + 1,
+    timestamp: "2026-02-12 08:52:03",
+    activityType: i < 10 ? "add_note" : i === 10 ? "mcp_search" : "add_item",
+    articleId: 2,
+  }));
+  const data = share.buildShareCardData({
+    model,
+    allRows,
+    now: new Date(2026, 1, 15),
+    tr: l10n.t,
+  });
+  assert.deepEqual(data.collaboration, { calls: 1, articles: 1, agents: 0 });
+  const text = researchPoster(data).join(" ");
+  assert.match(text, /0\.4%/);
+  assert.match(text, /<0\.1%/);
+  assert.doesNotMatch(text, /\b0 agents\b/i);
+});
+
+test("a blank current selection keeps its own scope and no AI or private details", () => {
+  const data = share.buildShareCardData({
+    model,
+    allRows: makeSampleRows(),
+    rangeMode: "current",
+    currentRows: [],
+    periodLabel: "February",
+    tr: l10n.t,
+  });
+  assert.equal(data.stats.total, 0);
+  assert.equal(data.collaboration, null);
+  assert.match(share.buildShareText(data, l10n.t), /February/);
+  assert.ok(researchPoster(data).includes(l10n.t("share-quote-empty")));
+});
+
+test("an all-time card with only AI activity also shows actions rather than manual note edits", () => {
+  const data = share.buildShareCardData({
+    model,
+    now: new Date(2026, 1, 12),
+    tr: l10n.t,
+    allRows: [
+      {
+        activityType: "mcp_notes",
+        timestamp: "2026-02-01",
+        client: "codex",
+        articleId: 1,
+      },
+    ],
+  });
+  const texts = researchPoster(data);
+  assert.equal(data.stats.total, 1);
+  assert.equal(data.stats.ai, 1);
+  assert.equal(data.stats.notes, 0);
+  assert.ok(texts.includes(l10n.t("share-mcp-notes")));
+  assert.ok(!texts.includes(l10n.t("share-stat-notes")));
+});
+
+test("an opted-in long collection keeps its count and stays out of copied text", () => {
+  const data = share.buildShareCardData({
+    model,
+    allRows: makeSampleRows(),
+    now: new Date(2026, 1, 12),
+    tr: l10n.t,
+    includeTopCollection: true,
+    collections: [
+      {
+        id: 7,
+        name: "Private" + "a".repeat(200),
+        libraryId: 1,
+        parentId: null,
+      },
+    ],
+    relations: [{ libraryId: 1, articleId: 100, collectionIDs: [7] }],
+  });
+  const tag = researchPoster(data).find((t) => t.includes("Private"));
+  assert.match(tag, /…/);
+  assert.ok(tag.includes("(" + data.topCollection.total + ")"));
+  assert.ok(!share.buildShareText(data, l10n.t).includes("Private"));
+});
+
+test("the new connector logos participate in the same top-three ranking across local and MCP calls", () => {
+  const clients = ["minimax-code", "workbuddy", "trae"];
+  const allRows = [
+    "codex",
+    "trae",
+    "workbuddy",
+    "trae",
+    "workbuddy",
+    "workbuddy",
+    "minimax-code",
+    "minimax-code",
+    "minimax-code",
+    "local-api",
+  ].map((client, i) => ({
+    id: i + 1,
+    client,
+    agent: client === "local-api" ? "minimax-code" : undefined,
+    timestamp: "2026-02-12 08:52:03",
+    activityType: "mcp_search",
+    articleId: 1,
+  }));
+  const data = share.buildShareCardData({
+    model,
+    tr: l10n.t,
+    allRows,
+    showAgentIcons: true,
+  });
+  assert.deepEqual(data.agentIcons, clients);
+  assert.deepEqual(data.collaboration, { calls: 10, articles: 1, agents: 4 });
+  const { canvas, images } = captureCanvas();
+  share.renderShareCard(canvas, data, {
+    tr: l10n.t,
+    agentImages: new Map(clients.map((id) => [id, { id }])),
+  });
+  assert.deepEqual(
+    images.map(([img]) => img.id),
+    clients,
+  );
 });

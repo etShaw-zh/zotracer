@@ -1,3 +1,9 @@
+import {
+  collapseReadingSessions,
+  pageTurnBonus,
+  READING_SESSION_GAP_MS,
+} from "./reading-sessions.mjs";
+
 // Dashboard model: pure activity grouping, filtering and analytics.
 const humanCategories = [
   { id: "reading", name: "Opening and paging", color: "#12b981" },
@@ -271,6 +277,7 @@ function filterActivities(rows, options = {}) {
           row.noteText,
           activityClient(row),
           row.client,
+          serviceName(row.service),
           row.tool,
           ...names,
         ].some((v) =>
@@ -284,6 +291,13 @@ function filterActivities(rows, options = {}) {
     (a, b) => dateOf(b.timestamp) - dateOf(a.timestamp) || b.id - a.id,
   );
 }
+function countRankActivity(group, row) {
+  group.count++;
+  countActivity(group, row);
+  group.pageTurnUnits += row.pageTurnUnits ?? 0;
+  group.focusScore = group.count + pageTurnBonus(group.pageTurnUnits);
+}
+
 function rankArticles(rows) {
   const groups = new Map();
   for (const row of rows) {
@@ -302,13 +316,14 @@ function rankArticles(rows) {
           articleKey: article.articleKey,
           libraryId: article.libraryId,
           count: 0,
+          pageTurnUnits: 0,
           ...emptyCounts,
           lastSeen: row.timestamp,
         };
         groups.set(key, group);
       }
-      group.count++;
-      countActivity(group, row);
+
+      countRankActivity(group, row);
       if (dateOf(row.timestamp) > dateOf(group.lastSeen))
         group.lastSeen = row.timestamp;
     }
@@ -320,71 +335,19 @@ function rankArticles(rows) {
       a.id.localeCompare(b.id),
   );
 }
-const READING_SESSION_GAP_MS = 30 * 60 * 1000;
-
-function isReadingRow(row) {
-  const type = row?.type || "";
-  const event = row?.event || "";
-  return (
-    type === "chartero" ||
-    (type === "tab" && (event === "select" || event === "close")) ||
-    (type === "file" && ["open", "close", "pageChange"].includes(event))
-  );
-}
-
-function readingSessionKey(row) {
-  if (row?.attachmentId != null) return `a:${row.attachmentId}`;
-  if (row?.attachmentKey)
-    return `ak:${row.libraryId ?? "legacy"}:${row.attachmentKey}`;
-  if (row?.articleId != null) return `r:${row.articleId}`;
-  if (row?.articleKey) return `rk:${articleKey(row)}`;
-  return `s:${row?.id ?? ""}`;
-}
-
-/**
- * Keep raw rows for the timeline, but expose one row per reading session to
- * aggregate statistics. Page turns and closes do not add a second activity.
- */
-// Survives object spread when the dashboard enriches rows after removing closes.
-const sessionStart = Symbol("sessionStart");
 function effectiveRows(rows) {
   const sorted = [...(rows || [])].sort((a, b) => {
     const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
     if (Number.isFinite(delta) && delta !== 0) return delta;
     return Number(a.id || 0) - Number(b.id || 0);
   });
-  const lastByKey = new Map();
-  const result = [];
-  for (const row of sorted) {
-    if (!isReadingRow(row)) {
-      result.push(row);
-      continue;
-    }
-    if (row.type === "chartero") {
-      result.push(row);
-      continue;
-    }
-    const key = readingSessionKey(row);
-    if (row.event === "close") {
-      lastByKey.delete(key);
-      continue;
-    }
-    const at = +dateOf(row.timestamp);
-    const previous = lastByKey.get(key);
-    if (
-      row[sessionStart] ||
-      previous === undefined ||
-      !Number.isFinite(at) ||
-      at - previous > READING_SESSION_GAP_MS
-    ) {
-      result.push(row[sessionStart] ? row : { ...row, [sessionStart]: true });
-    }
-    if (Number.isFinite(at)) lastByKey.set(key, at);
-    else lastByKey.delete(key);
-  }
-  return result;
+  return collapseReadingSessions(
+    sorted,
+    (value) => +dateOf(value),
+    READING_SESSION_GAP_MS,
+    true,
+  );
 }
-
 function summarize(rows, actor = "all") {
   const effective = effectiveRows(filterActor(rows, actor));
   const counts = { total: effective.length, ...emptyCounts };
@@ -513,7 +476,16 @@ export function entityIndex(relations) {
     }
     return result;
   }
-  return { entities, displayAuthorName };
+  return {
+    entities,
+    displayAuthorName,
+    authorKey,
+    identified,
+    journalName,
+    lookup,
+    ambiguousAuthor: (author) =>
+      !author.orcid && knownOrcids.get(authorName(author))?.size > 1,
+  };
 }
 
 // The archive needs only distinct counts for candidate years. Reuse one
@@ -539,6 +511,21 @@ function countRankedEntities(ranks) {
   );
 }
 
+// Coauthors and multi-paper searches can hit several of the displayed leaders.
+// Count each activity once, keeping untargeted calls in the denominator.
+function topActivityCoverage(rows, sortedRanks) {
+  if (!rows.length || !sortedRanks.length) return 0;
+  const ids = new Set(
+    sortedRanks.slice(0, 3).flatMap((rank) => rank.articleIDs ?? [rank.id]),
+  );
+  let covered = 0;
+  for (const row of rows) {
+    if (articleTargets(row).some((target) => ids.has(articleKey(target))))
+      covered++;
+  }
+  return covered / rows.length;
+}
+
 function rankEntities(rows, relations, kind, index = entityIndex(relations)) {
   const { entities, displayAuthorName } = index;
   const groups = new Map();
@@ -554,9 +541,11 @@ function rankEntities(rows, relations, kind, index = entityIndex(relations)) {
         if (!group) {
           group = {
             id: entity.id,
+            ...(index.ranking && { identityKey: key }),
             ...(entity.unresolved ? { unresolved: true } : {}),
             title: kind === "authors" ? displayAuthorName(entity) : entity.name,
             count: 0,
+            pageTurnUnits: 0,
             ...emptyCounts,
             articleIDs: new Set(),
           };
@@ -565,10 +554,10 @@ function rankEntities(rows, relations, kind, index = entityIndex(relations)) {
         group.articleIDs.add(id);
         if (seen.has(key)) continue;
         seen.add(key);
-        group.count++;
+
         if (!group.lastSeen || dateOf(row.timestamp) > dateOf(group.lastSeen))
           group.lastSeen = row.timestamp;
-        countActivity(group, row);
+        countRankActivity(group, row);
       }
     }
   }
@@ -626,9 +615,22 @@ function libraryStats(relations, libraries = []) {
         String(a.id).localeCompare(String(b.id)),
     );
 }
+const serviceNames = new Map([
+  ["beaver", "Beaver"],
+  ["54yyyu", "Zotero MCP · 54yyyu"],
+  ["cookjohn", "Zotero MCP · cookjohn"],
+  ["kujenga", "Zotero MCP · kujenga"],
+  ["zotseek", "ZotSeek"],
+]);
+function serviceName(id) {
+  return serviceNames.get(id) || "";
+}
 function activityClient(row) {
-  if (actorOf(row) !== "ai" || typeof row.client !== "string") return "";
-  const client = row.client.trim();
+  if (actorOf(row) !== "ai") return "";
+  const client = typeof row.client === "string" ? row.client.trim() : "";
+  // A recorded call without a source must still be reachable from its slice.
+  if (!client && (row.type === "mcp" || aiTypes.has(row.activityType)))
+    return "unknown";
   // Only a local request may declare a separate agent. A signed client's
   // identity is authoritative. An unlabelled transport is not an agent.
   if (client === "local-api") return row.agent || "unknown";
@@ -903,8 +905,22 @@ const milestoneDefinitions = [
 const milestoneOrder = new Map(
   milestoneDefinitions.map((def, index) => [def.id, index]),
 );
-function sortMilestones(list) {
+function sortMilestones(list, mode = "all") {
+  const reachedTime = (badge) => {
+    const time = +dateOf(badge?.levels?.[badge.tier - 1]?.reachedAt);
+    return Number.isFinite(time) ? time : -Infinity;
+  };
   return [...(list || [])].sort((a, b) => {
+    if (mode === "next") {
+      const aProgress = a?.tier === tierNames.length ? -1 : (a?.progress ?? 0);
+      const bProgress = b?.tier === tierNames.length ? -1 : (b?.progress ?? 0);
+      if (aProgress !== bProgress) return bProgress - aProgress;
+    } else if (mode === "recent") {
+      const aTime = reachedTime(a);
+      const bTime = reachedTime(b);
+      if (aTime !== bTime) return bTime - aTime;
+    }
+    // Default ordering also breaks ties and keeps undated badges predictable.
     const earnedDiff = (b?.tier > 0 ? 1 : 0) - (a?.tier > 0 ? 1 : 0);
     if (earnedDiff !== 0) return earnedDiff;
     const tierDiff = (b?.tier || 0) - (a?.tier || 0);
@@ -1178,8 +1194,7 @@ function milestones(rows, options = {}) {
         tier,
         tierName: tier ? tierNames[tier - 1] : "Locked",
       };
-    const target = def.thresholds[Math.min(tier, 3)],
-      lower = tier ? def.thresholds[tier - 1] : 0;
+    const target = def.thresholds[Math.min(tier, 3)];
     const evidence = publicationBadgeIds.has(def.id)
       ? []
       : ordered.filter((row) => {
@@ -1208,10 +1223,7 @@ function milestones(rows, options = {}) {
       target,
       remaining: tier === 4 ? 0 : target - metric,
       nextTier: tier < 4 ? tierNames[tier] : null,
-      progress:
-        tier === 4
-          ? 1
-          : Math.max(0, Math.min(1, (metric - lower) / (target - lower))),
+      progress: Math.min(1, metric / target),
       levels: def.thresholds.map((threshold, index) => ({
         name: tierNames[index],
         threshold,
@@ -1502,6 +1514,7 @@ function excerpt(html, limit = 150) {
 }
 
 const api = {
+  serviceName,
   groupActivities,
   scopeActivities,
   activityClient,
@@ -1541,6 +1554,7 @@ const api = {
   daily,
   createEntityCounter,
   countRankedEntities,
+  topActivityCoverage,
   rankEntities,
   milestones,
   periodRange,
@@ -1548,6 +1562,7 @@ const api = {
   excerpt,
 };
 export {
+  serviceName,
   groupActivities,
   scopeActivities,
   activityClient,
@@ -1586,6 +1601,7 @@ export {
   daily,
   createEntityCounter,
   countRankedEntities,
+  topActivityCoverage,
   rankEntities,
   milestones,
   periodRange,

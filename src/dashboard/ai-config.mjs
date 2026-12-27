@@ -99,7 +99,8 @@ function createStore({
   );
   const secrets = new Map(),
     listeners = new Set();
-  let provider = "openai",
+  let applied = null,
+    provider = "openai",
     revision = 0,
     disposed = false;
   const validProfile = (input) => {
@@ -125,11 +126,14 @@ function createStore({
         provider = saved.provider;
         const legacy = validProfile(saved);
         if (legacy) profiles.set(provider, legacy);
+        const source = legacy || validProfile(saved.profiles?.[provider]);
+        if (source?.model) applied = { provider, ...source };
       }
     }
   } catch {
     /* Keep defaults for unreadable metadata. */
   }
+  const initial = { provider, ...profiles.get(provider) };
   const notify = () => {
     if (!disposed) listeners.forEach((fn) => fn());
   };
@@ -156,16 +160,35 @@ function createStore({
       return;
     }
     const key = await readKey(snapshot.provider, endpoint);
-    if (disposed || identity() !== id || secrets.has(id)) return;
-    secrets.set(id, {
-      key: typeof key === "string" ? key : "",
-      dirty: false,
-    });
+    if (disposed || identity() !== id) return;
+    // A vault read may resolve after typing or even after a newer save.
+    // Keep the draft intact and only fill in a missing comparison value.
+    const staged = secrets.get(id);
+    if (staged?.baseline !== undefined) return;
+    const baseline = typeof key === "string" ? key : "";
+    secrets.set(id, { key: staged?.key ?? baseline, baseline });
     notify();
   }
   return {
     get,
     loadKey,
+    savedModel() {
+      return applied
+        ? { provider: applied.provider, model: applied.model }
+        : null;
+    },
+    hasChanges() {
+      const previous = applied || initial;
+      const profile = profiles.get(provider);
+      const secret = secrets.get(identity());
+      return (
+        provider !== previous.provider ||
+        profile.model.trim() !== previous.model ||
+        identity() !== identity(previous.provider, previous.endpoint) ||
+        secret?.key !== secret?.baseline ||
+        (!applied && !!secret?.key)
+      );
+    },
     update(patch) {
       revision++;
       const profile = { ...profiles.get(provider) };
@@ -176,7 +199,7 @@ function createStore({
       if (typeof patch.apiKey === "string")
         secrets.set(identity(), {
           key: patch.apiKey.slice(0, 4096),
-          dirty: true,
+          baseline: secrets.get(identity())?.baseline,
         });
       notify();
     },
@@ -213,6 +236,8 @@ function createStore({
           profiles: saved,
         }),
       );
+      applied = { provider, ...saved[provider] };
+      secrets.get(id).baseline = snapshot.apiKey;
     },
     ready() {
       try {
@@ -259,6 +284,7 @@ function attach(ui, zotero, win) {
     revision: 0,
     models: new Map(),
     loading: false,
+    saving: false,
     error: "",
     usage: null,
     usageLoading: false,
@@ -318,10 +344,24 @@ function attach(ui, zotero, win) {
       "#settings-annotation-titles-run",
     );
     if (run) run.disabled = state.titles.running;
+    const progress = state.parent?.querySelector?.("#ai-title-progress");
+    if (progress) {
+      const { done, total } = state.titles.args;
+      progress.hidden = !state.titles.running || !(total > 0);
+      if (!progress.hidden) {
+        progress.max = total;
+        progress.value = done;
+      }
+    }
     const message = state.parent?.querySelector?.(
       "#settings-annotation-titles-result",
     );
-    if (message)
+    if (message) {
+      message.className = ["failed", "error", "configuration"].includes(
+        state.titles.key,
+      )
+        ? "settings-status ai-warning"
+        : "settings-status";
       message.textContent = state.titles.key
         ? tr(
             "settings-annotation-titles-" + state.titles.key,
@@ -331,6 +371,7 @@ function attach(ui, zotero, win) {
             ? " " + generationReason(state.titles.reason)
             : "")
         : "";
+    }
   }
   function generationReason(reason) {
     if (!reason) return "";
@@ -378,6 +419,7 @@ function attach(ui, zotero, win) {
     } finally {
       state.titles.running = false;
       paintTitleGeneration();
+      if (["complete", "failed"].includes(state.titles.key)) void loadUsage();
     }
   }
   async function loadUsage() {
@@ -425,11 +467,16 @@ function attach(ui, zotero, win) {
     state.error = "ai-key-load-failed";
     repaint();
   });
+  function providerName(id) {
+    const name = providers.find((p) => p.id === id)?.name;
+    return name?.startsWith("ai-") ? tr(name) : name || id;
+  }
   function renderUsage(parent) {
     const card = node("section", "settings-card ai-usage-card");
     const usageHeading = node("div", "settings-usage-heading");
     usageHeading.append(
       node("h3", "settings-section-heading", tr("ai-usage-title")),
+      node("span", "ai-usage-period", tr("ai-usage-cumulative")),
     );
     card.append(usageHeading);
     const usageDetails = disclosure("ai-usage-details", "ai-usage-details");
@@ -440,28 +487,53 @@ function attach(ui, zotero, win) {
       generation = rows.filter((r) => r.kind === "generation");
     const sum = (key) => generation.reduce((n, r) => n + (r[key] || 0), 0);
     const stats = node("div", "ai-usage-summary");
-    for (const [label, value] of [
-      ["ai-usage-calls", sum("calls")],
-      ["ai-usage-failed", sum("failed")],
-      [
-        "ai-usage-total",
-        sum("knownTotal")
-          ? formatUsage(
-              sum("totalTokens"),
-              sum("knownTotal"),
-              sum("succeeded") + sum("failed"),
-              format,
-            )
-          : sum("calls")
-            ? tr("ai-usage-unknown")
-            : 0,
-      ],
+    const completed = sum("succeeded") + sum("failed");
+    const rate = completed
+      ? new Intl.NumberFormat(l10n.locale(), {
+          style: "percent",
+          maximumFractionDigits: 1,
+        }).format(sum("succeeded") / completed)
+      : "—";
+    const known = sum("knownTotal");
+    const tokens = sum("totalTokens");
+    const exact = known
+      ? formatUsage(tokens, known, completed, format)
+      : sum("calls")
+        ? tr("ai-usage-unknown")
+        : "0";
+    let short = exact;
+    if (known && tokens >= 10000) {
+      const partial = known < completed;
+      const compact = new Intl.NumberFormat(l10n.locale(), {
+        notation: "compact",
+        maximumFractionDigits: 1,
+        roundingMode: partial ? "trunc" : "halfExpand",
+      });
+      // A lower bound must never be rounded upward on older Gecko versions.
+      if (!partial || compact.resolvedOptions().roundingMode === "trunc")
+        short = formatUsage(tokens, known, completed, compact.format);
+    }
+    for (const [id, value, hint] of [
+      ["ai-usage-calls", format(sum("calls"))],
+      ["ai-usage-rate", rate, tr("ai-usage-rate-note")],
+      ["ai-usage-failed", format(sum("failed"))],
+      ["ai-usage-total", short, exact],
     ]) {
       const item = node("div", "");
-      item.append(
-        node("span", "settings-description", tr(label)),
-        node("strong", "", String(value)),
+      const amount = node(
+        "strong",
+        id === "ai-usage-failed" && sum("failed") ? "ai-warning" : "",
+        state.usage ? value : "—",
       );
+      amount.id = id;
+      if (hint && state.usage) {
+        amount.title = hint;
+        amount.setAttribute(
+          "aria-label",
+          id === "ai-usage-total" ? exact : value + " · " + hint,
+        );
+      }
+      item.append(node("span", "settings-description", tr(id)), amount);
       stats.append(item);
     }
     card.append(stats);
@@ -480,6 +552,7 @@ function attach(ui, zotero, win) {
         "ai-provider",
         "ai-model",
         "ai-usage-calls",
+        "ai-usage-failed",
         "ai-usage-input",
         "ai-usage-output",
         "ai-usage-total",
@@ -490,7 +563,6 @@ function attach(ui, zotero, win) {
       const body = node("tbody", "");
       for (const row of generation) {
         const line = node("tr", "");
-        const provider = providers.find((p) => p.id === row.provider);
         const token = (field, known) =>
           row[known]
             ? formatUsage(
@@ -500,18 +572,15 @@ function attach(ui, zotero, win) {
                 format,
               )
             : tr("ai-usage-unknown");
-        const providerCell = node(
-          "td",
-          "",
-          provider?.name.startsWith("ai-")
-            ? tr(provider.name)
-            : provider?.name || row.provider,
-        );
+        const providerCell = node("td", "", providerName(row.provider));
         providerCell.append(node("small", "ai-usage-endpoint", row.endpoint));
-        line.append(providerCell);
+        line.append(
+          providerCell,
+          node("td", "", row.model),
+          node("td", "", format(row.calls)),
+          node("td", row.failed ? "ai-warning" : "", format(row.failed || 0)),
+        );
         for (const text of [
-          row.model,
-          format(row.calls),
           token("inputTokens", "knownInput"),
           token("outputTokens", "knownOutput"),
           token("totalTokens", "knownTotal"),
@@ -548,9 +617,25 @@ function attach(ui, zotero, win) {
     const value = store.get(),
       provider = providers.find((p) => p.id === value.provider);
     const card = node("section", "settings-card ai-settings-card");
-    card.append(
-      node("h3", "settings-section-heading", tr("ai-settings-title")),
+    const heading = node("div", "ai-config-heading");
+    const saved = store.savedModel();
+    const active = node(
+      "span",
+      "ai-active-model",
+      saved
+        ? [
+            tr("ai-active-model"),
+            providerName(saved.provider),
+            saved.model,
+          ].join(" · ")
+        : tr("ai-no-model"),
     );
+    active.id = "ai-active-model";
+    heading.append(
+      node("h3", "settings-section-heading", tr("ai-settings-title")),
+      active,
+    );
+    card.append(heading);
     const connection = disclosure(
       "ai-connection-options",
       "ai-connection-options",
@@ -558,17 +643,39 @@ function attach(ui, zotero, win) {
     );
     const fields = node("div", "ai-settings-fields"),
       status = node("p", "settings-status");
+    status.id = "ai-save-status";
     status.setAttribute("role", "status");
-    if (state.error) status.textContent = tr(state.error);
-    const providerLabel = node("label", "", tr("ai-provider")),
+    if (state.saving) status.textContent = tr("ai-saving");
+    else if (state.error) {
+      status.textContent = tr(state.error);
+      status.className += " ai-warning";
+    }
+    const pending = node("span", "ai-warning", tr("radar-unsaved"));
+    pending.id = "ai-unsaved";
+    pending.setAttribute("role", "status");
+    const syncDraft = () => {
+      const dirty = store.hasChanges();
+      pending.hidden = !dirty || state.saving;
+      save.disabled = !dirty || state.saving;
+    };
+    const edit = (patch) => {
+      state.error = "";
+      status.textContent = "";
+      store.update(patch);
+      syncDraft();
+    };
+    function field(id, labelId = id) {
+      const row = node("div", "ai-field");
+      const label = node("label", "", tr(labelId));
+      label.setAttribute("for", id);
+      row.append(label);
+      return row;
+    }
+    const providerLabel = field("ai-provider"),
       select = node("select", "settings-select");
     select.id = "ai-provider";
     for (const p of providers) {
-      const option = node(
-        "option",
-        "",
-        p.name.startsWith("ai-") ? tr(p.name) : p.name,
-      );
+      const option = node("option", "", providerName(p.id));
       option.value = p.id;
       select.append(option);
     }
@@ -599,7 +706,7 @@ function attach(ui, zotero, win) {
       ["endpoint", "ai-endpoint", "url"],
       ["apiKey", "ai-api-key", "password"],
     ]) {
-      const label = node("label", "", tr(id)),
+      const label = field(id),
         input = node("input", "settings-input");
       input.id = id;
       input.type = type;
@@ -612,12 +719,11 @@ function attach(ui, zotero, win) {
       input.addEventListener("input", () => {
         state.revision++;
         state.loading = false;
-        store.update({ [key]: input.value });
+        edit({ [key]: input.value });
         if (key === "endpoint") {
           const secret = parent.querySelector?.("#ai-api-key");
           if (secret) secret.value = store.get().apiKey;
         }
-        status.textContent = "";
         refreshAvailability();
       });
       if (key === "endpoint")
@@ -646,7 +752,7 @@ function attach(ui, zotero, win) {
       if (key === "endpoint") connection.append(label);
       else fields.append(label);
     }
-    const modelLabel = node("label", "", tr("ai-model"));
+    const modelLabel = field("ai-model-select", "ai-model");
     modelSelect = node("select", "settings-select");
     modelSelect.id = "ai-model-select";
     const cached = state.models.get(identity(value));
@@ -665,23 +771,22 @@ function attach(ui, zotero, win) {
     modelSelect.value = value.model || "__custom__";
     manual = node("input", "settings-input");
     manual.id = "ai-model";
+    manual.setAttribute("aria-label", tr("ai-model"));
     manual.value = value.model;
     manual.hidden = modelSelect.value !== "__custom__";
     manual.placeholder = tr("discovery-model-placeholder");
     modelSelect.addEventListener("change", () => {
       manual.hidden = modelSelect.value !== "__custom__";
       if (!manual.hidden) {
-        store.update({ model: "" });
+        edit({ model: "" });
         manual.value = "";
         manual.focus?.();
       } else {
-        store.update({ model: modelSelect.value });
+        edit({ model: modelSelect.value });
         manual.value = modelSelect.value;
       }
     });
-    manual.addEventListener("input", () =>
-      store.update({ model: manual.value }),
-    );
+    manual.addEventListener("input", () => edit({ model: manual.value }));
     fetchModels = button(
       state.loading ? tr("ai-models-loading") : tr("ai-models-fetch"),
       async () => {
@@ -713,7 +818,7 @@ function attach(ui, zotero, win) {
       },
       "ai-fetch-models",
     );
-    compactButton(fetchModels, "ai-models-fetch", "refresh");
+    if (ui.icon) fetchModels.append(ui.icon("refresh"));
     modelLabel.append(modelSelect, manual, fetchModels);
     fields.append(modelLabel);
     refreshAvailability();
@@ -729,27 +834,36 @@ function attach(ui, zotero, win) {
     const save = button(
       tr("ai-save"),
       async () => {
-        save.disabled = true;
+        if (state.saving || !store.hasChanges()) return;
+        state.saving = true;
+        syncDraft();
+        status.className = "settings-status";
         status.textContent = tr("ai-saving");
         try {
           await store.save();
-          status.textContent = tr("ai-saved");
+          state.error = "";
         } catch {
-          status.textContent = tr("ai-save-failed");
+          state.error = "ai-save-failed";
         } finally {
-          save.disabled = false;
+          state.saving = false;
+          repaint();
+          if (!state.error && !store.hasChanges()) {
+            const message = state.parent?.querySelector?.("#ai-save-status");
+            if (message) message.textContent = tr("ai-saved");
+          }
         }
       },
       "ai-save",
     );
+    syncDraft();
     if (ui.icon) save.append(ui.icon("check"));
-    actions.append(save);
+    actions.append(pending, status, save);
     if (provider.docs)
       actions.append(
         button(tr("ai-provider-docs"), () => zotero.launchURL(provider.docs)),
       );
     actions.className += " ai-config-actions";
-    card.append(actions, status);
+    card.append(actions);
     parent.append(card);
     const automatic = node("section", "settings-setting");
     const label = node("div", "settings-setting-label");
@@ -792,9 +906,22 @@ function attach(ui, zotero, win) {
     const result = node("span", "settings-status");
     result.id = "settings-annotation-titles-result";
     result.setAttribute("role", "status");
-    controls.append(toggleLabel, run, message, result);
-    run.title = tr("settings-annotation-titles-run-note");
-    automatic.append(label, controls);
+    const manualTitles = node("div", "ai-title-manual");
+    const scope = node(
+      "span",
+      "settings-setting-note",
+      tr("settings-annotation-titles-run-note"),
+    );
+    scope.id = "ai-title-scope";
+    const progress = node("progress", "");
+    progress.id = "ai-title-progress";
+    progress.setAttribute("aria-labelledby", "settings-annotation-titles-run");
+    run.setAttribute("aria-describedby", scope.id);
+    run.title = scope.textContent;
+    manualTitles.append(scope, run, progress, result);
+    controls.append(toggleLabel, message);
+    automatic.className += " ai-titles";
+    automatic.append(label, controls, manualTitles);
     parent.append(automatic);
     paintTitleGeneration();
     renderUsage(parent);

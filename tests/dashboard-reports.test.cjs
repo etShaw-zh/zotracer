@@ -13,6 +13,16 @@ before(async () => {
 });
 
 const day = (d) => model.dayKey(d);
+const rhythmLabel = (id) =>
+  l10n.t(
+    {
+      reading: "category-reading",
+      annotations: "report-rhythm-annotations",
+      notes: "report-rhythm-notes",
+      attachments: "report-rhythm-attachments",
+      library: "category-library",
+    }[id],
+  );
 
 function row({
   id,
@@ -497,6 +507,7 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
     theme: "dark",
   });
   assert.ok(html.startsWith("<!DOCTYPE html>"));
+  assert.match(html, /@media screen\s*\{\s*:root\s*\{scrollbar-gutter:stable/);
   assert.ok(html.includes('data-theme="dark"'));
   assert.ok(html.includes("window.print()"));
   assert.ok(html.includes('href="zotero://select/library/items/ART1"'));
@@ -506,8 +517,10 @@ test("formatReportHTML generates self-contained offline HTML with escaping, annu
   assert.ok(html.includes("Quote &amp; 2 &lt; 3"));
   assert.ok(html.includes("AI · Limits &lt;evidence&gt;"));
   assert.ok(html.includes("hm-grid"));
-  assert.ok(html.includes(`class="hm-legend">${tr("heatmap-less")}`));
-  assert.ok(html.includes(`${tr("heatmap-more")}</div>`));
+  const key = html.split('<div class="hm-legend">')[1].split("</div>")[0];
+  for (const label of ["0", "1", "2–4", "5–19", "20+"]) {
+    assert.ok(key.includes(`</i>${label}</span>`));
+  }
   assert.equal(html.match(/<i class="hm-cell level-[0-4]"/g).length, 5);
 
   const htmlNoExcerpts = reportModel.formatReportHTML(report, {
@@ -651,7 +664,7 @@ test("listReportPeriods groups scoped activity into local report periods", () =>
   assert.equal(periods[1].current, false);
 });
 
-test("Reports toolbar orders scope All/Personal/Group, places group select to the left of scope, and uses an icon button for Open HTML", async () => {
+test("Reports toolbar orders scope All/Personal/Group, places group select to the left of scope, and keeps sharing and HTML options together", async () => {
   const makeNode = (tag) => {
     const attrs = {};
     const classes = new Set();
@@ -671,6 +684,9 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       children: [],
       get firstChild() {
         return this.children[0] || null;
+      },
+      focus() {
+        this.listeners.focus?.();
       },
       classList: {
         toggle(name, force) {
@@ -751,7 +767,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   assert.ok(view.children.some((node) => node.className.includes("rc-month")));
   assert.deepEqual(
     recapActions.children.map((b) => b.className),
-    ["rc-back", "rc-music", "action-button"],
+    ["rc-back", "rc-music"],
   );
   assert.equal(recapActions.children[1].getAttribute("aria-pressed"), "false");
   const modeControl = toolbar.children[0];
@@ -762,7 +778,7 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   );
   const actions = toolbar.children[3];
   assert.equal(actions.className, "toolbar-actions reports-toolbar-right");
-  // Order inside toolbar-actions: [#report-group-select, .report-scope-control, #report-share-card, #report-open-html]
+  // Group, scope, data explanation and the combined export control.
   assert.equal(actions.children.length, 4);
   assert.equal(actions.children[0].id, "report-group-select");
   const scopeControl = actions.children[1];
@@ -774,21 +790,34 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     scopeControl.children.map((b) => b.dataset.reportScope),
     ["all", "personal", "collaborative"],
   );
-  const shareBtn = actions.children[2];
-  assert.equal(shareBtn.id, "report-share-card");
-  assert.equal(shareBtn.className, "icon-button");
-  assert.ok(shareBtn.title);
+  const [info, explanation] = actions.children[2].children;
+  assert.equal(explanation.hidden, true);
+  info.listeners.click();
+  assert.equal(explanation.hidden, false);
+  const [trigger, panel] = actions.children[3].children;
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  trigger.listeners.click();
+  assert.equal(explanation.hidden, true);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(panel.hidden, false);
+  const item = (id) => panel.children.find((child) => child.id === id);
+  const shareBtn = item("report-share-card");
   assert.ok(shareBtn.getAttribute("aria-label"));
+  assert.ok(item("report-save-video"));
+  assert.ok(item("report-open-html").getAttribute("aria-label"));
+  const excerpts = panel.children.find(
+    (child) => child.tag === "label",
+  ).firstChild;
+  assert.equal(excerpts.checked, true);
+  excerpts.checked = false;
+  excerpts.listeners.change();
+  assert.equal(ui.reportExportExcerpts, false);
+  assert.equal(ui.reportIncludeExcerpts, true);
   shareBtn.listeners.click();
+  assert.equal(panel.hidden, true);
   assert.equal(sharedReportCall?.report?.kind, "month");
   assert.ok(sharedReportCall?.opts?.periodLabel);
   assert.ok(sharedReportCall?.opts?.scopeLabel);
-
-  const openBtn = actions.children[3];
-  assert.equal(openBtn.id, "report-open-html");
-  assert.equal(openBtn.className, "icon-button");
-  assert.ok(openBtn.title);
-  assert.ok(openBtn.getAttribute("aria-label"));
 
   ui.reportArchive = true;
   await ui.renderReports();
@@ -822,19 +851,23 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
   ];
   await ui.renderReports();
   const parts = view.children.flatMap((item) => item.children);
-  const byClass = (name) => parts.find((item) => item.className === name);
+  const plots = parts.find((item) => item.className === "report-rhythm-plots");
+  const byClass = (name) =>
+    [...parts, ...plots.children].find((item) => item.className === name);
   const legend = byClass("report-bar-legend");
   assert.deepEqual(
-    legend.children.map(({ children: [dot, label, count] }) => [
-      dot.style.backgroundColor,
-      label.textContent,
-      count.textContent,
-    ]),
+    legend.children
+      .slice(0, -1)
+      .map(({ children: [dot, label, count] }) => [
+        dot.style.backgroundColor,
+        label.textContent,
+        count.textContent,
+      ]),
     model
       .categoriesFor({})
       .map(({ color, id }, i) => [
         color,
-        l10n.t("category-" + id),
+        rhythmLabel(id),
         ["0", "3", "0", "1", "0"][i],
       ]),
   );
@@ -844,16 +877,57 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
     legend.children[3].firstChild.style.backgroundColor,
   );
   assert.ok(
-    may.getAttribute("aria-label").includes(l10n.t("category-attachments")),
+    may.getAttribute("aria-label").includes(rhythmLabel("attachments")),
   );
-  const [, grid, scale] = byClass("report-year-heatmap").children;
+  const [months, grid, scale] = byClass("report-year-heatmap").children;
   assert.deepEqual(
-    scale.children.slice(1, -1).map((item) => item.dataset.level),
+    scale.children
+      .filter((item) => item.tag === "i")
+      .map((item) => item.dataset.level),
     ["0", "1", "2", "3", "4"],
   );
   const day = grid.children.find((item) => item.title?.includes("2020-05-06"));
-  assert.equal(day.dataset.level, "4");
-  assert.ok(day.title.includes(l10n.t("category-attachments")));
+  assert.equal(day.dataset.level, "1");
+  assert.ok(day.title.includes(rhythmLabel("attachments")));
+  const categories = model.categoriesFor({}).map(({ id }) => id);
+  ui.openReportActivities = (report, range) => {
+    assert.equal(report.kind, "year");
+    opened = range;
+  };
+  for (const button of [may, months.children[4]]) {
+    assert.equal(button.tag, "button");
+    button.listeners.click();
+    assert.deepEqual(opened, {
+      start: "2020-05-01",
+      end: "2020-05-31",
+      categories,
+    });
+  }
+  assert.equal(grid.children.filter((item) => item.tabIndex === 0).length, 1);
+  day.focus();
+  day.listeners.keydown({ key: "ArrowRight", preventDefault() {} });
+  const next = grid.children.find((item) => item.tabIndex === 0);
+  assert.ok(next.title.includes("2020-05-13"));
+  assert.equal(next.listeners.click, undefined);
+  next.listeners.keydown({ key: "ArrowLeft", preventDefault() {} });
+  assert.equal(day.tabIndex, 0);
+  day.listeners.click();
+  assert.deepEqual(opened, {
+    start: "2020-05-06",
+    end: "2020-05-06",
+    categories,
+  });
+  const annotations = legend.children[1];
+  annotations.listeners.click();
+  assert.equal(annotations.getAttribute("aria-pressed"), "false");
+  const filtered = byClass("report-bars").children;
+  assert.equal(filtered[0].firstChild.listeners.click, undefined);
+  filtered[4].firstChild.listeners.click();
+  assert.deepEqual(opened, {
+    start: "2020-05-01",
+    end: "2020-05-31",
+    categories: categories.filter((id) => id !== "annotations"),
+  });
   const strip = byClass("report-insights");
   assert.equal(strip.children.length, 3);
   const [hours, crossYear, companion] = strip.children;
@@ -867,6 +941,29 @@ test("Reports toolbar orders scope All/Personal/Group, places group select to th
       libraryId: 2,
     });
   }
+
+  // A drill-down keeps the chart, a new visit starts with every category.
+  const state = ui.reportRhythmState;
+  ui.resetRecap({ keepPosition: true });
+  assert.equal(ui.reportRhythmState, state);
+  ui.resetRecap();
+  assert.equal(ui.reportRhythmState, null);
+
+  // Starting a year in January should still select its last recorded month.
+  ui.reportAnchor = new Date(2020, 0, 1);
+  await ui.renderReports();
+  toolbar.children[1].children[0].listeners.click();
+  assert.equal(ui.reportKind, "month");
+  assert.equal(ui.reportAnchor.getFullYear(), 2020);
+  assert.equal(ui.reportAnchor.getMonth(), 11);
+
+  ui.reportKind = "year";
+  const today = new Date();
+  ui.reportAnchor = new Date(today.getFullYear(), 0, 1);
+  await ui.renderReports();
+  toolbar.children[1].children[0].listeners.click();
+  assert.equal(ui.reportAnchor.getFullYear(), today.getFullYear());
+  assert.equal(ui.reportAnchor.getMonth(), today.getMonth());
 });
 
 test("report archive counts distinct article keys without local IDs", () => {
@@ -1149,7 +1246,7 @@ test("annual and monthly rhythm match overview activity, including weeks with on
       assert.equal(sum(id), count, id);
       assert.ok(
         legend.includes(
-          `background:${color}"></i>${l10n.t("category-" + id)} <strong>${count}</strong>`,
+          `background:${color}"></i>${rhythmLabel(id)} <strong>${count}</strong>`,
         ),
       );
       assert.equal(

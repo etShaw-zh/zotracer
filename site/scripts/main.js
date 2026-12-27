@@ -106,6 +106,7 @@
     var dict = getDict();
 
     function select(key) {
+      document.getElementById("hero-guide").hash = SHOTS[key].chapter;
       hub.setAttribute("aria-expanded", String(key === "status-widget"));
       tabs.forEach(function (tab) {
         tab.setAttribute("aria-pressed", String(tab.dataset.preview === key));
@@ -155,33 +156,58 @@
     var portraitCover = link.querySelector("source");
     var landscapeCover = link.querySelector("img");
     var mobile = window.matchMedia(portraitCover.media);
+    var switchButton = dialog.querySelector("[data-promo-switch]");
+
+    function selectVideo(portrait, time, play) {
+      var dict = getDict();
+      error.hidden = true;
+      dialog.classList.toggle("is-portrait", portrait);
+      switchButton.textContent = portrait
+        ? dict.promoLandscape
+        : dict.promoPortrait;
+      video.poster = portrait ? portraitCover.srcset : landscapeCover.src;
+      if (!dialog.open) dialog.showModal();
+      // With preload="none", switching while paused leaves the poster at 0:00.
+      // Allow the requested frame to load only while the viewer is open.
+      video.preload = "auto";
+      video.src = portrait ? link.dataset.portrait : link.href;
+      if (time) video.currentTime = time;
+      if (play) {
+        video.play().catch(function () {
+          // Native controls stay available if automatic playback is blocked.
+        });
+      }
+    }
 
     link.addEventListener("click", function (event) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
       // Pick once per viewing so rotating the device never restarts the film.
-      var portrait = mobile.matches;
-      dialog.classList.toggle("is-portrait", portrait);
-      video.poster = portrait ? portraitCover.srcset : landscapeCover.src;
-      dialog.showModal();
-      video.src = portrait ? link.dataset.portrait : link.href;
-      video.play().catch(function () {
-        // If automatic playback is blocked, the native play button still works.
-      });
+      selectVideo(mobile.matches, 0, true);
+    });
+    switchButton.addEventListener("click", function () {
+      selectVideo(
+        !dialog.classList.contains("is-portrait"),
+        video.ended ? 0 : video.currentTime,
+        !video.paused,
+      );
     });
     video.addEventListener("error", function () {
       if (dialog.open) error.hidden = false;
     });
-    dialog.querySelector("button").addEventListener("click", function () {
-      dialog.close();
-    });
+    dialog
+      .querySelector("[data-promo-close]")
+      .addEventListener("click", function () {
+        dialog.close();
+      });
     dialog.addEventListener("click", function (event) {
       if (event.target === dialog) dialog.close();
     });
     dialog.addEventListener("close", function () {
       video.pause();
       video.removeAttribute("src");
+      video.preload = "none";
       video.load();
       error.hidden = true;
     });
@@ -210,8 +236,8 @@
       if (!img) return;
       lightboxImg.src = img.src;
       lightboxImg.alt = img.alt;
-      lightboxCaption.textContent =
-        (titleEl && titleEl.textContent) || img.alt || "";
+      var label = (titleEl && titleEl.textContent) || img.alt || "";
+      lightboxCaption.textContent = label + " · " + getDict().previewNote;
       if (lightboxCounter) {
         lightboxCounter.textContent = activeIndex + 1 + " / " + triggers.length;
       }

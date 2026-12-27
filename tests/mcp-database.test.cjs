@@ -806,3 +806,164 @@ test("adding the optional local agent preserves historical calls and links and c
   assert.equal(db.backups, 2);
   assert.equal((await manager.getMcpActivities())[0].agent, "cursor");
 });
+
+test("MCP service receipts, dashboard calls and article attention stay distinct across agents", async (t) => {
+  const { db, manager, tick, setExcluded } = await setup(t);
+  const { readMetricRows } = loadTS("src/modules/db/dashboard.ts");
+  const model = (await import("../src/dashboard/model.mjs")).default;
+  const first = { libraryId: 1, itemKey: "PAPER001" };
+  const second = { libraryId: 2, itemKey: "PAPER001" };
+  const lookup = {
+    ...search,
+    service: "zotseek",
+    tool: "search",
+    resultCount: 4,
+    libraryId: null,
+    articles: [first, first, second, first],
+  };
+  assert.equal(await manager.recordMcpActivity(lookup), true);
+  tick(1000);
+  assert.equal(
+    await manager.recordMcpActivity({
+      ...fulltext,
+      service: "cookjohn",
+      tool: "get_content",
+    }),
+    true,
+  );
+  tick(1000);
+  assert.equal(
+    await manager.recordMcpActivity({
+      ...lookup,
+      client: "cursor",
+      articles: [second],
+      resultCount: 1,
+    }),
+    true,
+  );
+  tick(1000);
+  assert.equal(
+    await manager.recordMcpActivity({
+      ...lookup,
+      service: "cookjohn",
+    }),
+    false,
+    "A changed service cannot bypass a repeated call ID",
+  );
+  const expected = [
+    { service: "cookjohn", calls: 1, lastAt: at + 1000 },
+    { service: "zotseek", calls: 2, lastAt: at + 2000 },
+  ];
+  const serviceStats = async () =>
+    Array.from(await manager.getMcpServiceStats(), (row) => ({ ...row }));
+  assert.deepEqual(await serviceStats(), expected);
+  const summary = await manager.getDashboardSummary({ actor: "all" });
+  assert.equal(summary.total, 3);
+  assert.equal(summary.ai, 3);
+  assert.equal(summary.articles, 2);
+  assert.equal(summary.daily[0].ai, 3);
+  assert.equal(await manager.countDashboardActivities({ actor: "ai" }), 3);
+  const page = await manager.getDashboardActivitiesPage({ actor: "all" });
+  for (const rows of [
+    await manager.getMcpActivities(),
+    page,
+    await manager.getDashboardDetails([-1, -2, -3]),
+    await readMetricRows(db, { actor: "ai", to: at + 3000 }),
+  ]) {
+    assert.deepEqual(
+      Array.from(rows, (row) => [
+        Math.abs(row.id),
+        row.client,
+        row.service,
+      ]).sort(),
+      [
+        [1, "codex", "zotseek"],
+        [2, "codex", "cookjohn"],
+        [3, "cursor", "zotseek"],
+      ],
+    );
+  }
+  assert.deepEqual(
+    [...model.clientActivityCounts(page)],
+    [
+      ["codex", 2],
+      ["cursor", 1],
+    ],
+  );
+  assert.deepEqual(
+    model
+      .rankArticles(page)
+      .map((r) => [r.id, r.count, r.ai])
+      .sort(),
+    [
+      ["1:PAPER001", 2, 2],
+      ["2:PAPER001", 2, 2],
+    ],
+  );
+  setExcluded(JSON.stringify(["library:1:key:PAPER001"]));
+  assert.equal(await manager.countDashboardActivities({ actor: "ai" }), 2);
+  assert.deepEqual(
+    await serviceStats(),
+    expected,
+    "connector history is independent of the dashboard filters",
+  );
+});
+
+test("MCP service migration leaves historical calls unlabelled and tolerates retries", async (t) => {
+  const { db, manager, tick } = await setup(t);
+  const { initializeDatabase } = loadTS("src/modules/db/migration.ts");
+  const { MCP_SERVICES, isMcpService } = loadTS("src/modules/db/mcp.ts");
+  for (const service of MCP_SERVICES) assert.equal(isMcpService(service), true);
+  for (const service of [null, "zotero", "ZotSeek", ["beaver"], "PRIVATE"])
+    assert.equal(isMcpService(service), false);
+  await manager.recordMcpActivity({
+    ...search,
+    tool: "zotero_search_items",
+    articles: [{ libraryId: 1, itemKey: "PAPER001" }],
+  });
+  await manager.recordMcpActivity({
+    ...fulltext,
+    client: "local-api",
+    agent: "codex",
+  });
+  const before = await manager.getMcpActivities();
+  await db.queryAsync("DROP INDEX mcp_activities_service_time");
+  await db.queryAsync("ALTER TABLE mcp_activities DROP COLUMN service");
+  const removeMarker = () =>
+    db.queryAsync(
+      "DELETE FROM feature_migrations WHERE id='2026-12-mcp-service'",
+    );
+  await removeMarker();
+  await initializeDatabase(db);
+  assert.equal(db.backups, 1);
+  assert.deepEqual(await manager.getMcpActivities(), before);
+  assert.equal((await manager.getMcpServiceStats()).length, 0);
+  tick(1000);
+  await manager.recordMcpActivity({
+    ...search,
+    client: "local-api",
+    agent: "codex",
+    service: "beaver",
+  });
+  await manager.recordMcpActivity({ ...fulltext, service: "PRIVATE" });
+  await manager.recordMcpActivity({
+    ...search,
+    client: "proxy",
+    service: "beaver",
+    tool: "list_items",
+  });
+  await removeMarker();
+  await initializeDatabase(db);
+  await initializeDatabase(db);
+  assert.equal(db.backups, 2);
+  assert.deepEqual(
+    (await db.queryAsync("SELECT service FROM mcp_activities ORDER BY id")).map(
+      (r) => r.service,
+    ),
+    [null, null, null, null, "beaver"],
+  );
+  assert.deepEqual(
+    Array.from(await manager.getMcpServiceStats(), (r) => ({ ...r })),
+    [{ service: "beaver", calls: 1, lastAt: at + 1000 }],
+  );
+});

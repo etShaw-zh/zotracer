@@ -6,13 +6,13 @@ import { getPref } from "./prefs";
 
 export class HttpClient {
   private static getFlomoWebhookUrl(): string {
-    const webhookUrl = getPref("flomo.webhook.url");
+    const webhookUrl = String(getPref("flomo.webhook.url") || "").trim();
     if (!webhookUrl) {
       throw new Error(
-        "Flomo webhook URL is not set. Please set it in ZoTracer preferences.",
+        "Set the Flomo webhook URL in the dashboard under Settings → Data.",
       );
     }
-    return webhookUrl as string;
+    return webhookUrl;
   }
 
   /**
@@ -43,7 +43,8 @@ export class HttpClient {
 
       return response;
     } catch (error) {
-      ztoolkit.log("[ZoTracer] Error sending to Flomo:", error);
+      // Network errors can contain the complete, private webhook URL.
+      ztoolkit.log("[ZoTracer] Error sending to Flomo");
       throw error;
     }
   }

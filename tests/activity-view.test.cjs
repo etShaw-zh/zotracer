@@ -10,6 +10,73 @@ before(async () => {
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+test("Flomo setup never queues notes, and sending only includes matching content", async () => {
+  const sent = [],
+    notices = [];
+  let webhook = "",
+    opened = 0,
+    loaded = 0;
+  const client = { sendToFlomo: async (text) => sent.push(text) };
+  const context = {
+    window: { addEventListener() {} },
+    console,
+    Zotero: {
+      Prefs: {
+        get: (key, global) =>
+          global && key === "extensions.zotero.zotracer.flomo.webhook.url"
+            ? webhook
+            : undefined,
+      },
+      ZoTracer: { HttpClient: client },
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(
+    CONTROLLER + "\nglobalThis.view=ZoTracerActivityModule.default;",
+    context,
+  );
+  const button = { disabled: false };
+  const view = Object.assign(context.view, {
+    filterValid: true,
+    filtered: [
+      { articleTitle: "Unrelated" },
+      {
+        articleTitle: "Paper",
+        annotationText: "Selected quote",
+        annotationComment: "Observation",
+      },
+      { articleTitle: "Notebook", noteText: "Reading note" },
+    ],
+    openFlomoSettings() {
+      opened++;
+    },
+    async fullRows(rows) {
+      loaded++;
+      return rows;
+    },
+    byId: () => button,
+    date: () => "2026-03-04",
+    notice: (text) => notices.push(text),
+  });
+  await view.sendToFlomo();
+  assert.equal(opened, 1);
+  assert.equal(loaded, 0);
+  webhook = "https://flomoapp.com/iwh/example/not-a-real-key";
+  assert.deepEqual(sent, []);
+  await view.sendToFlomo();
+  assert.equal(loaded, 1);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /Paper\n> Selected quote\nObservation\n2026-03-04/);
+  assert.match(sent[0], /Notebook\nReading note/);
+  assert.doesNotMatch(sent[0], /Unrelated|not-a-real-key/);
+  client.sendToFlomo = async () => {
+    throw new Error(webhook);
+  };
+  await view.sendToFlomo();
+  assert.doesNotMatch(notices.at(-1), /not-a-real-key/);
+  assert.equal(button.disabled, false);
+});
+
 test("timeline and export grouping distinguish articles across libraries", () => {
   const context = { window: { addEventListener() {} }, console };
   vm.createContext(context);
@@ -976,7 +1043,7 @@ test("a single active category fills the treemap with one accessible button", ()
   }
 });
 
-test("renderMilestones populates 3-band milestone summary with percentage, segmented bar, and all 4 tier legends", () => {
+test("milestone summary shows unlocked, nonempty tiers and upgrades without repeating the percentage", () => {
   const nodes = new Map();
   const makeNode = (tag, cls, text) => ({
     tag,
@@ -1018,142 +1085,63 @@ test("renderMilestones populates 3-band milestone summary with percentage, segme
   view.text = (id, text) => (byId(id).textContent = text);
   view.number = String;
   view.icon = () => makeNode("svg");
-  view.getMilestones = () => [
-    {
-      id: "rhythm",
-      unlocked: true,
-      tier: 1,
-      tierName: "Bronze",
-      metric: 5,
-      progress: 0.5,
-      unit: "days",
-      nextTarget: 10,
-      history: [],
-      art: "",
-    },
-    {
-      id: "papers",
-      unlocked: true,
-      tier: 2,
-      tierName: "Silver",
-      metric: 20,
-      progress: 0.5,
-      unit: "articles",
-      nextTarget: 40,
-      history: [],
-      art: "",
-    },
-    {
-      id: "return",
-      unlocked: true,
-      tier: 2,
-      tierName: "Silver",
-      metric: 5,
-      progress: 0.5,
-      unit: "articles",
-      nextTarget: 10,
-      history: [],
-      art: "",
-    },
-    {
-      id: "reading",
-      unlocked: false,
-      tier: 0,
-      tierName: "Locked",
-      metric: 0,
-      progress: 0,
-      unit: "articles",
-      nextTarget: 5,
-      history: [],
-      art: "",
-    },
-    {
-      id: "ink",
-      unlocked: false,
-      tier: 0,
-      tierName: "Locked",
-      metric: 0,
-      progress: 0,
-      unit: "days",
-      nextTarget: 5,
-      history: [],
-      art: "",
-    },
-    {
-      id: "practice",
-      unlocked: false,
-      tier: 0,
-      tierName: "Locked",
-      metric: 0,
-      progress: 0,
-      unit: "weeks",
-      nextTarget: 5,
-      history: [],
-      art: "",
-    },
-    {
-      id: "publications",
-      unlocked: true,
-      tier: 1,
-      tierName: "Bronze",
-      metric: 2,
-      target: 3,
-      remaining: 1,
-      nextTier: "Silver",
-      progress: 0.5,
-      unit: "publications",
-      levels: [],
-      art: "",
-    },
-    {
-      id: "formats",
-      unlocked: false,
-      tier: 0,
-      tierName: "Locked",
-      metric: 1,
-      target: 2,
-      remaining: 1,
-      nextTier: "Bronze",
-      progress: 0.5,
-      unit: "work types",
-      levels: [],
-      art: "",
-    },
-    {
-      id: "coauthors",
-      unlocked: false,
-      tier: 0,
-      tierName: "Locked",
-      metric: 0,
-      target: 2,
-      remaining: 2,
-      nextTier: "Bronze",
-      progress: 0,
-      unit: "coauthors",
-      levels: [],
-      art: "",
-    },
-  ];
-
+  const milestones = model.milestones([]).map((m, i) => {
+    const tier = [1, 2, 2, 0, 0, 0, 1, 0, 0][i];
+    const target = m.levels[tier].threshold;
+    const metric = tier > 0 ? m.levels[tier - 1].threshold : 0;
+    return {
+      ...m,
+      unlocked: tier > 0,
+      tier,
+      tierName: tier ? m.levels[tier - 1].name : "Locked",
+      metric,
+      target,
+      remaining: target - metric,
+      nextTier: m.levels[tier].name,
+      progress: metric / target,
+    };
+  });
+  view.getMilestones = () => milestones;
   view.renderMilestones();
   assert.equal(byId("milestones-unlocked").textContent, 4);
   assert.equal(byId("milestones-total").textContent, "/9");
-  assert.equal(byId("milestones-percent").textContent, "44%");
-
+  assert.match(byId("milestones-upgradable").textContent, /4/);
   const segments = byId("milestone-meter").children;
   assert.equal(segments.length, 2);
-  assert.equal(segments[0].dataset.tier, "1");
+  assert.deepEqual(
+    segments.map((el) => el.dataset.tier),
+    ["1", "2"],
+  );
   assert.equal(segments[0].style.width, (2 / 9) * 100 + "%");
-  assert.equal(segments[1].dataset.tier, "2");
-  assert.equal(segments[1].style.width, (2 / 9) * 100 + "%");
-
   const legends = byId("milestone-tier-counts").children;
-  assert.equal(legends.length, 4);
   assert.deepEqual(
     legends.map((pill) => pill.children[2].textContent),
-    ["2", "2", "0", "0"],
+    ["2", "2"],
   );
-  assert.equal(byId("milestone-grid").children.length, 9);
+  const cards = byId("milestone-grid").children;
+  assert.equal(cards.length, 9);
+  assert.equal(cards[0].dataset.milestoneId, "papers");
+  const find = (node, cls) =>
+    node.className === cls
+      ? node
+      : node.children.map((child) => find(child, cls)).find(Boolean);
+  assert.equal(find(cards[0], "progress-track").children[0].style.width, "25%");
+  assert.match(find(cards[0], "milestone-goal").textContent, /150/);
+  assert.ok(find(cards.at(-1), "progress-track"));
+  assert.equal(find(cards[0], "milestone-earned"), undefined);
+  milestones[0].levels[0].reachedAt = "2025-11-09";
+  view.date = (value) => value;
+  view.milestoneOrder = "recent";
+  view.renderMilestones({ reorder: true });
+  const recent = byId("milestone-grid").children;
+  assert.equal(recent[0].dataset.milestoneId, "rhythm");
+  assert.equal(find(recent[0], "milestone-earned").textContent, "2025-11-09");
+  assert.equal(find(recent[1], "milestone-earned"), undefined);
+  assert.equal(find(recent.at(-1), "milestone-earned"), undefined);
+  const markup = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  assert.doesNotMatch(markup, /milestone-suggest|milestones-percent/);
+  for (const mode of ["all", "next", "recent"])
+    assert.ok(markup.includes('data-badge-sort="' + mode + '"'));
 });
 
 test("Top Focus lives in Workspace and keeps its filters and period independent from activity", () => {
@@ -1162,7 +1150,7 @@ test("Top Focus lives in Workspace and keeps its filters and period independent 
   const activityNavPos = xhtml.indexOf('data-view="activity"');
   const rankingsNavPos = xhtml.indexOf('data-view="rankings"');
   const discoveryPos = xhtml.indexOf('data-l10n-id="nav-caption-discovery"');
-  const accountPos = xhtml.indexOf('data-l10n-id="nav-caption-account"');
+  const accountPos = xhtml.indexOf('class="account-block"');
   assert.ok(discoveryPos > 0);
   assert.ok(
     overviewNavPos < activityNavPos &&
@@ -1408,7 +1396,7 @@ test("switching to milestones silently refreshes publications without redundant 
   assert.equal(notices.length, 0);
 });
 
-test("renderRankings populates 3-band summary with deduplicated Top 3 share and active dimension legend", () => {
+test("rankings combine tab counts with deduplicated coverage in the current sort order", () => {
   const nodes = new Map();
   const makeNode = (tag, cls, text) => ({
     tag,
@@ -1547,30 +1535,30 @@ test("renderRankings populates 3-band summary with deduplicated Top 3 share and 
   // Articles ranking: 4 total, Top 3 = 6+2+1 = 9 / 10 = 90%.
   view.ranking = "articles";
   view.renderRankings();
-  assert.equal(byId("ranking-total-count").textContent, "4");
-  assert.equal(byId("ranking-top3-percent").textContent, "90%");
-  const articleSegments = byId("ranking-meter").children;
-  assert.equal(articleSegments.length, 3);
-  assert.deepEqual(
-    articleSegments.map((s) => s.style.width),
-    ["60%", "20%", "10%"],
-  );
-  const articleLegend = byId("ranking-dimension-counts").children;
-  assert.equal(articleLegend.length, 3);
-  assert.ok(articleLegend[0].className.includes("active"));
-  assert.equal(articleLegend[1].className.includes("active"), false);
-  assert.equal(articleLegend[0].children[2].textContent, "4");
-  assert.equal(articleLegend[1].children[2].textContent, "5");
-  assert.equal(articleLegend[2].children[2].textContent, "4");
+  assert.equal(byId("ranking-count-articles").textContent, "4");
+  assert.equal(byId("ranking-count-authors").textContent, "5");
+  assert.equal(byId("ranking-count-journals").textContent, "4");
+  assert.match(byId("ranking-coverage").textContent, /90%/);
+  assert.equal(byId("ranking-meter-fill").style.width, "90%");
+  const rows = byId("ranking-rows");
+  assert.equal(rows.children[0].children.length, 10);
 
-  // Authors ranking: Auth 1(8), Auth 2(6), Auth 3(2) cover articles {1,2} = 8 / 10 = 80% (not 160%).
+  // An ascending sort places the three less active articles first (1+1+2).
+  view.rankSort = { key: "count", direction: "ascending" };
+  view.renderRankings();
+  assert.equal(byId("ranking-meter-fill").style.width, "40%");
+  assert.equal(rows.children[0].children[0].children[0].textContent, 1);
+  assert.equal(rows.children[0].children[2].textContent, "1.0");
+  assert.equal(rows.children[0].children[3].textContent, "1");
+
+  // Auth 1, 2 and 3 cover the same two articles, so 8/10, not 16/10.
+  view.rankSort = null;
   view.ranking = "authors";
   view.renderRankings();
-  assert.equal(byId("ranking-total-count").textContent, "5");
-  assert.equal(byId("ranking-top3-percent").textContent, "80%");
-  const authorLegend = byId("ranking-dimension-counts").children;
-  assert.equal(authorLegend[0].className.includes("active"), false);
-  assert.ok(authorLegend[1].className.includes("active"));
+  assert.match(byId("ranking-coverage").textContent, /80%/);
+  assert.equal(byId("ranking-meter-fill").style.width, "80%");
+  assert.equal(rows.children[0].children.length, 11);
+  assert.equal(rows.children[0].children[2].textContent, "2");
 });
 
 test("initial load keeps toolbar controls stable and floats status notice out of flow", async () => {
@@ -2414,9 +2402,6 @@ test("loadData only asks SQL for the window the current view needs", async () =>
       return edits;
     },
     getDashboardSummary: async () => {
-      summaries++;
-    },
-    getTelemetrySummary: async () => {
       summaries++;
     },
     init: async () => {},

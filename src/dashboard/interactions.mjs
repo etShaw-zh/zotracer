@@ -1,4 +1,6 @@
+import { trendRows, trendAxis } from "./overview.mjs";
 import l10n from "./l10n.mjs";
+import { openRankingDialog } from "./ranking-dialog.mjs";
 /* global Zotero */
 // UI-only interactions; activity evidence and filtering remain in the dashboard model.
 export function install(ui) {
@@ -17,13 +19,6 @@ export function install(ui) {
   const milestoneTitle = (m) => tr("milestone-" + m.id + "-title");
   const milestoneDescription = (m) => tr("milestone-" + m.id + "-description");
   const milestoneUnit = (m) => tr("milestone-" + m.id + "-unit");
-  const nextText = (m) =>
-    m.nextTier
-      ? tr("milestone-more-to", {
-          count: compact(m.remaining),
-          tier: tier(m.nextTier),
-        })
-      : tr("milestone-highest-tier");
   const root = doc.documentElement;
   let tooltip,
     pinned = false,
@@ -163,8 +158,15 @@ export function install(ui) {
     modal.addEventListener("keydown", (e) => {
       if (e.key !== "Tab") return;
       const items = [
-        ...panel.querySelectorAll('button,[tabindex="0"],a[href],select'),
-      ].filter((el) => !el.disabled && !el.hidden);
+        ...panel.querySelectorAll(
+          'button,[tabindex="0"],a[href],select,input,summary',
+        ),
+      ].filter(
+        (el) =>
+          !el.disabled &&
+          !el.hidden &&
+          !el.closest?.("details:not([open]) input"),
+      );
       if (!items.length) {
         e.preventDefault();
         panel.focus();
@@ -186,42 +188,113 @@ export function install(ui) {
     close.focus();
     return panel;
   }
-  function drawTrend(parent, unit) {
-    parent.replaceChildren();
-    const options = ui.model.overviewTrendOptions(ui.period, unit);
+  ui.openRankingDialog = (kind, rank, index) =>
+    openRankingDialog(
+      ui,
+      { dialog, closeModal, prefs: Zotero.Prefs },
+      kind,
+      rank,
+      index,
+    );
+  function drawTrend(chart, unit, scaleControl, legend, redraw) {
+    const model = ui.model;
+    const options = model.overviewTrendOptions(ui.period, unit);
     const compare = Boolean(options.contextDays || options.contextMonths);
-    parent.classList.toggle("has-context", compare);
-    const sourceRows = compare ? ui.nonPeriodFiltered : ui.filtered;
-    const entries = ui.model.trendBuckets(sourceRows, ui.range, unit, options),
-      max = Math.max(1, ...entries.map((r) => r.total));
-    // Daily buckets can run into the hundreds; the card thins its bars to fit.
-    parent.dataset.density =
-      entries.length > 400
+    const source = compare ? ui.nonPeriodFiltered : ui.filtered;
+    const hidden = ui.trendHidden;
+    const categories = model.categoryDefinitions;
+    const shown = categories.filter((c) => !hidden.has(c.id));
+    const entries = model.trendBuckets(
+      trendRows(source, hidden),
+      ui.range,
+      unit,
+      options,
+    );
+    const { peak, ticks, position, logarithmic } = trendAxis(
+      entries.map((b) => b.total),
+      ui.trendLog,
+    );
+    const plot = make("div", "trend-plot");
+    const density = entries.length;
+    chart.dataset.density =
+      density > 400
         ? "dense"
-        : entries.length > 150
+        : density > 150
           ? "tight"
-          : entries.length > 62
+          : density > 62
             ? "compact"
             : "normal";
-    if (!entries.length) {
-      parent.append(make("div", "empty-inline", tr("trend-empty")));
-      return entries;
+    chart.replaceChildren(plot);
+    const scale = make("button", "trend-log", tr("trend-log"));
+    scale.type = "button";
+    scale.title = tr("trend-log-hint");
+    scale.setAttribute("aria-pressed", String(logarithmic));
+    scale.addEventListener("click", () => {
+      dismissTooltip();
+      ui.trendLog = !logarithmic;
+      redraw();
+      scaleControl.querySelector(".trend-log")?.focus();
+    });
+    scaleControl.replaceChildren(scale);
+    legend.replaceChildren();
+    for (const { id, color } of categories) {
+      const button = make("button", "trend-key", tr("category-" + id));
+      button.dataset.key = id;
+      button.style.setProperty("--series", color);
+      button.setAttribute("aria-pressed", String(!hidden.has(id)));
+      button.disabled = shown.length === 1 && shown[0].id === id;
+      button.addEventListener("click", () => {
+        dismissTooltip();
+        const next = new Set(hidden);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        ui.trendHidden = next;
+        redraw();
+        legend.querySelector('[data-key="' + id + '"]')?.focus();
+      });
+      legend.append(button);
     }
+    // Context bars share the scale but belong to an earlier period.
+    const total = entries.reduce(
+      (n, entry) => (entry.context ? n : n + entry.total),
+      0,
+    );
+    const visibleTotal = make(
+      "strong",
+      "trend-total",
+      tr(countId("count-activities", total), { count: ui.number(total) }),
+    );
+    visibleTotal.setAttribute("aria-live", "polite");
+    if (compare)
+      legend.append(make("span", "trend-context-label", tr("trend-context")));
+    legend.append(visibleTotal);
+    if (!entries.length) {
+      plot.append(make("div", "empty-inline", tr("trend-empty")));
+      return;
+    }
+    for (const value of ticks) {
+      const line = make("span", "trend-line", ui.number(value));
+      line.style.bottom = position(value) * 100 + "%";
+      line.setAttribute("aria-hidden", "true");
+      plot.append(line);
+    }
+    const axis = make("div", "trend-axis");
+    chart.append(axis);
+    const maxIndex = entries.findIndex((b) => b.total === peak);
+    const last = density - 1;
+    const labels = new Set([0, last]);
+    const steps = density < 5 ? 1 : density < 12 ? 2 : 4;
+    for (let i = 1; i < steps; i++) labels.add(Math.round((last * i) / steps));
     entries.forEach((bucket, index) => {
-      if (index > 0 && entries[index - 1].context && !bucket.context) {
-        const divider = make("span", "trend-divider");
-        divider.setAttribute("aria-hidden", "true");
-        parent.append(divider);
-      }
       const bar = make("button", "trend-bar");
-      if (bucket.total === 0) {
-        bar.classList.add("is-empty");
-        bar.style.height = "2px";
-      } else {
-        bar.style.height = Math.max(6, (bucket.total / max) * 100) + "%";
-      }
-      if (bucket.future) bar.classList.add("is-future");
+      bar.type = "button";
       if (bucket.context) bar.classList.add("is-context");
+      if (index && entries[index - 1].context && !bucket.context)
+        bar.classList.add("trend-boundary");
+      if (bucket.future) {
+        bar.classList.add("is-future");
+        bar.disabled = true;
+      }
       bar.setAttribute(
         "aria-label",
         tr("trend-bar-aria", {
@@ -230,44 +303,89 @@ export function install(ui) {
           count: bucket.total,
         }),
       );
-      if (bucket.total > 0) {
-        for (const c of ui.model.categoriesFor(bucket, ui.activeActor())) {
+      const stack = make("span", "trend-stack");
+      // Transform each total once. Segment proportions still reflect raw counts.
+      stack.style.height = position(bucket.total) * 100 + "%";
+      if (bucket.total) {
+        for (const c of shown) {
+          if (!bucket[c.id]) continue;
           const segment = make("span");
           segment.style.backgroundColor = c.color;
           segment.style.height = (bucket[c.id] / bucket.total) * 100 + "%";
-          bar.append(segment);
+          stack.append(segment);
         }
+      }
+      bar.append(stack);
+      if (index === maxIndex && peak > 0) {
+        const badge = make("span", "trend-peak", ui.number(peak));
+        badge.style.bottom = position(peak) * 100 + "%";
+        badge.dataset.edge =
+          index < density * 0.1 ? "start" : index >= density * 0.9 ? "end" : "";
+        bar.append(badge);
       }
       const heading =
         unit === "hour"
-          ? `${bucket.focusStart} · ${bucket.start}–${bucket.end}`
+          ? bucket.focusStart + " · " + bucket.start + "–" + bucket.end
           : bucket.start === bucket.end
             ? bucket.start
-            : `${bucket.start} — ${bucket.end}`;
-      hint(
-        bar,
-        heading,
-        breakdown(bucket),
-        bucket.future
-          ? null
-          : () => {
-              closeModal();
-              ui.focusRange(
-                bucket.focusStart || bucket.start,
-                bucket.focusEnd || bucket.end,
-                unit === "hour" ? index : null,
-              );
-            },
-      );
-      parent.append(bar);
+            : bucket.start + " — " + bucket.end;
+      const lines = [
+        activities(bucket.total),
+        ...shown
+          .filter((c) => bucket[c.id])
+          .map((c) =>
+            tr("breakdown-category", {
+              name: tr("category-" + c.id),
+              count: ui.number(bucket[c.id]),
+              percent: ((bucket[c.id] / bucket.total) * 100).toFixed(1),
+            }),
+          ),
+      ];
+      if (!bucket.future)
+        hint(bar, heading, lines, () => {
+          closeModal();
+          const single = shown.length === 1 && ui.activeType() === "all";
+          ui.trendDetail = hidden.size && !single ? new Set(hidden) : null;
+          ui.focusRange(
+            bucket.focusStart || bucket.start,
+            bucket.focusEnd || bucket.end,
+            unit === "hour" ? index : null,
+            single ? shown[0].id : undefined,
+          );
+        });
+      plot.append(bar);
+      if (labels.has(index)) {
+        const value =
+          index === last && density > 1
+            ? bucket.axisLabel || bucket.end
+            : bucket.start;
+        const label = make(
+          "span",
+          "",
+          unit === "hour"
+            ? value
+            : ui.date(
+                value,
+                unit === "month"
+                  ? { year: "2-digit", month: "short" }
+                  : { month: "numeric", day: "numeric" },
+              ),
+        );
+        label.style.left = ((index + 0.5) / density) * 100 + "%";
+        if (density > 5 && index === 0) label.className = "axis-start";
+        else if (density > 5 && index === last) label.className = "axis-end";
+        else if (steps === 4 && index !== Math.round(last / 2))
+          label.className = "axis-minor";
+        axis.append(label);
+      }
     });
-    return entries;
   }
   function expandTrend() {
     const panel = dialog(tr("trend-dialog-title")),
       controls = make("div", "segmented"),
-      chart = make("div", "trend-chart expanded-trend"),
-      axis = make("div", "trend-footer");
+      scaleControl = make("div", "trend-presets"),
+      legend = make("div", "trend-legend"),
+      chart = make("div", "trend-chart expanded-trend");
     const buttons = [];
     const defaultUnit = ui.model.recommendedTrendUnit(
       ui.period,
@@ -281,17 +399,10 @@ export function install(ui) {
         b.classList.toggle("selected", b.dataset.unit === unit);
         b.setAttribute("aria-pressed", String(b.dataset.unit === unit));
       });
-      const entries = drawTrend(chart, unit);
-      axis.replaceChildren(
-        make("span", "", entries[0]?.start || "—"),
-        make(
-          "span",
-          "",
-          unit === "hour"
-            ? entries.at(-1)?.axisLabel || entries.at(-1)?.end || "—"
-            : entries.at(-1)?.end || "—",
-        ),
-      );
+      drawTrend(chart, unit, scaleControl, legend, () => {
+        ui.renderTrend();
+        render(unit);
+      });
     }
     for (const unit of units) {
       const button = make("button", "", tr("trend-unit-" + unit));
@@ -303,16 +414,25 @@ export function install(ui) {
       buttons.push(button);
       controls.append(button);
     }
+    const tools = make("div", "trend-tools");
+    tools.append(controls, scaleControl);
     panel.append(
-      controls,
+      tools,
+      legend,
       chart,
-      axis,
       make("p", "subtle", tr("trend-dialog-note")),
     );
     render(defaultUnit);
   }
   function milestoneDetail(m) {
-    const reached = m.tier ? m.levels[m.tier - 1]?.reachedAt || null : null,
+    const reached = m.levels[m.tier - 1]?.reachedAt,
+      publication = ["publications", "formats", "coauthors"].includes(m.id),
+      dateLabel = (value) =>
+        ui.date(value, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        }),
       title = milestoneTitle(m),
       description = milestoneDescription(m),
       unitLabel = milestoneUnit(m),
@@ -320,13 +440,7 @@ export function install(ui) {
       panel = dialog(title),
       heading = panel.querySelector(".dialog-heading"),
       titleEl = heading?.querySelector("h2"),
-      reachedText = reached
-        ? ui.date(reached, {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          })
-        : null;
+      reachedText = reached != null ? dateLabel(reached) : null;
     panel.classList.add("badge-detail-dialog");
     panel.dataset.tier = String(m.tier || 0);
     if (heading && titleEl) {
@@ -341,6 +455,7 @@ export function install(ui) {
     stage.tabIndex = 0;
     stage.setAttribute("role", "button");
     stage.setAttribute("aria-label", tr("milestone-rotate"));
+    stage.title = tr("milestone-instruction");
     coin.dataset.tier = String(m.tier || 0);
 
     for (const z of [-3, -1.5, 0, 1.5, 3]) {
@@ -574,70 +689,47 @@ export function install(ui) {
       tierRow.append(make("span", "badge-tier-date", reachedText));
     }
 
-    const specs = make("dl", "badge-specs");
-    const valueRow = make("div", "badge-spec-row");
+    const specs = make("div", "badge-specs");
+    const valueRow = make("dl", "badge-spec-row");
+    const label = m.nextTier
+      ? ui.milestoneGoal(m)
+      : tr("milestone-recorded-label");
+    const value = m.nextTier
+      ? `${ui.number(m.metric)} / ${ui.number(m.target)}`
+      : `${ui.number(m.metric)} ${unitLabel}`;
     valueRow.append(
-      make("dt", "", tr("milestone-recorded-label")),
-      make("dd", "badge-spec-value", `${compact(m.metric)} ${unitLabel}`),
+      make("dt", "", label),
+      make(
+        "dd",
+        m.nextTier
+          ? "badge-spec-value badge-progress-ratio"
+          : "badge-spec-value",
+        value,
+      ),
     );
     specs.append(valueRow);
 
-    const progressLabel = m.nextTier
-        ? tr("milestone-progress-to", { tier: tier(m.nextTier) })
-        : tr("milestone-highest-tier"),
-      progressBlock = make("div", "badge-progress-block"),
-      progressHead = make("div", "badge-progress-head");
-    progressHead.append(make("span", "", progressLabel));
     if (m.nextTier) {
-      progressHead.append(
-        make(
-          "span",
-          "badge-progress-ratio",
-          `${compact(m.metric)} / ${compact(m.target)}`,
-        ),
-      );
+      const progressTrack = make("div", "badge-progress-track"),
+        progressFill = make("span", "badge-progress-fill"),
+        percent = Math.round(m.progress * 1000) / 10;
+      progressFill.dataset.tier = String(m.tier);
+      progressFill.style.width = percent + "%";
+      progressTrack.setAttribute("role", "progressbar");
+      progressTrack.setAttribute("aria-valuemin", "0");
+      progressTrack.setAttribute("aria-valuemax", "100");
+      progressTrack.setAttribute("aria-valuenow", String(percent));
+      progressTrack.setAttribute("aria-label", label);
+      progressTrack.append(progressFill);
+      specs.append(progressTrack);
     }
-    const progressTrack = make("div", "badge-progress-track"),
-      progressFill = make("span", "badge-progress-fill");
-    progressFill.dataset.tier = String(m.tier || 0);
-    progressFill.style.width = `${Math.round((m.tier >= 4 ? 1 : m.progress) * 100)}%`;
-    progressTrack.setAttribute("role", "progressbar");
-    progressTrack.setAttribute("aria-valuemin", "0");
-    progressTrack.setAttribute("aria-valuemax", "100");
-    progressTrack.setAttribute(
-      "aria-valuenow",
-      String(Math.round((m.tier >= 4 ? 1 : m.progress) * 100)),
-    );
-    progressTrack.setAttribute("aria-label", progressLabel);
-    progressTrack.append(progressFill);
-    progressBlock.append(progressHead, progressTrack);
-    specs.append(progressBlock);
-
-    const trackRow = make("div", "badge-spec-row badge-track-row"),
-      tierTrack = make("div", "tier-track");
-    m.levels.forEach((level, index) => {
-      const seg = make(
-        "span",
-        "tier-segment" + (level.reachedAt ? " reached" : ""),
-      );
-      seg.dataset.tier = String(index + 1);
-      const levelName = tier(level.name),
-        dateStr = level.reachedAt
-          ? ui.date(level.reachedAt, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })
-          : null;
-      seg.title = dateStr ? `${levelName} · ${dateStr}` : levelName;
-      tierTrack.append(seg);
-    });
-    trackRow.append(make("dt", "", tr("milestone-tier-history")), tierTrack);
-    specs.append(trackRow);
 
     const levels = make("ol", "milestone-levels");
+    levels.setAttribute("aria-label", tr("milestone-tier-history"));
     m.levels.forEach((level, index) => {
-      const row = make("li", level.reachedAt ? "reached" : "");
+      // Publications without a known date can still qualify for a tier.
+      const earned = index < m.tier;
+      const row = make("li", earned ? "reached" : "");
       row.dataset.tier = String(index + 1);
       const nameWrap = make("span", "milestone-level-name");
       nameWrap.append(
@@ -649,23 +741,40 @@ export function install(ui) {
         make(
           "span",
           "milestone-level-target",
-          `${compact(level.threshold)} ${unitLabel}`,
+          `${ui.number(level.threshold)} ${unitLabel}`,
         ),
         make(
           "small",
           "",
-          level.reachedAt
-            ? ui.date(level.reachedAt, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })
-            : tr("milestone-not-reached"),
+          !earned
+            ? tr("milestone-not-reached")
+            : level.reachedAt == null
+              ? tr("milestone-date-unknown")
+              : dateLabel(level.reachedAt),
         ),
       );
       levels.append(row);
     });
 
+    const actions = make("div", "badge-detail-actions");
+    if (publication || m.evidenceIDs?.length) {
+      const open = make(
+        "button",
+        "button badge-detail-action badge-view-action",
+        tr(
+          publication
+            ? "milestone-view-publications"
+            : "milestone-view-records",
+        ),
+      );
+      open.type = "button";
+      open.addEventListener("click", () => {
+        closeModal();
+        if (publication) ui.openMilestonePublications();
+        else ui.openMilestoneEvidence(m);
+      });
+      actions.append(open);
+    }
     const action = make(
       "button",
       "tooltip-action badge-detail-action badge-share-action",
@@ -678,20 +787,21 @@ export function install(ui) {
       ui.openBadgeShareDialog?.(m);
     });
 
+    actions.append(action);
+
     panel.append(
       stage,
-      make("p", "coin-instruction", tr("milestone-instruction")),
       tierRow,
       specs,
       levels,
       make(
         "p",
         "subtle badge-detail-footnote",
-        ["publications", "formats", "coauthors"].includes(m.id)
-          ? tr("milestone-publications-note")
-          : tr("milestone-detail-note"),
+        tr(
+          publication ? "milestone-publications-note" : "milestone-detail-note",
+        ),
       ),
-      action,
+      actions,
     );
   }
   const pref = "extensions.zotero.zotracer.dashboard.theme";
@@ -730,13 +840,14 @@ export function install(ui) {
     .addEventListener("change", applyTheme);
   function setTheme(choice) {
     if (!["light", "dark", "system"].includes(choice)) return;
-    theme = choice;
     try {
-      Zotero.Prefs.set(pref, theme, true);
+      if (typeof Zotero !== "undefined") Zotero.Prefs.set(pref, choice, true);
     } catch {
-      /* preview without native preferences */
+      return false;
     }
+    theme = choice;
     applyTheme();
+    return true;
   }
   // Shared with the settings view so both controls stay in sync.
   ui.getTheme = () => theme;
@@ -797,9 +908,16 @@ export function install(ui) {
   }
   function sortHeaders(id, keys, stateName, render) {
     const table = ui.byId(id).closest("table");
+    const currentSort = () =>
+      stateName === "rankSort"
+        ? ui.rankingSort()
+        : ui.dailySort || { key: "date", direction: "descending" };
+    const sort = currentSort();
     [...table.querySelectorAll("thead th")].forEach((th, i) => {
       const key = keys[i];
       if (!key) return;
+      if (stateName === "rankSort" && key === "articles")
+        th.hidden = ui.ranking === "articles";
       // Fluent may still be applying, so read the label from the message id.
       const label = th.dataset.l10nId
         ? tr(th.dataset.l10nId.replace(/^zotracer-/, ""))
@@ -815,10 +933,7 @@ export function install(ui) {
         }
         th.replaceChildren(button);
         button.addEventListener("click", () => {
-          const old = ui[stateName] || {
-            key: stateName === "dailySort" ? "date" : "count",
-            direction: "descending",
-          };
+          const old = currentSort();
           ui[stateName] = {
             key,
             direction:
@@ -833,10 +948,8 @@ export function install(ui) {
           render();
         });
       } else if (th.dataset.l10nId) button.textContent = label;
-      const selected =
-        (ui[stateName]?.key ||
-          (stateName === "dailySort" ? "date" : "count")) === key;
-      const direction = ui[stateName]?.direction || "descending";
+      const selected = sort.key === key;
+      const direction = sort.direction;
       th.setAttribute("aria-sort", selected ? direction : "none");
       button.dataset.direction = selected ? direction : "";
     });
@@ -852,10 +965,6 @@ export function install(ui) {
     this.byId("github-link").addEventListener("click", () =>
       Zotero.launchURL("https://github.com/etShaw-zh/zotracer"),
     );
-    this.byId("milestone-suggest").addEventListener("click", (event) => {
-      event.preventDefault();
-      Zotero.launchURL("https://github.com/etShaw-zh/zotracer/issues/new");
-    });
     this.byId("expand-trend").addEventListener("click", expandTrend);
     doc.addEventListener("pointerdown", (e) => {
       if (tooltip && !tooltip.contains(e.target) && !anchor?.contains(e.target))
@@ -930,24 +1039,20 @@ export function install(ui) {
       this.range,
       this.filtered,
     );
-    const entries = drawTrend(this.byId("activity-trend"), unit);
     this.text("trend-caption", tr("trend-caption-" + unit));
-    this.text("trend-start", entries[0]?.start || "—");
-    this.text(
-      "trend-end",
-      unit === "hour"
-        ? entries.at(-1)?.axisLabel || entries.at(-1)?.end || "—"
-        : entries.at(-1)?.end || "—",
+    drawTrend(
+      this.byId("activity-trend"),
+      unit,
+      this.byId("trend-presets"),
+      this.byId("trend-legend"),
+      () => this.renderTrend(),
     );
   };
   const daily = ui.renderDaily;
   ui.renderDaily = function () {
     daily.call(this);
-    sortHeaders(
-      "daily-rows",
-      ["date", "total", "articles", ...this.activityColumns()],
-      "dailySort",
-      () => this.renderDaily(),
+    sortHeaders("daily-rows", this.dailyColumns(), "dailySort", () =>
+      this.renderDaily(),
     );
   };
   const rankings = ui.renderRankings;
@@ -956,38 +1061,42 @@ export function install(ui) {
     sortHeaders(
       "ranking-rows",
       [
-        "canonicalRank",
+        null, // Position in the current sort order.
         "title",
         "articles",
-        "count",
-        ...this.activityColumns(),
+        ...this.rankingMetrics(),
         "lastSeen",
         "share",
       ],
       "rankSort",
-      () => this.renderRankings(),
+      () => {
+        this.renderRankings();
+        this.byId("ranking-rows").closest(".table-scroll").scrollTop = 0;
+      },
     );
   };
   const milestones = ui.renderMilestones;
-  ui.renderMilestones = function () {
-    milestones.call(this);
+  ui.renderMilestones = function (options) {
+    if (this.loadedFrom != null) return;
+    milestones.call(this, options);
     const byId = new Map(this.getMilestones().map((m) => [m.id, m]));
-    [...this.byId("milestone-grid").children].forEach((card, index) => {
-      const m =
-        byId.get(card.dataset.milestoneId) || this.getMilestones()[index];
-      if (!m) return;
+    for (const card of this.byId("milestone-grid").children) {
+      const m = byId.get(card.dataset.milestoneId);
+      if (!m) continue;
       card.setAttribute(
         "aria-label",
         tr("milestone-card-aria", {
           title: milestoneTitle(m),
           tier: tier(m.tierName),
-          metric: compact(m.metric),
+          metric: this.number(m.metric),
           unit: milestoneUnit(m),
-          next: nextText(m),
+          next: m.nextTier
+            ? this.milestoneGoal(m)
+            : tr("milestone-highest-tier"),
         }),
       );
       card.addEventListener("click", () => milestoneDetail(m));
-    });
+    }
   };
   const render = ui.render;
   ui.render = function () {

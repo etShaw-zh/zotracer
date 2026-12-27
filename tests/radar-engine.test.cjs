@@ -1,9 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS } = require("./helpers/sqlite.cjs");
-const { rankRadar, radarIdentity, buildRadarProfile } = loadTS(
-  "src/modules/radarEngine.ts",
-);
+const { rankRadar, radarIdentity } = loadTS("src/modules/radarEngine.ts");
 const { radarDefaults } = loadTS("src/modules/radarTypes.ts");
 
 const day = 86400000;
@@ -31,7 +29,22 @@ function local(key, title, extra) {
   return paper(key, title, { libraryId: 1, sources: [], ...extra });
 }
 function reads(key, extra) {
+  const last = extra?.lastAt ?? now - day;
+  const days = Array.from({ length: extra?.days ?? 1 }, (_, i) => {
+    const date = new Date(last - 15 * i * day);
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  }).reverse();
   return {
+    activeDays: days,
+    readingDays: days,
+    agentDays: [],
+    agentDetailDays: [],
+    agentReads: 0,
+    agentDetails: 0,
     libraryId: 1,
     key,
     days: 1,
@@ -52,7 +65,7 @@ function rank(
     signals,
     { ...radarDefaults, ...settings },
     new Set(seen),
-    useful,
+    useful.map((paper) => ({ paper, at: now })),
     now,
   );
 }
@@ -99,42 +112,6 @@ test("Article identity merges DOI aliases, retains richer RSS data and checks pe
   assert.equal(
     rank([first, { ...third, doi: "10.1111/different" }]).eligible,
     2,
-  );
-});
-
-test("a corrected title in the overlap matches the same native feed item across days", () => {
-  const original = paper("PAPER001", "Networks in classrooms", {
-    addedAt: now - 30 * 60000,
-  });
-  const revision = { ...original, title: "Networks in online classrooms" };
-  const otherFeed = { ...revision, libraryId: 6, itemId: 20 };
-  const seen = [radarIdentity(original), "feed:5:PAPER001"];
-  assert.notEqual(radarIdentity(original), radarIdentity(revision));
-  assert.equal(rank([revision], { seen }).eligible, 0);
-  assert.equal(rank([otherFeed], { seen }).eligible, 1);
-  assert.equal(rank([otherFeed, revision], { seen }).eligible, 0);
-  assert.equal(
-    rank([{ ...revision, doi: "10.1234/article" }], { seen }).eligible,
-    0,
-  );
-});
-
-test("a corrected DOI-less copy cannot suppress a different DOI by borrowing its title", () => {
-  const raw = paper("RAW", "Networks across classrooms");
-  const prior = paper("RICH", raw.title, { doi: "10.1234/old", libraryId: 6 });
-  const useful = rank([raw, prior]).shortlist[0].paper;
-  const changed = { ...raw, title: "Networks across multiple classrooms" };
-  assert.equal(rank([changed], { useful: [useful] }).eligible, 0);
-  const other = paper("NEW", changed.title, { doi: "10.1234/new" });
-  for (const candidates of [
-    [changed, other],
-    [other, changed],
-  ]) {
-    assert.deepEqual(ids(rank(candidates, { useful: [useful] })), ["NEW"]);
-  }
-  assert.equal(
-    rank([{ ...changed, doi: other.doi }], { useful: [useful] }).eligible,
-    1,
   );
 });
 
@@ -329,10 +306,10 @@ test("Profiles distinguish repeated reads, recent engagement, emerging topics an
     reads("E", { days: 5 }),
   ];
   const settings = { ...radarDefaults, pinned: ["fossils"], muted: ["muted"] };
-  const profile = buildRadarProfile(library, signals, settings, [], now);
+  const { profile, generated } = rank([], { library, signals, settings });
   assert.ok(profile.core.includes("peer feedback"));
-  assert.ok(profile.recent.includes("写作反思"));
-  assert.ok(profile.emerging.includes("ecosystem resilience"));
+  assert.ok(profile.recent.includes("同伴互评"));
+  assert.ok(!profile.emerging.includes("ecosystem resilience"));
   assert.deepEqual(Array.from(profile.methods), ["mixed methods"]);
   assert.deepEqual(Array.from(profile.representatives), [
     library[0].title,
@@ -343,7 +320,7 @@ test("Profiles distinguish repeated reads, recent engagement, emerging topics an
     /ancient|muted|private|confidential|fossils/i,
   );
   assert.equal(profile.updatedAt, now);
-  assert.deepEqual(profile, rank([], { library, signals, settings }).profile);
+  assert.deepEqual({ ...profile }, { ...generated.profile });
 });
 
 test("Rare title phrases and cross-language methods identify different source papers even beyond the profiling year", () => {
@@ -393,7 +370,8 @@ test("Explicit topic and method edits boost local matches without restricting di
   });
   assert.deepEqual(ids(result).slice(0, 2).sort(), ["3", "4"]);
   assert.deepEqual(ids(result).slice(2).sort(), ["1", "2"]);
-  assert.deepEqual(result.profile, before.profile);
+  assert.deepEqual(result.generated.profile, before.generated.profile);
+  assert.deepEqual(Array.from(result.profile.methods), ["Mixed methods"]);
   assert.equal(result.candidates.length, 5);
   assert.ok(
     result.shortlist
@@ -435,42 +413,161 @@ test("AI receives at most five distinct reference options and the local report s
   assert.ok(candidates[0].references.every((ref) => ref.key.startsWith("A")));
 });
 
-test("merged copies prefer native values and name only supplements actually retained", () => {
-  const title = "Same research paper with two official feed copies";
-  const doi = "10.1111/two";
-  const native = paper("A", title, {
-    doi,
-    journal: "Official journal",
-    date: "",
-    abstract: "A longer official abstract",
-  });
-  const extra = paper("B", title, {
-    doi,
-    journal: "Remote",
-    date: "2026-09-01",
-    issn: "1573-7608",
-    supplement: {
-      fields: ["date", "journal", "issn", "doi"],
-      verifiedAt: now,
-      stale: true,
-      dateMeaning: "issue",
+test("profile weights separate questions from methods and match both languages and acronyms", () => {
+  const arrivals = [
+    paper("A", "Social network analysis of freight corridors"),
+    paper("B", "Peer assessment in classrooms"),
+    paper("C", "Peer assessment through stochastic actor-oriented models"),
+    paper("D", "Dialogic teaching across classrooms"),
+    paper("E", "Contemporary approaches", {
+      abstract: "Grounded theory for freight logistics",
+    }),
+  ];
+  const settings = {
+    profileEdits: {
+      recent: ["同伴互评"],
+      core: ["对话教学"],
+      methods: ["社会网络分析", "SAOM", "扎根理论"],
     },
+  };
+  const result = rank(arrivals, { settings });
+  assert.equal(ids(result)[0], "C");
+  const byKey = Object.fromEntries(
+    result.shortlist.map((e) => [e.paper.key, e]),
+  );
+  assert.deepEqual(
+    Array.from(byKey.C.reasons, (r) => r.kind),
+    ["recent", "methods"],
+  );
+  assert.equal(byKey.B.tier, "priority");
+  assert.equal(byKey.D.tier, "priority");
+  assert.equal(byKey.A.tier, "watch");
+  assert.equal(byKey.E.tier, "watch");
+  assert.ok(result.shortlist.every((e) => !("ranking" in e)));
+  assert.ok(
+    result.candidates[0].ranking.score < result.candidates[1].ranking.score,
+  );
+  assert.equal(rank(arrivals, { settings: { muted: ["SAOM"] } }).eligible, 4);
+  assert.equal(
+    rank(arrivals, { settings: { pinned: ["SNA"] } }).shortlist[0].paper.key,
+    "A",
+  );
+});
+
+test("representative titles and diverse topics inform local selection without model-only fields", () => {
+  const pool = Array.from({ length: 8 }, (_, i) =>
+    paper("A" + i, "Peer assessment at site " + i),
+  );
+  pool.push(
+    paper("B", "Teaching interaction among peers"),
+    paper("C", "Collaboration in CSCL"),
+  );
+  const settings = {
+    profileEdits: {
+      recent: ["同伴互评"],
+      core: ["教学交互"],
+      representatives: ["Computer supported collaborative learning in schools"],
+    },
+  };
+  const out = rank(pool, { settings });
+  assert.ok(ids(out).slice(0, 3).includes("B"));
+  assert.ok(
+    out.shortlist
+      .find((e) => e.paper.key === "C")
+      .reasons.some((r) => r.kind === "representatives"),
+  );
+  assert.equal(out.candidates.length, 10);
+  const plain = rank(pool, {
+    settings: { profileEdits: { recent: ["同伴互评"] } },
   });
-  const [result] = rank([native, extra]).shortlist;
-  assert.equal(result.paper.journal, native.journal);
-  assert.equal(result.paper.date, extra.date);
-  assert.equal(result.paper.issn, extra.issn);
-  assert.deepEqual([...result.paper.supplement.fields].sort(), [
-    "date",
-    "issn",
-  ]);
-  assert.equal(result.paper.supplement.dateMeaning, "issue");
-  assert.ok(result.paper.supplement.stale);
-  const [complete] = rank([
-    { ...native, date: "2025", issn: "1573-7608" },
-    { ...extra, abstract: native.abstract + " and more" },
-  ]).shortlist;
-  assert.equal(complete.paper.journal, native.journal);
-  assert.equal(complete.paper.date, "2025");
-  assert.equal(complete.paper.supplement, undefined);
+  assert.ok(!ids(plain).includes("C"));
+});
+
+test("one hundred unread imports cannot outrank a deliberate read or become an automatic interest", () => {
+  const library = [
+    local("A", "Adolescent friendship"),
+    ...Array.from({ length: 100 }, (_, i) =>
+      local("I" + i, "Protein dynamics in specimen " + i),
+    ),
+  ];
+  const out = rank(
+    [
+      paper("P", "Protein dynamics of enzymes"),
+      paper("F", "Adolescent friendship in classrooms"),
+    ],
+    { library, signals: [reads("A", { notes: 1, highlights: 1 })] },
+  );
+  assert.equal(ids(out)[0], "F");
+  assert.doesNotMatch(JSON.stringify(out.profile), /protein/i);
+  assert.ok(
+    !out.shortlist.some((e) => e.paper.key === "P" && e.tier === "priority"),
+  );
+});
+
+test("feedback decays, expires, and respects explicit pins and exclusions across languages", () => {
+  const pp = paper("A", "Peer assessment for classroom teaching");
+  const topic = paper("B", "同伴互评与写作");
+  const trial = (value, ago, settings = {}) =>
+    rankRadar(
+      { candidates: [topic], library: [] },
+      [],
+      { ...radarDefaults, ...settings },
+      new Set(),
+      [{ value, paper: pp, at: now - ago * day }],
+      now,
+    );
+  const score = (value, age) => trial(value, age).candidates[0].ranking.score;
+  assert.ok(score("more", 0) > score("useful", 0));
+  assert.ok(score("useful", 0) > score("useful", 30));
+  assert.equal(score("more", 400), 0);
+  assert.equal(trial("more", 400).profile.recent.length, 0);
+  assert.equal(trial("less", 1).candidates[0].ranking.reduced, true);
+  assert.equal(trial("less", 1).shortlist.length, 0);
+  assert.equal(
+    trial("less", 1, { pinned: ["peer assessment"] }).shortlist[0].tier,
+    "priority",
+  );
+  assert.equal(
+    trial("more", 1, { pinned: ["peer assessment"], muted: ["同伴互评"] })
+      .eligible,
+    0,
+  );
+});
+
+test("Chinese-adjacent acronyms share pin and exclusion rules without matching inside Latin words", () => {
+  const papers = [
+    "一个SAOM模型",
+    "S.A.O.M. and classroom ties",
+    "随机行动者导向模型研究",
+    "SAOMetrics in classrooms",
+  ].map((s, i) => paper(String(i), s));
+  assert.deepEqual(
+    ids(rank(papers, { settings: { pinned: ["SAOM"] } })).sort(),
+    ["0", "1", "2"],
+  );
+  assert.equal(
+    rank(papers, { settings: { muted: ["随机行动者导向模型"] } }).eligible,
+    1,
+  );
+  assert.equal(
+    rank(papers, { settings: { pinned: ["SAOM"], muted: ["SAOM"] } }).shortlist
+      .length,
+    0,
+  );
+});
+
+test("method-only feedback gives a limited cross-language preference without creating a priority", () => {
+  const proposal = paper("A", "Social network analysis in practice");
+  const vote = paper("B", "社会网络分析");
+  const check = (value) =>
+    rankRadar(
+      { library: [], candidates: [proposal] },
+      [],
+      radarDefaults,
+      new Set(),
+      [{ paper: vote, at: now, value }],
+      now,
+    );
+  assert.equal(check("more").shortlist[0].tier, "watch");
+  assert.equal(check("less").candidates[0].ranking.reduced, true);
 });

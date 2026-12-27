@@ -1,43 +1,20 @@
 /* global Zotero, Cc, Ci */
 const root = globalThis;
 import L10n from "./l10n.mjs";
+import { LANGUAGES, STATUS_METRICS } from "./settings-options.mjs";
+import { createCollectionPicker } from "./settings-collections.mjs";
+import { createFlomoSettings } from "./settings-flomo.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
 const RELEASES =
   "https://api.github.com/repos/etShaw-zh/zotracer/releases/latest";
 const THEMES = ["light", "dark", "system"];
-const LANGUAGES = [
-  ["auto", "settings-language-auto"],
-  ["en-US", "settings-language-en"],
-  ["zh-CN", "settings-language-zh"],
-  ["ja-JP", "settings-language-ja"],
-  ["de-DE", "settings-language-de"],
-  ["es-ES", "settings-language-es"],
-  ["ko-KR", "settings-language-ko"],
-  ["fr-FR", "settings-language-fr"],
-  ["pt-BR", "settings-language-pt"],
-];
 const TABS = ["personal", "status", "app", "ai", "developer"];
 // The title-bar pill lives outside the dashboard, so its prefs sit on the
 // addon branch rather than the dashboard one.
 const STATUS_PREFIX = "extensions.zotero.zotracer.statusWidget.";
 const UPDATES_PREFIX = "extensions.zotero.zotracer.updates.";
-const STATUS_METRICS = [
-  ["today", "settings-status-metric-today"],
-  ["week", "settings-status-metric-week"],
-  ["month", "settings-status-metric-month"],
-  ["streak", "settings-status-metric-streak"],
-  ["total", "settings-status-metric-total"],
-  ["days", "settings-status-metric-days"],
-];
-const STAT_ROWS = [
-  ["settings-stats-activities", "activities"],
-  ["settings-stats-items", "items"],
-  ["settings-stats-articles", "articles"],
-  ["settings-stats-journals", "journals"],
-  ["settings-stats-authors", "authors"],
-  ["settings-stats-contents", "contents"],
-];
+const OVERVIEW_KEYS = ["activities", "articles", "authors", "journals"];
 
 function validCheckTime(value) {
   const time = Number(value);
@@ -145,8 +122,8 @@ function attach(ui, zotero, win) {
     update: { status: "idle", version: "", url: "", error: "", checkedAt: 0 },
     data: { status: "idle", mode: "", message: "", error: "" },
     stats: { status: "idle", value: null, error: "" },
-    telemetry: { status: "idle", error: "", sentAt: 0 },
   };
+  const initialLanguage = readPref(zotero, "language", "auto");
   const updater = zotero.ZoTracer?.Updater;
   let installState = updater?.getState() || { status: "idle" };
   const updateBusy = () =>
@@ -219,48 +196,29 @@ function attach(ui, zotero, win) {
     draw();
     if (active) ui.byId(active)?.focus?.({ preventScroll: true });
   }
-  function card(parent, titleId, descriptionId) {
+  function group(panel, key) {
+    const section = node("section", "settings-group");
+    section.id = "settings-group-" + key;
+    const title = node(
+      "h2",
+      "settings-section-heading",
+      tr("settings-section-" + key),
+    );
+    title.id = section.id + "-title";
+    section.setAttribute("aria-labelledby", title.id);
+    section.append(title);
+    panel.append(section);
+    return section;
+  }
+  function card(parent, titleId, icon, note) {
     const section = node("section", "settings-setting");
     const label = node("div", "settings-setting-label");
-    const icons = {
-      "settings-appearance-title": "sun",
-      "settings-language-title": "people",
-      "settings-update-title": "refresh",
-      "settings-data-title": "download",
-      "settings-history-title": "history",
-      "settings-chartero-title": "book",
-      "settings-debug-title": "settings",
-      "settings-telemetry-title": "share",
-      "settings-stats-title": "layers",
-      "settings-updates-title": "award",
-    };
-    if (ui.icon) label.append(ui.icon(icons[titleId] || "settings"));
+    if (icon && ui.icon) label.append(ui.icon(icon));
     label.append(node("h3", "", tr(titleId)));
+    if (note) label.append(node("span", "settings-setting-note", tr(note)));
     const body = node("div", "settings-setting-controls");
     section.append(label, body);
     controlLabels.set(body, label);
-    if (titleId === "settings-data-title")
-      label.append(
-        node("small", "settings-setting-note", tr("settings-data-merge-note")),
-      );
-    if (
-      descriptionId &&
-      titleId !== "settings-appearance-title" &&
-      titleId !== "settings-language-title" &&
-      ![
-        "settings-history-title",
-        "settings-chartero-title",
-        "settings-data-title",
-      ].includes(titleId)
-    ) {
-      const help = disclosure(
-        "settings-more-info",
-        "settings-details settings-row-help",
-        "settings-help-" + titleId,
-      );
-      help.append(node("p", "settings-description", tr(descriptionId)));
-      body.append(help);
-    }
     parent.append(section);
     return body;
   }
@@ -276,35 +234,48 @@ function attach(ui, zotero, win) {
     });
     return details;
   }
-  function iconButton(element, labelId, iconName) {
-    element.className = "settings-icon-button";
-    element.textContent = "";
+  function refreshButton(element, labelId) {
+    if (ui.icon) element.append(ui.icon("refresh"));
     element.setAttribute("aria-label", tr(labelId));
     element.title = tr(labelId);
-    if (ui.icon) element.append(ui.icon(iconName));
-    return element;
   }
-  function sectionHeading(panel, id) {
-    panel.append(node("h3", "settings-section-heading", tr(id)));
+
+  // A settings redraw can happen while history is being read or reminders are
+  // being prepared. Keep feedback tied to the originating control across it.
+  const messages = new Map();
+  function feedback(parent, id) {
+    const line = node(
+      "span",
+      "settings-status settings-feedback",
+      messages.get(id) || "",
+    );
+    line.id = id + "-feedback";
+    line.setAttribute("role", "status");
+    (controlLabels.get(parent) || parent).append(line);
+    return (key = "") => {
+      const text = key ? tr(key) : "";
+      if (text) messages.set(id, text);
+      else messages.delete(id);
+      (ui.byId(line.id) || line).textContent = text;
+    };
   }
-  function switchRow(
-    parent,
-    labelId,
-    checked,
-    onChange,
-    id,
-    visibleLabel = true,
-  ) {
+
+  function switchRow(parent, labelId, checked, onChange, id) {
     const label = node("label", "settings-switch");
     const input = node("input", "");
+    const notify = feedback(parent, id);
     input.type = "checkbox";
     input.setAttribute("role", "switch");
     input.checked = !!checked;
     input.id = id;
-    input.addEventListener("change", () => onChange(input.checked));
+    input.addEventListener("change", () => {
+      notify();
+      if (onChange(input.checked, notify) === false) {
+        input.checked = !input.checked;
+        notify("settings-save-failed");
+      }
+    });
     label.append(node("span", "", tr(labelId)), input);
-    if (id.startsWith("settings-updates-") || id === "settings-status-enabled")
-      label.className += " settings-switch-labeled";
     parent.append(label);
     return input;
   }
@@ -318,182 +289,31 @@ function attach(ui, zotero, win) {
     return status;
   }
 
-  let collectionDraft;
-  let collectionSearch = "";
-  let collectionsSaved = false;
-  function buildCollectionPicker(panel) {
-    const pref = "excludedCollections";
-    if (!collectionDraft) {
-      let saved;
-      try {
-        saved = JSON.parse(readPref(zotero, pref, "[]"));
-      } catch {
-        saved = [];
-      }
-      collectionDraft = new Set(Array.isArray(saved) ? saved : []);
-    }
-    const details = disclosure(
-      "settings-collections-title",
-      "settings-details settings-collections",
-      "settings-collections",
-    );
-    panel.append(details);
-    let built = false;
-    function populate() {
-      if (!details.open || built) return;
-      built = true;
-      const search = node("input", "settings-select");
-      search.type = "search";
-      search.placeholder = tr("settings-collections-search");
-      search.setAttribute("aria-label", search.placeholder);
-      search.id = "settings-collections-search";
-      search.value = collectionSearch;
-      const list = node("div", "settings-collection-list");
-      const status = node("span", "settings-note");
-      status.setAttribute("role", "status");
-      if (collectionsSaved) status.textContent = tr("settings-updates-saved");
-      const entries = [];
-      for (const lib of zotero.Libraries?.getAll?.() || []) {
-        if (!["user", "group"].includes(lib.libraryType)) continue;
-        try {
-          const items = zotero.Collections.getByLibrary(
-            lib.libraryID,
-            true,
-          ).filter((c) => !c.deleted);
-          const byId = new Map(items.map((c) => [c.id, c]));
-          for (const c of items) {
-            const names = [],
-              seen = new Set();
-            for (
-              let parent = c;
-              parent && !seen.has(parent.id);
-              parent = byId.get(parent.parentID)
-            ) {
-              names.unshift(parent.name);
-              seen.add(parent.id);
-            }
-            const path = [
-              lib.name || zotero.Libraries.getName(lib.libraryID),
-              ...names,
-            ].join(" / ");
-            const ancestors = [...seen]
-              .slice(1)
-              .map((id) => lib.libraryID + ":" + byId.get(id).key);
-            entries.push({ key: lib.libraryID + ":" + c.key, path, ancestors });
-          }
-        } catch (error) {
-          ui.debug?.("collections", String(error));
-          status.textContent = tr("settings-updates-failed");
-        }
-      }
-      entries.sort((a, b) => a.path.localeCompare(b.path));
-      const visible = new Map();
-      const syncChecks = () => {
-        for (const [check, { key, ancestors }] of visible) {
-          check.disabled = ancestors.some((k) => collectionDraft.has(k));
-          check.checked = check.disabled || collectionDraft.has(key);
-        }
-        clear.disabled = !collectionDraft.size;
-        apply.disabled =
-          JSON.stringify([...collectionDraft].sort()) ===
-          readPref(zotero, pref, "[]");
-      };
-      function render() {
-        visible.clear();
-        const query = collectionSearch.trim().toLocaleLowerCase();
-        const labels = [];
-        for (const { key, path, ancestors } of entries) {
-          if (query && !path.toLocaleLowerCase().includes(query)) continue;
-          const label = node("label", "settings-collection-option");
-          const check = node("input");
-          check.type = "checkbox";
-          check.value = key;
-          visible.set(check, { key, ancestors });
-          check.addEventListener("change", () => {
-            if (check.checked) collectionDraft.add(key);
-            else collectionDraft.delete(key);
-            collectionsSaved = false;
-            syncChecks();
-            status.textContent = "";
-          });
-          label.append(check, node("span", "", path));
-          labels.push(label);
-        }
-        syncChecks();
-        list.replaceChildren(
-          ...(labels.length
-            ? labels
-            : [node("p", "settings-note", tr("settings-collections-empty"))]),
-        );
-      }
-      search.addEventListener("input", () => {
-        collectionSearch = search.value;
-        render();
-      });
-      const clear = button(
-        tr("settings-collections-clear"),
-        () => {
-          collectionDraft.clear();
-          collectionsSaved = false;
-          collectionSearch = search.value = "";
-          status.textContent = "";
-          render();
-        },
-        "settings-button",
-      );
-      clear.id = "settings-collections-clear";
-      const apply = button(
-        tr("settings-collections-apply"),
-        async () => {
-          if (
-            !writePref(
-              zotero,
-              pref,
-              JSON.stringify([...collectionDraft].sort()),
-            )
-          ) {
-            status.textContent = tr("settings-updates-failed");
-            return;
-          }
-          collectionSearch = search.value = "";
-          collectionsSaved = true;
-          status.textContent = tr("settings-updates-saved");
-          render();
-          await ui.loadData?.();
-        },
-        "button primary",
-      );
-      apply.id = "settings-collections-apply";
-      const actions = node("div", "settings-row");
-      actions.append(status, clear, apply);
-      details.append(
-        node("p", "settings-description", tr("settings-collections-note")),
-        search,
-        list,
-        actions,
-      );
-      render();
-    }
-    details.addEventListener("toggle", populate);
-    populate();
-  }
+  const buildCollectionPicker = createCollectionPicker({
+    ui,
+    zotero,
+    disclosure,
+    button,
+    node,
+  });
 
-  function buildPersonal(panel) {
-    sectionHeading(panel, "settings-section-interface");
-    const appearance = card(
-      panel,
-      "settings-appearance-title",
-      "settings-appearance-description",
-    );
-    const group = node("div", "settings-segmented");
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", tr("settings-appearance-title"));
+  function buildPersonal(parent) {
+    const panel = group(parent, "interface");
+    const appearance = card(panel, "settings-appearance-title", "sun");
+    const themeFeedback = feedback(appearance, "settings-theme");
+    const choices = node("div", "settings-segmented");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", tr("settings-appearance-title"));
     const current = ui.getTheme?.() || "system";
     for (const choice of THEMES) {
       const segment = button(
         tr("theme-" + choice),
         () => {
-          ui.setTheme?.(choice);
+          if (ui.setTheme?.(choice) === false) {
+            themeFeedback("settings-save-failed");
+            return;
+          }
+          themeFeedback();
           ui.debug?.("theme", choice);
           redraw();
         },
@@ -503,17 +323,15 @@ function attach(ui, zotero, win) {
         segment.append(
           ui.icon({ light: "sun", dark: "moon", system: "monitor" }[choice]),
         );
+      segment.id = "settings-theme-" + choice;
       segment.dataset.themeChoice = choice;
       segment.setAttribute("aria-pressed", String(current === choice));
-      group.append(segment);
+      choices.append(segment);
     }
-    appearance.append(group);
+    appearance.append(choices);
 
-    const language = card(
-      panel,
-      "settings-language-title",
-      "settings-language-description",
-    );
+    const language = card(panel, "settings-language-title", "globe");
+    const languageFeedback = feedback(language, "settings-language");
     const row = node("div", "settings-row");
     const select = node("select", "settings-select");
     select.id = "settings-language";
@@ -525,8 +343,13 @@ function attach(ui, zotero, win) {
     }
     select.value = readPref(zotero, "language", "auto");
     select.addEventListener("change", () => {
-      writePref(zotero, "language", select.value);
-      state.languagePending = true;
+      if (!writePref(zotero, "language", select.value)) {
+        select.value = readPref(zotero, "language", initialLanguage);
+        languageFeedback("settings-save-failed");
+        return;
+      }
+      languageFeedback();
+      state.languagePending = select.value !== initialLanguage;
       ui.debug?.("language", select.value);
       redraw();
     });
@@ -546,216 +369,164 @@ function attach(ui, zotero, win) {
   }
 
   function buildStatusPanel(panel) {
-    buildStatusBar(panel);
-    buildUpdates(panel);
-  }
-
-  function settingRow(parent, labelId, noteId = "") {
-    const row = node("section", "settings-setting");
-    const label = node("div", "settings-setting-label");
-    label.append(node("h3", "", tr(labelId)));
-    if (noteId) label.append(node("span", "settings-setting-note", tr(noteId)));
-    const controls = node("div", "settings-setting-controls");
-    row.append(label, controls);
-    parent.append(row);
-    return controls;
-  }
-
-  function settingSwitch(parent, labelId, checked, onChange, id, noteId = "") {
-    const controls = settingRow(parent, labelId, noteId);
-    return switchRow(controls, labelId, checked, onChange, id, false);
-  }
-
-  function settingSelect(
-    parent,
-    labelId,
-    values,
-    fallback,
-    key,
-    renderPreview,
-  ) {
-    const controls = settingRow(parent, labelId);
-    const select = node("select", "settings-select");
-    select.id = "settings-status-" + key;
-    select.setAttribute("aria-label", tr(labelId));
-    for (const [value, optionId] of values) {
-      const option = node("option", "", tr(optionId));
-      option.value = value;
-      select.append(option);
-    }
-    select.value = readStatusPref(zotero, key, fallback);
-    select.addEventListener("change", () => {
-      writeStatusPref(zotero, key, select.value);
-      ui.debug?.("status bar " + key, select.value);
-      renderPreview();
-    });
-    controls.append(select);
-    return select;
+    buildStatusBar(group(panel, "status"));
+    buildUpdates(group(panel, "updates"));
   }
 
   function buildStatusBar(panel) {
-    sectionHeading(panel, "settings-section-status");
-    settingSwitch(
+    const title = card(
       panel,
+      "settings-status-title",
+      "monitor",
+      "settings-status-description",
+    );
+    const fields = node("div", "settings-metrics");
+    const preview = node("output", "status-preview");
+    preview.id = "settings-preview";
+    preview.setAttribute("aria-label", tr("settings-preview"));
+    let summary;
+    const enabled = switchRow(
+      title,
       "settings-status-title",
       readStatusPref(zotero, "enabled", true) !== false,
       (checked) => {
-        writeStatusPref(zotero, "enabled", checked);
+        if (!writeStatusPref(zotero, "enabled", checked)) return false;
+        sync();
         ui.debug?.("status bar visible", checked);
       },
       "settings-status-enabled",
-      "settings-status-description",
     );
-    const preview = node("output", "status-preview");
-    let summary;
-    function renderPreview() {
-      preview.textContent = [primary, secondary]
-        .filter((s) => s.value !== "none")
-        .map((s) => {
-          const label = STATUS_METRICS.find(([k]) => k === s.value)?.[1];
-          return label
-            ? tr(label) + " " + (summary ? ui.compact(summary[s.value]) : "…")
-            : "";
-        })
-        .join("  ·  ");
+    const selects = ["primary", "secondary"].map((key, index) => {
+      const labelId = "settings-status-" + key;
+      const controls = card(fields, labelId);
+      const select = node("select", "settings-select");
+      select.id = labelId;
+      select.setAttribute("aria-label", tr(labelId));
+      const notify = feedback(controls, labelId);
+      const choices = index
+        ? [...STATUS_METRICS, ["none", "settings-status-metric-none"]]
+        : STATUS_METRICS;
+      for (const [id, title] of choices) {
+        const item = node("option", "", tr(title));
+        item.value = id;
+        select.append(item);
+      }
+      const fallback = index ? "streak" : "today";
+      select.value = readStatusPref(zotero, key, fallback);
+      select.addEventListener("change", () => {
+        const saved = writeStatusPref(zotero, key, select.value);
+        if (!saved) select.value = readStatusPref(zotero, key, fallback);
+        notify(saved ? "" : "settings-save-failed");
+        sync();
+      });
+      controls.append(select);
+      return select;
+    });
+    const sample = node("div", "settings-sample");
+    sample.append(node("span", "", tr("settings-preview")), preview);
+    fields.append(sample);
+    panel.append(fields);
+    function sync() {
+      preview.setAttribute("aria-disabled", String(!enabled.checked));
+      fields.setAttribute("data-inactive", String(!enabled.checked));
+      preview.replaceChildren();
+      if (ui.icon) preview.append(ui.icon("book"));
+      for (const select of selects) {
+        select.disabled = !enabled.checked;
+        if (select.value === "none") continue;
+        const slot = node("span", "settings-metric");
+        const caption = STATUS_METRICS.find(
+          ([key]) => key === select.value,
+        )?.[1];
+        const value = summary?.[select.value];
+        slot.append(
+          node(
+            "strong",
+            "",
+            Number.isFinite(value)
+              ? ui.compact(value)
+              : summary === undefined
+                ? "…"
+                : "—",
+          ),
+          node("span", "", caption ? tr(caption) : ""),
+        );
+        if (Number.isFinite(value)) slot.title = ui.number(value);
+        preview.append(slot);
+      }
     }
-    const primary = settingSelect(
-      panel,
-      "settings-status-primary",
-      STATUS_METRICS,
-      "today",
-      "primary",
-      renderPreview,
-    );
-    const secondary = settingSelect(
-      panel,
-      "settings-status-secondary",
-      [...STATUS_METRICS, ["none", "settings-status-metric-none"]],
-      "streak",
-      "secondary",
-      renderPreview,
-    );
-    panel.append(preview);
-    preview.hidden = true;
-    ui.manager
-      ?.getActivitySummary?.()
-      .then((data) => {
-        summary = data;
-        renderPreview();
-        preview.hidden = false;
-      })
-      .catch(() => {});
+    sync();
+    if (state.tab === "status") {
+      getManager()
+        .then((manager) => manager.getActivitySummary?.())
+        .catch(() => null)
+        .then((data) => {
+          if (preview.isConnected === false) return;
+          summary = data ?? null;
+          sync();
+        });
+    }
   }
 
   function buildUpdates(panel) {
-    sectionHeading(panel, "settings-section-updates");
-    settingSwitch(
-      panel,
-      "settings-updates-badges",
-      readUpdatesPref(zotero, "badges", true) !== false,
-      (checked) => {
-        writeUpdatesPref(zotero, "badges", checked);
-        ui.debug?.("badge alerts", checked);
-      },
-      "settings-updates-badges",
-    );
-    settingSwitch(
-      panel,
-      "settings-updates-rediscover",
-      readUpdatesPref(zotero, "rediscover", true) !== false,
-      async (checked) => {
-        writeUpdatesPref(zotero, "rediscover", checked);
-        if (!checked) return;
-        status.textContent = tr("settings-updates-saving");
-        try {
-          const manager = await getManager();
-          await manager.ensureRediscoverNotification?.();
-          status.textContent = tr("settings-updates-saved");
-        } catch {
-          status.textContent = tr("settings-updates-failed");
-        }
-      },
-      "settings-updates-rediscover",
-      "settings-updates-rediscover-note",
-    );
-    settingSwitch(
-      panel,
-      "settings-updates-related",
-      readUpdatesPref(zotero, "related", false) === true,
-      (checked) => writeUpdatesPref(zotero, "related", checked),
-      "settings-updates-related",
-    );
-    const status = node("p", "settings-status");
-    status.setAttribute("role", "status");
-    const reportToggle = (kind, labelId, key, fallback) => {
-      settingSwitch(
+    function preference(key, name = key, fallback = true, onEnabled) {
+      const id = "settings-updates-" + name;
+      const controls = card(
         panel,
-        labelId,
-        readUpdatesPref(zotero, key, fallback) === true,
-        async (checked) => {
-          writeUpdatesPref(zotero, key, checked);
-          if (!checked) return;
-          status.textContent = tr("settings-updates-saving");
-          try {
-            const manager = await getManager();
-            await manager.ensureReportNotification?.(kind);
-            status.textContent = tr("settings-updates-saved");
-          } catch {
-            status.textContent = tr("settings-updates-failed");
-          }
-        },
-        labelId,
+        id,
+        null,
+        key === "rediscover" ? "settings-updates-rediscover-note" : null,
       );
-    };
-    reportToggle("month", "settings-updates-monthly", "monthlyReview", true);
-    reportToggle("year", "settings-updates-annual", "annualReview", true);
-
-    settingSwitch(
-      panel,
-      "settings-updates-releases",
-      readUpdatesPref(zotero, "releases", true) !== false,
-      (checked) => writeUpdatesPref(zotero, "releases", checked),
-      "settings-updates-releases",
+      return switchRow(
+        controls,
+        id,
+        readUpdatesPref(zotero, key, fallback) === true,
+        (checked, notify) => {
+          if (!writeUpdatesPref(zotero, key, checked)) return false;
+          if (key === "rediscover") related.disabled = !checked;
+          if (!checked || !onEnabled) return;
+          getManager()
+            .then(onEnabled)
+            .catch(() => {
+              if (readUpdatesPref(zotero, key, false))
+                notify("settings-reminder-failed");
+            });
+        },
+        id,
+      );
+    }
+    preference("badges");
+    const reminders = preference("rediscover", "rediscover", true, (manager) =>
+      manager.ensureRediscoverNotification?.(),
     );
-    panel.append(status);
+    const related = preference("related", "related", false);
+    related.disabled = !reminders.checked;
+    preference("monthlyReview", "monthly", true, (manager) =>
+      manager.ensureReportNotification?.("month"),
+    );
+    preference("annualReview", "annual", true, (manager) =>
+      manager.ensureReportNotification?.("year"),
+    );
+    preference("releases");
   }
 
   function buildUpdate(panel) {
-    sectionHeading(panel, "settings-section-registry");
-    settingSwitch(
-      panel,
-      "settings-registry-auto",
-      readPref(zotero, "registryAutoUpdate", true) !== false,
-      (checked) => writePref(zotero, "registryAutoUpdate", checked),
-      "settings-registry-auto",
-      "settings-registry-auto-description",
-    );
-    const recommendations = settingSwitch(
-      panel,
-      "settings-journal-recommendations",
-      readPref(zotero, "journalRecommendations", true) !== false,
-      (checked) => {
-        if (writePref(zotero, "journalRecommendations", checked)) return;
-        recommendations.checked =
-          readPref(zotero, "journalRecommendations", true) !== false;
-        ui.notice?.(tr("settings-updates-failed"), "error");
-      },
-      "settings-journal-recommendations",
-      "settings-journal-recommendations-description",
-    );
-    sectionHeading(panel, "settings-section-update");
-    const update = card(panel, "settings-update-auto", null);
+    const update = card(panel, "settings-update-auto", "refresh");
     switchRow(
       update,
       "settings-update-auto",
       readPref(zotero, "autoUpdate", false) === true,
       (checked) => {
-        writePref(zotero, "autoUpdate", checked);
+        if (!writePref(zotero, "autoUpdate", checked)) return false;
         ui.debug?.("automatic update checks", checked);
       },
       "settings-auto-update",
     );
-    const versionRow = card(panel, "settings-current-version", null);
+    const versionRow = card(panel, "settings-current-version", "info");
+    const versionLabel = controlLabels.get(versionRow);
+    versionLabel.append(
+      node("strong", "settings-version", "ZoTracer v" + currentVersion()),
+    );
     versionRow.className += " settings-version-controls";
     const actions = node("div", "settings-row");
     const check = button(
@@ -766,7 +537,7 @@ function attach(ui, zotero, win) {
       "settings-button",
     );
     check.id = "settings-check-update";
-    iconButton(check, "settings-update-check", "refresh");
+    refreshButton(check, "settings-update-check");
     check.disabled = state.update.status === "checking" || updateBusy();
     const whatsNew = button(
       tr("whats-new-settings"),
@@ -777,7 +548,7 @@ function attach(ui, zotero, win) {
     actions.append(check, whatsNew);
     versionRow.append(actions);
     const updateStatus = statusLine(versionRow);
-    updateStatus.textContent = "ZoTracer v" + currentVersion();
+
     updateStatus.setAttribute("aria-live", "polite");
     if (updateBusy()) {
       const key =
@@ -843,23 +614,46 @@ function attach(ui, zotero, win) {
         error: state.update.error,
       });
     } else if (state.update.status === "current") {
-      updateStatus.textContent = tr("settings-update-current", {
-        version: state.update.version,
-      });
+      updateStatus.textContent = tr("settings-update-latest");
     }
-    if (state.update.checkedAt)
+    if (state.update.checkedAt) {
+      const time = new Date(state.update.checkedAt);
+      const locale = L10n.locale();
       check.title = tr("settings-update-last", {
-        time: new Date(state.update.checkedAt).toLocaleString(
-          L10n?.locale?.() || "en-US",
-        ),
+        time: time.toLocaleString(locale),
       });
+      versionLabel.append(
+        node(
+          "span",
+          "settings-setting-note",
+          tr("settings-update-last", {
+            time: time.toLocaleString(locale, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            }),
+          }),
+        ),
+      );
+    }
   }
-  function buildApp(panel) {
-    sectionHeading(panel, "settings-section-backup");
+
+  const buildFlomo = createFlomoSettings({
+    ui,
+    zotero,
+    win,
+    node,
+    card,
+    button,
+    statusLine,
+  });
+  function buildApp(parent) {
+    buildOverview(group(parent, "overview"));
+    const panel = group(parent, "backup");
     const data = card(
       panel,
       "settings-data-title",
-      "settings-data-description",
+      "download",
+      "settings-data-merge-note",
     );
     const dataRow = node("div", "settings-row");
     const exportButton = button(
@@ -893,82 +687,64 @@ function attach(ui, zotero, win) {
       });
     else if (state.data.message) dataStatus.textContent = state.data.message;
 
-    sectionHeading(panel, "settings-section-recovery");
-    const history = card(
-      panel,
-      "settings-history-title",
-      "settings-history-description",
-    );
-    const recheck = button(
-      tr("settings-history-check"),
-      () => void recheckHistory(),
-      "settings-button",
-    );
-    recheck.id = "settings-history-check";
-    iconButton(recheck, "settings-history-check", "refresh");
-    recheck.disabled =
-      state.history.busy || state.history.value?.status === "running";
-    history.append(recheck);
-    const recoveryStatus = statusLine(history);
-    const value = state.history.value;
-    if (state.history.error || value?.status === "failed")
-      recoveryStatus.textContent = tr("settings-history-failed", {
-        error: state.history.error || value.error,
-      });
-    else if (state.history.busy || value?.status === "running")
-      recoveryStatus.textContent = tr("settings-history-running", {
-        processed: ui.compact((value?.imported || 0) + (value?.skipped || 0)),
-        total: ui.compact(value?.total || 0),
-      });
-    else if (value?.status === "complete")
-      recoveryStatus.textContent = tr("settings-history-complete", {
-        imported: ui.compact(value.imported),
-        skipped: ui.compact(value.skipped),
-      });
-    else recoveryStatus.textContent = tr("settings-history-pending");
-
-    {
-      const chartero = card(
-        panel,
-        "settings-chartero-title",
-        "settings-chartero-description",
-      );
-      const recheck = button(
-        tr("settings-chartero-check"),
-        () => void recheckChartero(),
+    const recovery = group(parent, "recovery");
+    for (const [source, icon, recheck] of [
+      ["history", "history", recheckHistory],
+      ["chartero", "book", recheckChartero],
+    ]) {
+      const id = "settings-" + source + "-";
+      const controls = card(recovery, id + "title", icon);
+      const check = button(
+        tr("settings-recheck"),
+        () => void recheck(),
         "settings-button",
       );
-      recheck.id = "settings-chartero-check";
-      iconButton(recheck, "settings-chartero-check", "refresh");
-      recheck.disabled =
-        state.chartero.busy || state.chartero.value?.status === "running";
-      chartero.append(recheck);
-      const recoveryStatus = statusLine(chartero);
-      const value = state.chartero.value;
-      if (state.chartero.error || value?.status === "failed")
-        recoveryStatus.textContent = tr("settings-chartero-failed", {
-          error: state.chartero.error || value.error,
-        });
-      else if (state.chartero.busy || value?.status === "running")
-        recoveryStatus.textContent = tr("settings-chartero-running", {
+      check.id = id + "check";
+      refreshButton(check, id + "check");
+      const { busy, error, value } = state[source];
+      check.disabled = busy || value?.status === "running";
+      controls.append(check);
+      const line = statusLine(controls);
+      line.id = id + "result";
+      if (error || value?.status === "failed") {
+        line.className += " settings-feedback";
+        line.textContent = tr(id + "failed", { error: error || value.error });
+      } else if (check.disabled) {
+        line.textContent = tr(id + "running", {
           processed: ui.compact(
             value?.processed ?? (value?.imported || 0) + (value?.skipped || 0),
           ),
           total: ui.compact(value?.total || 0),
         });
-      else if (value?.status === "complete")
-        recoveryStatus.textContent = tr("settings-chartero-complete", {
-          imported: ui.compact(value.imported),
-          skipped: ui.compact(value.skipped),
+      } else if (value?.status === "complete") {
+        const counts = tr(id + "complete", {
+          imported: ui.number(value.imported || 0),
+          skipped: ui.number(value.skipped || 0),
         });
-      else recoveryStatus.textContent = tr("settings-chartero-pending");
+        line.title = counts;
+        line.textContent = value.imported ? counts : tr("settings-nothing-new");
+        if (!value.imported)
+          line.setAttribute("aria-label", line.textContent + " " + counts);
+      } else line.textContent = tr(id + "pending");
     }
+    const scope = disclosure(
+      "settings-recovery-scope",
+      "settings-details",
+      "settings-recovery-help",
+    );
+    scope.append(
+      node("p", "settings-description", tr("settings-recovery-description")),
+    );
+    recovery.append(scope);
+    buildFlomo(group(parent, "flomo"));
   }
 
-  function buildDeveloper(panel) {
+  function buildDeveloper(parent) {
+    const panel = group(parent, "diagnostics");
     const debug = card(
       panel,
       "settings-debug-title",
+      "tools",
       "settings-debug-description",
     );
     switchRow(
@@ -976,42 +752,39 @@ function attach(ui, zotero, win) {
       "settings-debug-enable",
       readPref(zotero, "debugLogging", false) === true,
       (checked) => {
-        writePref(zotero, "debugLogging", checked);
+        if (!writePref(zotero, "debugLogging", checked)) return false;
         ui.debug?.("debug logging", checked);
       },
       "settings-debug-logging",
     );
-    buildTelemetry(panel);
-    buildOnboarding(panel);
+    buildStatistics(panel, true);
+    buildOnboarding(group(parent, "help"));
   }
 
   function buildOnboarding(panel) {
-    const guide = card(
-      panel,
-      "settings-onboarding-title",
-      "settings-onboarding-description",
-    );
+    const guide = card(panel, "settings-onboarding-title", "route");
     const status = node("p", "settings-status");
     status.id = "settings-onboarding-status";
     status.setAttribute("role", "status");
     status.hidden = true;
     const reopen = button(
       tr("settings-onboarding-reopen"),
-      () => {
-        writePref(zotero, "onboardingCompleted", false);
+      async () => {
+        // Reviewing the guide must never turn a returning user into a new one.
         const gate = ui.onboardingGate;
-        if (gate && typeof gate.open === "function") {
-          // The guide covers the dashboard; no status line is needed.
+        if (typeof gate?.open === "function") {
           status.hidden = true;
           status.textContent = "";
-          void Promise.resolve(gate.open()).catch(() => {
-            status.hidden = false;
-            status.textContent = tr("settings-onboarding-reopened");
-          });
-          return;
+          try {
+            await gate.open();
+            return;
+          } catch {
+            gate.close?.();
+          }
         }
-        status.hidden = false;
-        status.textContent = tr("settings-onboarding-reopened");
+        const line = ui.byId(status.id) || status;
+        line.hidden = false;
+        line.textContent = tr("settings-onboarding-open-failed");
       },
       "settings-button",
     );
@@ -1019,210 +792,48 @@ function attach(ui, zotero, win) {
     guide.append(reopen, status);
   }
 
-  async function sendTelemetrySnapshot() {
-    if (!ui.telemetry) return;
-    state.telemetry = { status: "sending", error: "", sentAt: 0 };
-    redraw();
-    try {
-      let stats = state.stats.value;
-      let historyStatus = state.history.value;
-      let charteroStatus = state.chartero.value;
-      try {
-        const manager = await getManager();
-        if (!stats) stats = await manager.getStatistics();
-        if (!historyStatus)
-          historyStatus = await manager.getHistoryBackfillStatus?.();
-        if (!charteroStatus)
-          charteroStatus = await manager.getCharteroImportStatus?.();
-      } catch {
-        /* Telemetry preview falls back cleanly if storage stats fail. */
-      }
-      await ui.telemetry.sendNow({ stats, historyStatus, charteroStatus });
-      state.telemetry = {
-        status: "sent",
-        error: "",
-        sentAt: ui.telemetry.getLastSentAt?.() || Date.now(),
-      };
-    } catch (error) {
-      state.telemetry = {
-        status: "failed",
-        error: error?.message || String(error),
-        sentAt: 0,
-      };
-    }
-    if (!win.closed && ui.view === "settings") redraw();
+  function stat(list, key, numberOrText) {
+    const isNumber = typeof numberOrText === "number";
+    const row = node("div", "settings-stat");
+    const value = node(
+      "dd",
+      "",
+      isNumber ? ui.compact(numberOrText) : numberOrText,
+    );
+    if (isNumber) value.title = ui.number(numberOrText);
+    row.append(node("dt", "", tr("settings-stats-" + key)), value);
+    list.append(row);
   }
-
-  function buildTelemetry(panel) {
-    const tel = card(
-      panel,
-      "settings-telemetry-title",
-      "settings-telemetry-description",
-    );
-    const telPrefix = "extensions.zotero.zotracer.telemetry.";
-    const enabled = ui.telemetry
-      ? ui.telemetry.isEnabled()
-      : (() => {
-          try {
-            return zotero.Prefs.get(telPrefix + "enabled", true) === true;
-          } catch {
-            return false;
-          }
-        })();
-    const endpoint = ui.telemetry
-      ? ui.telemetry.getEndpoint()
-      : (() => {
-          try {
-            return String(zotero.Prefs.get(telPrefix + "endpoint", true) || "");
-          } catch {
-            return "";
-          }
-        })();
-    const lastSentAt = ui.telemetry
-      ? ui.telemetry.getLastSentAt()
-      : Number(
-          (() => {
-            try {
-              return zotero.Prefs.get(telPrefix + "lastSentAt", true) || 0;
-            } catch {
-              return 0;
-            }
-          })(),
-        ) || 0;
-
-    switchRow(
-      tel,
-      "settings-telemetry-enable",
-      enabled,
-      (checked) => {
-        if (ui.telemetry) ui.telemetry.setEnabled(checked);
-        else {
-          try {
-            zotero.Prefs.set(telPrefix + "enabled", Boolean(checked), true);
-          } catch {
-            /* Ignore pref write errors in partial mocks. */
-          }
-        }
-        state.telemetry = { status: "idle", error: "", sentAt: 0 };
-        ui.debug?.("telemetry enabled", checked);
-        redraw();
-      },
-      "settings-telemetry-enabled",
-    );
-
-    let validEndpoint = Boolean(endpoint.trim());
-    if (validEndpoint && ui.telemetry?.validateEndpoint) {
-      try {
-        ui.telemetry.validateEndpoint(endpoint);
-      } catch {
-        validEndpoint = false;
-      }
+  function statsState(parent) {
+    const status = statusLine(parent);
+    if (state.stats.status === "loading")
+      status.textContent = tr("settings-stats-loading");
+    if (state.stats.status === "failed") {
+      status.className += " settings-feedback";
+      status.textContent = tr("settings-stats-failed", {
+        error: state.stats.error,
+      });
     }
-    const sendBtn = button(
-      tr("settings-telemetry-send"),
-      () => void sendTelemetrySnapshot(),
+  }
+  function buildOverview(panel) {
+    const header = node("div", "settings-overview-heading");
+    const refresh = button(
+      tr("settings-stats-refresh"),
+      () => void loadStats(),
       "settings-button",
     );
-    sendBtn.id = "settings-telemetry-send";
-    sendBtn.disabled =
-      !enabled || !validEndpoint || state.telemetry.status === "sending";
-    tel.append(sendBtn);
-
-    const status = statusLine(tel);
-    if (state.telemetry.status === "sending") {
-      status.textContent = tr("settings-telemetry-sending");
-    } else if (state.telemetry.status === "failed") {
-      status.textContent = tr("settings-telemetry-failed", {
-        error: state.telemetry.error,
-      });
-    } else if (state.telemetry.status === "sent") {
-      status.textContent = tr("settings-telemetry-sent");
-    } else if (!enabled) {
-      status.textContent = tr("settings-telemetry-disabled");
-    } else if (!endpoint.trim()) {
-      status.textContent = tr("settings-telemetry-no-endpoint");
-    } else if (lastSentAt > 0) {
-      status.textContent = tr("settings-telemetry-last-sent", {
-        date: ui.date
-          ? ui.date(lastSentAt, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })
-          : new Date(lastSentAt).toLocaleString(),
-      });
-    } else {
-      status.textContent = tr("settings-telemetry-enabled-never");
-    }
-
-    const details = disclosure(
-      "settings-telemetry-details",
-      "settings-details settings-telemetry-details",
-      "settings-telemetry-details",
-    );
-    const endpointWrap = node("div", "settings-telemetry-endpoint-row");
-    const endpointLabel = node(
-      "label",
-      "settings-telemetry-endpoint-label",
-      tr("settings-telemetry-endpoint-label"),
-    );
-    endpointLabel.setAttribute("for", "settings-telemetry-endpoint");
-    const endpointInput = node("input", "settings-select");
-    endpointInput.id = "settings-telemetry-endpoint";
-    endpointInput.type = "url";
-    endpointInput.value = endpoint;
-    endpointInput.placeholder = tr("settings-telemetry-endpoint-placeholder");
-    endpointInput.addEventListener("change", () => {
-      try {
-        if (ui.telemetry) {
-          ui.telemetry.setEndpoint(endpointInput.value);
-        } else {
-          zotero.Prefs.set(
-            telPrefix + "endpoint",
-            String(endpointInput.value || "").trim(),
-            true,
-          );
-        }
-        state.telemetry = { status: "idle", error: "", sentAt: 0 };
-      } catch (error) {
-        state.telemetry = {
-          status: "failed",
-          error: tr("settings-telemetry-endpoint-invalid"),
-          sentAt: 0,
-        };
-        ui.debug?.("telemetry endpoint", error?.message || String(error));
-      }
-      redraw();
-    });
-    endpointWrap.append(endpointLabel, endpointInput);
-    details.append(endpointWrap);
-
-    const preview = node("pre", "settings-telemetry-preview");
-    preview.id = "settings-telemetry-preview";
-    if (ui.telemetry?.previewPayload) {
-      const renderPreview = (allTime) => {
-        const payload = ui.telemetry.previewPayload({
-          allTime,
-          stats: state.stats.value,
-          historyStatus: state.history.value,
-          charteroStatus: state.chartero.value,
-        });
-        preview.textContent = JSON.stringify(payload, null, 2);
-      };
-      renderPreview();
-      if (ui.manager?.getTelemetrySummary)
-        details.addEventListener("toggle", () => {
-          if (details.open)
-            void ui.manager
-              .getTelemetrySummary()
-              .then(renderPreview)
-              .catch(() => {});
-        });
-    }
-    details.append(preview);
-    tel.append(details);
+    refresh.id = "settings-stats-refresh";
+    refresh.disabled = state.stats.status === "loading";
+    refreshButton(refresh, "settings-stats-refresh");
+    header.append(refresh);
+    panel.append(header);
+    statsState(panel);
+    const value = state.stats.value;
+    const list = node("dl", "settings-overview-stats");
+    list.id = "settings-data-overview";
+    for (const key of OVERVIEW_KEYS) stat(list, key, value?.[key] ?? "—");
+    panel.append(list);
+    buildStatistics(panel);
   }
   function buildStatistics(panel, technical = false) {
     const stats = disclosure(
@@ -1231,45 +842,18 @@ function attach(ui, zotero, win) {
       technical ? "settings-technical-details" : "settings-statistics-details",
     );
     panel.append(stats);
-
-    const refresh = button(
-      tr("settings-stats-refresh"),
-      () => void loadStats(),
-      "settings-button",
-    );
-    refresh.id = "settings-stats-refresh";
-    if (!technical) stats.append(refresh);
-    iconButton(refresh, "settings-stats-refresh", "refresh");
-    const status = statusLine(stats);
-    if (state.stats.status === "loading")
-      status.textContent = tr("settings-stats-loading");
-    else if (state.stats.status === "failed")
-      status.textContent = tr("settings-stats-failed", {
-        error: state.stats.error,
-      });
+    if (technical) statsState(stats);
     const value = state.stats.value;
     if (!value) return;
     const list = node("dl", "settings-stats");
-    for (const [labelId, key] of technical ? [] : STAT_ROWS) {
-      const row = node("div", "settings-stat");
-      row.append(
-        node("dt", "", tr(labelId)),
-        node("dd", "", ui.compact(Number(value[key]) || 0)),
-      );
-      list.append(row);
-    }
     const unknown = tr("settings-stats-unknown");
-    const extras = [
-      ["settings-stats-schema", String(value.schemaVersion ?? unknown)],
-      ["settings-stats-size", value.bytes ? formatBytes(value.bytes) : unknown],
-      ["settings-stats-path", value.path || unknown],
-    ];
-    for (const [labelId, text] of technical
-      ? extras.filter(([id]) => id !== "settings-stats-size")
-      : extras.filter(([id]) => id === "settings-stats-size")) {
-      const row = node("div", "settings-stat");
-      row.append(node("dt", "", tr(labelId)), node("dd", "", text));
-      list.append(row);
+    if (technical) {
+      stat(list, "schema", String(value.schemaVersion ?? unknown));
+      stat(list, "path", value.path || unknown);
+    } else {
+      stat(list, "items", value.items ?? unknown);
+      stat(list, "contents", value.contents ?? unknown);
+      stat(list, "size", value.bytes ? formatBytes(value.bytes) : unknown);
     }
     stats.append(list);
   }
@@ -1310,7 +894,7 @@ function attach(ui, zotero, win) {
               status: "monitor",
               app: "layers",
               ai: "sparkles",
-              developer: "settings",
+              developer: "tools",
             }[name],
           ),
         );
@@ -1352,23 +936,13 @@ function attach(ui, zotero, win) {
     layout.append(panels);
     host.append(layout);
     buildPersonal(panels.children[0]);
-    buildCollectionPicker(panels.children[0]);
-    buildUpdate(panels.children[0]);
+    buildCollectionPicker(group(panels.children[0], "scope"));
+    buildUpdate(group(panels.children[0], "update"));
     buildStatusPanel(panels.children[1]);
     buildApp(panels.children[2]);
-    const recoveryHelp = disclosure(
-      "settings-recovery-scope",
-      "settings-details",
-      "settings-recovery-help",
-    );
-    recoveryHelp.append(
-      node("p", "settings-description", tr("settings-recovery-description")),
-    );
-    panels.children[2].append(recoveryHelp);
-    buildStatistics(panels.children[2]);
     ui.renderAISettings?.(panels.children[3]);
     buildDeveloper(panels.children[4]);
-    buildStatistics(panels.children[4], true);
+
     for (const panel of panels.children) {
       if (!panel.hidden)
         panel.scrollTop = scrollPositions.get(panel.dataset.settingsPanel) || 0;
@@ -1657,6 +1231,87 @@ function attach(ui, zotero, win) {
   win.addEventListener?.("unload", () => unsubscribeUpdate?.(), {
     once: true,
   });
+
+  // A first-run guide hands off its existing jobs. On an ordinary launch,
+  // join the database manager's background work without forcing a rescan.
+  const canRefresh = () => !win.closed && !ui.onboardingActive;
+  function reportIncomplete() {
+    if (!canRefresh()) return;
+    ui.notice?.(
+      tr("onboarding-incomplete-notice", {
+        settings: tr("nav-settings") + " → " + tr("settings-tab-app"),
+      }),
+      "error",
+    );
+  }
+  async function followRecovery(jobs, initialLoad) {
+    let before;
+    if (!jobs) {
+      const manager = await getManager();
+      before = await Promise.all([
+        manager.getHistoryBackfillStatus(),
+        manager.getCharteroImportStatus(),
+      ]);
+      if (!canRefresh()) return;
+      jobs = [
+        Promise.resolve().then(() => manager.startHistoryBackfill()),
+        Promise.resolve().then(() => manager.startCharteroImport()),
+      ];
+    }
+    // One failed import must not prevent the other from finishing. Don't
+    // replace the initial data request before its launch link has been routed.
+    const done = Promise.allSettled(jobs);
+    await initialLoad;
+    if (!canRefresh()) return;
+    const pending = !before?.every((job) => job?.status === "complete");
+    let timer;
+    if (pending)
+      timer = root.setTimeout(() => {
+        if (canRefresh())
+          ui.notice?.(tr("onboarding-background-notice"), "loading");
+      }, 0);
+    const results = await done;
+    root.clearTimeout(timer);
+    if (!canRefresh()) return;
+    const failed = results.some(
+      (result) =>
+        result.status === "rejected" || result.value?.status === "failed",
+    );
+    const changed =
+      pending ||
+      results.some(
+        ({ value }, index) => before[index].updatedAt !== value?.updatedAt,
+      );
+    if (changed || failed) {
+      state.stats.value = null;
+      await ui.loadData?.({ keepPage: true });
+      if (canRefresh() && ui.view === "settings") ui.renderSettings();
+    }
+    if (failed) reportIncomplete();
+  }
+  let watching;
+  ui.watchBackgroundRecovery = (jobs, initialLoad) => {
+    if (!watching)
+      watching = followRecovery(jobs, initialLoad)
+        .catch((error) => {
+          ui.debug?.("history recovery", error?.message || String(error));
+          reportIncomplete();
+        })
+        .finally(() => {
+          watching = null;
+        });
+    return watching;
+  };
+  const init = ui.init;
+  if (typeof init === "function") {
+    ui.init = function (...args) {
+      // Onboarding already bound the window and started both jobs.
+      const firstLoad = !this.bound;
+      const ready = init.apply(this, args);
+      if (firstLoad) void ui.watchBackgroundRecovery(undefined, ready);
+      return ready;
+    };
+  }
   const bind = ui.bind;
   ui.bind = function () {
     bind.call(this);
@@ -1665,61 +1320,8 @@ function attach(ui, zotero, win) {
         tr("settings-update-complete", { version: installState.version }),
         "success",
       );
-    // Ensure a newly opened dashboard gains recovered rows once startup work ends.
-    // When the onboarding gate is active, it owns recovery and the initial loadData().
-    if (!ui.onboardingActive) {
-      void (async () => {
-        const manager = await getManager();
-        const before = await manager.getHistoryBackfillStatus();
-        const charteroBefore = await manager.getCharteroImportStatus();
-        const [result, charteroResult] = await Promise.all([
-          manager.startHistoryBackfill(),
-          manager.startCharteroImport(),
-        ]);
-        if (
-          !win.closed &&
-          ((result && before?.status !== "complete") ||
-            (charteroResult && charteroBefore?.status !== "complete"))
-        ) {
-          await ui.loadData?.();
-          if (ui.view === "settings") {
-            await loadHistory();
-            await loadChartero();
-          }
-        }
-      })().catch((error) =>
-        ui.debug?.("history recovery", error?.message || String(error)),
-      );
-    }
     if (readPref(zotero, "autoUpdate", false) === true)
       void checkUpdate({ silent: true });
-    if (ui.telemetry?.isEnabled?.()) {
-      const telemetryTimer = root.setTimeout(() => {
-        if (win.closed) return;
-        void (async () => {
-          try {
-            const manager = await getManager();
-            const [stats, historyStatus, charteroStatus] = await Promise.all([
-              manager.getStatistics?.(),
-              manager.getHistoryBackfillStatus?.(),
-              manager.getCharteroImportStatus?.(),
-            ]);
-            await ui.telemetry.maybeSendWeekly({
-              stats,
-              historyStatus,
-              charteroStatus,
-            });
-          } catch {
-            /* Weekly opt-in telemetry silently ignores background failures. */
-          }
-        })();
-      }, 10000);
-      win.addEventListener?.(
-        "unload",
-        () => root.clearTimeout(telemetryTimer),
-        { once: true },
-      );
-    }
   };
 }
 

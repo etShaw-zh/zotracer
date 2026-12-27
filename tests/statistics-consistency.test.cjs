@@ -115,7 +115,7 @@ test("five papers with a single unverified journal title do not earn a five-jour
 test("journal aliases match a unique validated ISSN without resolving conflicts by title", async (t) => {
   const { repo, open } = await setup(t);
   const observations = [
-    { name: "Journal A", issn: "0378-5955" },
+    { name: "Journal A", issn: "0378-5955", abbreviation: "J. A." },
     { name: "刊物甲", issn: "03785955" },
     { name: "刊物甲" },
     { name: "Journal A", eissn: "2049-3630" },
@@ -129,6 +129,21 @@ test("journal aliases match a unique validated ISSN without resolving conflicts 
     summary: true,
     visibleOnly: true,
   });
+  const journal = (id) => relations.find((r) => r.articleId === id).journal;
+  assert.deepEqual([...journal(1).identifiers], ["03785955"]);
+  assert.deepEqual([...journal(4).identifiers], ["20493630"]);
+  assert.equal(journal(1).abbreviation, "J. A.");
+  assert.equal(journal(1).sourceIssn, "0378-5955");
+  assert.equal(journal(2).sourceIssn, "03785955");
+  assert.equal(journal(4).sourceEissn, "2049-3630");
+  assert.equal(journal(5).identityStatus, "unresolved");
+  assert.ok(!("identifiers" in journal(5)));
+  assert.ok(!("sourceIssn" in journal(5)));
+  assert.ok(!("sourceEissn" in journal(5)));
+  assert.equal(journal(6).identityStatus, "conflict");
+  assert.equal(journal(6).sourceIssn, "03785955");
+  assert.equal(journal(6).sourceEissn, "20493630");
+  assert.ok(!("identifiers" in journal(6)));
   const journals = model.rankEntities(rows, relations, "journals");
   assert.deepEqual(
     journals.map((r) => r.count),
@@ -307,6 +322,29 @@ test("a validated ISSN is one journal even if one source supplies it in the elec
   });
   assert.equal(model.rankEntities(rows, relations, "journals").length, 1);
   assert.equal(model.libraryStats(relations)[0].journals, 1);
+});
+
+test("journal identifiers follow transitive display groups and keep raw evidence separate", async (t) => {
+  const { repo, open } = await setup(t);
+  for (const [i, journal] of [
+    { name: "Online", eissn: "2049-3630" },
+    { name: "Print", issn: "0378-5955" },
+    { name: "Both", issn: "2049-3630", eissn: "0378-5955" },
+    { name: "Invalid", issn: "invalid 0378-5956" },
+    null,
+  ].entries())
+    await open(i + 1, "2025-01-01T10:00:00", journal);
+  const relations = await repo.getDashboardRelations();
+  const journal = (id) => relations.find((r) => r.articleId === id).journal;
+  for (const id of [1, 2, 3]) {
+    assert.equal(journal(id).id, journal(1).id);
+    assert.deepEqual([...journal(id).identifiers], ["03785955", "20493630"]);
+  }
+  assert.equal(journal(1).sourceEissn, "2049-3630");
+  assert.ok(!("sourceIssn" in journal(1)));
+  assert.equal(journal(4).sourceIssn, "invalid 0378-5956");
+  assert.ok(!("identifiers" in journal(4)));
+  assert.equal(journal(5), null);
 });
 
 test("the dashboard history API respects group selectors, reuses All and omits feeds", async (t) => {

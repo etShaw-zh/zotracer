@@ -154,7 +154,7 @@ test("color filters use a collapsed panel alongside tags and retain selections w
   assert.ok(view.colors.has(color));
 });
 
-test("pagination shows the current group page without repeating result totals", () => {
+test("pagination distinguishes individual records from the groups being paged", () => {
   const { view, byId } = setup("zh-CN");
   view.filtered = [1, 1, 2, 3].map((id, i) => ({
     articleId: id,
@@ -167,6 +167,7 @@ test("pagination shows the current group page without repeating result totals", 
   view.pageSize = 2;
   view.renderActivityGroup = (group) => group;
   view.renderActivity();
+  assert.equal(byId("activity-totals").textContent, "4 条记录 · 3 组");
   assert.equal(byId("activity-page-label").textContent, "第 1 / 2 页");
   assert.equal(byId("activity-list").children.length, 2);
   view.page = 1;
@@ -177,6 +178,7 @@ test("pagination shows the current group page without repeating result totals", 
   view.filtered = [];
   view.renderActivity();
   assert.equal(byId("activity-page-label").textContent, "");
+  assert.equal(byId("activity-totals").textContent, "");
 });
 
 test("an empty filtered timeline offers a reset without claiming there is no activity", () => {

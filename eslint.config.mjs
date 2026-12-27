@@ -12,9 +12,6 @@ export default tseslint.config(
       "node_modules/**",
       "scripts/**",
       "addon/content/lib/chart.min.js",
-      "services/telemetry/node_modules/**",
-      "services/telemetry/.wrangler/**",
-      "services/telemetry/worker-configuration.d.ts",
     ],
   },
   {
@@ -57,7 +54,7 @@ export default tseslint.config(
     files: ["tests/**/*.cjs", "services/**/test/**/*.mjs"],
     languageOptions: {
       globals: Object.fromEntries(
-        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request fetch"
+        "require module __dirname global process Buffer setTimeout clearTimeout setImmediate console URL Request"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),
@@ -75,7 +72,7 @@ export default tseslint.config(
     files: ["site/**/*.{js,mjs}"],
     languageOptions: {
       globals: Object.fromEntries(
-        "window document localStorage sessionStorage navigator URL URLSearchParams fetch AbortController Promise console Event ResizeObserver MutationObserver IntersectionObserver TextEncoder TextDecoder setTimeout clearTimeout history location crypto"
+        "window document localStorage sessionStorage navigator URLSearchParams fetch AbortController Promise console Event ResizeObserver MutationObserver IntersectionObserver"
           .split(" ")
           .map((name) => [name, "readonly"]),
       ),

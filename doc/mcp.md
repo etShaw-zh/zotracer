@@ -4,20 +4,12 @@
 
 ## 中文接入步骤
 
-打开 **工具 → 连接器 → 我的**，按 Agent 筛选或搜索服务，展开一行查看各实例的别名和配置范围。**已配置，待测试** 表示找到了配置。扫描不会启动服务、测试连接、安装或卸载服务，也不会改写客户端文件、读取密钥库或上传清单。
-
-切换到 **发现** 查看社区推荐。点击 **刷新目录** 可手动检查更新，无需重新扫描 Agent。看到「社区目录暂无推荐」表示目录可用，但暂时没有可推荐的连接器。离线时可查看已有副本。即使没有可用副本，也能在 **我的** 中重新扫描。
-
-Codex 和 Claude Code 的清单也包含本机缓存中由插件托管的 MCP 服务。可以搜索插件名和市场名。插件开关来自客户端设置。找不到明确的开关时显示“插件启用状态未知”。即使插件已启用，某个服务仍可能单独停用。
-
-在 **扫描范围** 选择要检查的 Agent，必要时为指定 Agent 补充 MCP 配置文件的绝对路径。选择 **重新扫描** 可核对修改后的配置。若某个客户端的配置文件不可读或格式不受支持，其他客户端的结果和追踪设置仍可用。扫描范围也适用于 **工具 → 技能**，额外的技能目录在技能页单独填写。
-
-展开 **活动追踪与本地 API**，查看 Zotero 的实际监听地址和本地 API 状态。页面会区分运行中的端口和离线时的配置值。两个记录开关默认关闭，可分别使用。调整扫描范围不会改变活动追踪设置。
+在 **工具 → 连接器** 顶部查看 Zotero 服务、本地 API、MCP 接收状态和已上报活动的客户端数量。Zotero 未监听时，页面显示的地址仅为配置值。两个记录开关默认关闭，可分别使用。
 
 ### Zotero Skill 与本地 API
 
-1. 在 Zotero 设置中允许本机应用通过本地 API 访问文献库。在 ZoTracer 中勾选 **记录 Zotero Skill 和本地 API 活动**。这条路径无需 Node.js 或 MCP 令牌。
-2. 让 Skill 使用页面显示的地址。默认端口为 `23119`。若开发实例使用 `23124`，可在调用 Skill 的终端执行以下命令，将脚本路径换成实际路径。
+1. 在 Zotero 设置中允许本机应用通过本地 API 访问文献库。在 ZoTracer 中开启 **本地 API 活动追踪**。这条路径无需 Node.js 或 MCP 令牌。
+2. 展开 **配置说明**，复制 Zotero 地址或 Skill 环境变量。默认端口为 `23119`。若开发实例使用 `23124`，可在调用 Skill 的终端执行以下命令，将脚本路径换成实际路径。
 
    ```sh
    export ZOTERO_LOCAL_BASE_URL=http://127.0.0.1:23124
@@ -25,64 +17,110 @@ Codex 和 Claude Code 的清单也包含本机缓存中由插件托管的 MCP �
    python3 scripts/zotero_skill.py --agent codex /path/to/zotero.py search "learning" --json
    ```
 
-3. 状态检查不会计数。检索后查看最近接收时间，或在 **活动明细 → AI 科研** 中按 Agent 查看调用。一次成功请求计一次，列表按当前页统计返回数量。跨页导出或先检索再逐条取详情会产生多条记录。
+3. 状态检查不会计数。检索后查看 **最近本地调用**，或在 **活动明细 → AI 科研** 中按 Agent 查看调用。一次成功请求计一次，列表按当前页统计返回数量。跨页导出或先检索再逐条取详情会产生多条记录。
 
 支持个人库与群组库的条目列表、检索、单条详情、子条目、全文、附件地址、集合、标签、群组列表、条目的新增、修改和删除，以及 Skill 通过 Connector 发起的导入。批量写入只统计成功的条目，全部失败时不记入。记录会保留操作类型、时间、可识别的 Agent、可用的结果数和文献标识。ZoTracer 不保存请求地址、搜索词、正文或附件路径。直接读取 SQLite、状态检查、失败请求和版本同步不会记入。关闭开关会停止观察，保留历史。
 
-上例使用仓库中的 [启动脚本](../scripts/zotero_skill.py)，通过 `X-ZoTracer-Agent: codex` 标明发起请求的 Agent。它会调用原版 Skill，无需修改插件缓存。自定义本地客户端也可设置此请求头。支持 `codex`、`claude-code`、`cursor`、`antigravity`、`deepseek-harness`、`grok-build` 和 `gemini-cli`。该标识只用于显示和筛选，不会改变 MCP 接入状态。普通 Python 请求无法确定来源，插件不会按端口、安装目录或配对状态推断。
+上例使用仓库中的 [启动脚本](../scripts/zotero_skill.py)，通过 `X-ZoTracer-Agent: codex` 标明发起请求的 Agent。它会调用原版 Skill，无需修改插件缓存。自定义本地客户端也可设置此请求头。支持 `codex`、`claude-code`、`cursor`、`antigravity`、`deepseek-harness`、`grok-build`、`gemini-cli`、`minimax-code`、`workbuddy` 和 `trae`。请求头中的 `workbd` 也会归入 WorkBuddy。该标识只用于显示和筛选，不会改变 MCP 接入状态。普通 Python 请求无法确定来源，插件不会按端口、安装目录或配对状态推断。
+
+#### 直接读取本地 API
+
+在本仓库根目录运行以下命令。使用连接器显示的端口，示例沿用上面的开发实例。第一条仅检查服务状态，第二条读取最近添加的 3 条记录并计入一次检索。直接读取无需安装 Zotero Skill。
+
+```sh
+python3 -B scripts/zotero_skill.py --get /api/
+python3 -B scripts/zotero_skill.py --get '/api/users/0/items/top?sort=dateAdded&direction=desc&limit=3'
+```
+
+省略 `--agent` 时，启动脚本检查当前命令环境中的 Codex 和 DeepSeek Harness 标记。只有一个来源且标记完整时，它会在这次请求中自动添加 Agent 名称。标记不完整或相互冲突时保留未识别状态。脚本不发送会话编号。使用原版 Skill 的启动方式也支持这一行为。明确指定的 `--agent` 优先。
+
+`--get` 限于本机的 `/api/` 路径，不跟随重定向。自定义 Python 调用可用 `from scripts.zotero_skill import local_get` 并调用 `local_get("/api/")`，返回字节串。该脚本不会修改系统网络设置或读取 Agent 历史记录。
+
+#### 用 curl 自动识别 Agent（macOS 实验功能）
+
+在 Zotero 11 的 **工具 → 连接器** 中开启 **本地 API 活动追踪**，再勾选 **自动识别 curl 来源（实验性）**。此选项默认关闭。让 Agent 直接执行下面的命令即可，无需启动脚本或自定义请求头。请将端口换成连接器显示的实际端口。成功后在 **活动明细 → AI 科研** 查看这次检索。
+
+```sh
+curl 'http://127.0.0.1:23124/api/users/0/items/top?limit=1'
+```
+
+ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行识别。它用 macOS 的 `nettop` 在 curl 的回环连接中匹配本次请求的两个端口，再用 `ps` 核对 curl 和父进程的程序名。程序名能明确指向 Codex 等客户端时才会标注。插件不读取命令参数、环境变量或会话历史，也不保存进程号、路径、端口或终端信息。
+
+**DeepSeek Harness 桌面版**　使用内置 Bash 工具直接运行上面的命令。ZoTracer 会核对工作进程和主程序是否来自同一个 `DeepSeek Harness.app`，并检查 curl 是否连接了交互终端。来自交互终端的请求不会自动标为 DeepSeek Harness。通过 npm 安装的 `dsh` 如果只显示为 `node`，可在 curl 命令中添加 `-H 'X-ZoTracer-Agent: deepseek-harness'` 明确标注。
+
+识别最多等待 120 毫秒，同时最多处理 4 次识别。遇到通用的 `node`、Python、普通终端、连接不明确、超时或系统不支持时，成功请求仍计一次，来源保留为 **未识别的 Agent**。显式 `X-ZoTracer-Agent` 优先。识别结果仅用于统计，不作为身份验证依据。
 
 原版 Zotero Skill 的检索请求没有专用标识。其他程序访问这些接口也可能计入 AI 活动。ZoTracer 会忽略明确标识为 Zotero MCP 或 Beaver Zotero 的请求。若同一个工具同时经过 MCP 钩子和本地 API，且未标识来源，可在该工具的本地 API 请求上添加 `X-ZoTracer-Skip: 1`，或只开启一种记录方式。
 
+原版 Skill 导入时会默认生成以 `codex-` 开头的会话编号，其他 Agent 也能使用同一脚本。仅凭这个前缀无法判断来源。未提供有效来源标识时，导入仍可计入 AI 活动，来源显示为 **未识别的 Agent**。旧记录保持原样。
+
+#### kujenga 与 Codex
+
+1. 在连接器中接入 Codex，按提示更新并信任钩子。开启 MCP 接收、本地 API 和本地活动记录。
+2. 在 **支持的 MCP 服务 → kujenga 去重** 点击 **复制 Codex 配置**。这会将只读启动器放入当前 Zotero 配置的 `zotracer-mcp` 目录。ZoTracer 不会修改 Codex 配置或安装 Python 依赖。
+3. 在 Codex 的 `config.toml` 中用复制的 `[mcp_servers.kujenga-zotero]` 段替换原来的 kujenga 服务。避免保留两个别名。将 `command` 指向已安装 [kujenga/zotero-mcp](https://github.com/kujenga/zotero-mcp) 的 Python 解释器，保留启动参数并重启 Codex。原有其他服务不需要调整。
+4. 通过该服务检索一次。即使底层有多个请求，也应只增加一次 Codex 调用。此启动器只读取当前配置端口上的个人文库，不支持群组库或云端。使用原始启动命令的服务不会自动切换。
+
+独立 Python 脚本继续按成功的本地 API 请求计数。可用 `X-ZoTracer-Agent` 标注实际来源。暂停 MCP 接收或在连接器中断开 Codex 后，启动器的请求也会回到本地 API 计数。若客户端内的钩子未获信任、未执行或上报失败，请先修复接入，避免漏记。
+
 ### MCP 接入
 
-请在运行 Zotero 的电脑上安装 Node.js，并使用下方七种客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过 Zotero MCP 或 Beaver 查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
+请在运行 Zotero 的电脑上安装 Node.js，并使用下方列出的客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过下表中的服务查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
 
-1. 打开 **ZoTracer → 工具 → 连接器 → 我的**，展开 **活动追踪与本地 API**。表格优先显示已检测到的客户端。
-2. 在目标客户端旁点击 **接入活动追踪**。ZoTracer 会启用本机接收，部署内置脚本和客户端专用令牌，并向用户级配置添加追踪钩子。已有手动接入请勿重复配置。
-3. 若提示需要 Node.js，请先安装 [Node.js](https://nodejs.org/en/download) 并刷新。若配置文件格式不兼容、已自行修改追踪钩子或安装在特殊位置，请查看 **高级设置**。DeepSeek Harness 使用实验性桥接插件，需要客户端提供该插件。
-4. 重新打开客户端，按提示检查并信任钩子。保持 Zotero 主窗口打开，让客户端通过 MCP 检索一次，再调阅一篇已收录论文的附件。在 **活动追踪与本地 API** 中确认对应客户端从 **等待调用** 变为 **已收到活动**。最近接收时间包含历史记录，无法推断客户端当前是否在线。进入 **活动明细**，点击刷新，选择 **全部** 文库和相应日期，点击 **AI 科研**。两次调用都应出现在时间线中。
+**支持的 MCP 服务** 显示各服务可识别的历史调用次数和最近上报时间。点 **追踪范围** 查看操作类型。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。这里不检测第三方服务是否在线。
+
+| 服务                                                                  | 推荐服务名        | 可记录的主要操作                                 |
+| --------------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
+| [Beaver](https://www.beaverapp.ai/docs/mcp-server)                    | `beaver-zotero`   | 检索、详情、附件、批注、笔记及写入               |
+| [Zotero MCP · 54yyyu](https://stevenyuyy.com/zotero-mcp/api.html)     | `54yyyu-zotero`   | 检索、全文、PDF、批注、笔记、关联文献与文库更新  |
+| [Zotero MCP · cookjohn](https://github.com/cookjohn/zotero-mcp)       | `cookjohn-zotero` | 检索、详情、全文、PDF 分页、批注、笔记与文库更新 |
+| [Zotero MCP · kujenga](https://github.com/kujenga/zotero-mcp)         | `kujenga-zotero`  | 检索、详情与全文                                 |
+| [ZotSeek](https://github.com/introfini/ZotSeek/blob/main/docs/MCP.md) | `zotseek`         | 检索、查找相似文献                               |
+
+已有 `zotero` 等通用名称可继续使用。部分服务的工具同名，无法从工具与结果区分时会保留相应调用但不标注服务。多套服务并用时，建议采用表中的专用名称。旧版一键接入的客户端如显示 **更新规则**，点击后重新打开客户端，按需重新信任钩子。手动接入请同步更新脚本和匹配规则。
+
+1. 打开 **ZoTracer → 工具 → 连接器**。页面根据本机的可执行文件、应用目录和配置文件识别客户端，优先显示需要处理的项目。未检测到的客户端默认折叠。仅打开页面不会改动客户端设置。
+2. 若 MCP 接收已开启，在目标客户端旁点击 **一键接入**，否则点击 **开启并接入**。ZoTracer 会部署内置脚本和客户端专用令牌，并向用户级配置添加追踪钩子。已有手动接入请勿重复配置。
+3. 若提示需要 Node.js，请先安装 [Node.js](https://nodejs.org/en/download) 并刷新。若配置文件格式不兼容、已自行修改追踪钩子或安装在特殊位置，请查看 **手动接入与高级设置**。DeepSeek Harness 使用实验性桥接插件，需要客户端提供该插件。
+4. 重新打开客户端，按提示检查并信任钩子。保持 Zotero 主窗口打开，让客户端通过 MCP 检索一次，再调阅一篇已收录论文的附件（ZotSeek 可改为查找相似文献）。在 **连接器** 中确认对应客户端从 **等待调用** 变为 **已收到活动**。点击该客户端的 **查看活动**，确认时间线中出现这两次调用。此入口保留当前时段和文库筛选，若找不到记录，请选择 **全部** 文库和相应日期。
 5. 在 Zotero 中打开同一篇论文，再刷新。选择涵盖调阅和打开操作的日期范围，查看调阅记录上的 **随后打开** 标记。
 
-**管理追踪**　点击 **断开连接** 会移除该客户端的追踪钩子并撤销专用令牌，保留 MCP 服务、其他客户端的接入和历史活动。关闭 **接收 MCP 活动** 可暂停 MCP 接收，重新开启后自动接入的客户端可继续使用。若已接入的客户端丢失脚本或令牌文件，点击 **修复接入**。
+**最近 MCP 上报** 显示该客户端上一次成功上报的时间。早于本次接入或恢复接收的记录会标注 **上次接入期间**。这个时间无法说明客户端当前是否在线。例如，Codex 直接通过本地 API 检索时，只会更新 **最近本地调用**。若已识别出 Codex，可在 **查看活动** 中看到这两种渠道的记录。
 
-**高级设置 · 手动接入**　仅在需要自定义路径、已有代理或自动检测不可用时使用。先打开 **接收 MCP 活动**，展开 **高级设置**，点击 **复制令牌**。
+**管理连接**　点击客户端旁的 **更多操作 → 断开连接** 会移除该客户端的追踪钩子并撤销专用令牌，其他客户端和历史活动不受影响。关闭 **接收 MCP 活动** 可暂停 MCP 接收，重新开启后自动接入的客户端可继续使用。若已接入的客户端丢失脚本或令牌文件，点击 **修复接入**。
+
+**手动接入**　仅在需要自定义路径、已有代理或自动检测不可用时使用。先打开 **接收 MCP 活动**，展开 **手动接入与高级设置**，点击 **复制令牌**。
 
 1. 把令牌单独保存为主目录下的纯文本文件 `~/.zotracer-mcp-token`，限制为仅本人可读写。也可以给客户端进程设置环境变量 `ZOTRACER_MCP_TOKEN`，它优先于文件。令牌可以签发活动记录，请勿放进聊天、项目或共享配置。
 2. 将 [mcp-activity.cjs](../scripts/mcp-activity.cjs) 下载到本机的固定位置。此脚本无需安装 npm 包，可用 Node.js 24 运行。按下方[客户端配置](#client-configuration)添加钩子。请保留已有设置，把示例里的脚本路径换成本机绝对路径。
 
 在 **活动明细** 中选择 **AI 科研**，可按检索文献、获取全文等七种操作筛选。点击类型栏的 **全部** 返回所有活动类型。**活动概览** 和 **高频关注** 合并统计 Zotero 常规活动、MCP 调用和本地 API 活动。
 
-**AI 来源**　按 Agent 汇总调用次数。例如，Codex 发起的 MCP 调用和注明 Codex 来源的本地请求共用一个筛选项。缺少来源标识的调用显示为 **未识别的 Agent**。前五个来源按次数降序显示，展开 **更多** 查看其他来源。可同时选择多个 Agent。导出 CSV 和分享时沿用筛选结果。CSV 的 **活动来源** 列标明 Agent。筛选不影响接收设置。
+**AI 来源**　按 Agent 汇总调用次数。例如，Codex 发起的 MCP 调用和注明 Codex 来源的本地请求共用一个筛选项。缺少来源标识的调用显示为 **未识别的 Agent**。前五个来源按次数降序显示，展开 **更多** 查看其他来源。可同时选择多个 Agent。导出 CSV 和分享时沿用筛选结果。CSV 的 **活动来源** 列标明 Agent，**MCP 服务** 列记录可识别的服务。筛选不影响接收设置。
 
 **调用和文献怎样计数？** 一次检索或批量请求只记一次 AI 调用。每篇能识别的文献在 **高频关注** 中各加一次。同一请求同时返回论文、它的 PDF 和批注时，三条结果只关联一篇文献。一次检索命中 5 篇，随后再次调阅其中 1 篇，合计 2 次调用。这篇文献累计 2 次关注，其余 4 篇各 1 次。
 
-在 **活动明细 → AI 科研** 中展开 **关联文献**，按返回顺序查看文章，点击标题可在 Zotero 中定位。筛选文库时，跨库调用只列出所选范围内的文献。同一次调用仍只显示一条记录。未返回可识别条目标识、条目标识对应多个文库且无法判断归属，或只有结果数的旧记录，都无法补出对应文献。手动接入 MCP 的用户需要更新 [上报脚本](../scripts/mcp-activity.cjs)，ZoTracer 托管的脚本随插件自动更新。
+在 **活动明细 → AI 科研** 中展开 **关联文献**，按返回顺序查看文章，点击标题可在 Zotero 中定位。筛选文库时，跨库调用只列出所选范围内的文献。同一次调用仍只显示一条记录。未返回可识别条目标识、条目标识对应多个文库且无法判断归属，或只有结果数的旧记录，都无法补出对应文献。手动接入 MCP 的用户需要更新 [上报脚本](../scripts/mcp-activity.cjs)，一键接入的脚本随插件自动更新。
 
 AI 科研活动可推进活跃日和文献相关徽章，徽章始终按全部历史计算。调用本身不增加阅读、笔记或批注次数，也不进入月报和年报。
+
+**重复投递与批量操作**　同一 Agent 在同一会话中重复上报相同调用编号，只计一次。并行调用即使参数相同也分别计数。缺少稳定调用编号时，重复投递仍可能多计。Beaver 批量批注部分成功计一次，明确全部失败的写入不计。成功删除文献或批注计一次写入，不给其他文库中恰好同键的文献增加关注次数。
 
 **随后打开**　调阅之后、选定时段结束之前，Zotero 打开过这篇文献或选中过它的阅读标签页。这个标记只表示先后顺序，无法判断谁打开了文献、是否读完或是否引用。全文工具也可能只返回部分内容。
 
 **隐私与停用**　脚本在本机内存中处理工具输入和结果，只向 Zotero 本地端口发送签名和必要字段。ZoTracer 的 MCP 记录不保存问题、搜索词、论文正文或模型回答。若工具实际在 Zotero 中写入笔记或打开阅读器，这些变化仍按原有规则记录，可能包含笔记正文。取消勾选后接收立即停止，保留历史记录。手动接入的客户端需自行移除钩子和令牌文件，重新启用接收后需更新手动令牌。
 
-**端口与诊断**　启动已开启活动接收的 ZoTracer，或重新开启活动接收时，ZoTracer 会同步托管脚本的端口。查看、刷新追踪状态和重新扫描清单都不会改写脚本或端口文件。若端口已变化，可在提示时选择 **修复接入**。手动脚本默认使用 `23119`，其他端口请在客户端进程中设置 `ZOTRACER_MCP_PORT`。MCP 服务本身的地址需指向安装了该服务的实例，例如 `http://127.0.0.1:23124/beaver/mcp`。ZoTracer 不会改写第三方服务的地址。
+**端口与诊断**　已一键接入的上报脚本随当前 Zotero 实例自动更新端口。手动脚本默认使用 `23119`，其他端口请在客户端进程中设置 `ZOTRACER_MCP_PORT`。MCP 服务本身的地址需指向安装了该服务的实例，例如 `http://127.0.0.1:23124/beaver/mcp`。ZoTracer 不会改写第三方服务的地址。
 
 点击 **刷新** 查看托管脚本最近一次失败的时间、端口和原因。连接失败或超时请检查监听地址。令牌无效或缺失时，请确认配对后使用 **修复接入**。若脚本已由用户修改，自动升级会保留文件并提示检查配置。钩子未执行时无法提供投递诊断，请检查服务名、脚本路径、Node.js 和客户端授权。钩子不会补录离线调用、直接执行的 CLI 命令或历史对话。超过 8 MiB 的钩子输入、已识别的失败、后台索引和未支持的工具会跳过，发送超时不重试。
 
 ## English setup
 
-Open **Tools → MCP → Mine**. Filter by agent or search for a service, then open a row to check the name and scope of each instance. **Configured · untested** means ZoTracer found a configuration. Scans leave client files untouched, skip the credential vault and keep the inventory on this device. They never launch, test, install or remove services.
-
-Open **Discover** for community recommendations. **Refresh catalog** checks for updates without rescanning agents. **No recommendations yet** means the catalog is available but has no connectors to recommend. You can browse the last available copy offline. Even without a copy, you can rescan in **Mine**.
-
-For Codex and Claude Code, the list also includes services declared in the local plugin cache. Search by plugin name or marketplace. Plugin status comes from explicit client settings and remains unknown when the switch is missing. An enabled plugin can have an individually disabled service.
-
-In **Scan scope**, select the agents to check. If needed, enter the absolute path to an extra MCP configuration file for a specific agent. Choose **Rescan** to pick up changes. If a client’s configuration is unreadable or unsupported, you can still check the other clients and manage tracking. The agent selection also applies to **Tools → Skill**, where you can specify extra skills folders separately.
-
-Expand **Activity tracking and local API** to see Zotero’s listening address and local API status. An offline port is shown as configured only. Local API recording and MCP receipt are independent and off by default. Changing the scan scope leaves both settings unchanged.
+Open **Tools → MCP** to check the Zotero service, local API, MCP receiver and number of clients reporting via MCP. When Zotero is offline, the address is the configured value only. Local API recording and MCP receipt are independent and off by default.
 
 ### Zotero Skill and local API
 
-Allow local API access in Zotero, then enable **Record Zotero Skill / Local API activity** in ZoTracer. No MCP token or Node.js installation is needed. Set `ZOTERO_LOCAL_BASE_URL` in the environment that launches the Skill when the address differs from its default. For example, a development profile on port 23124 can use the following commands.
+Allow local API access in Zotero, then enable **Local API tracking** in ZoTracer. No MCP token or Node.js installation is needed. Expand **Setup details** to copy the address or Skill environment variable. Set `ZOTERO_LOCAL_BASE_URL` in the environment that launches the Skill when the address differs from its default. For example, a development profile on port 23124 can use the following commands.
 
 ```sh
 export ZOTERO_LOCAL_BASE_URL=http://127.0.0.1:23124
@@ -90,25 +128,65 @@ python3 /path/to/zotero.py status --json
 python3 scripts/zotero_skill.py --agent codex /path/to/zotero.py search "learning" --json
 ```
 
-Check **Activity Details → AI research** for the calling agent. Each successful request counts once. A paginated export or a search followed by several item lookups can produce multiple calls. The count reflects the returned page when available. Supported requests include item lists, searches, metadata, children, full text, attachment URL lookups, collection, tag and group lists, item creation, edits, deletions and Skill imports via the Connector. For batch writes, ZoTracer counts only successful changes and skips batches with none. Status checks, failed requests, version sync and direct SQLite reads do not count.
+Check **Last local call** after the search. Open **Activity Details → AI research** to see the calling agent. Each successful request counts once. A paginated export or a search followed by several item lookups can produce multiple calls. The count reflects the returned page when available. Supported requests include item lists, searches, metadata, children, full text, attachment URL lookups, collection, tag and group lists, item creation, edits, deletions and Skill imports via the Connector. For batch writes, ZoTracer counts only successful changes and skips batches with none. Status checks, failed requests, version sync and direct SQLite reads do not count.
 
-The [launcher](../scripts/zotero_skill.py) calls the installed Skill with the header `X-ZoTracer-Agent: codex` and leaves the installed plugin intact. Use the ID of the calling agent. Supported IDs are `codex`, `claude-code`, `cursor`, `antigravity`, `deepseek-harness`, `grok-build` and `gemini-cli`. Custom local clients may send the same header. This is a display label and has no effect on signed MCP receipts. A generic Python user agent, the port, or an installed client cannot identify the caller.
+The [launcher](../scripts/zotero_skill.py) calls the installed Skill with the header `X-ZoTracer-Agent: codex` and leaves the installed plugin intact. Use the ID of the calling agent. Supported IDs are `codex`, `claude-code`, `cursor`, `antigravity`, `deepseek-harness`, `grok-build`, `gemini-cli`, `minimax-code`, `workbuddy` and `trae`. The header value `workbd` also counts toward WorkBuddy. Custom local clients may send the same header. This is a display label and has no effect on signed MCP receipts. A generic Python user agent, the port, or an installed client cannot identify the caller.
+
+#### Direct local API reads
+
+Run these commands from the checkout with the base URL set to the address shown in Connectors. The first checks server status. The second reads the three most recently added items and counts as a single search. Direct reads do not require the Zotero Skill.
+
+```sh
+python3 -B scripts/zotero_skill.py --get /api/
+python3 -B scripts/zotero_skill.py --get '/api/users/0/items/top?sort=dateAdded&direction=desc&limit=3'
+```
+
+Omit `--agent` to let the launcher detect Codex or DeepSeek Harness from the current shell. It sends only the agent name when one complete set of markers is present. Missing or conflicting markers leave the request unlabelled. No session ID is sent. This works for both direct reads and the installed Skill. An explicit `--agent` takes precedence.
+
+`--get` accepts only loopback `/api/` paths and does not follow redirects. Python clients can import `local_get` from `scripts.zotero_skill` and call `local_get("/api/")` to receive bytes. The launcher leaves network settings alone and does not inspect agent histories.
+
+#### Automatic curl attribution on macOS (experimental)
+
+In Zotero 11, open **Tools → MCP**, turn on **Local API tracking**, then select **Identify curl sources (experimental)**. This setting is off by default. Have the agent run curl directly with the port shown in Connectors. No launcher or custom header is required. Check **Activity Details → AI research** for the search.
+
+```sh
+curl 'http://127.0.0.1:23124/api/users/0/items/top?limit=1'
+```
+
+For eligible requests with a standard curl user agent and no explicit label, ZoTracer uses macOS `nettop` to match both ports of the live curl loopback connection. It then checks the executable names of curl and its parent processes with `ps`. A recognizable agent executable such as Codex supplies a display label. ZoTracer reads no command arguments, environment variables or session history and keeps no process IDs, paths, ports or terminal details from this check.
+
+**DeepSeek Harness desktop**　Run the command above with the built-in Bash tool. ZoTracer checks that the worker and its parent use the same `DeepSeek Harness.app` executable and that curl has no controlling terminal. Commands from an interactive terminal do not receive this label automatically. For npm installations of `dsh` that appear only as `node`, add `-H 'X-ZoTracer-Agent: deepseek-harness'` to the curl command to supply the label.
+
+Each lookup has a 120 ms timeout, with up to four lookups in flight. Generic runtimes such as Node and Python, ordinary terminals, ambiguous connections, timeouts and unsupported systems leave the source unknown. Successful requests still count once. An explicit `X-ZoTracer-Agent` takes precedence. These labels are for statistics only and cannot authenticate a caller.
 
 The stock Skill sends ordinary HTTP requests. Other apps accessing those endpoints may count as AI activity. ZoTracer skips identifiable Zotero MCP and Beaver Zotero requests. When using an MCP hook with an unmarked local API client, send `X-ZoTracer-Skip: 1` on the underlying API requests or enable just one recording method. ZoTracer saves no search text, URLs, attachment paths or response bodies. Turning recording off keeps previous records.
 
+The stock Skill uses a `codex-` session prefix for imports even when another agent runs it. Without an agent label or recognizable client name, imports can still count as AI activity under **Unknown agent**. Existing records keep their original attribution.
+
+#### kujenga with Codex
+
+1. Connect Codex, update its hook rules if prompted, and trust the hook in Codex. Enable MCP receiving, the local API and local activity recording.
+2. Under **Supported MCP services → kujenga deduplication**, choose **Copy Codex configuration**. This installs a read-only launcher in the current Zotero profile’s `zotracer-mcp` directory. ZoTracer leaves Codex settings and Python dependencies untouched.
+3. Replace the existing kujenga entry in Codex’s `config.toml` with the copied `[mcp_servers.kujenga-zotero]` section. Keep just one name for this service. Set `command` to the Python interpreter with [kujenga/zotero-mcp](https://github.com/kujenga/zotero-mcp) installed, keep the supplied arguments and restart Codex.
+4. Run a search. Multiple underlying requests should produce one Codex activity. The launcher only reads the personal library on the current profile’s local port. Existing servers using their original command must switch to this launcher to use this feature.
+
+Independent Pyzotero scripts still count per successful request. Use `X-ZoTracer-Agent` to label their source. Pausing MCP receiving or disconnecting Codex in ZoTracer restores per-request local API tracking for the launcher. An untrusted or failing hook can still lose a report while paired. Check the connector before relying on the counts.
+
 ### MCP setup
 
-Use one of the seven clients below or the [proxy adapter](#proxy) on the same computer as Zotero. First check that your client can already search through [Zotero MCP](https://stevenyuyy.com/zotero-mcp/api.html) or Beaver. Recording is off by default.
+Use one of the clients below or the [proxy adapter](#proxy) on the same computer as Zotero. First check that your client can already search through a supported service. Recording is off by default.
 
-1. Open **ZoTracer → Tools → MCP → Mine** and expand **Activity tracking and local API**. Detected clients appear first.
-2. Choose **Connect tracking** beside a detected client. ZoTracer enables local receipt, deploys the bundled script and a client-specific token and adds a user-level hook. Avoid configuring a second hook if one is already installed manually.
-3. Install [Node.js](https://nodejs.org/en/download) if prompted and refresh. For unusual locations or customized settings, use **Advanced settings**. DeepSeek Harness requires its experimental Claude Code bridge.
-4. Restart the client and review the hook. With Zotero open, ask for one MCP search and one attachment retrieval. Under **Activity tracking and local API**, check that **Waiting for a call** changes to **Activity received**. The time shows the latest delivery across all pairings. Clients may have gone offline since then. Refresh **Activity Details**, choose **All** libraries and the current period, then choose **AI research**. Look for both calls in the timeline.
+**Supported MCP services** shows cumulative identified calls and the most recent report for each service. Expand **Tracked actions** for coverage. These figures describe recorded history. A service can be running without a report, and older calls may lack service labels.
+
+Use `beaver-zotero` for Beaver, `zotseek` for ZotSeek, and `54yyyu-zotero`, `cookjohn-zotero` or `kujenga-zotero` to distinguish the three Zotero MCP implementations. The existing `zotero` alias still works. Shared tools with ambiguous results can count without a service label. If a connected client shows **Update rules**, select it, reopen the client and approve the hook if prompted. For manual setups, update both the script and matcher.
+
+1. Open **ZoTracer → Tools → MCP**. The dashboard checks known binaries, app directories and configuration files locally. Clients needing attention appear first. Undetected clients are collapsed by default. Viewing the list leaves client settings untouched.
+2. Choose **Connect** beside a detected client. If the receiver is off, choose **Enable and connect** to turn it on at the same time. ZoTracer deploys the bundled script and a client-specific token and adds a user-level hook. Avoid configuring a second hook if one is already installed manually.
+3. Install [Node.js](https://nodejs.org/en/download) if prompted and refresh. For unusual locations or customized settings, use **Manual setup and advanced settings**. DeepSeek Harness requires its experimental Claude Code bridge.
+4. Restart the client and review the hook. With Zotero open, ask for one MCP search and one attachment retrieval (or two searches for ZotSeek). Under **Tools → MCP**, check that **Waiting for a call** changes to **Activity received**. Choose **View activity** beside that client and look for both calls in the timeline. This keeps the current period and library filters. If either call is missing, select **All** libraries and check the date range.
 5. Open the same paper in Zotero and refresh. Choose a period that includes both actions. Look for **Opened later** on the retrieval.
 
-**Tracking controls** Choose **Repair** to restore missing managed files. **Disconnect** removes the managed hook and revokes the client token. It leaves the MCP service, other clients and previous records in place. Turn off **Receive MCP activity** to pause receipt.
-
-**Manual setup** For a custom setup or proxy, enable **Receive MCP activity**, then open **Advanced settings** and choose **Copy token**. Store it privately in `~/.zotracer-mcp-token` or set `ZOTRACER_MCP_TOKEN` for the client process. Keep tokens out of chat and shared files. Save the [reporting script](../scripts/mcp-activity.cjs) locally and follow the [client instructions](#client-configuration).
+**Last MCP report** shows the client’s last successful MCP delivery. Reports from before the latest pairing or resume are marked **Previous connection**. The timestamp cannot tell you whether the client is online. For example, a direct local API search from Codex updates only **Last local call**. When ZoTracer identifies Codex, **View activity** shows both channels together.
 
 In **Activity Details**, choose **AI research** to see all calls and filter by seven actions, including search and full-text retrieval. Choose **All** to return to the full set of activity types. **Activity Overview** and **Top Focus** combine ordinary Zotero activity, MCP calls and local API requests.
 
@@ -118,13 +196,15 @@ A search or batch counts as one AI call. Each distinct paper identified in the r
 
 Expand **Linked articles** under **Activity Details → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
 
+**Retries and batches**　Repeated deliveries of a call ID from the same agent and session count once. Parallel calls with different IDs count separately even with identical arguments. Without a stable ID, a replay may count twice. A partially successful Beaver annotation batch counts once. Writes that explicitly report no successes are skipped. Deleting an item or annotation counts as a write without crediting a paper with the same key in another library.
+
 AI activity contributes to badges for active days, distinct papers and revisits. Badges use the full history regardless of the filter. A call alone adds no reading session, note or annotation. Monthly and annual reports exclude MCP calls.
 
 **Opened later** means Zotero opened the paper or selected its reader tab after the retrieval and by the end of the selected period. This measures sequence only. It cannot tell who opened the paper, how much was read or whether a model cited it. Full-text tools can truncate their output.
 
-ZoTracer synchronizes the managed port at startup when receipt is enabled, and when you re-enable receipt. Viewing tracking status, refreshing it or rescanning tools leaves the script and port file unchanged. If the port has changed, choose **Repair** when prompted. For a manual hook on a non-default port, set `ZOTRACER_MCP_PORT` in the client environment. Check that your MCP server URL points to the profile running that service. ZoTracer leaves that URL unchanged. Refresh **Activity tracking and local API** for the time, port and cause of the most recent managed delivery failure. Check the listener for timeouts and connection errors, or repair pairing for credential errors. Unapproved or missing hooks cannot report failures.
+Managed hooks follow the instance’s listening port automatically. For a manual hook on a non-default port, set `ZOTRACER_MCP_PORT` in the client environment. Check that your MCP server URL points to the profile running that service. ZoTracer leaves that URL unchanged. Refresh the connector list for the time, port and cause of the most recent managed delivery failure. Check the listener for timeouts and connection errors, or repair pairing for credential errors. Unapproved or missing hooks cannot report failures.
 
-When disconnecting a manual integration, remove its hook and token file yourself. Disabling and re-enabling receipt rotates the manual token.
+To disconnect a managed client, choose **More actions → Disconnect** in its row. Previous activity remains available. For a manual integration, remove its hook and token file yourself. Disabling and re-enabling receipt rotates the manual token.
 
 ## Client configuration
 
@@ -132,17 +212,17 @@ When disconnecting a manual integration, remove its hook and token file yourself
 
 The following examples are for manual setup. ZoTracer puts the managed script and one credential file per client under `zotracer-mcp` in the Zotero profile. Keep this directory private. A detected client can be an installation or a configuration left behind after uninstalling.
 
-[Codex](#codex) · [Claude Code](#claude-code) · [Cursor](#cursor) · [Antigravity](#antigravity) · [DeepSeek Harness](#deepseek-harness) · [Grok Build](#grok-build) · [Gemini CLI](#gemini-cli) · [通用 MCP 代理 / Proxy](#proxy)
+[Codex](#codex) · [Claude Code](#claude-code) · [Cursor](#cursor) · [Antigravity](#antigravity) · [DeepSeek Harness](#deepseek-harness) · [Grok Build](#grok-build) · [Gemini CLI](#gemini-cli) · [MiniMax Code](#minimax-code) · [WorkBuddy](#workbuddy) · [TRAE AI](#trae) · [通用 MCP 代理 / Proxy](#proxy)
 
-请将示例合并到已有配置，替换脚本绝对路径。若客户端找不到 Node.js，也请使用 Node.js 的绝对路径。每次调用只选一种上报方式，以免重复记录。支持的 MCP 服务名称为 `zotero`、`zotero-mcp`、`zotero_mcp`、`beaver`、`beaver-zotero` 和 `beaver_zotero`。
+请将示例合并到已有配置，替换脚本绝对路径。若客户端找不到 Node.js，也请使用 Node.js 的绝对路径。每次调用只选一种上报方式，以免重复记录。除上表中的服务名外，支持 `zotero`、`zotero-mcp` 和 `beaver`。三种专用的 Zotero MCP 名称也可以带 `-mcp` 后缀。连字符可以换成下划线。
 
 Merge the snippet with the existing settings. Use an absolute script path and, if necessary, an absolute path to Node. Use one reporting path per call to avoid duplicates. The script accepts only the server aliases above and the library tools listed in [the adapter](../scripts/mcp-activity.cjs).
 
 ### Codex
 
-接入活动追踪后，Codex 的 **PostToolUse** 列表会显示 **ZoTracer · 记录 Zotero 文献操作**。如果旧版只显示「钩子 2」等编号，请在 **活动追踪与本地 API → Codex** 点击 **更新名称**。这只会补充显示文字。若 Codex 提示重新审核，请核对钩子后再信任。手动配置的用户可在自己的命令对象中加入下例的 `statusMessage`，无需重复添加钩子。
+一键接入后，Codex 的 **PostToolUse** 列表会显示 **ZoTracer · 记录 Zotero 文献操作**。如果旧版只显示「钩子 2」等编号，请在 **工具 → 连接器 → Codex** 点击 **更新名称**。这只会补充显示文字。若 Codex 提示重新审核，请核对钩子后再信任。手动配置的用户可在自己的命令对象中加入下例的 `statusMessage`，无需重复添加钩子。
 
-For an older managed hook with a generic numbered label, choose **Activity tracking and local API → Codex → Update name**. This only changes the display text. Review the hook again if Codex prompts you. For manual setups, add `statusMessage` to the existing command entry.
+For an older managed hook with a generic numbered label, choose **Tools → MCP → Codex → Update name**. This only changes the display text. Review the hook again if Codex prompts you. For manual setups, add `statusMessage` to the existing command entry.
 
 将 [Codex 钩子](https://learn.chatgpt.com/docs/hooks#where-codex-looks-for-hooks)加入 `~/.codex/hooks.json` 或 `$CODEX_HOME/hooks.json`，在设置或 `/hooks` 中审核。Review the hook in **Settings → Hooks** or `/hooks`.
 
@@ -151,7 +231,7 @@ For an older managed hook with a generic numbered label, choose **Activity track
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)__.*$",
+        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)__.*$",
         "hooks": [
           {
             "type": "command",
@@ -176,7 +256,7 @@ For an older managed hook with a generic numbered label, choose **Activity track
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)__.*$",
+        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)__.*$",
         "hooks": [
           {
             "type": "command",
@@ -217,7 +297,7 @@ For an older managed hook with a generic numbered label, choose **Activity track
   "zotracer": {
     "PostToolUse": [
       {
-        "matcher": "^(call_mcp_tool|mcp_(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)_.*)$",
+        "matcher": "^(call_mcp_tool|mcp_(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)_.*)$",
         "hooks": [
           {
             "type": "command",
@@ -250,7 +330,7 @@ Add the experimental bridge to the profile’s plugin list. Point it to a separa
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)__.*$",
+        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)__.*$",
         "hooks": [
           {
             "type": "command",
@@ -273,7 +353,7 @@ Add the experimental bridge to the profile’s plugin list. Point it to a separa
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "^(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)__.*$",
+        "matcher": "^(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)__.*$",
         "hooks": [
           {
             "type": "command",
@@ -296,13 +376,90 @@ Add the experimental bridge to the profile’s plugin list. Point it to a separa
   "hooks": {
     "AfterTool": [
       {
-        "matcher": "^mcp_(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)_.*$",
+        "matcher": "^mcp_(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)_.*$",
         "hooks": [
           {
             "type": "command",
             "command": "node \"/absolute/path/to/mcp-activity.cjs\" gemini-cli",
             "timeout": 3000,
             "name": "zotracer"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### MiniMax Code
+
+将 [MiniMax Code 命令钩子](https://github.com/MiniMax-AI/minimax-code/blob/main/docs/hooks.md)加入 `~/.minimax/hooks.json`。自定义数据目录时使用 `$MINIMAX_DATA_DIR/hooks.json`。下例适用于新建文件。已有配置的顶层 `enabled` 若为 `false` 或缺失，请先审核全部命令，再决定是否设为 `true`。若 ZoTracer 命令本身设了 `enabled: false`，也需要单独审核并启用。
+
+Add the command hook to `~/.minimax/hooks.json` or `$MINIMAX_DATA_DIR/hooks.json`. The example is for a new file. If the top-level `enabled` is missing or false, review all commands before setting it to `true`. This can activate other hooks. If the ZoTracer command itself is disabled, review and enable it separately.
+
+```json
+{
+  "enabled": true,
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero|(54yyyu|cookjohn|kujenga)[-_]zotero[-_]mcp)__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/path/to/mcp-activity.cjs\" minimax-code",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### WorkBuddy
+
+WorkBuddy 桌面版使用 `~/.workbuddy/settings.json`，自定义配置目录时使用 `$WORKBUDDY_CONFIG_DIR/settings.json`。将下例中的规则追加到已有的 `hooks.PostToolUse` 数组。WorkBd 是同一客户端的简称，只需接入一次。[腾讯的 Hook 参考](https://cloud.tencent.com/document/product/1831/137030)介绍了 MCP 工具名称的匹配方式。
+
+For WorkBuddy desktop, add this rule to `hooks.PostToolUse` in `~/.workbuddy/settings.json` or `$WORKBUDDY_CONFIG_DIR/settings.json`. WorkBd is an alias for WorkBuddy. Configure the hook only once.
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/path/to/mcp-activity.cjs\" workbuddy",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### TRAE
+
+TRAE AI 的 [国内版 IDE](https://docs.trae.cn/ide_hook-configuration-reference) 使用 `~/.trae-cn/hooks.json`，[国际版 IDE](https://docs.trae.ai/ide/hook-configuration-reference) 使用 `~/.trae/hooks.json`。一键接入优先沿用已配置的版本。首次接入时若两个版本都已安装，默认选国内版。请使用下方的 `trae` 命令记录 TRAE 调用。即使已在 TRAE 中导入 Claude Code 钩子，也需要单独接入 TRAE。
+
+Use `~/.trae-cn/hooks.json` for TRAE CN IDE or `~/.trae/hooks.json` for the international IDE. Managed setup keeps the existing connection. If both editions are detected on first setup, it selects TRAE CN. Use the `trae` command below even if you have imported Claude Code hooks into the IDE. TRAE CLI has a separate configuration.
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/absolute/path/to/mcp-activity.cjs\" trae",
+            "timeout": 3
           }
         ]
       }

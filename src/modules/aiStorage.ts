@@ -103,13 +103,24 @@ export class AIStorage {
       token,
     );
   }
-  private async readSecret(realm: string): Promise<string> {
-    const manager = this.dependencies.getLoginManager();
+  private async findKeyLogin(manager: any, realm: string) {
     await manager.initializationPromise;
-    const matches = manager.findLogins(VAULT_ORIGIN, null, realm);
-    return (
-      matches.find((login: any) => login.username === "apikey")?.password || ""
+    // Zotero 11 keeps a throwing findLogins stub.
+    const matches =
+      typeof manager.searchLoginsAsync === "function"
+        ? await manager.searchLoginsAsync({
+            origin: VAULT_ORIGIN,
+            httpRealm: realm,
+          })
+        : manager.findLogins(VAULT_ORIGIN, null, realm);
+    return matches.find((login: any) => login.username === "apikey");
+  }
+  private async readSecret(realm: string): Promise<string> {
+    const login = await this.findKeyLogin(
+      this.dependencies.getLoginManager(),
+      realm,
     );
+    return login?.password || "";
   }
   async saveAIKey(
     provider: string,
@@ -126,18 +137,20 @@ export class AIStorage {
     )
       throw new Error("Invalid AI API key");
     const manager = this.dependencies.getLoginManager();
-    await manager.initializationPromise;
-    const existing = manager
-      .findLogins(VAULT_ORIGIN, null, realm)
-      .find((login: any) => login.username === "apikey");
+    const existing = await this.findKeyLogin(manager, realm);
     if (!key) {
-      if (existing) manager.removeLogin(existing);
+      if (!existing) return;
+      if (typeof manager.removeLoginAsync === "function")
+        await manager.removeLoginAsync(existing);
+      else manager.removeLogin(existing);
       return;
     }
     const login = this.dependencies.createLogin();
     login.init(VAULT_ORIGIN, null, realm, "apikey", key, "", "");
-    if (existing) manager.modifyLogin(existing, login);
-    else await manager.addLoginAsync(login);
+    if (!existing) await manager.addLoginAsync(login);
+    else if (typeof manager.modifyLoginAsync === "function")
+      await manager.modifyLoginAsync(existing, login);
+    else manager.modifyLogin(existing, login);
   }
   private metadata(
     event: Pick<AIUsageEvent, "provider" | "endpoint" | "model" | "kind">,

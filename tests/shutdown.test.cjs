@@ -27,16 +27,6 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   const events = [];
   const listeners = [];
   const connections = [];
-  const registry = {
-    started: false,
-    stopped: false,
-    async start() {
-      this.started = true;
-    },
-    stop() {
-      this.stopped = true;
-    },
-  };
   let finishClose;
   const closed = new Promise((resolve) => {
     finishClose = resolve;
@@ -85,28 +75,10 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
     },
     {
       "../package.json": require("../package.json"),
-      "./modules/registry": { createRegistry: () => registry },
-      "./modules/feeds/localAdapter": require("../src/modules/feeds/localAdapter.ts"),
-      "./modules/feeds/localFeedCache": require("../src/modules/feeds/localFeedCache.ts"),
-      "./modules/journalSources": loadTS("src/modules/journalSources.ts", {
-        Zotero,
-        URL,
-      }),
-      "./modules/journalSubscriptions": loadTS(
-        "src/modules/journalSubscriptions.ts",
-        {
-          Zotero,
-          URL,
-        },
-      ),
-      "./modules/registryPlatform": { createRegistryPlatform: () => ({}) },
       "./modules/pluginUpdater": loadTS("src/modules/pluginUpdater.ts"),
       "./modules/mcpReceiver": loadTS("src/modules/mcpReceiver.ts", {
         Zotero,
         ztoolkit,
-      }),
-      "./modules/agents/inventory": loadTS("src/modules/agents/inventory.ts", {
-        Zotero,
       }),
       "./modules/diagnostics": loadTS("src/modules/diagnostics.ts"),
       "./modules/database": { DatabaseManager },
@@ -138,21 +110,14 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
           getInstance: () => ({
             unregisterUI() {},
             async registerStatusWidget() {},
-            async registerReadingHistory() {
-              events.push("entry-ready");
+            async registerReadingHistory(win, view) {
+              events.push(view ? ["view-ready", win, view] : "entry-ready");
+            },
+            async unregisterReadingHistory(win, view) {
+              events.push(["view-removed", win, view]);
             },
             async openActivityLogWindow() {
               assert.ok(Zotero.ZoTracer.DatabaseManager);
-              assert.equal(Zotero.ZoTracer.Registry, registry);
-              assert.equal(
-                typeof Zotero.ZoTracer.JournalSources.read,
-                "function",
-              );
-              assert.equal(
-                typeof Zotero.ZoTracer.JournalSubscriptions.subscribe,
-                "function",
-              );
-              assert.ok(registry.started);
               events.push("dashboard-opened");
             },
           }),
@@ -162,7 +127,6 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   );
   return {
     hooks,
-    registry,
     Zotero,
     DatabaseManager,
     events,
@@ -172,47 +136,15 @@ function setup(activityOverrides = {}, prefs = new Map(), mainWindows = []) {
   };
 }
 
-test("the tool pages use the application registry for checks and subscriptions", async () => {
-  const env = setup();
-  const events = [];
-  env.registry.refresh = async (...args) => events.push(args);
-  env.registry.onChange = (listener) => {
-    events.push("listen");
-    listener();
-    return () => events.push("detach");
-  };
-  await env.hooks.onStartup();
-  try {
-    const { Tools } = env.Zotero.ZoTracer;
-    assert.deepEqual(events, []);
-    await Tools.checkCatalog();
-    assert.deepEqual(events, [["enter", "catalog"]]);
-    const off = Tools.onChange(() => events.push("changed"));
-    off();
-    assert.deepEqual(events, [
-      ["enter", "catalog"],
-      "listen",
-      "changed",
-      "detach",
-    ]);
-  } finally {
-    env.finishClose();
-    await env.hooks.onShutdown();
-  }
-  assert.equal(env.registry.stopped, true);
-});
-
 test("application quit closes the plugin database and waits for it", async () => {
   const env = setup();
   await env.hooks.onStartup();
-  assert.equal(typeof env.Zotero.ZoTracer.Tools.scan, "function");
   assert.equal(
     env.listeners.length,
     1,
     "must register application shutdown cleanup",
   );
   const closing = env.listeners[0]();
-  assert.equal(env.registry.stopped, true);
   await new Promise(setImmediate);
   assert.equal(typeof closing?.then, "function");
   assert.deepEqual(env.events, ["closing"]);
@@ -227,7 +159,6 @@ test("addon shutdown waits for database closure before removing resources", asyn
   const env = setup();
   await env.hooks.onStartup();
   const closing = env.hooks.onShutdown();
-  assert.equal(env.registry.stopped, true);
   await new Promise(setImmediate);
   assert.deepEqual(env.events, ["closing"]);
   env.finishClose();
@@ -250,6 +181,23 @@ function loadBootstrap(onShutdown, Cu) {
   vm.runInContext(fs.readFileSync("addon/bootstrap.js", "utf8"), context);
   return context;
 }
+
+test("Zotero 11 library hooks forward the original window and view across tab changes", async () => {
+  const env = setup();
+  const context = loadBootstrap(env.hooks.onShutdown, {});
+  context.Zotero.__addonInstance__.hooks = env.hooks;
+  const win = { closed: false };
+  const view = { loaded: true };
+  const event = { window: win, libraryView: view };
+  await context.onLibraryViewLoad(event);
+  view.loaded = false;
+  await context.onLibraryViewUnload(event);
+  await context.onLibraryViewLoad(event);
+  assert.deepEqual(env.events, [
+    ["view-ready", win, view],
+    ["view-removed", win, view],
+  ]);
+});
 
 test("bootstrap waits for addon cleanup before unloading scripts", async () => {
   const events = [];

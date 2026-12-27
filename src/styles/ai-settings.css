@@ -1,0 +1,190 @@
+#settings-panel-ai {
+  --ai-notice: #a15c12;
+  --ai-secondary: var(--tone-6d7b71, #6d7b71);
+}
+:root[data-theme="dark"] #settings-panel-ai {
+  --ai-notice: #ffc27c;
+}
+#settings-panel-ai .ai-warning {
+  color: var(--ai-notice);
+}
+.ai-config-heading,
+.ai-usage-card .settings-usage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px 14px;
+  padding: 0 0 6px;
+}
+#settings-panel-ai .settings-section-heading {
+  margin: 0;
+  padding: 0;
+}
+.ai-active-model,
+.ai-usage-period {
+  color: var(--ai-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ai-active-model,
+.ai-usage-card .settings-icon-button {
+  margin-inline-start: auto;
+}
+.ai-field {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 420px);
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+}
+.ai-field:has(button) {
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 379px) 33px;
+}
+.ai-field:has(#ai-fetch-models) {
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 285px) 127px;
+}
+.ai-field :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+#settings-panel-ai .ai-field label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+#settings-panel-ai .ai-field :is(#ai-fetch-models, #ai-key-visibility) {
+  grid-column: 3;
+  grid-row: 1;
+}
+#settings-panel-ai #ai-model {
+  grid-column: 2;
+}
+#ai-fetch-models {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 7px;
+}
+#ai-fetch-models svg {
+  width: 14px;
+  height: 14px;
+}
+#ai-connection-options .ai-field {
+  border: 0;
+  padding-top: 0;
+}
+#ai-connection-options input {
+  background: var(--surface, var(--tone-ffffff, #fff));
+  border: 1px solid var(--line);
+}
+#settings-panel-ai .ai-config-actions {
+  margin: 12px 0 0;
+  padding-bottom: 6px;
+  gap: 8px;
+}
+#ai-unsaved {
+  font-size: 12px;
+}
+#ai-save-status {
+  flex: 1 1 130px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#ai-save-status:empty,
+#settings-annotation-titles-result:empty {
+  display: none;
+}
+#ai-save:disabled {
+  color: var(--ai-secondary);
+  background: var(--soft);
+  border-color: var(--line);
+  opacity: 1;
+}
+#settings-panel-ai .ai-titles {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+.ai-title-manual {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 16px;
+  align-items: center;
+}
+#settings-panel-ai .ai-titles .settings-setting-note {
+  color: var(--ai-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#ai-title-progress {
+  width: 100%;
+  grid-column: 1/-1;
+  accent-color: var(--green);
+  height: 6px;
+}
+#settings-annotation-titles-result {
+  grid-column: 1/-1;
+  color: var(--green);
+}
+#settings-panel-ai .ai-usage-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0 12px;
+}
+.ai-usage-summary > div {
+  padding-inline-start: 18px;
+  border-inline-start: 1px solid var(--line);
+}
+.ai-usage-summary > div:first-child {
+  padding-inline-start: 0;
+  border: none;
+}
+.ai-usage-summary .settings-description {
+  color: var(--ai-secondary);
+  font-size: 12px;
+}
+.ai-usage-summary strong {
+  font-size: 20px;
+  font-weight: 600;
+}
+.ai-usage-table table {
+  min-width: 640px;
+}
+.ai-usage-table :is(td, th) {
+  padding: 10px 8px;
+}
+@container (max-width: 660px) {
+  #settings-panel-ai .ai-usage-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ai-usage-summary > div:nth-child(odd) {
+    padding-inline-start: 0;
+    border: none;
+  }
+  .ai-active-model {
+    margin-inline-start: 0;
+  }
+  #settings-panel-ai .ai-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #settings-panel-ai #ai-fetch-models {
+    max-width: 125px;
+  }
+  #settings-panel-ai .ai-field label,
+  #settings-panel-ai .ai-field:not(:has(button)) :is(select, input) {
+    grid-column: 1/-1;
+  }
+  #settings-panel-ai .ai-field :is(#ai-fetch-models, #ai-key-visibility) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #settings-panel-ai #ai-model {
+    grid-column: 1/-1;
+  }
+}

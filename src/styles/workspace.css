@@ -1,25 +1,3 @@
-/* Daily buckets: thin the bars and gaps as their number grows so the card
-   never overflows, however long the selected period is. */
-.trend-card .trend-chart[data-density="compact"] {
-  gap: 2px;
-}
-.trend-card .trend-chart[data-density="compact"] .trend-bar {
-  min-width: 0;
-}
-.trend-card .trend-chart[data-density="tight"] {
-  gap: 1px;
-}
-.trend-card .trend-chart[data-density="tight"] .trend-bar {
-  min-width: 0;
-  border-radius: 1px 1px 0 0;
-}
-.trend-card .trend-chart[data-density="dense"] {
-  gap: 0;
-}
-.trend-card .trend-chart[data-density="dense"] .trend-bar {
-  min-width: 0;
-  border-radius: 0;
-}
 .card {
   min-width: 0;
   background: var(--tone-ffffff, #fff);
@@ -43,13 +21,6 @@
 .subtle {
   color: var(--tone-9aa39d, #9aa39d);
   font-size: 10px;
-}
-.card-description {
-  font-size: 10px;
-  color: var(--tone-9aa39d, #9aa39d);
-  line-height: 1.6;
-  margin-top: -5px;
-  margin-bottom: 15px;
 }
 .tiny-label {
   font-size: 8px;
@@ -101,22 +72,33 @@
 }
 .heatmap {
   display: grid;
-  grid-template-rows: 16px repeat(7, 9px);
+  grid-template-rows: 16px repeat(7, minmax(9px, 1fr));
+  grid-template-columns: max-content;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
+  gap: 3px 2px;
   margin: 19px 0 14px;
   min-height: 100px;
 }
+.heatmap-month,
+.heatmap-weekday {
+  white-space: nowrap;
+  font-size: 9px;
+  color: var(--tone-6d7b71, #6d7b71);
+  line-height: 1;
+  align-self: center;
+}
 .heatmap-month {
   grid-row: 1;
-  white-space: nowrap;
-  font-size: 8px;
-  color: var(--tone-a0aaa1, #a0aaa1);
+}
+.heatmap-weekday {
+  grid-column: 1;
+  text-align: end;
+  padding-inline-end: 3px;
 }
 .heatmap-cell {
   width: 100%;
-  height: 9px;
+  align-self: stretch;
   border-radius: 2px;
   padding: 0;
   min-width: 0;
@@ -126,28 +108,36 @@
   outline: 1px solid #5d9c78;
   outline-offset: 1px;
 }
+.heatmap-cell:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 1;
+}
+:root[data-theme="dark"] .heatmap-card {
+  --heat-1: #225540;
+  --heat-2: #207b58;
+  --heat-3: #23af7b;
+  --heat-4: #53dfab;
+}
+.heatmap-band[data-level="1"]::before,
 .heatmap-cell[data-level="1"],
 .heatmap-legend i[data-level="1"] {
-  background: #c1ecd8;
+  background: var(--heat-1, #c1ecd8);
 }
+.heatmap-band[data-level="2"]::before,
 .heatmap-cell[data-level="2"],
 .heatmap-legend i[data-level="2"] {
-  background: #83d9b6;
+  background: var(--heat-2, #83d9b6);
 }
+.heatmap-band[data-level="3"]::before,
 .heatmap-cell[data-level="3"],
 .heatmap-legend i[data-level="3"] {
-  background: #43c69a;
+  background: var(--heat-3, #43c69a);
 }
+.heatmap-band[data-level="4"]::before,
 .heatmap-cell[data-level="4"],
 .heatmap-legend i[data-level="4"] {
-  background: #10ad7e;
-}
-.heatmap-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: 8px;
-  color: var(--tone-9ca69c, #9ca69c);
+  background: var(--heat-4, #10ad7e);
 }
 .heatmap-legend {
   display: flex;
@@ -165,41 +155,26 @@
 .heatmap-legend > span {
   margin: 0 4px;
 }
-.trend-chart {
-  height: 140px;
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  padding: 12px 0 0;
-  border-bottom: 1px solid var(--line);
-  background: repeating-linear-gradient(
-    to top,
-    transparent 0,
-    transparent 39px,
-    var(--tone-f0f3ef, #f0f3ef) 39px,
-    var(--tone-f0f3ef, #f0f3ef) 40px
-  );
-}
-.trend-bar {
-  flex: 1;
-  min-width: 2px;
-  max-width: 30px;
-  display: flex;
-  flex-direction: column-reverse;
-  border-radius: 2px 2px 0 0;
-  overflow: hidden;
-  position: relative;
-}
-.trend-bar span {
-  min-height: 0;
-  display: block;
-}
-.trend-footer {
-  display: flex;
+#activity-legend {
+  font-size: 10px;
+  color: var(--tone-6d7b71, #6d7b71);
+  flex-wrap: wrap;
   justify-content: space-between;
-  margin-top: 15px;
-  font-size: 8px;
-  color: var(--tone-99a39b, #99a39b);
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#activity-legend .heatmap-band {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.heatmap-band::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--tone-edf1ed, #edf1ed);
 }
 .category-dot {
   width: 6px;
@@ -220,6 +195,7 @@
 }
 .table-scroll {
   overflow: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 .data-table {
@@ -321,9 +297,6 @@
   margin-bottom: 0;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
-}
-.activity-card .card-description {
-  margin: 6px 0 0;
 }
 .activity-entry {
   display: grid;
@@ -489,11 +462,6 @@
   color: var(--tone-415546, #415546);
   line-height: 1.7;
 }
-.rank-meta {
-  font-size: 9px;
-  color: var(--tone-a0aa9f, #a0aa9f);
-  margin-top: 3px;
-}
 .rank-share {
   height: 3px;
   width: 50px;
@@ -508,36 +476,6 @@
   height: 100%;
   background: #8ac8ab;
 }
-.milestone-intro {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 15px 18px 40px;
-}
-.milestone-intro h2 {
-  font-size: 22px;
-  font-weight: 550;
-  letter-spacing: -0.6px;
-}
-.milestone-intro p {
-  font-size: 11px;
-  color: var(--tone-929f93, #929f93);
-  margin-top: 9px;
-}
-.milestone-total {
-  min-width: 110px;
-  text-align: right;
-}
-.milestone-total strong {
-  font-size: 28px;
-  font-weight: 600;
-}
-.milestone-total > span {
-  color: var(--tone-aab3a7, #aab3a7);
-  font-size: 26px;
-  margin-left: 4px;
-}
 .progress-track {
   height: 4px;
   background: var(--tone-e4eae1, #e4eae1);
@@ -550,16 +488,6 @@
   background: #11956b;
   display: block;
   width: 0;
-}
-.milestone-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 44px 24px;
-  padding: 12px 25px 35px;
-}
-.milestone {
-  text-align: center;
-  min-width: 0;
 }
 .medallion {
   width: 112px;
@@ -608,45 +536,6 @@
     inset 0 0 0 4px #ffffff60,
     inset 0 0 0 7px #c9d2c170;
 }
-.milestone h3 {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: -0.1px;
-  color: var(--tone-55644f, #55644f);
-}
-.milestone p {
-  font-size: 9px;
-  line-height: 1.7;
-  color: var(--tone-9ca695, #9ca695);
-  max-width: 170px;
-  margin: 8px auto;
-}
-.milestone-state {
-  font-size: 8px;
-  letter-spacing: 1.3px;
-  color: #aa8a43;
-  margin-top: 10px;
-}
-.milestone.locked .milestone-state {
-  color: var(--tone-a2af9b, #a2af9b);
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
-.milestone .progress-track {
-  width: 70px;
-  height: 3px;
-  margin: 10px auto;
-}
-.milestone .progress-track span {
-  background: #b8c5af;
-}
-.milestone-footnote {
-  text-align: center;
-  font-size: 10px;
-  color: var(--tone-a4afa0, #a4afa0);
-  line-height: 1.8;
-  padding: 0;
-}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -667,20 +556,14 @@
     padding: 27px;
   }
   .heatmap {
-    grid-template-rows: 18px repeat(7, 11px);
+    grid-template-rows: 18px repeat(7, minmax(11px, 1fr));
     gap: 4px;
-  }
-  .heatmap-cell {
-    height: 11px;
   }
   .trend-card .trend-chart {
     min-height: 165px;
   }
 }
 @media (max-width: 1250px) {
-  .app-shell {
-    grid-template-columns: 185px minmax(0, 1fr);
-  }
   .workspace {
     padding: 24px;
   }
@@ -703,23 +586,6 @@
   }
 }
 @media (max-width: 1050px) {
-  .app-shell {
-    grid-template-columns: 170px minmax(0, 1fr);
-  }
-  .sidebar {
-    padding-left: 9px;
-    padding-right: 9px;
-  }
-  .brand {
-    padding-left: 9px;
-    gap: 8px;
-  }
-  .brand strong {
-    font-size: 17px;
-  }
-  .brand div > span {
-    font-size: 6px;
-  }
   .workspace {
     padding: 22px;
   }
@@ -728,24 +594,16 @@
     grid-template-areas:
       "summary"
       "breakdown"
+      "agents"
       "map"
       "trend";
   }
   .filter-panel {
     grid-template-columns: 140px 1fr;
   }
-  .milestone-grid {
-    gap: 35px 15px;
-    padding-left: 0;
-    padding-right: 0;
-  }
   .medallion {
     width: 93px;
     height: 93px;
-  }
-  .milestone-intro {
-    padding-left: 0;
-    padding-right: 0;
   }
   .inline-actions .button {
     padding-left: 8px;
@@ -825,6 +683,7 @@
 .filter-chips {
   max-height: 112px;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 2px;
   scrollbar-width: thin;
 }

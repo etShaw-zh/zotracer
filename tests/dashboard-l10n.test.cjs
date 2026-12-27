@@ -35,14 +35,37 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   const labels = [
     ...xhtml.matchAll(/class="nav-label"\s+data-l10n-id="([^"]+)"/g),
   ].map((m) => zh.get(m[1]));
-  assert.ok(labels.length >= 10);
+  assert.ok(labels.length >= 9);
   assert.equal(zh.get("nav-milestones"), "里程碑");
   assert.deepEqual(
     labels.filter((label) => !/^[\u4e00-\u9fff]{3,4}$/.test(label)),
-    ["技能"],
+    [],
   );
   assert.ok(xhtml.includes('id="nav-new-recap"'));
   assert.ok(!xhtml.includes('data-view="reports"'));
+});
+
+test("sidebar keeps three named groups and a localized label for sharing", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const sidebar = xhtml.slice(
+    xhtml.indexOf("<html:aside"),
+    xhtml.indexOf("</html:aside>"),
+  );
+  assert.deepEqual(
+    [...sidebar.matchAll(/data-l10n-id="nav-caption-([\w-]+)"/g)].map(
+      (match) => match[1],
+    ),
+    ["workspace", "discovery", "tools"],
+  );
+  assert.doesNotMatch(sidebar, /sidebar-tagline/);
+  assert.match(
+    sidebar,
+    /id="share-dashboard"[^>]*data-l10n-aria-label="share-button-aria"[^]*?data-l10n-id="sidebar-share"/,
+  );
+  for (const locale of LOCALES) {
+    assert.ok(messages(locale).get("sidebar-share")?.trim(), locale);
+  }
+  assert.equal(messages("zh-CN").get("sidebar-share"), "分享");
 });
 
 test("the Activity section uses the same localized names on the rail and on each page", () => {
@@ -75,6 +98,27 @@ test("Tools navigation uses short Chinese labels or MCP and Skill", () => {
       locale === "zh-CN" ? ["连接器", "技能"] : ["MCP", "Skill"],
       locale,
     );
+  }
+});
+
+test("only the connector navigation has a Beta badge and page titles stay short", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const buttons = [
+    ...xhtml.matchAll(
+      /<html:button\b[^>]*data-view="([^"]+)"[^>]*>([\s\S]*?)<\/html:button\s*>/g,
+    ),
+  ];
+  assert.deepEqual(
+    buttons
+      .filter(([, , text]) => text.includes('class="nav-beta"'))
+      .map(([, view]) => view),
+    ["connectors"],
+  );
+  assert.match(xhtml, /class="nav-beta"[^>]*>Beta<\/html:span>/);
+  assert.equal(l10n.zh["view-connectors-title"], "连接器");
+  assert.equal(l10n.fallback["view-connectors-title"], "Connectors");
+  for (const table of Object.values(l10n.tables)) {
+    assert.doesNotMatch(table["view-connectors-title"], /[()（）]|beta/i);
   }
 });
 
@@ -134,29 +178,6 @@ test("the video dialog includes its actions and music controls in every locale",
       table.get("recap-music-audible"),
       table.get("recap-music-silent"),
     );
-  }
-});
-
-test("journal recommendations have localized filters, reasons and fallback states", () => {
-  for (const locale of LOCALES) {
-    const table = messages(locale);
-    for (const key of [
-      "settings-journal-recommendations",
-      "settings-journal-recommendations-description",
-      "journal-recommended-only",
-      "journal-recommended",
-      "journal-no-recommendations",
-      "journal-recommendations-unsubscribed",
-      "journal-clear-recommended",
-      "journal-recommendations-empty",
-      "journal-recommendations-error",
-      "journal-recommendations-disabled",
-    ]) {
-      assert.ok(table.get(key), locale + " missing " + key);
-    }
-    const reason = table.get("journal-reason");
-    assert.deepEqual(placeholders(reason), ["collected", "read"], locale);
-    assert.match(reason, /90/, locale);
   }
 });
 
@@ -313,76 +334,4 @@ for (const locale of LOCALES)
 test("t() interpolates arguments and falls back to the message id", () => {
   assert.equal(l10n.t("subs-page", { page: 2, pages: 5 }), "Page 2 of 5");
   assert.equal(l10n.t("does-not-exist"), "does-not-exist");
-});
-
-test("local inventory, privacy, tracking and tool tours are translated together", () => {
-  for (const locale of LOCALES) {
-    const table = messages(locale);
-    assert.doesNotMatch(table.get("view-connectors-title"), /[（(]/);
-    for (const key of [
-      "tools-mine",
-      "tools-discover",
-      "tools-agent",
-      "tools-rescan",
-      "tools-range",
-      "tools-pending",
-      "tools-excluded",
-      "tools-restore",
-      "tools-scope",
-      "tools-tracking",
-      "tools-configured",
-      "tools-no-catalog",
-      "page-tour-connectors",
-      "page-tour-skills",
-      "page-tour-tools-filter",
-    ])
-      assert.ok(table.get(key), locale + " " + key);
-  }
-});
-
-test("tool catalogs distinguish unavailable snapshots, empty results and recommendation statuses", () => {
-  for (const locale of LOCALES) {
-    const table = messages(locale);
-    const labels = new Set();
-    for (const key of [
-      "tools-no-catalog",
-      "tools-unavailable",
-      "tools-empty-catalog",
-      "tools-degraded",
-      "tools-deprecated",
-      "tools-withdrawn",
-      "tools-affected",
-    ]) {
-      const label = table.get(key);
-      assert.ok(label, locale + " " + key);
-      assert.ok(!labels.has(label), locale + " ambiguous " + key);
-      labels.add(label);
-    }
-    assert.ok(
-      table.get("tools-unavailable").includes(table.get("tools-mine")),
-      locale,
-    );
-  }
-});
-
-test("skill evidence separates plugin status, matching files and pending review in every language", () => {
-  for (const locale of LOCALES) {
-    const table = messages(locale);
-    const states = ["enabled", "disabled", "unknown"].map((state) =>
-      table.get("tools-plugin-" + state),
-    );
-    assert.ok(states.every(Boolean), locale + " missing plugin status");
-    assert.equal(new Set(states).size, states.length, locale);
-    for (const key of ["tools-duplicate", "tools-duplicate-note"])
-      assert.match(table.get(key), /SKILL\.md/, locale + " " + key);
-    assert.deepEqual(
-      placeholders(table.get("tools-pending-hint")),
-      ["count"],
-      locale,
-    );
-    assert.ok(
-      table.get("tools-no-skills").includes(table.get("tools-range")),
-      locale,
-    );
-  }
 });

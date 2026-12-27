@@ -183,7 +183,7 @@ test("return visits require three distinct days and practice weeks need not be c
     rows.at(-1).timestamp,
   );
 });
-test("upgrades derive chronological dates and progress only within the next tier interval", () => {
+test("upgrades preserve reached dates and measure progress against the full target", () => {
   const rows = Array.from({ length: 62 }, (_, i) => {
     const date = new Date(2025, 0, 1 + i);
     return event(day(date));
@@ -192,12 +192,12 @@ test("upgrades derive chronological dates and progress only within the next tier
   assert.equal(badge.tier, 2);
   assert.equal(badge.target, 100);
   assert.equal(badge.remaining, 38);
-  assert.equal(badge.progress, (62 - 30) / (100 - 30));
+  assert.equal(badge.progress, 62 / 100);
   assert.equal(badge.levels[0].reachedAt, "2025-01-07 10:00:00");
   assert.equal(badge.levels[1].reachedAt, "2025-01-30 10:00:00");
   const full = model
     .milestones(
-      Array.from({ length: 365 }, (_, i) =>
+      Array.from({ length: 366 }, (_, i) =>
         event(day(new Date(2024, 0, 1 + i))),
       ),
     )
@@ -205,6 +205,51 @@ test("upgrades derive chronological dates and progress only within the next tier
   assert.equal(full.tier, 4);
   assert.equal(full.progress, 1);
   assert.equal(full.remaining, 0);
+});
+
+test("badge progress matches the displayed record and goal, including newly earned tiers", () => {
+  const rows = Array.from({ length: 85 }, (_, i) =>
+    event(day(new Date(2025, 0, i + 1)), null, "add_note"),
+  );
+  const publications = Array.from({ length: 19 }, (_, id) => ({
+    id,
+    itemType: "type" + (id % 4),
+  }));
+  const badges = new Map(
+    model.milestones(rows, { publications }).map((b) => [b.id, b]),
+  );
+  assert.equal(badges.get("ink").progress, 85 / 180);
+  assert.equal(badges.get("publications").progress, 19 / 25);
+  assert.equal(badges.get("formats").progress, 4 / 6);
+  assert.equal(badges.get("formats").remaining, 2);
+  assert.equal(badges.get("formats").tier, 3);
+  const locked = model.milestones(rows.slice(0, 2)).find((b) => b.id === "ink");
+  assert.equal(locked.progress, 2 / 3);
+});
+
+test("milestone evidence shows qualifying activity for each metric, preserving single-call IDs", () => {
+  const batch = {
+    ...event("2025-01-06", null, "mcp_search"),
+    actor: "ai",
+    linkedArticles: [1, 2].map((articleId) => ({ articleId, libraryId: 1 })),
+  };
+  const rows = [
+    batch,
+    event("2025-01-07", 1, "modify_annotation"),
+    event("2025-01-08", 1, "open_file"),
+    event("2025-01-09", null, "modify_note"),
+    event("2025-01-14", 2, "mcp_annotations"),
+    event("2025-01-15", 1, "delete_annotation"),
+  ];
+  const badges = new Map(model.milestones(rows).map((b) => [b.id, b]));
+  const evidence = (id) =>
+    model.milestoneEvidence(rows, badges.get(id)).evidence;
+  assert.deepEqual(evidence("return"), rows.slice(0, 3));
+  assert.deepEqual(evidence("practice"), rows.slice(0, 4));
+  assert.deepEqual(evidence("reading"), [rows[1]]);
+  assert.deepEqual(evidence("ink"), [rows[3]]);
+  assert.deepEqual(evidence("papers"), [batch, rows[1], rows[2], rows[4]]);
+  assert.deepEqual(evidence("rhythm"), rows.slice(0, 5));
 });
 
 test("standalone notes count toward note days and activity but not article badges", () => {
@@ -308,6 +353,48 @@ test("sortMilestones places earned badges by highest tier first and preserves ca
     ["return", "papers", "ink", "practice", "rhythm", "reading"],
   );
 });
+test("next-up ordering puts the largest cumulative ratios first and keeps maxed badges last", () => {
+  const badges = [
+    { id: "papers", tier: 4, progress: 1 },
+    { id: "ink", tier: 3, progress: 85 / 180 },
+    { id: "reading", tier: 0, progress: 4 / 5 },
+    { id: "rhythm", tier: 4, progress: 1 },
+    { id: "publications", tier: 3, progress: 19 / 25 },
+    { id: "coauthors", tier: 3, progress: 27 / 35 },
+  ];
+  const sorted = model.sortMilestones(badges, "next");
+  assert.deepEqual(
+    sorted.map((b) => b.id),
+    ["reading", "coauthors", "publications", "ink", "rhythm", "papers"],
+  );
+  assert.equal(badges[0].id, "papers");
+  assert.deepEqual(
+    model.sortMilestones(badges, "all"),
+    model.sortMilestones(badges),
+  );
+});
+
+test("recent milestones use the date of the earned tier and keep undated or locked badges last", () => {
+  const badge = (id, tier, ...dates) => ({
+    id,
+    tier,
+    levels: dates.map((reachedAt) => ({ reachedAt })),
+  });
+  const badges = [
+    badge("papers", 0),
+    badge("publications", 3, "2024-01-01", "2026-01-01", null),
+    badge("ink", 1, "2024-03-18 09:30:00"),
+    badge("practice", 1, "2024-03-18 09:30:00"),
+    badge("rhythm", 2, "2022-02-01", "2025-03-18 09:30:00"),
+    badge("reading", 1, "2026-01-01"),
+  ];
+  const sorted = model.sortMilestones(badges, "recent");
+  assert.deepEqual(
+    sorted.map((b) => b.id),
+    ["reading", "rhythm", "ink", "practice", "publications", "papers"],
+  );
+});
+
 test("personal recovered annotations (all Zotero types) and notes advance milestones while shared-unattributed records do not", () => {
   const personal = [
     {

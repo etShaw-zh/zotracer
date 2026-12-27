@@ -7,7 +7,7 @@ import type {
   Hash,
   ItemData,
 } from "./types";
-import { localAgentFields, mcpDashboardQuery, McpRepository } from "./mcp";
+import { mcpSourceFields, mcpDashboardQuery, McpRepository } from "./mcp";
 import { EntityStore } from "./entities";
 import {
   activityTypeFor,
@@ -362,6 +362,34 @@ export class ActivityRepository extends EntityStore {
     }));
   }
 
+  /** Walk visible history in descending order until we have distinct reader
+   * targets. Allow spare candidates for unsupported attachments and stale IDs. */
+  async recentNavigationItems(
+    excludedItems = "",
+    excludedLibraryIDs: number[] = [],
+  ): Promise<{ id: number | null; libraryId: number | null; key: string }[]> {
+    const params: unknown[] = [];
+    const scope = collectionClause(excludedItems, params);
+    const libraries = excludedLibraryIDs.length
+      ? " AND COALESCE(f.library_id,p.library_id,-1) NOT IN (SELECT value FROM json_each(?))"
+      : "";
+    if (libraries) params.push(JSON.stringify(excludedLibraryIDs));
+    return this.db.queryAsync(
+      `SELECT DISTINCT f.local_item_id AS id,f.library_id AS libraryId,f.zotero_key AS key
+       FROM activities a
+       LEFT JOIN items s ON s.id=a.subject_item_id
+       JOIN items f ON f.id=COALESCE(a.attachment_id,CASE
+          WHEN s.item_type='attachment' THEN s.id
+          WHEN s.item_type='annotation' THEN s.parent_item_id
+          WHEN a.source_type IN ('file','tab','chartero') THEN a.article_id END)
+       LEFT JOIN items p ON p.id=COALESCE(f.parent_item_id,a.article_id)
+       WHERE a.visible=1 AND f.deleted_at IS NULL AND f.trashed_at IS NULL
+         AND p.deleted_at IS NULL AND p.trashed_at IS NULL${scope}${libraries}
+       ORDER BY a.timestamp DESC,a.id DESC LIMIT 25`,
+      params,
+    );
+  }
+
   async getActivities(
     limit?: number,
     offset = 0,
@@ -446,7 +474,7 @@ export class ActivityRepository extends EntityStore {
               action: r.source_event,
               itemKey: r.article_key,
               client: r.client,
-              ...localAgentFields(r),
+              ...mcpSourceFields(r),
               tool: r.tool,
               resultCount: r.result_count,
               firstOpenedAt: r.first_opened_at,

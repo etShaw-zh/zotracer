@@ -145,6 +145,10 @@
     }
     choices(".feature-options button", (index, button) => {
       figures.forEach((figure, i) => (figure.hidden = i !== index));
+      const key =
+        figures[index].querySelector("[data-shot-key]").dataset.shotKey;
+      document.getElementById("feature-guide").hash =
+        window.__ZOTRACER_SITE__.media.shots[key].chapter;
       updateFeatureDetail(button);
     });
     const award = document.querySelector(".award");

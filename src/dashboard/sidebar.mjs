@@ -3,6 +3,67 @@ const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const prefix = "extensions.zotero.zotracer.dashboard.";
 const updatesRevision = "extensions.zotero.zotracer.updates.revision";
 
+// Collapsed buttons use their accessible name as the immediate visual hint.
+function setLabel(ui, button, label) {
+  button.setAttribute("aria-label", label);
+  if (ui.byId("dashboard-app")?.dataset.sidebar !== "collapsed")
+    button.title = label;
+}
+
+function installSidebarHints(ui, app, win) {
+  const rail = app.querySelector(".sidebar");
+  const buttons = rail.querySelectorAll("button");
+  const hint = ui.node("div", "sidebar-hint");
+  hint.id = "sidebar-hint";
+  hint.hidden = true;
+  hint.setAttribute("aria-hidden", "true");
+  app.append(hint);
+
+  let active;
+  function hide() {
+    active = null;
+    hint.hidden = true;
+  }
+  for (const button of buttons) {
+    function show() {
+      if (app.dataset.sidebar !== "collapsed" || app.inert) return;
+      active = button;
+      const rect = button.getBoundingClientRect();
+      hint.textContent = button.getAttribute("aria-label");
+      hint.style.left = rail.getBoundingClientRect().right + 8 + "px";
+      hint.style.top = rect.top + rect.height / 2 + "px";
+      hint.hidden = false;
+    }
+    function leave() {
+      if (active === button) hide();
+    }
+    button.addEventListener("mouseenter", show);
+    button.addEventListener("mouseleave", leave);
+    button.addEventListener("focus", show);
+    button.addEventListener("blur", leave);
+  }
+  rail.addEventListener("click", hide, true);
+  rail.addEventListener("scroll", hide, true);
+  win.addEventListener("resize", hide);
+  win.addEventListener("blur", hide);
+  win.addEventListener("focus", hide, true);
+  win.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") hide();
+    },
+    true,
+  );
+
+  return () => {
+    hide();
+    for (const button of buttons) {
+      if (app.dataset.sidebar === "collapsed") button.removeAttribute("title");
+      else button.title = button.getAttribute("aria-label");
+    }
+  };
+}
+
 // The inbox owns read state, including changes made from another window.
 // A month and its containing year have independent notification IDs.
 export function installReportIndicator(ui, zotero, win) {
@@ -35,8 +96,7 @@ export function installReportIndicator(ui, zotero, win) {
   function show(ids) {
     unread = ids;
     indicator.hidden = !ids.length;
-    nav.title = ids.length ? label + " · " + hint : label;
-    nav.setAttribute("aria-label", nav.title);
+    setLabel(ui, nav, ids.length ? label + " · " + hint : label);
     win.document.querySelectorAll("[data-recap-issue]").forEach(paint);
   }
   const refresh = async () => {
@@ -135,8 +195,7 @@ function attach(ui, Zotero, win) {
     const button = ui.byId("sidebar-toggle"),
       label = tr(collapsed ? "sidebar-expand" : "sidebar-collapse");
     button.setAttribute("aria-expanded", String(!collapsed));
-    button.setAttribute("aria-label", label);
-    button.title = label;
+    setLabel(ui, button, label);
   }
   applyCollapsed();
   function showStars(value) {
@@ -152,8 +211,7 @@ function attach(ui, Zotero, win) {
               : "sidebar-github-stars",
             { count: compact(count) },
           );
-    button.setAttribute("aria-label", label);
-    button.title = label;
+    setLabel(ui, button, label);
     button.dataset.starState =
       count === null ? "unavailable" : value.stale ? "cached" : "live";
   }
@@ -188,11 +246,20 @@ function attach(ui, Zotero, win) {
   const bind = ui.bind;
   ui.bind = function () {
     bind.call(this);
+    const syncHints = installSidebarHints(ui, app, win);
+    function syncSidebar() {
+      if (disposed) return;
+      applyCollapsed();
+      syncHints();
+    }
+    syncSidebar();
+    // A language override reapplies native titles and the default toggle label.
+    win.document.l10n?.ready?.then(syncSidebar, () => {});
     installReportIndicator(ui, Zotero, win);
     this.byId("sidebar-toggle").addEventListener("click", () => {
       ui.dismissOverlays?.();
       collapsed = !collapsed;
-      applyCollapsed();
+      syncSidebar();
       try {
         Zotero.Prefs.set(prefix + "sidebarCollapsed", collapsed, true);
       } catch {

@@ -236,16 +236,3 @@ export async function readDashboardSummary(
     daily,
   };
 }
-
-/** Telemetry describes stored rows, including individual page changes. */
-export async function readTelemetrySummary(db: Connection) {
-  const [row] = await db.queryAsync(
-    "SELECT COUNT(*) AS total,MIN(timestamp) AS first,COUNT(DISTINCT article_id) AS articles,COUNT(DISTINCT substr(timestamp,1,10)) AS activeDays FROM activities WHERE visible=1",
-  );
-  return {
-    total: row.total,
-    first: row.first,
-    articles: row.articles,
-    activeDays: row.activeDays,
-  };
-}

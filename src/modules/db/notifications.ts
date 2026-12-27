@@ -158,17 +158,19 @@ export class NotificationRepository {
 
   async list({
     limit = 20,
+    offset = 0,
     unreadOnly = false,
   }: {
     limit?: number;
+    offset?: number;
     unreadOnly?: boolean;
   } = {}): Promise<NotificationRecord[]> {
     const size = Math.max(1, Math.min(50, Number(limit) || 20));
     const rows = await this.db.queryAsync(
       `SELECT id,kind,created_at,read_at,period_start,period_end,payload_json FROM notifications WHERE ${VISIBLE_INBOX}${
         unreadOnly ? " AND read_at IS NULL" : ""
-      } ORDER BY created_at DESC, id DESC LIMIT ?`,
-      [size],
+      } ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [size, Number.isSafeInteger(offset) && offset > 0 ? offset : 0],
     );
     return rows.map(record);
   }

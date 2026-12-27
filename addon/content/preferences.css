@@ -1,0 +1,174 @@
+/* The preferences window shares its stylesheets across plugin panes. */
+#zotracer-preferences {
+  --zt-accent: #087858;
+  --zt-line: color-mix(in srgb, currentColor 14%, transparent);
+  --zt-muted: color-mix(in srgb, currentColor 72%, transparent);
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 3px;
+  color: inherit;
+  container-type: inline-size;
+}
+@media (prefers-color-scheme: dark) {
+  #zotracer-preferences {
+    --zt-accent: #67d8af;
+  }
+}
+#zotracer-preferences .zt-pref-mark {
+  grid-area: 1 / 1 / 3 / 2;
+  margin-inline-end: 3px;
+}
+#zotracer-preferences > :is(h1, .zt-pref-name) {
+  grid-area: 1 / 2;
+  font-weight: 650;
+  font-size: 1.45em;
+  line-height: 1.2;
+  margin: 0;
+  padding: 0;
+}
+/* Zotero inserts the pane title when loading a main-section. */
+#zotracer-preferences > h1 ~ .zt-pref-name {
+  display: none;
+}
+#zotracer-preferences .zt-pref-version {
+  grid-area: 1 / 3;
+  justify-self: start;
+  color: var(--zt-muted);
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+}
+#zotracer-preferences .zt-pref-description {
+  grid-area: 2 / 2 / 3 / 4;
+  font-size: 0.94em;
+  color: var(--zt-muted);
+}
+#zotracer-preferences button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 0;
+  /* Zotero caps preference buttons at 25px, clipping the second line. */
+  max-height: none;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  white-space: normal;
+  text-align: start;
+  cursor: pointer;
+}
+#zotracer-preferences svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#zotracer-preferences button:focus-visible {
+  outline: 2px solid var(--zt-accent);
+  outline-offset: 2px;
+}
+#zotracer-preferences .zt-pref-open {
+  grid-area: 1 / 4 / 3 / 5;
+  gap: 7px;
+  justify-self: end;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: #087858;
+  color: #fff;
+  font-weight: 600;
+}
+#zotracer-preferences .zt-pref-open:hover {
+  background: #056649;
+}
+#zotracer-preferences > h2 {
+  grid-column: 1 / -1;
+  margin: 24px 0 7px;
+  color: var(--zt-accent);
+  font-size: 0.95em;
+  font-weight: 600;
+}
+#zotracer-preferences .zt-pref-list {
+  grid-column: 1 / -1;
+  border: 1px solid var(--zt-line);
+  border-radius: 13px;
+  background: color-mix(in srgb, Canvas 65%, transparent);
+}
+#zotracer-preferences .zt-pref-list button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 0;
+}
+#zotracer-preferences .zt-pref-list button:first-child {
+  border-radius: 12px 12px 0 0;
+}
+#zotracer-preferences .zt-pref-list button:last-child {
+  border-radius: 0 0 12px 12px;
+}
+#zotracer-preferences .zt-pref-list button + button {
+  border-top: 1px solid var(--zt-line);
+}
+#zotracer-preferences .zt-pref-list button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--zt-accent) 8%, transparent);
+}
+#zotracer-preferences .zt-pref-list button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-inline-start: auto;
+  border-block-start: 1.5px solid;
+  border-inline-end: 1.5px solid;
+  transform: rotate(45deg);
+  color: var(--zt-muted);
+}
+#zotracer-preferences .zt-pref-list svg {
+  color: var(--zt-accent);
+}
+#zotracer-preferences strong {
+  font-weight: 600;
+}
+#zotracer-preferences small {
+  display: block;
+  color: var(--zt-muted);
+  font-size: 0.91em;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+#zotracer-preferences footer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 11px;
+}
+#zotracer-preferences footer button {
+  color: var(--zt-muted);
+  font-size: 0.93em;
+  padding: 5px 0;
+}
+#zotracer-preferences footer button:is(:hover, :focus-visible) {
+  color: var(--zt-accent);
+  text-decoration: underline;
+}
+@container (max-width: 430px) {
+  #zotracer-preferences .zt-pref-open {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-top: 10px;
+    justify-self: stretch;
+    justify-content: center;
+  }
+}

@@ -82,6 +82,7 @@ function setup(onRecord) {
   return {
     receiver,
     endpoints,
+    Zotero,
     prefs,
     events,
     items,
@@ -126,6 +127,34 @@ test("MCP endpoint is opt-in, survives restarts, rotates on re-enable and unregi
   endpoints[route] = Other;
   next.stop();
   assert.equal(endpoints[route], Other);
+});
+
+test("kujenga setup requires an active MCP receiver and a listening local API, and serializes configuration changes", async () => {
+  const { receiver, prefs, Zotero } = setup();
+  let prepared = 0;
+  receiver.connectors = () => ({
+    async prepareKujenga() {
+      prepared++;
+      return "codex-config";
+    },
+  });
+  await assert.rejects(receiver.prepareKujenga());
+  await receiver.setEnabled(true);
+  await assert.rejects(receiver.prepareKujenga());
+  prefs.set("httpServer.localAPI.enabled", true);
+  await assert.rejects(receiver.prepareKujenga());
+  Zotero.Server.port = 23124;
+  prefs.set("httpServer.localAPI.enabled", false);
+  await assert.rejects(receiver.prepareKujenga());
+  assert.equal(prepared, 0);
+  prefs.set("httpServer.localAPI.enabled", true);
+  const preparing = receiver.prepareKujenga();
+  await assert.rejects(receiver.prepareKujenga());
+  assert.equal(await preparing, "codex-config");
+  assert.equal(prepared, 1);
+  await receiver.setEnabled(false);
+  await assert.rejects(receiver.prepareKujenga());
+  assert.equal(prepared, 1);
 });
 
 test("pairing time persists on restart and only newly stored calls notify the dashboard", async () => {
@@ -289,6 +318,76 @@ test("bare Zotero MCP keys resolve only when unique across local libraries", asy
   assert.equal(env.events[1].itemKey, undefined);
 });
 
+test("signed deletes count trashed and missing targets but still validate explicit groups", async () => {
+  const env = setup();
+  const token = await env.enable();
+  const send = (data) => env.endpoint().init(request(data, token));
+  const removed = {
+    client: "codex",
+    tool: "zotero_delete_item",
+    action: "write",
+    callId: search.callId,
+  };
+  env.items.set("5:PAPER123", { libraryID: 5, deleted: true });
+  assert.equal(await send({ ...removed, itemKey: "PAPER123" }), 204);
+  const annotation = {
+    ...removed,
+    tool: "zotero_delete_annotation",
+    callId: "c".repeat(32),
+  };
+  assert.equal(
+    await send({ ...annotation, groupId: 123, itemKey: "GONE1234" }),
+    204,
+  );
+  assert.equal(
+    await send({ ...annotation, groupId: 999, itemKey: "GONE1234" }),
+    400,
+  );
+  assert.deepEqual(env.events, [
+    { ...removed, libraryId: null },
+    { ...annotation, libraryId: 6 },
+  ]);
+});
+
+test("delete retries count once and never credit surviving same-key papers", async (t) => {
+  const { Connection } = require("./helpers/sqlite.cjs");
+  const { initializeDatabase } = loadTS("src/modules/db/migration.ts");
+  const { McpRepository } = loadTS("src/modules/db/mcp.ts");
+  const db = new Connection();
+  t.after(() => db.closeDatabase());
+  await initializeDatabase(db);
+  const repo = new McpRepository(db);
+  const env = setup((event) => repo.record(event, Date.now()));
+  const token = await env.enable();
+  // A deletion in the personal library leaves one matching key in a group.
+  env.items.set("6:PAPER123", {
+    libraryID: 6,
+    key: "PAPER123",
+    isRegularItem: () => true,
+  });
+  const deletion = {
+    client: "codex",
+    action: "write",
+    tool: "zotero_delete_item",
+    callId: search.callId,
+  };
+  const call = { ...deletion, itemKey: "PAPER123" };
+  const batch = {
+    ...deletion,
+    targets: [{ itemKey: "PAPER123" }, { itemKey: "GONE1234" }],
+    callId: "d".repeat(32),
+  };
+  for (const data of [call, call, batch])
+    assert.equal(await env.endpoint().init(request(data, token)), 204);
+  const rows = await repo.metrics({});
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.libraryId, null);
+    assert.equal(row.articleKey, null);
+    assert.equal(row.linkedArticles, undefined);
+  }
+});
+
 test("a standalone PDF is a tool call without a bibliographic paper", async () => {
   const env = setup();
   const token = await env.enable();
@@ -352,23 +451,24 @@ test("PostToolUse through a signed request and SQLite to the later-open metric",
       });
     },
   }));
-  const input = Buffer.from(
-    JSON.stringify({
-      hook_event_name: "PostToolUse",
-      session_id: "s",
-      tool_use_id: "tool-1",
-      tool_name: "mcp__beaver_zotero__read_attachment",
-      tool_input: { attachment_id: "u-PDF12345" },
-      tool_response: { content: [{ type: "text", text: "PRIVATE PDF" }] },
-    }),
-  );
-  for (let i = 0; i < 2; i++) {
+  const hook = {
+    hook_event_name: "PostToolUse",
+    session_id: "s",
+    tool_name: "mcp__beaver_zotero__read_attachment",
+    tool_input: { attachment_id: "u-PDF12345" },
+    tool_response: { content: [{ type: "text", text: "PRIVATE PDF" }] },
+  };
+  let receipts = 0;
+  env.receiver.onReceipt(() => receipts++);
+  for (const field of ["tool_use_id", "tool_use_id", "tool_call_id"]) {
+    const input = Buffer.from(JSON.stringify({ ...hook, [field]: "tool-1" }));
     response = undefined;
     await runHook("codex", Readable.from([input]), {
       ZOTRACER_MCP_TOKEN: token,
     });
     assert.equal(await response, 204);
   }
+  assert.equal(receipts, 1);
   assert.equal((await manager.getDashboardSummary()).total, 0);
   assert.equal((await manager.getMcpActivities()).length, 1);
   const calls = await manager.getDashboardActivitiesPage({ actor: "all" });
@@ -557,4 +657,189 @@ test("a signed search and batch retain separate calls and resolve unseen paper t
   const [detail] = await manager.getDashboardDetails([-1]);
   assert.equal(detail.linkedArticles[1].articleTitle, null);
   assert.equal(detail.linkedArticles[1].articleKey, "PAPER001");
+});
+
+test("signed submissions only allow declared service, tool and action combinations", () => {
+  const { SERVICE_TOOLS } = require("../scripts/mcp-activity.cjs");
+  const { validMcpActivity } = loadTS("src/modules/mcpReceiver.ts");
+  const { MCP_SERVICES } = loadTS("src/modules/db/mcp.ts");
+  assert.deepEqual([...MCP_SERVICES].sort(), Object.keys(SERVICE_TOOLS).sort());
+  for (const service of MCP_SERVICES) {
+    for (const [tool, action] of Object.entries(SERVICE_TOOLS[service])) {
+      assert.equal(
+        validMcpActivity({ ...search, tool, action, service }),
+        true,
+        service + " " + tool,
+      );
+    }
+  }
+  for (const [tool, action] of [
+    ["get_content", "pages"],
+    ["get_content", "notes"],
+    ["get_content", "metadata"],
+    ["search_annotations", "notes"],
+    ["get_annotations", "notes"],
+    ["fulltext_database", "fulltext"],
+  ]) {
+    assert.ok(
+      validMcpActivity({ ...search, tool, action, service: "cookjohn" }),
+    );
+  }
+  for (const service of [
+    "cookjohn",
+    "zotseek",
+    "beaver",
+    "PRIVATE",
+    "toString",
+    null,
+    [],
+  ]) {
+    assert.equal(validMcpActivity({ ...search, service }), false);
+  }
+  assert.equal(
+    validMcpActivity({ ...search, tool: "search", service: "cookjohn" }),
+    false,
+  );
+  assert.equal(
+    validMcpActivity({
+      ...search,
+      tool: "search",
+      service: "zotseek",
+      action: "toString",
+    }),
+    false,
+  );
+});
+
+test("service distinguishes a cookjohn bare key from a Beaver personal reference and protects deleted items", async () => {
+  const env = setup();
+  const token = await env.enable();
+  const send = async (
+    service,
+    tool = "get_item_details",
+    action = "metadata",
+  ) =>
+    env
+      .endpoint()
+      .init(
+        request(
+          { ...search, itemKey: "PAPER001", service, tool, action },
+          token,
+        ),
+      );
+  const item = { key: "PAPER001", isRegularItem: () => true };
+  env.items.set("6:PAPER001", { ...item, libraryID: 6 });
+  assert.equal(await send("cookjohn"), 204);
+  assert.equal(env.events[0].libraryId, 6);
+  assert.equal(await send("cookjohn", "trash_item", "write"), 204);
+  assert.equal(env.events[1].itemKey, undefined);
+  env.items.set("5:PAPER001", { ...item, libraryID: 5 });
+  assert.equal(await send("cookjohn"), 204);
+  assert.equal(env.events[2].libraryId, null);
+  assert.equal(env.events[2].itemKey, undefined);
+  assert.equal(await send("beaver"), 204);
+  assert.equal(env.events[3].libraryId, 5);
+});
+
+test("all five services agree on signed calls, overview, timeline and unique paper attention", async (t) => {
+  const { activityForHook } = require("../scripts/mcp-activity.cjs");
+  const { Connection, hash } = require("./helpers/sqlite.cjs");
+  const model = await import("../src/dashboard/model.mjs");
+  const { agentBreakdown } = await import("../src/dashboard/overview.mjs");
+  const { DatabaseManager } = loadTS("src/modules/database.ts", {
+    Zotero: {
+      DBConnection: Connection,
+      Libraries: { getAll: () => [] },
+      Utilities: { Internal: { md5: hash } },
+      Items: { getIDFromLibraryAndKey: () => false },
+    },
+  });
+  const manager = DatabaseManager.getInstance();
+  t.after(() => manager.cleanup());
+  const env = setup((event) => manager.recordMcpActivity(event));
+  const token = await env.enable();
+  for (const key of ["PAPER001", "PAPER002"])
+    env.items.set("5:" + key, { key, libraryID: 5, isRegularItem: () => true });
+  env.items.set("5:FILE0001", { libraryID: 5, parentID: 11 });
+  env.items.set(11, env.items.get("5:PAPER001"));
+  const calls = [
+    [
+      "beaver",
+      "beaver-zotero",
+      "list_items",
+      { library: "u" },
+      { items: [{ item_id: "u-PAPER001" }] },
+    ],
+    [
+      "54yyyu",
+      "zotero",
+      "zotero_get_item_related",
+      { item_key: "PAPER001" },
+      "Related items",
+    ],
+    [
+      "cookjohn",
+      "zotero",
+      "get_content",
+      { attachmentKey: "FILE0001", pages: "1-3" },
+      "PDF content",
+    ],
+    [
+      "kujenga",
+      "zotero",
+      "zotero_search_items",
+      { query: "PRIVATE" },
+      "## 1. Research\n**Type**: journalArticle | **Date**: 2026 | **Key**: `PAPER002`",
+    ],
+    [
+      "zotseek",
+      "zotseek",
+      "search",
+      { query: "PRIVATE" },
+      {
+        results: ["PAPER001", "PAPER002", "PAPER001"].map((itemKey) => ({
+          itemKey,
+          libraryKey: "user",
+        })),
+      },
+    ],
+  ];
+  for (const [service, server, tool, tool_input, result] of calls) {
+    const data = activityForHook("codex", {
+      hook_event_name: "PostToolUse",
+      session_id: "offline",
+      tool_use_id: tool,
+      tool_name: "mcp__" + server + "__" + tool,
+      tool_input,
+      tool_response: {
+        content: [
+          {
+            type: "text",
+            text: typeof result === "string" ? result : JSON.stringify(result),
+          },
+        ],
+      },
+    });
+    assert.equal(data?.service, service);
+    assert.doesNotMatch(JSON.stringify(data), /PRIVATE|PDF content/);
+    for (let delivery = 0; delivery < 2; delivery++)
+      assert.equal(await env.endpoint().init(request(data, token)), 204);
+  }
+  const rows = await manager.getDashboardActivitiesPage({ actor: "ai" });
+  const stats = await manager.getMcpServiceStats();
+  assert.deepEqual(
+    Array.from(stats, (r) => [r.service, r.calls]).sort(),
+    calls.map(([s]) => [s, 1]).sort(),
+  );
+  assert.equal(rows.length, 5);
+  assert.equal((await manager.getDashboardSummary({ actor: "ai" })).total, 5);
+  assert.equal(model.summarize(rows).ai, 5);
+  const { sources } = agentBreakdown(rows);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].calls, 5);
+  assert.equal(sources[0].services.length, 5);
+  assert.deepEqual(
+    Array.from(model.rankArticles(rows), (r) => r.ai),
+    [4, 2],
+  );
 });

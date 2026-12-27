@@ -36,6 +36,7 @@ test("search redacts every payload and scopes retry IDs by session and client", 
   assert.match(result.callId, /^[0-9a-f]{32}$/);
   assert.deepEqual(result, {
     client: "codex",
+    service: "beaver",
     callId: result.callId,
     tool: "search_by_topic",
     action: "search",
@@ -155,6 +156,48 @@ test("Beaver JSON text results count this page and preserve only a single explic
     ),
     undefined,
   );
+});
+
+test("a partially successful Beaver annotation batch counts once against the attachment", () => {
+  const input = { attachment_id: "g42-PAPER123" };
+  const response = {
+    created: [{ annotation_id: "g42-SECRET11" }],
+    total_created: 1,
+    failed: [{ error: "PRIVATE" }],
+    total_failed: 1,
+  };
+  for (const tool of [
+    "create_note_annotations",
+    "create_highlight_annotations",
+  ]) {
+    const report = (result) =>
+      event("mcp__beaver_zotero__" + tool, input, result);
+    const content = [{ type: "text", text: JSON.stringify(response) }];
+    const result = report({ structuredContent: response });
+    assert.ok(result, tool);
+    assert.deepEqual(result, {
+      client: "codex",
+      service: "beaver",
+      callId: result.callId,
+      tool,
+      action: "write",
+      groupId: 42,
+      itemKey: "PAPER123",
+    });
+    assert.deepEqual(report({ content }), result);
+    assert.deepEqual(report({ structuredContent: response, content }), result);
+    assert.equal(
+      report({ ...response, total_created: 0, created: [] }),
+      undefined,
+    );
+    assert.equal(report({ ...response, created: [] }), undefined);
+    assert.equal(report({ ...response, success: false }), undefined);
+    assert.equal(
+      report({ isError: true, structuredContent: response }),
+      undefined,
+    );
+  }
+  assert.equal(event("mcp__beaver__list_items", {}, response), undefined);
 });
 
 test("Zotero fulltext reports truncated text, skipping missing items or failed extraction", () => {
@@ -458,6 +501,39 @@ test("Zotero batches use returned IDs or verifiable successes, excluding failed 
   assert.equal(batch({ returned_count: 1 }).targets, undefined);
 });
 
+test("all-failed writes are not calls, but empty searches and partial writes are", () => {
+  const failedRows = [
+    { key: "FIRST123", status: "failed" },
+    { key: "SECOND12", error: "PRIVATE" },
+  ];
+  const args = { item_keys: ["FIRST123", "SECOND12"] };
+  const update = (report) =>
+    event("mcp__zotero__zotero_batch_update", args, report);
+  const none = "Items processed: 2\nItems updated: 0\nItems failed: 2";
+  for (const report of [
+    none,
+    failedRows,
+    { structuredContent: { results: failedRows, total_failed: 2 } },
+    {
+      content: [{ type: "text", text: JSON.stringify({ items: failedRows }) }],
+    },
+  ])
+    assert.equal(update(report), undefined);
+  assert.equal(
+    event(
+      "mcp__zotero__zotero_add_item",
+      {},
+      "# zotero_add_item\nAdded 0/2 items.\n1. ❌ PRIVATE",
+    ),
+    undefined,
+  );
+  assert.equal(update(none + "\n# Batch 2\nItems updated: 1").action, "write");
+  assert.equal(
+    event("mcp__zotero__zotero_search_items", {}, { items: [] }).resultCount,
+    0,
+  );
+});
+
 test("scoped searches reject mismatched libraries and isolate JSON content blocks", () => {
   const beaver = event(
     "mcp__beaver__search_by_topic",
@@ -726,4 +802,380 @@ test("one call collects JSON lists split between content blocks without duplicat
     items: [{ key: "PAPER001" }, { key: "PAPER002" }, { key: "PAPER001" }],
   };
   assert.deepEqual(search({ content, structuredContent }), call);
+});
+
+test("service detection uses aliases, per-server tools and the shape of shared searches", () => {
+  const search = (name, result) =>
+    event(
+      "mcp__" + name + "__zotero_search_items",
+      { query: "PRIVATE" },
+      result,
+    );
+  assert.equal(search("zotero", { items: [] }).service, undefined);
+  assert.equal(search("54yyyu-zotero", { items: [] }).service, "54yyyu");
+  assert.equal(search("kujenga_zotero_mcp", { items: [] }).service, "kujenga");
+  assert.equal(
+    search("zotero", "## 1. First\n**Item Key:** FIRST123").service,
+    "54yyyu",
+  );
+  assert.equal(
+    search("zotero", "No items found matching query: 'PRIVATE'").service,
+    "54yyyu",
+  );
+  for (const name of ["beaver", "cookjohn-zotero", "not-zotero", "zotseek"])
+    assert.equal(search(name, { items: [] }), undefined);
+  for (const name of [
+    "zotero__search",
+    "zotero__get_item_details",
+    "zotero__find_similar",
+    "zotseek__search_library",
+    "zotseek__index_status",
+    "cookjohn-zotero__search",
+    "zotero__semantic_status",
+    "zotero__fulltext_database",
+  ])
+    assert.equal(event("mcp__" + name, { action: "stats" }), undefined);
+  assert.equal(
+    event("mcp__beaver__get_item_details", { item_ids: ["u-FIRST123"] })
+      .service,
+    "beaver",
+  );
+  assert.equal(
+    event("mcp__zotero__get_item_details", { itemKey: "FIRST123" }).service,
+    "cookjohn",
+  );
+  assert.equal(
+    event("mcp__zotero__get_item_details", { item_ids: ["u-FIRST123"] }),
+    undefined,
+  );
+});
+
+test("kujenga formatted search entries and notes count without collecting citation or attachment keys", () => {
+  const search = (text) =>
+    event("mcp__zotero__zotero_search_items", { query: "PRIVATE" }, text);
+  const result = search(
+    [
+      "# Search Results for: 'PRIVATE'",
+      "## 1. PRIVATE",
+      "**Type**: journalArticle | **Date**: 2026 | **Key**: `FIRST123` | **Citation Key**: `SECRET11`",
+      "**Abstract**: PRIVATE",
+      "## 2. 📝 PRIVATE",
+      "**Type**: Note | **Key**: `SECOND12`",
+      "Parent: `SECRET22`",
+      "**Type**: Note | **Key**: `SECRET33`",
+      "- **Key**: `SECRET44`",
+    ].join("\r\n"),
+  );
+  assert.equal(result.service, "kujenga");
+  assert.equal(result.resultCount, 2);
+  assert.deepEqual(result.targets, [
+    { itemKey: "FIRST123" },
+    { itemKey: "SECOND12" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE|SECRET/);
+  const empty = search("No items found matching your query.");
+  assert.equal(empty.service, "kujenga");
+  assert.equal(empty.resultCount, 0);
+  for (const [tool, action] of [
+    ["zotero_item_metadata", "metadata"],
+    ["zotero_item_fulltext", "fulltext"],
+  ]) {
+    const read = event(
+      "mcp__zotero-mcp__" + tool,
+      { item_key: "FIRST123" },
+      "## Paper\nItem Key: `FIRST123`\n## Attachment Information\n- **Key**: `SECRET11`",
+    );
+    assert.equal(read.action, action);
+    assert.equal(read.service, "kujenga");
+    assert.equal(read.itemKey, "FIRST123");
+  }
+  for (const problem of [
+    "❌ No suitable attachment found for full text extraction.",
+    "⚠️ Attachment is available but text extraction is not possible.",
+  ])
+    assert.equal(
+      event(
+        "mcp__zotero__zotero_item_fulltext",
+        { item_key: "FIRST123" },
+        "## PRIVATE\n\n## Document Content\n\n[" + problem + "]",
+      ),
+      undefined,
+    );
+});
+
+test("ZotSeek scopes the hit, not the seed, and deduplicates linked passages", () => {
+  const data = {
+    results: [
+      {
+        itemKey: "SAMEKEY1",
+        libraryKey: "user",
+        matchedChunk: { snippet: "PRIVATE" },
+      },
+      {
+        itemKey: "SAMEKEY1",
+        libraryKey: "user",
+        matchedChunk: { snippet: "PRIVATE" },
+      },
+      { itemKey: "SAMEKEY1", libraryKey: "group:21" },
+      { itemKey: "SECRET11", libraryKey: null },
+      { itemKey: "SECRET22", libraryKey: "group:0" },
+      { itemKey: "SECRET33" },
+    ],
+  };
+  const similar = event(
+    "mcp__zotseek__find_similar",
+    { item_key: "SECRET44", library_key: "group:21" },
+    { content: [{ type: "text", text: JSON.stringify(data) }] },
+  );
+  assert.equal(similar.service, "zotseek");
+  assert.equal(similar.groupId, undefined);
+  assert.deepEqual(similar.targets, [
+    { itemKey: "SAMEKEY1", personal: true },
+    { itemKey: "SAMEKEY1", groupId: 21 },
+  ]);
+  assert.doesNotMatch(JSON.stringify(similar), /PRIVATE|SECRET/);
+  const group = event(
+    "mcp__zotseek__search",
+    { query: "PRIVATE", library_key: "group:21" },
+    data,
+  );
+  assert.equal(group.groupId, 21);
+  assert.deepEqual(group.targets, [{ itemKey: "SAMEKEY1", groupId: 21 }]);
+  assert.equal(
+    event("mcp__zotseek__search", { query: "PRIVATE" }, { results: [] })
+      .resultCount,
+    0,
+  );
+  assert.equal(
+    event("mcp__zotseek__search", { query: "PRIVATE" }, { isError: true }),
+    undefined,
+  );
+});
+
+test("cookjohn 1.9 and 1.10 search, cache and annotations link only returned papers", () => {
+  const rows = [
+    { key: "FIRST123", attachments: [{ key: "SECRET11" }] },
+    { itemKey: "SECOND12", id: "SECRET22" },
+  ];
+  const read = (tool, args, data) =>
+    event("mcp__zotero__" + tool, args, {
+      content: [{ type: "text", text: JSON.stringify(data) }],
+    });
+  const expected = [{ itemKey: "FIRST123" }, { itemKey: "SECOND12" }];
+  for (const [tool, args, data] of [
+    ["search_library", { q: "PRIVATE" }, { results: rows }],
+    ["get_collection_items", { collectionKey: "SECRET44" }, { results: rows }],
+    ["semantic_search", { query: "PRIVATE" }, { data: rows }],
+    ["search_fulltext", { q: "PRIVATE" }, { results: rows }],
+    [
+      "find_similar",
+      { itemKey: "SECRET44" },
+      { sourceItemKey: "SECRET44", data: rows },
+    ],
+    [
+      "fulltext_database",
+      { action: "search", query: "PRIVATE" },
+      { data: rows },
+    ],
+  ]) {
+    const result = read(tool, args, data);
+    assert.equal(result.service, "cookjohn");
+    assert.equal(result.resultCount, 2);
+    assert.deepEqual(result.targets, expected);
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE|SECRET/);
+  }
+  for (const data of [{ data: rows }, { results: rows }]) {
+    assert.deepEqual(
+      read("search_annotations", { q: "PRIVATE" }, data).targets,
+      expected,
+    );
+    assert.equal(
+      read("search_annotations", { types: ["note"] }, data).action,
+      "notes",
+    );
+    assert.equal(
+      read("get_annotations", { itemKey: "FIRST123" }, data).action,
+      "annotations",
+    );
+  }
+  const cache = (items) =>
+    read(
+      "fulltext_database",
+      { action: "get", itemKeys: ["FIRST123", "SECRET11"] },
+      { data: items },
+    );
+  const missing = { itemKey: "SECRET11", content: null };
+  assert.equal(cache([missing]), undefined);
+  const page = cache([missing, { itemKey: "FIRST123", content: "PRIVATE" }]);
+  assert.equal(page.action, "fulltext");
+  assert.deepEqual(page.targets, [{ itemKey: "FIRST123" }]);
+  assert.equal(
+    read(
+      "get_annotations",
+      { annotationIds: ["SECRET11"] },
+      { metadata: { notFound: ["SECRET11"] }, data: [] },
+    ),
+    undefined,
+  );
+});
+
+test("cookjohn single-item reading selects one action and keeps local library IDs out of group IDs", () => {
+  const read = (args, result = "PRIVATE") =>
+    event(
+      "mcp__cookjohn-zotero-mcp__get_content",
+      { libraryID: 21, attachmentKey: "FIRST123", ...args },
+      result,
+    );
+  const pages = read({ pages: "3-7" });
+  assert.equal(pages.action, "pages");
+  assert.equal(pages.itemKey, "FIRST123");
+  assert.equal(pages.groupId, undefined);
+  assert.equal(read({ include: { notes: true, pdf: false } }).action, "notes");
+  assert.equal(read({ include: ["abstract"] }).action, "metadata");
+  assert.equal(
+    read({}, { metadata: { sources: ["notes"], totalLength: 20 } }).action,
+    "notes",
+  );
+  assert.equal(
+    read({}, { metadata: { sources: ["notes", "attachments"] } }).action,
+    "fulltext",
+  );
+  for (const failed of [
+    "[No text: PDF unreadable]",
+    "ATTACHMENT (file.pdf): [No text: PDF unreadable]",
+    { metadata: { sources: [], totalLength: 0 } },
+    { content: [{ text: '{"error":"PRIVATE"}' }] },
+  ])
+    assert.equal(read({}, failed), undefined);
+  const detail = event(
+    "mcp__zotero__get_item_details",
+    { itemKey: "FIRST123", libraryID: 5 },
+    { key: "FIRST123", zoteroUrl: "zotero://select/groups/42/items/FIRST123" },
+  );
+  assert.equal(detail.groupId, 42);
+  assert.equal(detail.itemKey, "FIRST123");
+  const linked = (key) =>
+    event(
+      "mcp__zotero__get_item_details",
+      { itemKey: "FIRST123" },
+      {
+        key,
+        zoteroUrl: "zotero://select/library/items/" + key,
+        notes: [{ key: "SECRET22" }],
+      },
+    );
+  assert.deepEqual(linked("FIRST123").targets, [
+    { itemKey: "FIRST123", personal: true },
+  ]);
+  assert.equal(linked("SECRET11").targets, undefined);
+  assert.equal(event("mcp__zotero__get_content", { id: "PRIVATE" }), undefined);
+});
+
+test("cookjohn writes require a successful outcome, excluding dry runs and background status calls", () => {
+  const run = (tool, args, data) =>
+    event("mcp__zotero__" + tool, args, { structuredContent: data });
+  for (const result of [
+    { success: false },
+    { data: { success: false } },
+    { data: { results: [{ itemKey: "FIRST123", status: "failed" }] } },
+  ])
+    assert.equal(
+      run("write_metadata", { itemKey: "FIRST123" }, result),
+      undefined,
+    );
+  assert.equal(
+    run(
+      "write_note",
+      { parentKey: "FIRST123" },
+      { success: true, data: { noteKey: "SECRET11", parentKey: "FIRST123" } },
+    ).itemKey,
+    "FIRST123",
+  );
+  const update = run(
+    "write_item",
+    { action: "create" },
+    { success: true, data: { itemKey: "FIRST123" } },
+  );
+  assert.deepEqual(update.targets, [{ itemKey: "FIRST123" }]);
+  const add = (args, data) =>
+    run("add_by_identifier", args, { success: true, data });
+  const results = [
+    { status: "imported", item: { itemKey: "FIRST123" } },
+    { status: "exists", item: { itemKey: "SECRET11" } },
+    { status: "error" },
+  ];
+  assert.equal(add({ dryRun: true }, { results }), undefined);
+  assert.equal(
+    run("trash_item", { itemKeys: ["FIRST123"] }, { trashedCount: 0 }),
+    undefined,
+  );
+  assert.equal(add({ jobID: "batch1" }, { results }), undefined);
+  assert.equal(add({}, { state: "running" }), undefined);
+  assert.equal(add({}, { results: results.slice(1) }), undefined);
+  assert.deepEqual(add({}, { results }).targets, [{ itemKey: "FIRST123" }]);
+  for (const [tool, field] of [
+    ["add_items_to_collection", "added"],
+    ["remove_items_from_collection", "removed"],
+  ]) {
+    const args = { itemKeys: ["FIRST123", "SECRET11"] };
+    assert.deepEqual(
+      run(tool, args, { [field]: ["FIRST123"], notFound: ["SECRET11"] })
+        .targets,
+      [{ itemKey: "FIRST123" }],
+    );
+    assert.equal(run(tool, args, { [field]: [] }), undefined);
+  }
+});
+
+test("54yyyu related items, layout and collection writes exclude failed and unchanged items", () => {
+  const args = { item_key: "FIRST123", related_item_key: "SECOND12" };
+  for (const tool of [
+    "zotero_add_item_relation",
+    "zotero_remove_item_relation",
+  ]) {
+    const related = event(
+      "mcp__zotero__" + tool,
+      args,
+      "Successfully updated relation",
+    );
+    assert.equal(related.service, "54yyyu");
+    assert.deepEqual(related.targets, [
+      { itemKey: "FIRST123" },
+      { itemKey: "SECOND12" },
+    ]);
+  }
+  assert.equal(
+    event(
+      "mcp__zotero__zotero_add_item_relation",
+      args,
+      "Relation already exists: PRIVATE",
+    ),
+    undefined,
+  );
+  const move = (text) =>
+    event(
+      "mcp__zotero__zotero_set_item_collections",
+      { item_keys: ["BADKEY11", "FIRST123", "SECRET11"] },
+      text,
+    );
+  assert.deepEqual(
+    move(
+      "Failed: item BADKEY11 not found\nAdded FIRST123 to FOLDER12\nRemoved FIRST123 from FOLDER34\nSECRET11 already in FOLDER12",
+    ).targets,
+    [{ itemKey: "FIRST123" }],
+  );
+  assert.equal(
+    move("Failed: item BADKEY11 not found\nSECRET11 already in FOLDER12"),
+    undefined,
+  );
+  for (const [tool, key, action] of [
+    ["zotero_get_item_related", "item_key", "metadata"],
+    ["zotero_get_page_layout", "attachment_key", "pages"],
+    ["zotero_set_item_parent", "item_key", "write"],
+  ]) {
+    const result = event("mcp__zotero_mcp__" + tool, { [key]: "FIRST123" });
+    assert.equal(result.service, "54yyyu");
+    assert.equal(result.action, action);
+    assert.equal(result.itemKey, "FIRST123");
+  }
 });

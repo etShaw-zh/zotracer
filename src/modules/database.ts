@@ -3,10 +3,6 @@ import { AIStorage, type AIUsageEvent } from "./aiStorage";
 import { DiscoveryRepository } from "./db/discovery";
 import { RadarRepository } from "./db/radar";
 import { RadarService } from "./radarService";
-import {
-  createJournalRecommendations,
-  readJournalKeys,
-} from "./journalRecommendations";
 import { CharteroImportRepository } from "./db/chartero-import";
 import { ZoteroCharteroSource, CHARTERO_RULE_VERSION } from "./charteroImport";
 import { runImportJob } from "./importJob";
@@ -38,7 +34,6 @@ import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import {
   readDashboardSummary,
   readPersonalReportSummary,
-  readTelemetrySummary,
 } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
 import { BadgeProgressCache } from "./badgeProgress";
@@ -150,10 +145,6 @@ export class DatabaseManager {
     () => this.bumpUpdatesRevision(),
   );
 
-  public readonly journalRecommendations = createJournalRecommendations(
-    (...args) => this.run(() => readJournalKeys(this.db, ...args)),
-  );
-
   public getAIKey(provider: string, endpoint: string): Promise<string> {
     return this.run(() => this.aiStorage.getAIKey(provider, endpoint));
   }
@@ -190,6 +181,10 @@ export class DatabaseManager {
     return this.run(() => new McpRepository(this.db).connectorStatus());
   }
 
+  public getMcpServiceStats() {
+    return this.run(() => new McpRepository(this.db).serviceStats());
+  }
+
   public getMcpActivities(options: { from?: number; to?: number } = {}) {
     return this.run(async () =>
       new McpRepository(this.db).list(
@@ -217,9 +212,6 @@ export class DatabaseManager {
       }
     });
   }
-  public getTelemetrySummary() {
-    return this.run(() => readTelemetrySummary(this.db));
-  }
   public observeNavigationAnnotations(rows: TitleSource[]) {
     return this.run(async () => {
       const repo = new AnnotationTitles(this.db);
@@ -228,6 +220,25 @@ export class DatabaseManager {
   }
   public allPendingAnnotationTitles() {
     return this.run(() => new AnnotationTitles(this.db).allPending());
+  }
+  public countPendingAnnotationTitles() {
+    return this.run(() => new AnnotationTitles(this.db).pendingCount());
+  }
+  public cachedNavigationTitles(
+    rows: Pick<TitleSource, "libraryId" | "key">[],
+  ) {
+    return this.run(() => new AnnotationTitles(this.db).get(rows));
+  }
+  public recentNavigationItems() {
+    return this.run(async () => {
+      const excluded = await excludedItemKeys();
+      const feeds = this.feedLibraryIDs();
+      return {
+        rows: await this.repository.recentNavigationItems(excluded, feeds),
+        excluded: new Set<string>(excluded ? JSON.parse(excluded) : []),
+        feeds,
+      };
+    });
   }
   public pendingAnnotationTitles() {
     return this.run(() => new AnnotationTitles(this.db).pending());
@@ -254,22 +265,7 @@ export class DatabaseManager {
     return this.mutateActivities(
       () => this.repository.record(data),
       append ? new Date(data.timestamp ?? Date.now()) : undefined,
-    ).then(() => {
-      if (
-        data.article?.itemType !== "journalArticle" ||
-        data.article.libraryID !== Zotero.Libraries?.userLibraryID
-      )
-        return;
-      if (append && data.event !== "close" && data.record !== false)
-        this.journalRecommendations.invalidateReading(data.article.key);
-      // The notifier can precede the transaction by an entire activity
-      // batch. Changes to visibility may also subtract an earlier read.
-      if (
-        data.sourceType === "item" &&
-        ["trash", "restore", "delete"].includes(data.event)
-      )
-        this.journalRecommendations.invalidateReading();
-    });
+    );
   }
 
   public syncItem(data: ItemData) {
@@ -838,7 +834,9 @@ export class DatabaseManager {
     });
   }
 
-  public listNotifications(options?: { limit?: number; unreadOnly?: boolean }) {
+  public listNotifications(
+    options?: Parameters<NotificationRepository["list"]>[0],
+  ) {
     return this.run(() => new NotificationRepository(this.db).list(options));
   }
 
@@ -921,7 +919,6 @@ export class DatabaseManager {
   public importDatabase(sourcePath: string): Promise<DatabaseImportResult> {
     return this.mutateActivities(async () => {
       const result = await importDatabase(this.db, sourcePath);
-      this.journalRecommendations.invalidateReading();
       // The merged rows have to be read again by the panels.
       this.subscriptionEpoch++;
       return result;
@@ -997,16 +994,14 @@ export class DatabaseManager {
           read: () => this.run(() => repository.read()),
           save: (state) => this.run(() => repository.save(state)),
           commit: (entries) =>
-            this.mutateActivities(async () => {
-              const result = await repository.commit(
+            this.mutateActivities(() =>
+              repository.commit(
                 entries.map((entry) => ({
                   cursor: entry.cursor,
                   ...entry.value,
                 })),
-              );
-              this.journalRecommendations.invalidateReading();
-              return result;
-            }),
+              ),
+            ),
         },
         source,
         { force, isStopped: stopped, ruleVersion: CHARTERO_RULE_VERSION },
@@ -1026,7 +1021,6 @@ export class DatabaseManager {
 
   public async cleanup() {
     this.radar.stop();
-    this.journalRecommendations.stop();
     this.stopping = true;
     this.historyEpoch++;
     // Native reads may still be resolving. Invalidate them without delaying quit;

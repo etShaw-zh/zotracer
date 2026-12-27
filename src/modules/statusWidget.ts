@@ -1,3 +1,4 @@
+import { installStatusInbox, statusIcon } from "./statusInbox";
 import {
   installSharedSidebar,
   type SharedSidebarOptions,
@@ -11,7 +12,7 @@ import {
  * Each slot shows a number above its metric name, the left slot is the
  * primary metric and the right one the secondary.
  *
- * Click to read research updates. Right-click to configure the two metrics.
+ * Click to toggle navigation and research updates. Right-click to configure the two metrics.
  */
 
 import type { ActivitySummary, MetricId } from "./activitySummary";
@@ -60,7 +61,9 @@ export interface StatusUpdate {
   kind: StatusUpdateKind;
   title: string;
   summary: string;
+  day?: string;
   time: string;
+  recommendationCount?: string;
   unread: boolean;
   reportKind?: ReportKind;
   periodStart?: string;
@@ -119,7 +122,10 @@ export interface StatusWidgetOptions {
   /** Reports whether a recovery job is still writing activities. */
   getRecovery?: () => Promise<{ running: boolean }>;
   open: () => void;
-  getUpdates?: () => Promise<{ items: StatusUpdate[]; unread: number }>;
+  getUpdates?: (query?: {
+    unreadOnly?: boolean;
+    limit?: number;
+  }) => Promise<{ items: StatusUpdate[]; unread: number; hasMore?: boolean }>;
   markAllUpdatesRead?: () => Promise<void>;
   openUpdate?: (update: StatusUpdate) => void | Promise<void>;
   /** Permanently hides a review; only offered for `rediscover` updates. */
@@ -247,10 +253,6 @@ export function installStatusWidget(
     getSummary,
     getRecovery,
     open,
-    getUpdates,
-    markAllUpdatesRead,
-    openUpdate,
-    dismissUpdate,
     openSettings,
     getSlots,
     setSlot,
@@ -358,32 +360,14 @@ export function installStatusWidget(
   }) as XulPopup;
   const body = create(doc, HTML_NS, "div", { class: "zotracer-panel" });
 
-  const updatesSection = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-block zotracer-panel-updates",
+  const inbox = installStatusInbox(options, (count) => {
+    if (count === unreadUpdates) return;
+    unreadUpdates = count;
+    renderPill();
   });
-  const updatesHead = create(doc, HTML_NS, "div", {
-    class: "zotracer-panel-head",
-  });
-  const updatesTitle = create(doc, HTML_NS, "span", {
-    class: "zotracer-panel-kicker",
-  });
-  const updatesMarkAll = create(doc, HTML_NS, "button", {
-    type: "button",
-    class: "zotracer-updates-mark-all",
-  });
-  updatesHead.append(updatesTitle, updatesMarkAll);
-
-  const updatesList = create(doc, HTML_NS, "div", {
-    class: "zotracer-updates-list",
-  });
-  const updatesEmpty = create(doc, HTML_NS, "div", {
-    class: "zotracer-updates-empty",
-  });
-  const updatesEmptyTitle = create(doc, HTML_NS, "span", {
-    class: "zotracer-updates-empty-title",
-  });
-  updatesEmpty.append(updatesEmptyTitle);
-  updatesSection.append(updatesHead, updatesList, updatesEmpty);
+  const updatesSection = inbox.section;
+  const text = (key: string, fallback: string) =>
+    navigation?.strings[key] || fallback;
 
   function panelIcon(name: "dashboard" | "settings") {
     const svg = create(doc, SVG_NS, "svg", {
@@ -444,7 +428,10 @@ export function installStatusWidget(
   settingsButton.setAttribute("aria-label", settingsLabel);
   settingsButton.setAttribute("title", settingsLabel);
   settingsButton.append(panelIcon("settings"));
-  updatesHead.append(settingsButton);
+  const actions = create(doc, HTML_NS, "div", {
+    class: "zotracer-nav-actions",
+  });
+  let refreshPending: (() => Promise<void>) | undefined;
   const generationStatus = create(doc, HTML_NS, "div", {
     class: "zotracer-nav-message",
     id: "zotracer-title-generation-result",
@@ -455,16 +442,53 @@ export function installStatusWidget(
       type: "button",
       class: "zotracer-panel-generate",
     }) as HTMLButtonElement;
-    const caption = navigation.strings.generate || "Generate titles";
-    generate.textContent = caption;
+    const caption = text("aiTitles", text("generate", "AI titles"));
+    const actionLabel = create(doc, HTML_NS, "span");
+    actionLabel.textContent = caption;
+    generate.append(statusIcon(doc, "sparkle"), actionLabel);
+    const scopeHint = text(
+      "generateScope",
+      "Use AI for all pending annotations, starting with open documents.",
+    );
+    generate.setAttribute("title", scopeHint);
     const message = (key: string, args: Record<string, unknown> = {}) =>
       (navigation.strings[key] || key).replace(
         /\{\s*\$?(\w+)\s*\}/g,
         (_, name) => String(args[name] ?? ""),
       );
     let running = false;
+    let revision = 0;
+    generate.disabled = !!navigation.pendingTitleCount;
+    refreshPending = async () => {
+      if (!navigation.pendingTitleCount || running || !active) return;
+      const version = ++revision;
+      try {
+        const count = await navigation.pendingTitleCount();
+        if (!active || version !== revision) return;
+        generate.setAttribute("title", scopeHint);
+        const pending = message("pendingAll", {
+          count: exactNumber(count, locale),
+        });
+        actionLabel.textContent = caption + " · " + pending;
+        generate.setAttribute(
+          "aria-label",
+          actionLabel.textContent + ". " + scopeHint,
+        );
+        generate.disabled = count === 0;
+      } catch {
+        if (!active || version !== revision) return;
+        actionLabel.textContent = caption;
+        generate.setAttribute("aria-label", caption + ". " + scopeHint);
+        generate.disabled = true;
+        generate.setAttribute(
+          "title",
+          text("countFailed", "Could not count pending annotations."),
+        );
+      }
+    };
     generate.addEventListener("click", async () => {
-      if (running) return;
+      if (running || generate.disabled) return;
+      revision++;
       running = true;
       generate.disabled = true;
       generationStatus.textContent = message("generationPreparing");
@@ -507,18 +531,19 @@ export function installStatusWidget(
               code: result.reason.slice(5),
             });
         }
-        if (currentTab === "navigation") void navView?.refresh();
+        if (currentTab === "navigation") await navView?.refresh();
       } catch {
         if (active) generationStatus.textContent = message("generationError");
       } finally {
         running = false;
-        if (active) generate.disabled = false;
+        if (active && navigation.pendingTitleCount) await refreshPending?.();
+        else if (active) generate.disabled = false;
       }
     });
-    footer.append(generate);
+    actions.append(generationStatus, generate);
   }
   footer.append(openButton);
-  body.append(updatesSection, generationStatus, footer);
+  body.append(updatesSection, footer);
   panel.append(body);
   const mount = sidebarHost ?? doc.documentElement ?? root;
   mount.append(panel);
@@ -526,11 +551,12 @@ export function installStatusWidget(
     ? installSharedSidebar(panel, mount, sharedSidebar, () => closePanel(false))
     : undefined;
   panel.state = "closed";
-  const text = (key: string, fallback: string) =>
-    navigation?.strings[key] || fallback;
-  const tabs = create(doc, HTML_NS, "div", {
+  const header = create(doc, HTML_NS, "div", {
     class: "zotracer-sidebar-tabs",
+  });
+  const tabs = create(doc, HTML_NS, "div", {
     role: "tablist",
+    "aria-label": strings.label,
   });
   const navTab = create(doc, HTML_NS, "button", {
     type: "button",
@@ -550,9 +576,11 @@ export function installStatusWidget(
     class: "zotracer-sidebar-close",
     "aria-label": text("close", "Close"),
   });
-  close.textContent = "×";
-  tabs.append(navTab, updatesTab);
-  tabs.append(close);
+  close.append(statusIcon(doc, "close"));
+  close.setAttribute("title", text("close", "Close"));
+  if (navigation) tabs.append(navTab);
+  tabs.append(updatesTab);
+  header.append(tabs, settingsButton, close);
   const navigationHost = create(doc, HTML_NS, "div", {
     id: "zotracer-navigation",
     class: "zotracer-navigation",
@@ -562,11 +590,23 @@ export function installStatusWidget(
   updatesSection.setAttribute("id", "zotracer-updates-section");
   updatesSection.setAttribute("role", "tabpanel");
   updatesSection.setAttribute("aria-labelledby", "zotracer-updates-tab");
-  body.insertBefore(tabs, updatesSection);
+  body.insertBefore(header, updatesSection);
   body.insertBefore(navigationHost, updatesSection);
   const navView = navigation
-    ? installNavigationView(doc, navigationHost, navigation)
+    ? installNavigationView(doc, navigationHost, {
+        ...navigation,
+        showUpdates: () => {
+          setTab("updates");
+          (updatesTab as HTMLElement).focus?.();
+        },
+      })
     : undefined;
+  if (navigation?.generateTitles) navigationHost.append(actions);
+  async function refreshNavigation() {
+    await navView?.refresh();
+    if (active && currentTab === "navigation" && panel.state === "open")
+      await refreshPending?.();
+  }
   let currentTab =
     navigation?.read?.("tab") === "updates" || !navigation
       ? "updates"
@@ -581,14 +621,18 @@ export function installStatusWidget(
     updatesSection.setAttribute("data-hidden", String(value !== "updates"));
     navigation?.write?.("tab", value);
     if (value === "navigation" && panel.state === "open")
-      void navView?.refresh();
+      void refreshNavigation();
   }
   navTab.addEventListener("click", () => setTab("navigation"));
   updatesTab.addEventListener("click", () => setTab("updates"));
   close.addEventListener("click", () => closePanel());
   tabs.addEventListener("keydown", (event) => {
     const key = (event as KeyboardEvent).key;
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+    if (
+      !navigation ||
+      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)
+    )
+      return;
     event.preventDefault();
     setTab(
       key === "Home"
@@ -656,13 +700,11 @@ export function installStatusWidget(
   const unsubscribeNavigation = navigation?.subscribe(() => {
     if (panel.state === "open" && shared) setWidth(shared.show(panelWidth));
     if (panel.state === "open" && currentTab === "navigation")
-      void navView?.refresh();
+      void refreshNavigation();
   });
 
   let active = true;
   let summary: ActivitySummary | null = null;
-  let updates: StatusUpdate[] = [];
-  let unavailableReview: string | undefined;
   let unreadUpdates = 0;
   let failed = false;
   let recovering = false;
@@ -682,10 +724,9 @@ export function installStatusWidget(
     for (const item of metricItems) {
       const current =
         item.slot === "primary" ? slots.primary : (slots.secondary ?? "none");
-      item.element.setAttribute(
-        "checked",
-        item.metric === current ? "true" : "false",
-      );
+      // Zotero 11 treats the presence of checked as true, even for "false".
+      if (item.metric === current) item.element.setAttribute("checked", "true");
+      else item.element.removeAttribute("checked");
     }
   }
 
@@ -707,123 +748,6 @@ export function installStatusWidget(
     target.label.textContent = metricCaption(strings, metric);
   }
 
-  function renderUpdates() {
-    if (!strings.updates || !getUpdates) return;
-    const copy = strings.updates;
-    updatesTitle.textContent =
-      copy.title +
-      (unreadUpdates > 0 ? " · " + exactNumber(unreadUpdates, locale) : "");
-    updatesList.setAttribute("data-hidden", String(!updates.length));
-    updatesMarkAll.textContent = copy.markAll;
-    updatesMarkAll.setAttribute(
-      "data-hidden",
-      unreadUpdates > 0 ? "false" : "true",
-    );
-    updatesList.replaceChildren();
-    updatesEmpty.setAttribute("data-hidden", updates.length ? "true" : "false");
-    if (!updates.length) {
-      updatesEmptyTitle.textContent = copy.emptyTitle;
-      return;
-    }
-    for (const update of updates) {
-      const row = create(doc, HTML_NS, "button", {
-        type: "button",
-        class: "zotracer-update",
-        "data-unread": update.unread ? "true" : "false",
-        "data-kind": update.kind,
-      });
-      const kind = create(doc, HTML_NS, "span", {
-        class: "zotracer-update-kind",
-      });
-      const kindLabel = copy.kinds[update.kind] || update.kind;
-      kind.setAttribute("title", kindLabel);
-      kind.setAttribute("role", "img");
-      kind.setAttribute("aria-label", kindLabel);
-      kind.textContent = {
-        badge: "◇",
-        report: "▤",
-        radar: "◎",
-        rediscover: "◷",
-        system: "ⓘ",
-      }[update.kind];
-      const content = create(doc, HTML_NS, "span", {
-        class: "zotracer-update-content",
-      });
-      const title = create(doc, HTML_NS, "span", {
-        class: "zotracer-update-title",
-      });
-      title.textContent = update.title;
-      const summary = create(doc, HTML_NS, "span", {
-        class: "zotracer-update-summary",
-      });
-      if (unavailableReview === update.id) {
-        summary.setAttribute("role", "alert");
-        summary.textContent = text(
-          "reviewUnavailable",
-          "Could not open this item.",
-        );
-      } else summary.textContent = update.summary;
-      const meta = create(doc, HTML_NS, "span", {
-        class: "zotracer-update-time",
-      });
-      meta.textContent = update.time;
-      content.append(title, summary, meta);
-      const state = create(doc, HTML_NS, "span", {
-        class: "zotracer-update-dot",
-        "aria-hidden": "true",
-      });
-      state.setAttribute("data-hidden", update.unread ? "false" : "true");
-      row.append(kind, content, state);
-      row.addEventListener("click", () => {
-        unavailableReview = undefined;
-        void Promise.resolve(openUpdate?.(update))
-          .catch(() => {
-            if (update.kind === "rediscover") unavailableReview = update.id;
-          })
-          .finally(() => void loadUpdates());
-      });
-      if (!dismissUpdate || update.kind !== "rediscover" || !copy.dismiss) {
-        updatesList.append(row);
-        continue;
-      }
-      // A button cannot nest, so the dismiss action sits beside the row.
-      const wrap = create(doc, HTML_NS, "div", {
-        class: "zotracer-update-row",
-      });
-      const dismiss = create(doc, HTML_NS, "button", {
-        type: "button",
-        class: "zotracer-update-dismiss",
-        "aria-label": copy.dismiss,
-        title: copy.dismiss,
-      });
-      dismiss.textContent = "\u00d7";
-      dismiss.addEventListener("click", () => {
-        dismiss.setAttribute("disabled", "true");
-        void Promise.resolve(dismissUpdate(update))
-          .catch(() => {})
-          .finally(() => void loadUpdates());
-      });
-      wrap.append(row, dismiss);
-      updatesList.append(wrap);
-    }
-  }
-
-  async function loadUpdates() {
-    if (!getUpdates || !strings.updates) return;
-    try {
-      const next = await getUpdates();
-      if (!active) return;
-      updates = Array.isArray(next.items) ? next.items : [];
-      unreadUpdates = Number(next.unread) || 0;
-    } catch {
-      if (!active) return;
-      updates = [];
-      unreadUpdates = 0;
-    }
-    renderPill();
-    if (panel.state === "open") renderUpdates();
-  }
-
   function renderPill() {
     updatesTab.textContent =
       (navigation?.strings.updates || strings.updates?.title || "Updates") +
@@ -836,17 +760,19 @@ export function installStatusWidget(
     button.setAttribute("data-error", failed ? "true" : "false");
     const waiting = preparing();
     button.setAttribute("data-preparing", waiting ? "true" : "false");
-    if (waiting) {
-      button.setAttribute("title", strings.preparing);
-      button.setAttribute(
-        "aria-label",
-        `${strings.label}: ${strings.preparing}`,
-      );
-    } else if (summary) {
-      const tooltip = widgetTooltip(summary, slots, strings, locale);
-      button.setAttribute("title", tooltip);
-      button.setAttribute("aria-label", `${strings.label}: ${tooltip}`);
-    }
+    const detail = waiting
+      ? strings.preparing
+      : summary
+        ? widgetTooltip(summary, slots, strings, locale)
+        : "";
+    const notes = [
+      detail,
+      !waiting && summary && text("activityScope", ""),
+      !waiting && summary && text("statusHint", ""),
+      failed && text("refreshFailed", ""),
+    ].filter(Boolean);
+    button.setAttribute("title", notes.join("\n"));
+    button.setAttribute("aria-label", [strings.label, ...notes].join(", "));
     setChecked();
     dot.setAttribute("data-hidden", unreadUpdates > 0 ? "false" : "true");
     const showCount = unreadUpdates > 1;
@@ -876,23 +802,14 @@ export function installStatusWidget(
     }
     inflight = (async () => {
       try {
-        const [next, recovery, nextUpdates] = await Promise.all([
+        const [next, recovery] = await Promise.all([
           getSummary(),
           getRecovery ? getRecovery().catch(() => null) : null,
-          getUpdates
-            ? getUpdates().catch((error) => {
-                ztoolkit.log("[ZoTracer] Unable to load updates", error);
-                return { items: [], unread: 0 };
-              })
-            : Promise.resolve(null),
+          panel.state === "open" ? inbox.refresh() : inbox.refreshCount(),
         ]);
         if (!active) return;
         summary = next;
         recovering = recovery?.running === true;
-        if (nextUpdates) {
-          updates = nextUpdates.items;
-          unreadUpdates = nextUpdates.unread;
-        }
         failed = false;
       } catch (error) {
         if (!active) return;
@@ -900,15 +817,13 @@ export function installStatusWidget(
         ztoolkit.log("[ZoTracer] Unable to refresh the status widget", error);
       }
       renderPill();
-      if (panel.state === "open") {
-        renderUpdates();
-        if (currentTab === "navigation") void navView?.refresh();
-      }
+      if (panel.state === "open" && currentTab === "navigation")
+        await refreshNavigation();
     })().finally(() => {
       inflight = null;
       if (queued && active) {
         queued = false;
-        void load();
+        return load();
       }
     });
     return inflight;
@@ -925,10 +840,9 @@ export function installStatusWidget(
     panel.setAttribute("data-hidden", "false");
     onPanelShown();
     navigation?.write?.("open", "true");
-    renderUpdates();
     await Promise.all([
-      loadUpdates(),
-      currentTab === "navigation" ? navView?.refresh() : undefined,
+      inbox.refresh(),
+      currentTab === "navigation" ? refreshNavigation() : undefined,
     ]);
   }
   function closePanel(focus = true) {
@@ -1000,22 +914,9 @@ export function installStatusWidget(
     button.setAttribute("aria-expanded", "false");
   };
 
-  const onMarkAllUpdates = async () => {
-    if (!markAllUpdatesRead) return;
-    updatesMarkAll.setAttribute("disabled", "true");
-    try {
-      await markAllUpdatesRead();
-    } catch {
-      /* the next refresh retries */
-    } finally {
-      updatesMarkAll.removeAttribute("disabled");
-    }
-    await loadUpdates();
-  };
   const onSettingsClick = () => {
     openSettings?.();
   };
-  updatesMarkAll.addEventListener("click", onMarkAllUpdates);
   button.addEventListener("click", onButtonClick);
   button.addEventListener("keydown", onButtonKeyDown);
   button.addEventListener("contextmenu", onContextMenu);
@@ -1069,7 +970,7 @@ export function installStatusWidget(
       if (timer !== undefined) clearTimeout(timer);
       view?.removeEventListener("focus", onFocus);
       unsubscribe?.();
-      updatesMarkAll.removeEventListener("click", onMarkAllUpdates);
+      inbox.dispose();
       button.removeEventListener("click", onButtonClick);
       button.removeEventListener("keydown", onButtonKeyDown);
       button.removeEventListener("contextmenu", onContextMenu);

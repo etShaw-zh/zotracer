@@ -12,7 +12,6 @@ const EVENTS = new Set([
   "dashboard.load",
   "dashboard.failed",
   "feedback.schema.failed",
-  "registry.failed",
   "update.checking",
   "update.downloading",
   "update.installing",

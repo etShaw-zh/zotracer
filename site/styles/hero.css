@@ -156,9 +156,13 @@ html:has(.promo-player[open]) {
   border-radius: 16px;
   padding: 0;
   overflow: visible;
+  width: min(1120px, 94vw, calc((100vh - 128px) * var(--ratio)));
   width: min(1120px, 94vw, calc((100dvh - 128px) * var(--ratio)));
   max-width: none;
   box-shadow: 0 24px 90px #0009;
+}
+.promo-player:not([open]) {
+  display: none;
 }
 .promo-player.is-portrait {
   --ratio: 9 / 16;
@@ -174,19 +178,30 @@ html:has(.promo-player[open]) {
   border-radius: inherit;
   outline: 1px solid #ffffff21;
 }
-.promo-player button {
+.promo-toolbar {
   position: absolute;
   bottom: calc(100% + 10px);
-  right: 0;
-  width: 44px;
-  height: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: max(100%, 212px);
+}
+.promo-toolbar button {
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 99px;
   border: 1px solid #ffffff30;
   background: #ffffff15;
+  font-size: 14px;
 }
-.promo-player button:hover {
+.promo-toolbar [data-promo-switch] {
+  padding-inline: 14px;
+}
+.promo-toolbar button:hover {
   background: #ffffff30;
 }
 .promo-player p {
@@ -196,6 +211,17 @@ html:has(.promo-player[open]) {
   text-align: center;
   margin: 0;
   padding: 0 16px;
+}
+.preview-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-wrap: balance;
+}
+.preview-note a {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .hero-title__accent {
   color: var(--mint);

@@ -13,7 +13,10 @@ import { isSeq, parseDocument } from "yaml";
 import type { MCP_CLIENTS } from "./db/mcp";
 
 export type Client = Exclude<(typeof MCP_CLIENTS)[number], "proxy">;
-const aliases = "(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)";
+const legacyAliases = "(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)";
+// Persist regular capturing groups for clients with different regex engines.
+const aliases =
+  "(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero([-_]mcp)?)";
 const dshPackage = "@deepseek-ai/dsh-hooks-claude-code";
 
 // These strings are persisted in Codex's hooks.json. Recognize the names
@@ -45,7 +48,6 @@ function validate(node: JsonNode) {
   node.children?.forEach(validate);
 }
 
-export { settings as parseClientSettings };
 function settings(source: string) {
   const errors: ParseError[] = [];
   const tree = parseTree(source, errors, { allowTrailingComma: true });
@@ -77,16 +79,21 @@ function removeRule(source: string, path: (string | number)[]) {
   return applyEdits(source, edits);
 }
 
+function matcherFor(client: Client, servers = aliases) {
+  // MiniMax rejects quantified groups. Its regex search only needs the
+  // server prefix; the activity hook still checks the full tool allowlist.
+  if (client === "minimax-code")
+    return "^mcp__(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero|zotseek|(54yyyu|cookjohn|kujenga)[-_]zotero|(54yyyu|cookjohn|kujenga)[-_]zotero[-_]mcp)__";
+  if (client === "antigravity")
+    return "^(call_mcp_tool|mcp_" + servers + "_.*)$";
+  if (client === "gemini-cli") return "^mcp_" + servers + "_.*$";
+  return (client === "grok-build" ? "^" : "^mcp__") + servers + "__.*$";
+}
+
 function ruleFor(client: Client, command: string, statusMessage?: string) {
   if (client === "cursor") return { command };
-  const matcher =
-    client === "antigravity"
-      ? "^(call_mcp_tool|mcp_" + aliases + "_.*)$"
-      : client === "gemini-cli"
-        ? "^mcp_" + aliases + "_.*$"
-        : (client === "grok-build" ? "^" : "^mcp__") + aliases + "__.*$";
   return {
-    matcher,
+    matcher: matcherFor(client),
     hooks: [
       {
         type: "command",
@@ -100,13 +107,40 @@ function ruleFor(client: Client, command: string, statusMessage?: string) {
   };
 }
 
+// MiniMax reads strict JSON and stops loading commands after 64 handlers.
+// Validate before installing so an edit cannot displace an unrelated hook.
+function checkMiniMax(text: string) {
+  const doc = JSON.parse(text);
+  if (
+    !object(doc.hooks) ||
+    ("enabled" in doc && typeof doc.enabled !== "boolean")
+  )
+    throw new Error("Unsupported MiniMax settings");
+  let count = 0;
+  for (const groups of Object.values(doc.hooks)) {
+    if (!Array.isArray(groups)) throw new Error("Invalid MiniMax event");
+    for (const group of groups) {
+      if (!Array.isArray(group?.hooks)) throw new Error("Invalid MiniMax hook");
+      count += group.hooks.length;
+    }
+  }
+  if (
+    count > 64 ||
+    encodeURIComponent(text).replace(/%../g, "_").length > 256 * 1024
+  )
+    throw new Error("MiniMax hook limit exceeded");
+}
+
 export function hookConfig(
   client: Client,
   original: string | undefined,
   script: string,
   language = "en",
 ) {
-  const source = original ?? "{}";
+  const minimax = client === "minimax-code";
+  const versioned = client === "cursor" || client === "trae";
+  const source = original ?? (minimax ? '{"enabled":true,"hooks":{}}' : "{}");
+  if (minimax) checkMiniMax(source);
   const doc = settings(source);
   const group = client === "antigravity" ? "zotracer" : "hooks";
   const event =
@@ -120,7 +154,7 @@ export function hookConfig(
     (group in doc && !object(doc[group])) ||
     !Array.isArray(rules) ||
     doc[group]?.[event] === null ||
-    (client === "cursor" && "version" in doc && doc.version !== 1)
+    (versioned && "version" in doc && doc.version !== 1)
   )
     throw new Error("Unsupported settings");
   const suffix = ' "' + script + '" ' + client + " --managed";
@@ -133,18 +167,40 @@ export function hookConfig(
       client === "cursor" ? entry?.command : entry?.hooks?.[0]?.command;
     if (typeof command !== "string" || !command.endsWith(suffix)) return [];
     // Never delete a group after a user has added another command or option.
+    if (!/^"[^"]+"$/.test(command.slice(0, -suffix.length)))
+      throw new Error("Customized command");
     const label = entry?.hooks?.[0]?.statusMessage;
+    const legacy =
+      !["cursor", "trae", "minimax-code", "workbuddy"].includes(client) &&
+      entry.matcher === matcherFor(client, legacyAliases);
     const expected = ruleFor(
       client,
       command,
       name && Object.values(codexNames).includes(label) ? label : undefined,
     );
+    if (legacy) expected.matcher = entry.matcher;
+    const enabled = entry.hooks?.[0]?.enabled;
+    // MiniMax can toggle one handler without changing ownership. Disconnect
+    // must still remove that handler, but pairing must never reactivate it.
+    if (minimax && typeof enabled === "boolean" && expected.hooks)
+      Object.assign(expected.hooks[0], { enabled });
     if (!same(entry, expected)) throw new Error("Customized configuration");
-    return [{ i, command, label }];
+    return [{ i, command, label, legacy, enabled }];
   });
   if (owned.length > 1) throw new Error("Duplicate hooks");
   const current = owned[0];
+  const disabled =
+    minimax && (doc.enabled !== true || current?.enabled === false);
   const nameUpdate = !!(current && name && current.label !== name);
+  const matcherUpdate = !!current?.legacy;
+  function updateMatcher(text = source) {
+    if (!current) throw new Error("Missing managed hook");
+    if (!matcherUpdate) return text;
+    const path = [group, event, current.i, "matcher"];
+    const next = applyEdits(text, modify(text, path, matcherFor(client), {}));
+    settings(next);
+    return next;
+  }
   function rename() {
     if (!current || !name) throw new Error("Missing Codex hook");
     if (!nameUpdate) return source;
@@ -156,15 +212,16 @@ export function hookConfig(
   const manual =
     !current && JSON.stringify(doc[group] ?? {}).includes("mcp-activity.cjs");
   function change(connect: boolean, node: string) {
+    if (connect && disabled) throw new Error("MiniMax hooks disabled");
     if (manual) throw new Error("Manual configuration");
     if (!connect && !current) return original;
     const command = '"' + node + '"' + suffix;
     if (connect && current?.command === command)
-      return nameUpdate ? rename() : original;
+      return updateMatcher(nameUpdate ? rename() : source);
     const edit = (s: string, keys: (string | number)[], value: unknown) =>
       applyEdits(s, modify(s, keys, value, {}));
     let next = source;
-    if (connect && client === "cursor" && !("version" in doc))
+    if (connect && versioned && !("version" in doc))
       next = edit(next, ["version"], 1);
     const item = connect ? ruleFor(client, command, name) : undefined;
     if (doc[group]?.[event] === undefined)
@@ -174,19 +231,23 @@ export function hookConfig(
     const result = settings(next);
     if (!connect && !result[group][event].length && !/\/\*|\/\//.test(next)) {
       next = edit(next, [group, event], undefined);
-      if (Object.keys(result[group]).length === 1)
+      if (!minimax && Object.keys(result[group]).length === 1)
         next = edit(next, [group], undefined);
     }
-    if (!original) return JSON.stringify(settings(next), null, 2) + "\n";
+    if (!original) next = JSON.stringify(settings(next), null, 2) + "\n";
+    if (minimax) checkMiniMax(next);
     return next;
   }
   return {
     manual,
+    disabled,
     installed: !!current,
     command: current?.command,
     change,
     nameUpdate,
     rename,
+    matcherUpdate,
+    updateMatcher,
   };
 }
 

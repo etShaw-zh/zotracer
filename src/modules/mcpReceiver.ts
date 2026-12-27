@@ -1,17 +1,26 @@
 import { localConnectorFiles, type ConnectorFiles } from "./mcpFiles";
 import { McpConnectors, connectorSince, randomToken } from "./mcpConnectors";
 import { AIStorage } from "./aiStorage";
-import { MCP_CLIENTS, type McpActivityInput } from "./db/mcp";
+import {
+  MCP_CLIENTS,
+  MCP_SERVICES,
+  isMcpService,
+  type McpService,
+  type McpActivityInput,
+} from "./db/mcp";
 import { isPluginDataContainer } from "./pluginData";
 import { listeningPort, mcpPort } from "./mcpPort";
+import { CurlAttribution, curlSupported } from "./curlAttribution";
 import { observeLocalApi } from "./localApiActivity";
 
 const ROUTE = "/zotracer/mcp";
 const ENABLED = "extensions.zotero.zotracer.mcp.enabled";
 const PAIRED_AT = "extensions.zotero.zotracer.mcp.pairedAt";
+const CURL_ENABLED = "extensions.zotero.zotracer.localAPI.identifyCurl";
 const LOCAL_ENABLED = "extensions.zotero.zotracer.localAPI.enabled";
 const FIELDS = new Set([
   "client",
+  "service",
   "callId",
   "action",
   "tool",
@@ -23,48 +32,103 @@ const FIELDS = new Set([
 
 // The downloadable hook is a standalone script. Check its allowlist against
 // this receiver in tests so neither side accepts background maintenance tools.
-const tools: Record<McpActivityInput["action"], string[]> = {
-  search: [
-    "search_by_topic",
-    "search_by_metadata",
-    "list_items",
-    "zotero_search_items",
-    "zotero_advanced_search",
-    "zotero_search_by_tag",
-    "zotero_search_by_citation_key",
-    "zotero_semantic_search",
-    "zotero_get_recent",
-    "zotero_get_collection_items",
-  ],
-  metadata: [
-    "get_item_details",
-    "zotero_get_item_metadata",
-    "zotero_get_item_children",
-    "zotero_get_pdf_outline",
-  ],
-  fulltext: ["zotero_get_item_fulltext"],
-  pages: ["read_attachment", "zotero_read_pdf_pages"],
-  annotations: [
-    "find_annotations",
-    "zotero_get_annotations",
-    "zotero_synthesize_annotations",
-  ],
-  notes: ["read_note", "zotero_get_notes"],
-  write: [
-    "create_highlight_annotations",
-    "create_note",
-    "create_note_annotations",
-    "zotero_create_annotation",
-    "zotero_update_annotation",
-    "zotero_delete_annotation",
-    "zotero_manage_note",
-    "zotero_add_item",
-    "zotero_update_item",
-    "zotero_delete_item",
-    "zotero_attach_file",
-    "zotero_batch_update",
-  ],
+type Action = McpActivityInput["action"];
+const tools: Record<McpService, Partial<Record<Action, string[]>>> = {
+  "54yyyu": {
+    search: [
+      "zotero_search_items",
+      "zotero_advanced_search",
+      "zotero_search_by_tag",
+      "zotero_search_by_citation_key",
+      "zotero_semantic_search",
+      "zotero_get_recent",
+      "zotero_get_collection_items",
+    ],
+    metadata: [
+      "zotero_get_item_metadata",
+      "zotero_get_item_children",
+      "zotero_get_pdf_outline",
+      "zotero_get_item_related",
+    ],
+    fulltext: ["zotero_get_item_fulltext"],
+    pages: ["zotero_read_pdf_pages", "zotero_get_page_layout"],
+    annotations: ["zotero_get_annotations", "zotero_synthesize_annotations"],
+    notes: ["zotero_get_notes"],
+    write: [
+      "zotero_create_annotation",
+      "zotero_update_annotation",
+      "zotero_delete_annotation",
+      "zotero_manage_note",
+      "zotero_add_item",
+      "zotero_update_item",
+      "zotero_delete_item",
+      "zotero_attach_file",
+      "zotero_batch_update",
+      "zotero_set_item_parent",
+      "zotero_set_item_collections",
+      "zotero_add_item_relation",
+      "zotero_remove_item_relation",
+    ],
+  },
+  beaver: {
+    search: ["search_by_topic", "search_by_metadata", "list_items"],
+    metadata: ["get_item_details"],
+    pages: ["read_attachment"],
+    annotations: ["find_annotations"],
+    notes: ["read_note"],
+    write: [
+      "create_highlight_annotations",
+      "create_note",
+      "create_note_annotations",
+    ],
+  },
+  cookjohn: {
+    search: [
+      "search_library",
+      "search_fulltext",
+      "semantic_search",
+      "find_similar",
+      "get_collection_items",
+      "fulltext_database",
+    ],
+    metadata: ["get_item_details", "get_item_abstract", "get_content"],
+    fulltext: ["get_content", "fulltext_database"],
+    pages: ["get_content"],
+    annotations: ["search_annotations", "get_annotations"],
+    notes: ["get_content", "search_annotations", "get_annotations"],
+    write: [
+      "write_note",
+      "write_tag",
+      "write_metadata",
+      "write_item",
+      "add_by_identifier",
+      "trash_item",
+      "add_items_to_collection",
+      "remove_items_from_collection",
+    ],
+  },
+  kujenga: {
+    search: ["zotero_search_items"],
+    metadata: ["zotero_item_metadata"],
+    fulltext: ["zotero_item_fulltext"],
+  },
+  zotseek: { search: ["search", "find_similar"] },
 };
+
+// Older signed hooks and ambiguous shared aliases may omit the service.
+// Never upgrade an ambiguous tool name to a specific service on receipt.
+function acceptsTool(
+  service: McpService | undefined,
+  action: Action,
+  tool: string,
+) {
+  const accepts = (id: McpService) =>
+    Object.prototype.hasOwnProperty.call(tools[id], action) &&
+    !!tools[id][action]?.includes(tool);
+  return service === undefined
+    ? MCP_SERVICES.some(accepts)
+    : isMcpService(service) && accepts(service);
+}
 
 type Target = {
   itemKey: string;
@@ -110,6 +174,7 @@ export function validMcpActivity(value: unknown): value is Payload {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const {
     client,
+    service,
     callId,
     tool,
     action,
@@ -124,8 +189,8 @@ export function validMcpActivity(value: unknown): value is Payload {
     typeof callId === "string" &&
     /^[a-f0-9]{32}$/.test(callId) &&
     typeof action === "string" &&
-    Object.prototype.hasOwnProperty.call(tools, action) &&
-    tools[action].includes(tool) &&
+    typeof tool === "string" &&
+    acceptsTool(service, action, tool) &&
     (itemKey === undefined ||
       (action !== "search" &&
         typeof itemKey === "string" &&
@@ -166,13 +231,18 @@ async function verify(data: Payload, signature: string, token: string) {
   );
 }
 
-function targetLibrary({ groupId, itemKey, tool }: Payload) {
+function targetLibrary({ groupId, itemKey, service, tool }: Payload) {
   if (groupId !== undefined)
     return Zotero.Groups.getLibraryIDFromGroupID(groupId);
   if (!itemKey) return null;
   // Beaver prefixes single targets with a library reference. Zotero MCP
   // can switch its active library between calls and pass only the bare key.
-  if (!tool.startsWith("zotero_")) return Zotero.Libraries.userLibraryID;
+  if (
+    service === "beaver" ||
+    (!service &&
+      Object.values(tools.beaver).some((names) => names.includes(tool)))
+  )
+    return Zotero.Libraries.userLibraryID;
   return uniqueLibrary(itemKey);
 }
 
@@ -251,6 +321,8 @@ export class McpReceiver {
   private stopped = false;
   private endpoint?: (typeof Zotero.Server.Endpoints)[string];
   private listeners = new Set<() => void>();
+  private localErrorListeners = new Set<() => void>();
+  private curl = new CurlAttribution();
   private stopLocal?: () => void;
   private localError?: "storage" | "unsupported";
   private syncFailed = false;
@@ -305,6 +377,8 @@ export class McpReceiver {
       listening: port !== undefined,
       apiEnabled: Zotero.Prefs.get("httpServer.localAPI.enabled") === true,
       localEnabled: Zotero.Prefs.get(LOCAL_ENABLED, true) === true,
+      curlSupported: curlSupported(),
+      curlEnabled: Zotero.Prefs.get(CURL_ENABLED, true) === true,
       observing: !!this.stopLocal,
       localError: this.localError,
       syncFailed: this.syncFailed,
@@ -318,55 +392,79 @@ export class McpReceiver {
     else this.endLocal();
   }
 
+  async setCurlEnabled(value: boolean) {
+    if (this.stopped) throw new Error("Receiver closed");
+    if (value && (!curlSupported() || (this.stopLocal && !this.curl.start())))
+      throw new Error("Unavailable");
+    try {
+      Zotero.Prefs.set(CURL_ENABLED, value, true);
+    } finally {
+      if (Zotero.Prefs.get(CURL_ENABLED, true) !== true) this.curl.stop();
+    }
+  }
+
   private endLocal() {
+    this.curl.stop();
     this.stopLocal?.();
     this.stopLocal = undefined;
-    this.localError = undefined;
+    this.setLocalError(undefined);
+  }
+
+  private setLocalError(error: typeof this.localError) {
+    if (this.localError === error) return;
+    this.localError = error;
+    this.notify(this.localErrorListeners);
   }
 
   private startLocal() {
     if (this.stopLocal) return;
-    const stop = observeLocalApi(async (request) => {
-      const current = () => !this.stopped && this.stopLocal === stop;
-      try {
-        const { itemKeys, ...fields } = request;
-        const { libraryId, itemKey } = fields;
-        const event: McpActivityInput = {
-          ...fields,
-          client: "local-api",
-          callId: randomToken(),
-        };
-        if (itemKey) {
-          if (!libraryId) return;
-          const parent = await articleKey(libraryId, itemKey);
-          if (parent === undefined) return;
-          if (parent) event.itemKey = parent;
-          else delete event.itemKey;
-        } else if (itemKeys?.length) {
-          // Connector imports use the current save target, which can change
-          // mid-request. Only link bare keys with an unambiguous local match.
-          const articles = await resolveArticles(
-            itemKeys.map((itemKey) => ({ itemKey })),
-            libraryId,
-            current,
-          );
-          if (articles.length) event.articles = articles;
+    const stop = observeLocalApi(
+      async (request) => {
+        const current = () => !this.stopped && this.stopLocal === stop;
+        try {
+          const { itemKeys, ...fields } = request;
+          const { libraryId, itemKey } = fields;
+          const event: McpActivityInput = {
+            ...fields,
+            client: "local-api",
+            callId: randomToken(),
+          };
+          if (itemKey) {
+            if (!libraryId) return;
+            const parent = await articleKey(libraryId, itemKey);
+            if (parent === undefined) return;
+            if (parent) event.itemKey = parent;
+            else delete event.itemKey;
+          } else if (itemKeys?.length) {
+            // Connector imports use the current save target, which can change
+            // mid-request. Only link bare keys with an unambiguous local match.
+            const articles = await resolveArticles(
+              itemKeys.map((itemKey) => ({ itemKey })),
+              libraryId,
+              current,
+            );
+            if (articles.length) event.articles = articles;
+          }
+          if (
+            !current() ||
+            Zotero.Prefs.get("httpServer.localAPI.enabled") !== true
+          )
+            return;
+          const added = await this.record(event);
+          if (!current()) return;
+          this.setLocalError(undefined);
+          if (added) this.notify();
+        } catch {
+          if (current()) this.setLocalError("storage");
         }
-        if (
-          !current() ||
-          Zotero.Prefs.get("httpServer.localAPI.enabled") !== true
-        )
-          return;
-        const added = await this.record(event);
-        if (!current()) return;
-        this.localError = undefined;
-        if (added) this.notify();
-      } catch {
-        if (current()) this.localError = "storage";
-      }
-    });
+      },
+      this.curl,
+      () => this.isEnabled() && connectorSince("codex") > 0,
+    );
     this.stopLocal = stop;
-    this.localError = stop ? undefined : "unsupported";
+    if (stop && Zotero.Prefs.get(CURL_ENABLED, true) === true)
+      this.curl.start();
+    this.setLocalError(stop ? undefined : "unsupported");
   }
 
   // Passive dashboard reads must not restart observers or deploy runtime files.
@@ -388,16 +486,34 @@ export class McpReceiver {
   updateCodexName() {
     return this.configure("codex", "rename");
   }
-  private async configure(client: string, connect: boolean | "rename") {
+  updateMatcher(client: string) {
+    return this.configure(client, "matcher");
+  }
+  prepareKujenga() {
+    return this.withConnectorChange(() => {
+      if (
+        !this.isEnabled() ||
+        !listeningPort() ||
+        Zotero.Prefs.get("httpServer.localAPI.enabled") !== true
+      )
+        throw new Error("MCP or local API unavailable");
+      return this.connectors().prepareKujenga();
+    });
+  }
+  private configure(client: string, connect: boolean | "rename" | "matcher") {
+    return this.withConnectorChange(async () => {
+      if (connect === "rename") return this.connectors().updateCodexName();
+      if (connect === "matcher") return this.connectors().updateMatcher(client);
+      return this.connectors().change(client, connect, () => this.enable(true));
+    });
+  }
+  private async withConnectorChange<T>(action: () => Promise<T>) {
     if (this.stopped || this.changing) throw new Error("Receiver unavailable");
     this.changing = true;
     try {
       await this.syncing;
-      if (connect === "rename")
-        return await this.connectors().updateCodexName();
-      return await this.connectors().change(client, connect, () =>
-        this.enable(true),
-      );
+      if (this.stopped) throw new Error("Receiver closed");
+      return await action();
     } finally {
       this.changing = false;
     }
@@ -439,13 +555,18 @@ export class McpReceiver {
     return () => this.listeners.delete(listener);
   }
 
-  private notify() {
-    for (const listener of this.listeners) {
+  onLocalErrorChange(listener: () => void) {
+    this.localErrorListeners.add(listener);
+    return () => this.localErrorListeners.delete(listener);
+  }
+
+  private notify(listeners = this.listeners) {
+    for (const listener of listeners) {
       try {
         listener();
       } catch {
         // A closing dashboard cannot invalidate an accepted write.
-        this.listeners.delete(listener);
+        listeners.delete(listener);
       }
     }
   }
@@ -494,6 +615,7 @@ export class McpReceiver {
   stop() {
     this.stopped = true;
     this.listeners.clear();
+    this.localErrorListeners.clear();
     this.unregister();
     this.endLocal();
   }
@@ -524,8 +646,16 @@ export class McpReceiver {
         ))
       )
         return 403;
-      const { groupId, itemKey, targets, ...fields } = data;
-      const libraryId = targetLibrary(data);
+      // A delete receipt arrives after the item is gone or in the trash.
+      // A surviving key may belong to another library. Keep explicit scope only.
+      const call =
+        data.tool === "zotero_delete_item" ||
+        data.tool === "zotero_delete_annotation" ||
+        data.tool === "trash_item"
+          ? { ...data, itemKey: undefined, targets: undefined }
+          : data;
+      const { groupId, itemKey, targets, ...fields } = call;
+      const libraryId = targetLibrary(call);
       if (libraryId === false) return 400;
       const event: McpActivityInput = { ...fields, libraryId };
       if (itemKey && libraryId) {

@@ -32,7 +32,7 @@
         <span class="promo-cover" aria-hidden="true">
           <picture>
             <source
-              media="(max-width: 740px), (pointer: coarse) and (max-width: 1024px)"
+              media="(orientation: portrait) and (max-width: 1024px)"
               srcset="./media/{{PROMO_PORTRAIT}}.jpg"
             />
             <img src="./media/{{PROMO_LANDSCAPE}}.jpg" alt="" />
@@ -51,6 +51,7 @@
     <div class="hero-meta">
       <span>{{t:heroDetails}}</span>
       <span class="hero-links">
+        <a href="#gallery">{{t:heroGallery}}</a>
         <a href="#year-in-review" id="play-recap">{{t:yearTry}}</a>
         <a href="./{{GUIDE}}" data-i18n="heroDocs">{{t:heroDocs}}</a>
       </span>
@@ -176,26 +177,39 @@
         {{t:overviewTab}}
       </button>
     </div>
+    <p class="preview-note">
+      {{t:previewNote}} ·
+      <a id="hero-guide" href="./{{GUIDE}}#navigation">{{t:previewGuide}}</a>
+    </p>
   </div>
 </section>
 
 <dialog id="promo-player" class="promo-player" aria-label="{{t:promoTitle}}">
-  <button type="button" aria-label="{{t:promoClose}}">
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d="m5 5 10 10M15 5 5 15"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-      />
-    </svg>
-  </button>
+  <div class="promo-toolbar">
+    <button type="button" data-promo-switch>{{t:promoPortrait}}</button>
+    <button type="button" data-promo-close aria-label="{{t:promoClose}}">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          d="m5 5 10 10M15 5 5 15"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
+  </div>
   <video controls playsinline preload="none" aria-label="{{t:promoTitle}}">
     <track
       kind="subtitles"
       src="./media/promo-en.vtt"
       srclang="en"
       label="English"
+    />
+    <track
+      kind="subtitles"
+      src="./media/promo-zh.vtt"
+      srclang="zh-CN"
+      label="简体中文"
     />
   </video>
   <p role="status" hidden>{{t:promoError}}</p>

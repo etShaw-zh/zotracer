@@ -1,11 +1,92 @@
 // Lead with the main change. The upgrade banner shows only the first item.
-const note = (title, text, link) => ({ title, text, link });
-const syncIssue = {
-  href: "https://github.com/etShaw-zh/zotracer/issues/49",
-  label: "Issue #49",
-};
+const note = (title, text) => ({ title, text });
 
 export const RELEASE_NOTES = {
+  "2.5.0": {
+    "zh-CN": {
+      items: [
+        note("连接器", "新增 MiniMax Code、WorkBuddy 和 TRAE AI。"),
+        note(
+          "MCP 追踪",
+          "新增 ZotSeek、cookjohn 和 kujenga，改进来源识别和去重。",
+        ),
+        note("Agent 活动", "概览按客户端统计调用，分享卡可展示前三名的图标。"),
+        note("研究画像", "独立成页，可查看画像依据并调整文献雷达推荐。"),
+        note("高频关注", "翻页可提高关注分，支持关联作者署名和批量核对期刊。"),
+      ],
+    },
+    "en-US": {
+      items: [
+        note("Connectors", "Connect MiniMax Code, WorkBuddy and TRAE AI."),
+        note(
+          "MCP tracking",
+          "Identify and deduplicate calls from ZotSeek, cookjohn and kujenga.",
+        ),
+        note(
+          "Agent activity",
+          "Compare calls by client and add the top three logos to share cards.",
+        ),
+        note(
+          "Research profile",
+          "See what shapes your profile and tune Radar picks on a new page.",
+        ),
+        note(
+          "Top Focus",
+          "Page turns boost focus scores. Link author names and review journals.",
+        ),
+      ],
+    },
+  },
+  "2.4.0": {
+    "zh-CN": {
+      items: [
+        note(
+          "支持 Zotero 11",
+          "可在多个文库标签页中打开阅读历史，并继续使用已保存的 AI 密钥。",
+        ),
+        note(
+          "连接器 Beta",
+          "MCP 和本地 API 活动记录默认关闭。可在「工具 → 连接器」中分别开启，再到「活动明细 → AI 科研」按 Agent 筛选调用。",
+        ),
+        note(
+          "活动概览与年报",
+          "用矩形树图查看各类活动占比。年报新增「文库生长」「知识归档」和「研究年轮」。",
+        ),
+        note(
+          "文献雷达",
+          "在「研究画像」中调整研究方向和代表文献，在「推荐设置」中选择订阅源和推荐方式。",
+        ),
+        note(
+          "回顾提醒",
+          "移除了「文献回顾」和「随机漫步」独立页面。点击回顾提醒可在 Zotero 中打开文献或定位到对应批注。",
+        ),
+      ],
+    },
+    "en-US": {
+      items: [
+        note(
+          "Zotero 11 support",
+          "Open Reading History in multiple library tabs and keep using your saved AI keys.",
+        ),
+        note(
+          "Connectors Beta",
+          "MCP and local API tracking are off by default. Enable either under Tools → MCP, then filter calls by agent in Activity Details → AI research.",
+        ),
+        note(
+          "Overview and annual recap",
+          "Compare activity types in a treemap. Annual recaps now include Library growth, Curation and Research rings.",
+        ),
+        note(
+          "Literature Radar",
+          "Edit topics and representative papers in Research profile. Use Schedule to choose feeds and a screening mode.",
+        ),
+        note(
+          "Review reminders",
+          "The Review and Wander pages have been removed. Review reminders now open the paper or jump to the matching annotation in Zotero.",
+        ),
+      ],
+    },
+  },
   "2.3.0": {
     "zh-CN": {
       items: [
@@ -178,7 +259,6 @@ export const RELEASE_NOTES = {
       items: [
         note("定期报告", "周报、月报和年报可保存为 PNG 分享卡片。"),
         note("历史补录", "补齐已有文献、批注和笔记的添加记录。"),
-        note("匿名统计", "默认关闭，开启后用于评估同步功能。", syncIssue),
         note("更新与语言", "可在插件内检查更新，界面支持更多语言。"),
       ],
     },
@@ -191,11 +271,6 @@ export const RELEASE_NOTES = {
         note(
           "Library history",
           "Fill gaps in the history of items, annotations and notes.",
-        ),
-        note(
-          "Anonymous statistics",
-          "Off by default. Opt in to help evaluate sync.",
-          syncIssue,
         ),
         note(
           "Updates and languages",

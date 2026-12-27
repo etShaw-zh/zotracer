@@ -2,8 +2,12 @@
  * Collapse raw tab/file reading events into one row per reading session.
  * Raw activities stay untouched for the timeline and evidence views.
  */
-export const READING_SESSION_GAP_MS = 30 * 60 * 1000;
-
+import {
+  collapseReadingSessions,
+  pageTurnBonus,
+  READING_SESSION_GAP_MS,
+} from "../dashboard/reading-sessions.mjs";
+export { pageTurnBonus, READING_SESSION_GAP_MS };
 export interface ReadingSessionRow {
   id?: number | string;
   timestamp: string;
@@ -13,22 +17,7 @@ export interface ReadingSessionRow {
   attachmentId?: number | null;
   articleId?: number | null;
   libraryId?: number | null;
-}
-
-function isReading(row: ReadingSessionRow): boolean {
-  const type = row.sourceType || "";
-  const event = row.sourceEvent || "";
-  return (
-    type === "chartero" ||
-    (type === "tab" && (event === "select" || event === "close")) ||
-    (type === "file" && ["open", "close", "pageChange"].includes(event))
-  );
-}
-
-function sessionKey(row: ReadingSessionRow): string {
-  if (row.attachmentId != null) return `a:${row.attachmentId}`;
-  if (row.articleId != null) return `r:${row.articleId}`;
-  return `s:${row.id ?? ""}`;
+  pageTurnUnits?: number;
 }
 
 function eventTime(value: string): number {
@@ -66,36 +55,7 @@ export function effectiveOrderedReadingRows<T extends ReadingSessionRow>(
   sorted: Iterable<T>,
   gapMs = READING_SESSION_GAP_MS,
 ): T[] {
-  const lastByKey = new Map<string, number>();
-  const result: T[] = [];
-  for (const row of sorted) {
-    if (!isReading(row)) {
-      result.push(row);
-      continue;
-    }
-    // Chartero is historical reading evidence, already one row per article/day.
-    if (row.sourceType === "chartero") {
-      result.push(row);
-      continue;
-    }
-    const key = sessionKey(row);
-    if (row.sourceEvent === "close") {
-      lastByKey.delete(key);
-      continue;
-    }
-    const at = eventTime(row.timestamp);
-    const previous = lastByKey.get(key);
-    if (
-      previous === undefined ||
-      !Number.isFinite(at) ||
-      at - previous > gapMs
-    ) {
-      result.push(row);
-    }
-    if (Number.isFinite(at)) lastByKey.set(key, at);
-    else lastByKey.delete(key);
-  }
-  return result;
+  return collapseReadingSessions(sorted, eventTime, gapMs);
 }
 
 // Transfer one column per event across Zotero's native SQLite boundary.

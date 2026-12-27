@@ -2,11 +2,11 @@
 import L10n from "./l10n.mjs";
 import ReportModel, {
   historyChart,
-  reportJournalTitle,
-  rhythmChart,
+  revisitThreshold,
 } from "./report-model.mjs";
 import { createRecaps } from "./recaps.mjs";
-import { annualInsights } from "./recap-insights.mjs";
+import { renderRhythmCard } from "./report-rhythm.mjs";
+import { renderReportSections } from "./report-sections.mjs";
 const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
 const appLocale = () => (L10n ? L10n.locale() : "en-US");
 
@@ -67,17 +67,6 @@ async function openReportHTML(report, html, zotero) {
   return filePath;
 }
 
-function formatDeltaBadge(deltaObj, ui) {
-  if (!deltaObj) return { text: "—", cls: "neutral" };
-  const sign = deltaObj.delta > 0 ? "+" : "";
-  const diff = `${sign}${ui.compact(deltaObj.delta)}`;
-  const text =
-    deltaObj.pct !== null ? `${diff} (${sign}${deltaObj.pct}%)` : diff;
-  const cls =
-    deltaObj.delta > 0 ? "up" : deltaObj.delta < 0 ? "down" : "neutral";
-  return { text, cls };
-}
-
 function el(doc, tag, className, text) {
   const node = doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
   if (className) node.className = className;
@@ -96,6 +85,7 @@ function attach(ui, zotero, win) {
   if (!ui.reportScope) ui.reportScope = "personal";
   if (ui.reportGroupId === undefined) ui.reportGroupId = null;
   if (ui.reportIncludeExcerpts === undefined) ui.reportIncludeExcerpts = true;
+  ui.reportExportExcerpts ??= ui.reportIncludeExcerpts;
   ui.lastReport = null;
   if (ui.reportArchive === undefined) ui.reportArchive = false;
 
@@ -121,7 +111,7 @@ function attach(ui, zotero, win) {
       tr,
       periodLabel: formatPeriodLabel(ui.lastReport, locale),
       scopeLabel: currentScopeLabel(),
-      includeExcerpts: ui.reportIncludeExcerpts,
+      includeExcerpts: ui.reportExportExcerpts,
       includeZoteroLinks: true,
       theme,
     });
@@ -129,7 +119,6 @@ function attach(ui, zotero, win) {
 
   async function handleOpenHTML() {
     if (!ui.lastReport) return;
-    ui.recordTelemetryFeature?.("report_html");
     const button = ui.byId("report-open-html");
     if (button) button.disabled = true;
     try {
@@ -160,7 +149,174 @@ function attach(ui, zotero, win) {
     ui.renderReports();
   }
 
+  let activePanel;
+  function closePanel(focus = false) {
+    if (!activePanel) return;
+    const { trigger, panel } = activePanel;
+    activePanel = null;
+    panel.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    if (focus) trigger.focus?.();
+  }
+  doc.addEventListener?.(
+    "pointerdown",
+    (event) => {
+      if (activePanel && !activePanel.wrap.contains(event.target)) closePanel();
+    },
+    true,
+  );
+  function disclosure(id, label, icon, compact = false) {
+    const wrap = el(doc, "div", "report-disclosure");
+    const trigger = el(
+      doc,
+      "button",
+      compact ? "icon-button" : "action-button",
+    );
+    trigger.type = "button";
+    trigger.id = id;
+    trigger.title = label;
+    trigger.setAttribute("aria-label", label);
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.append(ui.icon(icon));
+    if (!compact) trigger.append(el(doc, "span", "", label));
+    const panel = el(doc, "div", "report-popover");
+    panel.id = id + "-panel";
+    panel.hidden = true;
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", label);
+    trigger.setAttribute("aria-controls", panel.id);
+    trigger.addEventListener("click", () => {
+      const open = panel.hidden;
+      closePanel();
+      if (!open) return;
+      panel.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      activePanel = { wrap, panel, trigger };
+    });
+    wrap.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || panel.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closePanel(true);
+    });
+    wrap.addEventListener("focusout", (event) => {
+      if (
+        event.relatedTarget &&
+        !wrap.contains(event.relatedTarget) &&
+        activePanel?.wrap === wrap
+      )
+        closePanel();
+    });
+    wrap.append(trigger, panel);
+    return { wrap, panel, trigger };
+  }
+  function reportActions(report, right) {
+    const info = disclosure(
+      "report-info",
+      tr("report-data-info"),
+      "info",
+      true,
+    );
+    const notes = [
+      tr("report-data-scope"),
+      tr("report-data-actions"),
+      tr("report-revisit-hint", { days: revisitThreshold(report.kind) }),
+      tr("report-carryover-hint"),
+    ];
+    if (report.story.hasBackfill || report.story.history?.hasBackfill)
+      notes.push(tr("recap-history"));
+    for (const text of notes) info.panel.append(el(doc, "p", "", text));
+    info.trigger.title = notes.join("\n");
+    const menu = disclosure(
+      "report-export",
+      tr("report-export-actions"),
+      "shareCard",
+    );
+    const action = (id, label, icon, run, disabled) => {
+      const button = el(doc, "button", "report-export-action");
+      button.type = "button";
+      button.id = id;
+      button.disabled = disabled;
+      button.setAttribute("aria-label", label);
+      button.append(ui.icon(icon), el(doc, "span", "", label));
+      button.addEventListener("click", () => {
+        closePanel(true);
+        if (ui.lastReport === report) run();
+      });
+      menu.panel.append(button);
+    };
+    const empty = !report.metrics.total && !report.metrics.libraryDays;
+    menu.trigger.disabled = empty;
+    action(
+      "report-save-video",
+      tr("recap-video"),
+      "video",
+      () => recaps.openVideo(report),
+      !report.metrics.activeDays && !report.metrics.libraryDays,
+    );
+    action(
+      "report-share-card",
+      tr("report-share-card"),
+      "shareCard",
+      () => {
+        void ui.openReportShareDialog?.(report, {
+          periodLabel: formatPeriodLabel(report),
+          scopeLabel: currentScopeLabel(),
+        });
+      },
+      !report.metrics.total,
+    );
+    action(
+      "report-open-html",
+      tr("report-open-html"),
+      "share",
+      handleOpenHTML,
+      empty,
+    );
+    const label = el(doc, "label", "report-export-excerpts");
+    const toggle = el(doc, "input");
+    toggle.id = "report-include-excerpts";
+    toggle.type = "checkbox";
+    toggle.checked = ui.reportExportExcerpts;
+    toggle.addEventListener("change", () => {
+      ui.reportExportExcerpts = toggle.checked;
+    });
+    label.append(toggle, el(doc, "span", "", tr("report-export-excerpts")));
+    menu.panel.append(label);
+    right.append(info.wrap, menu.wrap);
+  }
+
+  function periodsFor(kind) {
+    return reportModel.listReportPeriods({
+      annualItemUpdates: ui.annualItemUpdates,
+      model: ui.model,
+      relations: ui.relations || [],
+      kind,
+      scope: ui.reportScope,
+      groupId: ui.reportGroupId,
+      allRows: ui.workspaceRows(),
+      libraries: ui.libraries || [],
+      now: new Date(),
+    });
+  }
+  function switchKind(kind) {
+    if (ui.reportKind === kind) return;
+    recaps.reset();
+    if (kind === "month" && !ui.reportArchive && ui.lastReport) {
+      const year = ui.lastReport.range.start.getFullYear();
+      const now = new Date();
+      ui.reportAnchor =
+        year === now.getFullYear()
+          ? now
+          : periodsFor("month").find((p) => p.start.getFullYear() === year)
+              ?.start || ui.lastReport.range.start;
+    }
+    ui.reportKind = kind;
+    ui.renderReports();
+  }
+
   function renderToolbar(report) {
+    closePanel();
     const toolbar = ui.byId("reports-toolbar");
     if (!toolbar) return;
     toolbar.hidden = ui.view !== "reports";
@@ -181,6 +337,7 @@ function attach(ui, zotero, win) {
       btn.classList.toggle("selected", selected);
       btn.setAttribute("aria-pressed", String(selected));
       btn.addEventListener("click", () => {
+        if (selected) return;
         recaps.reset();
         ui.reportArchive = mode === "archive";
         ui.renderReports();
@@ -200,11 +357,7 @@ function attach(ui, zotero, win) {
       const selected = ui.reportKind === kind;
       btn.classList.toggle("selected", selected);
       btn.setAttribute("aria-pressed", String(selected));
-      btn.addEventListener("click", () => {
-        recaps.reset();
-        ui.reportKind = kind;
-        ui.renderReports();
-      });
+      btn.addEventListener("click", () => switchKind(kind));
       kindControl.append(btn);
     }
 
@@ -266,6 +419,7 @@ function attach(ui, zotero, win) {
       select.value = ui.reportGroupId == null ? "" : String(ui.reportGroupId);
       select.addEventListener("change", () => {
         recaps.reset();
+        recaps.viewDetails();
         ui.reportGroupId = select.value ? Number(select.value) : null;
         ui.renderReports();
       });
@@ -292,7 +446,9 @@ function attach(ui, zotero, win) {
       btn.setAttribute("aria-pressed", String(selected));
       btn.append(ui.icon(iconName), el(doc, "span", "", tr(labelKey)));
       btn.addEventListener("click", () => {
+        if (selected) return;
         recaps.reset();
+        recaps.viewDetails();
         ui.reportScope = scopeKey;
         if (scopeKey !== "collaborative") ui.reportGroupId = null;
         ui.renderReports();
@@ -301,142 +457,8 @@ function attach(ui, zotero, win) {
     }
     right.append(scopeControl);
 
-    const shareBtn = el(doc, "button", "icon-button");
-    shareBtn.id = "report-share-card";
-    shareBtn.type = "button";
-    shareBtn.title = tr("report-share-card");
-    shareBtn.setAttribute("aria-label", tr("report-share-card"));
-    shareBtn.hidden = Boolean(ui.reportArchive);
-    shareBtn.disabled = !report?.metrics.total;
-    shareBtn.append(ui.icon("shareCard"));
-    shareBtn.addEventListener("click", () => {
-      if (!ui.lastReport) return;
-      ui.recordTelemetryFeature?.("report_share");
-      void ui.openReportShareDialog?.(ui.lastReport, {
-        periodLabel: formatPeriodLabel(ui.lastReport, appLocale()),
-        scopeLabel: currentScopeLabel(),
-      });
-    });
-
-    const openHtmlBtn = el(doc, "button", "icon-button");
-    openHtmlBtn.id = "report-open-html";
-    openHtmlBtn.type = "button";
-    openHtmlBtn.title = tr("report-open-html");
-    openHtmlBtn.setAttribute("aria-label", tr("report-open-html"));
-    openHtmlBtn.hidden = Boolean(ui.reportArchive);
-    openHtmlBtn.disabled =
-      !report?.metrics.total && !report?.metrics.libraryDays;
-    openHtmlBtn.append(ui.icon("share"));
-    openHtmlBtn.addEventListener("click", handleOpenHTML);
-
-    right.append(shareBtn, openHtmlBtn);
+    if (report) reportActions(report, right);
     toolbar.append(modeControl, kindControl, datesWrap, right);
-  }
-
-  function renderStackedBars({ bars, categories }) {
-    const wrap = el(doc, "div", "report-bars");
-    for (const { future, height, segments, label, title } of bars) {
-      const col = el(doc, "div", "report-bar-col");
-      if (future) col.classList.add("is-future");
-      const track = el(doc, "div", "report-bar-track");
-      if (title) {
-        track.title = title;
-        track.setAttribute("role", "img");
-        track.setAttribute("aria-label", title);
-      }
-      const bar = el(doc, "div", "report-bar-stack");
-      bar.style.height = `${height}%`;
-      for (const { id, color, percent } of segments) {
-        const seg = el(doc, "span", `report-bar-seg cat-${id}`);
-        seg.style.backgroundColor = color;
-        seg.style.height = `${percent}%`;
-        bar.append(seg);
-      }
-      track.append(bar);
-      col.append(track, el(doc, "span", "report-bar-label", label));
-      wrap.append(col);
-    }
-    const legend = el(doc, "div", "report-bar-legend");
-    for (const { color, label, count } of categories) {
-      const item = el(doc, "span");
-      const dot = el(doc, "i", "category-dot");
-      dot.style.backgroundColor = color;
-      item.append(
-        dot,
-        el(doc, "span", "", label),
-        el(doc, "strong", "", count),
-      );
-      legend.append(item);
-    }
-    return [wrap, legend];
-  }
-
-  function renderWeekdayStrip(weekdayBuckets) {
-    const strip = el(doc, "div", "report-weekday-strip");
-    const maxTotal = Math.max(1, ...weekdayBuckets.map((w) => w.total || 0));
-    const locale = appLocale();
-    // Monday = 2026-11-30
-    const baseMonday = new Date(2026, 10, 30);
-    for (const bucket of weekdayBuckets) {
-      const d = new Date(baseMonday);
-      d.setDate(baseMonday.getDate() + bucket.weekday);
-      const dayLabel = d.toLocaleDateString(locale, { weekday: "short" });
-      const item = el(doc, "div", "report-weekday-cell");
-      const barBg = el(doc, "div", "report-weekday-bar");
-      const fill = el(doc, "span", "report-weekday-fill");
-      fill.style.width = `${bucket.total ? Math.max(8, (bucket.total / maxTotal) * 100) : 0}%`;
-      barBg.append(fill);
-      item.append(
-        el(doc, "span", "report-weekday-name", dayLabel),
-        barBg,
-        el(doc, "span", "report-weekday-count", ui.compact(bucket.total)),
-      );
-      strip.append(item);
-    }
-    return strip;
-  }
-
-  function renderYearHeatmap(heatmap, cellTitle) {
-    const container = el(doc, "div", "report-year-heatmap");
-    const locale = appLocale();
-    const monthRow = el(doc, "div", "report-heatmap-months");
-    monthRow.style.gridTemplateColumns = `repeat(${heatmap.columns}, minmax(0, 1fr))`;
-    for (const m of heatmap.months) {
-      const span = el(
-        doc,
-        "span",
-        "report-heatmap-month",
-        m.date.toLocaleDateString(locale, { month: "short" }),
-      );
-      span.style.gridColumnStart = String(m.col + 1);
-      monthRow.append(span);
-    }
-    const grid = el(doc, "div", "report-heatmap-grid");
-    grid.style.gridTemplateColumns = `repeat(${heatmap.columns}, minmax(0, 1fr))`;
-    for (const cell of heatmap.cells) {
-      const box = el(doc, "span", "heatmap-cell report-heatmap-cell");
-      if (!cell.inYear) box.classList.add("is-outside");
-      else if (cell.future) box.classList.add("is-future");
-      box.style.gridColumnStart = String(cell.col + 1);
-      box.style.gridRowStart = String(cell.row + 1);
-      if (cell.inYear && !cell.future) {
-        box.dataset.level = String(cell.level);
-        box.title = cellTitle(cell);
-        box.setAttribute("role", "img");
-        box.setAttribute("aria-label", box.title);
-      }
-      grid.append(box);
-    }
-    const legend = el(doc, "div", "heatmap-legend");
-    legend.append(el(doc, "span", "", tr("heatmap-less")));
-    for (let level = 0; level <= 4; level++) {
-      const swatch = el(doc, "i");
-      swatch.dataset.level = String(level);
-      legend.append(swatch);
-    }
-    legend.append(el(doc, "span", "", tr("heatmap-more")));
-    container.append(monthRow, grid, legend);
-    return container;
   }
 
   function articleLink(article) {
@@ -447,7 +469,8 @@ function attach(ui, zotero, win) {
       article.title,
     );
     button.type = "button";
-    button.disabled = !article.articleId;
+    button.disabled =
+      !article.articleId && !(article.articleKey && article.libraryId);
     button.title = article.title;
     button.addEventListener("click", () =>
       ui.openArticle({
@@ -459,91 +482,96 @@ function attach(ui, zotero, win) {
     return button;
   }
 
-  function renderRhythmCard(report) {
-    const card = el(doc, "section", "card report-card");
-    const head = el(doc, "div", "card-heading");
-    head.append(el(doc, "h2", "", tr("report-section-rhythm")));
-    const meta = [];
+  function renderSummary(host, report) {
+    const { metrics, deltas, previousRange, coverage } = report;
     const locale = appLocale();
-    if (report.kind === "month") {
-      if (report.rhythm.peakDay) {
-        meta.push(
-          tr("report-peak-day", {
-            date: report.rhythm.peakDay.date,
-            count: ui.compact(report.rhythm.peakDay.total),
-          }),
-        );
-      }
-      if (report.rhythm.peakWeekday) {
-        const baseMonday = new Date(2026, 10, 30);
-        baseMonday.setDate(
-          baseMonday.getDate() + report.rhythm.peakWeekday.weekday,
-        );
-        meta.push(
-          tr("report-peak-weekday", {
-            day: baseMonday.toLocaleDateString(locale, { weekday: "long" }),
-          }),
-        );
-      }
-    } else if (report.kind === "year") {
-      if (report.rhythm.peakMonth) {
-        const m = ui.model
-          .dateOf(report.rhythm.peakMonth.date)
-          .toLocaleDateString(locale, { month: "long" });
-        meta.push(
-          tr("report-peak-month", {
-            month: m,
-            count: ui.compact(report.rhythm.peakMonth.total),
-          }),
-        );
-      }
-      if (report.rhythm.longestWeekStreak > 0) {
-        meta.push(
-          tr("report-longest-streak", {
-            weeks: ui.compact(report.rhythm.longestWeekStreak),
-          }),
-        );
-      }
-    }
-    if (meta.length) {
-      head.append(el(doc, "span", "subtle", meta.join(" · ")));
-    }
-    card.append(head);
-
-    const chart = rhythmChart(report, tr, locale);
-    if (report.kind === "year" && report.rhythm.heatmap) {
-      card.append(renderYearHeatmap(report.rhythm.heatmap, chart.cellTitle));
-    }
-    card.append(...renderStackedBars(chart));
-    if (report.kind === "month" && report.rhythm.weekdayBuckets) {
+    const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+    const compare = previousRange.equalElapsed
+      ? tr("report-compare-to-date")
+      : tr("report-compare-previous");
+    const comparable =
+      coverage.firstDate &&
+      coverage.firstDate <= ui.model.dayKey(previousRange.end);
+    const comparedWith = comparable
+      ? compare +
+        " · " +
+        dates.formatRange(previousRange.start, previousRange.end)
+      : tr("report-no-comparison");
+    const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" })
+      .format;
+    const grid = el(doc, "div", "report-kpi-grid");
+    for (const [name, key, unit] of [
+      ["active-days", "activeDays", "days"],
+      ["articles", "positiveArticles", "articles"],
+      ["annotations", "annotations", "annotations"],
+      ["notes", "notes", "notes"],
+    ]) {
+      const card = el(doc, "div", "card report-kpi-card");
+      const value = metrics[key];
+      const { delta, pct, previous } = deltas[key];
+      const exact = ui.number(value);
+      const title = tr("report-kpi-" + name);
+      const change = comparable
+        ? tr("report-change-" + unit, { count: ui.number(Math.abs(delta)) })
+        : "—";
+      const arrow = comparable && delta ? (delta > 0 ? "↑ " : "↓ ") : "";
+      const direction = arrow ? (delta > 0 ? "up" : "down") : "neutral";
+      const comparison = comparable
+        ? comparedWith +
+          " · " +
+          ui.number(previous) +
+          " → " +
+          exact +
+          (pct === null ? "" : " (" + signed(pct) + "%)")
+        : comparedWith;
+      card.title = title + " · " + exact + "\n" + comparison;
+      card.setAttribute("aria-description", comparison);
+      card.tabIndex = 0;
       card.append(
-        el(doc, "h3", "report-subheading", tr("report-weekday-distribution")),
-        renderWeekdayStrip(report.rhythm.weekdayBuckets),
+        el(doc, "span", "report-kpi-label", title),
+        el(
+          doc,
+          "strong",
+          "report-kpi-value",
+          exact.length > 7 ? ui.compact(value) : exact,
+        ),
+        el(doc, "span", "report-delta " + direction, arrow + change),
       );
+      grid.append(card);
     }
-    const insights = annualInsights(report, tr, locale);
-    if (insights.length) {
-      const strip = el(doc, "div", "report-insights");
-      for (const { label, headline, copy, article, dates } of insights) {
-        const item = el(doc, "section");
-        item.append(
-          el(doc, "h3", "report-subheading", label),
-          el(doc, "strong", "", headline),
-          el(doc, "p", "report-article-meta", copy),
-        );
-        if (article)
-          item.append(
-            articleLink(article),
-            el(doc, "span", "report-article-meta", dates),
-          );
-        strip.append(item);
+    const strip = el(doc, "div", "report-meta-strip");
+    const stat = (label, value, hint) => {
+      const piece = el(doc, "span", "report-meta-stat", label);
+      if (value != null) piece.append(el(doc, "strong", "", value));
+      if (hint) {
+        piece.title = hint;
+        piece.setAttribute("aria-description", hint);
       }
-      card.append(strip);
-    }
-    return card;
+      strip.append(piece);
+    };
+    stat(tr("report-kpi-added"), ui.number(metrics.addedArticles));
+    stat(
+      tr("report-revisited-label"),
+      ui.number(metrics.revisitedArticles),
+      tr("report-revisit-hint", { days: revisitThreshold(report.kind) }),
+    );
+    if (metrics.positiveArticles && comparable)
+      stat(
+        tr("report-carryover-summary", {
+          continued: ui.number(report.carryover.continuedArticles),
+          added: ui.number(report.carryover.newArticles),
+        }),
+        null,
+        tr("report-carryover-hint"),
+      );
+    if (metrics.charteroSeconds > 0)
+      stat(tr("report-kpi-chartero"), formatDuration(metrics.charteroSeconds));
+    strip.append(el(doc, "span", "report-compare", comparedWith));
+    host.append(grid, strip);
   }
 
   let historyMetric;
+  let historyScale = "total";
   function renderHistoryCard(chart) {
     const card = el(doc, "section", "card report-card report-history");
     const head = el(doc, "div", "card-heading");
@@ -601,9 +629,31 @@ function attach(ui, zotero, win) {
       controls.append(button);
       return button;
     });
+    const scale = el(doc, "div", "period-control report-history-scale");
+    scale.setAttribute("role", "group");
+    scale.setAttribute("aria-label", tr("report-history-scale"));
+    const modes = ["total", "change"];
+    const toggles = modes.map((mode) => {
+      const button = el(doc, "button", "", tr("report-history-" + mode));
+      button.type = "button";
+      button.addEventListener("click", () => {
+        historyScale = mode;
+        select(chart.series.find((s) => s.key === historyMetric));
+      });
+      scale.append(button);
+      return button;
+    });
+    head.append(scale);
     function select(series) {
+      card.dataset.scale = historyScale;
+      toggles.forEach((b, i) => {
+        const selected = modes[i] === historyScale;
+        b.classList.toggle("selected", selected);
+        b.setAttribute("aria-pressed", String(selected));
+      });
       historyMetric = series.key;
-      metric.textContent = series.label;
+      metric.textContent =
+        series.label + " · " + tr("report-history-" + historyScale);
       table.setAttribute("aria-label", chart.title + " · " + series.label);
       buttons.forEach((button, i) => {
         const selected = chart.series[i] === series;
@@ -612,7 +662,8 @@ function attach(ui, zotero, win) {
       });
       rows.forEach(({ bar, total, change }, i) => {
         const point = series.points[i];
-        bar.style.width = point.width;
+        bar.style.width =
+          historyScale === "total" ? point.width : point.changeWidth;
         total.textContent = point.total;
         change.textContent = point.change;
       });
@@ -625,288 +676,10 @@ function attach(ui, zotero, win) {
     return card;
   }
 
-  function renderFocusedArticlesCard(report) {
-    const card = el(doc, "section", "card report-card");
-    const head = el(doc, "div", "card-heading");
-    head.append(el(doc, "h2", "", tr("report-section-articles")));
-    const headRight = el(doc, "div", "report-card-head-right");
-    if (report.mostRevisitedArticle) {
-      headRight.append(
-        el(
-          doc,
-          "span",
-          "subtle",
-          tr("report-most-revisited", {
-            title: report.mostRevisitedArticle.title,
-            days: ui.compact(report.mostRevisitedArticle.activeDays),
-          }),
-        ),
-      );
-    }
-    const excerptLabel = el(doc, "label", "report-excerpt-toggle");
-    const excerptInput = el(doc, "input");
-    excerptInput.id = "report-include-excerpts";
-    excerptInput.type = "checkbox";
-    excerptInput.checked = Boolean(ui.reportIncludeExcerpts);
-    excerptInput.addEventListener("change", () => {
-      ui.reportIncludeExcerpts = excerptInput.checked;
-      ui.renderReports();
-    });
-    excerptLabel.append(
-      excerptInput,
-      el(doc, "span", "", tr("report-include-excerpts")),
-    );
-    headRight.append(excerptLabel);
-    head.append(headRight);
-    card.append(head);
-
-    if (!report.focusedArticles.length) {
-      card.append(el(doc, "p", "empty-note", tr("report-no-articles")));
-      return card;
-    }
-
-    const list = el(doc, "div", "report-article-list");
-    for (const article of report.focusedArticles) {
-      const row = el(doc, "article", "report-article-item");
-      const subMeta = [];
-      if (article.authors.length) {
-        subMeta.push(article.authors.slice(0, 2).join(", "));
-      }
-      if (article.journal) subMeta.push(article.journal);
-      subMeta.push(
-        tr("report-article-meta", {
-          annotations: ui.compact(article.annotations),
-          notes: ui.compact(article.notes),
-          days: ui.compact(article.activeDays),
-        }),
-      );
-      row.append(
-        articleLink(article),
-        el(doc, "p", "report-article-meta", subMeta.join(" · ")),
-      );
-
-      if (ui.reportIncludeExcerpts && article.excerpts.length) {
-        const excerptsBox = el(doc, "div", "report-excerpts");
-        for (const ex of article.excerpts) {
-          const item = el(doc, "div", "report-excerpt");
-          if (ex.color) {
-            const dot = el(doc, "span", "report-color-dot");
-            dot.style.background = ex.color;
-            item.append(dot);
-          }
-          const labelText =
-            ex.comment && ex.text
-              ? `${ex.comment} — “${ex.text}”`
-              : ex.comment || ex.text;
-          const linked =
-            ex.kind === "annotation" && (ex.annotationKey || ex.annotationId);
-          const excerpt = el(
-            doc,
-            linked ? "button" : "p",
-            linked
-              ? "operation-excerpt operation-excerpt-link"
-              : "operation-excerpt",
-            labelText,
-          );
-          if (ex.annotationTitle) {
-            excerpt.textContent = "";
-            excerpt.append(
-              el(
-                doc,
-                "strong",
-                "annotation-heading",
-                "AI · " + ex.annotationTitle,
-              ),
-              el(doc, "span", "annotation-original", labelText),
-            );
-          }
-          if (linked) {
-            excerpt.type = "button";
-            excerpt.addEventListener("click", () =>
-              ui.openArticle({
-                articleId: article.articleId,
-                articleKey: article.articleKey,
-                libraryId: article.libraryId,
-                attachmentId: ex.attachmentId,
-                attachmentKey: ex.attachmentKey,
-                annotationId: ex.annotationId,
-                annotationKey: ex.annotationKey,
-              }),
-            );
-          }
-          item.append(excerpt);
-          excerptsBox.append(item);
-        }
-        row.append(excerptsBox);
-      }
-      list.append(row);
-    }
-    card.append(list);
-    return card;
-  }
-
-  function renderFocusGrid(report) {
-    const grid = el(doc, "div", "report-focus-grid");
-
-    const colCard = el(doc, "section", "card report-card");
-    colCard.append(el(doc, "div", "card-heading"));
-    colCard.firstChild.append(
-      el(doc, "h2", "", tr("report-focus-collections")),
-    );
-    if (report.focus.collections.length) {
-      const list = el(doc, "ul", "report-rank-list");
-      for (const col of report.focus.collections) {
-        const li = el(doc, "li", "report-rank-row");
-        const left = el(doc, "span", "report-rank-name", col.name);
-        const right = el(doc, "span", "report-rank-stats");
-        right.append(el(doc, "strong", "", ui.compact(col.total)));
-        if (col.delta !== 0) {
-          const sign = col.delta > 0 ? "+" : "";
-          right.append(
-            el(
-              doc,
-              "span",
-              `report-delta-inline ${col.delta > 0 ? "up" : "down"}`,
-              `${sign}${ui.compact(col.delta)}`,
-            ),
-          );
-        }
-        li.append(left, right);
-        list.append(li);
-      }
-      colCard.append(list);
-    } else {
-      colCard.append(el(doc, "p", "empty-note", tr("report-no-collections")));
-    }
-
-    const tagCard = el(doc, "section", "card report-card");
-    tagCard.append(el(doc, "div", "card-heading"));
-    tagCard.firstChild.append(el(doc, "h2", "", tr("report-focus-tags")));
-    if (report.focus.tags.length) {
-      const cloud = el(doc, "div", "report-tag-cloud");
-      for (const t of report.focus.tags) {
-        cloud.append(
-          el(
-            doc,
-            "span",
-            "report-tag-pill",
-            `#${t.name} · ${ui.compact(t.count)}`,
-          ),
-        );
-      }
-      tagCard.append(cloud);
-    } else {
-      tagCard.append(el(doc, "p", "empty-note", tr("report-no-tags")));
-    }
-
-    grid.append(colCard, tagCard);
-
-    for (const dimension of ["authors", "journals"]) {
-      const card = el(doc, "section", "card report-card");
-      const heading = el(doc, "div", "card-heading");
-      heading.append(el(doc, "h2", "", tr("report-focus-" + dimension)));
-      card.append(heading);
-      const ranked = report.focus[dimension];
-      if (ranked.length) {
-        heading.append(
-          el(
-            doc,
-            "span",
-            "subtle",
-            tr("ranking-dimension-" + dimension) +
-              " · " +
-              ui.number(report.metrics[dimension]),
-          ),
-        );
-        const list = el(doc, "ul", "report-rank-list");
-        for (const entry of ranked) {
-          const li = el(doc, "li", "report-rank-row");
-          const title =
-            dimension === "journals"
-              ? reportJournalTitle(entry, tr)
-              : entry.title;
-          li.append(
-            el(doc, "span", "report-rank-name", title),
-            el(doc, "strong", "", ui.compact(entry.count)),
-          );
-          list.append(li);
-        }
-        card.append(list);
-      } else {
-        card.append(el(doc, "p", "empty-note", tr("report-no-entities")));
-      }
-      grid.append(card);
-    }
-
-    return grid;
-  }
-
-  function renderMilestonesAndPublications(report) {
-    const nodes = [];
-    if (report.periodMilestones.length) {
-      const card = el(doc, "section", "card report-card");
-      const head = el(doc, "div", "card-heading");
-      head.append(el(doc, "h2", "", tr("report-section-milestones")));
-      card.append(head, el(doc, "p", "subtle", tr("report-milestone-scope")));
-      const list = el(doc, "div", "report-milestones-list");
-      for (const m of report.periodMilestones) {
-        const item = el(doc, "div", `report-milestone-item tier-${m.tier}`);
-        const img = el(doc, "img", "report-milestone-art");
-        img.src = ui.badgeArtUrl?.(m) || m.art;
-        img.alt = tr("milestone-" + m.id + "-title");
-        img.width = 36;
-        img.height = 36;
-        const info = el(doc, "div", "report-milestone-info");
-        info.append(
-          el(doc, "strong", "", img.alt),
-          el(
-            doc,
-            "span",
-            "subtle",
-            `${tr("milestone-tier-" + m.tierName.toLowerCase())} · ${m.reachedDate}`,
-          ),
-        );
-        item.append(img, info);
-        list.append(item);
-      }
-      card.append(list);
-      nodes.push(card);
-    }
-
-    if (report.kind === "year" && report.periodPublications.length) {
-      const pubCard = el(doc, "section", "card report-card");
-      const head = el(doc, "div", "card-heading");
-      head.append(el(doc, "h2", "", tr("report-section-publications")));
-      pubCard.append(head);
-      const list = el(doc, "ul", "report-rank-list");
-      for (const pub of report.periodPublications) {
-        const li = el(doc, "li", "report-rank-row");
-        li.append(
-          el(doc, "span", "report-rank-name", pub.title),
-          el(doc, "span", "subtle", pub.date),
-        );
-        list.append(li);
-      }
-      pubCard.append(list);
-      nodes.push(pubCard);
-    }
-    return nodes;
-  }
-
   function renderArchive() {
     const host = ui.byId("reports-view");
     if (!host) return;
-    const periods = reportModel.listReportPeriods({
-      annualItemUpdates: ui.annualItemUpdates,
-      model: ui.model,
-      relations: ui.relations || [],
-      kind: ui.reportKind,
-      scope: ui.reportScope,
-      groupId: ui.reportGroupId,
-      allRows: ui.workspaceRows(),
-      libraries: ui.libraries || [],
-      now: new Date(),
-    });
+    const periods = periodsFor(ui.reportKind);
     const card = el(doc, "section", "card report-archive");
     const head = el(doc, "div", "report-archive-head");
     const title = el(doc, "div", "report-archive-title-wrap");
@@ -997,6 +770,12 @@ function attach(ui, zotero, win) {
     host.append(card);
   }
 
+  let returnScroll = null;
+  ui.restoreReportDetails = (scrollTop) => {
+    recaps.viewDetails();
+    returnScroll = scrollTop;
+    ui.switchView("reports");
+  };
   ui.renderReports = async function ({ entering = false } = {}) {
     // Reports compare against the whole history and derive period milestones.
     const run = ++rendering;
@@ -1083,89 +862,17 @@ function attach(ui, zotero, win) {
 
     recaps.show(host, report);
     void ui.markReportViewed?.(report);
-    const compareLabel = report.previousRange.equalElapsed
-      ? tr("report-compare-to-date")
-      : tr("report-compare-previous");
-
-    const kpiGrid = el(doc, "div", "report-kpi-grid");
-    for (const [labelKey, value, deltaObj] of [
-      [
-        "report-kpi-active-days",
-        report.metrics.activeDays,
-        report.deltas.activeDays,
-      ],
-      [
-        "report-kpi-articles",
-        report.metrics.positiveArticles,
-        report.deltas.positiveArticles,
-      ],
-      [
-        "report-kpi-annotations",
-        report.metrics.annotations,
-        report.deltas.annotations,
-      ],
-      ["report-kpi-notes", report.metrics.notes, report.deltas.notes],
-    ]) {
-      const card = el(doc, "div", "card report-kpi-card");
-      const delta = formatDeltaBadge(deltaObj, ui);
-      card.append(
-        el(doc, "span", "report-kpi-label", tr(labelKey)),
-        el(doc, "strong", "report-kpi-value", ui.compact(value)),
-        el(
-          doc,
-          "span",
-          `report-delta ${delta.cls}`,
-          `${delta.text} · ${compareLabel}`,
-        ),
-      );
-      kpiGrid.append(card);
-    }
-    host.append(kpiGrid);
-
-    const metaStrip = el(doc, "div", "report-meta-strip");
-    metaStrip.append(
-      el(
-        doc,
-        "span",
-        "report-meta-pill",
-        `${tr("report-kpi-added")}: ${ui.compact(report.metrics.addedArticles)}`,
-      ),
-      el(
-        doc,
-        "span",
-        "report-meta-pill",
-        `${tr("report-kpi-revisited")}: ${ui.compact(report.metrics.revisitedArticles)}`,
-      ),
-      el(
-        doc,
-        "span",
-        "report-meta-pill",
-        tr("report-carryover-summary", {
-          continued: ui.compact(report.carryover.continuedArticles),
-          added: ui.compact(report.carryover.newArticles),
-        }),
-      ),
-    );
-    if (report.metrics.charteroSeconds > 0) {
-      metaStrip.append(
-        el(
-          doc,
-          "span",
-          "report-meta-pill",
-          `${tr("report-kpi-chartero")}: ${formatDuration(report.metrics.charteroSeconds)}`,
-        ),
-      );
-    }
-    host.append(metaStrip);
-
-    host.append(renderRhythmCard(report));
+    renderSummary(host, report);
+    const context = { ui, doc, report, tr, articleLink, locale: appLocale() };
+    if (report.metrics.total) host.append(renderRhythmCard(context));
     const history = historyChart(report, tr, appLocale());
     if (history) host.append(renderHistoryCard(history));
-    host.append(
-      renderFocusedArticlesCard(report),
-      renderFocusGrid(report),
-      ...renderMilestonesAndPublications(report),
-    );
+    host.append(...renderReportSections(context));
+    if (returnScroll != null) {
+      const scroll = ui.byId("workspace-scroll");
+      if (scroll) scroll.scrollTop = returnScroll;
+      returnScroll = null;
+    }
   };
 }
 

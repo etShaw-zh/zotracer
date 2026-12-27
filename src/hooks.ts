@@ -2,22 +2,19 @@ import { ResearchNavigation } from "./modules/researchNavigation";
 import { DiagnosticLog } from "./modules/diagnostics";
 import { config, version } from "../package.json";
 import { PluginUpdater } from "./modules/pluginUpdater";
-import { createRegistry, type CommunityRegistry } from "./modules/registry";
-import { createRegistryPlatform } from "./modules/registryPlatform";
-import { createLocalAdapter } from "./modules/feeds/localAdapter";
-import { createLocalFeedCache } from "./modules/feeds/localFeedCache";
-import { createJournalSources } from "./modules/journalSources";
-import { createJournalSubscriptions } from "./modules/journalSubscriptions";
 import { getString, initLocale } from "./utils/locale";
 import { createZToolkit } from "./utils/ztoolkit";
 
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { DatabaseManager } from "./modules/database";
-import { ToolInventory } from "./modules/agents/inventory";
 import { McpReceiver } from "./modules/mcpReceiver";
 import { HttpClient } from "./utils/http";
 import { prepareWhatsNew } from "./modules/whatsNew";
-import { ensureStatusWidgetDefaults, UIManager } from "./modules/ui";
+import {
+  ensureStatusWidgetDefaults,
+  type LibraryView,
+  UIManager,
+} from "./modules/ui";
 import { ActivityLog, ActivityType } from "./modules/activitiesLog";
 import {
   startUpdateScheduler,
@@ -28,16 +25,10 @@ let notifierID: string | undefined;
 let storageStopped = false;
 let updateScheduler: UpdateScheduler | undefined;
 let mcpReceiver: McpReceiver | undefined;
-let registry: CommunityRegistry | undefined;
-let localAdapter: ReturnType<typeof createLocalAdapter> | undefined;
 const diagnostics = new DiagnosticLog();
 
 async function stopStorage() {
   storageStopped = true;
-  localAdapter?.stop();
-  localAdapter = undefined;
-  registry?.stop();
-  registry = undefined;
   diagnostics.record("storage.stopping");
   mcpReceiver?.stop();
   mcpReceiver = undefined;
@@ -65,15 +56,11 @@ async function onStartup() {
     ZoTracer?: {
       DatabaseManager?: typeof DatabaseManager;
       Mcp?: McpReceiver;
-      Tools?: ToolInventory;
       HttpClient?: typeof HttpClient;
       ResearchNavigation?: ResearchNavigation;
       Diagnostics?: DiagnosticLog;
       version?: string;
       Updater?: PluginUpdater;
-      Registry?: CommunityRegistry;
-      JournalSources?: ReturnType<typeof createJournalSources>;
-      JournalSubscriptions?: ReturnType<typeof createJournalSubscriptions>;
     };
   };
   const plugin = (host.ZoTracer ??= {});
@@ -138,34 +125,6 @@ async function onStartup() {
     }
   }
   plugin.HttpClient = HttpClient;
-  if (Zotero.closing || storageStopped) return;
-  registry = createRegistry(createRegistryPlatform());
-  plugin.Registry = registry;
-  const community = registry;
-  plugin.Tools = new ToolInventory(undefined, {
-    snapshot: community.snapshot,
-    onChange: community.onChange,
-    refresh: (trigger) => community.refresh(trigger, "catalog"),
-  });
-  // Opt in to one reviewed (source ID, official URL) pair on this profile.
-  // A changed endpoint needs a new choice. No preference is written on read.
-  const prefix = config.prefsPrefix + ".dashboard.radarSupplement.";
-  localAdapter = createLocalAdapter(community, createLocalFeedCache(), {
-    get: (id) => Zotero.Prefs.get(prefix + id, true),
-    set: (id, url) => Zotero.Prefs.set(prefix + id, url, true),
-  });
-  plugin.JournalSources = createJournalSources(registry, {
-    adapter: localAdapter,
-    selectedFeedIds: () => dbManager.radar.selectedFeedIds(),
-    stopped: () => storageStopped,
-    recommendations: dbManager.journalRecommendations,
-  });
-  plugin.JournalSubscriptions = createJournalSubscriptions(registry, {
-    stopped: () => storageStopped,
-    selectedFeedIds: () => dbManager.radar.selectedFeedIds(),
-  });
-  // Windows read the same initialization promise. Profile I/O never delays startup.
-  void registry.start().catch(() => diagnostics.record("registry.failed"));
   const updater = new PluginUpdater({
     get manager() {
       return ChromeUtils.importESModule(
@@ -241,6 +200,19 @@ async function onMainWindowUnload(win: Window): Promise<void> {
   await UIManager.getInstance().unregisterUI(win);
 }
 
+async function onLibraryViewLoad(win: Window, view: LibraryView) {
+  if (storageStopped || win.closed || !view.loaded) return;
+  try {
+    await UIManager.getInstance().registerReadingHistory(win, view);
+  } catch (error) {
+    ztoolkit.log("[ZoTracer] Error in onLibraryViewLoad:", error);
+  }
+}
+
+async function onLibraryViewUnload(win: Window, view: LibraryView) {
+  await UIManager.getInstance().unregisterReadingHistory(win, view);
+}
+
 async function onShutdown(): Promise<void> {
   // Cleanup database
   await stopStorage();
@@ -302,11 +274,6 @@ function registerActivityNotifier() {
         if (notifierID) Zotero.Notifier.unregisterObserver(notifierID);
         return;
       }
-      DatabaseManager.getInstance().journalRecommendations.libraryChanged(
-        event,
-        type,
-        ids,
-      );
       // Only call onNotify for supported activity types
       if (
         type === "item" ||
@@ -326,7 +293,6 @@ function registerActivityNotifier() {
     "tab",
     "item-tag",
     "collection-item",
-    "collection",
   ]);
 }
 
@@ -334,6 +300,7 @@ function registerPrefs() {
   Zotero.PreferencePanes.register({
     pluginID: addon.data.config.addonID,
     src: rootURI + "content/preferences.xhtml",
+    stylesheets: [rootURI + "content/preferences.css"],
     label: getString("prefs-title"),
     image: `chrome://${addon.data.config.addonRef}/content/icons/zotracer-mark.svg`,
   });
@@ -363,6 +330,8 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onLibraryViewLoad,
+  onLibraryViewUnload,
   onPrefsEvent,
   onNotify,
   onShortcuts,

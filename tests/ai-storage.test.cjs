@@ -23,9 +23,60 @@ function setup(prefs = new Map(), logins = []) {
     }),
     prefs,
     logins,
+    manager,
   };
 }
 const endpoint = "https://api.example.com/v1/chat/completions";
+function useAsyncVault(manager) {
+  const { findLogins, modifyLogin, removeLogin } = manager;
+  manager.findLogins = () => assert.fail("findLogins was removed");
+  delete manager.modifyLogin;
+  delete manager.removeLogin;
+  manager.searchLoginsAsync = async ({ origin, httpRealm }) =>
+    findLogins(origin, null, httpRealm);
+  manager.modifyLoginAsync = async (...args) => {
+    await new Promise(setImmediate);
+    modifyLogin(...args);
+  };
+  manager.removeLoginAsync = async (old) => {
+    await new Promise(setImmediate);
+    removeLogin(old);
+  };
+}
+
+test("Zotero 11 can read, replace and clear existing keys with the async vault", async () => {
+  const { store, manager, prefs, logins } = setup();
+  await store.saveAIKey("openai", endpoint, "original");
+  useAsyncVault(manager);
+  assert.equal(await store.getAIKey("openai", endpoint), "original");
+  await store.saveAIKey("other", endpoint, "second");
+  await store.saveAIKey("openai", endpoint, "updated");
+  assert.equal(await store.getAIKey("openai", endpoint), "updated");
+  await store.saveAIKey("openai", endpoint, "");
+  assert.equal(await store.getAIKey("openai", endpoint), "");
+  assert.equal(await store.getAIKey("other", endpoint), "second");
+  assert.equal(logins.length, 1);
+  assert.equal(prefs.size, 0);
+});
+
+test("Zotero 11 keeps manual and per-client MCP pairings separate from AI keys", async () => {
+  const { store, manager, prefs } = setup();
+  await store.saveAIKey("mcp", endpoint, "provider");
+  await store.saveMcpToken("manual");
+  await store.saveMcpToken("previous", "codex");
+  useAsyncVault(manager);
+
+  await store.saveMcpToken("second", "claude");
+  await store.saveMcpToken("replacement", "codex");
+  assert.equal(await store.getMcpToken("codex"), "replacement");
+  await store.saveMcpToken("", "codex");
+  assert.equal(await store.getMcpToken("codex"), "");
+  assert.equal(await store.getMcpToken("claude"), "second");
+  assert.equal(await store.getMcpToken(), "manual");
+  assert.equal(await store.getAIKey("mcp", endpoint), "provider");
+  assert.equal(prefs.size, 0);
+});
+
 test("vault preserves provider credentials, isolates exact endpoints, and never writes keys to preferences", async () => {
   const { store, prefs } = setup();
   await store.saveAIKey("openai", endpoint, "secret-one");

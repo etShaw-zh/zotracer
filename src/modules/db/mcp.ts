@@ -9,8 +9,25 @@ export const MCP_CLIENTS = [
   "deepseek-harness",
   "grok-build",
   "gemini-cli",
+  "minimax-code",
+  "workbuddy",
+  "trae",
   "proxy",
 ] as const;
+
+export const MCP_SERVICES = [
+  "54yyyu",
+  "beaver",
+  "cookjohn",
+  "kujenga",
+  "zotseek",
+] as const;
+
+export type McpService = (typeof MCP_SERVICES)[number];
+
+export function isMcpService(value: unknown): value is McpService {
+  return MCP_SERVICES.some((id) => id === value);
+}
 
 export type McpAgent = Exclude<(typeof MCP_CLIENTS)[number], "proxy">;
 
@@ -18,20 +35,26 @@ export function isMcpAgent(value: unknown): value is McpAgent {
   return MCP_CLIENTS.some((id) => id !== "proxy" && id === value);
 }
 
-// A local declaration is display metadata. It must never replace the client
-// used for receipt status and deduplication, or override a signed MCP client.
-export function localAgentFields(row: { client: string; agent?: unknown }): {
+interface McpSource {
   agent?: McpAgent;
-} {
-  return row.client === "local-api" && isMcpAgent(row.agent)
-    ? { agent: row.agent }
-    : {};
+  service?: McpService;
 }
 
-export interface McpActivityInput {
+// A local request can declare an agent but never an MCP service. For signed
+// calls the client already identifies the agent, independently of the service.
+export function mcpSourceFields(row: {
+  client: string;
+  agent?: unknown;
+  service?: unknown;
+}): McpSource {
+  if (row.client === "local-api")
+    return isMcpAgent(row.agent) ? { agent: row.agent } : {};
+  return isMcpService(row.service) ? { service: row.service } : {};
+}
+
+export interface McpActivityInput extends McpSource {
   // Local observations are internal only, never accepted from an HTTP hook.
   client: (typeof MCP_CLIENTS)[number] | "local-api";
-  agent?: McpAgent;
   callId: string;
   tool: string;
   action:
@@ -65,7 +88,7 @@ export interface McpLinkedArticle {
 export interface McpActivity
   extends Pick<
     McpActivityInput,
-    "client" | "agent" | "tool" | "action" | "libraryId"
+    "client" | "agent" | "service" | "tool" | "action" | "libraryId"
   > {
   id: number;
   timestamp: string;
@@ -146,7 +169,7 @@ export function mcpDashboardQuery(options: McpScope) {
   const { where, params, to } = filterCalls(options);
   return {
     sql: `SELECT json_object('id',-m.id,'timestamp',m.timestamp,'source_type','mcp',
-      'source_event',m.action,'client',m.client,'agent',m.agent,'tool',m.tool,'result_count',m.result_count,
+      'source_event',m.action,'client',m.client,'agent',m.agent,'service',m.service,'tool',m.tool,'result_count',m.result_count,
       'library_id',m.library_id,'article_key',m.item_key,'article_local_id',p.local_item_id,
       'article_title',p.title,'collection_ids',p.collection_ids,'item_type',p.item_type,
       'subject_tags',json((SELECT json_group_array(json_object('tag',t.name,'type',it.tag_type))
@@ -214,10 +237,11 @@ export class McpRepository {
   }
 
   private async insertCall(input: McpActivityInput, at: number) {
+    const { agent, service } = mcpSourceFields(input);
     await this.db.queryAsync(
       `INSERT INTO mcp_activities
-       (occurred_at,timestamp,client,call_id,tool,action,result_count,library_id,item_key,agent)
-       VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(client,call_id) DO NOTHING`,
+       (occurred_at,timestamp,client,call_id,tool,action,result_count,library_id,item_key,agent,service)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(client,call_id) DO NOTHING`,
       [
         at,
         timestampText(at),
@@ -228,7 +252,8 @@ export class McpRepository {
         input.resultCount ?? null,
         input.libraryId,
         input.libraryId === null ? null : (input.itemKey ?? null),
-        localAgentFields(input).agent ?? null,
+        agent ?? null,
+        service ?? null,
       ],
     );
     // DatabaseManager serializes writes on this connection.
@@ -304,6 +329,24 @@ export class McpRepository {
     }));
   }
 
+  /** Count identified calls across all clients, regardless of linked articles. */
+  async serviceStats(): Promise<
+    { service: McpService; calls: number; lastAt: number }[]
+  > {
+    const rows = await this.db.queryAsync(
+      `SELECT service,COUNT(*) AS calls,MAX(occurred_at) AS last_at
+      FROM mcp_activities WHERE service IS NOT NULL AND client<>'local-api'
+      GROUP BY service ORDER BY service`,
+    );
+    return rows
+      .filter((row) => isMcpService(row.service))
+      .map((row) => ({
+        service: row.service,
+        calls: row.calls,
+        lastAt: row.last_at,
+      }));
+  }
+
   async count(options: McpScope) {
     const { where, params } = filterCalls(options);
     const [row] = await this.db.queryAsync(
@@ -332,7 +375,7 @@ export class McpRepository {
   async metrics(options: McpScope) {
     const { where, params } = filterCalls(options);
     const rows = await this.db.queryAsync(
-      `SELECT -m.id AS id,m.timestamp,m.action,m.client,m.agent,m.tool,m.result_count,
+      `SELECT -m.id AS id,m.timestamp,m.action,m.client,m.agent,m.service,m.tool,m.result_count,
         m.library_id,m.item_key,p.id AS article_id,p.item_type
        ${MCP_JOIN} ${where} ORDER BY m.timestamp,-m.id`,
       params,
@@ -345,7 +388,7 @@ export class McpRepository {
       event: r.action,
       action: r.action,
       client: r.client,
-      ...localAgentFields(r),
+      ...mcpSourceFields(r),
       tool: r.tool,
       resultCount: r.result_count,
       articleId: r.article_id,
@@ -366,7 +409,7 @@ export class McpRepository {
     const options = { ...range, excludedItems, excludedLibraryIDs };
     const { where, params, to } = filterCalls(options);
     const rows = await this.db.queryAsync(
-      `SELECT m.id,m.timestamp,m.client,m.agent,m.tool,m.action,m.result_count,m.library_id,m.item_key,
+      `SELECT m.id,m.timestamp,m.client,m.agent,m.service,m.tool,m.action,m.result_count,m.library_id,m.item_key,
         p.local_item_id,p.title,EXISTS (
           SELECT 1 FROM activities WHERE article_id=p.id AND ${READER_OPEN}
           AND occurred_at>m.occurred_at AND occurred_at<=?
@@ -379,7 +422,7 @@ export class McpRepository {
       id: row.id,
       timestamp: row.timestamp,
       client: row.client,
-      ...localAgentFields(row),
+      ...mcpSourceFields(row),
       tool: row.tool,
       action: row.action,
       resultCount: row.result_count,

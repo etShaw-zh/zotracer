@@ -67,8 +67,7 @@ function frontend(options = {}) {
   const timers = new Map();
   let nextTimer = 1;
   const started = [];
-  const telemetryCalls = [];
-  const previewCalls = [];
+  const background = [];
   const themeCalls = [];
   const loaded = [];
   const inits = [];
@@ -96,8 +95,6 @@ function frontend(options = {}) {
       pick(options.history || [], historyIndex++),
     getCharteroImportStatus: async () =>
       pick(options.chartero || [], charteroIndex++),
-    getStatistics: async () =>
-      options.stats || { schemaVersion: 6, activities: 12, articles: 4 },
   };
 
   const win = {
@@ -128,6 +125,7 @@ function frontend(options = {}) {
 
   const ui = {
     manager: null,
+    watchBackgroundRecovery: (jobs) => background.push(jobs),
     bound: false,
     bind: () => {
       ui.bound = true;
@@ -140,24 +138,11 @@ function frontend(options = {}) {
     },
     byId: (id) => (id === "dashboard-app" ? app : null),
     number: (value) => String(value),
+    icon: () => new Element("svg"),
     getTheme: () => currentTheme,
     setTheme: (choice) => {
       currentTheme = choice;
       themeCalls.push(choice);
-    },
-    telemetry: {
-      isEnabled: () => options.telemetryEnabled === true,
-      setEnabled: (value) => telemetryCalls.push(value),
-      previewPayload: (opts = {}) => {
-        previewCalls.push(opts);
-        return {
-          schema: 1,
-          pluginVersion: "2.0.8",
-          theme: currentTheme,
-          dbSchemaVersion: opts.stats ? opts.stats.schemaVersion : 0,
-          hasHistory: !!opts.historyStatus,
-        };
-      },
     },
     loadData: async () => {
       loaded.push("load");
@@ -193,8 +178,8 @@ function frontend(options = {}) {
     documentElement,
     prefs,
     started,
-    telemetryCalls,
-    previewCalls,
+    background,
+    manager,
     themeCalls,
     loaded,
     inits,
@@ -206,10 +191,71 @@ function frontend(options = {}) {
   };
 }
 
+function next(overlay) {
+  const button = overlay.find("onboarding-next");
+  assert.equal(button.hidden, false);
+  assert.equal(button.disabled, false);
+  button.listeners.click();
+}
+function toPrivacy(overlay) {
+  next(overlay);
+  next(overlay);
+}
+
 const COMPLETE = { status: "complete", total: 10, imported: 8, skipped: 2 };
 const IDLE_CHARTERO = { status: "complete", total: 0, imported: 0, skipped: 0 };
 
-test("the gate covers the dashboard until recovery completes, then applies the chosen settings", async () => {
+test("each step explains its own controls and uses current dashboard labels", async () => {
+  const { t } = (await import("../src/dashboard/l10n.mjs")).default;
+  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
+  await env.ui.init();
+  await flush();
+  const backdrop = env.backdrop();
+  const subtitle = backdrop.find("onboarding-subtitle");
+  assert.equal(subtitle.textContent, t("onboarding-subtitle"));
+  assert.equal(backdrop.find("onboarding-chartero-progress").hidden, true);
+  next(backdrop);
+  assert.equal(subtitle.textContent, t("onboarding-settings-subtitle"));
+  assert.ok(
+    backdrop.all().some((node) => node.htmlFor === "onboarding-language"),
+  );
+  backdrop.find("onboarding-back").listeners.click();
+  assert.equal(subtitle.textContent, t("onboarding-subtitle"));
+  for (const source of ["history", "chartero"]) {
+    const progress = backdrop.find("onboarding-" + source + "-progress");
+    const label = backdrop.find(progress.getAttribute("aria-labelledby"));
+    assert.ok(label.textContent);
+  }
+  backdrop.find("onboarding-next").listeners.click();
+  backdrop.find("onboarding-next").listeners.click();
+  assert.equal(subtitle.textContent, t("onboarding-privacy-subtitle"));
+  const privacy = backdrop.find("onboarding-panel-3").all();
+  for (const name of [
+    "nav-profile",
+    "onboarding-profile",
+    "nav-insights",
+    "onboarding-radar",
+    "nav-connectors",
+    "onboarding-connectors",
+  ]) {
+    assert.ok(
+      privacy.some((node) => node.textContent === t(name)),
+      name,
+    );
+  }
+  assert.equal(
+    privacy.some((node) => node.tag === "input"),
+    false,
+    "the final step introduces features without requesting any more settings",
+  );
+  assert.ok(
+    backdrop
+      .find("onboarding-footnote")
+      .textContent.includes(t("page-tour-button")),
+  );
+});
+
+test("recovery reports its result and stays on the welcome step until the user continues", async () => {
   const env = frontend({
     history: [
       { status: "running", total: 10, imported: 2, skipped: 1 },
@@ -241,18 +287,14 @@ test("the gate covers the dashboard until recovery completes, then applies the c
     "current",
   );
   assert.equal(backdrop.find("onboarding-panel-2").hidden, true);
-  assert.equal(backdrop.find("onboarding-next").disabled, true);
+  assert.equal(backdrop.find("onboarding-next").disabled, false);
   assert.equal(
     backdrop.find("onboarding-back").hidden,
     true,
     "the first step has nowhere to go back to",
   );
   assert.match(backdrop.find("onboarding-history-status").textContent, /3/);
-  assert.equal(
-    backdrop.find("onboarding-continue").hidden,
-    true,
-    "a running job must not offer a way past the gate",
-  );
+  assert.match(backdrop.find("onboarding-next").textContent, /background/i);
 
   for (
     let round = 0;
@@ -261,11 +303,13 @@ test("the gate covers the dashboard until recovery completes, then applies the c
   )
     await env.win.runTimers();
 
-  assert.equal(
-    backdrop.find("onboarding-panel-2").hidden,
-    false,
-    "finished data moves the wizard on by itself",
+  assert.equal(backdrop.find("onboarding-panel-1").hidden, false);
+  assert.match(backdrop.find("onboarding-history-status").textContent, /8/);
+  assert.doesNotMatch(
+    backdrop.find("onboarding-next").textContent,
+    /background/i,
   );
+  next(backdrop);
   assert.equal(
     backdrop.find("onboarding-step-1").getAttribute("data-state"),
     "done",
@@ -275,24 +319,14 @@ test("the gate covers the dashboard until recovery completes, then applies the c
     "current",
   );
 
-  const toggle = backdrop.find("onboarding-telemetry");
-  assert.equal(toggle.checked, false, "telemetry defaults to off");
-
   backdrop.find("onboarding-next").listeners.click();
   await flush();
   assert.equal(backdrop.find("onboarding-panel-3").hidden, false);
   assert.equal(backdrop.find("onboarding-next").hidden, true);
   assert.equal(backdrop.find("onboarding-finish").hidden, false);
   assert.equal(backdrop.find("onboarding-finish").disabled, false);
-  assert.match(
-    backdrop.find("onboarding-telemetry-preview").textContent,
-    /"dbSchemaVersion": 6/,
-    "step 3 builds a fresh telemetry preview with database stats",
-  );
-
   backdrop.find("onboarding-finish").listeners.click();
   await flush();
-  assert.deepEqual(env.telemetryCalls, [false]);
   assert.equal(env.app.getAttribute("inert"), undefined);
   assert.equal(backdrop.removed, true);
   assert.deepEqual(env.loaded, ["load"]);
@@ -303,81 +337,73 @@ test("the gate covers the dashboard until recovery completes, then applies the c
   );
 });
 
-test("telemetry is only enabled when the user turns it on", async () => {
+test("finishing a default setup only records completion", async () => {
   const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
   await env.ui.init();
-  await flush();
   const backdrop = env.backdrop();
-  backdrop.find("onboarding-telemetry").checked = true;
-  backdrop.find("onboarding-next").listeners.click();
+  toPrivacy(backdrop);
   backdrop.find("onboarding-finish").listeners.click();
   await flush();
-  assert.deepEqual(env.telemetryCalls, [true]);
+  assert.deepEqual(
+    [...env.prefs],
+    [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],
+  );
 });
 
-test("a failed recovery keeps the gate closed and offers a retry", async () => {
+test("only failed jobs restart and finishing a retry leaves the summary visible", async () => {
   const env = frontend({
-    history: [
-      { status: "failed", total: 10, imported: 1, skipped: 0, error: "boom" },
-      COMPLETE,
-    ],
+    history: [{ status: "failed", error: "busy" }, COMPLETE],
     chartero: [IDLE_CHARTERO],
   });
   await env.ui.init();
-  await flush();
-  const backdrop = env.backdrop();
-  const finish = backdrop.find("onboarding-finish");
-  const retry = backdrop.find("onboarding-retry");
-  assert.equal(finish.disabled, true);
+  const overlay = env.backdrop(),
+    retry = overlay.find("onboarding-retry");
   assert.equal(retry.hidden, false);
-  assert.match(backdrop.find("onboarding-history-status").textContent, /boom/);
-  assert.equal(backdrop.find("onboarding-panel-2").hidden, true);
-
+  assert.match(overlay.find("onboarding-next").textContent, /later/i);
   retry.listeners.click();
   await flush();
-  assert.equal(finish.disabled, false, "a retry resumes and unlocks the gate");
+  assert.deepEqual(env.started, ["history", "chartero", "history"]);
   assert.equal(retry.hidden, true);
-  assert.equal(backdrop.find("onboarding-panel-2").hidden, false);
+  assert.equal(overlay.find("onboarding-panel-1").hidden, false);
 });
 
-test("a failed recovery still offers a way into the dashboard", async () => {
+test("deferring a failure still presents preferences and privacy, and reports incomplete totals", async () => {
   const env = frontend({
-    history: [
-      { status: "failed", total: 10, imported: 1, skipped: 0, error: "boom" },
-    ],
+    history: [{ status: "failed", error: "busy" }],
     chartero: [IDLE_CHARTERO],
   });
   await env.ui.init();
+  const overlay = env.backdrop();
+  next(overlay);
+  assert.equal(overlay.find("onboarding-panel-2").hidden, false);
+  next(overlay);
+  assert.equal(overlay.find("onboarding-panel-3").hidden, false);
+  overlay.find("onboarding-finish").listeners.click();
   await flush();
-  const backdrop = env.backdrop();
-  const finish = backdrop.find("onboarding-finish");
-  const proceed = backdrop.find("onboarding-continue");
-  assert.equal(finish.disabled, true, "the normal gate stays closed");
-  assert.equal(proceed.hidden, false, "a failure unlocks the escape hatch");
-
-  backdrop.find("onboarding-telemetry").checked = true;
-  proceed.listeners.click();
-  await flush();
-
-  assert.deepEqual(
-    env.telemetryCalls,
-    [],
-    "leaving from step 1 on failure does not overwrite telemetry preference",
-  );
-  assert.equal(backdrop.removed, true);
-  assert.equal(env.app.getAttribute("inert"), undefined);
-  assert.deepEqual(env.loaded, ["load"]);
-  assert.equal(
-    env.prefs.get("extensions.zotero.zotracer.dashboard.onboardingCompleted"),
-    true,
-  );
-  assert.equal(
-    env.notices.length,
-    1,
-    "entering incomplete data warns the user",
-  );
+  assert.equal(overlay.removed, true);
   assert.equal(env.notices[0].kind, "error");
-  assert.notEqual(env.notices[0].message, "onboarding-incomplete-notice");
+  assert.match(env.notices[0].message, /Data/);
+});
+
+test("an unfinished recovery can continue after setup and passes the same tasks to the dashboard", async () => {
+  const env = frontend({
+    history: [{ status: "running", total: 99, processed: 26 }],
+    chartero: [IDLE_CHARTERO],
+  });
+  let resolve;
+  const pending = new Promise((done) => {
+    resolve = done;
+  });
+  env.manager.startHistoryBackfill = () => pending;
+  await env.ui.init();
+  const overlay = env.backdrop();
+  toPrivacy(overlay);
+  overlay.find("onboarding-finish").listeners.click();
+  await flush();
+  assert.equal(overlay.removed, true);
+  assert.equal(env.background[0][0], pending);
+  assert.equal(env.loaded.length, 1);
+  resolve(COMPLETE);
 });
 
 test("the wizard steps back and forward without losing the gate", async () => {
@@ -385,6 +411,7 @@ test("the wizard steps back and forward without losing the gate", async () => {
   await env.ui.init();
   await flush();
   const backdrop = env.backdrop();
+  next(backdrop);
   const back = backdrop.find("onboarding-back");
   assert.equal(backdrop.find("onboarding-panel-2").hidden, false);
   assert.equal(back.hidden, false, "the second step can go back");
@@ -412,6 +439,7 @@ test("settings choices are written before the dashboard opens", async () => {
   await env.ui.init();
   await flush();
   const backdrop = env.backdrop();
+  next(backdrop);
   const autoUpdate = backdrop.find("onboarding-auto-update");
   autoUpdate.checked = true;
   autoUpdate.listeners.change();
@@ -428,6 +456,8 @@ test("settings choices are written before the dashboard opens", async () => {
   const language = backdrop.find("onboarding-language");
   language.value = "zh-CN";
   language.listeners.change();
+  assert.equal(env.isReloaded(), false);
+  assert.equal(backdrop.find("onboarding-panel-2").hidden, false);
   backdrop.find("onboarding-next").listeners.click();
   backdrop.find("onboarding-finish").listeners.click();
   await flush();
@@ -493,7 +523,7 @@ async function firstRunReport() {
 
 test("a first-run guide resumes the report link and keeps live navigation working", async () => {
   const { context, visits, loads, guide } = await firstRunReport();
-  guide.find("onboarding-next").listeners.click();
+  toPrivacy(guide);
   guide.find("onboarding-finish").listeners.click();
   await flush();
   assert.deepEqual(loads, [true]);
@@ -514,7 +544,7 @@ test("a notification during first-run recovery supersedes the original launch li
     reportAnchor: "2025-08-01",
   });
   assert.deepEqual(visits, []);
-  guide.find("onboarding-next").listeners.click();
+  toPrivacy(guide);
   guide.find("onboarding-finish").listeners.click();
   await flush();
   assert.deepEqual(visits, [["reports", "month", "2025-08-01"]]);
@@ -526,7 +556,7 @@ test("a finished setup does not interrupt the dashboard again", async () => {
   await env.ui.init();
   await flush();
   const first = env.backdrop();
-  first.find("onboarding-next").listeners.click();
+  toPrivacy(first);
   first.find("onboarding-finish").listeners.click();
   await flush();
 
@@ -543,7 +573,7 @@ test("the gate can be reopened from Settings without reloading the window", asyn
   await env.ui.init();
   await flush();
   const first = env.backdrop();
-  first.find("onboarding-next").listeners.click();
+  toPrivacy(first);
   first.find("onboarding-finish").listeners.click();
   await flush();
   assert.equal(env.ui.onboardingActive, false);
@@ -556,7 +586,7 @@ test("the gate can be reopened from Settings without reloading the window", asyn
   assert.equal(reopened.length, 1, "a fresh dialog covers the dashboard");
   assert.notEqual(reopened[0], first);
   assert.equal(env.app.getAttribute("inert"), "");
-  reopened[0].find("onboarding-next").listeners.click();
+  toPrivacy(reopened[0]);
   reopened[0].find("onboarding-finish").listeners.click();
   await flush();
   assert.deepEqual(
@@ -567,18 +597,15 @@ test("the gate can be reopened from Settings without reloading the window", asyn
   assert.deepEqual(env.loaded, ["load", "load"]);
 });
 
-test("unfinished data brings the gate back even after a finished setup", async () => {
+test("unfinished data never reopens a completed guide", async () => {
   const env = frontend({
     prefs: [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],
-    history: [{ status: "running", total: 10, imported: 2, skipped: 1 }],
-    chartero: [IDLE_CHARTERO],
+    history: [{ status: "failed" }],
   });
   await env.ui.init();
-  await flush();
-  const backdrop = env.backdrop();
-  assert.ok(backdrop, "an unfinished recovery reopens the gate");
-  assert.equal(env.app.getAttribute("inert"), "");
-  assert.equal(backdrop.find("onboarding-next").disabled, true);
+  assert.equal(env.backdrop(), undefined);
+  assert.equal(env.app.getAttribute("inert"), undefined);
+  assert.deepEqual(env.loaded, ["load"]);
 });
 
 test("a cleared flag brings the gate back for a finished library", async () => {
@@ -610,23 +637,6 @@ test("chartero progress uses processed candidates rather than imported days", as
   assert.equal(bar.value, 5);
   assert.match(backdrop.find("onboarding-chartero-status").textContent, /5/);
   assert.match(backdrop.find("onboarding-chartero-status").textContent, /42/);
-});
-
-test("step 3 telemetry preview reflects choices made in step 2", async () => {
-  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
-  await env.ui.init();
-  await flush();
-  const backdrop = env.backdrop();
-  const dark = backdrop
-    .all()
-    .find((node) => node.dataset && node.dataset.themeChoice === "dark");
-  dark.listeners.click();
-  backdrop.find("onboarding-next").listeners.click();
-  await flush();
-  assert.match(
-    backdrop.find("onboarding-telemetry-preview").textContent,
-    /"theme": "dark"/,
-  );
 });
 
 test("waits for Zotero readiness before opening the gate", async () => {
@@ -661,7 +671,7 @@ test("reopening the gate resets wizard state", async () => {
   await env.ui.init();
   await flush();
   const first = env.backdrop();
-  first.find("onboarding-next").listeners.click();
+  toPrivacy(first);
   first.find("onboarding-finish").listeners.click();
   await flush();
 
@@ -669,5 +679,169 @@ test("reopening the gate resets wizard state", async () => {
   await flush();
   const second = env.backdrop();
   assert.equal(second.find("onboarding-panel-1").hidden, false);
-  assert.equal(second.find("onboarding-next").disabled, true);
+  assert.equal(second.find("onboarding-next").disabled, false);
+});
+
+test("review can close without writes, re-importing or a new first-run flag", async () => {
+  const key = "extensions.zotero.zotracer.dashboard.onboardingCompleted";
+  const env = frontend({
+    prefs: [[key, true]],
+    history: [COMPLETE],
+    chartero: [IDLE_CHARTERO],
+  });
+  await env.ui.init();
+  const writes = [];
+  env.zotero.Prefs.set = (k) => writes.push(k);
+  await env.gate.open();
+  const overlay = env.backdrop();
+  overlay.find("onboarding-close").listeners.click();
+  assert.equal(overlay.removed, true);
+  assert.equal(env.ui.onboardingActive, false);
+  assert.equal(env.app.getAttribute("inert"), undefined);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(env.started, []);
+  assert.equal(env.prefs.get(key), true);
+  await env.ui.init();
+  assert.equal(env.backdrop(), overlay);
+});
+
+test("preview uses the user's selected metrics and updates with the status bar", async () => {
+  const env = frontend({
+    history: [COMPLETE],
+    chartero: [IDLE_CHARTERO],
+    prefs: [["extensions.zotero.zotracer.statusWidget.secondary", "total"]],
+  });
+  env.manager.getActivitySummary = async () => ({
+    today: 6,
+    total: 342,
+    streak: 9,
+  });
+  await env.ui.init();
+  const overlay = env.backdrop();
+  next(overlay);
+  await flush();
+  const preview = overlay.find("onboarding-status-preview");
+  assert.deepEqual(
+    preview
+      .all()
+      .filter((el) => el.tag === "strong")
+      .map((el) => el.textContent),
+    ["6", "342"],
+  );
+  const sample = overlay.all().find((el) => el.children.includes(preview));
+  const toggle = overlay.find("onboarding-status-bar");
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.equal(sample.hidden, true);
+  toggle.checked = true;
+  toggle.listeners.change();
+  assert.equal(sample.hidden, false);
+});
+
+test("failed setting writes restore the controls and give inline feedback", async () => {
+  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
+  await env.ui.init();
+  const overlay = env.backdrop();
+  next(overlay);
+  env.zotero.Prefs.set = () => {};
+  const failure = overlay.find("onboarding-error");
+  const status = overlay.find("onboarding-status-bar");
+  status.checked = false;
+  status.listeners.change();
+  assert.equal(status.checked, true);
+  assert.equal(failure.hidden, false);
+  env.zotero.Prefs.set = () => {
+    throw Error("write failure");
+  };
+  const language = overlay.find("onboarding-language");
+  language.value = "fr-FR";
+  language.listeners.change();
+  assert.equal(language.value, "auto");
+  assert.equal(failure.hidden, false);
+  const auto = overlay.find("onboarding-auto-update");
+  auto.checked = true;
+  auto.listeners.change();
+  assert.equal(auto.checked, false);
+  env.ui.setTheme = () => false;
+  const dark = overlay.all().find((el) => el.dataset.themeChoice === "dark");
+  dark.listeners.click();
+  assert.equal(dark.getAttribute("aria-pressed"), "false");
+  assert.equal(failure.hidden, false);
+});
+
+test("failed completion cannot silently dismiss the last step", async () => {
+  const env = frontend({
+    history: [COMPLETE],
+    chartero: [IDLE_CHARTERO],
+  });
+  await env.ui.init();
+  const overlay = env.backdrop();
+  toPrivacy(overlay);
+  const finish = overlay.find("onboarding-finish");
+  const set = env.zotero.Prefs.set;
+  env.zotero.Prefs.set = () => {};
+  finish.listeners.click();
+  assert.equal(overlay.removed, false);
+  assert.equal(overlay.find("onboarding-error").hidden, false);
+  assert.deepEqual(env.loaded, []);
+  env.zotero.Prefs.set = set;
+  finish.listeners.click();
+  await flush();
+  assert.equal(overlay.removed, true);
+  assert.deepEqual(env.loaded, ["load"]);
+});
+
+test("a stale failed row cannot stop monitoring a retry in progress", async () => {
+  const failure = { status: "failed", error: "busy" };
+  const env = frontend({
+    history: [failure, failure, COMPLETE],
+    chartero: [IDLE_CHARTERO],
+  });
+  await env.ui.init();
+  const overlay = env.backdrop();
+  let resolve;
+  env.manager.startHistoryBackfill = () =>
+    new Promise((done) => {
+      resolve = done;
+    });
+  await overlay.find("onboarding-retry").listeners.click();
+  assert.equal(overlay.find("onboarding-retry").hidden, true);
+  next(overlay);
+  assert.equal(
+    overlay.find("onboarding-step-1").getAttribute("data-state"),
+    "pending",
+  );
+  resolve(COMPLETE);
+  await env.win.runTimers();
+  assert.equal(
+    overlay.find("onboarding-step-1").getAttribute("data-state"),
+    "done",
+  );
+  assert.equal(overlay.find("onboarding-panel-2").hidden, false);
+});
+
+test("switching language updates the current and final steps without reloading the wizard", async () => {
+  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
+  const original = globalThis.Zotero;
+  globalThis.Zotero = env.zotero;
+  try {
+    await env.ui.init();
+    const overlay = env.backdrop();
+    next(overlay);
+    const language = overlay.find("onboarding-language");
+    language.value = "zh-CN";
+    language.listeners.change();
+    assert.equal(overlay.find("onboarding-title").textContent, "个性化设置");
+    assert.equal(overlay.find("onboarding-panel-2").hidden, false);
+    next(overlay);
+    assert.equal(
+      overlay.find("onboarding-title").textContent,
+      "隐私与开始使用",
+    );
+    assert.match(overlay.find("onboarding-subtitle").textContent, /本机/);
+    assert.equal(env.isReloaded(), false);
+    assert.deepEqual(env.started, ["history", "chartero"]);
+  } finally {
+    globalThis.Zotero = original;
+  }
 });

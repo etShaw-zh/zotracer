@@ -304,12 +304,15 @@ test("summary respects sessions across midnight, closing and reopening, without 
   assert.equal(summary.reading, 3);
   assert.equal(summary.first, "2026-01-01 00:06:00");
   assert.equal(summary.daily[0].total, 5);
-  const { readMetricRows, readTelemetrySummary } = modules();
+  const { readMetricRows } = modules();
   const rows = await readMetricRows(db, { from, to }, [1]);
   assert.equal(rows.length, 0);
-  const all = await readTelemetrySummary(db);
-  assert.equal(all.total, 14);
-  assert.equal(all.articles, 2);
+  // Session aggregation leaves the original reading events intact.
+  const [stored] = await db.queryAsync(
+    "SELECT COUNT(*) AS total,COUNT(DISTINCT article_id) AS articles FROM activities WHERE visible=1",
+  );
+  assert.equal(stored.total, 14);
+  assert.equal(stored.articles, 2);
 });
 
 test("incremental status refresh preserves prior days and a session spanning midnight", async () => {

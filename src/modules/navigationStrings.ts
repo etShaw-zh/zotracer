@@ -1,5 +1,23 @@
 export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
   "en-US": {
+    emptyHint:
+      "Open a PDF to browse annotations and jump to the original text.",
+    viewUpdates: "View research updates",
+    noCurrent: "No document selected",
+    noCurrentHint: "Select a reader tab or change the scope.",
+    aiTitles: "Generate AI titles",
+    pendingAll: "{count} pending in total",
+    generateScope:
+      "AI processes all pending annotations, starting with open documents. Navigation filters do not limit generation.",
+    countFailed: "Could not count pending annotations.",
+    activityScope: "Includes personal and agent activity",
+    statusHint: "Click to toggle the sidebar. Right-click to choose metrics.",
+    refreshFailed: "Could not refresh activity",
+    unreadOnly: "Unread only",
+    noUnread: "No unread updates",
+    moreUpdates: "Load more",
+    updatesFailed: "Could not refresh updates",
+    retry: "Retry",
     generationReasonOutput: "Model output was truncated.",
     generationReasonResponse:
       "The model did not return a complete set of valid titles.",
@@ -23,8 +41,8 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
 
     updates: "Updates",
     reviewUnavailable: "Could not open this item.",
-    counts: "{documents} documents · {annotations} annotations",
-    hint: "Browse annotations, jump to their original locations, and view research updates.",
+    counts: "Docs {documents} · Annotations {annotations}",
+    hint: "Click the summary for annotations and updates. Right-click to choose metrics. Open the dashboard from the bottom of the sidebar.",
 
     label: "Research navigation",
     recent: "Recent documents",
@@ -47,6 +65,23 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "Resize sidebar",
   },
   "zh-CN": {
+    emptyHint: "打开 PDF 后，可以在这里浏览批注、定位原文。",
+    viewUpdates: "查看研究动态",
+    noCurrent: "当前未选中文献",
+    noCurrentHint: "请选择文献标签页，或切换导航范围。",
+    aiTitles: "AI 生成短标题",
+    pendingAll: "共 {count} 条待处理",
+    generateScope:
+      "使用 AI 处理全部待生成的批注，优先处理已打开的文献。导航筛选不影响生成范围。",
+    countFailed: "无法获取待处理批注数。",
+    activityScope: "统计包含个人与 Agent 活动",
+    statusHint: "点击切换侧栏，右键选择指标",
+    refreshFailed: "活动统计刷新失败",
+    unreadOnly: "只看未读",
+    noUnread: "没有未读动态",
+    moreUpdates: "加载更多",
+    updatesFailed: "动态刷新失败",
+    retry: "重试",
     generationReasonOutput: "模型输出被截断。",
     generationReasonResponse: "模型未返回完整有效的标题。",
     generationReasonConnection: "连接失败或请求超时。",
@@ -67,7 +102,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "动态",
     reviewUnavailable: "无法打开这篇文献。",
     counts: "{documents} 篇 · {annotations} 条批注",
-    hint: "浏览批注目录，直接定位原文，也可以切换查看研究动态。",
+    hint: "点击小结可查看批注导航和动态，右键可选择指标。侧栏底部可打开研究面板。",
 
     label: "研究导航",
     recent: "最近访问的文献",
@@ -90,6 +125,24 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "调整侧栏宽度",
   },
   "de-DE": {
+    emptyHint:
+      "Öffne eine PDF, um Anmerkungen zu durchsuchen und zur Textstelle zu springen.",
+    viewUpdates: "Forschungsaktivitäten anzeigen",
+    noCurrent: "Kein Dokument ausgewählt",
+    noCurrentHint: "Wähle einen Lese-Tab oder ändere den Bereich.",
+    aiTitles: "KI-Kurztitel",
+    pendingAll: "{count} insgesamt offen",
+    generateScope:
+      "Die KI verarbeitet unabhängig vom Filter alle ausstehenden Anmerkungen, zuerst in geöffneten Dokumenten.",
+    countFailed: "Anzahl ausstehender Anmerkungen nicht verfügbar.",
+    activityScope: "Enthält eigene Aktivitäten und die der KI-Agenten",
+    statusHint: "Klick für Seitenleiste, Rechtsklick für Kennzahlen",
+    refreshFailed: "Aktualisierung der Aktivitäten fehlgeschlagen",
+    unreadOnly: "Nur ungelesene",
+    noUnread: "Keine ungelesenen Meldungen",
+    moreUpdates: "Mehr laden",
+    updatesFailed: "Aktualisierung fehlgeschlagen",
+    retry: "Erneut versuchen",
     generationReasonOutput: "Die Modellausgabe wurde abgeschnitten.",
     generationReasonResponse:
       "Das Modell lieferte keine vollständigen gültigen Titel.",
@@ -115,7 +168,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "Neuigkeiten",
     reviewUnavailable: "Dieser Eintrag konnte nicht geöffnet werden.",
     counts: "{documents} Dokumente · {annotations} Anmerkungen",
-    hint: "Anmerkungen durchsuchen, zur Originalstelle springen und Neuigkeiten ansehen.",
+    hint: "Klicke auf die Übersicht für Anmerkungen und Neuigkeiten. Per Rechtsklick wählst du Kennzahlen aus. Unten in der Seitenleiste öffnest du das Dashboard.",
 
     label: "Forschungsnavigation",
     recent: "Zuletzt geöffnete Dokumente",
@@ -138,6 +191,25 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "Breite ändern",
   },
   "es-ES": {
+    emptyHint:
+      "Abre un PDF para explorar las anotaciones e ir al texto original.",
+    viewUpdates: "Ver novedades",
+    noCurrent: "Ningún documento seleccionado",
+    noCurrentHint: "Selecciona una pestaña de lectura o cambia el alcance.",
+    aiTitles: "Títulos con IA",
+    pendingAll: "{count} pendientes en total",
+    generateScope:
+      "La IA procesa todas las anotaciones pendientes, primero las de documentos abiertos. El filtro de navegación no se aplica.",
+    countFailed: "No se pudieron contar las anotaciones pendientes.",
+    activityScope: "Incluye actividad personal y de agentes",
+    statusHint:
+      "Clic para alternar el panel. Clic derecho para elegir indicadores.",
+    refreshFailed: "No se pudo actualizar la actividad",
+    unreadOnly: "Solo sin leer",
+    noUnread: "No hay novedades sin leer",
+    moreUpdates: "Cargar más",
+    updatesFailed: "No se pudieron actualizar las novedades",
+    retry: "Reintentar",
     generationReasonOutput: "La respuesta del modelo se truncó.",
     generationReasonResponse:
       "El modelo no devolvió todos los títulos válidos.",
@@ -162,7 +234,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "Novedades",
     reviewUnavailable: "No se pudo abrir este elemento.",
     counts: "{documents} documentos · {annotations} anotaciones",
-    hint: "Explora anotaciones, ve al texto original y consulta las novedades.",
+    hint: "Haz clic en el resumen para ver anotaciones y novedades. Con el botón derecho eliges los indicadores. Abre el panel desde la parte inferior de la barra lateral.",
 
     label: "Navegación de investigación",
     recent: "Documentos recientes",
@@ -185,6 +257,25 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "Ajustar ancho",
   },
   "fr-FR": {
+    emptyHint:
+      "Ouvrez un PDF pour parcourir les annotations et retrouver le passage original.",
+    viewUpdates: "Voir les actualités",
+    noCurrent: "Aucun document sélectionné",
+    noCurrentHint: "Sélectionnez un onglet de lecture ou changez de périmètre.",
+    aiTitles: "Titres par IA",
+    pendingAll: "{count} en attente au total",
+    generateScope:
+      "L’IA traite toutes les annotations en attente, en priorité celles des documents ouverts, quel que soit le filtre de navigation.",
+    countFailed: "Décompte des annotations en attente indisponible.",
+    activityScope: "Inclut votre activité et celle des agents",
+    statusHint:
+      "Cliquez pour afficher ou masquer le volet. Clic droit pour choisir les indicateurs.",
+    refreshFailed: "Impossible d’actualiser l’activité",
+    unreadOnly: "Non lues seulement",
+    noUnread: "Aucune actualité non lue",
+    moreUpdates: "Afficher la suite",
+    updatesFailed: "Actualisation impossible",
+    retry: "Réessayer",
     generationReasonOutput: "La réponse du modèle a été tronquée.",
     generationReasonResponse:
       "Le modèle n’a pas renvoyé tous les titres valides.",
@@ -209,7 +300,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "Actualités",
     reviewUnavailable: "Impossible d’ouvrir ce document.",
     counts: "{documents} documents · {annotations} annotations",
-    hint: "Parcourez les annotations, retrouvez le passage original et consultez les actualités.",
+    hint: "Cliquez sur le résumé pour voir les annotations et les actualités. Un clic droit permet de choisir les indicateurs. Ouvrez le tableau de bord en bas du volet latéral.",
 
     label: "Navigation de recherche",
     recent: "Documents récents",
@@ -232,6 +323,23 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "Ajuster la largeur",
   },
   "ja-JP": {
+    emptyHint: "PDF を開くと、注釈を確認して原文に移動できます。",
+    viewUpdates: "研究の更新を見る",
+    noCurrent: "文献が選択されていません",
+    noCurrentHint: "文献のタブを選ぶか、表示範囲を変更してください。",
+    aiTitles: "AI で短いタイトルを生成",
+    pendingAll: "未処理 計 {count} 件",
+    generateScope:
+      "開いている文献を優先し、表示範囲に関係なく、未処理のすべての注釈を AI で処理します。",
+    countFailed: "未処理の注釈数を取得できません。",
+    activityScope: "個人とエージェントの活動を含みます",
+    statusHint: "クリックでサイドバーを切り替え、右クリックで指標を選択",
+    refreshFailed: "活動の更新に失敗しました",
+    unreadOnly: "未読のみ",
+    noUnread: "未読の更新はありません",
+    moreUpdates: "さらに読み込む",
+    updatesFailed: "更新を取得できませんでした",
+    retry: "再試行",
     generationReasonOutput: "モデルの出力が途中で切れました。",
     generationReasonResponse: "有効なタイトルがすべて返されませんでした。",
     generationReasonConnection: "接続失敗またはタイムアウトです。",
@@ -255,7 +363,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "更新",
     reviewUnavailable: "この文献を開けませんでした。",
     counts: "{documents} 文献 · {annotations} 注釈",
-    hint: "注釈から原文へ移動し、研究の更新情報も確認できます。",
+    hint: "概要をクリックすると注釈や更新情報を確認できます。右クリックで表示する指標を選びます。サイドバー下部からダッシュボードを開けます。",
 
     label: "研究ナビゲーション",
     recent: "最近の文献",
@@ -278,6 +386,23 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "幅を調整",
   },
   "ko-KR": {
+    emptyHint: "PDF를 열면 주석을 찾아보고 원문으로 이동할 수 있습니다.",
+    viewUpdates: "연구 소식 보기",
+    noCurrent: "선택된 문헌 없음",
+    noCurrentHint: "문헌 탭을 선택하거나 탐색 범위를 변경하세요.",
+    aiTitles: "AI로 짧은 제목 생성",
+    pendingAll: "대기 중 총 {count}개",
+    generateScope:
+      "열린 문헌을 우선하여 탐색 필터와 관계없이 대기 중인 모든 주석을 AI로 처리합니다.",
+    countFailed: "대기 중인 주석 수를 가져올 수 없습니다.",
+    activityScope: "개인 및 에이전트 활동 포함",
+    statusHint: "클릭하여 사이드바 전환, 우클릭하여 지표 선택",
+    refreshFailed: "활동을 새로 고치지 못했습니다",
+    unreadOnly: "읽지 않은 소식만",
+    noUnread: "읽지 않은 소식이 없습니다",
+    moreUpdates: "더 보기",
+    updatesFailed: "소식을 새로 고치지 못했습니다",
+    retry: "다시 시도",
     generationReasonOutput: "모델 출력이 잘렸습니다.",
     generationReasonResponse: "유효한 제목이 모두 반환되지 않았습니다.",
     generationReasonConnection: "연결 실패 또는 요청 시간 초과입니다.",
@@ -299,7 +424,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "소식",
     reviewUnavailable: "이 문헌을 열 수 없습니다.",
     counts: "문헌 {documents}개 · 주석 {annotations}개",
-    hint: "주석을 살펴보고 원문으로 이동하거나 연구 소식을 확인하세요.",
+    hint: "요약을 클릭하면 주석과 소식을 볼 수 있습니다. 오른쪽 클릭으로 지표를 선택하고 사이드바 하단에서 대시보드를 여세요.",
 
     label: "연구 탐색",
     recent: "최근 문헌",
@@ -322,6 +447,25 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     resize: "너비 조절",
   },
   "pt-BR": {
+    emptyHint:
+      "Abra um PDF para consultar as anotações e ir ao trecho original.",
+    viewUpdates: "Ver novidades",
+    noCurrent: "Nenhum documento selecionado",
+    noCurrentHint: "Selecione uma aba de leitura ou mude o escopo.",
+    aiTitles: "Títulos com IA",
+    pendingAll: "{count} pendentes no total",
+    generateScope:
+      "A IA processa todas as anotações pendentes, começando pelos documentos abertos, independentemente do filtro de navegação.",
+    countFailed: "Não foi possível contar as anotações pendentes.",
+    activityScope: "Inclui a atividade pessoal e a dos agentes",
+    statusHint:
+      "Clique para alternar a barra lateral. Clique com o botão direito para escolher indicadores.",
+    refreshFailed: "Falha ao atualizar a atividade",
+    unreadOnly: "Só não lidas",
+    noUnread: "Nenhuma novidade não lida",
+    moreUpdates: "Carregar mais",
+    updatesFailed: "Falha ao atualizar as novidades",
+    retry: "Tentar novamente",
     generationReasonOutput: "A resposta do modelo foi truncada.",
     generationReasonResponse: "O modelo não retornou todos os títulos válidos.",
     generationReasonConnection: "Falha de conexão ou tempo esgotado.",
@@ -345,7 +489,7 @@ export const NAVIGATION_STRINGS: Record<string, Record<string, string>> = {
     updates: "Novidades",
     reviewUnavailable: "Não foi possível abrir este item.",
     counts: "{documents} documentos · {annotations} anotações",
-    hint: "Explore anotações, vá ao trecho original e veja novidades da pesquisa.",
+    hint: "Clique no resumo para ver anotações e novidades. Clique com o botão direito para escolher os indicadores. Abra o painel no rodapé da barra lateral.",
 
     label: "Navegação de pesquisa",
     recent: "Documentos recentes",

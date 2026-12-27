@@ -306,6 +306,9 @@ export class ResearchNavigation {
       this.working = false;
     }
   }
+  async pendingTitleCount(): Promise<number> {
+    return DatabaseManager.getInstance().countPendingAnnotationTitles();
+  }
   async generateNow(
     win: Window,
     onProgress?: (progress: {
@@ -395,46 +398,88 @@ export class ResearchNavigation {
       .filter((r: any) => Number.isSafeInteger(r.id));
     const ids = new Map<number, boolean>();
     for (const r of readers) ids.set(r.id, !!ids.get(r.id) || r.current);
-    const recentOnly = !ids.size;
-    if (!ids.size) {
-      const recent =
-        await DatabaseManager.getInstance().getDashboardActivitiesPage({
-          limit: 50,
-        });
-      for (const row of recent) {
-        if (row.attachmentId && !ids.has(row.attachmentId))
-          ids.set(row.attachmentId, false);
-        if (ids.size >= 5) break;
-      }
-    }
+    const db = DatabaseManager.getInstance();
+    const recent = ids.size ? null : await db.recentNavigationItems();
+    const candidates =
+      recent?.rows ??
+      Array.from(ids.keys(), (id) => ({ id, key: "", libraryId: null }));
     const result: NavigationDocument[] = [];
-    for (const [id, current] of ids) {
-      const attachment = await Zotero.Items.getAsync(id);
-      if (!attachment || attachment.deleted || !attachment.isAttachment())
-        continue;
-      await attachment.loadAllData();
-      const items = attachment
-        .getAnnotations()
-        .filter((i) => !i.deleted)
-        .sort((a, b) =>
-          (a.annotationSortIndex || "").localeCompare(
-            b.annotationSortIndex || "",
-          ),
+    for (const row of candidates) {
+      if (recent && result.length >= 5) break;
+      let id: number, title: string, items: Zotero.Item[];
+      try {
+        // IDs can change across imports. Prefer the library/key pair when known.
+        const stableKey = row.key && row.key !== `legacy-id-${row.id}`;
+        const itemID =
+          row.libraryId && stableKey
+            ? Zotero.Items.getIDFromLibraryAndKey?.(row.libraryId, row.key) ||
+              row.id
+            : row.id;
+        if (!itemID) continue;
+        const item = await Zotero.Items.getAsync(itemID);
+        if (
+          !item ||
+          item.deleted ||
+          (stableKey && item.key !== row.key) ||
+          (row.libraryId && row.libraryId !== item.libraryID)
+        )
+          continue;
+        // Some historical reading events only retained the parent article.
+        const file = item.isAttachment()
+          ? item
+          : recent && (await item.getBestAttachment());
+        if (!file || file.deleted) continue;
+        id = file.id;
+        if (
+          recent &&
+          (!file.attachmentReaderType ||
+            result.some((doc) => doc.id === id) ||
+            recent.feeds.includes(file.libraryID) ||
+            recent.excluded.has(
+              `library:${file.libraryID}:key:${file.parentKey || file.key}`,
+            ))
+        )
+          continue;
+        await file.loadAllData();
+        const parent = file.parentID
+          ? await Zotero.Items.getAsync(file.parentID)
+          : null;
+        if (recent && file.parentID && (!parent || parent.deleted)) continue;
+        if (recent && parent)
+          await Zotero.Items.loadDataTypes?.([parent], ["itemData"]);
+        title = String(
+          (parent && parent.getField("title")) || file.getField("title") || "",
         );
-      const titles = await this.observe(items);
+        items = file
+          .getAnnotations()
+          .filter((i) => !i.deleted)
+          .sort((a, b) =>
+            (a.annotationSortIndex || "").localeCompare(
+              b.annotationSortIndex || "",
+            ),
+          );
+      } catch (error) {
+        // A removed library or inaccessible fallback file should not hide the rest.
+        if (!recent) throw error;
+        continue;
+      }
+      // Browsing recent history must not enqueue new AI work for closed files.
+      const titles = !items.length
+        ? []
+        : recent
+          ? await db.cachedNavigationTitles(
+              items.map((item) => ({
+                libraryId: item.libraryID,
+                key: item.key,
+              })),
+            )
+          : await this.observe(items);
       const byKey = new Map(titles.map((r) => [r.key, r]));
-      const parent = attachment.parentID
-        ? await Zotero.Items.getAsync(attachment.parentID)
-        : null;
       result.push({
         id,
-        current,
-        recent: recentOnly,
-        title: String(
-          (parent && parent.getField("title")) ||
-            attachment.getField("title") ||
-            "",
-        ),
+        current: ids.get(id) ?? false,
+        recent: !!recent,
+        title,
         annotations: items.map((item) => {
           const source = this.source(item),
             cached = byKey.get(item.key);

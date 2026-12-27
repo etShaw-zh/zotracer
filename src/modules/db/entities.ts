@@ -1,6 +1,19 @@
 import type { Connection, Hash, ItemData } from "./types";
 import { identity, stableJSON, tagsJSON } from "./model";
 
+function validISSN(value: string) {
+  return (
+    /^\d{7}[\dX]$/.test(value) &&
+    [...value].reduce(
+      (sum, char, index) =>
+        sum + (char === "X" ? 10 : Number(char)) * (8 - index),
+      0,
+    ) %
+      11 ===
+      0
+  );
+}
+
 export class EntityStore {
   constructor(
     protected db: Connection,
@@ -337,16 +350,7 @@ export class EntityStore {
     const normalized = identifiers.flatMap(([scheme, raw]) =>
       (raw.match(/\b\d{4}-?\d{3}[\dXx]\b/g) || [])
         .map((value) => value.replace("-", "").toUpperCase())
-        .filter(
-          (value) =>
-            [...value].reduce(
-              (sum, char, index) =>
-                sum + (char === "X" ? 10 : Number(char)) * (8 - index),
-              0,
-            ) %
-              11 ===
-            0,
-        )
+        .filter(validISSN)
         .map((value) => [scheme, value]),
     );
     const matches = new Set<number>();
@@ -396,28 +400,45 @@ export class EntityStore {
   // A feed may put a print number in the electronic field or vice versa.
   // Link only identical validated values, leaving the source observations intact.
   private async journalDisplayIDs() {
-    const links = await this.db.queryAsync(
-      `SELECT p.journal_id AS print_id,e.journal_id AS online_id
-       FROM journal_identifiers p JOIN journal_identifiers e ON p.value=e.value
-       WHERE p.scheme='issn' AND e.scheme='eissn' AND p.journal_id<>e.journal_id`,
+    const numbers = await this.db.queryAsync(
+      "SELECT journal_id,value FROM journal_identifiers WHERE scheme IN ('issn','eissn') ORDER BY value,journal_id",
     );
+    const owners = new Map<string, number>();
     const parents = new Map<number, number>();
     const root = (id: number) => {
       while (parents.has(id)) id = parents.get(id)!;
       return id;
     };
-    for (const link of links) {
-      const a = root(link.print_id),
-        b = root(link.online_id);
+    for (const { journal_id: id, value } of numbers) {
+      if (!validISSN(value)) continue;
+      const owner = owners.get(value);
+      if (owner === undefined) {
+        owners.set(value, id);
+        continue;
+      }
+      const a = root(owner),
+        b = root(id);
       if (a !== b) parents.set(Math.max(a, b), Math.min(a, b));
     }
-    return root;
+    // Collect after all unions so transitive matches share one stable set.
+    const identifiers = new Map<number, string[]>();
+    for (const [value, owner] of owners) {
+      const id = root(owner);
+      if (!identifiers.has(id)) identifiers.set(id, []);
+      identifiers.get(id)!.push(value);
+    }
+    return (journalID: number) => {
+      const id = root(journalID);
+      const values = identifiers.get(id);
+      return values ? { id, identifiers: values } : { id };
+    };
   }
   async getDashboardRelations() {
-    const displayID = await this.journalDisplayIDs();
+    const displayIdentity = await this.journalDisplayIDs();
     const rows = await this.db
       .queryAsync(`SELECT a.item_id,p.library_id,p.local_item_id,p.zotero_key,p.title,
-      j.id journal_id,j.name journal_name,j.identity_status,a.source_journal_name FROM articles a JOIN items p ON p.id=a.item_id LEFT JOIN journals j ON j.id=a.journal_id`);
+      j.id journal_id,j.name journal_name,j.abbreviation journal_abbreviation,j.identity_status,a.source_journal_name,a.source_issn,a.source_eissn
+      FROM articles a JOIN items p ON p.id=a.item_id LEFT JOIN journals j ON j.id=a.journal_id`);
     const result = new Map<number, any>(
       rows.map((r) => [
         r.item_id,
@@ -430,10 +451,17 @@ export class EntityStore {
           tags: [],
           journal: r.journal_id
             ? {
-                id: displayID(r.journal_id),
+                ...displayIdentity(r.journal_id),
                 name: r.journal_name,
                 identityStatus: r.identity_status,
                 sourceName: r.source_journal_name,
+                ...(r.journal_abbreviation?.trim()
+                  ? { abbreviation: r.journal_abbreviation }
+                  : {}),
+                ...(r.source_issn?.trim() ? { sourceIssn: r.source_issn } : {}),
+                ...(r.source_eissn?.trim()
+                  ? { sourceEissn: r.source_eissn }
+                  : {}),
               }
             : null,
         },

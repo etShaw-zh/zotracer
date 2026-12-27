@@ -8,42 +8,113 @@ const os = require("node:os");
 const path = require("node:path");
 const MAX_INPUT_BYTES = 8 * 1024 * 1024;
 
-const TOOL_ACTIONS = Object.freeze({
-  search_by_topic: "search",
-  search_by_metadata: "search",
-  list_items: "search",
-  get_item_details: "metadata",
-  read_attachment: "pages",
-  find_annotations: "annotations",
-  read_note: "notes",
-  create_highlight_annotations: "write",
-  create_note: "write",
-  create_note_annotations: "write",
-  zotero_search_items: "search",
-  zotero_advanced_search: "search",
-  zotero_search_by_tag: "search",
-  zotero_search_by_citation_key: "search",
-  zotero_semantic_search: "search",
-  zotero_get_recent: "search",
-  zotero_get_collection_items: "search",
-  zotero_get_item_metadata: "metadata",
-  zotero_get_item_children: "metadata",
-  zotero_get_pdf_outline: "metadata",
-  zotero_get_item_fulltext: "fulltext",
-  zotero_read_pdf_pages: "pages",
-  zotero_get_annotations: "annotations",
-  zotero_synthesize_annotations: "annotations",
-  zotero_get_notes: "notes",
-  zotero_create_annotation: "write",
-  zotero_update_annotation: "write",
-  zotero_delete_annotation: "write",
-  zotero_manage_note: "write",
-  zotero_add_item: "write",
-  zotero_update_item: "write",
-  zotero_delete_item: "write",
-  zotero_attach_file: "write",
-  zotero_batch_update: "write",
+const SERVICE_TOOLS = Object.freeze({
+  beaver: Object.freeze({
+    search_by_topic: "search",
+    search_by_metadata: "search",
+    list_items: "search",
+    get_item_details: "metadata",
+    read_attachment: "pages",
+    find_annotations: "annotations",
+    read_note: "notes",
+    create_highlight_annotations: "write",
+    create_note: "write",
+    create_note_annotations: "write",
+  }),
+  "54yyyu": Object.freeze({
+    zotero_search_items: "search",
+    zotero_advanced_search: "search",
+    zotero_search_by_tag: "search",
+    zotero_search_by_citation_key: "search",
+    zotero_semantic_search: "search",
+    zotero_get_recent: "search",
+    zotero_get_collection_items: "search",
+    zotero_get_item_metadata: "metadata",
+    zotero_get_item_children: "metadata",
+    zotero_get_pdf_outline: "metadata",
+    zotero_get_item_fulltext: "fulltext",
+    zotero_read_pdf_pages: "pages",
+    zotero_get_annotations: "annotations",
+    zotero_synthesize_annotations: "annotations",
+    zotero_get_notes: "notes",
+    zotero_create_annotation: "write",
+    zotero_update_annotation: "write",
+    zotero_delete_annotation: "write",
+    zotero_manage_note: "write",
+    zotero_add_item: "write",
+    zotero_update_item: "write",
+    zotero_delete_item: "write",
+    zotero_attach_file: "write",
+    zotero_batch_update: "write",
+    zotero_get_item_related: "metadata",
+    zotero_get_page_layout: "pages",
+    zotero_set_item_parent: "write",
+    zotero_set_item_collections: "write",
+    zotero_add_item_relation: "write",
+    zotero_remove_item_relation: "write",
+  }),
+  kujenga: Object.freeze({
+    zotero_search_items: "search",
+    zotero_item_metadata: "metadata",
+    zotero_item_fulltext: "fulltext",
+  }),
+  zotseek: Object.freeze({
+    search: "search",
+    find_similar: "search",
+  }),
+  cookjohn: Object.freeze({
+    search_library: "search",
+    search_fulltext: "search",
+    semantic_search: "search",
+    find_similar: "search",
+    get_collection_items: "search",
+    fulltext_database: "search",
+    get_item_details: "metadata",
+    get_item_abstract: "metadata",
+    get_content: "fulltext",
+    search_annotations: "annotations",
+    get_annotations: "annotations",
+    write_note: "write",
+    write_tag: "write",
+    write_metadata: "write",
+    write_item: "write",
+    add_items_to_collection: "write",
+    remove_items_from_collection: "write",
+    add_by_identifier: "write",
+    trash_item: "write",
+  }),
 });
+const TOOL_ACTIONS = Object.freeze(
+  Object.assign({}, ...Object.values(SERVICE_TOOLS)),
+);
+
+// Use the exact same aliases for the standard and Google tool name formats.
+const aliases =
+  "zotero(?:[-_]mcp)?|beaver(?:[-_]zotero)?|zotseek|(?:54yyyu|cookjohn|kujenga)[-_]zotero(?:[-_]mcp)?";
+const qualifiedName = new RegExp("^mcp__(" + aliases + ")__([a-z_]+)$");
+const googleName = new RegExp("^mcp_(" + aliases + ")_([a-z_]+)$");
+
+// The three servers commonly named "zotero" have overlapping names. Never
+// treat an arbitrary server's search or get_item_details as a Zotero call.
+function serviceFor(server, tool, args) {
+  const alias = server.split(/[-_]/)[0];
+  if (alias !== "zotero")
+    return Object.hasOwn(SERVICE_TOOLS[alias], tool) ? alias : undefined;
+  if (tool === "zotero_search_items") return "shared";
+  if (Object.hasOwn(SERVICE_TOOLS["54yyyu"], tool)) return "54yyyu";
+  if (Object.hasOwn(SERVICE_TOOLS.kujenga, tool)) return "kujenga";
+  if (!Object.hasOwn(SERVICE_TOOLS.cookjohn, tool)) return;
+  if (
+    ["get_item_details", "find_similar"].includes(tool) &&
+    !validKey(args.itemKey)
+  )
+    return;
+  if (tool === "get_collection_items" && !validKey(args.collectionKey)) return;
+  if (tool === "get_content" && !validKey(args.itemKey ?? args.attachmentKey))
+    return;
+  if (tool === "search_library" && args.query != null && args.q == null) return;
+  return "cookjohn";
+}
 
 function single(value) {
   if (!Array.isArray(value)) return value;
@@ -70,7 +141,46 @@ function beaverRef(id, library) {
   if (groupId) return { itemKey, groupId };
 }
 
-function target(tool, args) {
+function target(service, tool, args, documents) {
+  if (service === "zotseek") {
+    // find_similar's library_key scopes the source paper only.
+    if (tool === "search" && typeof args.library_key === "string") {
+      const groupId = groupIdFor(/^group:(\d+)$/.exec(args.library_key)?.[1]);
+      if (groupId) return { groupId };
+    }
+    return;
+  }
+  if (service === "cookjohn") {
+    if (TOOL_ACTIONS[tool] === "search" || tool === "search_annotations")
+      return;
+    const itemKey =
+      tool === "write_note"
+        ? (args.parentKey ?? args.noteKey)
+        : tool === "write_item"
+          ? (args.parentKey ?? args.parentItemKey)
+          : (args.itemKey ?? args.attachmentKey);
+    if (!validKey(itemKey)) return;
+    if (tool === "get_item_details") {
+      const detail = documents.find((doc) => doc.zoteroUrl != null);
+      if (detail) {
+        const ref = rowRef(service, tool, detail, args);
+        if (ref?.groupId && ref.itemKey === itemKey)
+          return { itemKey, groupId: ref.groupId };
+        // Keep an explicit personal link in targets[]. A bare itemKey
+        // alone cannot distinguish a same-key paper in a group library.
+        return;
+      }
+    }
+    return { itemKey };
+  }
+  if (
+    [
+      "zotero_set_item_collections",
+      "zotero_add_item_relation",
+      "zotero_remove_item_relation",
+    ].includes(tool)
+  )
+    return;
   if (TOOL_ACTIONS[tool] === "search") {
     // A returned hit never identifies the library scope of an entire search.
     if (tool.startsWith("zotero_")) return;
@@ -110,20 +220,29 @@ function target(tool, args) {
     if (ref) return ref.personal ? { itemKey: ref.itemKey } : ref;
     return;
   }
-  if (typeof key !== "string" || !/^[A-Z0-9]{8}$/.test(key)) return;
+  if (!validKey(key)) return;
   if (group === undefined) return { itemKey: key };
   const groupId = groupIdFor(group);
   if (groupId) return { itemKey: key, groupId };
 }
 
-function failed(value) {
+function failed(value, tool) {
+  // Beaver reports successful annotations in created, outside the usual
+  // result lists. They belong to one write against the input attachment.
+  const partialWrite =
+    (tool === "create_note_annotations" ||
+      tool === "create_highlight_annotations") &&
+    Number.isSafeInteger(value?.total_created) &&
+    value.total_created > 0 &&
+    Array.isArray(value.created) &&
+    value.created.length > 0;
   return (
     value?.isError ||
     value?.is_error ||
     value?.error ||
     value?.success === false ||
     value?.ok === false ||
-    (value?.total_failed > 0 && !pageRows(value)?.length) ||
+    (value?.total_failed > 0 && !partialWrite && !pageRows(value)?.length) ||
     (value?.items?.length === 0 && value?.not_found?.length > 0) ||
     ["error", "failed", "cancelled", "async_launched"].includes(value?.status)
   );
@@ -158,17 +277,38 @@ function resultCount(result) {
   }
 }
 
-function rowRef(tool, row, args) {
-  if (
+function unavailable(row) {
+  return (
     !row ||
     failed(row) ||
     row.deleted ||
     row.data?.deleted ||
     row.not_found === true ||
     ["not_found", "missing", "skipped"].includes(row.status)
-  )
+  );
+}
+
+function validKey(key) {
+  return typeof key === "string" && /^[A-Z0-9]{8}$/.test(key);
+}
+
+function rowRef(service, tool, row, args) {
+  if (unavailable(row)) return;
+  if (service === "zotseek") {
+    const { itemKey, libraryKey } = row;
+    if (!validKey(itemKey) || typeof libraryKey !== "string") return;
+    if (
+      tool === "search" &&
+      args.library_key &&
+      args.library_key !== libraryKey
+    )
+      return;
+    if (libraryKey === "user") return { itemKey, personal: true };
+    const groupId = groupIdFor(/^group:(\d+)$/.exec(libraryKey)?.[1]);
+    if (groupId) return { itemKey, groupId };
     return;
-  if (!tool.startsWith("zotero_")) {
+  }
+  if (service === "beaver") {
     const id =
       typeof row === "string"
         ? row
@@ -181,7 +321,25 @@ function rowRef(tool, row, args) {
     typeof row === "string"
       ? row
       : (row.item_key ?? row.itemKey ?? row.key ?? row.data?.key);
-  if (typeof itemKey !== "string" || !/^[A-Z0-9]{8}$/.test(itemKey)) return;
+  if (!validKey(itemKey)) return;
+  if (
+    service === "cookjohn" &&
+    tool === "get_item_details" &&
+    args.itemKey !== itemKey
+  )
+    return;
+  if (service === "cookjohn" && row.zoteroUrl != null) {
+    if (typeof row.zoteroUrl !== "string") return;
+    const selected =
+      /^zotero:\/\/select\/(library|groups\/(\d+))\/items\/([A-Z0-9]{8})$/.exec(
+        row.zoteroUrl,
+      );
+    if (selected?.[3] !== itemKey) return;
+    if (selected[1] === "library") return { itemKey, personal: true };
+    const groupId = groupIdFor(selected[2]);
+    if (groupId) return { itemKey, groupId };
+    return;
+  }
   const group = row.group_id ?? row.groupId;
   const type =
     row.library?.type ??
@@ -201,6 +359,8 @@ function rowRef(tool, row, args) {
     if (groupId) return { itemKey, groupId };
     return;
   }
+  // cookjohn's libraryID is a local database ID, not a portable group ID.
+  // The receiver will resolve bare keys only when unique across libraries.
   if (type == null && id == null && row.library == null) return { itemKey };
 }
 
@@ -234,6 +394,75 @@ function markdownHits(text) {
       });
   }
   return rows;
+}
+
+// kujenga puts type, date and key on the same line directly below a
+// numbered title. Never match Key fields in an attachment or note body.
+const kujengaEntry =
+  /^## \d+\. [^\r\n]*\r?\n\*\*Type\*\*: [^|\r\n]+ \| (?:\*\*Date\*\*: [^|\r\n]* \| )?\*\*Key\*\*: `([A-Z0-9]{8})`(?: \| \*\*Citation Key\*\*: [^\r\n]*)?\r?$/m;
+
+function searchService(text) {
+  if (
+    kujengaEntry.test(text) ||
+    /^No items found matching your query\./.test(text)
+  )
+    return "kujenga";
+  if (/^\*\*Item Key:\*\* |^No items found matching query:/m.test(text))
+    return "54yyyu";
+}
+
+// cookjohn 1.9 and 1.10 use both { results } and { data } envelopes.
+// Keep the action-specific top-level records, never all nested keys.
+function cookjohnRows(tool, doc) {
+  const payload = doc.data ?? doc;
+  if (tool === "add_items_to_collection") return payload.added;
+  if (tool === "remove_items_from_collection") return payload.removed;
+  if (tool === "add_by_identifier" && Array.isArray(payload.results)) {
+    return payload.results.flatMap((row) =>
+      row?.status === "imported" ||
+      (row?.status === "exists" && row.addedToCollection)
+        ? [row.item, ...(Array.isArray(row.extraItems) ? row.extraItems : [])]
+        : [],
+    );
+  }
+  if (Array.isArray(payload)) return payload;
+  if (hasItemIdentifier(payload)) return [payload];
+  return pageRows(payload);
+}
+
+function cookjohnAction(tool, args, docs, text) {
+  if (tool === "fulltext_database") {
+    if (args.action === "get") return "fulltext";
+    if (!["search", "list"].includes(args.action)) return;
+  }
+  if (tool === "get_content") {
+    if (
+      docs.some((d) => d.metadata?.totalLength === 0 || d.length === 0) ||
+      /^(?:ATTACHMENT \([^\r\n]*\): )?\[No text:/i.test(text)
+    )
+      return;
+    if (args.pages) return "pages";
+    const actual = docs.find((d) => Array.isArray(d.metadata?.sources))
+      ?.metadata.sources;
+    const include = args.include;
+    const requested =
+      typeof include === "string" || Array.isArray(include)
+        ? include
+        : Object.keys(include ?? {}).filter((k) => include[k] === true);
+    const source = single(actual ?? requested);
+    if (
+      source === "notes" ||
+      (/^NOTE \(/.test(text) && !/^(ATTACHMENT |WEBPAGE:)/m.test(text))
+    )
+      return "notes";
+    if (source === "abstract") return "metadata";
+  }
+  if (
+    ["search_annotations", "get_annotations"].includes(tool) &&
+    single(args.types) === "note"
+  )
+    return "notes";
+  return TOOL_ACTIONS[tool];
 }
 
 function batchRows(tool, args, text, documents) {
@@ -302,12 +531,13 @@ function hasItemIdentifier(row) {
   );
 }
 
-function linkedResults(tool, args, documents, text, scope) {
-  const search = TOOL_ACTIONS[tool] === "search";
+function linkedResults(service, tool, action, args, documents, text, scope) {
+  const search = action === "search";
   let rows, count;
   for (const doc of documents) {
-    const page = pageRows(doc);
-    if (page) {
+    const page =
+      service === "cookjohn" ? cookjohnRows(tool, doc) : pageRows(doc);
+    if (Array.isArray(page)) {
       rows ??= [];
       for (const hit of page) rows.push(hit);
     } else if (hasItemIdentifier(doc)) {
@@ -317,14 +547,27 @@ function linkedResults(tool, args, documents, text, scope) {
   if (rows) count = rows.length;
   if (search && !rows && count !== 0) {
     if (/^No items? found\b/.test(text)) count = 0;
+    else if (service === "kujenga")
+      rows = [...text.matchAll(new RegExp(kujengaEntry, "gm"))].map(
+        ([, key]) => key,
+      );
     else if (tool.startsWith("zotero_")) rows = markdownHits(text);
   }
-  if (!search && !rows) rows = batchRows(tool, args, text, documents);
+  if (service === "cookjohn") {
+    if (tool === "fulltext_database" && action === "fulltext")
+      rows = rows?.filter((row) => row?.content !== null);
+    if (
+      rows &&
+      (action === "write" || action === "fulltext") &&
+      !rows.some((row) => !unavailable(row))
+    )
+      return;
+  } else if (!search && !rows) rows = batchRows(tool, args, text, documents);
   const result = {};
   if (search) result.resultCount = count ?? (rows?.length || undefined);
   const unique = new Map();
   for (const row of rows || []) {
-    const ref = rowRef(tool, row, args);
+    const ref = rowRef(service, tool, row, args);
     if (!ref || (scope?.groupId && ref.groupId !== scope.groupId)) continue;
     unique.set(
       (ref.groupId ?? (ref.personal ? "u" : "?")) + ":" + ref.itemKey,
@@ -336,14 +579,92 @@ function linkedResults(tool, args, documents, text, scope) {
   return result;
 }
 
+// Some write tools report a completed call even when every item failed.
+// Check explicit per-row outcomes or counts across all batches. Missing
+// item keys alone say nothing about whether a write actually happened.
+function verifiedResult(service, tool, action, args, scope, documents, text) {
+  if (tool === "zotero_set_item_collections" && text) {
+    const asked = new Set(batchInput(tool, args));
+    const keys = [
+      ...text.matchAll(
+        /^(?:Added|Removed) ([A-Z0-9]{8}) (?:to|from) [A-Z0-9]{8}\r?$/gm,
+      ),
+    ]
+      .map(([, key]) => key)
+      .filter((key) => asked.has(key));
+    if (!keys.length) return;
+    documents = [keys];
+  }
+  if (
+    tool === "zotero_add_item_relation" ||
+    tool === "zotero_remove_item_relation"
+  ) {
+    if (
+      /^(?:Relation (?:already exists|not found)|Item '[^']+' has no relations)/.test(
+        text,
+      )
+    )
+      return;
+    documents = [[args.item_key, args.related_item_key]];
+  }
+  if (
+    tool === "zotero_item_fulltext" &&
+    /^\[(?:⚠️ Attachment is available but text extraction is not possible|❌ No suitable attachment found)/m.test(
+      text,
+    )
+  )
+    return;
+  if (service === "cookjohn") {
+    if (
+      args.dryRun ||
+      args.jobID ||
+      documents.some((d) => failed(d.data) || d.data?.state === "running")
+    )
+      return;
+    if (
+      tool === "get_annotations" &&
+      documents.some((d) => d.metadata?.notFound?.length && !d.data?.length)
+    )
+      return;
+    if (tool === "trash_item" && documents.some((d) => d.trashedCount === 0))
+      return;
+    if (scope?.itemKey && action === "write") {
+      const rows = documents.flatMap((d) => pageRows(d.data ?? d) ?? []);
+      if (rows.length && rows.every(unavailable)) return;
+    }
+  }
+  if (tool === "zotero_batch_update" || tool === "zotero_add_item") {
+    let rejected = false;
+    let accepted = false;
+    for (const doc of documents) {
+      const rows = pageRows(doc) ?? (hasItemIdentifier(doc) ? [doc] : []);
+      for (const row of rows) {
+        if (unavailable(row)) rejected = true;
+        else accepted = true;
+      }
+    }
+    const summary =
+      tool === "zotero_batch_update"
+        ? /^Items updated: (\d+)\r?$/gm
+        : /^Added (\d+)\/[1-9]\d* items?\.?\r?$/gm;
+    for (const [, count] of text.matchAll(summary)) {
+      if (Number(count) > 0) accepted = true;
+      else rejected = true;
+    }
+    if (rejected && !accepted) return;
+  }
+  if (scope?.itemKey) return {};
+  return linkedResults(service, tool, action, args, documents, text, scope);
+}
+
 // Codex passes CallToolResult. Claude Code may pass its content blocks, or
 // text directly. Some Zotero tools return a text error as a successful result.
-function inspectResult(response, tool, args, scope) {
+function inspectResult(response, tool) {
   if (
     !response ||
     !["object", "string"].includes(typeof response) ||
-    failed(response) ||
-    failed(response.structuredContent)
+    failed(response, tool) ||
+    failed(response.structuredContent, tool)
   )
     return;
   const documents = [],
@@ -351,22 +672,25 @@ function inspectResult(response, tool, args, scope) {
   // Some clients already unwrapped the JSON array. In that case per-row
   // errors belong to individual items, not to MCP content blocks.
   if (Array.isArray(response) && response.some(hasItemIdentifier))
-    return scope?.itemKey
-      ? {}
-      : linkedResults(tool, args, [response], "", scope);
+    return { documents: [response], text: "" };
   const primary = Array.isArray(response)
     ? null
     : (response.structuredContent ?? response);
-  if (primary) documents.push(primary);
+  if (primary && typeof primary === "object") documents.push(primary);
   // Structured results can also appear as one or more serialized content
   // blocks. Prefer the structured page, otherwise collect every block.
-  const hasPage = pageRows(primary) || hasItemIdentifier(primary);
+  const hasPage =
+    pageRows(primary) || hasItemIdentifier(primary) || primary?.data != null;
   const content = response.content ?? response;
   for (const block of Array.isArray(content) ? content : [content]) {
-    if (failed(block)) return;
+    if (failed(block, tool)) return;
     const text = typeof block === "string" ? block : block?.text;
     if (typeof text !== "string") continue;
     const value = text.trim();
+    if (tool === "zotero_set_item_collections" && /^Failed\b/.test(value)) {
+      texts.push(value);
+      continue;
+    }
     if (
       /^(?:(?:mcp |input )?error\b|failed\b|no item found with key|collection not found|no suitable attachment found)/i.test(
         value,
@@ -380,7 +704,7 @@ function inspectResult(response, tool, args, scope) {
     if (value.startsWith("{") || value.startsWith("[")) {
       try {
         const parsed = JSON.parse(value);
-        if (failed(parsed)) return;
+        if (failed(parsed, tool)) return;
         if (!hasPage) documents.push(parsed);
         continue;
       } catch {
@@ -389,8 +713,7 @@ function inspectResult(response, tool, args, scope) {
     }
     texts.push(value);
   }
-  if (scope?.itemKey) return {};
-  return linkedResults(tool, args, documents, texts.join("\n"), scope);
+  return { documents, text: texts.join("\n") };
 }
 
 function decode(value) {
@@ -411,19 +734,56 @@ function qualified(server, name) {
 // the whole server alias before splitting names like beaver_zotero.
 function googleTool(name) {
   if (typeof name !== "string") return;
-  const match =
-    /^mcp_(zotero(?:[-_]mcp)?|beaver(?:[-_]zotero)?)_([a-z_]+)$/.exec(name);
+  const match = googleName.exec(name);
   if (match) return qualified(match[1], match[2]);
 }
 
-function normalize(client, hook) {
+function normalize(client, hook, traeProjectDir) {
   if (!hook || failed(hook)) return;
+  // TRAE can execute imported Claude hooks alongside its native hooks.
+  // Match two TRAE signals. A Claude subprocess can inherit the directory.
+  if (
+    client === "claude-code" &&
+    typeof hook.llm_tool_name === "string" &&
+    hook.llm_tool_name.trim() &&
+    (Array.isArray(hook.workspace_roots) ||
+      (traeProjectDir && hook.cwd === traeProjectDir))
+  )
+    return;
+  // Never substitute a turn ID, timestamp or arguments shared by parallel calls.
+  const callId = [
+    hook.tool_use_id,
+    hook.tool_call_id,
+    client === "workbuddy" ? hook.call_id : undefined,
+  ].find((id) => typeof id === "string" && id.trim());
   switch (client) {
     case "codex":
     case "claude-code":
     case "deepseek-harness":
+    case "workbuddy":
+    case "trae":
+    case "minimax-code": {
       if (hook.hook_event_name !== "PostToolUse") return;
-      return hook;
+      const response = hook.tool_response;
+      if (client === "minimax-code") {
+        // MiniMax can return both rendered text and the original MCP result.
+        // Read the latter once, preserving outer failure indicators.
+        if (
+          hook.tool_input_truncated ||
+          hook.tool_response_truncated ||
+          failed(response) ||
+          failed(response?.details)
+        )
+          return;
+        return {
+          ...hook,
+          tool_use_id: callId,
+          tool_response:
+            response?.details?.mcp ?? response?.output?.mcp ?? response,
+        };
+      }
+      return { ...hook, tool_use_id: callId };
+    }
     case "cursor": {
       if (hook.hook_event_name !== "afterMCPExecution") return;
       const server = hook.mcp_server_name;
@@ -438,7 +798,7 @@ function normalize(client, hook) {
       return {
         session_id: hook.conversation_id,
         // generation_id is shared by every call in a user turn.
-        tool_use_id: hook.tool_use_id ?? randomUUID(),
+        tool_use_id: callId ?? randomUUID(),
         tool_name: qualified(server, name),
         tool_input: decode(hook.tool_input),
         tool_response: decode(hook.result_json),
@@ -450,7 +810,7 @@ function normalize(client, hook) {
       const lazy = name === "call_mcp_tool";
       return {
         session_id: hook.conversationId,
-        tool_use_id: id,
+        tool_use_id: id ?? callId,
         tool_name: lazy
           ? qualified(args?.ServerName, args?.ToolName)
           : googleTool(name),
@@ -473,7 +833,7 @@ function normalize(client, hook) {
         return;
       return {
         session_id: hook.sessionId ?? hook.session_id,
-        tool_use_id: hook.toolUseId ?? hook.tool_use_id,
+        tool_use_id: hook.toolUseId ?? callId,
         tool_name: name.startsWith("mcp__") ? name : "mcp__" + name,
         tool_input: decode(hook.toolInput ?? hook.tool_input),
         tool_response: hook.toolResult ?? hook.tool_response,
@@ -486,7 +846,7 @@ function normalize(client, hook) {
       return {
         session_id: hook.session_id,
         // Parallel tool calls can share the same millisecond timestamp.
-        tool_use_id: hook.tool_use_id ?? randomUUID(),
+        tool_use_id: callId ?? randomUUID(),
         tool_name: name,
         tool_input: hook.tool_input,
         tool_response: hook.tool_response?.llmContent,
@@ -518,8 +878,8 @@ function normalize(client, hook) {
   }
 }
 
-function activityForHook(client, input) {
-  const hook = normalize(client, input);
+function activityForHook(client, input, traeProjectDir) {
+  const hook = normalize(client, input, traeProjectDir);
   if (
     !hook ||
     typeof hook.tool_name !== "string" ||
@@ -533,24 +893,30 @@ function activityForHook(client, input) {
     hook.tool_input.run_in_background
   )
     return;
-  const match =
-    /^mcp__(zotero(?:[-_]mcp)?|beaver(?:[-_]zotero)?)__([a-z_]+)$/.exec(
-      hook.tool_name,
-    );
+  const match = qualifiedName.exec(hook.tool_name);
   if (!match) return;
   const [, server, tool] = match;
-  if (
-    !Object.hasOwn(TOOL_ACTIONS, tool) ||
-    server.startsWith("zotero") !== tool.startsWith("zotero_")
-  )
-    return;
-  const action = TOOL_ACTIONS[tool];
-  const scope = target(tool, hook.tool_input);
-  const result = inspectResult(
-    hook.tool_response,
+  const args = hook.tool_input;
+  let service = serviceFor(server, tool, args);
+  if (!service) return;
+  const inspected = inspectResult(hook.tool_response, tool);
+  if (!inspected) return;
+  const { documents, text } = inspected;
+  if (service === "shared") service = searchService(text);
+  const action =
+    service === "cookjohn"
+      ? cookjohnAction(tool, args, documents, text)
+      : TOOL_ACTIONS[tool];
+  if (!action) return;
+  const scope = target(service, tool, args, documents);
+  const result = verifiedResult(
+    service,
     tool,
-    hook.tool_input,
+    action,
+    args,
     scope,
+    documents,
+    text,
   );
   if (!result) return;
   const callId = createHash("sha256")
@@ -559,6 +925,7 @@ function activityForHook(client, input) {
     .slice(0, 32);
   const event = {
     client,
+    ...(service && { service }),
     callId,
     tool,
     action,
@@ -608,6 +975,7 @@ async function runHook(client, input, env, managed = false) {
   const event = activityForHook(
     client,
     JSON.parse(Buffer.concat(chunks).toString("utf8")),
+    env.TRAE_PROJECT_DIR,
   );
   if (!event || (managed && client === "proxy")) return;
   // A managed command belongs to exactly one profile. Never fall back to
@@ -671,4 +1039,4 @@ if (require.main === module) {
         process.stdout.write("{}\n");
     });
 }
-module.exports = { TOOL_ACTIONS, activityForHook, runHook };
+module.exports = { SERVICE_TOOLS, TOOL_ACTIONS, activityForHook, runHook };

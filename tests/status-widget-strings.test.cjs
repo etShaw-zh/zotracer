@@ -85,7 +85,14 @@ function setup({
             days: 1,
             lastDay: null,
           }),
-          listNotifications: async () => notifications,
+          listNotifications: async ({
+            limit = 50,
+            offset = 0,
+            unreadOnly = false,
+          } = {}) =>
+            notifications
+              .filter((item) => !unreadOnly || item.readAt === null)
+              .slice(offset, offset + limit),
           countUnreadNotifications: async () =>
             notifications.filter((row) => row.readAt === null).length,
           markNotificationRead: async (id) => {
@@ -185,6 +192,28 @@ function setup({
     },
   };
 }
+
+test("the sidebar follows the active library view and uses the window for reader tabs", async () => {
+  const ui = setup();
+  const win = ui.window();
+  await ui.manager.registerStatusWidget(win);
+  const { getTarget } = ui.captured[0].sharedSidebar;
+  win.document.getElementById = (id) => ({ id });
+  win.Zotero_Tabs = { selectedType: "library" };
+  assert.equal(getTarget().host.id, "zotero-item-pane");
+  win.Zotero_Tabs.selectedIsLibrary = true;
+  win.ZoteroPane = {
+    libraryView: { getElement: (id) => ({ id: id + "-tab2" }) },
+  };
+  assert.equal(getTarget().host.id, "zotero-item-pane-tab2");
+  assert.equal(getTarget().splitter.id, "zotero-items-splitter-tab2");
+  win.ZoteroPane.libraryView.getElement = () => null;
+  assert.equal(getTarget(), undefined);
+  win.Zotero_Tabs.selectedIsLibrary = false;
+  win.Zotero_Tabs.selectedType = "reader";
+  assert.equal(getTarget().host.id, "zotero-context-pane");
+  await ui.manager.unregisterUI();
+});
 
 test("every metric slot gets a real caption, never undefined", async () => {
   const ui = setup();
@@ -834,4 +863,31 @@ test("upgrade messages retain their target version for the release history", asy
   const { items } = await ui.captured[0].getUpdates();
   assert.equal(items[0].releaseVersion, "2.1.0");
   assert.equal(items[0].title, "ZoTracer v2.1.0");
+});
+
+test("the inbox can reach older unread entries and load additional date groups", async () => {
+  const notifications = Array.from({ length: 67 }, (_, i) => ({
+    ...radarUpdate,
+    id: "radar:" + i,
+    createdAt: +new Date(2026, 10, i < 50 ? 30 : 29, 7, 15),
+    readAt: i >= 50 ? null : 1,
+  }));
+  const ui = setup({ language: "zh-CN", notifications });
+  await ui.manager.registerStatusWidget(ui.window());
+  const { getUpdates } = ui.captured[0];
+  const initial = await getUpdates({ limit: 25 });
+  assert.equal(initial.items.length, 25);
+  assert.equal(initial.hasMore, true);
+  assert.equal(initial.unread, 17);
+  const older = await getUpdates({ limit: 75 });
+  assert.equal(older.items.length, 67);
+  assert.equal(older.hasMore, false);
+  assert.equal(new Set(older.items.map((r) => r.id)).size, 67);
+  assert.notEqual(older.items[0].day, older.items[52].day);
+  assert.match(older.items[52].time, /7:15/);
+  const filtered = await getUpdates({ unreadOnly: true, limit: 25 });
+  assert.equal(filtered.items.length, 17);
+  assert.equal(filtered.items[0].id, "radar:50");
+  assert.equal(filtered.items[0].recommendationCount, "3");
+  assert.equal(filtered.hasMore, false);
 });

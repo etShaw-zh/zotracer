@@ -161,3 +161,85 @@ test("changing only the model does not discard a saved key that is still loading
   assert.equal(store.get().apiKey, "vault-key");
   assert.equal(store.get().model, "edited-model");
 });
+
+test("saved model and pending edits follow the current provider, endpoint and credential", async () => {
+  const f = setup();
+  const { store } = f;
+  const initial = store.get();
+  assert.equal(store.savedModel(), null);
+  assert.equal(store.hasChanges(), false);
+  await store.loadKey();
+  assert.equal(store.hasChanges(), false);
+  store.update({ apiKey: "saved-key" });
+  assert.equal(store.hasChanges(), true);
+  await store.save();
+  const expected = { provider: initial.provider, model: initial.model };
+  assert.deepEqual(store.savedModel(), expected);
+  assert.equal(store.hasChanges(), false);
+  store.update({ apiKey: "another-key" });
+  assert.equal(store.hasChanges(), true);
+  store.update({ apiKey: "saved-key" });
+  assert.equal(store.hasChanges(), false);
+  store.update({ model: "changed" });
+  assert.equal(store.hasChanges(), true);
+  assert.deepEqual(store.savedModel(), expected);
+  store.update({ model: initial.model });
+  assert.equal(store.hasChanges(), false);
+  store.update({ endpoint: "https://proxy.example/v1" });
+  await store.loadKey();
+  assert.equal(store.hasChanges(), true);
+  assert.equal(store.get().apiKey, "");
+  store.update({ endpoint: initial.endpoint });
+  assert.equal(store.hasChanges(), false);
+  await store.selectProvider("deepseek");
+  assert.equal(store.hasChanges(), true);
+  assert.deepEqual(store.savedModel(), expected);
+  await store.selectProvider("openai");
+  assert.equal(store.hasChanges(), false);
+  const restored = api.createStore(f.options);
+  assert.deepEqual(restored.savedModel(), expected);
+  await restored.loadKey();
+  assert.equal(restored.hasChanges(), false);
+  restored.update({ apiKey: "" });
+  assert.equal(restored.hasChanges(), true);
+  await restored.save();
+  assert.equal(restored.hasChanges(), false);
+});
+
+test("dirty edits survive late key reads and save failures without claiming a new saved model", async () => {
+  const f = setup();
+  const initial = f.store.get();
+  f.store.update({ apiKey: "valid-key" });
+  await f.store.save();
+  const loaded = Promise.withResolvers();
+  const store = api.createStore({
+    ...f.options,
+    readKey: () => loaded.promise,
+    write: () => {
+      throw Error("mock write error");
+    },
+  });
+  const loading = store.loadKey();
+  store.update({ apiKey: "temporary-key" });
+  loaded.resolve("valid-key");
+  await loading;
+  assert.equal(store.get().apiKey, "temporary-key");
+  assert.equal(store.hasChanges(), true);
+  store.update({ apiKey: "valid-key" });
+  assert.equal(store.hasChanges(), false);
+  store.update({ model: "new-model" });
+  await assert.rejects(store.save());
+  assert.equal(store.hasChanges(), true);
+  assert.equal(store.savedModel().model, initial.model);
+});
+
+test("a preset is not an active model until saved, even with an existing key", async () => {
+  const f = setup();
+  const { provider, endpoint } = f.store.get();
+  f.vault.set(provider + endpoint, "existing-key");
+  await f.store.loadKey();
+  assert.equal(f.store.savedModel(), null);
+  assert.equal(f.store.hasChanges(), true);
+  await f.store.save();
+  assert.equal(f.store.hasChanges(), false);
+});

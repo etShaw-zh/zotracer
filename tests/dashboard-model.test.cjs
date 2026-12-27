@@ -490,6 +490,70 @@ test("only targeted calls count toward article, author and collection totals", (
   assert.deepEqual(groups.find((g) => g.id === "other").activityIDs, [-1]);
 });
 
+test("rankings sort reading and AI calls separately, including AI note and annotation tools", () => {
+  const hits = [rows[0], rows[1], rows[0]];
+  const activity = [
+    ...rows,
+    { ...aiRows[0], linkedArticles: hits },
+    ...aiRows.slice(4, 6).map((row) => ({ ...row, linkedArticles: [rows[1]] })),
+  ];
+  const ranks = model.rankArticles(activity).map((rank) => ({
+    ...rank,
+    share: rank.count / activity.length,
+  }));
+  assert.deepEqual(
+    ranks.map((r) => [r.id, r.count, r.reading, r.annotations, r.notes, r.ai]),
+    [
+      ["2:20", 4, 0, 1, 0, 3],
+      ["1:10", 3, 1, 0, 1, 1],
+    ],
+  );
+  for (const key of ["reading", "notes", "lastSeen"]) {
+    assert.equal(model.sortRows(ranks, key)[0].id, "1:10", key);
+    assert.equal(model.sortRows(ranks, key, "ascending")[0].id, "2:20", key);
+  }
+  for (const key of ["count", "annotations", "ai", "share"]) {
+    assert.equal(model.sortRows(ranks, key)[0].id, "2:20", key);
+    assert.equal(model.sortRows(ranks, key, "ascending")[0].id, "1:10", key);
+  }
+});
+
+test("top coverage follows the first three displayed ranks and counts overlapping hits once", () => {
+  const search = { ...aiRows[0], id: -8, linkedArticles: rows.slice(0, 2) };
+  const activity = [
+    ...rows,
+    search,
+    aiRows[0], // No target.
+    { ...rows[0], id: 4, articleId: 30, articleKey: "EXTRA030" },
+    { ...rows[0], id: 5, articleId: 40, articleKey: "EXTRA040" },
+  ];
+  const ranks = model.rankArticles(activity);
+  assert.equal(model.topActivityCoverage(activity, ranks), 5 / 7);
+  assert.equal(
+    model.topActivityCoverage(
+      activity,
+      model.sortRows(ranks, "count", "ascending"),
+    ),
+    4 / 7,
+  );
+  assert.equal(model.topActivityCoverage([], ranks), 0);
+  assert.equal(model.topActivityCoverage(activity, []), 0);
+  const shared = { id: 1, name: "Smith" };
+  const relations = [
+    { ...rows[0], authors: [shared, { id: 2, name: "Lee" }] },
+    { ...rows[1], authors: [shared] },
+  ];
+  const authors = model.rankEntities(activity, relations, "authors");
+  assert.deepEqual(
+    model.sortRows(authors, "articles").map((r) => [r.articles, r.count, r.ai]),
+    [
+      [2, 4, 1],
+      [1, 3, 1],
+    ],
+  );
+  assert.equal(model.topActivityCoverage(activity, authors), 4 / 7);
+});
+
 test("a search or batch contributes one call and one hit per distinct library article", () => {
   const a = {
     libraryId: 1,

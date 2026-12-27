@@ -1,0 +1,95 @@
+.settings-collections > summary {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.settings-collections > summary svg {
+  order: 1;
+  color: var(--muted);
+}
+.settings-collection-summary {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.settings-collection-pending,
+#settings-collections-status[data-error="true"] {
+  color: var(--settings-warning, #9d5c10);
+}
+:root[data-theme="dark"] .settings-collections {
+  --settings-warning: #ffc27c;
+}
+.settings-collection-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.settings-collection-tools input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+#settings-collections-only[aria-pressed="true"] {
+  color: var(--green);
+  border-color: currentColor;
+  background: var(--soft);
+}
+.settings-collections .settings-description {
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+/* The settings panel owns scrolling, including expanded collection paths. */
+.settings-collection-list {
+  margin: 8px 0 12px;
+}
+/* Bound sticky actions to the results so they never cover the search field.
+   On small windows allow every control to wrap and scroll in normal flow. */
+@media (min-height: 600px) {
+  @container (min-width: 560px) {
+    .settings-collection-results > .settings-row {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      margin-bottom: 0;
+      padding-block: 8px;
+      border-top: 1px solid var(--line);
+      background: var(--surface, var(--tone-ffffff, #fff));
+    }
+    .settings-collection-option input {
+      scroll-margin-block-end: 64px;
+    }
+  }
+}
+.settings-collection-option {
+  border-radius: 7px;
+  line-height: 1.5;
+}
+.settings-collection-option:focus-within {
+  background: var(--soft);
+}
+.settings-collection-option:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.settings-collection-inherited {
+  margin-inline-start: auto;
+  text-align: end;
+  max-width: 45%;
+  flex-shrink: 0;
+  font-size: 11px;
+}
+#settings-collections-status {
+  margin: 0 auto 0 0;
+  color: var(--green);
+}
+#settings-collections-status:empty {
+  display: none;
+}

@@ -1,6 +1,6 @@
 {
   "name": "zotracer",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "description": "Your research journey, at a glance: a local research history and dashboard for Zotero.",
   "config": {
     "addonName": "ZoTracer",
@@ -22,9 +22,7 @@
   "scripts": {
     "start": "zotero-plugin serve",
     "build": "zotero-plugin build",
-    "build:registry": "node scripts/build-registry.mjs",
     "build:site": "node scripts/build-site.mjs",
-    "build:feeds": "esbuild services/feeds/server.mjs --bundle --platform=node --target=node24 --format=cjs --outfile=dist/feeds/server.cjs",
     "lint:check": "prettier --check . && eslint .",
     "lint:fix": "prettier --write . && eslint . --fix",
     "release": "zotero-plugin release",
@@ -33,21 +31,17 @@
     "update-deps": "npm update --save"
   },
   "dependencies": {
-    "parse5": "7.3.0",
-    "saxes": "6.0.0",
     "zotero-plugin-toolkit": "^6.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
-    "ajv": "6.15.0",
     "esbuild": "^0.25.12",
     "eslint": "^10.16.0",
     "jsonc-parser": "3.3.1",
     "marked": "^17.0.6",
     "prettier": "^3.5.3",
     "sharp": "^0.35.6",
-    "smol-toml": "1.9.1",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.75.0",
     "yaml": "2.7.1",

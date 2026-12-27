@@ -31,8 +31,10 @@
         <span class="brand-name">ZOTRACER</span>
       </a>
       <a href="./{{HOME}}?lang={{LANG}}">{{t:guideHome}}</a>
-      <a href="./{{RESOURCES}}">{{t:navResources}}</a>
-      <a href="./{{OTHER_GUIDE}}" aria-label="{{t:langToggleLabel}}"
+      <a
+        id="guide-language"
+        href="./{{OTHER_GUIDE}}"
+        aria-label="{{t:langToggleLabel}}"
         >{{t:langButton}}</a
       >
     </header>
@@ -45,5 +47,18 @@
       </nav>
       <main id="main">{{GUIDE_BODY}}</main>
     </div>
+    <script>
+      // Old links target a translated span. Share only the stable heading ID.
+      const language = document.getElementById("guide-language");
+      function syncChapter() {
+        const heading = document
+          .querySelector("main :target")
+          ?.closest("h2, h3");
+        language.hash = heading?.id || "";
+      }
+      window.addEventListener("hashchange", syncChapter);
+      window.addEventListener("pageshow", syncChapter);
+      syncChapter();
+    </script>
   </body>
 </html>

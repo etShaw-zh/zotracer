@@ -200,9 +200,16 @@ function setup({
     open: () => {
       state.opened++;
     },
-    getUpdates: async () => {
+    getUpdates: async ({ unreadOnly, limit }) => {
       if (state.failUpdates) throw new Error("updates offline");
-      return state.updates;
+      const items = state.updates.items.filter(
+        (row) => !unreadOnly || row.unread,
+      );
+      return {
+        items: items.slice(0, limit),
+        unread: state.updates.unread,
+        hasMore: items.length > limit,
+      };
     },
     markAllUpdatesRead: async () => {
       state.markedAll++;
@@ -384,8 +391,7 @@ test("unread updates mark the pill and mark all read clears it", async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(ui.updateRows().length, 2);
   assert.equal(
-    ui.allInPanel((n) => n.attrs.class === "zotracer-panel-kicker").at(-1)
-      .textContent,
+    ui.inPanel((n) => n.attrs.id === "zotracer-updates-tab").textContent,
     "Updates · 2",
   );
   assert.equal(ui.markAllUpdates().attrs["data-hidden"], "false");
@@ -442,7 +448,8 @@ test("radar updates display an accessible indicator and never offer review dismi
     row.children[0].attrs["aria-label"],
     STRINGS.updates.kinds.radar,
   );
-  assert.equal(row.children[0].textContent, "◎");
+  assert.equal(row.children[0].children[0].name, "svg");
+  assert.equal(row.children[0].children[0].attrs["aria-hidden"], "true");
   assert.equal(ui.dismissButtons().length, 0);
 });
 
@@ -612,7 +619,7 @@ test("the menu marks the metrics currently in use", async () => {
   const ui = setup();
   await ui.handle.refresh();
   assert.equal(ui.item("primary", "today").getAttribute("checked"), "true");
-  assert.equal(ui.item("secondary", "none").getAttribute("checked"), "false");
+  assert.equal(ui.item("secondary", "none").getAttribute("checked"), null);
 });
 
 test("choosing a metric from the menu stores it and re-renders", async () => {
@@ -625,6 +632,8 @@ test("choosing a metric from the menu stores it and re-renders", async () => {
   );
   assert.equal(ui.slotValue("primary").textContent, "4");
   assert.equal(ui.slotLabel("primary").textContent, "Streak");
+  assert.equal(ui.item("primary", "today").getAttribute("checked"), null);
+  assert.equal(ui.item("primary", "streak").getAttribute("checked"), "true");
 });
 
 test("a left click opens the popover instead of the dashboard", async () => {
@@ -642,8 +651,15 @@ test("opening the inbox skips summary queries and keeps controls outside the lis
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(ui.state.summaryCalls, before);
   const head = ui.inPanel((n) => n.attrs.class === "zotracer-panel-head");
-  assert.equal(head.children[0].textContent, STRINGS.updates.title);
-  assert.equal(head.children.at(-1), ui.settingsButton());
+  assert.equal(head.children[0].attrs.class, "zotracer-updates-filter");
+  assert.equal(
+    ui.settingsButton().parentNode.attrs.class,
+    "zotracer-sidebar-tabs",
+  );
+  assert.equal(
+    ui.inPanel((n) => n.attrs.class === "zotracer-panel-kicker"),
+    undefined,
+  );
   assert.equal(ui.markAllUpdates().attrs["data-hidden"], "true");
   const footer = ui.inPanel((n) => n.attrs.class === "zotracer-panel-footer");
   assert.deepEqual(
@@ -756,7 +772,7 @@ test("navigation is an embedded persistent sidebar and does not read notificatio
   assert.equal(ui.panel.attrs["data-hidden"], "true");
 });
 
-test("footer generation sits left of Dashboard and prevents duplicate clicks", async () => {
+test("generation belongs to navigation and prevents duplicate clicks", async () => {
   let finish,
     calls = 0;
   const ui = setup({
@@ -780,8 +796,9 @@ test("footer generation sits left of Dashboard and prevents duplicate clicks", a
   ui.button.fire("click", { preventDefault() {} });
   await new Promise((resolve) => setTimeout(resolve, 0));
   const footer = ui.inPanel((n) => n.attrs.class === "zotracer-panel-footer");
-  const button = footer.children[0];
-  assert.equal(button.attrs.class, "zotracer-panel-generate");
+  const button = ui.inPanel((n) => n.attrs.class === "zotracer-panel-generate");
+  assert.equal(button.parentNode.parentNode.attrs.id, "zotracer-navigation");
+  assert.equal(footer.children.length, 1);
   assert.equal(footer.children.at(-1).attrs.class, "zotracer-panel-open");
   const task = button.listeners.get("click")();
   assert.equal(button.disabled, true);
@@ -796,4 +813,133 @@ test("footer generation sits left of Dashboard and prevents duplicate clicks", a
       .textContent,
     "Generated 2",
   );
+});
+
+test("the inbox filters older unread updates, groups dates, and keeps context on errors", async () => {
+  const items = Array.from({ length: 54 }, (_, index) => ({
+    ...REVIEW,
+    id: "item-" + index,
+    day: index < 50 ? "Feb 2" : "Feb 1",
+    time: "11:40",
+    unread: index >= 50,
+  }));
+  const ui = setup({ updates: { items, unread: 4 } });
+  await ui.handle.refresh();
+  ui.button.fire("click");
+  const wait = () => new Promise((resolve) => setImmediate(resolve));
+  await wait();
+  const find = (cls) => ui.inPanel((n) => n.attrs.class === "zotracer-" + cls);
+  assert.equal(ui.updateRows().length, 25);
+  for (const size of [50, 54]) {
+    find("updates-more").fire("click");
+    await wait();
+    assert.equal(ui.updateRows().length, size);
+  }
+  assert.equal(find("updates-more"), undefined);
+  assert.deepEqual(
+    ui
+      .allInPanel((n) => n.attrs.class === "zotracer-update-day")
+      .map((n) => n.textContent),
+    ["Feb 2", "Feb 1"],
+  );
+  assert.equal(find("update-time").textContent, "11:40");
+  find("updates-filter").fire("click");
+  await wait();
+  assert.equal(find("updates-filter").attrs["aria-pressed"], "true");
+  assert.equal(ui.updateRows().length, 4);
+  assert.equal(find("update-day").textContent, "Feb 1");
+  ui.state.failUpdates = true;
+  await ui.handle.refresh();
+  assert.equal(find("updates-error").attrs["data-hidden"], "false");
+  assert.equal(ui.updateRows().length, 4);
+  assert.equal(ui.dot.textContent, "4");
+  ui.state.failUpdates = false;
+  find("updates-retry").fire("click");
+  await wait();
+  assert.equal(find("updates-error").attrs["data-hidden"], "true");
+  ui.markAllUpdates().fire("click");
+  await wait();
+  assert.equal(ui.updateRows().length, 0);
+  assert.equal(find("updates-empty-title").textContent, "No unread updates");
+  find("updates-filter").fire("click");
+  await wait();
+  assert.equal(ui.updateRows().length, 25);
+  assert.equal(ui.state.markedAll, 1);
+});
+
+test("global title count is separate from the displayed scope and refreshes after AI work", async () => {
+  const { NAVIGATION_STRINGS } = loadTS("src/modules/navigationStrings.ts");
+  let pending = 3,
+    calls = 0;
+  const ui = setup({
+    navigation: {
+      strings: NAVIGATION_STRINGS["zh-CN"],
+      getDocuments: async () => [],
+      subscribe: () => () => {},
+      pendingTitleCount: async () => pending,
+      generateTitles: async () => {
+        calls++;
+        pending = 0;
+        return { status: "complete", generated: 3, total: 3, failed: 0 };
+      },
+    },
+  });
+  await ui.handle.refresh();
+  ui.button.fire("click");
+  await new Promise((resolve) => setImmediate(resolve));
+  const action = ui.inPanel((n) => n.attrs.class === "zotracer-panel-generate");
+  assert.equal(action.disabled, false);
+  assert.match(action.attrs.title, /全部待生成/);
+  assert.match(action.attrs["aria-label"], /共 3 条/);
+  assert.match(ui.button.attrs.title, /Agent/);
+  assert.match(ui.button.attrs.title, /右键/);
+  await action.listeners.get("click")();
+  assert.equal(action.disabled, true);
+  assert.match(action.attrs["aria-label"], /共 0 条/);
+  action.fire("click");
+  assert.equal(calls, 1);
+  ui.inPanel((n) => n.attrs.id === "zotracer-updates-tab").fire("click");
+  assert.equal(action.parentNode.parentNode.attrs["data-hidden"], "true");
+});
+
+test("navigation and updates reserve scrollbar space before the lists overflow", () => {
+  const css = require("node:fs").readFileSync(
+    "addon/content/statusWidget.css",
+    "utf8",
+  );
+  const lists =
+    css.match(
+      /\.zotracer-nav-list,\s*\.zotracer-updates-list\s*\{([^}]*)\}/,
+    )?.[1] ?? "";
+  assert.match(lists, /overflow-y:\s*auto;/);
+  assert.match(lists, /scrollbar-gutter:\s*stable;/);
+});
+
+test("sidebar translations cover navigation, alerts and generation scope", () => {
+  const { NAVIGATION_STRINGS: catalog } = loadTS(
+    "src/modules/navigationStrings.ts",
+  );
+  for (const [locale, strings] of Object.entries(catalog)) {
+    for (const key of [
+      "emptyHint",
+      "viewUpdates",
+      "noCurrent",
+      "noCurrentHint",
+      "pendingAll",
+      "statusHint",
+      "aiTitles",
+      "activityScope",
+      "generateScope",
+      "refreshFailed",
+      "unreadOnly",
+      "noUnread",
+      "updatesFailed",
+      "retry",
+      "moreUpdates",
+      "countFailed",
+    ]) {
+      assert.ok(strings[key], locale + " " + key);
+    }
+    assert.match(strings.pendingAll, /\{count\}/);
+  }
 });

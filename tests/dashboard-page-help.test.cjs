@@ -10,12 +10,13 @@ const routes = [
   ["rankings", null, "rankings"],
   ["milestones", null, "milestones"],
   ["reports", null, "reports"],
+  ["profile", null, "radar-profile"],
   ["insights", "latest", "radar"],
   ["insights", "profile", "radar-profile"],
   ["insights", "settings", "radar-settings"],
-  ["journal-radar", null, "journal-radar"],
   ["connectors", null, "connectors"],
-  ["skills", null, "skills"],
+  ["feedback", null, "feedback"],
+  ["share", null, "share"],
   ["settings", "personal", "settings-general"],
   ["settings", "status", "settings-status"],
   ["settings", "app", "settings-data"],
@@ -43,6 +44,7 @@ test("absent or untrusted sections fall back to the parent without including use
     base + ".html#settings",
   );
   assert.equal(guideURL(secret, "ai", "en-GB"), base + ".html#dashboard");
+  assert.equal(guideURL("skills", null, "en-US"), base + ".html#dashboard");
 });
 
 function dashboard(launchURL, dialogs = {}) {
@@ -79,10 +81,10 @@ test("the guide follows the current subpage when clicked and leaves the draft un
   const urls = [];
   const { ui, click } = dashboard((url) => urls.push(url));
   assert.deepEqual(urls, []);
-  ui.view = "insights";
-  ui.panel = "profile";
+  ui.view = "profile";
   ui.draft = "PRIVATE";
   await click();
+  ui.view = "insights";
   ui.panel = "settings";
   await click();
   ui.view = "settings";
@@ -132,28 +134,27 @@ test("the link is selectable when neither launch nor clipboard is available", as
   assert.deepEqual(prompts, [base + ".html#activity"]);
 });
 
-test("the tool chapters use the current tracking and skill management controls", () => {
-  const { readFileSync } = require("node:fs");
-  const { renderGuideBody } = require("../site/scripts/guide.mjs");
-  for (const [locale, file] of [
-    ["en-US", "doc/guide.md"],
-    ["zh-CN", "doc/guide-zhCN.md"],
-  ]) {
-    const { body } = renderGuideBody(readFileSync(file, "utf8"));
-    const labels = l10n.tables[locale];
-    for (const [view, keys] of [
-      ["connectors", ["tools-configured", "tools-tracking", "mcp-connect"]],
-      [
-        "skills",
-        ["tools-range", "tools-include", "tools-exclude", "tools-restore"],
-      ],
-    ]) {
-      const section = body.split('id="' + view + '"')[1].split("<h2")[0];
-      for (const key of ["tools-mine", "tools-rescan", ...keys])
-        assert.ok(
-          section.includes(labels[key]),
-          file + " #" + view + " missing " + key,
-        );
-    }
+test("dialog help opens its own chapter and never includes a draft or the underlying page", async (t) => {
+  t.mock.method(l10n, "locale", () => "zh-CN");
+  const urls = [];
+  const { ui } = dashboard((url) => urls.push(url));
+  ui.node = () => ({
+    append() {},
+    setAttribute(k, v) {
+      this[k] = v;
+    },
+    addEventListener(k, handler) {
+      this[k] = handler;
+    },
+  });
+  ui.icon = (name) => name;
+  ui.draft = "PRIVATE";
+  for (const view of ["share", "milestones", "reports", "feedback"]) {
+    const button = ui.dialogGuide(view);
+    assert.ok(button["aria-label"]);
+    await button.click();
+    assert.equal(urls.at(-1), base + "-zh.html#" + view);
   }
+  assert.equal(ui.draft, "PRIVATE");
+  assert.equal(ui.view, "activity");
 });

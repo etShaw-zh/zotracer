@@ -53,6 +53,13 @@
 .guide main :is(h1, h2, h3, strong) {
   color: var(--ink);
 }
+.guide main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guide main :is(h2, h3, h2 span) {
+  scroll-margin-top: 20px;
+}
 .guide main h1 {
   margin: 0;
   font-size: clamp(28px, 4vw, 42px);

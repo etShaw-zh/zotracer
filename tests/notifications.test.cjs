@@ -80,6 +80,32 @@ test("new report indicators are scoped to unread months and years, including iss
   assert.deepEqual(await repo.unreadReportIds(), []);
 });
 
+test("unread filters apply before paging and preserve stable order for equal timestamps", async () => {
+  const { repo } = await setup();
+  for (let n = 0; n < 56; n++)
+    await repo.add({
+      id: "system:" + String(n).padStart(2, "0"),
+      kind: "system",
+      createdAt: 120,
+      readAt: n < 4 ? null : 200,
+    });
+  const page = async (options) =>
+    Array.from(await repo.list(options), (row) => row.id);
+  assert.equal((await page({ limit: 50 })).length, 50);
+  assert.deepEqual(await page({ limit: 2, offset: 50 }), [
+    "system:05",
+    "system:04",
+  ]);
+  assert.deepEqual(await page({ limit: 2, offset: 2, unreadOnly: true }), [
+    "system:01",
+    "system:00",
+  ]);
+  assert.deepEqual(await page({ limit: 2, offset: -1, unreadOnly: true }), [
+    "system:03",
+    "system:02",
+  ]);
+});
+
 test("updates are newest first and read state is explicit", async () => {
   const { repo } = await setup();
   await repo.add({

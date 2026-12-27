@@ -30,6 +30,13 @@ for (const [name, legacy] of Object.entries(aliases)) {
     const { body, nav } = renderGuideBody(source);
     const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length);
+    const { shots } = require("../site/content/media.json");
+    for (const [key, shot] of Object.entries(shots)) {
+      assert.ok(
+        ids.includes(shot.chapter),
+        name + " missing chapter for " + key,
+      );
+    }
     for (const id of [
       ...legacy,
       "dashboard",
@@ -39,12 +46,13 @@ for (const [name, legacy] of Object.entries(aliases)) {
       "rankings",
       "milestones",
       "reports",
+      "share",
+      "feedback",
       "connectors",
       "skills",
       "radar",
       "radar-profile",
       "radar-settings",
-      "journal-radar",
       "settings",
       "settings-general",
       "settings-status",
@@ -62,97 +70,37 @@ for (const [name, legacy] of Object.entries(aliases)) {
     for (const [, id] of nav.matchAll(/href="#([^"]+)"/g))
       assert.ok(ids.includes(id));
   });
-
-  test(
-    name + " connects feed setup with screening and explains manual recovery",
-    () => {
-      const { renderGuideBody } = require("../site/scripts/guide.mjs");
-      const { body } = renderGuideBody(readFileSync("doc/" + name, "utf8"));
-      const radar = body.split('id="radar"')[1].split('id="journal-radar"')[0];
-      const journal = body
-        .split('id="journal-radar"')[1]
-        .split('id="reports"')[0];
-      const zh = name === "guide-zhCN.md";
-      assert.ok(radar.includes(zh ? "查找期刊" : "Find journals"));
-      for (const label of zh
-        ? [
-            "订阅到 Zotero",
-            "目录未收录",
-            "推荐到社区",
-            "在 Zotero 查看",
-            "文件 → 新建订阅 → 从网址",
-            "重试更新",
-            "推荐设置",
-          ]
-        : [
-            "Subscribe in Zotero",
-            "Not in catalog",
-            "Suggest to the community",
-            "View in Zotero",
-            "File → New Feed → From URL",
-            "Retry update",
-            "Schedule",
-          ]) {
-        assert.ok(journal.includes(label), label);
-      }
-    },
-  );
 }
 
-test("published docs link to the community resources page and contribution workflow", () => {
-  const checks = {
-    "README.md": [
-      "https://zotracer.xiaojianjun.cn/resources.html",
-      "registry/CONTRIBUTING.md",
-    ],
-    "README-zhCN.md": [
-      "https://zotracer.xiaojianjun.cn/resources-zh.html",
-      "registry/CONTRIBUTING.md",
-    ],
-    "CONTRIBUTING.md": [
-      "community resources page",
-      "registry-journal-request.yml",
-      "registry-journal.yml",
-      "registry-problem.yml",
-      "registry-tool.yml",
-      "registry/CONTRIBUTING.md",
-      "no development environment",
-    ],
-    "doc/guide.md": [
-      "community resources page",
-      "https://zotracer.xiaojianjun.cn/resources.html",
-      "registry/CONTRIBUTING.md",
-    ],
-    "doc/guide-zhCN.md": [
-      "官网社区资源页",
-      "https://zotracer.xiaojianjun.cn/resources-zh.html",
-      "registry/CONTRIBUTING.md",
-    ],
-    "registry/CONTRIBUTING.md": [
-      "任务、认领与回复",
-      "needs-source",
-      "needs-triage",
-      "good first issue",
-      "no-code",
-      "认领",
-      "交接",
-      "community/tasks.json",
-      "registry-journal-request.yml",
-    ],
-  };
-  for (const [file, needles] of Object.entries(checks)) {
-    const source = readFileSync(file, "utf8");
-    for (const needle of needles)
-      assert.ok(source.includes(needle), file + " missing " + needle);
+test("language switching and dashboard links share the same chapter IDs", () => {
+  const { renderGuideBody } = require("../site/scripts/guide.mjs");
+  const { guideURL } = require("../src/dashboard/page-help.mjs");
+  const chapters = Object.keys(aliases).map((name) => {
+    const { body } = renderGuideBody(readFileSync("doc/" + name, "utf8"));
+    return [...body.matchAll(/<h[23] id="([^"]+)"/g)].map((m) => m[1]);
+  });
+  assert.deepEqual(chapters[0], chapters[1]);
+  for (const [view, tabs] of Object.entries({
+    overview: [null],
+    activity: [null],
+    rankings: [null],
+    milestones: [null],
+    reports: [null],
+    connectors: [null],
+    profile: [null],
+    share: [null],
+    feedback: [null],
+    insights: ["latest", "settings"],
+    settings: ["personal", "status", "app", "ai", "developer"],
+  })) {
+    for (const tab of tabs) {
+      const id = new URL(guideURL(view, tab, "en-US")).hash.slice(1);
+      assert.ok(
+        id !== "dashboard" && chapters[0].includes(id),
+        view + "/" + tab,
+      );
+    }
   }
-  const template = readFileSync("site/resources.html", "utf8");
-  for (const form of [
-    "registry-journal-request.yml",
-    "registry-journal.yml",
-    "registry-problem.yml",
-    "registry-tool.yml",
-  ])
-    assert.ok(template.includes(form), form);
 });
 
 test("a translated heading may change without changing either ID", () => {

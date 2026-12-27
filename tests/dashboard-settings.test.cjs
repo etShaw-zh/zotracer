@@ -134,7 +134,7 @@ function frontend(options = {}) {
     Collections: options.collections,
     Prefs: {
       get: (key) => prefs.get(key),
-      set: options.setPref ?? ((key, value) => prefs.set(key, value)),
+      set: (key, value) => prefs.set(key, value),
     },
     HTTP: {
       request: async () => {
@@ -156,7 +156,13 @@ function frontend(options = {}) {
   };
   const ui = {
     view: "settings",
-    bind() {},
+    init() {
+      if (!this.bound) this.bind();
+      return options.initialLoad || Promise.resolve();
+    },
+    bind() {
+      this.bound = true;
+    },
     byId: (id) => {
       if (id === "settings-view") return host;
       if (id === "dashboard-version") return version;
@@ -179,6 +185,7 @@ function frontend(options = {}) {
   };
   if (options.onboardingGate) ui.onboardingGate = options.onboardingGate;
   const win = {
+    confirm: options.confirm,
     browsingContext: { id: "dashboard-context" },
     document: { activeElement: { id: "" } },
     location: {
@@ -188,6 +195,7 @@ function frontend(options = {}) {
   api.attach(ui, zotero, win);
   return {
     ui,
+    win,
     host,
     prefs,
     launched,
@@ -195,6 +203,7 @@ function frontend(options = {}) {
     loaded,
     manager,
     themeCalls,
+    zotero,
     setFile: (file) => (nextFile = file),
     find: (id) => host.all().find((node) => node.id === id),
     texts: () => host.all().map((node) => String(node.textContent)),
@@ -291,7 +300,11 @@ test("the status bar section stores the pill preferences", async () => {
     false,
   );
 
+  assert.equal(f.find("settings-status-primary").disabled, true);
+  toggle.checked = true;
+  toggle.listeners.change();
   const primary = f.find("settings-status-primary");
+  assert.equal(primary.disabled, false);
   assert.equal(primary.value, "today");
   primary.value = "streak";
   primary.listeners.change();
@@ -393,70 +406,6 @@ test("the updates section honours stored notification preferences", async () => 
   assert.equal(f.find("settings-updates-related").checked, false);
 });
 
-test("community updates default on and remain independent of plugin updates", async () => {
-  const f = frontend();
-  f.ui.renderSettings();
-  await flush();
-  const toggle = f.find("settings-registry-auto");
-  assert.equal(toggle.checked, true);
-  assert.equal(toggle.attributes.role, "switch");
-  toggle.checked = false;
-  toggle.listeners.change();
-  assert.equal(
-    f.prefs.get("extensions.zotero.zotracer.dashboard.registryAutoUpdate"),
-    false,
-  );
-  assert.equal(f.find("settings-auto-update").checked, false);
-  f.ui.renderSettings();
-  await flush();
-  assert.equal(f.find("settings-registry-auto").checked, false);
-});
-
-test("library recommendations default on and only change their own preference", async () => {
-  const key = "extensions.zotero.zotracer.dashboard.journalRecommendations";
-  const f = frontend({
-    prefs: [
-      ["extensions.zotero.zotracer.dashboard.registryAutoUpdate", false],
-      ["extensions.zotero.zotracer.dashboard.excludedCollections", '["1:ABC"]'],
-    ],
-  });
-  f.ui.renderSettings();
-  await flush();
-  const before = [...f.prefs];
-  const toggle = f.find("settings-journal-recommendations");
-  assert.ok(toggle);
-  assert.equal(toggle.attributes.role, "switch");
-  assert.equal(toggle.checked, true);
-  toggle.checked = false;
-  toggle.listeners.change();
-  assert.deepEqual([...f.prefs], [...before, [key, false]]);
-
-  f.ui.renderSettings();
-  await flush();
-  const restored = f.find("settings-journal-recommendations");
-  assert.equal(restored.checked, false);
-  restored.checked = true;
-  restored.listeners.change();
-  assert.deepEqual([...f.prefs], [...before, [key, true]]);
-  assert.deepEqual(f.loaded, []);
-});
-
-test("a failed preference write does not claim recommendations are off", async () => {
-  const f = frontend({
-    setPref() {
-      throw Error("Preferences unavailable");
-    },
-  });
-  f.ui.renderSettings();
-  await flush();
-  const toggle = f.find("settings-journal-recommendations");
-  assert.ok(toggle);
-  toggle.checked = false;
-  toggle.listeners.change();
-  assert.equal(toggle.checked, true);
-  assert.deepEqual(f.loaded, [["notice", "Could not update", "error"]]);
-});
-
 test("toggles persist the automatic update and debug preferences", async () => {
   const f = frontend();
   f.ui.renderSettings();
@@ -508,7 +457,7 @@ test("an up-to-date install and a failed check report their own state", async ()
   await flush();
   current.find("settings-check-update").listeners.click();
   await flush();
-  assert.ok(current.texts().some((text) => text.includes("up to date")));
+  assert.ok(current.texts().some((text) => /up to date/i.test(text)));
 
   const failing = frontend({
     release: () => {
@@ -677,13 +626,87 @@ test("background refresh waits for automatic Chartero import", async () => {
   f.manager.getCharteroImportStatus = async () => null;
   f.manager.startCharteroImport = () =>
     new Promise((resolve) => (finish = resolve));
-  f.ui.bind();
+  await f.ui.init();
   await flush();
-  assert.equal(f.loaded.length, 0);
+  assert.equal(f.loaded.filter(([name]) => name === "load").length, 0);
   assert.equal(typeof finish, "function");
   finish({ status: "complete", imported: 2, skipped: 0 });
   await flush();
   assert.ok(f.loaded.some((entry) => entry[0] === "load"));
+});
+
+test("background recovery preserves the first dashboard route and never competes with the wizard", async () => {
+  let ready;
+  const f = frontend({
+    initialLoad: new Promise((resolve) => (ready = resolve)),
+  });
+  const pending = f.ui.init();
+  await flush();
+  assert.deepEqual(f.loaded, []);
+  ready();
+  await pending;
+  await flush();
+  assert.deepEqual(f.loaded, [["load"]]);
+
+  const firstRun = frontend();
+  firstRun.ui.onboardingActive = true;
+  firstRun.ui.bind();
+  firstRun.ui.onboardingActive = false;
+  await firstRun.ui.init();
+  await flush();
+  assert.deepEqual(firstRun.loaded, []);
+});
+
+test("leaving setup reuses pending work and refreshes once, even after a partial failure", async () => {
+  const f = frontend();
+  f.ui.view = "activity";
+  f.ui.loadData = async (options) => f.loaded.push(["load", options]);
+  let starts = 0,
+    finish;
+  f.manager.startHistoryBackfill = f.manager.startCharteroImport = async () => {
+    starts++;
+  };
+  const jobs = [
+    Promise.reject(new Error("private storage error")),
+    new Promise((resolve) => (finish = resolve)),
+  ];
+  const watching = f.ui.watchBackgroundRecovery(jobs);
+  f.ui.watchBackgroundRecovery(jobs);
+  await flush();
+  assert.equal(f.loaded.filter(([name]) => name === "load").length, 0);
+  assert.equal(f.loaded.filter(([, , kind]) => kind === "loading").length, 1);
+  finish({ status: "complete", imported: 5 });
+  await watching;
+  assert.equal(starts, 0);
+  assert.deepEqual(
+    f.loaded.filter(([name]) => name === "load"),
+    [["load", { keepPage: true }]],
+  );
+  const [, message, kind] = f.loaded.at(-1);
+  assert.equal(kind, "error");
+  assert.match(message, /Settings .* Data/);
+  assert.doesNotMatch(message, /private storage/);
+});
+
+test("background recovery stays quiet for a completed library or a closed dashboard", async () => {
+  const f = frontend();
+  const complete = async () => ({ status: "complete" });
+  f.manager.getHistoryBackfillStatus = f.manager.getCharteroImportStatus =
+    complete;
+  let finish;
+  f.manager.startHistoryBackfill = complete;
+  f.manager.startCharteroImport = () =>
+    new Promise((resolve) => (finish = resolve));
+  const watch = f.ui.watchBackgroundRecovery();
+  await flush();
+  assert.deepEqual(f.loaded, []);
+  finish(await complete());
+  await watch;
+  assert.deepEqual(f.loaded, []);
+  const pending = f.ui.watchBackgroundRecovery([complete(), complete()]);
+  f.win.closed = true;
+  await pending;
+  assert.deepEqual(f.loaded, []);
 });
 
 test("Chartero reading labels preserve shared attribution and reading detail", () => {
@@ -878,7 +901,7 @@ test("a restored dashboard can discover and install another update", async () =>
   assert.equal(installs, 1);
 });
 
-test("the setup guide can be reopened from the developer panel", async () => {
+test("an unavailable setup guide reports a problem and leaves completion intact", async () => {
   const f = frontend({
     prefs: [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],
   });
@@ -894,16 +917,33 @@ test("the setup guide can be reopened from the developer panel", async () => {
   await flush();
   assert.equal(
     f.prefs.get("extensions.zotero.zotracer.dashboard.onboardingCompleted"),
-    false,
+    true,
   );
-  const status = f
-    .find("settings-panel-developer")
-    .all()
-    .filter((node) => node.className === "settings-status" && !node.hidden);
-  assert.ok(
-    status.some((node) => node.textContent.length > 0),
-    "reopening confirms what happens next",
-  );
+  const status = f.find("settings-onboarding-status");
+  assert.equal(status.hidden, false);
+  assert.match(status.textContent, /try again/i);
+});
+
+test("a failed guide launch releases its overlay without scheduling a new first run", async () => {
+  let closed = false;
+  const completed = "extensions.zotero.zotracer.dashboard.onboardingCompleted";
+  const f = frontend({
+    prefs: [[completed, true]],
+    onboardingGate: {
+      async open() {
+        throw new Error("failed to open guide");
+      },
+      close() {
+        closed = true;
+      },
+    },
+  });
+  f.ui.renderSettings();
+  await flush();
+  await f.find("settings-onboarding-reopen").listeners.click();
+  assert.equal(closed, true);
+  assert.equal(f.prefs.get(completed), true);
+  assert.equal(f.find("settings-onboarding-status").hidden, false);
 });
 
 test("reopening the setup guide opens it in place when the gate is present", async () => {
@@ -924,7 +964,7 @@ test("reopening the setup guide opens it in place when the gate is present", asy
   assert.equal(opened, 1, "the gate is asked to open immediately");
   assert.equal(
     f.prefs.get("extensions.zotero.zotracer.dashboard.onboardingCompleted"),
-    false,
+    true,
   );
   assert.equal(
     f.find("settings-onboarding-status").hidden,
@@ -979,4 +1019,309 @@ test("collection picker shows nested paths and applies or clears exclusions", as
   f.find("settings-collections-clear").listeners.click();
   await f.find("settings-collections-apply").listeners.click();
   assert.equal(f.prefs.get(pref), "[]");
+});
+
+test("settings tabs keep related controls together, with a scoped data summary and diagnostics", async () => {
+  const f = frontend({
+    prefs: [
+      [
+        "extensions.zotero.zotracer.dashboard.lastUpdateCheck",
+        String(Date.now()),
+      ],
+    ],
+  });
+  f.ui.renderSettings();
+  await flush();
+  const groups = (name) =>
+    f.find("settings-panel-" + name).children.map((g) => g.id);
+  assert.deepEqual(groups("personal"), [
+    "settings-group-interface",
+    "settings-group-scope",
+    "settings-group-update",
+  ]);
+  assert.deepEqual(groups("developer"), [
+    "settings-group-diagnostics",
+    "settings-group-help",
+  ]);
+  assert.equal(
+    f.find("settings-check-update").textContent,
+    "Check for updates",
+  );
+  assert.match(
+    f
+      .find("settings-group-update")
+      .all()
+      .map((e) => e.textContent)
+      .join(" "),
+    /Last checked/,
+  );
+  const top = f.find("settings-data-overview");
+  assert.deepEqual(
+    top.children.map((n) => n.children[1].textContent),
+    ["10", "3", "4", "2"],
+  );
+  assert.equal(top.children[0].children[0].textContent, "Raw activity records");
+  assert.equal(top.children[0].children[1].title, "10");
+  assert.equal(
+    f
+      .find("settings-statistics-details")
+      .all()
+      .filter((n) => n.className === "settings-stat").length,
+    3,
+  );
+  assert.ok(
+    f
+      .find("settings-group-diagnostics")
+      .all()
+      .some((n) => n.id === "settings-technical-details"),
+  );
+});
+
+test("the status pill previews real values and the disabled state preserves both choices", async () => {
+  const f = frontend();
+  f.manager.getActivitySummary = async () => ({
+    today: 0,
+    streak: 4,
+    total: 17000,
+  });
+  f.ui.renderSettings();
+  await flush();
+  f.find("settings-tab-status").listeners.click();
+  await flush();
+  const pill = f.find("settings-preview");
+  const values = () =>
+    pill
+      .all()
+      .filter((n) => n.tag === "strong")
+      .map((n) => n.textContent);
+  assert.deepEqual(values(), ["0", "4"]);
+  const first = f.find("settings-status-primary"),
+    second = f.find("settings-status-secondary");
+  first.value = "total";
+  first.listeners.change();
+  second.value = "none";
+  second.listeners.change();
+  assert.deepEqual(values(), ["17000"]);
+  const toggle = f.find("settings-status-enabled");
+  toggle.checked = false;
+  toggle.listeners.change();
+  assert.equal(first.disabled, true);
+  assert.equal(second.disabled, true);
+  assert.equal(pill.getAttribute("aria-disabled"), "true");
+  assert.equal(first.value, "total");
+  toggle.checked = true;
+  toggle.listeners.change();
+  assert.equal(second.disabled, false);
+  assert.equal(second.value, "none");
+  assert.equal(pill.getAttribute("aria-disabled"), "false");
+});
+
+test("review preferences keep the related-tag choice when the reminder is off", async () => {
+  const f = frontend({
+    prefs: [
+      ["extensions.zotero.zotracer.updates.related", true],
+      ["extensions.zotero.zotracer.updates.rediscover", false],
+    ],
+  });
+  f.ui.renderSettings();
+  await flush();
+  const child = f.find("settings-updates-related");
+  const parent = f.find("settings-updates-rediscover");
+  assert.equal(child.disabled, true);
+  assert.equal(child.checked, true);
+  parent.checked = true;
+  parent.listeners.change();
+  assert.equal(child.disabled, false);
+  parent.checked = false;
+  parent.listeners.change();
+  await flush();
+  assert.equal(child.disabled, true);
+  assert.equal(child.checked, true);
+  assert.equal(f.find("settings-updates-rediscover-feedback").textContent, "");
+});
+
+test("failed preferences roll back without showing success or requesting a reload", async () => {
+  const f = frontend();
+  f.ui.renderSettings();
+  await flush();
+  f.zotero.Prefs.set = () => {
+    throw new Error("private");
+  };
+  const language = f.find("settings-language");
+  language.value = "zh-CN";
+  language.listeners.change();
+  assert.equal(f.find("settings-language").value, "auto");
+  assert.equal(f.find("settings-language-reload").hidden, true);
+  const select = f.find("settings-status-secondary");
+  select.value = "none";
+  select.listeners.change();
+  assert.equal(select.value, "streak");
+  for (const id of [
+    "settings-status-enabled",
+    "settings-updates-monthly",
+    "settings-debug-logging",
+    "settings-auto-update",
+  ]) {
+    const el = f.find(id);
+    const prev = el.checked;
+    el.checked = !prev;
+    el.listeners.change();
+    assert.equal(f.find(id).checked, prev);
+    assert.match(f.find(id + "-feedback").textContent, /Could not save/);
+  }
+  for (const id of ["settings-language", "settings-status-secondary"])
+    assert.match(f.find(id + "-feedback").textContent, /Could not save/);
+  assert.doesNotMatch(f.texts().join(" "), /private/);
+  assert.equal(f.manager.reportKinds.length, 0);
+});
+
+test("the affected reminder distinguishes saved preferences from notification creation errors", async () => {
+  const f = frontend();
+  f.manager.ensureReportNotification = async () => {
+    throw new Error("private");
+  };
+  f.ui.renderSettings();
+  await flush();
+  const toggle = f.find("settings-updates-monthly");
+  toggle.checked = true;
+  toggle.listeners.change();
+  await flush();
+  assert.equal(
+    f.prefs.get("extensions.zotero.zotracer.updates.monthlyReview"),
+    true,
+  );
+  assert.match(
+    f.find("settings-updates-monthly-feedback").textContent,
+    /Settings saved.*reminder/,
+  );
+  assert.equal(f.find("settings-updates-annual-feedback").textContent, "");
+});
+
+test("a completed empty history check is clear and still exposes its exact skipped count", async () => {
+  const f = frontend();
+  f.manager.getHistoryBackfillStatus = async () => ({
+    status: "complete",
+    imported: 0,
+    skipped: 12015,
+  });
+  f.manager.getCharteroImportStatus = async () => ({
+    status: "complete",
+    imported: 0,
+    skipped: 569,
+  });
+  f.ui.renderSettings();
+  await flush();
+  for (const [source, n] of [
+    ["history", 12015],
+    ["chartero", 569],
+  ]) {
+    const line = f.find("settings-" + source + "-result");
+    assert.match(line.textContent, /No new records/);
+    assert.match(line.title, new RegExp(String(n)));
+    const control = f.find("settings-" + source + "-check");
+    assert.equal(control.textContent, "Recheck");
+    assert.match(control.attributes["aria-label"], /history/);
+  }
+});
+
+const flomoPref = "extensions.zotero.zotracer.flomo.webhook.url";
+const exampleWebhook = "https://flomoapp.com/iwh/example/not-a-real-key";
+
+function flomoSettings(initial, confirm = () => false) {
+  const f = frontend({ prefs: initial ? [[flomoPref, initial]] : [], confirm });
+  f.zotero.Prefs.clear = (key, global) => {
+    assert.equal(global, true);
+    f.prefs.delete(key);
+  };
+  f.ui.settingsTab = "app";
+  f.ui.renderSettings();
+  f.edit = (value) => {
+    const input = f.find("settings-flomo-webhook");
+    input.value = value;
+    input.listeners.input();
+  };
+  f.click = (suffix) => f.find("settings-flomo-" + suffix).listeners.click();
+  return f;
+}
+
+test("Flomo uses the existing pref, masks its value and keeps unsaved edits across settings redraws", async () => {
+  const f = flomoSettings(exampleWebhook);
+  const input = f.find("settings-flomo-webhook");
+  assert.equal(f.ui.currentSettingsTab(), "app");
+  assert.ok(f.find("settings-panel-app").all().includes(input));
+  assert.equal(input.type, "password");
+  assert.equal(input.value, exampleWebhook);
+  assert.equal(f.find("settings-flomo-save").disabled, true);
+  assert.ok(!f.texts().join(" ").includes(exampleWebhook));
+  f.click("visibility");
+  assert.equal(input.type, "text");
+  f.edit("  " + exampleWebhook + "2  ");
+  assert.equal(f.prefs.get(flomoPref), exampleWebhook);
+  await flush();
+  f.find("settings-tab-personal").listeners.click();
+  f.find("settings-tab-app").listeners.click();
+  assert.equal(f.find("settings-flomo-webhook").type, "password");
+  assert.equal(
+    f.find("settings-flomo-webhook").value.trim(),
+    exampleWebhook + "2",
+  );
+  assert.equal(f.find("settings-flomo-save").disabled, false);
+  f.click("save");
+  assert.equal(f.prefs.get(flomoPref), exampleWebhook + "2");
+  assert.equal(
+    f.prefs.has("extensions.zotero.zotracer.dashboard.flomo.webhook.url"),
+    false,
+  );
+  assert.equal(f.find("settings-flomo-save").disabled, true);
+  assert.equal(f.find("settings-flomo-webhook").type, "password");
+  assert.deepEqual(f.launched, []);
+  f.click("help");
+  assert.deepEqual(f.launched, [
+    "https://flomoapp.com/mine?source=incoming_webhook",
+  ]);
+});
+
+test("Flomo never overwrites a working URL on invalid input, failed writes or cancelled removal", () => {
+  let accepted = false;
+  const f = flomoSettings(exampleWebhook, () => accepted);
+  for (const bad of [
+    "http://example.org/secret",
+    "https://example.org",
+    "not a URL",
+    "https://name:password@example.org/secret",
+    "https://example.org/not valid",
+  ]) {
+    f.edit(bad);
+    f.click("save");
+    assert.equal(f.prefs.get(flomoPref), exampleWebhook);
+    assert.match(f.find("settings-flomo-status").textContent, /HTTPS/);
+  }
+  f.edit(exampleWebhook + "2");
+  f.zotero.Prefs.set = () => {
+    throw new Error(exampleWebhook);
+  };
+  f.click("save");
+  assert.equal(f.prefs.get(flomoPref), exampleWebhook);
+  assert.doesNotMatch(f.texts().join(" "), /not-a-real-key/);
+  assert.match(f.find("settings-flomo-status").textContent, /save/i);
+  f.click("clear");
+  assert.equal(f.prefs.get(flomoPref), exampleWebhook);
+  accepted = true;
+  f.click("clear");
+  assert.equal(f.prefs.has(flomoPref), false);
+  assert.equal(f.find("settings-flomo-webhook").value, "");
+  assert.equal(f.find("settings-flomo-clear").disabled, true);
+});
+
+test("the Flomo shortcut opens Data and prompts for configuration without sending", () => {
+  const f = frontend();
+  f.ui.switchView = (view) => {
+    assert.equal(view, "settings");
+    f.ui.renderSettings();
+  };
+  f.ui.openFlomoSettings();
+  assert.equal(f.ui.currentSettingsTab(), "app");
+  assert.match(f.find("settings-flomo-status").textContent, /save.*first/i);
+  assert.equal(f.prefs.has(flomoPref), false);
+  assert.deepEqual(f.launched, []);
 });

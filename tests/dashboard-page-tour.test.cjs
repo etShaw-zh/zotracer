@@ -12,26 +12,34 @@ test("every dashboard language offers an independent, dismissible page tour", as
       "distribution",
       "category",
       "activity",
+      "profile",
+      "profile-topics",
+      "profile-papers",
+      "profile-preferences",
+      "profile-save",
       "insights",
-      "journal-radar",
-      "journal-search",
-      "journal-status",
-      "journal-recommendations",
-      "journal-details",
-      "journal-subscribe",
-      "journal-review",
-      "journal-reset",
-      "journal-refresh",
+      "open-profile",
       "rankings",
       "milestones",
+      "ranking-type",
+      "agents",
+      "clients",
+      "ai-actions",
+      "reports-kind",
+      "reports-scope",
+      "reports-export",
+      "dates",
+      "feedback",
+      "preview",
+      "timing",
+      "services",
+      "mcp",
+      "history",
+      "settings-tabs",
+      "settings-ai",
     ]) {
       assert.ok(messages["page-tour-" + key], locale + " needs " + key);
     }
-    const hint = messages["page-tour-journal-recommendations"];
-    assert.ok(hint.includes(messages["journal-recommended-only"]), locale);
-    assert.ok(hint.includes(messages["settings-update-title"]), locale);
-    assert.match(hint, /90/, locale);
-    assert.ok(messages["journal-rule-unavailable"], locale);
   }
   assert.equal(tables["zh-CN"]["page-tour-button"], "页面引导");
   assert.equal(tables["en-US"]["page-tour-button"], "Page tour");
@@ -113,7 +121,7 @@ async function dashboard(view = "overview") {
   put("#page-title");
   put('[data-radar-tab="settings"]');
   put('[data-radar-tab="latest"]');
-  put('[data-radar-tab="profile"]');
+  put('[data-view="profile"]');
   let frame = null;
   Object.assign(win, {
     document: doc,
@@ -290,6 +298,35 @@ test("a new target after redraw is highlighted and the panel stays on screen on 
   assert.equal(ui.selectedClients.has("codex"), true);
 });
 
+test("the profile tour highlights the editable sections without opening Radar or saving", async () => {
+  const { ui, click, find, overlays, put } = await dashboard("profile");
+  ui.radarTourState = ui.radarTab = () => assert.fail("must not query Radar");
+  const targets = [
+    "#radar-profile-core",
+    "#radar-profile-representatives",
+    ".profile-basis",
+    "#profile-preferences",
+    "#profile-save",
+  ];
+  targets.forEach((selector, i) => {
+    const target = put(selector);
+    target.box = rect(100 + i * 50);
+    target.addEventListener("click", () =>
+      assert.fail("must not click " + selector),
+    );
+  });
+  click();
+  for (let i = 0; i < targets.length; i++) {
+    const ring = find("page-tour-highlight");
+    assert.equal(ring.hidden, false);
+    assert.equal(ring.style.left, 100 + i * 50 + "px");
+    click("next");
+  }
+  assert.equal(overlays.length, 0);
+  assert.equal(ui.view, "profile");
+  assert.equal(ui.draft.topic, "Research methods");
+});
+
 test("the digest tour follows feed and model availability without fetching, saving or sending", async () => {
   const { ui, radar, click, find, overlays, redraw, observers, entry, put } =
     await dashboard("insights");
@@ -299,21 +336,32 @@ test("the digest tour follows feed and model availability without fetching, savi
   click();
   assert.match(find("page-tour-message").textContent, /Zotero/);
   radar.hasSources = true;
+  const link = put("#radar-open-profile");
+  link.box = rect(430, 120);
+  link.addEventListener("click", () => assert.fail("must not switch pages"));
   redraw();
   click("next");
   assert.match(find("page-tour-message").textContent, /profile/i);
+  const ring = find("page-tour-highlight");
+  assert.equal(ring.style.left, "430px");
+  link.hidden = true;
+  redraw();
+  assert.equal(ring.style.left, "100px");
+  assert.equal(ui.view, "insights");
   click("next");
   assert.match(find("page-tour-message").textContent, /local/i);
-  const run = put(".radar-tools > .radar-primary");
+  const run = put("#discovery-toolbar .radar-tools > .radar-primary");
+  run.box = rect(412, 119);
   run.addEventListener("click", () =>
     assert.fail("must not generate a report"),
   );
   click("next");
   assert.match(find("page-tour-message").textContent, /generate/i);
+  assert.equal(ring.style.left, "412px");
   click("next");
   assert.equal(overlays.length, 0);
   click();
-  radar.panel = "profile";
+  radar.panel = "settings";
   ui.updatePageTour();
   assert.equal(overlays.length, 0);
   assert.equal(entry.hidden, false);
@@ -322,75 +370,14 @@ test("the digest tour follows feed and model availability without fetching, savi
   assert.equal(ui.draft.topic, "Research methods");
 });
 
-test("the journal tour explains subscription without changing filters, opening feeds or writing to Zotero", async () => {
-  const { entry, put, click, find, overlays, redraw, controls } =
-    await dashboard("journal-radar");
-  assert.equal(entry.hidden, false);
-  for (const id of [
-    "#journal-domains",
-    "#journal-search",
-    "#journal-status",
-    ".journal-only",
-    "#journal-reset",
-    "#journal-refresh",
-    ".journal-summary",
-    ".journal-actions",
-    ".journal-subscribe",
-    ".journal-manual",
-  ]) {
-    put(id).addEventListener("click", () =>
-      assert.fail("unexpected action " + id),
-    );
-  }
-  controls.get("#journal-domains").box = rect(145, 65);
-  controls.get(".journal-only").box = rect(286, 132);
-  controls.get(".journal-actions").box = rect(644, 270);
-  controls.get(".journal-subscribe").box = rect(562, 270);
-  controls.get(".journal-manual").box = rect(601, 270);
-  click();
-  assert.match(find("page-tour-message").textContent, /fields/i);
-  assert.equal(find("page-tour-highlight").style.left, "145px");
-  click("next");
-  assert.match(find("page-tour-message").textContent, /status/i);
-  click("next");
-  assert.match(find("page-tour-progress").textContent, /3\s*\/\s*5/);
-  assert.match(find("page-tour-message").textContent, /library.*90 days/i);
-  assert.match(find("page-tour-message").textContent, /Settings.*Updates/);
-  assert.equal(find("page-tour-highlight").style.left, "286px");
-  click("next");
-  assert.match(find("page-tour-message").textContent, /preview/i);
-  assert.match(find("page-tour-message").textContent, /access/i);
-  assert.match(find("page-tour-message").textContent, /withdrawn.*Zotero/i);
-  click("next");
-  assert.match(find("page-tour-message").textContent, /Subscribe in Zotero/);
-  assert.match(find("page-tour-message").textContent, /manually/i);
-  assert.equal(find("page-tour-highlight").style.left, "562px");
-  controls.delete(".journal-subscribe");
-  redraw();
-  assert.equal(find("page-tour-highlight").style.left, "601px");
-  controls.delete(".journal-manual");
-  redraw();
-  assert.match(find("page-tour-message").textContent, /recheck/i);
-  assert.equal(find("page-tour-highlight").style.left, "644px");
-  controls.delete(".journal-summary");
-  controls.delete(".journal-actions");
-  redraw();
-  assert.match(find("page-tour-message").textContent, /refresh/i);
-  click("back");
-  assert.match(find("page-tour-message").textContent, /filters/i);
-  click("next");
-  click("next");
-  assert.equal(overlays.length, 0);
-});
-
 test("switching page, entering a modal and closing the window remove all transient UI", async () => {
   const { ui, win, fire, click, overlays, controls, observers, entry, redraw } =
     await dashboard("rankings");
   click();
   assert.ok(overlays.length);
-  ui.view = "settings";
+  ui.view = "connectors";
   ui.updatePageTour();
-  assert.equal(entry.hidden, true);
+  assert.equal(entry.hidden, false);
   assert.equal(overlays.length, 0);
   ui.view = "milestones";
   ui.updatePageTour();
@@ -425,47 +412,169 @@ test("a missing year directs the reader to record activity and the final step hi
     /open the annual report/i,
   );
   click("next");
+  assert.match(find("page-tour-message").textContent, /badge/i);
+  click("next");
   assert.equal(find("page-tour-highlight").style.left, "412px");
 });
 
-test("the first digest tour explains finding journals and checking existing feeds without activating either", async () => {
+test("the first digest tour points back to checking feeds if no subscriptions are available", async () => {
   const { click, find, put, radar } = await dashboard("insights");
   radar.hasSources = false;
-  const action = put(".radar-empty .radar-primary");
-  action.box = rect(280, 340);
-  action.addEventListener("click", () => assert.fail("unexpected navigation"));
+  put("#view-insights .radar-empty .radar-primary").box = rect(280, 340);
   click();
   click("next");
   click("next");
   click("next");
-  assert.match(find("page-tour-message").textContent, /Find journals/);
-  assert.match(find("page-tour-message").textContent, /Check again/);
+  assert.match(find("page-tour-message").textContent, /check the feeds again/i);
   assert.equal(find("page-tour-highlight").style.top, "340px");
 });
 
-test("tool tours teach filtering, inspection and scope without starting a scan or activating tracking", async () => {
-  for (const view of ["connectors", "skills"]) {
-    const { entry, click, find, ui, overlays } = await dashboard(view);
-    assert.equal(entry.hidden, false);
-    let tab = "mine";
-    ui.toolTab = () => tab;
-    ui.activateTools = () => assert.fail("unexpected activation");
-    click();
-    assert.match(find("page-tour-message").textContent, /Mine/);
-    click("next");
-    assert.match(find("page-tour-message").textContent, /agent/i);
-    click("next");
-    assert.match(
-      find("page-tour-message").textContent,
-      /scope|inspect|tracking/i,
+async function walkthrough(view, targets, configure = () => {}) {
+  const context = await dashboard(view);
+  const { ui, put, entry, click, find, overlays, observers } = context;
+  configure(context);
+  targets.forEach((selector, index) => {
+    const target = put(selector);
+    target.box = rect(100 + index * 70);
+    target.addEventListener("click", () =>
+      assert.fail("tour activated " + selector),
     );
-    tab = "discover";
-    ui.updatePageTour();
-    assert.equal(overlays.length, 0);
-    click();
-    assert.ok(overlays.length);
+  });
+  ui.updatePageTour();
+  assert.equal(entry.hidden, false);
+  click();
+  for (const [index, selector] of targets.entries()) {
+    const highlight = find("page-tour-highlight");
+    assert.equal(highlight.hidden, false, selector);
+    assert.equal(highlight.style.left, 100 + index * 70 + "px", selector);
+    assert.ok(find("page-tour-message").textContent);
     click("next");
-    click("next");
-    assert.match(find("page-tour-message").textContent, /Return to Mine/i);
   }
+  assert.equal(overlays.length, 0);
+  assert.equal(observers.size, 0);
+  assert.equal(ui.view, view);
+}
+
+test("guide readers to reporting, connection and ranking controls without exporting or connecting", async () => {
+  for (const archive of [true, false]) {
+    await walkthrough(
+      "reports",
+      [
+        ".report-mode-control",
+        ".report-kind-control",
+        ".report-scope-control",
+        archive ? ".report-archive-row" : "#report-export",
+      ],
+      ({ ui }) => (ui.reportArchive = archive),
+    );
+  }
+  await walkthrough("connectors", [
+    ".mcp-overview-grid",
+    "#mcp-local",
+    "#mcp-enabled",
+    "#mcp-history",
+  ]);
+  await walkthrough(
+    "rankings",
+    ["#ranking-control", ".period-control", "#ranking-rows .rank-title"],
+    ({ ui }) => (ui.rankingRows = [{}]),
+  );
+});
+
+test("when local tracking is unavailable, the tour points to API status instead of a hidden switch", async () => {
+  const { click, find, put } = await dashboard("connectors");
+  put("#mcp-local").hidden = true;
+  put("#mcp-api-enabled").box = rect(355, 210);
+  click();
+  click("next");
+  assert.match(find("page-tour-message").textContent, /unavailable/i);
+  assert.equal(find("page-tour-highlight").style.left, "355px");
+  click("exit");
+});
+
+test("every preferences tab has a tour and switching tabs releases the old highlights", async () => {
+  for (const [tab, controls] of Object.entries({
+    personal: [
+      "#settings-language",
+      "#settings-group-scope",
+      "#settings-group-update",
+    ],
+    status: ["#settings-group-status", "#settings-group-updates"],
+    app: [
+      "#settings-group-backup",
+      "#settings-group-recovery",
+      "#settings-group-flomo",
+    ],
+    ai: ["#ai-provider", "#settings-annotation-titles", ".ai-usage-card"],
+    developer: ["#settings-group-diagnostics", "#settings-onboarding-reopen"],
+  })) {
+    await walkthrough(
+      "settings",
+      ["#settings-toolbar", ...controls],
+      ({ ui }) => (ui.currentSettingsTab = () => tab),
+    );
+  }
+  const { ui, click, redraw, overlays } = await dashboard("settings");
+  ui.currentSettingsTab = () => "ai";
+  click();
+  ui.currentSettingsTab = () => "app";
+  redraw();
+  assert.equal(overlays.length, 0);
+});
+
+test("Radar distinguishes settings, reading a previous issue and reviewing the outbound data", async () => {
+  await walkthrough(
+    "insights",
+    [
+      ".radar-modes",
+      ".radar-source-count",
+      "#radar-schedule",
+      '[data-radar-tab="latest"]',
+    ],
+    ({ radar }) => (radar.panel = "settings"),
+  );
+  await walkthrough(
+    "insights",
+    [
+      "#radar-unread",
+      "#radar-open-profile",
+      ".radar-reader .radar-feedback",
+      "#discovery-toolbar .radar-tools > .radar-primary",
+    ],
+    ({ put }) => put(".radar-dates"),
+  );
+  await walkthrough(
+    "insights",
+    [".radar-preview strong", ".radar-preview-profile"],
+    ({ put }) => put(".radar-preview"),
+  );
+});
+
+test("Agent steps track the visible filters and a shorter tour recovers after redraw", async () => {
+  await walkthrough(
+    "activity",
+    [".period-control", "#activity-type-filters", "#client-filter-field"],
+    ({ ui }) => (ui.activeActor = () => "ai"),
+  );
+  const { click, find, redraw, put, controls } = await dashboard();
+  const selector = "#agent-chart button.agent-row";
+  const button = put(selector);
+  let reveals = 0;
+  button.scrollIntoView = () => {
+    reveals++;
+    button.box = rect(44, 420);
+  };
+  button.box = rect(44, 1200);
+  click();
+  for (let i = 0; i < 3; i++) click("next");
+  assert.match(find("page-tour-message").textContent, /agent/i);
+  assert.equal(find("page-tour-highlight").style.top, "420px");
+  button.box = rect(44, 1200);
+  redraw();
+  assert.equal(reveals, 1);
+  controls.delete(selector);
+  redraw();
+  assert.match(find("page-tour-progress").textContent, /3\s*\/\s*3/);
+  click("next");
+  assert.equal(find("page-tour"), undefined);
 });

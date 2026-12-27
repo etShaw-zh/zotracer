@@ -96,27 +96,15 @@ performance still requires validation against a real Zotero history.
 
 ## Releases
 
-The release workflow (`.github/workflows/release.yml`) publishes a tagged build, but it does not write user-facing release notes. Before tagging:
+The release workflow (`.github/workflows/release.yml`) publishes a tagged build. GitHub and the dashboard use the same bilingual release notes.
 
-1. Add the current version at the top of `RELEASE_NOTES` in `src/dashboard/release-notes.mjs` with at most five concise, user-facing points. Keep older versions below it.
+1. Add the current version at the top of `RELEASE_NOTES` in `src/dashboard/release-notes.mjs` with at most five user-facing points in both Chinese and English. Keep each point to one short line and keep older versions below it.
 2. Bump `version` in `package.json` and `package-lock.json`.
 3. Run `npm test` and `npm run build`. The release-notes test fails when the package version is missing from the notes or is not the first entry.
 4. Commit the version bump and notes together as `chore(release): bump version to X.Y.Z`.
 5. Tag the release as `vX.Y.Z`, push `main` and the tag, then verify the one-time update notice and the version history dialog from an upgrade.
 
 The notes are bundled with the plugin, so they remain available offline. Do not rely on the GitHub release body for the in-app notice.
-
-## Community resources and issues
-
-You can browse reviewed journal feeds, connectors and skills, search journals and find community tasks on the [community resources page](https://zotracer.xiaojianjun.cn/resources.html) (Chinese: [社区资源](https://zotracer.xiaojianjun.cn/resources-zh.html)) without installing the plugin. The page only reads this build's public catalog and task snapshot; searches stay in your browser.
-
-Most contributions need no development environment:
-
-- **Recommend a journal:** open the [journal request form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal-request.yml) and provide the journal title; ISSN is optional.
-- **Submit a feed:** open the [feed form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-journal.yml) with journal title, homepage, public feed URL and content scope.
-- **Report a problem or recommend a tool:** use the [problem form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-problem.yml) or the [tool form](https://github.com/etShaw-zh/zotracer/issues/new?template=registry-tool.yml).
-
-Maintainers and template developers can follow the [registry contribution guide](registry/CONTRIBUTING.md) for review steps, task replies, classification-only pull requests, discovery templates and declarative adapter templates. Do not include secret links, credentials, private library contents or local configuration in public issues.
 
 ## Product direction
 
