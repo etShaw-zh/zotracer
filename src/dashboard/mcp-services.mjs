@@ -26,6 +26,7 @@ export function bindServiceTracking(ui, receiver, afterChange) {
   const histories = new Map([["zotracer", ui.byId("research-history")]]);
   const dates = connectorDates();
   const number = new Intl.NumberFormat(l10n.locale());
+  let scan = 0;
   let receiving = false,
     busy = false;
 
@@ -50,14 +51,27 @@ export function bindServiceTracking(ui, receiver, afterChange) {
       "aria-label",
       l10n.t("mcp-service-tracking", { service: name }),
     );
-    input.setAttribute("aria-describedby", scope.id + " mcp-shared-tracking");
+    const installation = ui.node("span", "mcp-service-installation");
+    installation.id = item.id + "-installation";
+    input.setAttribute(
+      "aria-describedby",
+      [installation.id, scope.id, "mcp-shared-tracking"].join(" "),
+    );
     label.append(input, ui.node("strong", "", name));
     const state = ui.node("span", "mcp-service-state");
     state.setAttribute("role", "status");
     const history = ui.node("span", "mcp-history-info");
     histories.set(id, history);
-    item.append(label, state, history, scope);
-    const row = { item, input, state, pending: false, failed: false };
+    item.append(label, installation, state, history, scope);
+    const row = {
+      item,
+      input,
+      state,
+      installation,
+      status: "unknown",
+      pending: false,
+      failed: false,
+    };
     rows.set(id, row);
     input.addEventListener("change", async () => {
       if (
@@ -88,15 +102,46 @@ export function bindServiceTracking(ui, receiver, afterChange) {
     ...Array.from(rows.values(), (row) => row.item),
   );
 
+  // A live receipt refreshes history only. A new inventory supersedes an
+  // older one even if their add-on or filesystem lookups finish out of order.
+  async function inspect() {
+    const request = ++scan;
+    for (const row of rows.values()) row.status = "checking";
+    sync(receiving, busy);
+    let result;
+    try {
+      result = await receiver?.inspectServices?.();
+    } catch {
+      // A failed inventory never disables tracking or exposes local paths.
+    }
+    if (request !== scan || ui.view !== "connectors") return;
+    for (const [id, row] of rows) {
+      const status = result?.[id];
+      row.status = ["installed", "disabled", "undetected"].includes(status)
+        ? status
+        : "unknown";
+    }
+    sync(receiving, busy);
+  }
+
   function sync(enabled, locked) {
     receiving = enabled;
     busy = locked;
-    let active = 0;
+    let active = 0,
+      total = 0,
+      checking = false,
+      known = false;
     for (const [id, row] of rows) {
-      const { input, state } = row;
-      const saved = receiver?.isServiceEnabled?.(id) ?? true;
-      if (saved) active++;
-      if (!row.pending) input.checked = saved;
+      const { input, state, installation, status } = row;
+      const saved = receiver?.isServiceEnabled?.(id);
+      if (status === "checking") checking = true;
+      else if (status !== "unknown") known = true;
+      if (status === "installed" || status === "disabled") total++;
+      if (enabled && saved === true && status === "installed") active++;
+      installation.setAttribute("data-installation", status);
+      const label = l10n.t("mcp-service-" + status);
+      if (installation.textContent !== label) installation.textContent = label;
+      if (!row.pending) input.checked = saved ?? true;
       input.disabled =
         !enabled ||
         locked ||
@@ -105,19 +150,20 @@ export function bindServiceTracking(ui, receiver, afterChange) {
         !receiver?.isServiceEnabled;
       const message = row.failed
         ? l10n.t("mcp-service-failed", { service: serviceName(id) })
-        : enabled && !saved
+        : enabled && saved === false
           ? l10n.t("mcp-service-paused")
           : "";
       state.hidden = !message;
       state.setAttribute("data-error", String(row.failed));
       if (state.textContent !== message) state.textContent = message;
     }
-    const total = rows.size;
     ui.text(
       "mcp-services-count",
-      enabled && active < total
-        ? l10n.t("mcp-service-active-count", { active, total })
-        : l10n.t("mcp-service-count", { count: total }),
+      checking
+        ? l10n.t("mcp-service-checking")
+        : known
+          ? l10n.t("mcp-service-active-count", { active, total })
+          : l10n.t("mcp-service-unknown"),
     );
     ui.text(
       "mcp-shared-tracking",
@@ -160,5 +206,5 @@ export function bindServiceTracking(ui, receiver, afterChange) {
       l10n.t(stats ? "mcp-services-history" : "mcp-services-error"),
     );
   }
-  return { sync, history };
+  return { inspect, sync, history };
 }

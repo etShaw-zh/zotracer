@@ -86,6 +86,8 @@ ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括�
 
 在 **第三方 MCP 追踪** 卡片顶部开启接收，选择 Agent，点 **复制追踪指令** 发给它，或点 **一键接入** 并按提示授权。每个 Agent 接入一次即可追踪 Beaver、ZotSeek 和 54yyyu、cookjohn、kujenga 的 Zotero MCP。
 
+打开连接器或点击 **刷新** 可查看[本机安装检测范围](mcp.md#mcp-接入)内的服务状态。未检测到、无法确认或插件已禁用的服务不计入 **追踪中**。现有追踪偏好和历史记录都会保留。
+
 图标下方显示所选 Agent 的接入状态和最近上报时间。两张卡片底部按服务累计各文库、所有 Agent 已识别的 MCP 调用，不含本地 API 请求。**活动明细** 按所选时段和可见范围筛选。脚本直连第三方 MCP 可能绕过钩子。
 
 点击 **刷新**，分别查看 **最近投递失败** 和 **最近跳过**。即使客户端退出码为 `0`，Beaver 明确要求登录的错误响应也不计成功。仅 Codex、WorkBuddy、Cursor、Antigravity、MiniMax Code 和 DeepSeek Harness 的托管钩子会为此保存最近一次跳过的时间和原因。WorkBuddy 还会提示已识别的 Beaver 参数错误，以及因附件响应过长而无法确认读取成功的情况。请在处理查询的 Zotero 实例中登录 Beaver，核对钩子授权和上报端口，详见[第三方追踪与诊断](mcp.md#mcp-接入)。
@@ -183,6 +185,8 @@ Checks request the project’s GitHub manifest without sending library data, con
 Your agent follows your tool and workspace preferences. You can keep Beaver for paper searches and use authorized ZoTracer tools for reading history or research profiles. With no preference set, the paired built-in service is preferred. Reuse results across services.
 
 Enable **Third-party MCP tracking** at the top of the card and select an agent. Choose **Copy tracking prompt** and send the prompt to your agent, or choose **Connect** and follow the authorization prompts. Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga.
+
+Open Connectors or choose **Refresh** to [check local installations](mcp.md#mcp-setup). **Tracking** excludes undetected services, unknown installations and disabled add-ons. Your tracking preferences and history are preserved.
 
 The selected agent’s status and last report time appear below the logos. Each card shows all-time identified MCP calls by service across all libraries and agents, excluding local API requests. **Activity Details** applies the selected period and visibility filters. Scripts calling third-party services directly may bypass the hook.
 

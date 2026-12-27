@@ -71,7 +71,13 @@ ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行
 
 请在运行 Zotero 的电脑上安装 Node.js，并使用下方列出的客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过下表中的服务查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
 
-**支持的 MCP 服务** 汇总各文库中能识别服务的全部历史 MCP 调用，不含本地 API 请求。点 **追踪范围** 查看操作类型。**活动明细** 按所选时段、文库和可见范围筛选，数量可能不同。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。这里不检测第三方服务是否在线。
+**安装与追踪**　打开连接器或点击 **刷新** 时，ZoTracer 会检查本机安装情况。**已检测到** 包含已安装但被禁用的插件。**追踪中** 只统计检测到、插件未禁用、总开关和服务开关都开启的服务。安装状态不代表服务在线、已登录或钩子已获授权。
+
+ZoTracer 检查当前 Zotero 实例中的 Beaver、cookjohn 和 ZotSeek 插件。对于 [54yyyu](https://github.com/54yyyu/zotero-mcp/blob/main/pyproject.toml) 和 [kujenga](https://github.com/kujenga/zotero-mcp/blob/main/pyproject.toml)，它在常见的 uv、pipx、用户级 pip 安装目录及当前配置的 kujenga 虚拟环境中核对发行包、模块和启动程序。两者都可使用 `zotero-mcp` 命令，仅凭命令名无法区分。检查不会运行这些程序或向服务发请求。
+
+**未检测到** 表示在上述范围内没有找到匹配安装。自定义虚拟环境、容器和远程服务可能属于这种情况。**无法确认安装状态** 表示检测未能完成。两种情况都保留追踪开关和历史记录，仍按原设置接收有效上报。
+
+**支持的 MCP 服务** 汇总各文库中能识别服务的全部历史 MCP 调用，不含本地 API 请求。点 **追踪范围** 查看操作类型。**活动明细** 按所选时段、文库和可见范围筛选，数量可能不同。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。
 
 | 服务                                                                  | 推荐服务名        | 可记录的主要操作                                 |
 | --------------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
@@ -196,6 +202,12 @@ This section covers **Third-party MCP tracking**. For the built-in **ZoTracer MC
 **Ask your agent to set up tracking.** Choose your agent in the [client list](#client-configuration). Expand its setup prompt and copy the English block into that client. The prompt checks one read-only search. Once you verify the activity, you can skip the connection steps below.
 
 Use one of the clients below or the [proxy adapter](#proxy) on the same computer as Zotero. First check that your client can already search through a supported service. Recording is off by default.
+
+**Installation and tracking**　Open Connectors or choose **Refresh** to check local installations. **Detected** includes disabled add-ons. **Tracking** counts detected services with both tracking switches on, excluding disabled add-ons. Installation does not confirm that a service is online, signed in or reporting through a trusted hook.
+
+ZoTracer checks the current Zotero instance for Beaver, cookjohn and ZotSeek. For [54yyyu](https://github.com/54yyyu/zotero-mcp/blob/main/pyproject.toml) and [kujenga](https://github.com/kujenga/zotero-mcp/blob/main/pyproject.toml), it checks distribution metadata, the module and the launcher in common uv, pipx and user pip locations and the current profile's kujenga environment. Both projects can provide the same `zotero-mcp` command. The check runs no commands and sends no requests to the services.
+
+**Not detected** means no matching installation was found in those locations. Custom environments, containers and remote services can fall outside the scan. **Installation unknown** means the check could not be completed. Both states preserve switches and history. Valid reports still follow your saved settings.
 
 **Supported MCP services** shows all-time identified MCP calls across libraries and the last report for each service. Local API requests are excluded. Expand **Tracked actions** for coverage. **Activity Details** applies the selected period, library and visibility filters, so its counts can differ. A service can be running without a report, and older calls may lack service labels.
 

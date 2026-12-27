@@ -1,5 +1,6 @@
 import { localConnectorFiles, type ConnectorFiles } from "./mcpFiles";
 import { McpConnectors, connectorSince, randomToken } from "./mcpConnectors";
+import { inspectServiceInstallations } from "./mcpServiceDetection";
 import { AIStorage } from "./aiStorage";
 import {
   MCP_CLIENTS,
@@ -488,6 +489,12 @@ export class McpReceiver {
   }
 
   // Passive dashboard reads must not restart observers or deploy runtime files.
+  inspectServices() {
+    return inspectServiceInstallations(
+      () => this.files ?? localConnectorFiles(),
+    );
+  }
+
   async inspectTracking() {
     const revision = ++this.codexRevision;
     const states = await this.connectors().states();

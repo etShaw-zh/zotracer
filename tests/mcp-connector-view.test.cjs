@@ -1435,10 +1435,128 @@ function trackingRow(ui, id) {
     .byId("mcp-services")
     .children.find((row) => row.id === "mcp-service-" + id);
   if (!item) return;
-  const [label, state, history, actions] = item.children;
+  const [label, installation, state, history, actions] = item.children;
   const [input, name] = label.children;
-  return { item, input, name, state, history, actions };
+  return { item, input, name, installation, state, history, actions };
 }
+
+test("only detected active installations count toward tracking and scans never change saved switches", async () => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const { ui, receiver } = kujengaFixture();
+  let enabled = true,
+    scans = 0,
+    receipt;
+  const found = {
+    beaver: "installed",
+    cookjohn: "disabled",
+    zotseek: "undetected",
+    "54yyyu": "unknown",
+    kujenga: "installed",
+  };
+  receiver.onReceipt = (fn) => {
+    receipt = fn;
+  };
+  receiver.isEnabled = () => enabled;
+  receiver.isServiceEnabled = (id) => id !== "kujenga";
+  receiver.setServiceEnabled = () => assert.fail("unexpected preference write");
+  receiver.inspectServices = async () => {
+    scans++;
+    return { ...found };
+  };
+  ui.manager.getMcpServiceStats = async () => [
+    { service: "zotseek", calls: 12 },
+  ];
+  const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  const count = () => ui.byId("mcp-services-count").textContent;
+  const row = (id) => trackingRow(ui, id);
+  await refresh();
+  assert.equal(count(), "Detected 3 · Tracking 1");
+  assert.equal(
+    row("cookjohn").installation.textContent,
+    "Installed, add-on disabled",
+  );
+  assert.equal(row("beaver").installation.textContent, "Installed");
+  assert.equal(row("54yyyu").installation.textContent, "Installation unknown");
+  assert.equal(row("zotseek").installation.textContent, "Not detected");
+  assert.equal(row("zotseek").history.children[0].textContent, "12 calls");
+  assert.equal(row("zotseek").input.checked, true);
+  assert.equal(row("zotseek").input.disabled, false);
+  assert.equal(row("kujenga").input.checked, false);
+  assert.match(row("kujenga").state.textContent, /paused/i);
+  assert.ok(
+    row("beaver")
+      .input.attrs["aria-describedby"].split(" ")
+      .includes(row("beaver").installation.id),
+  );
+
+  const control = row("beaver").input;
+  found.beaver = "undetected";
+  receipt();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(scans, 1);
+  assert.equal(count(), "Detected 3 · Tracking 1");
+  await refresh();
+  assert.equal(scans, 2);
+  assert.equal(count(), "Detected 2 · Tracking 0");
+  assert.equal(row("beaver").input, control);
+  assert.equal(control.checked, true);
+  found.beaver = "installed";
+  enabled = false;
+  await refresh();
+  assert.equal(count(), "Detected 3 · Tracking 0");
+  assert.equal(control.checked, true);
+  assert.equal(control.disabled, true);
+  assert.equal(row("kujenga").input.checked, false);
+});
+
+test("installation checks handle failures and overlapping refreshes independently of history", async () => {
+  const { bindConnectors } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  const { ui, receiver } = kujengaFixture();
+  receiver.isServiceEnabled = () => true;
+  let resolveFirst;
+  receiver.inspectServices = () =>
+    new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+  const refresh = bindConnectors(ui, { ZoTracer: { Mcp: receiver } });
+  const count = () => ui.byId("mcp-services-count").textContent;
+  const beaver = trackingRow(ui, "beaver");
+  const old = refresh();
+  assert.equal(beaver.installation.textContent, "Checking…");
+  receiver.inspectServices = async () => ({
+    beaver: "undetected",
+    cookjohn: "PRIVATE",
+  });
+  await refresh();
+  resolveFirst({ beaver: "installed" });
+  await old;
+  assert.equal(count(), "Detected 0 · Tracking 0");
+  assert.equal(beaver.installation.textContent, "Not detected");
+  assert.equal(
+    trackingRow(ui, "cookjohn").installation.textContent,
+    "Installation unknown",
+  );
+  ui.manager.getMcpConnectorStatus = async () => {
+    throw Error("PRIVATE");
+  };
+  receiver.inspectServices = async () => ({ beaver: "installed" });
+  await refresh();
+  assert.equal(count(), "Detected 1 · Tracking 1");
+  ui.manager.getMcpConnectorStatus = async () => [];
+  ui.manager.getMcpServiceStats = async () => [{ service: "beaver", calls: 1 }];
+  receiver.inspectServices = () => {
+    throw Error("PRIVATE");
+  };
+  await refresh();
+  assert.equal(count(), "Installation unknown");
+  assert.equal(beaver.installation.textContent, "Installation unknown");
+  assert.equal(beaver.history.children[0].textContent, "1 call");
+  assert.doesNotMatch(JSON.stringify(ui.byId("mcp-services")), /PRIVATE/);
+});
 
 test("each third-party switch only saves that service and live receipts preserve its controls and history", async () => {
   const { bindConnectors } = await import(
@@ -1451,6 +1569,13 @@ test("each third-party switch only saves that service and live receipts preserve
     receipt,
     inspections = 0;
   receiver.isEnabled = () => master;
+  receiver.inspectServices = async () => ({
+    beaver: "installed",
+    kujenga: "installed",
+    cookjohn: "undetected",
+    zotseek: "undetected",
+    "54yyyu": "undetected",
+  });
   receiver.isServiceEnabled = (id) => settings.get(id) ?? true;
   receiver.setServiceEnabled = async (id, enabled) => {
     settings.set(id, enabled);
@@ -1489,7 +1614,10 @@ test("each third-party switch only saves that service and live receipts preserve
   assert.equal(input.checked, false);
   assert.equal(state.hidden, false);
   assert.match(state.textContent, /paused/i);
-  assert.equal(ui.byId("mcp-services-count").textContent, "Tracking 4/5");
+  assert.equal(
+    ui.byId("mcp-services-count").textContent,
+    "Detected 2 · Tracking 1",
+  );
   assert.equal(history.children[0].textContent, "7 calls");
   assert.equal(copy.disabled, true);
   assert.equal(trackingRow(ui, "beaver").input.checked, true);
@@ -1587,10 +1715,13 @@ test("each card shows its own supported actions and service history regardless o
   ui.manager.getMcpServiceStats = async () => rows;
   await refresh();
   assert.equal(history.children.length, 5);
-  assert.equal(ui.byId("mcp-services-count").textContent, "Services · 5");
+  assert.equal(
+    ui.byId("mcp-services-count").textContent,
+    "Installation unknown",
+  );
   assert.equal(ui.byId("mcp-count").textContent, "0");
   assert.match(text(builtin), /No reports yet/);
-  assert.match(text(history), /ZotSeek\s+2 calls/);
+  assert.match(text(history), /ZotSeek\s+Installation unknown\s+2 calls/);
   assert.equal(text(history).match(/No reports yet/g).length, 4);
   const service = (id) => trackingRow(ui, id)?.item;
   assert.equal(service("zotracer"), undefined);
@@ -1631,7 +1762,7 @@ test("each card shows its own supported actions and service history regardless o
   rows.push({ service: "cookjohn", calls: 1, lastAt });
   rows.push({ service: "zotracer", calls: 3, lastAt: lastAt + 60000 });
   await refresh(false);
-  assert.match(text(history), /cookjohn\s+1 call/);
+  assert.match(text(history), /cookjohn\s+Installation unknown\s+1 call/);
   assert.doesNotMatch(text(history), /ZoTracer|3 calls/);
   assert.match(text(builtin), /3 calls/);
   assert.match(builtin.children[1].title, /:36:42/);

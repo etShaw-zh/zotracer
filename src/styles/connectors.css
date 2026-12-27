@@ -437,10 +437,15 @@
 #mcp-services .mcp-history-info {
   margin-inline-start: auto;
 }
-.mcp-service-state {
+.mcp-service-state,
+.mcp-service-installation {
   font-size: 11.5px;
   color: var(--connector-text);
 }
+.mcp-service-installation[data-installation="installed"] {
+  color: var(--green);
+}
+.mcp-service-installation[data-installation="disabled"],
 .mcp-service-state[data-error="true"] {
   color: var(--connector-warning);
 }

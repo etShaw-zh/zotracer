@@ -687,6 +687,7 @@ export function bindConnectors(ui, zotero) {
     const request = ++revision;
     reload.disabled = true;
     ui.text("mcp-health", "");
+    const inventory = rescan ? services.inspect() : undefined;
     try {
       if (rescan && receiver?.inspectTracking) {
         scanning = receiver.inspectTracking().catch(() => null);
@@ -723,6 +724,7 @@ export function bindConnectors(ui, zotero) {
       ui.byId("mcp-local-last").title = "";
       ui.text("mcp-local-last", "");
     } finally {
+      await inventory;
       if (request === revision) {
         scanning = undefined;
         reload.disabled = false;
