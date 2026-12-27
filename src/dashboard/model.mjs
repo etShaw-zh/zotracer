@@ -138,6 +138,27 @@ function filterArticleTargets(rows, matches) {
   }
   return result;
 }
+// Auxiliary calls deliberately have no paper. For these and other unlinked
+// calls, group by operation without conflating the caller and its transport.
+function toolVisitKey(row) {
+  if (
+    actorOf(row) !== "ai" ||
+    row.linkedArticles?.length ||
+    typeof row.client !== "string" ||
+    !row.client.trim() ||
+    typeof row.tool !== "string" ||
+    !row.tool.trim()
+  )
+    return null;
+  return JSON.stringify([
+    row.libraryId,
+    row.client,
+    activityClient(row),
+    row.service,
+    row.activityType ?? row.event ?? row.action,
+    row.tool,
+  ]);
+}
 function groupActivities(rows, sourceRows = rows) {
   const visits =
     sourceRows === rows
@@ -147,7 +168,7 @@ function groupActivities(rows, sourceRows = rows) {
             group.rows.map((row) => [row.id, index]),
           ),
         );
-  const identity = (row) =>
+  const targetKey = (row) =>
     row.linkedArticles?.length
       ? null
       : articleKey(row) ||
@@ -156,8 +177,10 @@ function groupActivities(rows, sourceRows = rows) {
           : null);
   const groups = [];
   let previous = null;
+  let previousKey = null;
   for (const row of rows) {
-    const key = identity(row);
+    const target = targetKey(row);
+    const key = target || toolVisitKey(row);
     const time = dateOf(row.timestamp).getTime();
     let group = groups[groups.length - 1];
     const gap = previous
@@ -169,8 +192,9 @@ function groupActivities(rows, sourceRows = rows) {
     if (
       !group ||
       !key ||
-      key !== identity(previous) ||
+      key !== previousKey ||
       actorOf(row) !== actorOf(previous) ||
+      isAuxiliary(row) !== isAuxiliary(previous) ||
       !dayKey(row.timestamp) ||
       dayKey(row.timestamp) !== dayKey(previous.timestamp) ||
       gap > 30 * 60000 ||
@@ -180,6 +204,7 @@ function groupActivities(rows, sourceRows = rows) {
       group = {
         rows: [],
         types: [],
+        byTool: !target && !!key,
         start: row.timestamp,
         end: row.timestamp,
       };
@@ -201,6 +226,7 @@ function groupActivities(rows, sourceRows = rows) {
     if (time < dateOf(group.start).getTime()) group.start = row.timestamp;
     if (time > dateOf(group.end).getTime()) group.end = row.timestamp;
     previous = row;
+    previousKey = key;
   }
   return groups;
 }

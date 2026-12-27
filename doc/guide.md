@@ -55,7 +55,7 @@ The treemap sizes each rectangle by its share of activity. Labels that do not fi
 
 In **Activity → Activity Details**, choose a period and library. Select **Annotations**, then expand **Colors** or **Tags**. Multiple colors match any selected color. Adding a tag narrows those results to records with that tag. Expand a record and select the annotation to find the passage in Zotero. The **Refresh** icon at the far right keeps your filters. The **Reset** icon beside it restores the default period, filters and sort order.
 
-The page controls show both record and group counts. Consecutive actions can share a group, and the page size counts groups. Expand **Details** to see the time and tool name for each AI call.
+The page controls count records and groups. Page size is measured in groups. Consecutive AI calls without a linked paper or note share a group when the source, service, library, action type and tool match. Calls must fall on the same day with at most 30 minutes between them. For example, eight consecutive Top Focus lookups appear as one group and still count as eight calls. Expand **Details** to see the time and tool name for each call.
 
 - **Auxiliary** shows collection lists, bibliography exports and research history lookups. They appear in details and CSV exports and stay out of statistics, rankings, research profiles and shared cards.
 - **AI research** shows seven actions, including search and full-text retrieval. Select **All sources** to clear the agent filter and keep your action selection. Select **All** in the activity types to clear both filters.

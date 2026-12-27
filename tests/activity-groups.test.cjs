@@ -66,9 +66,103 @@ test("filtering out another article does not join separate visits", () => {
   assert.equal(model.groupActivities([all[0], all[2]], all).length, 2);
 });
 
-test("activity view paginates groups and expands complete original operations", async () => {
-  const vm = require("node:vm"),
-    fs = require("node:fs");
+const focusCall = (id, extra = {}) =>
+  row(-id, null, 13, {
+    actor: "ai",
+    type: "mcp",
+    client: "workbuddy",
+    service: "zotracer",
+    tool: "get_top_focus",
+    activityType: "mcp_auxiliary",
+    event: "auxiliary",
+    timestamp: "2026-12-05 22:13:0" + id,
+    ...extra,
+  });
+
+test("calls without a paper group only within the same source, scope, operation and visit", () => {
+  const first = focusCall(1);
+  const sizes = (rows, all) =>
+    model.groupActivities(rows, all).map((group) => group.rows.length);
+  for (const change of [
+    { client: "codex" },
+    { service: "beaver" },
+    { tool: "get_research_activity" },
+    { libraryId: 2 },
+    { libraryId: null },
+    { activityType: "mcp_search", event: "search" },
+    { timestamp: "invalid" },
+  ]) {
+    const all = [first, focusCall(2, change), focusCall(3)];
+    assert.deepEqual(sizes(all), [1, 1, 1]);
+    assert.deepEqual(sizes([first, all[2]], all), [1, 1]);
+  }
+  assert.deepEqual(
+    sizes([first, focusCall(2, { timestamp: "2026-12-05 22:43:01" })]),
+    [2],
+  );
+  assert.deepEqual(
+    sizes([first, focusCall(2, { timestamp: "2026-12-05 22:43:02" })]),
+    [1, 1],
+  );
+  assert.deepEqual(
+    sizes([
+      focusCall(1, { timestamp: "2026-12-05 23:59:59" }),
+      focusCall(2, { timestamp: "2026-12-06 00:00:01" }),
+    ]),
+    [1, 1],
+  );
+  const local = {
+    client: "local-api",
+    service: undefined,
+    agent: "codex",
+    tool: "list_groups",
+    libraryId: null,
+  };
+  assert.deepEqual(
+    sizes([
+      focusCall(1, local),
+      focusCall(2, local),
+      focusCall(3, { ...local, agent: "cursor" }),
+      focusCall(4, { ...local, client: "cursor" }),
+    ]),
+    [2, 1, 1],
+  );
+});
+
+test("unlinked research calls keep their counts and never absorb linked searches or unidentified calls", () => {
+  const search = {
+    activityType: "mcp_search",
+    event: "search",
+    tool: "search_papers",
+  };
+  const links = {
+    ...search,
+    linkedArticles: [{ libraryId: 1, articleKey: "PAPER001" }],
+  };
+  const rows = [
+    focusCall(1, { ...search, resultCount: 0 }),
+    focusCall(2, { ...search, resultCount: 2 }),
+    focusCall(3, links),
+    focusCall(4, links),
+    focusCall(5, { tool: "" }),
+    focusCall(6, { tool: "" }),
+    focusCall(7, { client: undefined }),
+    focusCall(8, { client: undefined }),
+  ];
+  const groups = model.groupActivities(rows);
+  assert.deepEqual(
+    groups.map((group) => group.rows.length),
+    [2, 1, 1, 1, 1, 1, 1],
+  );
+  assert.deepEqual(
+    groups.flatMap((group) => group.rows),
+    rows,
+  );
+  assert.equal(model.summarize(rows).ai, 4);
+});
+
+function activityView(locale = "en-US") {
+  const vm = require("node:vm");
   class Element {
     constructor(tag, cls, text) {
       this.tag = tag;
@@ -104,6 +198,7 @@ test("activity view paginates groups and expands complete original operations", 
   byId("activity-sort").value = "recent";
   const context = {
     window: { addEventListener() {} },
+    Zotero: { locale, Prefs: { get: () => locale } },
     console,
     ZoTracerDashboard: model,
   };
@@ -117,6 +212,55 @@ test("activity view paginates groups and expands complete original operations", 
   view.node = (...args) => new Element(...args);
   view.icon = () => new Element("svg");
   view.text = (id, text) => (byId(id).textContent = text);
+  return { view, byId };
+}
+
+test("eight consecutive WorkBuddy focus reviews render as one expandable card before paging", async () => {
+  const { view, byId } = activityView("zh-CN");
+  view.activities = Array.from({ length: 8 }, (_, i) => focusCall(8 - i));
+  view.filtered = [...view.activities];
+  view.pageSize = 1;
+  view.page = 0;
+  view.fullRows = async (rows) => [...rows].reverse();
+  for (const order of ["recent", "oldest"]) {
+    byId("activity-sort").value = order;
+    view.renderActivity();
+    assert.equal(
+      byId("activity-totals").textContent,
+      "8 条记录 · 1 组 · 其中辅助记录 8 条",
+    );
+    assert.equal(byId("next-page").disabled, true);
+    assert.equal(byId("activity-list").children.length, 1);
+    const entry = byId("activity-list").children[0];
+    const actions = entry.all().find((n) => n.className === "activity-actions");
+    assert.deepEqual(
+      actions.children.map((n) => n.textContent),
+      ["WorkBuddy · ZoTracer MCP · 8 次调用", "辅助记录", "查看高频关注"],
+    );
+    const details = entry.all().find((n) => n.tag === "details");
+    assert.equal(details.children[0].textContent, "查看详情");
+    details.open = true;
+    await details.listeners.toggle();
+    const operations = details.children[1].children;
+    assert.equal(operations.length, 8);
+    for (const [index, op] of operations.entries()) {
+      assert.ok(
+        op.children[1].textContent.endsWith(
+          "22:13:0" + (order === "recent" ? 8 - index : 1 + index),
+        ),
+      );
+      assert.match(
+        op.children[2].textContent,
+        /WorkBuddy · ZoTracer MCP · get_top_focus/,
+      );
+    }
+  }
+  assert.equal(view.workspaceRows("all").length, 0);
+  assert.equal(view.workspaceRows("calls").length, 8);
+});
+
+test("activity view paginates groups and expands complete original operations", async () => {
+  const { view, byId } = activityView();
   view.activities = [
     row(3, 1, 3, {
       annotationText: "quote",

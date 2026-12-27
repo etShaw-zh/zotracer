@@ -3112,7 +3112,7 @@ const ZoTracerActivityLog = {
     }
     // Show a single tool's specific operation. Mixed visits retain their
     // action subtotals and reveal each tool in the expanded details.
-    if (ai && group.rows.length === 1) {
+    if (ai && (group.rows.length === 1 || group.byTool)) {
       const tool = this.node(
         "span",
         "activity-tool",
@@ -3228,7 +3228,7 @@ const ZoTracerActivityLog = {
         ? msg("mcp-linked-articles", {
             count: this.number(row.linkedArticles.length),
           })
-        : group.rows.length === 1 || this.model.category(row) === "ai"
+        : group.rows.length === 1 || isAIType(this.model.category(row))
           ? msg("activity-show-details")
           : msg("activity-group-details", {
               count: this.compact(group.rows.length),
