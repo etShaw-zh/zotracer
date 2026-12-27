@@ -98,6 +98,8 @@ performance still requires validation against a real Zotero history.
 
 The release workflow (`.github/workflows/release.yml`) publishes a tagged build. GitHub and the dashboard use the same bilingual release notes.
 
+Use the [pre-release usability checklist](doc/release-checklist-zhCN.md) (Simplified Chinese) to try the candidate build as a new user, after an upgrade and when a step fails. Select the additional checks that match the changes.
+
 1. Add the current version at the top of `RELEASE_NOTES` in `src/dashboard/release-notes.mjs` with at most five user-facing points in both Chinese and English. Keep each point to one short line and keep older versions below it.
 2. Bump `version` in `package.json` and `package-lock.json`.
 3. Run `npm test` and `npm run build`. The release-notes test fails when the package version is missing from the notes or is not the first entry.

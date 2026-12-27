@@ -10,6 +10,8 @@ Use an English Conventional Commit subject, with an optional scope and a real is
 
 Database tests use `node:sqlite`; use Node.js 24 or newer. Run `npm test` and `npm run build` for database changes. Distinguish existing TypeScript failures from new diagnostics and do not describe a failing full check as passing.
 
+When preparing a release, use the [pre-release usability checklist](doc/release-checklist-zhCN.md) alongside the [release steps](CONTRIBUTING.md#releases). Report automated checks, simulated layouts and live Zotero verification separately.
+
 ## Local Zotero integration tests
 
 For `npm start` or plugin integration tests, read the local `Agent.md` in the repository root if present. It describes the development profile, shared data directory and installed plugins.
