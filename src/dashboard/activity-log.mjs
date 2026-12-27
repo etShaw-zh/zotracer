@@ -962,8 +962,8 @@ const ZoTracerActivityLog = {
         this.isStaticView(view) ||
         this.isDiscoveryView(view);
   },
-  // Reports and telemetry retain their human-only inputs. The dashboard
-  // selects a source from the same snapshot without reloading on each click.
+  // Reports retain their human-only inputs. The dashboard uses the same
+  // snapshot to switch sources without reloading on each click.
   workspaceRows(actor = "human") {
     const now = +this.model.localCutoff();
     if (
@@ -1325,7 +1325,6 @@ const ZoTracerActivityLog = {
     if (view !== "activity") this.trendDetail = null;
     this.view = view;
     this.debug?.("switch view", view);
-    this.recordTelemetryFeature?.(view);
     this.text("page-title", msg("view-" + view + "-title"));
     this.syncActivityError();
     const status = this.byId("dashboard-status");
@@ -1557,19 +1556,10 @@ const ZoTracerActivityLog = {
   },
   appendNoteItem(parent, item) {
     const li = this.node("li", "");
-    const detail = this.node("span", "", item.text);
-    li.append(this.node("strong", "", item.title), detail);
-    if (item.link?.href) {
-      const link = this.node("a", "whats-new-link", item.link.label || "Issue");
-      link.href = "#";
-      link.addEventListener("click", (event) => {
-        event.preventDefault();
-        if (typeof Zotero.launchURL === "function")
-          Zotero.launchURL(item.link.href);
-        else globalThis.open?.(item.link.href, "_blank", "noopener");
-      });
-      detail.append(" ", link);
-    }
+    li.append(
+      this.node("strong", "", item.title),
+      this.node("span", "", item.text),
+    );
     parent.append(li);
   },
   whatsNewNotes() {

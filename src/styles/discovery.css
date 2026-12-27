@@ -452,47 +452,6 @@
 .settings-details > summary:hover {
   color: var(--green);
 }
-#settings-telemetry-send {
-  order: -1;
-  margin-inline-end: 6px;
-}
-.settings-privacy-info {
-  line-height: 1.65;
-  margin: 12px 0 0;
-}
-.settings-telemetry-endpoint-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 10px 0;
-}
-.settings-telemetry-endpoint-label {
-  font-size: 11px;
-  color: var(--muted);
-}
-.settings-telemetry-endpoint-row input {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-}
-.settings-telemetry-preview {
-  margin: 8px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--soft);
-  color: var(--ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.45;
-  max-height: 220px;
-  overflow: auto;
-  scrollbar-gutter: stable;
-  text-align: left;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
 .settings-panel .ai-settings-fields {
   display: flex;
   flex-direction: column;

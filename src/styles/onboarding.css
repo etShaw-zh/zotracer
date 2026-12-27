@@ -298,38 +298,10 @@
 .onboarding-note button {
   flex: none;
 }
-.onboarding-preview {
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.onboarding-preview > summary {
-  padding: 12px 0;
-  color: var(--green);
-  cursor: pointer;
-}
-.onboarding-preview p {
-  margin: 0 0 9px;
-}
-.onboarding-preview pre {
-  margin: 0 0 13px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--soft);
-  white-space: pre-wrap;
-  font-size: 11px;
-  line-height: 1.55;
-}
-.onboarding-inline-link {
-  color: var(--green);
-}
 .onboarding-features {
   display: grid;
   gap: 14px;
   grid-template-columns: auto auto 1fr;
-  margin-top: 16px;
   padding-block: 16px;
 }
 .onboarding-feature {

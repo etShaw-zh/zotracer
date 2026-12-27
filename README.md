@@ -73,7 +73,7 @@ Select a screenshot to enlarge it or a feature name to see how it works.
 
 ## Privacy
 
-Reading history stays on your device. Anonymous usage statistics are off by default.
+ZoTracer stores your reading history in the Zotero data folder on your device.
 
 - **Agent tracking** is optional. Local API tracking can also count successful item queries from other apps. ZoTracer keeps search terms and document contents out of these activity records.
 - **Literature Radar** asks for confirmation per issue by default. The model receives your profile, including representative titles and pinned and excluded terms, plus candidate titles and journals. For shortlisted papers it also receives abstract excerpts and related library titles. Radar keeps notes, annotations and PDFs local. Each issue can involve several paid requests. You can authorize automatic sending for scheduled and on-demand scans in **Schedule**.

@@ -14,9 +14,9 @@ const steps = [
     "onboarding-settings-subtitle",
   ],
   [
-    "onboarding-step-telemetry",
+    "onboarding-step-privacy",
     "onboarding-privacy-title",
-    "onboarding-telemetry-subtitle",
+    "onboarding-privacy-subtitle",
   ],
 ];
 
@@ -212,7 +212,6 @@ function attach(ui, zotero, win) {
         failed = state.failed;
         updateActions();
         if (finished && step === 1 && status.checked) void updatePreview();
-        if (finished && step === 2 && details.open) void refreshSnapshot();
       },
     });
     retry.addEventListener("click", async () => {
@@ -364,65 +363,6 @@ function attach(ui, zotero, win) {
       (checked) => save(prefix + "autoUpdate", checked),
     );
 
-    const enabled = () => ui.telemetry?.isEnabled?.() === true;
-    const optIn = toggle(
-      privacy,
-      "onboarding-telemetry",
-      "settings-telemetry-enable",
-      null,
-      enabled(),
-      () => true,
-    );
-    const details = make("details", "onboarding-preview");
-    details.id = "onboarding-details";
-    const summary = label("summary", "", "onboarding-telemetry-preview");
-    const explanation = label(
-      "p",
-      "onboarding-row-note",
-      "settings-telemetry-description",
-    );
-    const reason = make("p", "onboarding-row-note");
-    const issue = label(
-      "a",
-      "onboarding-inline-link",
-      "onboarding-telemetry-issue",
-    );
-    issue.href = "#";
-    issue.addEventListener("click", (event) => {
-      event.preventDefault();
-      zotero.launchURL("https://github.com/etShaw-zh/zotracer/issues/49");
-    });
-    reason.append(label("span", "", "onboarding-telemetry-reason"), " ", issue);
-    const destination = make("p", "onboarding-row-note");
-    const address = make("code", "");
-    address.id = "onboarding-endpoint";
-    destination.append(
-      label("span", "", "settings-telemetry-endpoint-label"),
-      " ",
-      address,
-    );
-    const snapshot = make("pre", "");
-    snapshot.id = "onboarding-telemetry-preview";
-    details.append(summary, explanation, reason, destination, snapshot);
-    privacy.append(details);
-    let previewRequest = 0;
-    async function refreshSnapshot() {
-      const id = ++previewRequest;
-      if (!details.open) return;
-      snapshot.textContent = tr("settings-stats-loading");
-      try {
-        address.textContent = ui.telemetry.getEndpoint();
-        const payload = await ui.telemetry.previewSnapshot();
-        if (!payload) throw new Error("Missing snapshot");
-        if (id === previewRequest && overlay === backdrop)
-          snapshot.textContent = JSON.stringify(payload, null, 2);
-      } catch {
-        if (id === previewRequest && overlay === backdrop)
-          snapshot.textContent = tr("onboarding-telemetry-preview-failed");
-      }
-    }
-    details.addEventListener("toggle", refreshSnapshot);
-
     const features = make("div", "onboarding-features");
     for (const [name, glyph, copy] of [
       ["nav-profile", "profile", "onboarding-profile"],
@@ -456,7 +396,6 @@ function attach(ui, zotero, win) {
       feedback.hidden = true;
       updateActions();
       if (step === 1 && status.checked) void updatePreview();
-      if (step === 2 && details.open) void refreshSnapshot();
       content.scrollTop = 0;
       if (focus) panels[step].focus();
     }
@@ -486,16 +425,7 @@ function attach(ui, zotero, win) {
     }
     async function enter() {
       if (leaving || step !== 2 || overlay !== backdrop) return;
-      try {
-        if (optIn.checked !== enabled()) {
-          ui.telemetry.setEnabled(optIn.checked);
-          if (enabled() !== optIn.checked)
-            throw new Error("Statistics preference not saved");
-        }
-        if (!review && !save(completed, true))
-          throw new Error("Setup not saved");
-      } catch {
-        optIn.checked = enabled();
+      if (!review && !save(completed, true)) {
         feedback.hidden = false;
         return;
       }

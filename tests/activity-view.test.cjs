@@ -2404,9 +2404,6 @@ test("loadData only asks SQL for the window the current view needs", async () =>
     getDashboardSummary: async () => {
       summaries++;
     },
-    getTelemetrySummary: async () => {
-      summaries++;
-    },
     init: async () => {},
     getDashboardActivitiesPage: async ({ from }) => {
       requests.push(from);

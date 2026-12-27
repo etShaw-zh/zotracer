@@ -36,7 +36,6 @@ const settingsSteps = {
     ["ai-usage-description", ".ai-usage-card"],
   ],
   developer: [
-    ["page-tour-settings-privacy", "#settings-group-privacy"],
     ["settings-debug-description", "#settings-group-diagnostics"],
     [
       "settings-onboarding-description",

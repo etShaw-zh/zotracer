@@ -12,9 +12,6 @@ export default tseslint.config(
       "node_modules/**",
       "scripts/**",
       "addon/content/lib/chart.min.js",
-      "services/telemetry/node_modules/**",
-      "services/telemetry/.wrangler/**",
-      "services/telemetry/worker-configuration.d.ts",
     ],
   },
   {

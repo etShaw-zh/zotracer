@@ -19,7 +19,6 @@ export const DASHBOARD_ENTRIES = [
   { module: "src/dashboard/ai-client.mjs" },
   { module: "src/dashboard/ai-config.mjs", attach: true },
   { module: "src/dashboard/radar.mjs", attach: true },
-  { module: "src/dashboard/telemetry.mjs", attach: true },
   { module: "src/dashboard/settings.mjs", attach: true },
   { module: "src/dashboard/feedback.mjs", attach: true },
   { module: "src/dashboard/share.mjs", attach: true },

@@ -1,9 +1,5 @@
 // Lead with the main change. The upgrade banner shows only the first item.
-const note = (title, text, link) => ({ title, text, link });
-const syncIssue = {
-  href: "https://github.com/etShaw-zh/zotracer/issues/49",
-  label: "Issue #49",
-};
+const note = (title, text) => ({ title, text });
 
 export const RELEASE_NOTES = {
   "2.5.0": {
@@ -263,7 +259,6 @@ export const RELEASE_NOTES = {
       items: [
         note("定期报告", "周报、月报和年报可保存为 PNG 分享卡片。"),
         note("历史补录", "补齐已有文献、批注和笔记的添加记录。"),
-        note("匿名统计", "默认关闭，开启后用于评估同步功能。", syncIssue),
         note("更新与语言", "可在插件内检查更新，界面支持更多语言。"),
       ],
     },
@@ -276,11 +271,6 @@ export const RELEASE_NOTES = {
         note(
           "Library history",
           "Fill gaps in the history of items, annotations and notes.",
-        ),
-        note(
-          "Anonymous statistics",
-          "Off by default. Opt in to help evaluate sync.",
-          syncIssue,
         ),
         note(
           "Updates and languages",

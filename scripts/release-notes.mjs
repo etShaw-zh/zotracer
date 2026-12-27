@@ -12,10 +12,7 @@ export function formatReleaseNotes(version) {
       if (!items?.length) {
         throw new Error(`Missing ${locale} release notes for ${version}`);
       }
-      const lines = items.map(({ title, text, link }) => {
-        const more = link ? ` [${link.label}](${link.href})` : "";
-        return `- **${title}** · ${text}${more}`;
-      });
+      const lines = items.map(({ title, text }) => `- **${title}** · ${text}`);
       return `## ${heading}\n\n${lines.join("\n")}`;
     })
     .join("\n\n");

@@ -1040,7 +1040,6 @@ test("settings tabs keep related controls together, with a scoped data summary a
     "settings-group-update",
   ]);
   assert.deepEqual(groups("developer"), [
-    "settings-group-privacy",
     "settings-group-diagnostics",
     "settings-group-help",
   ]);
@@ -1075,12 +1074,6 @@ test("settings tabs keep related controls together, with a scoped data summary a
       .find("settings-group-diagnostics")
       .all()
       .some((n) => n.id === "settings-technical-details"),
-  );
-  assert.ok(
-    f
-      .find("settings-group-privacy")
-      .all()
-      .some((n) => n.id === "settings-telemetry-preview"),
   );
 });
 
@@ -1168,7 +1161,6 @@ test("failed preferences roll back without showing success or requesting a reloa
     "settings-updates-monthly",
     "settings-debug-logging",
     "settings-auto-update",
-    "settings-telemetry-enabled",
   ]) {
     const el = f.find(id);
     const prev = el.checked;

@@ -16,7 +16,7 @@ The first time you open the dashboard, a guide walks you through three steps.
 
 1. In **Welcome to ZoTracer**, wait for the results or select **Continue in background**. ZoTracer uses Zotero’s **Date Added** field to recover when you added papers, annotations and notes. It also imports any available Chartero reading history. Totals may be incomplete until recovery finishes.
 2. In **Personalize ZoTracer**, choose a language and theme, preview the records summary at the top right of Zotero and decide whether to check for updates automatically. The guide switches languages immediately and stays on this step. Showing the summary leaves agent tracking unchanged.
-3. In **Privacy and getting started**, learn about your research profile, Literature Radar and agent tracking. Weekly anonymous statistics are off by default. Expand the preview to check the destination and the data. You can keep the defaults and select **Open dashboard**.
+3. In **Privacy and getting started**, learn about your research profile, Literature Radar and agent tracking. Select **Open dashboard** to finish setup.
 
 If recovery fails, retry now or finish setup first. To resume later, open **Settings → Data** and select **Recheck** beside the affected task.
 
@@ -213,7 +213,7 @@ In **Setup details**, select **Copy variable** and set `ZOTERO_LOCAL_BASE_URL` t
 
 ## Settings
 
-Reading history stays on your device. Anonymous statistics are off by default. Open **Settings** in the dashboard sidebar or go to **Zotero Settings → ZoTracer** to open the dashboard settings directly.
+Open **Settings** in the dashboard sidebar, or go to **Zotero Settings → ZoTracer** and choose a section to open it in the dashboard. Select [**Plugin homepage**](https://zotracer.xiaojianjun.cn/) at the bottom of the Zotero pane to visit the ZoTracer website.
 
 <!-- guide:settings-general -->
 
@@ -257,8 +257,6 @@ Select a provider, enter an API key if required and choose a model. When you see
 <!-- guide:settings-advanced -->
 
 ### Advanced
-
-**Anonymous usage statistics** are off by default. Expand **Inspect payload & endpoint** to review the destination and the data. The weekly snapshot includes system and version details, ranges for database size and activity, features used, sync method and whether AI and Flomo are configured. It excludes user IDs, paths, keys and library content.
 
 Under **Debugging and diagnostics**, enable debug logging or review **Technical information** when troubleshooting. In **Setup and help**, choose **Reopen the setup guide** to revisit the initial settings. If you already completed setup, you can close the guide at any step without seeing it again on your next visit.
 

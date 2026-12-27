@@ -3122,7 +3122,6 @@ function attach(ui, zotero, win) {
   }
 
   async function openShareDialog() {
-    ui.recordTelemetryFeature?.("share");
     const scopes = new Map();
     const now = new Date();
     return openShareModal({

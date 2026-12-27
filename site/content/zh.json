@@ -69,7 +69,7 @@
   "badgeCoauthorsTip": "「我的出版物」中的合作者人数",
   "privHeadline": "研究记录保存在本地",
   "priv1Title": "本地存储",
-  "priv1Desc": "记录保存在 Zotero 数据目录的 SQLite 数据库中。匿名统计和 Agent 追踪默认关闭。",
+  "priv1Desc": "记录保存在 Zotero 数据目录的 SQLite 数据库中。Agent 追踪默认关闭。",
   "priv2Title": "文献雷达",
   "priv2Desc": "可仅在本地筛选。使用 AI 推荐时，默认每期确认后才发送画像和文献信息，也可单独授权自动发送。",
   "priv3Title": "AI 批注短标题",

@@ -69,7 +69,7 @@
   "badgeCoauthorsTip": "Coauthors in My Publications",
   "privHeadline": "Your research history stays local",
   "priv1Title": "Local storage",
-  "priv1Desc": "Records live in a SQLite database in your Zotero data folder. Anonymous statistics and agent tracking are off by default.",
+  "priv1Desc": "ZoTracer stores records in a SQLite database in your Zotero data folder. Agent tracking is off by default.",
   "priv2Title": "Literature Radar",
   "priv2Desc": "Keep screening local or use AI. By default, you review each digest before sending profile and paper data to a model. You can authorize automatic sending.",
   "priv3Title": "AI annotation titles",

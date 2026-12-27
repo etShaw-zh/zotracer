@@ -67,10 +67,7 @@ function frontend(options = {}) {
   const timers = new Map();
   let nextTimer = 1;
   const started = [];
-  const telemetryCalls = [];
-  let telemetryEnabled = options.telemetryEnabled === true;
   const background = [];
-  const previewCalls = [];
   const themeCalls = [];
   const loaded = [];
   const inits = [];
@@ -98,8 +95,6 @@ function frontend(options = {}) {
       pick(options.history || [], historyIndex++),
     getCharteroImportStatus: async () =>
       pick(options.chartero || [], charteroIndex++),
-    getStatistics: async () =>
-      options.stats || { schemaVersion: 6, activities: 12, articles: 4 },
   };
 
   const win = {
@@ -149,29 +144,6 @@ function frontend(options = {}) {
       currentTheme = choice;
       themeCalls.push(choice);
     },
-    telemetry: {
-      isEnabled: () => telemetryEnabled,
-      setEnabled: (value) => {
-        telemetryCalls.push(value);
-        telemetryEnabled = value;
-        return value;
-      },
-      getEndpoint: () => "https://example.invalid/anonymous",
-      previewSnapshot: async () => {
-        const opts = {
-          stats: await manager.getStatistics(),
-          historyStatus: await manager.getHistoryBackfillStatus(),
-        };
-        previewCalls.push(opts);
-        return {
-          schema: 1,
-          pluginVersion: "2.0.8",
-          theme: currentTheme,
-          dbSchemaVersion: opts.stats ? opts.stats.schemaVersion : 0,
-          hasHistory: !!opts.historyStatus,
-        };
-      },
-    },
     loadData: async () => {
       loaded.push("load");
     },
@@ -208,8 +180,6 @@ function frontend(options = {}) {
     started,
     background,
     manager,
-    telemetryCalls,
-    previewCalls,
     themeCalls,
     loaded,
     inits,
@@ -226,11 +196,6 @@ function next(overlay) {
   assert.equal(button.hidden, false);
   assert.equal(button.disabled, false);
   button.listeners.click();
-}
-function showPreview(overlay) {
-  const details = overlay.find("onboarding-details");
-  details.open = true;
-  details.listeners.toggle();
 }
 function toPrivacy(overlay) {
   next(overlay);
@@ -263,43 +228,30 @@ test("each step explains its own controls and uses current dashboard labels", as
   }
   backdrop.find("onboarding-next").listeners.click();
   backdrop.find("onboarding-next").listeners.click();
-  assert.equal(subtitle.textContent, t("onboarding-telemetry-subtitle"));
+  assert.equal(subtitle.textContent, t("onboarding-privacy-subtitle"));
   const privacy = backdrop.find("onboarding-panel-3").all();
-  for (const name of ["nav-profile", "nav-insights", "nav-connectors"]) {
+  for (const name of [
+    "nav-profile",
+    "onboarding-profile",
+    "nav-insights",
+    "onboarding-radar",
+    "nav-connectors",
+    "onboarding-connectors",
+  ]) {
     assert.ok(
       privacy.some((node) => node.textContent === t(name)),
       name,
     );
   }
-  for (const id of [
-    "settings-telemetry-description",
-    "settings-telemetry-enable",
-  ]) {
-    assert.ok(
-      privacy.some((node) => node.textContent === t(id)),
-      id,
-    );
-  }
+  assert.equal(
+    privacy.some((node) => node.tag === "input"),
+    false,
+    "the final step introduces features without requesting any more settings",
+  );
   assert.ok(
     backdrop
       .find("onboarding-footnote")
       .textContent.includes(t("page-tour-button")),
-  );
-  assert.deepEqual(env.telemetryCalls, []);
-});
-
-test("an unavailable telemetry preview gives guidance instead of an empty object", async () => {
-  const { t } = (await import("../src/dashboard/l10n.mjs")).default;
-  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
-  delete env.ui.telemetry.previewSnapshot;
-  await env.ui.init();
-  const backdrop = env.backdrop();
-  toPrivacy(backdrop);
-  showPreview(backdrop);
-  await flush();
-  assert.equal(
-    backdrop.find("onboarding-telemetry-preview").textContent,
-    t("onboarding-telemetry-preview-failed"),
   );
 });
 
@@ -367,27 +319,14 @@ test("recovery reports its result and stays on the welcome step until the user c
     "current",
   );
 
-  const toggle = backdrop.find("onboarding-telemetry");
-  assert.equal(toggle.checked, false, "telemetry defaults to off");
-
   backdrop.find("onboarding-next").listeners.click();
   await flush();
   assert.equal(backdrop.find("onboarding-panel-3").hidden, false);
   assert.equal(backdrop.find("onboarding-next").hidden, true);
   assert.equal(backdrop.find("onboarding-finish").hidden, false);
   assert.equal(backdrop.find("onboarding-finish").disabled, false);
-  assert.equal(env.previewCalls.length, 0);
-  showPreview(backdrop);
-  await flush();
-  assert.match(
-    backdrop.find("onboarding-telemetry-preview").textContent,
-    /"dbSchemaVersion": 6/,
-    "step 3 builds a fresh telemetry preview with database stats",
-  );
-
   backdrop.find("onboarding-finish").listeners.click();
   await flush();
-  assert.deepEqual(env.telemetryCalls, []);
   assert.equal(env.app.getAttribute("inert"), undefined);
   assert.equal(backdrop.removed, true);
   assert.deepEqual(env.loaded, ["load"]);
@@ -398,16 +337,17 @@ test("recovery reports its result and stays on the welcome step until the user c
   );
 });
 
-test("telemetry is only enabled when the user turns it on", async () => {
+test("finishing a default setup only records completion", async () => {
   const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
   await env.ui.init();
-  await flush();
   const backdrop = env.backdrop();
   toPrivacy(backdrop);
-  backdrop.find("onboarding-telemetry").checked = true;
   backdrop.find("onboarding-finish").listeners.click();
   await flush();
-  assert.deepEqual(env.telemetryCalls, [true]);
+  assert.deepEqual(
+    [...env.prefs],
+    [["extensions.zotero.zotracer.dashboard.onboardingCompleted", true]],
+  );
 });
 
 test("only failed jobs restart and finishing a retry leaves the summary visible", async () => {
@@ -443,7 +383,6 @@ test("deferring a failure still presents preferences and privacy, and reports in
   assert.equal(overlay.removed, true);
   assert.equal(env.notices[0].kind, "error");
   assert.match(env.notices[0].message, /Data/);
-  assert.deepEqual(env.telemetryCalls, []);
 });
 
 test("an unfinished recovery can continue after setup and passes the same tasks to the dashboard", async () => {
@@ -700,27 +639,6 @@ test("chartero progress uses processed candidates rather than imported days", as
   assert.match(backdrop.find("onboarding-chartero-status").textContent, /42/);
 });
 
-test("step 3 telemetry preview reflects choices made in step 2", async () => {
-  const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
-  await env.ui.init();
-  await flush();
-  const backdrop = env.backdrop();
-  next(backdrop);
-  const dark = backdrop
-    .all()
-    .find((node) => node.dataset && node.dataset.themeChoice === "dark");
-  dark.listeners.click();
-  backdrop.find("onboarding-next").listeners.click();
-  await flush();
-  assert.equal(env.previewCalls.length, 0);
-  showPreview(backdrop);
-  await flush();
-  assert.match(
-    backdrop.find("onboarding-telemetry-preview").textContent,
-    /"theme": "dark"/,
-  );
-});
-
 test("waits for Zotero readiness before opening the gate", async () => {
   let release;
   const ready = new Promise((resolve) => {
@@ -851,46 +769,25 @@ test("failed setting writes restore the controls and give inline feedback", asyn
   assert.equal(failure.hidden, false);
 });
 
-test("failed opt-out or completion cannot silently dismiss the last step", async () => {
+test("failed completion cannot silently dismiss the last step", async () => {
   const env = frontend({
     history: [COMPLETE],
     chartero: [IDLE_CHARTERO],
-    telemetryEnabled: true,
   });
   await env.ui.init();
   const overlay = env.backdrop();
   toPrivacy(overlay);
-  const toggle = overlay.find("onboarding-telemetry"),
-    finish = overlay.find("onboarding-finish");
-  const setter = env.ui.telemetry.setEnabled;
-  for (const failedWrite of [
-    () => false,
-    () => {
-      throw new Error("failed");
-    },
-  ]) {
-    env.ui.telemetry.setEnabled = failedWrite;
-    toggle.checked = false;
-    finish.listeners.click();
-    await flush();
-    assert.equal(overlay.removed, false);
-    assert.equal(toggle.checked, true);
-    assert.equal(overlay.find("onboarding-error").hidden, false);
-    assert.deepEqual(env.loaded, []);
-  }
-  env.ui.telemetry.setEnabled = setter;
-  toggle.checked = false;
+  const finish = overlay.find("onboarding-finish");
   const set = env.zotero.Prefs.set;
   env.zotero.Prefs.set = () => {};
   finish.listeners.click();
   assert.equal(overlay.removed, false);
   assert.equal(overlay.find("onboarding-error").hidden, false);
-  assert.equal(env.ui.telemetry.isEnabled(), false);
+  assert.deepEqual(env.loaded, []);
   env.zotero.Prefs.set = set;
   finish.listeners.click();
   await flush();
   assert.equal(overlay.removed, true);
-  assert.deepEqual(env.telemetryCalls, [false]);
   assert.deepEqual(env.loaded, ["load"]);
 });
 
@@ -923,7 +820,7 @@ test("a stale failed row cannot stop monitoring a retry in progress", async () =
   assert.equal(overlay.find("onboarding-panel-2").hidden, false);
 });
 
-test("switching language updates the current step and the destination without reloading the wizard", async () => {
+test("switching language updates the current and final steps without reloading the wizard", async () => {
   const env = frontend({ history: [COMPLETE], chartero: [IDLE_CHARTERO] });
   const original = globalThis.Zotero;
   globalThis.Zotero = env.zotero;
@@ -941,14 +838,7 @@ test("switching language updates the current step and the destination without re
       overlay.find("onboarding-title").textContent,
       "隐私与开始使用",
     );
-    assert.deepEqual(env.previewCalls, []);
-    showPreview(overlay);
-    await flush();
-    assert.equal(
-      overlay.find("onboarding-endpoint").textContent,
-      "https://example.invalid/anonymous",
-    );
-    assert.equal(env.previewCalls.length, 1);
+    assert.match(overlay.find("onboarding-subtitle").textContent, /本机/);
     assert.equal(env.isReloaded(), false);
     assert.deepEqual(env.started, ["history", "chartero"]);
   } finally {

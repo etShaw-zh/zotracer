@@ -34,7 +34,6 @@ import { readActivityDigest, type ActivityDigest } from "./activityDigest";
 import {
   readDashboardSummary,
   readPersonalReportSummary,
-  readTelemetrySummary,
 } from "./db/dashboard";
 import { syncBadgeUpdates, type BadgeUpdate } from "./badgeUpdates";
 import { BadgeProgressCache } from "./badgeProgress";
@@ -212,9 +211,6 @@ export class DatabaseManager {
         this.badgeCache.invalidate(from);
       }
     });
-  }
-  public getTelemetrySummary() {
-    return this.run(() => readTelemetrySummary(this.db));
   }
   public observeNavigationAnnotations(rows: TitleSource[]) {
     return this.run(async () => {

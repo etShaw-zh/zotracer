@@ -50,7 +50,7 @@ The window loads a bounded activity window, not the whole history:
 - `getDashboardActivitiesPage({ from, to, limit, offset })` applies visibility and timestamp bounds in SQL; `countActivities` returns the exact total.
 - The window starts at the earlier of the selected period, the ranking period, and 190 days ago (the heatmap span). Navigating before it refetches.
 - Milestones need all-time evidence; that view loads the full timeline once. Share cards, reports and their period milestones call `ensureAllActivities()` first.
-- `getDashboardSummary({ from, to })` returns totals, category counts, distinct articles and active days, plus daily buckets and the earliest/latest timestamp, without transferring rows. Telemetry uses the all-time summary so its buckets stay correct while a window is loaded.
+- `getDashboardSummary({ from, to })` returns totals, category counts, distinct articles and active days, plus daily buckets and the earliest/latest timestamp, without transferring rows.
 
 Type, tag, colour and free-text filters still run in the browser over the loaded window; moving them into SQL also requires moving the grouped activity pagination, which remains a follow-up.
 

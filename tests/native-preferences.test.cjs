@@ -52,6 +52,11 @@ test("every native locale labels the shortcuts like the corresponding dashboard 
       dashboard["page-manual-button"],
       locale,
     );
+    assert.ok(messages.get("pref-homepage")?.trim(), locale);
+    if (locale === "zh-CN") {
+      assert.equal(messages.get("pref-homepage"), "插件主页");
+      assert.equal(messages.get("pref-developer-detail"), "调试与初始化引导");
+    }
   }
 });
 
@@ -121,6 +126,8 @@ test("a missing main window falls back to the preferences window and help opens 
   f.click("app");
   for (const locale of Object.keys(tables)) {
     f.Zotero.locale = locale;
+    f.click("homepage");
+    assert.equal(f.urls.at(-1), "https://zotracer.xiaojianjun.cn/");
     f.click("guide");
     assert.equal(f.urls.at(-1), guideURL("settings", null, locale));
   }

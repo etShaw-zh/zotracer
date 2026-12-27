@@ -1,5 +1,7 @@
 import { UIManager } from "./ui";
 
+const homepage = "https://zotracer.xiaojianjun.cn/";
+
 export function registerPrefsScripts(win: Window) {
   const pane = win.document.getElementById("zotracer-preferences");
   if (!pane) return;
@@ -24,14 +26,15 @@ export function registerPrefsScripts(win: Window) {
       case "dashboard":
         button.onclick = () => void open();
         break;
+      case "homepage":
+        button.onclick = () => Zotero.launchURL(homepage);
+        break;
       case "guide":
         button.onclick = () => {
           const page = /^zh(?:[-_]|$)/i.test(Zotero.locale)
             ? "guide-zh"
             : "guide";
-          Zotero.launchURL(
-            `https://zotracer.xiaojianjun.cn/${page}.html#settings`,
-          );
+          Zotero.launchURL(`${homepage}${page}.html#settings`);
         };
         break;
       case "repository":

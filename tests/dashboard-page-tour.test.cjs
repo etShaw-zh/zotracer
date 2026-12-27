@@ -37,7 +37,6 @@ test("every dashboard language offers an independent, dismissible page tour", as
       "history",
       "settings-tabs",
       "settings-ai",
-      "settings-privacy",
     ]) {
       assert.ok(messages["page-tour-" + key], locale + " needs " + key);
     }
@@ -507,11 +506,7 @@ test("every preferences tab has a tour and switching tabs releases the old highl
       "#settings-group-flomo",
     ],
     ai: ["#ai-provider", "#settings-annotation-titles", ".ai-usage-card"],
-    developer: [
-      "#settings-group-privacy",
-      "#settings-group-diagnostics",
-      "#settings-onboarding-reopen",
-    ],
+    developer: ["#settings-group-diagnostics", "#settings-onboarding-reopen"],
   })) {
     await walkthrough(
       "settings",

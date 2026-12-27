@@ -74,7 +74,7 @@ test("each release pairs short headings with details in both languages", () => {
   }
 });
 
-test("release notes fall back to English and retain the telemetry link", () => {
+test("release notes fall back to English and retain earlier versions", () => {
   const zh = releaseNotesFor("2.1.0", "zh-CN");
   assert.equal(zh.items.length, 5);
   assert.match(zh.items[0].title, /记录小结/);
@@ -85,15 +85,7 @@ test("release notes fall back to English and retain the telemetry link", () => {
   assert.ok(releaseNotesVersions().includes("2.1.0"));
   assert.equal(releaseNotesVersions().at(-1), "2.0.3");
   assert.equal(releaseNotesFor("9.9.9", "zh-CN"), null);
-  const telemetry = releaseNotesFor("2.0.8", "zh-CN").items.find(
-    (item) => item.link,
-  );
-  assert.match(telemetry.text, /默认关闭/);
-  assert.match(telemetry.text, /评估同步功能/);
-  assert.equal(
-    telemetry.link.href,
-    "https://github.com/etShaw-zh/zotracer/issues/49",
-  );
+  assert.ok(releaseNotesFor("2.0.8", "zh-CN").items.length);
 });
 
 test("GitHub lists each dashboard update on one line in both languages", () => {

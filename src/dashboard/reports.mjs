@@ -119,7 +119,6 @@ function attach(ui, zotero, win) {
 
   async function handleOpenHTML() {
     if (!ui.lastReport) return;
-    ui.recordTelemetryFeature?.("report_html");
     const button = ui.byId("report-open-html");
     if (button) button.disabled = true;
     try {
@@ -260,7 +259,6 @@ function attach(ui, zotero, win) {
       tr("report-share-card"),
       "shareCard",
       () => {
-        ui.recordTelemetryFeature?.("report_share");
         void ui.openReportShareDialog?.(report, {
           periodLabel: formatPeriodLabel(report),
           scopeLabel: currentScopeLabel(),
