@@ -44,7 +44,8 @@ test("activity guidance distinguishes visible papers from confirmed annotation c
   const { description } = tools.get_research_activity;
   assert.match(description, /paperCount.*up to three/i);
   assert.match(description, /service.*tool.*createdCount.*annotation/i);
-  assert.match(description, /does not record/i);
+  assert.match(description, /auxiliary.*research (?:events|activity)/i);
+  assert.doesNotMatch(description, /does not record activity/i);
 });
 
 test("skill examples select only the requested slice of the library or history", async () => {

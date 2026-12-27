@@ -449,7 +449,7 @@ export const contextTools: ResearchTool[] = [
   ),
   tool(
     "get_research_activity",
-    "Review events in the visible personal library, newest first. Each event includes paperCount and up to three matching papers. AI events may include service, tool and createdCount for confirmed annotation batches. This lookup does not record activity.",
+    "Review events in the visible personal library, newest first. Each event includes paperCount and up to three matching papers. AI events may include service, tool and createdCount for confirmed annotation batches. With tracking enabled, this lookup is logged separately as an auxiliary call and excluded from research activity.",
     { ...paging, ...period, actor },
     async (ctx, opt) => activity(await timeline(ctx, opt), opt),
   ),

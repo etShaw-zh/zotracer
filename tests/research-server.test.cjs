@@ -567,7 +567,7 @@ test("only the last recorded activity survives a server restart", async () => {
   restarted.stop();
 });
 
-test("read-only native search records one attributed call without hook or self-tracking", async () => {
+test("native search and profile review are attributed separately without hooks or cancelled saves", async () => {
   const { server, tracker, events, rpc, call, validMcpActivity, auth } =
     fixture();
   await server.setEnabled(true);
@@ -613,6 +613,9 @@ test("read-only native search records one attributed call without hook or self-t
     (await call("get_research_profile")).result.structuredContent.core[0],
     "Topic",
   );
+  assert.equal(events[1].action, "auxiliary");
+  assert.equal(events[1].tool, "get_research_profile");
+  assert.equal(notifications, 2);
   await server.setPermission("write", true);
   const list = (await rpc("tools/list")).result.tools;
   assert.equal(list.length, 19);
@@ -623,16 +626,66 @@ test("read-only native search records one attributed call without hook or self-t
       .text,
     /cancelled/,
   );
-  assert.equal(events.length, 1);
+  assert.equal(events.length, 2);
   await rpc(
     "tools/call",
     { name: "search_papers" },
     { authorization: auth("cursor") },
   );
-  assert.equal(events[1].client, "cursor");
+  assert.equal(events[2].client, "cursor");
   await server.setPermission("tracking", false);
   await call("search_papers");
-  assert.equal(events.length, 2);
+  await call("get_research_profile");
+  assert.equal(events.length, 3);
+});
+
+test("all seven context reads record only a successful auxiliary receipt with no paper or query", async () => {
+  const { server, rpc, call, events, validMcpActivity } = fixture();
+  await server.setEnabled(true);
+  await server.pair("codex");
+  await server.setPermission("context", true);
+  server.db.getResearchMetrics = async () => [];
+  server.db.radar.readSavedRecommendations = async () => null;
+  const tools = [
+    ["get_research_profile", {}],
+    ["get_research_activity", { actor: "ai", query: "PRIVATE" }],
+    ["get_recent_reading", {}],
+    ["get_top_focus", {}],
+    ["get_reading_history", { itemKey: "PAPER001" }],
+    ["get_radar_recommendations", {}],
+    ["get_research_context", { query: "PRIVATE" }],
+  ];
+  await rpc("tools/list");
+  await rpc("ping");
+  const invalid = await call("get_reading_history", { itemKey: "invalid" });
+  assert.ok(invalid.error || invalid.result?.isError);
+  assert.equal(events.length, 0);
+  for (const [name, args] of tools) {
+    const response = await call(name, args);
+    assert.ok(response.result?.structuredContent, name);
+    const receipt = events.at(-1);
+    assert.ok(receipt, name);
+    assert.match(receipt.callId, /^[a-f0-9]{32}$/);
+    assert.deepEqual(
+      { ...receipt },
+      {
+        client: "codex",
+        service: "zotracer",
+        tool: name,
+        action: "auxiliary",
+        callId: receipt.callId,
+        libraryId: 1,
+      },
+    );
+    assert.equal(validMcpActivity(receipt), false);
+  }
+  assert.equal(events.length, tools.length);
+  assert.equal(new Set(events.map((e) => e.callId)).size, tools.length);
+  assert.ok(server.status().last.codex > 0);
+  assert.doesNotMatch(JSON.stringify(events), /Topic|PRIVATE|PAPER001/);
+  await server.setPermission("context", false);
+  assert.equal((await call("get_research_profile")).error.code, -32602);
+  assert.equal(events.length, tools.length);
 });
 
 test("reject untrusted and stale requests, redact backend errors and enforce schema", async () => {
@@ -781,7 +834,7 @@ test("revocation during a delayed history write prevents returning the paper", a
 
 test("a revoked grant or changed listener during a read withholds results and success diagnostics", async () => {
   for (const change of ["permission", "port"]) {
-    const { server, Zotero, call } = fixture();
+    const { server, Zotero, call, events } = fixture();
     await server.setEnabled(true);
     await server.pair("codex");
     await server.setPermission("context", true);
@@ -795,6 +848,7 @@ test("a revoked grant or changed listener during a read withholds results and su
     assert.equal(reply.result.isError, true);
     assert.doesNotMatch(JSON.stringify(reply), /PRIVATE/);
     assert.equal(server.status().diagnostics.codex.calledAt, undefined);
+    assert.equal(events.length, 0);
   }
 });
 

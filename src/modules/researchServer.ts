@@ -624,33 +624,33 @@ export class ResearchServer {
     let response = result.data;
     if (
       !skipped &&
-      tool.permission !== "context" &&
       this.active() &&
       this.generations.get(client) === generation &&
       this.paired(client) &&
       tracking &&
       get("tracking") !== false
     ) {
-      const keys = [...new Set(result.itemKeys ?? [])];
-      const action = libraryAction(tool);
-      const multiple = action === "search" || keys.length > 1;
       const event: McpActivityInput = {
         client,
         service: "zotracer",
         tool: tool.name,
-        action,
+        action:
+          tool.permission === "context" ? "auxiliary" : libraryAction(tool),
         callId: randomToken(),
         libraryId: libraryID,
-        resultCount: result.resultCount,
-        ...(multiple
-          ? {
-              articles: keys.map((itemKey) => ({
-                libraryId: libraryID,
-                itemKey,
-              })),
-            }
-          : { itemKey: keys[0] }),
       };
+      // Reviewing a profile or history must never turn the returned papers
+      // into new hits, even if a future context tool returns item keys.
+      if (event.action !== "auxiliary") {
+        const keys = [...new Set(result.itemKeys ?? [])];
+        event.resultCount = result.resultCount;
+        if (event.action === "search" || keys.length > 1) {
+          event.articles = keys.map((itemKey) => ({
+            libraryId: libraryID,
+            itemKey,
+          }));
+        } else event.itemKey = keys[0];
+      }
       // The operation already succeeded. A history-store failure cannot turn
       // a saved paper into a request for the client to repeat the write.
       try {
