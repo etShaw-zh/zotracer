@@ -1,4 +1,6 @@
 import defaultModel, { entityIndex } from "./model.mjs";
+import { heatmapLabels, heatmapLevel } from "./heatmap.mjs";
+import { trendAxis } from "./overview.mjs";
 import { annualInsights } from "./recap-insights.mjs";
 import {
   historyLabel,
@@ -134,7 +136,7 @@ export const medalThresholds = Object.freeze({
   authors: 20,
 });
 
-function revisitThreshold(kind) {
+export function revisitThreshold(kind) {
   return kind === "year" ? medalThresholds.returnDays : 2;
 }
 
@@ -420,7 +422,6 @@ function buildYearHeatmap(model, rows, year, now = new Date()) {
   for (const { date, total } of byDay.values()) {
     if (date.startsWith(`${year}-`) && total > maxCount) maxCount = total;
   }
-  const scaleMax = Math.max(1, maxCount);
 
   const cells = [];
   const months = [];
@@ -441,13 +442,7 @@ function buildYearHeatmap(model, rows, year, now = new Date()) {
     const future = cursor > today;
     const stats = inYear && !future ? byDay.get(key) : undefined;
     const count = stats?.total || 0;
-    const level = !inYear
-      ? -2
-      : future
-        ? -1
-        : count === 0
-          ? 0
-          : Math.min(4, Math.ceil((count / scaleMax) * 4));
+    const level = !inYear ? -2 : future ? -1 : heatmapLevel(count);
     cells.push({
       col,
       row: cursor.getDay(),
@@ -1551,13 +1546,18 @@ export function historyChart(report, tr, locale) {
   const fmt = new Intl.NumberFormat(locale).format;
   const series = historyMetrics.map((key) => {
     const count = years.at(-1)[key];
+    const gains = years.map(
+      (entry, i) => entry[key] - (years[i - 1]?.[key] ?? 0),
+    );
+    const peak = Math.max(1, ...gains);
     return {
       key,
       label: historyLabel(key, tr),
       count,
       points: years.map((entry, i) => ({
         total: fmt(entry[key]),
-        change: `(+${fmt(entry[key] - (years[i - 1]?.[key] ?? 0))})`,
+        change: `(+${fmt(gains[i])})`,
+        changeWidth: `${(gains[i] / peak) * 100}%`,
         width: `${count ? (entry[key] / count) * 100 : 0}%`,
       })),
     };
@@ -1786,22 +1786,34 @@ function formatReportMarkdown(report, options = {}) {
   return lines.join("\n").trim() + "\n";
 }
 
-// The dashboard and offline report share labels, segment colors and exact
-// counts. Sum the displayed buckets so future slots never enter the legend.
-export function rhythmChart(report, tr, locale) {
-  const buckets = report.rhythm.buckets;
+// The interactive chart projects the report onto the enabled categories.
+// Never mutate the report itself. Offline exports always use all categories.
+export function rhythmChart(
+  report,
+  tr,
+  locale,
+  { hidden = new Set(), logarithmic } = {},
+) {
+  const { buckets, weekdayBuckets, heatmap } = report.rhythm;
   const fmt = new Intl.NumberFormat(locale).format;
   const categories = defaultModel.categoriesFor({}).map(({ id, color }) => ({
     id,
     color,
-    label: tr("category-" + id),
+    label: tr(
+      ["annotations", "notes", "attachments"].includes(id)
+        ? "report-rhythm-" + id
+        : "category-" + id,
+    ),
     count: fmt(buckets.reduce((sum, b) => sum + (b[id] || 0), 0)),
   }));
-  function breakdown(stats) {
-    return categories
+  const shown = categories.filter(({ id }) => !hidden.has(id));
+  const visibleTotal = (stats) =>
+    shown.reduce((n, { id }) => n + (stats[id] || 0), 0);
+  function breakdown(stats, total) {
+    return shown
       .filter(({ id }) => stats[id] > 0)
       .map(({ id, color, label: name }) => {
-        const percent = (stats[id] / stats.total) * 100;
+        const percent = (stats[id] / total) * 100;
         const description = tr("breakdown-category", {
           name,
           count: fmt(stats[id]),
@@ -1810,36 +1822,93 @@ export function rhythmChart(report, tr, locale) {
         return { id, color, percent, description };
       });
   }
-  function titleFor({ date, start, end, total }, segments) {
+  function titleFor(start, end, total, segments) {
     const heading =
       start === end
-        ? tr("heatmap-cell-title", { date, count: fmt(total) })
+        ? tr("heatmap-cell-title", { date: start, count: fmt(total) })
         : tr("trend-bar-aria", { start, end, count: fmt(total) });
     return [heading, ...segments.map((s) => s.description)].join("\n");
   }
   function cellTitle({ date, count, stats }) {
-    return titleFor({ date, total: count }, stats ? breakdown(stats) : []);
+    return titleFor(date, date, count, stats ? breakdown(stats, count) : []);
   }
-  const maxTotal = Math.max(1, ...buckets.map((b) => b.total));
+  const totals = buckets.map(visibleTotal);
+  const axis = trendAxis(totals, logarithmic);
+  const cutoff = report.coverage.rangeEndKey;
   const bars = buckets.map((b, idx) => {
     const date = defaultModel.dateOf(b.date);
     const day = date.getDate();
     const label =
       report.kind === "year"
         ? date.toLocaleDateString(locale, { month: "short" })
-        : day === 1 || day % 5 === 0 || idx === buckets.length - 1
+        : day === 1 ||
+            (day % 5 === 0 && day < buckets.length - 1) ||
+            idx === buckets.length - 1
           ? String(day)
           : "";
-    const segments = breakdown(b);
+    const total = totals[idx];
+    const segments = breakdown(b, total);
+    const end = !b.future && b.end > cutoff ? cutoff : b.end;
     return {
       label,
+      start: b.start,
+      end,
+      total,
       future: b.future,
-      height: b.total ? Math.max(6, (b.total / maxTotal) * 100) : 0,
+      height: axis.position(total) * 100,
       segments,
-      title: b.future ? "" : titleFor(b, segments),
+      title: b.future ? "" : titleFor(b.start, end, total, segments),
     };
   });
-  return { bars, categories, cellTitle };
+  const cells = heatmap?.cells.map((cell) => {
+    if (!cell.stats || !hidden.size) return cell;
+    const count = visibleTotal(cell.stats);
+    return { ...cell, count, level: heatmapLevel(count) };
+  });
+  // Weekdays are Monday-first. Compare the sums, not the number of active days.
+  const weekdays = weekdayBuckets?.map((w) => {
+    const day = new Date(2026, 10, 30 + w.weekday);
+    const total = visibleTotal(w);
+    return {
+      label: day.toLocaleDateString(locale, { weekday: "short" }),
+      day,
+      total,
+      count: fmt(total),
+    };
+  });
+  const meta = [];
+  const peak = bars.find((bar) => bar.total && bar.total === axis.peak);
+  if (peak && weekdays) {
+    const max = Math.max(...weekdays.map((w) => w.total));
+    const busiest = weekdays.find((w) => w.total === max);
+    meta.push(
+      tr("report-peak-day", { date: peak.start, count: fmt(peak.total) }),
+      tr("report-peak-weekday", {
+        day: busiest.day.toLocaleDateString(locale, { weekday: "long" }),
+      }),
+    );
+  } else if (peak && cells) {
+    const month = defaultModel
+      .dateOf(peak.start)
+      .toLocaleDateString(locale, { month: "long" });
+    const weeks = hidden.size
+      ? computeLongestWeekStreak(defaultModel, cells)
+      : report.rhythm.longestWeekStreak;
+    meta.push(
+      tr("report-peak-month", { month, count: fmt(peak.total) }),
+      tr("report-longest-streak", { weeks: fmt(weeks) }),
+    );
+  }
+  return {
+    bars,
+    axis,
+    categories,
+    selected: shown.map(({ id }) => id),
+    meta,
+    cells,
+    cellTitle,
+    weekdays,
+  };
 }
 
 function escapeHtml(value) {
@@ -1923,49 +1992,21 @@ function formatReportHTML(report, options = {}) {
     );
   }
 
-  const rhythmMeta = [];
-  if (report.kind === "month") {
-    if (report.rhythm.peakDay) {
-      rhythmMeta.push(
-        tr("report-peak-day", {
-          date: report.rhythm.peakDay.date,
-          count: fmt(report.rhythm.peakDay.total),
-        }),
-      );
-    }
-    if (report.rhythm.peakWeekday) {
-      const baseMonday = new Date(2026, 10, 30);
-      baseMonday.setDate(
-        baseMonday.getDate() + report.rhythm.peakWeekday.weekday,
-      );
-      rhythmMeta.push(
-        tr("report-peak-weekday", {
-          day: baseMonday.toLocaleDateString(locale, { weekday: "long" }),
-        }),
-      );
-    }
-  } else if (report.kind === "year") {
-    if (report.rhythm.peakMonth) {
-      const m = model
-        .dateOf(report.rhythm.peakMonth.date)
-        .toLocaleDateString(locale, { month: "long" });
-      rhythmMeta.push(
-        tr("report-peak-month", {
-          month: m,
-          count: fmt(report.rhythm.peakMonth.total),
-        }),
-      );
-    }
-    if (report.rhythm.longestWeekStreak > 0) {
-      rhythmMeta.push(
-        tr("report-longest-streak", {
-          weeks: fmt(report.rhythm.longestWeekStreak),
-        }),
-      );
-    }
-  }
-
-  const { bars, categories, cellTitle } = rhythmChart(report, tr, locale);
+  const {
+    bars,
+    axis,
+    categories,
+    cellTitle,
+    meta: rhythmMeta,
+    weekdays,
+  } = rhythmChart(report, tr, locale);
+  if (axis.logarithmic) rhythmMeta.push(tr("trend-log"));
+  const axisHtml = axis.ticks
+    .map(
+      (value) =>
+        `<span style="bottom:${axis.position(value) * 100}%">${escapeHtml(fmt(value))}</span>`,
+    )
+    .join("");
   const barsHtml = bars
     .map(({ height, segments, label, title, future }) => {
       const segs = segments
@@ -1988,19 +2029,12 @@ function formatReportHTML(report, options = {}) {
     .join("");
 
   let weekdayHtml = "";
-  if (report.kind === "month" && report.rhythm.weekdayBuckets) {
-    const wMax = Math.max(
-      1,
-      ...report.rhythm.weekdayBuckets.map((w) => w.total || 0),
-    );
-    const baseMonday = new Date(2026, 10, 30);
-    const cells = report.rhythm.weekdayBuckets
-      .map((w) => {
-        const d = new Date(baseMonday);
-        d.setDate(baseMonday.getDate() + w.weekday);
-        const name = d.toLocaleDateString(locale, { weekday: "short" });
-        const pct = w.total ? Math.max(8, (w.total / wMax) * 100) : 0;
-        return `<div class="weekday-cell"><span class="muted">${escapeHtml(name)}</span><div class="weekday-bar"><span style="width:${pct}%"></span></div><strong>${escapeHtml(fmt(w.total))}</strong></div>`;
+  if (weekdays) {
+    const wMax = Math.max(1, ...weekdays.map((w) => w.total));
+    const cells = weekdays
+      .map(({ label, total, count }) => {
+        const pct = (total / wMax) * 100;
+        return `<div class="weekday-cell"><span class="muted">${escapeHtml(label)}</span><div class="weekday-bar"><span style="width:${pct}%"></span></div><strong>${escapeHtml(count)}</strong></div>`;
       })
       .join("");
     weekdayHtml = `<h3 class="subheading">${escapeHtml(tr("report-weekday-distribution"))}</h3><div class="weekday-strip">${cells}</div>`;
@@ -2026,10 +2060,13 @@ function formatReportHTML(report, options = {}) {
         return `<span class="${cls}" style="grid-column-start:${c.col + 1};grid-row-start:${c.row + 1}"${tip}></span>`;
       })
       .join("");
-    const scale = [0, 1, 2, 3, 4]
-      .map((level) => `<i class="hm-cell level-${level}"></i>`)
+    const scale = heatmapLabels
+      .map(
+        (label, level) =>
+          `<span><i class="hm-cell level-${level}"></i>${label}</span>`,
+      )
       .join("");
-    heatmapHtml = `<div class="heatmap"><div class="hm-months" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${monthHeaders}</div><div class="hm-grid" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${hmCells}</div><div class="hm-legend">${escapeHtml(tr("heatmap-less"))}${scale}${escapeHtml(tr("heatmap-more"))}</div></div>`;
+    heatmapHtml = `<div class="heatmap"><div class="hm-months" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${monthHeaders}</div><div class="hm-grid" style="grid-template-columns:repeat(${hm.columns},minmax(0,1fr))">${hmCells}</div><div class="hm-legend">${scale}</div></div>`;
   }
 
   function articleTitleHtml(article) {
@@ -2183,6 +2220,7 @@ function formatReportHTML(report, options = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(title)} — ${escapeHtml(periodLabel)}</title>
 <style>
+@media screen{:root{scrollbar-gutter:stable}}
 :root{--bg:#f6f8f6;--surface:#fff;--ink:#1d2321;--muted:#6d7671;--line:#e3e7e3;--soft:#f2f5f2;--green:#078866;--empty:#edf1ed}
 :root[data-theme="dark"]{--bg:#141c18;--surface:#1b2420;--ink:#e5eee8;--muted:#a5b5ab;--line:#35453b;--soft:#24342b;--green:#51c99b;--empty:var(--soft)}
 *{box-sizing:border-box}
@@ -2211,7 +2249,7 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .card-head h2{margin:0}
 .subheading{margin:14px 0 8px;font-size:12.5px;color:var(--muted)}
 .muted,.empty{color:var(--muted);font-size:12.5px}
-.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,192px),1fr));gap:16px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(27%,218px)),1fr));gap:16px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
 .insights section{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .insights h3{margin:0}
 .insights strong{color:var(--green);font-size:18px}
@@ -2223,10 +2261,12 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .history small{white-space:nowrap;color:var(--muted);font-size:12px}
 .history tbody tr:last-child{background:var(--soft);color:var(--green);font-weight:650}
 @media print{.history>div{overflow:visible}.history table{table-layout:fixed;overflow-wrap:anywhere}.history th:first-child{width:52px}.history tr{break-inside:avoid}}
-.bars{display:flex;align-items:flex-end;gap:5px;height:124px;padding-top:8px}
+.bars{display:flex;position:relative;isolation:isolate;align-items:flex-end;gap:5px;height:132px;margin:20px 0 0 42px}
+.bar-axis{position:absolute;inset:0 0 19px;z-index:-1;pointer-events:none}
+.bar-axis span{position:absolute;left:0;right:0;border-bottom:1px solid var(--line);line-height:0;text-indent:-42px;font-size:11px;color:var(--muted)}
 .bar-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
 .bar-col.is-future{opacity:.35}
-.bar-track{width:100%;flex:1 1 auto;display:flex;align-items:flex-end;justify-content:center}
+.bar-track{width:100%;flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center}
 .bar-stack{width:min(100%,22px);border-radius:4px 4px 2px 2px;overflow:hidden;display:flex;flex-direction:column-reverse}
 .bar-seg{display:block;width:100%}
 .bar-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
@@ -2246,6 +2286,7 @@ h2{margin:0 0 10px;font-size:15px;font-weight:650}
 .hm-cell.is-outside{visibility:hidden}.hm-cell.is-future{opacity:.35}
 .hm-cell.level-1{background:#c1ecd8}.hm-cell.level-2{background:#83d9b6}.hm-cell.level-3{background:#43c69a}.hm-cell.level-4{background:#10ad7e}
 .hm-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:4px;color:var(--muted);font-size:11px}
+.hm-legend span{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
 .hm-legend i{width:9px;height:9px}
 .article-item{padding:12px 0;border-bottom:1px solid var(--line);break-inside:avoid}
 .article-item:last-child{padding-bottom:0;border-bottom:0}
@@ -2277,7 +2318,7 @@ blockquote{margin:0;font-size:13px;color:var(--ink)}
 ${banners}
 <section class="kpi-grid">${kpiCards}</section>
 <div class="meta-strip">${metaPills.map((p) => `<span class="pill">${escapeHtml(p)}</span>`).join("")}</div>
-<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars">${barsHtml}</div><div class="bar-legend">${legendHtml}</div>${weekdayHtml}${insightsHtml ? `<div class="insights">${insightsHtml}</div>` : ""}</section>
+<section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-rhythm"))}</h2>${rhythmMeta.length ? `<span class="muted">${escapeHtml(rhythmMeta.join(" · "))}</span>` : ""}</div>${heatmapHtml}<div class="bars"><div class="bar-axis">${axisHtml}</div>${barsHtml}</div><div class="bar-legend">${legendHtml}</div>${weekdayHtml}${insightsHtml ? `<div class="insights">${insightsHtml}</div>` : ""}</section>
 ${historyHtml}
 <section class="card"><div class="card-head"><h2>${escapeHtml(tr("report-section-articles"))}</h2>${mostRevisitedHtml}</div>${articlesHtml}</section>
 <section class="focus-grid"><div class="card"><h2>${escapeHtml(tr("report-focus-collections"))}</h2>${collectionsHtml}</div><div class="card"><h2>${escapeHtml(tr("report-focus-tags"))}</h2>${tagsHtml}</div>${extraFocusCards}</section>

@@ -1,3 +1,4 @@
+import { log } from "node:console";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -193,8 +194,6 @@ const PAGES = [
     htmlLang: "en",
     ogLocale: "en_US",
     socialImage: "social-preview.jpg",
-    promoLandscape: "promo-landscape-en",
-    promoPortrait: "promo-portrait-en",
     file: "index.html",
     guide: "guide.html",
     guideSource: "guide.md",
@@ -205,8 +204,6 @@ const PAGES = [
     htmlLang: "zh-CN",
     ogLocale: "zh_CN",
     socialImage: "social-preview-zhCN.jpg",
-    promoLandscape: "promo-landscape",
-    promoPortrait: "promo-portrait",
     file: "zh.html",
     guide: "guide-zh.html",
     guideSource: "guide-zhCN.md",
@@ -251,8 +248,6 @@ function renderPage(page, template = html) {
   out = out.replaceAll("{{GUIDE}}", page.guide);
   out = out.replaceAll("{{HTML_LANG}}", page.htmlLang);
   out = out.replaceAll("{{OG_LOCALE}}", page.ogLocale);
-  out = out.replaceAll("{{PROMO_LANDSCAPE}}", page.promoLandscape);
-  out = out.replaceAll("{{PROMO_PORTRAIT}}", page.promoPortrait);
   out = out.replaceAll(
     "{{SOCIAL_IMAGE}}",
     SITE_ORIGIN + "/assets/" + page.socialImage,
@@ -342,18 +337,6 @@ writeFileSync(join(outDir, "styles.css"), `${cssBundle}\n`, "utf8");
 writeFileSync(join(outDir, "app.js"), jsBundle, "utf8");
 writeFileSync(join(outDir, "year.js"), yearBundle);
 
-function copyMedia(file) {
-  copyChecked(join(siteSrcDir, "media", file), join(outDir, "media", file));
-}
-
-for (const { promoLandscape, promoPortrait } of PAGES) {
-  for (const name of [promoLandscape, promoPortrait]) {
-    copyMedia(`${name}.mp4`);
-    copyMedia(`${name}.jpg`);
-  }
-}
-copyMedia("promo-en.vtt");
-
 for (const art of Object.values(emblems)) {
   await copyImage(
     join(rootDir, "addon", "content", art),
@@ -401,9 +384,9 @@ writeFileSync(join(outDir, ".nojekyll"), "", "utf8");
 
 if (imageStats.count > 0) {
   const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
-  console.log(
+  log(
     `Optimised ${imageStats.count} images: ${kb(imageStats.before)} -> ${kb(imageStats.after)}`,
   );
 }
 
-console.log(`Built ZoTracer site v${version} -> ${outDir}`);
+log(`Built ZoTracer site v${version} -> ${outDir}`);

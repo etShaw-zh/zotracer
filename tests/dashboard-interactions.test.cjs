@@ -267,3 +267,160 @@ test("year trend compares calendar months across a leap year without changing th
     assert.ok(buckets.every((b) => !b.context));
   }
 });
+
+function openBadge(overrides = {}) {
+  const elements = [];
+  const node = (tag, className = "", textContent = "") => {
+    const el = {
+      tag,
+      className,
+      textContent,
+      children: [],
+      attrs: {},
+      listeners: {},
+      dataset: {},
+      style: {},
+      classList: { add() {} },
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+      removeAttribute(k) {
+        delete this.attrs[k];
+      },
+      addEventListener(k, fn) {
+        this.listeners[k] = fn;
+      },
+      append(...items) {
+        this.children.push(...items);
+      },
+      focus() {},
+      remove() {
+        this.removed = true;
+      },
+      querySelector(selector) {
+        return this.children.find(
+          (child) =>
+            child.tag === selector || child.className === selector.slice(1),
+        );
+      },
+      replaceWith() {},
+    };
+    elements.push(el);
+    return el;
+  };
+  const byClass = (cls) =>
+    elements.find((el) => el.className.split(" ").includes(cls));
+  const badge = {
+    id: "ink",
+    tier: 3,
+    tierName: "Gold",
+    unlocked: true,
+    metric: 85,
+    target: 180,
+    nextTier: "Diamond",
+    progress: 85 / 180,
+    remaining: 95,
+    levels: ["Bronze", "Silver", "Gold", "Diamond"].map((name, index) => ({
+      name,
+      threshold: [3, 15, 60, 180][index],
+      reachedAt: index < 3 ? "2026-01-01" : null,
+    })),
+    evidenceIDs: [1],
+    ...overrides,
+  };
+  const shell = node("main"),
+    card = node("button");
+  card.dataset.milestoneId = badge.id;
+  const ui = {
+    node,
+    icon: () => node("svg"),
+    number: String,
+    date: String,
+    byId: (id) => (id === "milestone-grid" ? { children: [card] } : null),
+    renderMilestones() {},
+    getMilestones: () => [badge],
+    milestoneGoal: (m) => m.remaining + " remaining",
+  };
+  require("./helpers/sqlite.cjs")
+    .loadTS("src/dashboard/interactions.mjs", {
+      __imports: {
+        "./overview.mjs": {},
+        "./l10n.mjs": { default: { t: (key) => key } },
+      },
+      document: { documentElement: node("html"), querySelector: () => shell },
+      window: {},
+    })
+    .install(ui);
+  ui.renderMilestones();
+  card.listeners.click();
+  return { ui, byClass, badge, shell };
+}
+
+test("badge dialog gives one cumulative progress bar and opens its evidence after closing", () => {
+  const { ui, byClass, badge, shell } = openBadge();
+  assert.equal(byClass("badge-progress-fill").style.width, "47.2%");
+  assert.equal(byClass("badge-progress-track").attrs["aria-valuenow"], "47.2");
+  assert.match(byClass("badge-progress-ratio").textContent, /85 \/ 180/);
+  assert.equal(
+    byClass("badge-progress-track").attrs["aria-label"],
+    "95 remaining",
+  );
+  assert.equal(byClass("tier-track"), undefined);
+  const stage = byClass("coin-stage");
+  assert.equal(stage.title, "milestone-instruction");
+  stage.listeners.keydown({ key: "ArrowRight", preventDefault() {} });
+  assert.equal(byClass("badge-coin").style.transform, "rotateY(30deg)");
+  let selected;
+  ui.openMilestoneEvidence = (m) => {
+    assert.equal(shell.attrs.inert, undefined);
+    selected = m;
+  };
+  const open = byClass("badge-view-action");
+  assert.equal(open.textContent, "milestone-view-records");
+  open.listeners.click();
+  assert.equal(selected, badge);
+});
+
+test("a publication badge with no acquisition date still shows an earned tier and links to My Publications", () => {
+  const { ui, byClass } = openBadge({
+    id: "publications",
+    evidenceIDs: [],
+    levels: [
+      { name: "Bronze", threshold: 1 },
+      { name: "Silver", threshold: 3 },
+    ],
+    tier: 1,
+    tierName: "Bronze",
+    metric: 1,
+    target: 3,
+    progress: 1 / 3,
+    nextTier: "Silver",
+  });
+  const [earned, future] = byClass("milestone-levels").children;
+  assert.equal(earned.className, "reached");
+  assert.equal(earned.children.at(-1).textContent, "milestone-date-unknown");
+  assert.equal(future.children.at(-1).textContent, "milestone-not-reached");
+  const open = byClass("badge-view-action");
+  assert.equal(open.textContent, "milestone-view-publications");
+  let opened = 0;
+  ui.openMilestonePublications = () => opened++;
+  open.listeners.click();
+  assert.equal(opened, 1);
+});
+
+test("a maxed badge shows its exact value and can still be shared without a target", () => {
+  const { ui, byClass, badge } = openBadge({
+    tier: 4,
+    tierName: "Diamond",
+    metric: 1288,
+    nextTier: null,
+    remaining: 0,
+    progress: 1,
+  });
+  assert.equal(byClass("badge-progress-track"), undefined);
+  assert.match(byClass("badge-spec-value").textContent, /1288/);
+  let shared;
+  ui.openBadgeShareDialog = (m) => (shared = m);
+  byClass("badge-share-action").listeners.click();
+  assert.equal(shared, badge);
+});

@@ -1,15 +1,17 @@
 import type { Connection } from "./types";
 // Keep short but substantive comments (e.g. "RCT", "偏差") intact.
+function isPlaceholder(note: string) {
+  return (
+    !/[\p{L}\p{N}]/u.test(note) ||
+    /^(?:todo|tbd|note|test|important|重点|重要|待看|待补充|标记|测试)[!！。.]*$/i.test(
+      note,
+    )
+  );
+}
 export function needsComment(row: Pick<TitleSource, "text" | "comment">) {
   const note = row.comment.trim();
-  return (
-    !!row.text.trim() &&
-    (!/[\p{L}\p{N}]/u.test(note) ||
-      /^(?:todo|tbd|note|test|important|重点|重要|待看|待补充|标记|测试)[!！。.]*$/i.test(
-        note,
-      ) ||
-      note === row.text.trim())
-  );
+  const text = row.text.trim();
+  return !!text && (isPlaceholder(note) || note === text);
 }
 export interface TitleSource {
   context?: string;
@@ -76,6 +78,27 @@ export class AnnotationTitles {
       title: r.title,
       aiComment: r.aiComment || "",
     }));
+  }
+  async pendingCount(): Promise<number> {
+    // Match allPending without transferring any highlights. For titles predating
+    // AI comments, classify distinct comments using the same Unicode rules as
+    // needsComment. SQLite trim defaults to spaces only, unlike JS trim().
+    const space =
+      "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+    const rows = await this.db.queryAsync(
+      `SELECT count(*) AS n,'' AS note FROM annotation_titles WHERE title=''
+       UNION ALL
+       SELECT count(*) AS n,CASE WHEN comment=quote THEN '' ELSE comment END AS note FROM (
+         SELECT trim(json_extract(source_json,'$.text'),?) AS quote,
+                trim(json_extract(source_json,'$.comment'),?) AS comment
+         FROM annotation_titles WHERE title<>'' AND json_type(source_json,'$.aiComment') IS NULL
+       ) WHERE quote<>'' GROUP BY note`,
+      [space, space],
+    );
+    return rows.reduce(
+      (count, row) => count + (isPlaceholder(row.note) ? row.n : 0),
+      0,
+    );
   }
   async allPending(): Promise<TitleSource[]> {
     // A manual run can also fill in comments for titles saved before comment support.

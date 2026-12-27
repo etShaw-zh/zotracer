@@ -2,7 +2,8 @@ import { config } from "../../package.json";
 import { excludedItemKeys, filterMembers } from "./collectionScope";
 import { readSubscriptionSources } from "./subscriptions";
 import { scanRadarSources, safeRadarURL } from "./radarSources";
-import { buildRadarProfile, rankRadar } from "./radarEngine";
+import { rankRadar } from "./radarEngine";
+import { buildResearchProfile, permittedRadarVotes } from "./researchProfile";
 import {
   radarPreview,
   radarRequestCount,
@@ -67,6 +68,22 @@ export function radarDue(settings: RadarSettings, last: string, now: Date) {
   return +slot >= settings.enabledAt && day > last ? day : "";
 }
 
+// Display the next regular local slot. Catch-up and retries stay in tick().
+export function nextRadarRun(settings: RadarSettings, now = new Date()) {
+  if (!settings.enabledAt || settings.frequency === "manual") return null;
+  const [hour, minute] = settings.time.split(":").map(Number);
+  const slot = new Date(now);
+  slot.setHours(hour, minute, 0, 0);
+  while (
+    slot <= now ||
+    (settings.frequency === "weekdays" && [0, 6].includes(slot.getDay()))
+  ) {
+    slot.setDate(slot.getDate() + 1);
+    slot.setHours(hour, minute, 0, 0);
+  }
+  return Number.isFinite(+slot) ? +slot : null;
+}
+
 function words(values: string[], count = 30, width = 80) {
   if (!Array.isArray(values)) throw new Error("settings");
   return [
@@ -118,19 +135,15 @@ function approved(settings: RadarSettings, target: Destination | null) {
     })
   );
 }
-export function radarSettings(
-  input: RadarSettings,
-  previous: RadarSettings,
-  target: Destination | null,
-  approval: Destination | null,
-  now: number,
-): RadarSettings {
-  if (
-    !["manual", "daily", "weekdays"].includes(input.frequency) ||
-    !["local", "auto", "confirm"].includes(input.mode) ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)
-  )
-    throw new Error("settings");
+type ProfileOptions = Pick<
+  RadarSettings,
+  "days" | "pinned" | "muted" | "profileEdits"
+>;
+type ScheduleOptions = Pick<
+  RadarSettings,
+  "frequency" | "time" | "notify" | "feedIds" | "limit" | "mode" | "aiLimit"
+>;
+function profileOptions(input: ProfileOptions): ProfileOptions {
   const profileEdits: RadarSettings["profileEdits"] = {};
   for (const key of [
     "core",
@@ -147,8 +160,29 @@ export function radarSettings(
           : words(field, 12, 180);
     }
   }
+  return {
+    days: within(input.days, 7, 90),
+    pinned: words(input.pinned),
+    muted: words(input.muted),
+    profileEdits,
+  };
+}
+export function radarSettings(
+  input: RadarSettings,
+  previous: RadarSettings,
+  target: Destination | null,
+  approval: Destination | null,
+  now: number,
+): RadarSettings {
+  if (
+    !["manual", "daily", "weekdays"].includes(input.frequency) ||
+    !["local", "auto", "confirm"].includes(input.mode) ||
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)
+  )
+    throw new Error("settings");
   const result: RadarSettings = {
     ...radarDefaults,
+    ...profileOptions(input),
     frequency: input.frequency,
     time: input.time,
     enabledAt:
@@ -167,15 +201,11 @@ export function radarSettings(
               input.feedIds.map((n) => within(n, 1, Number.MAX_SAFE_INTEGER)),
             ),
           ].sort((a, b) => a - b),
-    days: within(input.days, 7, 90),
     limit: within(input.limit, 1, 5),
     aiLimit: within(input.aiLimit, 20, 40),
-    profileEdits,
     profileCache: previous.profileCache,
     mode: input.mode,
     notify: input.notify === true,
-    pinned: words(input.pinned),
-    muted: words(input.muted),
   };
   if (result.feedIds?.length === 0) throw new Error("feeds");
   if (result.mode === "auto") {
@@ -211,6 +241,7 @@ function reportLanguage() {
 function profileScope(settings: RadarSettings, excluded: string) {
   return Zotero.Utilities.Internal.md5(
     JSON.stringify([
+      "shared-profile-v1",
       Zotero.Libraries.userLibraryID,
       excluded,
       settings.days,
@@ -251,6 +282,10 @@ function fingerprint(input: RadarAIInput) {
       radarPreview(input),
       input.candidates.map((e) => [
         e.id,
+        e.tier,
+        e.ranking,
+        e.reasons,
+        e.matches,
         e.references.map((r) => [r.libraryId, r.key]),
       ]),
     ]),
@@ -277,6 +312,11 @@ function reusableGuide(
 }
 
 export class RadarService {
+  // Keep the evidence in memory. Only the generated profile fields are persisted.
+  private localProfile?: {
+    scope: string;
+    result: ReturnType<typeof buildResearchProfile>;
+  };
   private timer?: ReturnType<typeof setTimeout>;
   private running = false;
   private stopped = false;
@@ -304,6 +344,7 @@ export class RadarService {
   }
   stop() {
     this.stopped = true;
+    this.localProfile = undefined;
     this.revision++;
     this.preview = undefined;
     clearTimeout(this.timer);
@@ -334,34 +375,71 @@ export class RadarService {
       if (delay && !this.stopped && revision === this.revision) this.arm(delay);
     }
   }
-  async configure(input: RadarSettings, approval: Destination | null = null) {
-    if (this.running) throw new Error("busy");
-    const settings = await this.store(async (r) => {
-      const value = radarSettings(
-        input,
-        await r.settings(),
+  // Each page owns only its fields. Read and merge in one database operation
+  // so a draft cannot overwrite newer edits from the other page.
+  private async updateSettings(
+    change: (saved: RadarSettings) => RadarSettings,
+  ) {
+    if (this.running || this.stopped) throw new Error("busy");
+    this.running = true;
+    try {
+      const settings = await this.store(async (r) => {
+        const value = change(await r.settings());
+        await r.saveSettings(value);
+        return value;
+      });
+      this.preview = undefined;
+      return settings;
+    } finally {
+      this.running = false;
+    }
+  }
+  saveProfile(input: ProfileOptions) {
+    return this.updateSettings((saved) => ({
+      ...saved,
+      ...profileOptions(input),
+    }));
+  }
+  configureSchedule(
+    input: ScheduleOptions,
+    approval: Destination | null = null,
+  ) {
+    const { frequency, time, notify, feedIds, limit, mode, aiLimit } = input;
+    return this.configure(
+      { frequency, time, notify, feedIds, limit, mode, aiLimit },
+      approval,
+    );
+  }
+  async configure(
+    input: ScheduleOptions & Partial<ProfileOptions>,
+    approval: Destination | null = null,
+  ) {
+    const settings = await this.updateSettings((saved) =>
+      radarSettings(
+        { ...saved, ...input },
+        saved,
         destination(),
         approval,
         Date.now(),
-      );
-      await r.saveSettings(value);
-      return value;
-    });
+      ),
+    );
     this.revision++;
     this.lastError = "";
-    this.preview = undefined;
     this.arm(1000);
     return settings;
   }
-  async overview() {
-    const [metadata, settings, history, feedback] = await Promise.all([
+  async overview({ schedule = false } = {}) {
+    const [metadata, settings, history, feedback, scan] = await Promise.all([
       readSubscriptionSources(),
       this.store((r) => r.settings()),
       this.list(0),
       this.store((r) => r.feedbackMap()),
+      schedule ? this.store((r) => r.lastScan()) : null,
     ]);
     const target = destination();
     return {
+      ...scan,
+      nextRun: nextRadarRun(settings),
       sources: metadata.sources.map(({ libraryId, name }) => ({
         libraryId,
         name,
@@ -395,47 +473,75 @@ export class RadarService {
   }
   async feedback(runId: string, id: string, value: RadarFeedback | null) {
     if (this.running) throw new Error("busy");
-    await this.store((r) => r.feedback(runId, id, value));
-    this.preview = undefined;
+    this.running = true;
+    try {
+      await this.store((r) => r.feedback(runId, id, value, Date.now()));
+      this.localProfile = undefined;
+      this.preview = undefined;
+    } finally {
+      this.running = false;
+    }
   }
   url(url: string, doi: string) {
     return safeRadarURL(url, doi);
   }
+  private async rememberProfile(
+    settings: RadarSettings,
+    scope: string,
+    result: ReturnType<typeof buildResearchProfile>,
+  ) {
+    settings.profileCache = { scope, profile: result.profile };
+    await this.store((r) => r.saveSettings(settings));
+    this.localProfile = { scope, result };
+  }
+
   // The generated fields and manual overrides are stored separately. A weekly
   // rebuild, or a change of collection scope, never overwrites user edits.
   async profile(force = false) {
-    const [settings, excluded] = await Promise.all([
-      this.store((r) => r.settings()),
-      excludedItemKeys(),
-    ]);
+    return (await this.profileOverview(force)).profile;
+  }
+  async profileOverview(force = false) {
+    const excluded = await excludedItemKeys();
+    const settings = await this.store((r) => r.settings());
     const scope = profileScope(settings, excluded);
     const now = Date.now();
     const recent = cached(settings, scope, now);
-    if (recent && !force) return recent;
+    const local = this.localProfile;
+    if (recent && !force && local?.scope === scope) {
+      const age = now - local.result.profile.updatedAt;
+      if (age >= 0 && age < 7 * 86400000)
+        return { ...local.result, settings, refreshed: false };
+    }
     if (this.running || this.stopped) throw new Error("busy");
     this.running = true;
-    this.preview = undefined;
     try {
       const cancelled = () => this.stopped || Zotero.closing;
-      const [scan, signals, ctx] = await Promise.all([
+      const [scan, activity, feedback] = await Promise.all([
         scanRadarSources([], {}, now, cancelled),
         this.store((r) =>
-          r.signals(Zotero.Libraries.userLibraryID, excluded, now),
+          r.profileActivity(Zotero.Libraries.userLibraryID, excluded, now),
         ),
-        this.store((r) => r.context()),
+        this.store((r) => r.profileFeedback()),
       ]);
       if (cancelled()) throw new Error("stopped");
-      const profile = buildRadarProfile(
-        filterMembers(scan.library, excluded),
-        signals,
+      const library = filterMembers(scan.library, excluded);
+      const permitted = permittedRadarVotes(
+        feedback,
+        library,
+        scan.library,
         settings,
-        ctx.useful,
         now,
       );
-      await this.store((r) =>
-        r.saveSettings({ ...settings, profileCache: { scope, profile } }),
+      const result = buildResearchProfile(
+        library,
+        activity,
+        settings,
+        permitted,
+        now,
       );
-      return profile;
+      await this.rememberProfile(settings, scope, result);
+      this.preview = undefined;
+      return { ...result, settings, refreshed: true };
     } finally {
       this.running = false;
     }
@@ -578,7 +684,7 @@ export class RadarService {
     const now = Date.now();
     const cancelled = () => this.stopped || Zotero.closing;
     const [ctx, metadata, excluded] = await Promise.all([
-      this.store((r) => r.context()),
+      this.store((r) => r.context(previous?.id)),
       readSubscriptionSources(cancelled),
       excludedItemKeys(),
     ]);
@@ -611,8 +717,8 @@ export class RadarService {
     );
     if (!scan.scanned) throw new Error("source");
     if (cancelled()) throw new Error("stopped");
-    const signals = await this.store((r) =>
-      r.signals(Zotero.Libraries.userLibraryID, excluded, now),
+    const activity = await this.store((r) =>
+      r.profileActivity(Zotero.Libraries.userLibraryID, excluded, now),
     );
     const owned = scan.library;
     scan.library = filterMembers(owned, excluded);
@@ -625,32 +731,35 @@ export class RadarService {
     ]) {
       if (
         !sourceIds.has(entry.paper.libraryId) ||
-        ctx.feedback[entry.id] === "dismiss"
+        ctx.feedback[entry.id] === "dismiss" ||
+        ctx.feedback[entry.id] === "less"
       )
         continue;
-      seen.delete(entry.id);
       if (!papers.has(entry.paper.itemId))
         papers.set(entry.paper.itemId, entry.paper);
     }
     scan.candidates = [...papers.values()];
-    const useful = ctx.useful.filter(
+    // Each scan has current membership and activity. Reuse the resulting
+    // suggestions in the editor, never an older profile from a previous issue.
+    const prior = ctx.useful.filter(
       (p) => !previous?.items.some((e) => e.paper.itemId === p.itemId),
     );
-    const ranked = rankRadar(scan, signals, settings, seen, useful, now, owned);
-    const scope = profileScope(settings, excluded);
-    let saved = cached(settings, scope, now);
-    // Never resubmit a cached representative after its source was removed
-    // or retitled. Explicitly entered titles are independent of the cache.
-    if (saved?.representatives?.length) {
-      const titles = new Set(scan.library.map((p) => p.title.slice(0, 450)));
-      if (saved.representatives.some((title) => !titles.has(title)))
-        saved = undefined;
-    }
-    const generated = saved || ranked.profile;
-    if (!saved) {
-      settings.profileCache = { scope, profile: generated };
-      await this.store((r) => r.saveSettings(settings));
-    }
+    const ranked = rankRadar(
+      scan,
+      activity,
+      settings,
+      seen,
+      ctx.votes,
+      now,
+      owned,
+      prior,
+    );
+    if (cancelled()) throw new Error("stopped");
+    await this.rememberProfile(
+      settings,
+      profileScope(settings, excluded),
+      ranked.generated,
+    );
     const allowed =
       preview && previous
         ? new Set(previous.candidateIds ?? previous.shortlist.map((e) => e.id))
@@ -669,7 +778,7 @@ export class RadarService {
       total: scan.candidates.length,
       eligible: ranked.eligible,
       failed: scan.failed,
-      profile: { ...generated, ...settings.profileEdits },
+      profile: ranked.profile,
       candidateIds: candidates.map((e) => e.id),
       shortlist: ranked.shortlist,
       items: ranked.shortlist.slice(0, settings.limit),

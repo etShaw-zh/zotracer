@@ -1,0 +1,302 @@
+.rank-identity-detail {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rank-identity-action {
+  flex: none;
+  max-width: 48%;
+  margin-inline-start: auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--green);
+  border-radius: 7px;
+  padding: 6px 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.rank-identity-action.journal-review {
+  background: var(--tone-fcf7e9, #fcf7e9);
+  color: #94631b;
+}
+:root[data-theme="dark"] .rank-identity-action.journal-review {
+  color: #ffce83;
+  background: #49361c;
+}
+.rank-identity-action:hover {
+  text-decoration: underline;
+}
+
+.dashboard-dialog.ranking-dialog {
+  width: min(580px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  font-size: 13px;
+}
+.ranking-dialog > * {
+  flex: none;
+}
+.ranking-dialog .dialog-heading,
+.ranking-dialog p {
+  margin: 0;
+}
+.identity-hint,
+.identity-conflict,
+.identity-no-results,
+.identity-error,
+.identity-paper p,
+.identity-footer > span,
+.identity-list small,
+.identity-example {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.identity-primary,
+.identity-footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.identity-primary select,
+.identity-footer > span {
+  flex: 1;
+  min-width: 0;
+}
+.identity-search,
+.ranking-dialog select {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.identity-search:focus,
+.ranking-dialog select:focus {
+  outline: 1px solid var(--green);
+}
+.ranking-dialog .identity-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(45vh, 420px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.identity-choice,
+.identity-paper {
+  display: flex;
+  padding: 11px 12px;
+  gap: 10px;
+  border-radius: 10px;
+}
+.identity-choice {
+  align-items: flex-start;
+  cursor: pointer;
+}
+.identity-choice:hover,
+.identity-choice.selected,
+.identity-paper {
+  background: var(--soft);
+}
+.identity-choice.selected strong {
+  color: var(--green);
+}
+.identity-choice.incompatible {
+  cursor: default;
+  color: var(--muted);
+}
+.identity-choice input {
+  accent-color: var(--green);
+  flex-shrink: 0;
+  margin: 2px 0 0;
+}
+.identity-entry {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.identity-example {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identity-no-results,
+.identity-list > .text-button {
+  padding: 12px;
+}
+.identity-paper {
+  flex-direction: column;
+  gap: 5px;
+}
+.identity-paper + .identity-paper {
+  margin-top: 10px;
+}
+.identity-paper select {
+  margin-top: 5px;
+}
+.identity-paper strong,
+.identity-choice strong,
+.identity-journal {
+  overflow-wrap: anywhere;
+}
+.identity-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.identity-error {
+  color: var(--danger, #bf4941);
+}
+@media (max-height: 560px), (max-width: 540px) {
+  .dashboard-dialog.ranking-dialog {
+    display: block;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    padding: 18px;
+  }
+  .ranking-dialog > * + * {
+    margin-top: 10px;
+  }
+  .ranking-dialog .identity-list {
+    max-height: none;
+    overflow: visible;
+  }
+  .identity-primary,
+  .identity-footer {
+    flex-wrap: wrap;
+  }
+  .identity-footer > span {
+    flex-basis: 100%;
+  }
+}
+
+.ranking-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: none;
+  gap: 0 18px;
+}
+.ranking-header:has(> :not([hidden])) {
+  border-bottom: 1px solid var(--line);
+}
+.ranking-header .ranking-total {
+  flex: 1 1 240px;
+  border: 0;
+}
+#ranking-journal-tools {
+  margin-inline-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 6px 12px;
+}
+.journal-tool {
+  color: var(--green);
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.journal-tool.batch {
+  color: var(--settings-warning, #94631b);
+  background: var(--tone-fcf7e9, #fcf7e9);
+}
+:root[data-theme="dark"] .journal-tool.batch {
+  color: #ffce83;
+  background: #49361c;
+}
+.journal-tool:hover,
+.journal-papers summary:hover {
+  text-decoration: underline;
+}
+.dashboard-dialog.journal-dialog {
+  width: min(640px, 100%);
+}
+.journal-dialog .identity-paper {
+  padding: 14px 16px;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.journal-dialog .identity-list {
+  max-height: min(60vh, 560px);
+}
+.journal-dialog .identity-list .journal-name {
+  color: var(--ink);
+  font-size: 14px;
+}
+.journal-papers summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 12px;
+  padding-block: 3px;
+}
+.journal-check {
+  display: flex;
+  align-items: flex-start;
+  padding-block: 5px;
+  line-height: 1.5;
+  gap: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.journal-check input {
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--green);
+}
+.journal-check:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.journal-all {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.journal-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  background: var(--surface);
+  border-radius: 8px;
+}
+.journal-proposals {
+  align-self: flex-start;
+}
+.journal-suggestion button {
+  color: var(--green);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.journal-delete {
+  align-self: flex-end;
+  color: var(--danger, #b44d3d);
+}
+.identity-paper[data-removed="true"] .journal-name {
+  text-decoration: line-through;
+}
+.identity-paper[data-removed="true"] .journal-delete {
+  color: var(--green);
+}
+@media (max-height: 560px), (max-width: 540px) {
+  .journal-dialog .identity-list {
+    max-height: none;
+  }
+}

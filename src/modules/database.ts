@@ -182,6 +182,10 @@ export class DatabaseManager {
     return this.run(() => new McpRepository(this.db).connectorStatus());
   }
 
+  public getMcpServiceStats() {
+    return this.run(() => new McpRepository(this.db).serviceStats());
+  }
+
   public getMcpActivities(options: { from?: number; to?: number } = {}) {
     return this.run(async () =>
       new McpRepository(this.db).list(
@@ -220,6 +224,25 @@ export class DatabaseManager {
   }
   public allPendingAnnotationTitles() {
     return this.run(() => new AnnotationTitles(this.db).allPending());
+  }
+  public countPendingAnnotationTitles() {
+    return this.run(() => new AnnotationTitles(this.db).pendingCount());
+  }
+  public cachedNavigationTitles(
+    rows: Pick<TitleSource, "libraryId" | "key">[],
+  ) {
+    return this.run(() => new AnnotationTitles(this.db).get(rows));
+  }
+  public recentNavigationItems() {
+    return this.run(async () => {
+      const excluded = await excludedItemKeys();
+      const feeds = this.feedLibraryIDs();
+      return {
+        rows: await this.repository.recentNavigationItems(excluded, feeds),
+        excluded: new Set<string>(excluded ? JSON.parse(excluded) : []),
+        feeds,
+      };
+    });
   }
   public pendingAnnotationTitles() {
     return this.run(() => new AnnotationTitles(this.db).pending());
@@ -815,7 +838,9 @@ export class DatabaseManager {
     });
   }
 
-  public listNotifications(options?: { limit?: number; unreadOnly?: boolean }) {
+  public listNotifications(
+    options?: Parameters<NotificationRepository["list"]>[0],
+  ) {
     return this.run(() => new NotificationRepository(this.db).list(options));
   }
 

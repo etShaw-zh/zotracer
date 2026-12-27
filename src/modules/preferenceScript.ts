@@ -1,6 +1,46 @@
-export async function registerPrefsScripts(_window: Window) {
-  // The native pane uses Zotero's declarative preference bindings.
-  // Keep its current window without creating the removed template demo table.
-  if (addon.data.prefs) addon.data.prefs.window = _window;
-  else addon.data.prefs = { window: _window, columns: [], rows: [] };
+import { UIManager } from "./ui";
+
+export function registerPrefsScripts(win: Window) {
+  const pane = win.document.getElementById("zotracer-preferences");
+  if (!pane) return;
+
+  // Open from the library window so closing Settings leaves the dashboard open.
+  const open = (settingsTab?: string) =>
+    UIManager.getInstance().openActivityLogWindow(
+      Zotero.getMainWindow?.() || win,
+      settingsTab ? { view: "settings", settingsTab } : {},
+    );
+
+  const buttons = Array.from(
+    pane.querySelectorAll("button"),
+  ) as HTMLButtonElement[];
+  for (const button of buttons) {
+    const { zotracerAction, zotracerTab } = button.dataset;
+    if (zotracerTab) {
+      button.onclick = () => void open(zotracerTab);
+      continue;
+    }
+    switch (zotracerAction) {
+      case "dashboard":
+        button.onclick = () => void open();
+        break;
+      case "guide":
+        button.onclick = () => {
+          const page = /^zh(?:[-_]|$)/i.test(Zotero.locale)
+            ? "guide-zh"
+            : "guide";
+          Zotero.launchURL(
+            `https://zotracer.xiaojianjun.cn/${page}.html#settings`,
+          );
+        };
+        break;
+      case "repository":
+        button.onclick = () =>
+          Zotero.launchURL("https://github.com/etShaw-zh/zotracer");
+        break;
+      case "author":
+        button.onclick = () => Zotero.launchURL("https://xiaojianjun.cn");
+        break;
+    }
+  }
 }

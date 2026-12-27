@@ -70,17 +70,47 @@ export interface RadarSignal {
   highlights: number;
   opens: number;
 }
+/** Local profile inputs. Never include the supporting dates in digest snapshots. */
+export interface ProfileActivity extends RadarSignal {
+  activeDays: string[];
+  readingDays: string[];
+  agentDays: string[];
+  /** Per-day read categories for combining duplicate copies locally. */
+  agentActions?: string[];
+  agentDetailDays: string[];
+  agentReads: number;
+  agentDetails: number;
+}
 export interface RadarReference extends RadarSignal {
   title: string;
   itemId: number;
   relation?: string;
 }
-export type RadarFeedback = "dismiss" | "useful";
+export type RadarFeedback = "dismiss" | "useful" | "more" | "less";
+export type RadarVote = {
+  paper: RadarPaper;
+  at: number;
+  value?: Exclude<RadarFeedback, "dismiss">;
+};
+export type RadarReason = {
+  kind:
+    | "pinned"
+    | "recent"
+    | "core"
+    | "methods"
+    | "emerging"
+    | "representatives"
+    | "feedback";
+  label: string;
+};
 export interface RadarEntry {
   id: string;
   paper: RadarPaper;
   tier: "priority" | "watch" | "explore";
   matches: string[];
+  reasons?: RadarReason[];
+  /** Transient local input for hybrid selection. Never serialize in reports or prompts. */
+  ranking?: { score: number; topic: string; pinned: boolean; reduced: boolean };
   references: RadarReference[];
   topic?: string;
   ai?: { summary: string; why: string; focus: string };

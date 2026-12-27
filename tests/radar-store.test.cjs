@@ -115,6 +115,7 @@ test("a scheduled issue, cursor updates, duplicate protection and notification c
   assert.deepEqual(plain(await repo.context()), {
     cursors: {},
     seen: [],
+    votes: [],
     useful: [],
     feedback: {},
     lastScheduled: "",
@@ -173,6 +174,7 @@ test("database import never transfers radar consent, preferences, deliveries or 
     assert.deepEqual(plain(await target.repo.context()), {
       cursors: {},
       seen: [],
+      votes: [],
       useful: [],
       feedback: {},
       lastScheduled: "",
@@ -344,6 +346,98 @@ test("AI re-ranking keeps displayed identities, accepts feedback only on this is
   assert.deepEqual(plain(after.useful), [entry("one").paper]);
   await assert.rejects(repo.update(enriched));
   assert.equal(await repo.get(run.id), null);
+});
+
+test("similarity feedback has one reversible choice per paper and preserves the original positive paper", async (t) => {
+  const { repo, db } = await setup();
+  t.after(() => db.closeDatabase());
+  const run = sample();
+  const { id, paper } = run.items[0];
+  await repo.save(run, {}, false);
+  await repo.feedback(run.id, id, "more", now);
+  const more = await repo.context();
+  assert.deepEqual(plain(more.feedback), { one: "more" });
+  assert.deepEqual(plain(more.votes), [{ paper, at: now, value: "more" }]);
+  assert.deepEqual(plain(more.useful), [paper]);
+  assert.deepEqual(plain(await repo.usefulPapers()), [paper]);
+  assert.equal(
+    (await db.queryAsync("SELECT value FROM radar_feedback"))[0].value,
+    "useful",
+  );
+  await repo.feedback(run.id, id, "less", now + day);
+  const less = await repo.context();
+  assert.deepEqual(plain(less.feedback), { one: "less" });
+  assert.deepEqual(plain(less.useful), []);
+  assert.deepEqual(plain(await repo.usefulPapers()), []);
+  assert.equal(less.votes.length, 1);
+  assert.equal(less.votes[0].value, "less");
+  assert.equal(less.votes[0].at, now + day);
+  assert.equal(less.votes[0].paper.title, paper.title);
+  assert.equal(less.votes[0].paper.abstract, "");
+  await repo.feedback(run.id, id, "useful", now + 2 * day);
+  assert.deepEqual(plain(await repo.profileFeedback()), [
+    { paper, at: now + 2 * day },
+  ]);
+  assert.deepEqual(plain(await repo.feedbackMap()), { one: "useful" });
+  await repo.feedback(run.id, id, "dismiss");
+  assert.deepEqual(plain(await repo.profileFeedback()), []);
+  assert.deepEqual(plain(await repo.feedbackMap()), { one: "dismiss" });
+  await repo.feedback(run.id, id, "less");
+  await repo.feedback(run.id, id, null);
+  assert.deepEqual(plain(await repo.feedbackMap()), {});
+  assert.deepEqual(plain(await repo.profileFeedback()), []);
+  assert.deepEqual(plain(await repo.get(run.id)), run);
+});
+
+test("legacy votes and similarity choices share a timeline while a plain dismissal is never a topic vote", async (t) => {
+  const { repo, db } = await setup();
+  t.after(() => db.closeDatabase());
+  const legacy = entry("legacy").paper;
+  await db.queryAsync(
+    "INSERT INTO radar_feedback (entry_id,value,paper_json,updated_at) VALUES ('legacy','useful',?,?),('hidden','dismiss',NULL,?)",
+    [JSON.stringify(legacy), now - day, now + day],
+  );
+  const run = sample();
+  await repo.save(run, {}, false);
+  await repo.feedback(run.id, "one", "more", now);
+  await repo.feedback(run.id, "two", "less", now + day);
+  const context = await repo.context();
+  assert.deepEqual(plain(context.feedback), {
+    legacy: "useful",
+    hidden: "dismiss",
+    one: "more",
+    two: "less",
+  });
+  assert.deepEqual(plain(context.votes.map((vote) => vote.paper.key)), [
+    "two",
+    "one",
+    "legacy",
+  ]);
+  assert.deepEqual(plain(context.useful), [run.items[0].paper, legacy]);
+  assert.deepEqual(plain(await repo.profileFeedback()), plain(context.votes));
+});
+
+test("less preserves DOI suppression after issue deletion without storing the abstract or link", async (t) => {
+  const { repo, db } = await setup();
+  t.after(() => db.closeDatabase());
+  const item = entry("doi:10.1234/one");
+  item.paper.doi = "10.1234/one";
+  item.paper.url = "https://example.test/article";
+  const run = sample(undefined, { items: [item] });
+  await repo.save(run, {}, false);
+  await repo.feedback(run.id, item.id, "less", now);
+  await repo.remove(run.id);
+  const [row] = await db.queryAsync(
+    "SELECT value,paper_json FROM radar_feedback",
+  );
+  assert.equal(row.value, "dismiss");
+  assert.doesNotMatch(row.paper_json, /Paper abstract|example\.test/);
+  const context = await repo.context();
+  assert.equal(context.seen.includes(item.id), true);
+  assert.ok(context.seen.some((id) => id.startsWith("fallback:title:")));
+  assert.equal(context.votes[0].paper.doi, item.paper.doi);
+  assert.equal(context.votes[0].paper.authors[0], item.paper.authors[0]);
+  assert.equal(context.votes[0].value, "less");
 });
 
 test("radar aggregates one year of personal article evidence, excluding noisy, private, deleted and cross-library events", async () => {
@@ -529,4 +623,27 @@ test("previous DOI recommendations also suppress a later title-only copy without
     /Paper abstract/,
   );
   await db.closeDatabase();
+});
+
+test("Radar settings report the most recent scan even when it caught up for an earlier date", async () => {
+  const { repo } = await setup();
+  assert.deepEqual(plain(await repo.lastScan()), {
+    lastRun: null,
+    failedSources: [],
+  });
+  await repo.save(
+    sample("daily-2026-06-16", { day: "2026-06-16", scheduled: false }),
+    {},
+    false,
+  );
+  await repo.save(
+    sample("daily-2026-06-15", { createdAt: now + 1000, failed: [73, 91] }),
+    {},
+    false,
+  );
+  assert.deepEqual(plain(await repo.lastScan()), {
+    lastRun: now + 1000,
+    failedSources: [73, 91],
+  });
+  assert.equal((await repo.list())[0].day, "2026-06-16");
 });

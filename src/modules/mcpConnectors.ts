@@ -30,7 +30,7 @@ function fileChanges(files: ConnectorFiles) {
     },
   };
 }
-type Issue = "node" | "manual" | "conflict" | "repair";
+type Issue = "node" | "manual" | "conflict" | "repair" | "hooks-disabled";
 const deliveryErrors = [
   "network",
   "timeout",
@@ -47,6 +47,7 @@ type State = {
   since: number;
   issue?: Issue;
   nameUpdate?: boolean;
+  matcherUpdate?: boolean;
   delivery?: {
     at: number;
     port: number;
@@ -100,6 +101,8 @@ function paths(files: ConnectorFiles) {
   const codex = location("CODEX_HOME", ".codex");
   const claude = location("CLAUDE_CONFIG_DIR", ".claude");
   const deepseek = location("DSH_HOME", ".dsh");
+  const minimax = location("MINIMAX_DATA_DIR", ".minimax");
+  const workbuddy = location("WORKBUDDY_CONFIG_DIR", ".workbuddy");
   const gemini = user(".gemini");
   const cursor = user(".cursor");
   const grok = user(".grok");
@@ -144,7 +147,10 @@ function paths(files: ConnectorFiles) {
       candidates.push(...(await files.nodeVersions().catch(() => [])));
     return find(candidates, files.executable);
   }
-  const specs: Record<Client, [string, string[], string[], string?]> = {
+  type Spec = [string, string[], string[], string?];
+  const windowsApp = (name: string) =>
+    user("AppData", "Local", "Programs", name, name + ".exe");
+  const specs: Record<Exclude<Client, "trae">, Spec> = {
     codex: [join(codex, "hooks.json"), [codex], ["codex"], "Codex"],
     "claude-code": [
       join(claude, "settings.json"),
@@ -173,6 +179,18 @@ function paths(files: ConnectorFiles) {
       [deepseek],
       ["dsh"],
     ],
+    "minimax-code": [
+      join(minimax, "hooks.json"),
+      [minimax, ...(win ? [windowsApp("MiniMax Code")] : [])],
+      ["mcode"],
+      "MiniMax Code",
+    ],
+    workbuddy: [
+      join(workbuddy, "settings.json"),
+      [workbuddy, ...(win ? [windowsApp("WorkBuddy")] : [])],
+      ["workbuddy"],
+      "WorkBuddy",
+    ],
     "grok-build": [join(grok, "hooks", "zotracer.json"), [grok], ["grok"]],
     "gemini-cli": [
       join(gemini, "settings.json"),
@@ -180,22 +198,61 @@ function paths(files: ConnectorFiles) {
       ["gemini"],
     ],
   };
-  return {
-    node: () => binary(["node"], true),
-    async locate(client: Client) {
-      const [path, signals, executables, app] = specs[client];
-      if (mac && app)
-        signals.push(
+  async function locateSpec(
+    [path, signals, executables, app]: Spec,
+    includePath = true,
+  ) {
+    const detected = !!(
+      (await find(includePath ? [...signals, path] : signals)) ||
+      (mac &&
+        app &&
+        (await find([
           "/Applications/" + app + ".app",
           user("Applications", app + ".app"),
-        );
-      // Antigravity and Gemini share their parent directory.
-      const detected = !!(
-        (await find(client === "antigravity" ? signals : [...signals, path])) ||
-        (await binary(executables))
-      );
-      return { detected, path };
-    },
+        ]))) ||
+      (await binary(executables))
+    );
+    return { detected, path };
+  }
+
+  async function locateTrae() {
+    // The IDEs have distinct user settings. A bare ~/.trae may belong
+    // to the CLI or be created by Trae CN, so require an IDE signal.
+    const cn = await locateSpec([
+      user(".trae-cn", "hooks.json"),
+      [user(".trae-cn"), ...(win ? [windowsApp("Trae CN")] : [])],
+      ["trae-cn"],
+      "Trae CN",
+    ]);
+    const global = await locateSpec([
+      user(".trae", "hooks.json"),
+      [
+        user(".trae", "extensions"),
+        user(".trae", "argv.json"),
+        ...(win ? [windowsApp("Trae")] : []),
+      ],
+      ["trae"],
+      "Trae",
+    ]);
+    if (!cn.detected) return global;
+    if (!global.detected) return cn;
+    // Never move or duplicate an existing hook when a second IDE appears.
+    const [a, b] = await Promise.all([
+      files.read(cn.path),
+      files.read(global.path),
+    ]);
+    const hasHook = (text?: string) => text?.includes("mcp-activity.cjs");
+    if (hasHook(a) && hasHook(b))
+      throw new Error("Multiple TRAE configurations");
+    return hasHook(b) ? global : cn;
+  }
+
+  return {
+    node: () => binary(["node"], true),
+    locate: (client: Client) =>
+      client === "trae"
+        ? locateTrae()
+        : locateSpec(specs[client], client !== "antigravity"),
   };
 }
 
@@ -277,7 +334,8 @@ export class McpConnectors {
       bridge?.installed
     );
     let issue: Issue | undefined;
-    if (hooks.manual || bridge?.manual) issue = "manual";
+    if (hooks.disabled) issue = "hooks-disabled";
+    else if (hooks.manual || bridge?.manual) issue = "manual";
     else if (!node && (detected || managed)) issue = "node";
     else if (
       managed &&
@@ -300,6 +358,11 @@ export class McpConnectors {
       state,
       script,
       token,
+      matcherUpdate: hooks.matcherUpdate,
+      async updateMatcher() {
+        const after = hooks.updateMatcher();
+        if (after !== before) await f.write(config, after, before);
+      },
       async updateName() {
         const after = hooks.rename();
         if (after !== before) await f.write(config, after, before);
@@ -320,11 +383,86 @@ export class McpConnectors {
     };
   }
 
+  /** Explicit setup only. Never edit the user's Codex servers or Python environment. */
+  async prepareKujenga(): Promise<string> {
+    const f = this.files;
+    const locations = paths(f);
+    const plan = await this.inspect("codex", locations, await locations.node());
+    if (
+      !plan.state.managed ||
+      plan.state.issue ||
+      plan.matcherUpdate ||
+      (await this.runtimeChanges()).length
+    )
+      throw new Error("Connect Codex and update its hook first");
+    const token = await this.vault.getMcpToken("codex");
+    if (!token || (await f.read(plan.token)) !== token)
+      throw new Error("Repair Codex pairing first");
+
+    const script = f.join(f.root, "kujenga-mcp.py");
+    const fingerprint = f.join(f.root, "kujenga-mcp.sha256");
+    const [source, old, previousHash] = await Promise.all([
+      f.script("kujenga-mcp.py"),
+      f.read(script),
+      f.read(fingerprint),
+    ]);
+    if (!source) throw new Error("Missing bundled kujenga launcher");
+    if (
+      old !== undefined &&
+      old !== source &&
+      (await bundleFingerprint(old)) !== previousHash
+    )
+      throw new Error("Customized kujenga launcher");
+
+    const python = f.join(
+      f.profile,
+      "kujenga-mcp",
+      "venv",
+      ...(f.win ? ["Scripts", "python.exe"] : ["bin", "python"]),
+    );
+    const command = (await (f.executable ?? f.exists)(python))
+      ? python
+      : f.win
+        ? "python"
+        : "python3";
+    const hash = await bundleFingerprint(source);
+    const { save, rollback } = fileChanges(f);
+    try {
+      await save({ path: script, before: old, after: source });
+      await save({ path: fingerprint, before: previousHash, after: hash });
+    } catch (error) {
+      await rollback();
+      throw error;
+    }
+    return [
+      "[mcp_servers.kujenga-zotero]",
+      "command = " + JSON.stringify(command),
+      'args = ["-IB", ' + JSON.stringify(script) + "]",
+      'enabled_tools = ["zotero_search_items", "zotero_item_metadata", "zotero_item_fulltext"]',
+    ].join("\n");
+  }
+
   // A label edit must not turn receiving back on, re-pair a client or
   // rewrite a command. Re-read settings in case the user edited the file.
   async updateCodexName() {
     const plan = await this.inspect("codex", paths(this.files), "");
     await plan.updateName();
+  }
+
+  // Only an explicit update can broaden a third-party client's hook scope.
+  // Leave its command, user edits, credentials and the receiver switch alone.
+  async updateMatcher(id: string) {
+    const client = clients.find((c) => c === id);
+    if (!client) throw new Error("Unknown connector");
+    const locations = paths(this.files);
+    const plan = await this.inspect(client, locations, await locations.node());
+    if (
+      plan.state.issue ||
+      !plan.state.managed ||
+      (await this.runtimeChanges()).length
+    )
+      throw new Error("Unavailable hook");
+    await plan.updateMatcher();
   }
 
   async states() {
@@ -334,10 +472,15 @@ export class McpConnectors {
     return Promise.all(
       clients.map(async (client): Promise<State> => {
         try {
-          const { state } = await this.inspect(client, locations, node);
+          const { state, matcherUpdate } = await this.inspect(
+            client,
+            locations,
+            node,
+          );
           if (state.managed) {
             runtime ??= this.runtimeChanges();
             if ((await runtime).length) state.issue ??= "repair";
+            if (!state.issue && matcherUpdate) state.matcherUpdate = true;
             state.delivery = await lastFailure(this.files, state);
           }
           return state;

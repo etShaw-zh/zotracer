@@ -1,0 +1,106 @@
+.report-rhythm .card-heading {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-bottom: 0;
+  gap: 8px 14px;
+}
+.report-rhythm .report-bar-legend {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px 12px;
+}
+.report-bar-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-radius: 4px;
+}
+.report-bar-legend button[aria-pressed="false"] {
+  text-decoration: line-through;
+}
+.report-bar-legend button[aria-pressed="false"] :is(i, strong) {
+  opacity: 0.45;
+}
+.report-bar-legend button:disabled {
+  opacity: 1;
+}
+.report-bar-legend button:hover:enabled,
+button.report-heatmap-month:is(:hover, :focus-visible) {
+  color: var(--green);
+  text-decoration: underline;
+}
+.report-rhythm-plots {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.report-rhythm .report-bars {
+  position: relative;
+  isolation: isolate;
+  margin: 12px 0 0 42px;
+  padding: 0;
+  height: 140px;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.report-bar-axis {
+  position: absolute;
+  inset: 0 0 20px;
+  z-index: -1;
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+.report-bar-axis .trend-line {
+  text-indent: -42px;
+}
+.report-rhythm .report-bar-track {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+}
+.report-rhythm [aria-disabled="true"] {
+  cursor: default;
+}
+button.report-bar-track:not([aria-disabled]):is(:hover, :focus-visible) {
+  background: var(--soft);
+}
+.report-rhythm-empty {
+  position: absolute;
+  inset: 0 0 20px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.report-year-heatmap {
+  padding: 3px;
+}
+.report-heatmap-months,
+.report-heatmap-grid {
+  min-width: 550px;
+}
+button.report-heatmap-month {
+  padding: 0;
+  line-height: inherit;
+  text-align: start;
+  justify-self: start;
+}
+.report-heatmap-cell[aria-disabled]:hover {
+  outline: none;
+}
+:root[data-theme="dark"] .report-year-heatmap {
+  --heat-1: #225540;
+  --heat-2: #207b58;
+  --heat-3: #23af7b;
+  --heat-4: #53dfab;
+}
+.report-rhythm .report-insights {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(27%, 218px)), 1fr)
+  );
+}

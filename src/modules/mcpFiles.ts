@@ -3,6 +3,7 @@
 export interface ConnectorFiles {
   home: string;
   root: string;
+  profile: string;
   win: boolean;
   mac: boolean;
   env(name: string): string;
@@ -15,7 +16,7 @@ export interface ConnectorFiles {
     value: string | undefined,
     expected: string | undefined,
   ): Promise<void>;
-  script(): Promise<string>;
+  script(name?: "mcp-activity.cjs" | "kujenga-mcp.py"): Promise<string>;
   nodeVersions?(): Promise<string[]>;
 }
 
@@ -32,7 +33,8 @@ export function localConnectorFiles(): ConnectorFiles {
   const directory = (key: string) =>
     directories.get(key, Components.interfaces.nsIFile).path;
   const home = directory("Home");
-  const root = paths.join(directory("ProfD"), "zotracer-mcp");
+  const profile = directory("ProfD");
+  const root = paths.join(profile, "zotracer-mcp");
   const exists = (path: string) => io.exists(path);
   const check = (path: string) => {
     // Avoid replacing symlinked dotfiles, e.g. settings managed by a dotfile tool.
@@ -50,6 +52,7 @@ export function localConnectorFiles(): ConnectorFiles {
   }
   return {
     home,
+    profile,
     root,
     win: !!Zotero.isWin,
     mac: !!Zotero.isMac,
@@ -71,10 +74,8 @@ export function localConnectorFiles(): ConnectorFiles {
         .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
       return versions.slice(0, 8).map((v) => paths.join(v, "bin", "node"));
     },
-    script: () =>
-      Zotero.File.getContentsFromURLAsync(
-        "chrome://zotracer/content/mcp-activity.cjs",
-      ),
+    script: (name = "mcp-activity.cjs") =>
+      Zotero.File.getContentsFromURLAsync("chrome://zotracer/content/" + name),
     async write(path, value, expected) {
       const parent = paths.parent(path);
       if (!parent) throw new Error("Missing parent directory");

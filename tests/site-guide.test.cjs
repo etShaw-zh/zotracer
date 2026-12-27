@@ -30,6 +30,13 @@ for (const [name, legacy] of Object.entries(aliases)) {
     const { body, nav } = renderGuideBody(source);
     const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length);
+    const { shots } = require("../site/content/media.json");
+    for (const [key, shot] of Object.entries(shots)) {
+      assert.ok(
+        ids.includes(shot.chapter),
+        name + " missing chapter for " + key,
+      );
+    }
     for (const id of [
       ...legacy,
       "dashboard",
@@ -39,6 +46,8 @@ for (const [name, legacy] of Object.entries(aliases)) {
       "rankings",
       "milestones",
       "reports",
+      "share",
+      "feedback",
       "connectors",
       "skills",
       "radar",
@@ -62,6 +71,37 @@ for (const [name, legacy] of Object.entries(aliases)) {
       assert.ok(ids.includes(id));
   });
 }
+
+test("language switching and dashboard links share the same chapter IDs", () => {
+  const { renderGuideBody } = require("../site/scripts/guide.mjs");
+  const { guideURL } = require("../src/dashboard/page-help.mjs");
+  const chapters = Object.keys(aliases).map((name) => {
+    const { body } = renderGuideBody(readFileSync("doc/" + name, "utf8"));
+    return [...body.matchAll(/<h[23] id="([^"]+)"/g)].map((m) => m[1]);
+  });
+  assert.deepEqual(chapters[0], chapters[1]);
+  for (const [view, tabs] of Object.entries({
+    overview: [null],
+    activity: [null],
+    rankings: [null],
+    milestones: [null],
+    reports: [null],
+    connectors: [null],
+    profile: [null],
+    share: [null],
+    feedback: [null],
+    insights: ["latest", "settings"],
+    settings: ["personal", "status", "app", "ai", "developer"],
+  })) {
+    for (const tab of tabs) {
+      const id = new URL(guideURL(view, tab, "en-US")).hash.slice(1);
+      assert.ok(
+        id !== "dashboard" && chapters[0].includes(id),
+        view + "/" + tab,
+      );
+    }
+  }
+});
 
 test("a translated heading may change without changing either ID", () => {
   const { renderGuideBody } = require("../site/scripts/guide.mjs");

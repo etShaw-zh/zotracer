@@ -17,7 +17,55 @@ const cases = [
   ["deepseek-harness", ".dsh", ".dsh/cordis.patch.yml", "PostToolUse"],
   ["grok-build", ".grok", ".grok/hooks/zotracer.json", "PostToolUse"],
   ["gemini-cli", ".gemini/settings.json", ".gemini/settings.json", "AfterTool"],
+  ["minimax-code", ".minimax", ".minimax/hooks.json", "PostToolUse"],
+  ["workbuddy", ".workbuddy", ".workbuddy/settings.json", "PostToolUse"],
+  ["trae", ".trae-cn", ".trae-cn/hooks.json", "PostToolUse"],
 ];
+
+const oldAliases = "(zotero|zotero[-_]mcp|beaver|beaver[-_]zotero)";
+function legacyMatcher(client) {
+  if (client === "antigravity")
+    return "^(call_mcp_tool|mcp_" + oldAliases + "_.*)$";
+  if (client === "gemini-cli") return "^mcp_" + oldAliases + "_.*$";
+  return (client === "grok-build" ? "^" : "^mcp__") + oldAliases + "__.*$";
+}
+
+test("generated hooks match the supported server aliases in each client's naming convention", () => {
+  const { hookConfig } = loadTS("src/modules/mcpConfig.ts");
+  for (const [client, , , event] of cases) {
+    const text = hookConfig(client, undefined, "/hook.cjs").change(
+      true,
+      "/node",
+    );
+    const config = JSON.parse(text);
+    const [rule] = (config.hooks ?? config.zotracer)[event];
+    if (client === "cursor") {
+      assert.equal(rule.matcher, undefined);
+      continue;
+    }
+    const matcher = new RegExp(rule.matcher);
+    const name = (server) =>
+      ["antigravity", "gemini-cli"].includes(client)
+        ? "mcp_" + server + "_search"
+        : (client === "grok-build" ? "" : "mcp__") + server + "__search";
+    for (const server of [
+      "zotero",
+      "zotero-mcp",
+      "zotero_mcp",
+      "beaver",
+      "beaver-zotero",
+      "beaver_zotero",
+      "zotseek",
+      "54yyyu-zotero",
+      "cookjohn_zotero-mcp",
+      "kujenga-zotero_mcp",
+    ])
+      assert.match(name(server), matcher, client);
+    for (const server of ["other", "zotseek2", "cookjohn-zotero2", "my-zotero"])
+      assert.doesNotMatch(name(server), matcher, client);
+    assert.equal(matcher.test("call_mcp_tool"), client === "antigravity");
+  }
+});
 
 function setup(win = false) {
   const api = win ? path.win32 : path.posix;
@@ -46,13 +94,15 @@ function setup(win = false) {
   const files = {
     home,
     root,
+    profile: api.dirname(root),
     join,
     win,
     mac: false,
     env: (key) => vars[key] ?? { PATH: api.dirname(node) }[key] ?? "",
     exists: async (p) => disk.has(p),
     read: async (p) => disk.get(p),
-    script: async () => "// bundled script",
+    script: async (name) =>
+      name === "kujenga-mcp.py" ? "# launcher" : "// bundled script",
     write: async (p, value, expected) => {
       assert.equal(disk.get(p), expected);
       if (value === undefined) disk.delete(p);
@@ -131,6 +181,8 @@ for (const [client, signal, configuration, event] of cases) {
         assert.equal(plugin.name, "@deepseek-ai/dsh-hooks-claude-code");
         json = JSON.parse(disk.get(plugin.config.configPath));
       } else json = JSON.parse(contents);
+      if (client === "minimax-code") assert.equal(json.enabled, true);
+      if (client === "trae") assert.equal(json.version, 1);
       const rules = (json.hooks ?? json.zotracer)[event];
       assert.equal(rules.length, 1);
       const command = (rules[0].hooks?.[0] ?? rules[0]).command;
@@ -157,6 +209,113 @@ for (const [client, signal, configuration, event] of cases) {
     },
   );
 }
+
+test("legacy managed matchers update only on demand and keep existing pairings and user comments", async () => {
+  const { r, at, vault, info, files, disk, prefs, secrets, root, Zotero } =
+    setup();
+  const { McpConnectors } = loadTS("src/modules/mcpConnectors.ts", { Zotero });
+  const connectors = new McpConnectors(files, vault);
+  for (const [client, signal, config, event] of cases) {
+    // Only pre-existing clients have a legacy alias rule to upgrade.
+    if (["cursor", "minimax-code", "workbuddy", "trae"].includes(client))
+      continue;
+    if (!disk.has(at(signal)))
+      disk.set(at(signal), signal === config ? "{}" : "directory");
+    await r.connect(client);
+    await r.setEnabled(false);
+    const file =
+      client === "deepseek-harness"
+        ? path.join(root, "deepseek-hooks.json")
+        : at(config);
+    const current = disk.get(file).replace('"matcher"', '/* keep */ "matcher"');
+    const json = JSON.parse(disk.get(file));
+    const [rule] = (json.hooks ?? json.zotracer)[event];
+    const before = current.replace(rule.matcher, legacyMatcher(client));
+    disk.set(file, before);
+    const snapshot = new Map(disk);
+    const tokens = new Map(secrets);
+    const settings = new Map(prefs);
+    await connectors.syncManaged();
+    const state = await info(client);
+    assert.equal(state.issue, undefined);
+    assert.equal(state.managed, true);
+    assert.equal(state.matcherUpdate, true, client);
+    assert.deepEqual(disk, snapshot);
+    await r.updateMatcher(client);
+    await r.updateMatcher(client);
+    snapshot.set(file, current);
+    assert.deepEqual(disk, snapshot);
+    assert.deepEqual(secrets, tokens);
+    assert.deepEqual(prefs, settings);
+    assert.equal(r.isEnabled(), false);
+    assert.ok(!(await info(client)).matcherUpdate);
+    await r.disconnect(client);
+  }
+});
+
+test("a stale update cannot rewrite a manual hook or an edited managed rule", async () => {
+  const { r, disk, at, info, root } = setup();
+  const file = at(".codex/hooks.json");
+  disk.set(file, "{}");
+  await r.connect("codex");
+  const settings = JSON.parse(disk.get(file));
+  const rule = settings.hooks.PostToolUse[0];
+  rule.matcher = legacyMatcher("codex");
+  disk.set(file, JSON.stringify(settings));
+  assert.equal((await info("codex")).matcherUpdate, true);
+  const initial = JSON.stringify(settings);
+  const script = path.join(root, "mcp-activity.cjs");
+  disk.set(script, "// user edits");
+  await assert.rejects(r.updateMatcher("codex"));
+  assert.equal(disk.get(file), initial);
+  disk.set(script, "// bundled script");
+  const base = rule.hooks[0].command;
+  for (const [command, expected] of [
+    [base.replace(" --managed", ""), "manual"],
+    ["echo test && " + base, "conflict"],
+    ["node /other/mcp-activity.cjs codex", "manual"],
+  ]) {
+    rule.hooks[0].command = command;
+    const text = JSON.stringify(settings);
+    disk.set(file, text);
+    const state = await info("codex");
+    assert.equal(state.issue, expected);
+    assert.ok(!state.matcherUpdate);
+    await assert.rejects(r.updateMatcher("codex"));
+    await assert.rejects(r.connect("codex"));
+    assert.equal(disk.get(file), text);
+  }
+  rule.hooks[0].command = base;
+  rule.matcher += "|custom";
+  const custom = JSON.stringify(settings);
+  disk.set(file, custom);
+  await assert.rejects(r.updateMatcher("codex"));
+  await assert.rejects(r.connect("codex"));
+  assert.equal((await info("codex")).issue, "conflict");
+  assert.equal(await r.disconnect("codex"), "revoked");
+  assert.equal(disk.get(file), custom);
+});
+
+test("repair and disconnect recognize legacy rules before a matcher upgrade", async () => {
+  const { r, disk, at, root, info } = setup();
+  const file = at(".codex/hooks.json");
+  disk.set(file, "{}");
+  await r.connect("codex");
+  const settings = JSON.parse(disk.get(file));
+  const rule = settings.hooks.PostToolUse[0];
+  rule.matcher = legacyMatcher("codex");
+  const legacy = JSON.stringify(settings);
+  disk.set(file, legacy);
+  disk.delete(path.join(root, "codex.token"));
+  const state = await info("codex");
+  assert.equal(state.issue, "repair");
+  assert.ok(!state.matcherUpdate);
+  await r.connect("codex");
+  assert.match(disk.get(file), /zotseek/);
+  disk.set(file, legacy);
+  await r.disconnect("codex");
+  assert.doesNotMatch(disk.get(file), /mcp-activity/);
+});
 
 test("existing JSONC settings, user hooks and subsequent edits survive disconnect", async () => {
   const { r, disk, at } = setup();
@@ -677,4 +836,189 @@ test("opening and refreshing tracking after a port change only inspects the pair
   }
   assert.deepEqual(prefs, previous);
   assert.deepEqual(disk, original);
+});
+
+test("kujenga setup pairs only with a current Codex hook and never writes Codex settings", async () => {
+  for (const win of [false, true]) {
+    const { r, Zotero, files, prefs, disk, at, root, secrets } = setup(win);
+    const join = files.join;
+    const launcher = join(root, "kujenga-mcp.py");
+    const interpreter = join(
+      files.profile,
+      "kujenga-mcp",
+      "venv",
+      ...(win ? ["Scripts", "python.exe"] : ["bin", "python"]),
+    );
+    Zotero.Server.port = 23124;
+    prefs.set("httpServer.localAPI.enabled", true);
+    disk.set(at(".codex"), "directory");
+    disk.set(interpreter, "executable");
+    disk.set(at(".codex/config.toml"), "# personal settings");
+    disk.set(at(".cursor"), "directory");
+    await r.connect("cursor");
+    await assert.rejects(r.prepareKujenga());
+    await r.connect("codex");
+    const hook = at(".codex/hooks.json");
+    const original = disk.get(hook);
+    const token = secrets.get("codex");
+    const rules = JSON.parse(original);
+    rules.hooks.PostToolUse[0].matcher = legacyMatcher("codex");
+    disk.set(hook, JSON.stringify(rules));
+    await assert.rejects(r.prepareKujenga());
+    assert.ok(!disk.has(launcher));
+    disk.set(hook, original);
+    const before = new Map(disk);
+    const config = await r.prepareKujenga();
+    assert.equal(disk.get(launcher), "# launcher");
+    assert.match(config, /^\[mcp_servers\.kujenga-zotero\]/);
+    assert.ok(config.includes("command = " + JSON.stringify(interpreter)));
+    assert.ok(config.includes(JSON.stringify(launcher)));
+    assert.ok(config.includes('"-IB"'));
+    assert.ok(!config.includes(token));
+    assert.ok(!config.includes("23124"));
+    for (const [file, value] of before) assert.equal(disk.get(file), value);
+    assert.equal(await r.prepareKujenga(), config);
+    disk.set(launcher, "# personal edit");
+    await assert.rejects(r.prepareKujenga());
+    assert.equal(disk.get(launcher), "# personal edit");
+    assert.equal(disk.get(hook), original);
+  }
+});
+
+test("kujenga launcher installation rolls back partial writes and accepts bundled upgrades", async () => {
+  const { r, Zotero, prefs, files, at, disk, root } = setup();
+  Zotero.Server.port = 23124;
+  prefs.set("httpServer.localAPI.enabled", true);
+  disk.set(at(".codex"), "directory");
+  await r.connect("codex");
+  const launcher = files.join(root, "kujenga-mcp.py");
+  const save = files.write;
+  files.write = async (...args) => {
+    if (args[0].endsWith("kujenga-mcp.sha256")) throw new Error("disk full");
+    return save(...args);
+  };
+  await assert.rejects(r.prepareKujenga(), /disk full/);
+  assert.ok(!disk.has(launcher));
+  files.write = save;
+  assert.match(await r.prepareKujenga(), /command = "python3"/);
+  const read = files.script;
+  files.script = async (name) =>
+    name === "kujenga-mcp.py" ? "# updated launcher" : read(name);
+  await r.prepareKujenga();
+  assert.equal(disk.get(launcher), "# updated launcher");
+});
+
+test("MiniMax uses a compatible matcher and does not activate disabled user hooks", async () => {
+  const { r, disk, at, info, vars } = setup();
+  vars.MINIMAX_DATA_DIR = at("Custom MiniMax");
+  const file = at("Custom MiniMax/hooks.json");
+  const unrelated = { hooks: [{ type: "command", command: "custom" }] };
+  for (const enabled of [false, undefined]) {
+    const before = JSON.stringify({ enabled, hooks: { Stop: [unrelated] } });
+    disk.set(file, before);
+    assert.equal((await info("minimax-code")).issue, "hooks-disabled");
+    await assert.rejects(r.connect("minimax-code"));
+    assert.equal(disk.get(file), before);
+  }
+  disk.set(
+    file,
+    JSON.stringify({ enabled: true, hooks: { Stop: [unrelated] } }),
+  );
+  await r.connect("minimax-code");
+  const doc = JSON.parse(disk.get(file));
+  const entry = doc.hooks.PostToolUse[0];
+  assert.doesNotMatch(entry.matcher, /\)[?*+]/);
+  assert.deepEqual(doc.hooks.Stop, [unrelated]);
+  entry.hooks[0].enabled = false;
+  disk.set(file, JSON.stringify(doc));
+  assert.equal((await info("minimax-code")).issue, "hooks-disabled");
+  await assert.rejects(r.connect("minimax-code"));
+  await r.disconnect("minimax-code");
+  assert.deepEqual(JSON.parse(disk.get(file)), {
+    enabled: true,
+    hooks: { Stop: [unrelated] },
+  });
+  assert.ok(!disk.has(at(".minimax/hooks.json")));
+});
+
+test("MiniMax rejects malformed and oversized hook documents without modifying them", async () => {
+  const { r, disk, at } = setup();
+  const file = at(".minimax/hooks.json");
+  const handler = { hooks: [{ type: "command", command: "custom" }] };
+  for (const value of [
+    '{"enabled":true,"hooks":{},}',
+    JSON.stringify({ enabled: true, hooks: { Stop: {} } }),
+    JSON.stringify({ enabled: true, hooks: { Stop: Array(64).fill(handler) } }),
+    JSON.stringify({ enabled: true, hooks: {}, notes: "测".repeat(87340) }),
+  ]) {
+    disk.set(file, value);
+    await assert.rejects(r.connect("minimax-code"));
+    assert.equal(disk.get(file), value);
+  }
+});
+
+test("WorkBuddy uses desktop settings, keeps unrelated rules and honors custom config directory", async () => {
+  const { r, disk, at, info, vars, files } = setup(true);
+  disk.set(at(".codebuddy/settings.json"), "{}");
+  assert.equal((await info("workbuddy")).detected, false);
+  vars.WORKBUDDY_CONFIG_DIR = at("Other WorkBuddy");
+  const file = files.join(vars.WORKBUDDY_CONFIG_DIR, "settings.json");
+  const original = {
+    theme: "dark",
+    hooks: {
+      PostToolUse: [
+        { matcher: "Bash", hooks: [{ type: "command", command: "custom" }] },
+      ],
+    },
+  };
+  disk.set(file, JSON.stringify(original));
+  await r.connect("workbuddy");
+  assert.equal(JSON.parse(disk.get(file)).hooks.PostToolUse.length, 2);
+  await r.disconnect("workbuddy");
+  assert.deepEqual(JSON.parse(disk.get(file)), original);
+  assert.equal(disk.get(at(".codebuddy/settings.json")), "{}");
+});
+
+test("TRAE keeps one IDE target across installs, preserving Claude and CLI settings", async () => {
+  const { disk, r, at, info, files } = setup();
+  files.mac = true;
+  const intl = at(".trae/hooks.json"),
+    cn = at(".trae-cn/hooks.json");
+  disk.set(at(".trae/cli/hooks.json"), "{}");
+  disk.set(at(".claude/settings.json"), "{}");
+  disk.set(at(".trae"), "directory");
+  assert.equal((await info("trae")).detected, false);
+  disk.set("/Applications/Trae.app", "directory");
+  await r.connect("trae");
+  assert.equal(JSON.parse(disk.get(intl)).version, 1);
+  disk.set("/Applications/Trae CN.app", "directory");
+  disk.set(cn, '{"version":1,"hooks":{}}');
+  assert.equal((await info("trae")).issue, undefined);
+  await r.disconnect("trae");
+  assert.doesNotMatch(disk.get(intl) ?? "", /mcp-activity/);
+  assert.equal(disk.get(cn), '{"version":1,"hooks":{}}');
+  assert.equal(disk.get(at(".claude/settings.json")), "{}");
+  assert.equal(disk.get(at(".trae/cli/hooks.json")), "{}");
+});
+
+test("macOS application detection works before first launch, TRAE CN wins a fresh install", async () => {
+  const { disk, r, files, info, at } = setup();
+  files.mac = true;
+  for (const [app, client] of [
+    ["Trae CN", "trae"],
+    ["MiniMax Code", "minimax-code"],
+    ["WorkBuddy", "workbuddy"],
+  ]) {
+    disk.set("/Applications/" + app + ".app", "directory");
+    assert.equal((await info(client)).detected, true);
+  }
+  disk.set(at(".trae"), "directory");
+  const cn = at(".trae-cn/hooks.json");
+  await r.connect("trae");
+  assert.equal(JSON.parse(disk.get(cn)).version, 1);
+  assert.ok(!disk.has(at(".trae/hooks.json")));
+  await r.disconnect("trae");
+  disk.set(cn, '{"version":2,"hooks":{}}');
+  await assert.rejects(r.connect("trae"));
+  assert.equal(disk.get(cn), '{"version":2,"hooks":{}}');
 });

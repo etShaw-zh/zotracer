@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <?xml-stylesheet href="chrome://global/skin/" type="text/css"?> <?xml-stylesheet
-href="chrome://zotracer/content/dashboard.css?v=__buildVersion__"
+href="chrome://zotracer/content/dashboard.css?v=__buildVersion__-__buildTime__"
 type="text/css"?>
 <window
   xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
@@ -25,14 +25,11 @@ type="text/css"?>
           ><html:img
             class="brand-mark"
             src="chrome://zotracer/content/icons/zotracer-mark.svg"
-            alt="ZoTracer"
+            alt=""
             width="26"
             height="26"
           />
-          <html:strong class="brand-name">ZoTracer</html:strong
-          ><html:span class="brand-tagline" data-l10n-id="sidebar-tagline"
-            >YOUR RESEARCH JOURNEY, AT A GLANCE</html:span
-          ></html:div
+          <html:strong class="brand-name">ZoTracer</html:strong></html:div
         >
         <html:button
           id="sidebar-toggle"
@@ -45,10 +42,10 @@ type="text/css"?>
         ></html:button>
       </html:div>
       <html:div id="sidebar-content" class="sidebar-content">
-        <html:div class="nav-caption" data-l10n-id="nav-caption-workspace"
-          >ACTIVITY</html:div
-        >
         <html:nav class="nav-list">
+          <html:div class="nav-caption" data-l10n-id="nav-caption-workspace"
+            >ACTIVITY</html:div
+          >
           <html:button
             class="nav-button selected"
             data-view="overview"
@@ -103,6 +100,16 @@ type="text/css"?>
           >
           <html:button
             class="nav-button"
+            data-view="profile"
+            aria-label="Research profile"
+            title="Research profile"
+            ><html:span data-icon="profile"></html:span
+            ><html:span class="nav-label" data-l10n-id="nav-profile"
+              >Research profile</html:span
+            ></html:button
+          >
+          <html:button
+            class="nav-button"
             data-view="insights"
             aria-label="Literature Radar"
             title="Literature Radar"
@@ -129,12 +136,7 @@ type="text/css"?>
             <html:span class="nav-beta">Beta</html:span>
           </html:button>
         </html:nav>
-        <html:div class="account-block"
-          ><html:div
-            class="nav-caption account-caption"
-            data-l10n-id="nav-caption-account"
-            >ACCOUNT</html:div
-          >
+        <html:div class="account-block">
           <html:button
             class="nav-button"
             data-view="settings"
@@ -181,7 +183,10 @@ type="text/css"?>
               title="Share research card"
               data-l10n-title="share-button-aria"
               ><html:span data-icon="shareCard"></html:span
-            ></html:button>
+              ><html:span class="share-label" data-l10n-id="sidebar-share"
+                >Share</html:span
+              ></html:button
+            >
             <html:button
               id="github-link"
               class="github-pill"
@@ -203,11 +208,46 @@ type="text/css"?>
           <html:h1 id="page-title" data-l10n-id="view-overview-title"
             >Activity Overview</html:h1
           >
-          <html:p id="page-subtitle" data-l10n-id="view-overview-subtitle"
+          <html:p
+            id="page-subtitle"
+            hidden="hidden"
+            data-l10n-id="view-overview-subtitle"
             >Explore patterns and trends in your research activity.</html:p
           >
         </html:div>
         <html:div class="page-help">
+          <html:button
+            id="profile-open-radar"
+            class="page-help-button"
+            type="button"
+            data-go="insights"
+            hidden="hidden"
+          >
+            <html:span data-l10n-id="radar-open-radar"
+              >Open Literature Radar</html:span
+            >
+            <html:span data-icon="arrow"></html:span>
+          </html:button>
+          <html:div id="connectors-toolbar" hidden="hidden">
+            <html:button id="mcp-history" class="page-help-button">
+              <html:span data-l10n-id="mcp-tab">AI research</html:span>
+              <html:span data-icon="arrow"></html:span>
+            </html:button>
+            <html:button class="page-help-button" id="mcp-refresh">
+              <html:span data-icon="refresh"></html:span>
+              <html:span data-l10n-id="subs-refresh">Refresh</html:span>
+            </html:button>
+          </html:div>
+          <html:div id="milestones-toolbar" hidden="hidden">
+            <html:button
+              id="share-milestones"
+              class="page-help-button"
+              type="button"
+            >
+              <html:span data-icon="shareCard" aria-hidden="true"></html:span>
+              <html:span data-l10n-id="share-button">Share card</html:span>
+            </html:button>
+          </html:div>
           <html:button
             id="page-tour-button"
             class="page-help-button"
@@ -392,39 +432,39 @@ type="text/css"?>
                 aria-pressed="true"
                 title="Articles"
                 data-l10n-title="rankings-articles"
-                aria-label="Articles"
-                data-l10n-aria-label="rankings-articles"
                 ><html:span data-icon="book" aria-hidden="true"></html:span
-                ><html:span data-l10n-id="rankings-articles"
-                  >Articles</html:span
-                ></html:button
-              >
+                ><html:span data-l10n-id="rankings-articles">Articles</html:span
+                ><html:strong
+                  class="ranking-count"
+                  id="ranking-count-articles"
+                ></html:strong
+              ></html:button>
               <html:button
                 type="button"
                 data-ranking="authors"
                 aria-pressed="false"
                 title="Authors"
                 data-l10n-title="rankings-authors"
-                aria-label="Authors"
-                data-l10n-aria-label="rankings-authors"
                 ><html:span data-icon="people" aria-hidden="true"></html:span
-                ><html:span data-l10n-id="rankings-authors"
-                  >Authors</html:span
-                ></html:button
-              >
+                ><html:span data-l10n-id="rankings-authors">Authors</html:span
+                ><html:strong
+                  class="ranking-count"
+                  id="ranking-count-authors"
+                ></html:strong
+              ></html:button>
               <html:button
                 type="button"
                 data-ranking="journals"
                 aria-pressed="false"
                 title="Journals"
                 data-l10n-title="rankings-journals"
-                aria-label="Journals"
-                data-l10n-aria-label="rankings-journals"
                 ><html:span data-icon="journal" aria-hidden="true"></html:span
-                ><html:span data-l10n-id="rankings-journals"
-                  >Journals</html:span
-                ></html:button
-              >
+                ><html:span data-l10n-id="rankings-journals">Journals</html:span
+                ><html:strong
+                  class="ranking-count"
+                  id="ranking-count-journals"
+                ></html:strong
+              ></html:button>
             </html:div>
           </html:div>
           <html:button
@@ -445,6 +485,11 @@ type="text/css"?>
             aria-label="Refresh data"
             data-l10n-aria-label="toolbar-refresh"
             ><html:span data-icon="refresh"></html:span></html:button></html:div
+      ></html:div>
+      <html:div
+        id="profile-toolbar"
+        class="discovery-top-toolbar"
+        hidden="hidden"
       ></html:div>
       <html:div
         id="discovery-toolbar"
@@ -468,27 +513,6 @@ type="text/css"?>
           <html:span data-l10n-id="radar-return"
             >Return to Literature Radar</html:span
           >
-        </html:button>
-      </html:div>
-      <html:div id="milestones-toolbar" class="page-tools" hidden="hidden">
-        <html:div id="milestone-years"></html:div>
-        <html:button
-          id="share-milestones"
-          class="page-help-button"
-          type="button"
-        >
-          <html:span data-icon="shareCard" aria-hidden="true"></html:span>
-          <html:span data-l10n-id="share-button">Share card</html:span>
-        </html:button>
-      </html:div>
-      <html:div id="connectors-toolbar" class="page-tools" hidden="hidden">
-        <html:button id="mcp-history" class="page-help-button">
-          <html:span data-l10n-id="mcp-tab">AI research</html:span>
-          <html:span data-icon="arrow"></html:span>
-        </html:button>
-        <html:button class="page-help-button" id="mcp-refresh">
-          <html:span data-icon="refresh"></html:span>
-          <html:span data-l10n-id="subs-refresh">Refresh</html:span>
         </html:button>
       </html:div>
       <html:div id="report-tools" hidden="hidden">
@@ -519,6 +543,12 @@ type="text/css"?>
           ><html:span id="focus-label"></html:span
           ><html:button
             class="text-button"
+            id="return-to-report"
+            hidden="hidden"
+            data-l10n-id="report-back"
+            >Back to report</html:button
+          ><html:button
+            class="text-button"
             id="clear-focus"
             data-l10n-id="focus-clear"
             >Clear focus</html:button
@@ -540,32 +570,43 @@ type="text/css"?>
         >
           <html:div class="overview-grid">
             <html:section class="card summary-card"
-              ><html:div class="mini-stats"
-                ><html:div
-                  ><html:strong id="stat-week">—</html:strong
-                  ><html:span data-l10n-id="stat-7-days"
-                    >7 days</html:span
-                  ></html:div
-                ><html:div
-                  ><html:strong id="stat-month">—</html:strong
-                  ><html:span data-l10n-id="stat-30-days"
-                    >30 days</html:span
-                  ></html:div
-                ><html:div
+              ><html:div class="mini-stats">
+                <html:div>
+                  <html:strong id="stat-total">—</html:strong>
+                  <html:span data-l10n-id="stat-total">Activities</html:span>
+                  <html:small id="delta-total"></html:small>
+                </html:div>
+                <html:div>
+                  <html:strong id="stat-articles">—</html:strong>
+                  <html:span data-l10n-id="stat-articles">Articles</html:span>
+                  <html:small id="delta-articles"></html:small>
+                </html:div>
+                <html:div>
+                  <html:strong id="stat-days">—</html:strong>
+                  <html:span data-l10n-id="stat-active-days"
+                    >Active days</html:span
+                  >
+                  <html:small id="delta-days"></html:small>
+                </html:div>
+                <html:div
                   title="Activities per active day in the selected period"
                   data-l10n-title="stat-daily-average-title"
-                  ><html:strong id="stat-average">—</html:strong
-                  ><html:span data-l10n-id="stat-daily-average"
-                    >Daily avg.</html:span
-                  ></html:div
-                ><html:div
-                  ><html:strong id="stat-days">—</html:strong
-                  ><html:span data-l10n-id="stat-active-days"
-                    >Active days</html:span
-                  ></html:div
-                ></html:div
-              ><html:div id="overview-summary" class="overview-total">
-                <html:h2 id="overview-headline" aria-live="polite">—</html:h2>
+                >
+                  <html:strong id="stat-average">—</html:strong>
+                  <html:span data-l10n-id="stat-daily-average"
+                    >Per active day</html:span
+                  >
+                  <html:small id="delta-average"></html:small>
+                </html:div>
+              </html:div>
+              <html:div id="stat-comparison"></html:div>
+              <html:div id="overview-summary" class="overview-total">
+                <html:h2
+                  id="overview-headline"
+                  class="visually-hidden"
+                  aria-live="polite"
+                  >—</html:h2
+                >
                 <html:div
                   id="category-cards"
                   class="category-cards"
@@ -595,6 +636,7 @@ type="text/css"?>
                   data-l10n-aria-label="breakdown-tabs-label"
                   ><html:button
                     id="tab-collections"
+                    data-l10n-title="breakdown-caption-collections"
                     role="tab"
                     aria-selected="true"
                     aria-controls="collection-breakdown-panel"
@@ -604,6 +646,7 @@ type="text/css"?>
                     >Collections</html:button
                   ><html:button
                     id="tab-daily"
+                    data-l10n-title="breakdown-caption-daily"
                     role="tab"
                     aria-selected="false"
                     aria-controls="daily-breakdown-panel"
@@ -626,6 +669,7 @@ type="text/css"?>
               >
                 <html:div
                   id="collection-breadcrumbs"
+                  hidden="hidden"
                   class="collection-breadcrumbs"
                   aria-label="Collection hierarchy"
                   data-l10n-aria-label="collections-breadcrumbs-label"
@@ -648,75 +692,79 @@ type="text/css"?>
                           >Activities</html:th
                         ><html:th data-l10n-id="table-articles"
                           >Articles</html:th
+                        ><html:th data-l10n-id="category-reading"
+                          >Reading</html:th
                         ><html:th data-l10n-id="table-annotations"
                           >Annotations</html:th
-                        ><html:th data-l10n-id="table-notes"
-                          >Notes</html:th
+                        ><html:th data-l10n-id="table-notes">Notes</html:th
+                        ><html:th data-l10n-id="category-ai"
+                          >AI research</html:th
                         ></html:tr
                       ></html:thead
                     ><html:tbody
                       id="daily-rows"
                     ></html:tbody></html:table></html:div></html:div
-              ><html:div
-                class="card-footer"
-                id="breakdown-caption"
-                data-l10n-id="breakdown-caption-collections"
-                >Collection totals may overlap.</html:div
-              ></html:section
+            ></html:section>
+            <html:section
+              class="card agent-card"
+              aria-labelledby="agents-title"
             >
+              <html:div class="card-heading">
+                <html:h2 id="agents-title" data-l10n-id="agents-title"
+                  >Agent activity</html:h2
+                >
+                <html:span class="subtle" id="agent-summary"></html:span>
+                <html:button
+                  id="agent-details"
+                  type="button"
+                  class="text-button"
+                  data-go="activity"
+                  data-category="ai"
+                  data-l10n-aria-label="agents-view-all"
+                  hidden="hidden"
+                >
+                  <html:span data-l10n-id="breakdown-view-activity"
+                    >View activity</html:span
+                  >
+                  <html:span data-icon="arrow"></html:span>
+                </html:button>
+              </html:div>
+              <html:div id="agent-chart"></html:div>
+            </html:section>
             <html:section class="card heatmap-card"
               ><html:div class="card-heading"
-                ><html:h2 data-l10n-id="heatmap-title">Activity map</html:h2
+                ><html:h2
+                  data-l10n-id="heatmap-title"
+                  data-l10n-title="heatmap-footer"
+                  >Activity map</html:h2
                 ><html:span class="tiny-label" data-l10n-id="heatmap-weeks"
                   >26 WEEKS</html:span
                 ></html:div
-              ><html:p
-                class="card-description"
-                data-l10n-id="heatmap-description"
-                >Small steps, a growing body of work.</html:p
               ><html:div
                 id="activity-grid"
                 class="heatmap"
+                role="group"
                 aria-label="Daily activity over the past 26 weeks"
                 data-l10n-aria-label="heatmap-aria"
               ></html:div
-              ><html:div class="heatmap-footer"
-                ><html:span data-l10n-id="heatmap-footer"
-                  >Local time · click a day to explore</html:span
-                ><html:div class="heatmap-legend"
-                  ><html:span data-l10n-id="heatmap-less">Less</html:span
-                  ><html:i data-level="0"></html:i
-                  ><html:i data-level="1"></html:i
-                  ><html:i data-level="2"></html:i
-                  ><html:i data-level="3"></html:i
-                  ><html:i data-level="4"></html:i
-                  ><html:span data-l10n-id="heatmap-more"
-                    >More</html:span
-                  ></html:div
-                ></html:div
-              ></html:section
-            >
-            <html:section class="card trend-card"
-              ><html:div class="card-heading"
-                ><html:h2 data-l10n-id="trend-title">Activity trend</html:h2
-                ><html:button
+              ><html:div id="activity-legend" class="heatmap-legend"></html:div
+            ></html:section>
+            <html:section class="card trend-card">
+              <html:div class="card-heading">
+                <html:h2 data-l10n-id="trend-title">Activity trend</html:h2>
+                <html:span id="trend-caption" class="subtle"></html:span>
+                <html:div id="trend-presets" class="trend-presets"></html:div>
+                <html:button
                   id="expand-trend"
                   class="text-button"
                   aria-label="Expand activity trend"
                   data-l10n-aria-label="trend-expand"
                   >↗</html:button
-                ></html:div
-              ><html:p
-                class="card-description"
-                id="trend-caption"
-                data-l10n-id="trend-caption-day"
-                >Activities by day</html:p
-              ><html:div id="activity-trend" class="trend-chart"></html:div
-              ><html:div class="trend-footer"
-                ><html:span id="trend-start">—</html:span
-                ><html:span id="trend-end">—</html:span></html:div
-              ></html:section
-            >
+                >
+              </html:div>
+              <html:div class="trend-legend" id="trend-legend"></html:div>
+              <html:div id="activity-trend" class="trend-chart"></html:div>
+            </html:section>
           </html:div>
         </html:section>
         <html:section
@@ -773,6 +821,16 @@ type="text/css"?>
                   data-l10n-aria-label="filter-clients-label"
                   hidden="hidden"
                 >
+                  <html:button
+                    type="button"
+                    id="client-all"
+                    class="client-filter"
+                    aria-pressed="true"
+                    ><html:span data-l10n-id="activity-all-clients"
+                      >All sources</html:span
+                    >
+                    <html:strong id="client-all-count"></html:strong
+                  ></html:button>
                   <html:div id="client-filters"></html:div>
                   <html:div id="client-more-menu" class="activity-more-menu">
                     <html:button
@@ -945,10 +1003,7 @@ type="text/css"?>
               </html:div>
             </html:section>
             <html:div class="pagination activity-pagination"
-              ><html:span
-                id="activity-page-label"
-                aria-live="polite"
-              ></html:span
+              ><html:span id="activity-totals" aria-live="polite"></html:span
               ><html:div class="pagination-controls"
                 ><html:div class="activity-sort-control"
                   ><html:select
@@ -972,7 +1027,7 @@ type="text/css"?>
                     >Per page</html:label
                   ><html:select
                     id="activity-page-size"
-                    aria-label="Activities per page"
+                    aria-label="Groups per page"
                     data-l10n-aria-label="activity-page-size-aria"
                     ><html:option value="5" selected="selected">5</html:option
                     ><html:option value="10">10</html:option
@@ -991,14 +1046,22 @@ type="text/css"?>
                     step="1"
                     value="5"
                     hidden="hidden"
-                    aria-label="Custom activities per page"
-                    data-l10n-aria-label="activity-page-size-custom-aria" /></html:div
+                    aria-label="Custom groups per page"
+                    data-l10n-aria-label="activity-page-size-custom-aria"
+                  />
+                  <html:span data-l10n-id="activity-page-size-unit"
+                    >groups</html:span
+                  ></html:div
                 ><html:div class="pagination-buttons"
                   ><html:button
                     class="button"
                     id="previous-page"
                     data-l10n-id="activity-previous"
                     >Previous</html:button
+                  ><html:span
+                    id="activity-page-label"
+                    aria-live="polite"
+                  ></html:span
                   ><html:button
                     class="button"
                     id="next-page"
@@ -1019,33 +1082,23 @@ type="text/css"?>
           aria-label="Personal rankings"
           data-l10n-aria-label="view-rankings-title"
           ><html:section class="card ranking-card"
-            ><html:div
-              id="ranking-summary"
-              class="ranking-total"
-              hidden="hidden"
-              aria-live="polite"
-              ><html:div class="ranking-headline"
-                ><html:div class="ranking-ratio"
-                  ><html:strong id="ranking-total-count"
-                    >0</html:strong
-                  ></html:div
-                ><html:div class="ranking-secondary"
-                  ><html:span data-l10n-id="ranking-top3-prefix"
-                    >Top 3 share</html:span
-                  >
-                  <html:strong id="ranking-top3-percent"
-                    >0%</html:strong
-                  ></html:div
-                ></html:div
+            ><html:div class="ranking-header"
               ><html:div
-                class="progress-track ranking-meter"
-                id="ranking-meter"
-                aria-label="Top 3 concentration"
-                data-l10n-aria-label="ranking-meter-aria"
-              ></html:div
+                id="ranking-summary"
+                class="ranking-total"
+                hidden="hidden"
+                aria-live="polite"
+                data-l10n-title="ranking-coverage-hint"
+                ><html:span id="ranking-coverage"></html:span
+                ><html:div
+                  class="progress-track ranking-meter"
+                  aria-hidden="true"
+                  ><html:span
+                    id="ranking-meter-fill"
+                  ></html:span></html:div></html:div
               ><html:div
-                id="ranking-dimension-counts"
-                class="ranking-dimension-counts"
+                id="ranking-journal-tools"
+                hidden="hidden"
               ></html:div></html:div
             ><html:div class="table-scroll"
               ><html:table class="data-table ranking-table"
@@ -1057,9 +1110,11 @@ type="text/css"?>
                       >Articles</html:th
                     ><html:th data-l10n-id="ranking-col-activities"
                       >Activities</html:th
+                    ><html:th data-l10n-id="ranking-col-reading">Reads</html:th
                     ><html:th data-l10n-id="ranking-col-annotations"
                       >Annotations</html:th
                     ><html:th data-l10n-id="ranking-col-notes">Notes</html:th
+                    ><html:th data-l10n-id="ranking-col-ai">AI calls</html:th
                     ><html:th data-l10n-id="ranking-col-last-activity"
                       >Last activity</html:th
                     ><html:th data-l10n-id="ranking-col-share"
@@ -1068,13 +1123,8 @@ type="text/css"?>
                   ></html:thead
                 ><html:tbody
                   id="ranking-rows"
-                ></html:tbody></html:table></html:div
-            ><html:div class="card-footer" id="ranking-caption"
-              >Articles with the most recorded interactions in this
-              period.</html:div
-            ></html:section
-          ></html:section
-        >
+                ></html:tbody></html:table></html:div></html:section
+        ></html:section>
         <html:section
           id="view-milestones"
           class="view-panel"
@@ -1088,40 +1138,61 @@ type="text/css"?>
               class="milestone-total"
               hidden="hidden"
               ><html:div class="milestone-headline"
-                ><html:div class="milestone-ratio"
-                  ><html:strong id="milestones-unlocked">0</html:strong
-                  ><html:span id="milestones-total">/9</html:span></html:div
-                ><html:div class="milestone-secondary"
+                ><html:h2 data-l10n-id="milestones-lifetime"
+                  >Lifetime badges</html:h2
+                >
+                <html:span class="milestone-ratio" aria-live="polite"
                   ><html:span data-l10n-id="milestones-summary-prefix"
                     >Unlocked</html:span
                   >
-                  <html:strong id="milestones-percent"
-                    >0%</html:strong
-                  ></html:div
+                  <html:strong id="milestones-unlocked">0</html:strong
+                  ><html:span id="milestones-total">/9</html:span></html:span
                 ></html:div
               ><html:div
                 class="progress-track milestone-meter"
                 id="milestone-meter"
-                ><html:span id="milestones-progress"></html:span></html:div
-              ><html:div
-                id="milestone-tier-counts"
-                class="milestone-tier-counts"
-              ></html:div></html:div
-            ><html:div id="milestone-grid" class="milestone-grid"></html:div
-            ><html:div class="milestone-footer">
-              <html:p class="milestone-suggestion"
-                ><html:span data-l10n-id="milestones-suggest-prefix"
-                  >Have a milestone idea?</html:span
-                >
-                <html:a
-                  id="milestone-suggest"
-                  href="https://github.com/etShaw-zh/zotracer/issues/new"
-                  data-l10n-id="milestones-suggest-link"
-                  >Suggest it on GitHub.</html:a
-                ></html:p
+                aria-hidden="true"
+              ></html:div
+              ><html:div class="milestone-legend">
+                <html:div
+                  id="milestone-tier-counts"
+                  class="milestone-tier-counts"
+                ></html:div>
+                <html:span
+                  id="milestones-upgradable"
+                  hidden="hidden"
+                ></html:span>
+              </html:div>
+              <html:div
+                class="milestone-order scope-control toolbar-switch"
+                role="group"
+                data-l10n-aria-label="milestones-sort"
               >
-            </html:div></html:div
-          >
+                <html:button
+                  type="button"
+                  data-badge-sort="all"
+                  aria-pressed="true"
+                  data-l10n-id="milestones-sort-all"
+                  >All badges</html:button
+                >
+                <html:button
+                  type="button"
+                  data-badge-sort="next"
+                  aria-pressed="false"
+                  data-l10n-id="milestones-sort-next"
+                  >Closest to next tier</html:button
+                >
+                <html:button
+                  type="button"
+                  data-badge-sort="recent"
+                  aria-pressed="false"
+                  data-l10n-id="milestones-sort-recent"
+                  >Recently earned</html:button
+                >
+              </html:div></html:div
+            >
+            <html:div id="milestone-grid" class="milestone-grid"></html:div
+          ></html:div>
         </html:section>
         <html:section
           id="view-reports"
@@ -1130,6 +1201,13 @@ type="text/css"?>
           aria-label="Reports"
           data-l10n-aria-label="view-reports-title"
           ><html:div id="reports-view" class="reports-view"></html:div
+        ></html:section>
+        <html:section
+          id="view-profile"
+          hidden="hidden"
+          aria-label="Research profile"
+          data-l10n-aria-label="view-profile-title"
+          ><html:div id="discovery-profile" class="discovery-view"></html:div
         ></html:section>
         <html:section
           id="view-insights"
@@ -1144,45 +1222,133 @@ type="text/css"?>
           hidden="hidden"
           data-l10n-aria-label="view-connectors-title"
         >
-          <html:section class="card">
-            <html:div class="mcp-controls">
-              <html:span id="mcp-endpoint" role="status"></html:span>
-              <html:span id="mcp-api-state"></html:span>
-            </html:div>
+          <html:section class="card mcp-overview">
+            <html:dl class="mcp-overview-grid">
+              <html:div>
+                <html:dt data-l10n-id="mcp-service">Zotero service</html:dt>
+                <html:dd
+                  ><html:span id="mcp-listening">—</html:span>
+                  <html:span id="mcp-address"></html:span
+                ></html:dd>
+              </html:div>
+              <html:div>
+                <html:dt data-l10n-id="mcp-api">Local API</html:dt>
+                <html:dd><html:span id="mcp-api-enabled">—</html:span></html:dd>
+              </html:div>
+              <html:div>
+                <html:dt data-l10n-id="mcp-receiving">MCP receiver</html:dt>
+                <html:dd><html:span id="mcp-receiving">—</html:span></html:dd>
+              </html:div>
+              <html:div>
+                <html:dt data-l10n-id="mcp-active-clients"
+                  >Clients reporting via MCP</html:dt
+                >
+                <html:dd id="mcp-count">—</html:dd>
+              </html:div>
+            </html:dl>
             <html:div id="mcp-local">
               <html:div class="mcp-controls">
                 <html:label>
                   <html:input
                     id="mcp-local-enabled"
                     type="checkbox"
+                    role="switch"
                     disabled="disabled"
-                    aria-describedby="mcp-local-info"
+                    aria-describedby="mcp-local-notice mcp-local-state"
                   />
-                  <html:span data-l10n-id="mcp-local-enabled"
-                    >Record Zotero Skill / Local API activity</html:span
+                  <html:span
+                    data-l10n-id="mcp-local-label"
+                    data-l10n-title="mcp-local-enabled"
+                    >Local API tracking</html:span
                   >
                 </html:label>
                 <html:span id="mcp-local-state" role="status"></html:span>
                 <html:span id="mcp-local-last"></html:span>
+                <html:label id="mcp-curl" hidden="hidden">
+                  <html:input
+                    id="mcp-curl-enabled"
+                    type="checkbox"
+                    role="switch"
+                    disabled="disabled"
+                    aria-describedby="mcp-curl-info"
+                  />
+                  <html:span data-l10n-id="mcp-curl-label"
+                    >Identify curl sources (experimental)</html:span
+                  >
+                </html:label>
               </html:div>
-              <html:p id="mcp-local-info" data-l10n-id="mcp-local-info"
-                >Successful item requests by other apps also count as AI
-                activity. ZoTracer saves no search terms or content for these
-                calls.</html:p
-              >
-              <html:p>
-                <html:span data-l10n-id="mcp-port-hint"
-                  >Use the same port for your MCP server and set this variable
-                  for Zotero Skill.</html:span
-                >
-                <html:code id="mcp-skill-url"></html:code>
-              </html:p>
+              <html:details id="mcp-local-details">
+                <html:summary>
+                  <html:span data-l10n-id="mcp-local-details"
+                    >Setup details</html:span
+                  >
+                  <html:span
+                    id="mcp-local-notice"
+                    data-l10n-id="mcp-local-notice"
+                    >Local API requests from other apps may also count as AI
+                    research.</html:span
+                  >
+                </html:summary>
+                <html:div class="mcp-setup">
+                  <html:div class="mcp-copy-line">
+                    <html:span id="mcp-endpoint" role="status"></html:span>
+                    <html:span id="mcp-api-state"></html:span>
+                    <html:button
+                      id="mcp-copy-url"
+                      type="button"
+                      class="text-button"
+                      ><html:span
+                        data-icon="copy"
+                        aria-hidden="true"
+                      ></html:span
+                      ><html:span data-l10n-id="mcp-copy-url"
+                        >Copy address</html:span
+                      ></html:button
+                    >
+                  </html:div>
+                  <html:span data-l10n-id="mcp-port-hint"
+                    >Use this Zotero port in your MCP settings. For Zotero
+                    Skill, set the environment variable</html:span
+                  >
+                  <html:div class="mcp-copy-line">
+                    <html:code id="mcp-skill-url"></html:code>
+                    <html:button
+                      id="mcp-copy-env"
+                      type="button"
+                      class="text-button"
+                      ><html:span
+                        data-icon="copy"
+                        aria-hidden="true"
+                      ></html:span
+                      ><html:span data-l10n-id="mcp-copy-env"
+                        >Copy variable</html:span
+                      ></html:button
+                    >
+                  </html:div>
+                  <html:span id="mcp-copy-status" role="status"></html:span>
+                  <html:p id="mcp-local-info" data-l10n-id="mcp-local-info"
+                    >Successful requests by other apps also count as AI
+                    activity. ZoTracer saves no search terms or content for
+                    these calls.</html:p
+                  >
+                  <html:p
+                    id="mcp-curl-info"
+                    hidden="hidden"
+                    data-l10n-id="mcp-curl-info"
+                    >ZoTracer checks local program names without reading
+                    command-line arguments.</html:p
+                  >
+                </html:div>
+              </html:details>
             </html:div>
+          </html:section>
+          <html:section class="card mcp-clients-card">
             <html:div class="mcp-controls">
               <html:label>
                 <html:input
                   id="mcp-enabled"
                   type="checkbox"
+                  role="switch"
                   disabled="disabled"
                 />
                 <html:span data-l10n-id="mcp-enabled"
@@ -1191,32 +1357,96 @@ type="text/css"?>
               </html:label>
               <html:span id="mcp-sync-error" role="status"></html:span>
             </html:div>
+            <html:section
+              class="mcp-catalog"
+              aria-labelledby="mcp-services-title"
+            >
+              <html:div class="mcp-controls">
+                <html:h3
+                  id="mcp-services-title"
+                  data-l10n-id="mcp-services-title"
+                  >Supported MCP services</html:h3
+                >
+                <html:span id="mcp-services-caption"></html:span>
+                <html:button
+                  id="mcp-scope-toggle"
+                  class="text-button"
+                  type="button"
+                  aria-expanded="false"
+                  aria-controls="mcp-services"
+                >
+                  <html:span data-l10n-id="mcp-coverage"
+                    >Tracked actions</html:span
+                  >
+                  <html:span aria-hidden="true" class="mcp-caret"></html:span>
+                </html:button>
+              </html:div>
+              <html:ul id="mcp-services"></html:ul>
+              <html:div class="mcp-controls" id="mcp-kujenga" hidden="hidden">
+                <html:strong
+                  id="mcp-kujenga-title"
+                  data-l10n-id="mcp-kujenga-title"
+                  >kujenga deduplication</html:strong
+                >
+                <html:span id="mcp-kujenga-info" role="status"></html:span>
+                <html:button
+                  id="mcp-kujenga-copy"
+                  class="text-button"
+                  type="button"
+                  disabled="disabled"
+                  aria-describedby="mcp-kujenga-info"
+                >
+                  <html:span data-icon="copy" aria-hidden="true"></html:span>
+                  <html:span data-l10n-id="mcp-kujenga-copy"
+                    >Copy Codex configuration</html:span
+                  >
+                </html:button>
+              </html:div>
+            </html:section>
             <html:p id="mcp-feedback" role="status"></html:p>
-            <html:div class="table-scroll">
-              <html:table class="data-table mcp-connections">
-                <html:thead
-                  ><html:tr>
-                    <html:th scope="col" data-l10n-id="mcp-client"
-                      >Client</html:th
-                    >
-                    <html:th scope="col" data-l10n-id="mcp-state"
-                      >Status</html:th
-                    >
-                    <html:th scope="col" data-l10n-id="mcp-last"
-                      >Last activity received</html:th
-                    >
-                    <html:th
-                      scope="col"
-                      data-l10n-aria-label="activity-more-actions"
-                    ></html:th> </html:tr
-                ></html:thead>
-                <html:tbody id="mcp-clients"></html:tbody>
-              </html:table>
-            </html:div>
             <html:p id="mcp-health" role="status"></html:p>
+            <html:table class="data-table mcp-connections">
+              <html:thead
+                ><html:tr>
+                  <html:th scope="col" data-l10n-id="mcp-client"
+                    >Client</html:th
+                  >
+                  <html:th scope="col" data-l10n-id="mcp-state">Status</html:th>
+                  <html:th scope="col" data-l10n-id="mcp-last"
+                    >Last MCP report</html:th
+                  >
+                  <html:th scope="col" data-l10n-id="mcp-actions"
+                    >Actions</html:th
+                  >
+                </html:tr></html:thead
+              >
+              <html:tbody id="mcp-clients"></html:tbody>
+              <html:tbody
+                ><html:tr id="mcp-missing-row" hidden="hidden"
+                  ><html:td colspan="4">
+                    <html:button
+                      id="mcp-show-missing"
+                      type="button"
+                      class="text-button"
+                      aria-expanded="false"
+                      aria-controls="mcp-missing-list"
+                      hidden="hidden"
+                    >
+                      <html:span
+                        data-icon="chevron"
+                        aria-hidden="true"
+                      ></html:span>
+                      <html:span data-l10n-id="mcp-unavailable-clients"
+                        >Clients not detected</html:span
+                      >
+                      <html:span id="mcp-missing-count"></html:span>
+                    </html:button> </html:td></html:tr
+              ></html:tbody>
+              <html:tbody id="mcp-missing-list" hidden="hidden"></html:tbody>
+            </html:table>
             <html:details id="mcp-advanced">
               <html:summary data-l10n-id="mcp-advanced"
-                >Advanced settings</html:summary
+                >Manual setup and advanced settings</html:summary
               >
               <html:p data-l10n-id="mcp-setup"
                 >For manual setup, enable receiving and copy the token.</html:p
@@ -1267,6 +1497,6 @@ type="text/css"?>
   />
   <html:script
     type="application/javascript"
-    src="chrome://zotracer/content/dashboard.bundle.js?v=__buildVersion__"
+    src="chrome://zotracer/content/dashboard.bundle.js?v=__buildVersion__-__buildTime__"
   />
 </window>

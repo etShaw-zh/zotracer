@@ -1,93 +1,235 @@
 import l10n from "./l10n.mjs";
 
 const tr = (key, args) => l10n.t("page-tour-" + key, args);
-const period = ["period", ".period-control"];
-const empty = ["empty", ".period-control"];
-const profile = '[data-radar-tab="profile"]';
+const period = ["page-tour-period", ".period-control"];
+const empty = ["page-tour-empty", ".period-control"];
 const settings = '[data-radar-tab="settings"]';
 const latest = '[data-radar-tab="latest"]';
 const yearReport = '#recap-cover [data-recap-issue^="report:year:"]';
 
-// Each step names a message and its targets in preference order. Resolve them
-// again after rendering: activity filters, report covers and radar tabs rebuild.
+const settingsSteps = {
+  personal: [
+    [
+      "settings-language-description",
+      "#settings-language",
+      "#settings-group-interface",
+    ],
+    ["settings-collections-note", "#settings-group-scope"],
+    ["settings-update-auto-description", "#settings-group-update"],
+  ],
+  status: [
+    ["settings-status-description", "#settings-group-status"],
+    ["settings-updates-description", "#settings-group-updates"],
+  ],
+  app: [
+    ["settings-data-description", "#settings-group-backup"],
+    ["settings-recovery-description", "#settings-group-recovery"],
+    ["settings-flomo-note", "#settings-group-flomo"],
+  ],
+  ai: [
+    ["page-tour-settings-ai", "#ai-provider", ".ai-settings-card"],
+    [
+      "settings-annotation-titles-note",
+      "#settings-annotation-titles",
+      ".ai-titles",
+    ],
+    ["ai-usage-description", ".ai-usage-card"],
+  ],
+  developer: [
+    ["page-tour-settings-privacy", "#settings-group-privacy"],
+    ["settings-debug-description", "#settings-group-diagnostics"],
+    [
+      "settings-onboarding-description",
+      "#settings-onboarding-reopen",
+      "#settings-group-help",
+    ],
+  ],
+};
+
+function radarSteps(ui, doc) {
+  // Never select an issue for the tour. That would mark it as read.
+  const { hasSources, hasModel, panel } = ui.radarTourState();
+  const emptyRadar = "#view-insights .radar-empty";
+  const emptyAction = emptyRadar + " .radar-primary";
+  const profile = [
+    "page-tour-open-profile",
+    "#radar-open-profile",
+    '[data-view="profile"]',
+  ];
+  const mode = [
+    hasModel === false ? "page-tour-local" : "page-tour-mode",
+    ".radar-modes",
+    settings,
+  ];
+  const sources =
+    hasSources === false
+      ? ["page-tour-no-feeds", emptyRadar, ".radar-source-count", settings]
+      : ["page-tour-sources", ".radar-source-count", settings];
+  if (panel === "settings") {
+    return [
+      mode,
+      sources,
+      [
+        "page-tour-timing",
+        "#radar-schedule",
+        "#discovery-toolbar .radar-primary",
+      ],
+      [
+        hasSources === false ? "page-tour-check-feeds" : "page-tour-generate",
+        latest,
+      ],
+    ];
+  }
+  if (doc.querySelector(".radar-preview")) {
+    return [
+      ["page-tour-preview", ".radar-preview strong", ".radar-preview"],
+      [
+        "radar-ai-data",
+        ".radar-preview-profile",
+        ".radar-preview .radar-primary",
+      ],
+    ];
+  }
+  const generate =
+    hasSources === false
+      ? ["page-tour-check-feeds", emptyAction, settings]
+      : [
+          "page-tour-generate",
+          "#discovery-toolbar .radar-tools > .radar-primary",
+          emptyAction,
+          latest,
+        ];
+  if (doc.querySelector(".radar-dates")) {
+    const feedback = ".radar-reader .radar-feedback";
+    return [
+      ["page-tour-dates", "#radar-unread", ".radar-dates"],
+      profile,
+      doc.querySelector(feedback) ? ["page-tour-feedback", feedback] : sources,
+      generate,
+    ];
+  }
+  return [sources, profile, mode, generate];
+}
+
+// Resolve targets again after rendering. Tabs, lists and report covers rebuild.
+// Reuse the labels on the actual controls where they already explain an action.
 function steps(ui, doc) {
   switch (ui.view) {
-    case "overview":
+    case "overview": {
+      const agent = "#agent-chart button.agent-row";
       return [
         period,
-        ["distribution", "#category-cards", "#overview-summary"],
+        ["page-tour-distribution", "#category-cards", "#overview-summary"],
         ui.filtered.length
           ? [
-              "category",
+              "page-tour-category",
               "#category-cards .category-card:enabled",
               "#category-cards",
               "#activity-grid",
             ]
           : empty,
+        ...(doc.querySelector(agent)
+          ? [["page-tour-agents", agent, ".agent-card"]]
+          : []),
       ];
-    case "activity":
+    }
+    case "activity": {
+      const types = "#activity-type-filters";
+      if (ui.activeActor?.() === "ai") {
+        const field = doc.querySelector("#client-filter-field");
+        return [
+          period,
+          ["page-tour-ai-actions", types],
+          field && !field.hidden
+            ? ["page-tour-clients", "#client-filter-field"]
+            : empty,
+        ];
+      }
       return [
         period,
         [
-          "annotations",
+          "page-tour-annotations",
           '#activity-type-filters [data-activity-type="annotations"]',
-          '#activity-type-filters [data-activity-type="all"]',
-          "#activity-type-filters",
+          types,
         ],
-        ["filter", "#activity-colors-toggle", "#activity-tags-toggle"],
+        [
+          "page-tour-filter",
+          "#activity-colors-toggle",
+          "#activity-tags-toggle",
+        ],
         ui.filtered.length
           ? [
-              "locate",
-              "#activity-list .operation-locate",
+              "page-tour-locate",
               "#activity-list .operation-excerpt-link",
+              "#activity-list .operation-locate",
               "#activity-list .activity-group-details",
               "#activity-list",
             ]
           : empty,
       ];
+    }
     case "rankings":
       return [
-        ["authors", '[data-ranking="authors"]', "#ranking-control"],
+        ["page-tour-ranking-type", "#ranking-control"],
         period,
         ui.rankingRows?.length
-          ? ["rank", "#ranking-rows .rank-title", "#ranking-rows"]
+          ? ["page-tour-rank", "#ranking-rows .rank-title", "#ranking-rows"]
           : empty,
       ];
     case "milestones": {
       const hasReport = doc.querySelector(yearReport);
       return [
         hasReport
-          ? ["years", ".rc-years", "#recap-cover"]
-          : ["no-reports", "#recap-cover"],
-        hasReport
-          ? ["report", yearReport, "#recap-cover .rc-actions"]
-          : ["badges", ".rc-gallery-label", "#milestone-grid"],
-        ["share", "#share-milestones", "#share-dashboard"],
+          ? ["page-tour-years", ".rc-years", "#recap-cover"]
+          : ["page-tour-no-reports", "#recap-cover"],
+        ...(hasReport
+          ? [["page-tour-report", yearReport, "#recap-cover .rc-actions"]]
+          : []),
+        ["page-tour-badges", "#milestone-grid .milestone", "#milestone-grid"],
+        ["page-tour-share", "#share-milestones", "#share-dashboard"],
       ];
     }
-    case "insights": {
-      // Read a snapshot only. Opening a report, even just to demonstrate it,
-      // would mark it as read and could discard a work-in-progress profile.
-      const { hasSources, hasModel, panel } = ui.radarTourState();
+    case "reports":
       return [
-        hasSources === false
-          ? ["no-feeds", ".radar-empty", ".radar-source-count", settings]
-          : ["sources", ".radar-source-count", settings],
-        ["profile", "#radar-profile-core", profile],
-        [hasModel === false ? "local" : "mode", ".radar-modes", settings],
-        hasSources === false
-          ? ["check-feeds", ".radar-empty .radar-primary", latest]
-          : panel === "latest"
-            ? [
-                "generate",
-                ".radar-preview .radar-primary",
-                ".radar-tools > .radar-primary",
-                ".radar-empty .radar-primary",
-                latest,
-              ]
-            : ["generate", latest],
+        ["view-reports-subtitle", ".report-mode-control", "#reports-toolbar"],
+        ["page-tour-reports-kind", ".report-kind-control", "#reports-toolbar"],
+        [
+          "page-tour-reports-scope",
+          ".report-scope-control",
+          "#reports-toolbar",
+        ],
+        ui.reportArchive
+          ? ["report-archive-subtitle", ".report-archive-row", "#reports-view"]
+          : [
+              "page-tour-reports-export",
+              "#report-export",
+              ".reports-toolbar-right",
+            ],
       ];
-    }
+    case "profile":
+      return [
+        ["page-tour-profile-topics", "#radar-profile-core"],
+        ["page-tour-profile-papers", "#radar-profile-representatives"],
+        ["radar-evidence-info", ".profile-basis"],
+        ["page-tour-profile-preferences", "#profile-preferences"],
+        ["page-tour-profile-save", "#profile-save"],
+      ];
+    case "insights":
+      return radarSteps(ui, doc);
+    case "connectors":
+      return [
+        ["page-tour-services", ".mcp-overview-grid", "#mcp-listening"],
+        doc.querySelector("#mcp-local")?.hidden
+          ? ["mcp-local-unsupported", "#mcp-api-enabled", ".mcp-overview-grid"]
+          : ["mcp-local-info", "#mcp-local"],
+        ["page-tour-mcp", "#mcp-enabled", "#mcp-clients"],
+        ["page-tour-history", "#mcp-history"],
+      ];
+    case "settings":
+      return [
+        ["page-tour-settings-tabs", "#settings-toolbar"],
+        ...(settingsSteps[ui.currentSettingsTab?.()] ?? settingsSteps.personal),
+      ];
     default:
       return null;
   }
@@ -157,8 +299,12 @@ export function attach(ui, zotero, win) {
   const app = ui.byId("dashboard-app");
   const entry = ui.byId("page-tour-button");
   if (!entry || !app) return;
-  const key = () =>
-    ui.view === "insights" ? ui.view + "/" + ui.radarTab() : ui.view;
+  const key = () => {
+    if (ui.view === "insights") return ui.view + "/" + ui.radarTab();
+    if (ui.view === "settings")
+      return ui.view + "/" + ui.currentSettingsTab?.();
+    return ui.view;
+  };
   const blocked = () =>
     ui.onboardingActive || app.getAttribute("inert") != null;
   let tour = null;
@@ -193,13 +339,15 @@ export function attach(ui, zotero, win) {
       });
   }
 
-  function render() {
+  function render(reveal = false) {
     if (!tour) return;
     if (blocked() || tour.key !== key()) return close(false);
-    const { index, panel, ring, progress, message, back, next, sizes } = tour;
     const task = steps(ui, doc);
+    // A filter can remove a step while the tour is open.
+    tour.index = Math.min(tour.index, task.length - 1);
+    const { index, panel, ring, progress, message, back, next, sizes } = tour;
     const [hint, ...targets] = task[index];
-    const text = tr(hint);
+    const text = l10n.t(hint);
     if (message.textContent !== text) message.textContent = text;
     const count = tr("progress", { current: index + 1, total: task.length });
     if (progress.textContent !== count) progress.textContent = count;
@@ -210,8 +358,19 @@ export function attach(ui, zotero, win) {
     let target, box;
     for (const selector of targets) {
       const candidate = doc.querySelector(selector);
-      if (!candidate || candidate.hidden) continue;
+      if (
+        !candidate ||
+        candidate.hidden ||
+        candidate.closest?.("[hidden], [inert]")
+      )
+        continue;
       box = visibleBox(candidate, win);
+      // Reveal a step on request only. A scroll or redraw must never pull
+      // the reader back, open a disclosure or move focus into a form.
+      if (reveal && !box && candidate.getBoundingClientRect().height > 0) {
+        candidate.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        box = visibleBox(candidate, win);
+      }
       if (box) {
         target = candidate;
         break;
@@ -249,7 +408,14 @@ export function attach(ui, zotero, win) {
       "aria-describedby",
       "page-tour-progress page-tour-message",
     );
-    const title = make("h2", "title", "", tr(ui.view));
+    const title = make(
+      "h2",
+      "title",
+      "",
+      ["reports", "connectors", "settings"].includes(ui.view)
+        ? l10n.t("view-" + ui.view + "-title")
+        : tr(ui.view),
+    );
     const progress = make("span", "progress", "page-tour-progress");
     const message = make("p", "message", "");
     message.setAttribute("aria-live", "polite");
@@ -259,12 +425,12 @@ export function attach(ui, zotero, win) {
     const exit = button("exit", "text-button", tr("exit"), () => close(true));
     const back = button("back", "button", l10n.t("onboarding-back"), () => {
       tour.index--;
-      render();
+      render(true);
       if (back.disabled) next.focus();
     });
     const next = button("next", "button primary", "", () => {
-      if (++tour.index === steps(ui, doc).length) return close(true);
-      render();
+      if (++tour.index >= steps(ui, doc).length) return close(true);
+      render(true);
     });
     actions.append(exit, back, next);
     panel.append(header, message, actions);
@@ -294,7 +460,7 @@ export function attach(ui, zotero, win) {
     win.addEventListener("scroll", schedule, true);
     win.addEventListener("keydown", onKey, true);
     entry.setAttribute("aria-expanded", "true");
-    render();
+    render(true);
     next.focus({ preventScroll: true });
   }
 

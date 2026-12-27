@@ -108,4 +108,20 @@ export const FEATURE_MIGRATIONS: FeatureMigration[] = [
         await db.queryAsync("ALTER TABLE mcp_activities ADD COLUMN agent TEXT");
     },
   },
+  {
+    id: "2026-12-mcp-service",
+    description:
+      "Record identified MCP services independently of agent clients",
+    apply: async (db) => {
+      // Different services can share a tool name. Keep historical rows unlabelled.
+      const columns = await db.queryAsync("PRAGMA table_info(mcp_activities)");
+      if (!columns.some((column) => column.name === "service"))
+        await db.queryAsync(
+          "ALTER TABLE mcp_activities ADD COLUMN service TEXT",
+        );
+      await db.queryAsync(
+        "CREATE INDEX IF NOT EXISTS mcp_activities_service_time ON mcp_activities(service,occurred_at) WHERE service IS NOT NULL AND client<>'local-api'",
+      );
+    },
+  },
 ];

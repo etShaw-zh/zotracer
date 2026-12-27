@@ -77,12 +77,20 @@ function setup({ radar, launchURL } = {}) {
   const hosts = new Map([
     ["discovery-insights", new Element("div")],
     ["discovery-toolbar", new Element("div")],
+    ["discovery-profile", new Element("div")],
+    ["profile-toolbar", new Element("div")],
   ]);
   const listeners = {};
   const timers = new Set();
   const requests = [];
   const ui = {
     view: "insights",
+    switchView(view) {
+      if (this.view === "insights") this.suspendRadar(view);
+      if (this.view === "profile") this.suspendProfile();
+      this.view = view;
+      return view === "profile" ? this.renderProfile() : this.renderRadar();
+    },
     byId: (id) => hosts.get(id),
     node: (tag, cls, text) =>
       Object.assign(new Element(tag, text), { className: cls }),
@@ -172,25 +180,29 @@ function radarFixture(count = 3) {
         count: items.length,
         unread: !marked.includes(id),
       }));
+  const settings = {
+    frequency: "daily",
+    time: "08:30",
+    mode: "local",
+    notify: true,
+    feedIds: null,
+    limit: 5,
+    profileEdits: {},
+    aiLimit: 30,
+    days: 30,
+    pinned: [],
+    muted: [],
+  };
   const radar = {
     list,
-    profile: async () => runs[0].profile,
+    profileOverview: async () => ({
+      profile: runs[0]?.profile || {},
+      settings,
+    }),
     async overview() {
       return {
         history: await list(),
-        settings: {
-          frequency: "daily",
-          time: "08:30",
-          mode: "local",
-          notify: true,
-          feedIds: null,
-          limit: 5,
-          profileEdits: {},
-          aiLimit: 30,
-          days: 30,
-          pinned: [],
-          muted: [],
-        },
+        settings: { ...settings },
         sources: [{ libraryId: 21, name: "Learning feed" }],
         issues: 0,
         feedback: {},
@@ -213,11 +225,16 @@ function radarFixture(count = 3) {
   const story = () =>
     host.querySelector(".radar-reader").querySelector(".radar-story");
   const button = (key) =>
-    all(f).find(
-      (n) =>
-        n.tag === "button" &&
-        n.all().some((el) => el.textContent.includes(l10n.t(key))),
-    );
+    (f.ui.view === "profile"
+      ? ["profile-toolbar", "discovery-profile"]
+      : ["discovery-toolbar", "discovery-insights"]
+    )
+      .flatMap((id) => f.hosts.get(id).all())
+      .find(
+        (n) =>
+          n.tag === "button" &&
+          n.all().some((el) => el.textContent.includes(l10n.t(key))),
+      );
   const shows = (text) =>
     story()
       .all()
@@ -422,13 +439,16 @@ test("Profile fields can override suggestions independently, clearing and restor
   const f = radarFixture();
   const service = f.ui.manager.radar;
   const saved = [];
-  service.configure = async (settings, approval) => {
-    saved.push({ settings, approval });
+  service.saveProfile = async (settings) => {
+    saved.push(settings);
     return settings;
   };
-  const host = f.ui.byId("discovery-insights");
-  await f.ui.renderRadar();
-  await f.button("radar-profile").listeners.click();
+  service.overview = () =>
+    assert.fail("profile must not load the feed or digest overview");
+  const host = f.ui.byId("discovery-profile");
+  await f.ui.switchView("profile");
+  assert.equal(f.marked.length, 0);
+  assert.equal(f.button("radar-run"), undefined);
   const core = host.querySelector(".radar-profile-core");
   const methods = host.querySelector(".radar-profile-methods");
   const representatives = host.querySelector(".radar-profile-representatives");
@@ -443,16 +463,92 @@ test("Profile fields can override suggestions independently, clearing and restor
   assert.ok(refresh.disabled);
   await f.button("radar-save").listeners.click();
   assert.equal(refresh.disabled, false);
-  assert.deepEqual(saved[0].settings.profileEdits, {
+  assert.deepEqual(saved[0].profileEdits, {
     core: [],
     methods: ["Network analysis", "Peer assessment"],
     representatives: ["Two models, one classroom"],
   });
-  assert.equal(saved[0].approval, null);
+  assert.deepEqual(Object.keys(saved[0]).sort(), [
+    "days",
+    "muted",
+    "pinned",
+    "profileEdits",
+  ]);
   await host.querySelector(".radar-restore").listeners.click();
   await f.button("radar-save").listeners.click();
   assert.equal(core.value, "peer feedback");
-  assert.equal(saved[1].settings.profileEdits.core, undefined);
+  assert.equal(saved[1].profileEdits.core, undefined);
+});
+
+test("the profile retains independent pane positions and the narrow layout position", async () => {
+  const f = radarFixture();
+  await f.ui.switchView("profile");
+  const host = f.ui.byId("discovery-profile");
+  const panes = () =>
+    [".radar-options", ".radar-option-main", ".radar-option-side"].map(
+      (selector) => host.querySelector(selector),
+    );
+  for (const offsets of [
+    [0, 132, 47],
+    [231, 0, 0],
+  ]) {
+    const old = panes();
+    old.forEach((pane, index) => (pane.scrollTop = offsets[index]));
+    await f.ui.switchView("insights");
+    // Hidden elements may report zero offsets until they are laid out again.
+    old.forEach((pane) => (pane.scrollTop = 0));
+    await f.ui.switchView("profile");
+    assert.deepEqual(
+      panes().map((pane) => pane.scrollTop),
+      offsets,
+    );
+    const beforeRefresh = panes()[0];
+    await f.button("radar-refresh-profile").listeners.click();
+    assert.notEqual(panes()[0], beforeRefresh);
+    assert.deepEqual(
+      panes().map((pane) => pane.scrollTop),
+      offsets,
+    );
+  }
+});
+
+test("the standalone profile retries locally and keeps edits after a failed save", async () => {
+  const f = radarFixture();
+  const service = f.ui.manager.radar;
+  const overview = service.profileOverview;
+  const loads = [];
+  service.profileOverview = async (force) => {
+    loads.push(force);
+    if (loads.length === 1) throw new Error("busy");
+    const data = await overview();
+    if (force) data.profile = { core: ["updated"] };
+    return data;
+  };
+  const host = f.ui.byId("discovery-profile");
+  await f.ui.switchView("profile");
+  await f.button("discovery-retry").listeners.click();
+  assert.equal(
+    host.querySelector(".radar-profile-core").value,
+    "peer feedback",
+  );
+  await f.button("radar-refresh-profile").listeners.click();
+  assert.deepEqual(loads, [false, false, true]);
+  const core = host.querySelector(".radar-profile-core");
+  assert.equal(core.value, "updated");
+  core.value = "manual";
+  core.listeners.input();
+  service.saveProfile = async () => {
+    throw new Error("settings");
+  };
+  await f.button("radar-save").listeners.click();
+  assert.equal(
+    host.querySelector(".radar-notice").textContent,
+    l10n.t("radar-profile-save-failed"),
+  );
+  assert.equal(f.button("radar-save").disabled, false);
+  assert.equal(f.button("radar-refresh-profile").disabled, true);
+  assert.equal(host.querySelector(".radar-profile-core").value, "manual");
+  assert.deepEqual(f.marked, []);
 });
 
 test("A manual scan in per-digest mode opens the data preview before any model call, even without local matches", async () => {
@@ -536,6 +632,98 @@ test("radar feedback hides only the selected recommendation and can be undone", 
   ]);
 });
 
+test("Radar shows historical profile matches alongside AI prose and keeps the saved issue separate from current settings", async () => {
+  const f = radarFixture();
+  const [run, old] = f.runs;
+  const entry = run.items[0];
+  run.profile = {
+    recent: ["CSCL"],
+    methods: ["SAOM"],
+    representatives: ["First paper", "Second paper"],
+    updatedAt: 123456,
+  };
+  run.aiStatus = "done";
+  entry.ai = { why: "Study group dynamics", summary: "Findings", focus: "" };
+  entry.reasons = [
+    { kind: "recent", label: "CSCL" },
+    { kind: "methods", label: "SAOM" },
+    { kind: "feedback", label: "Networking" },
+  ];
+  delete old.profile;
+  await f.ui.renderRadar();
+  const host = f.ui.byId("discovery-insights");
+  const details = host.querySelector(".radar-issue-profile");
+  assert.equal(details.open, false);
+  assert.ok(
+    details.all().some((n) => n.textContent === "First paper\nSecond paper"),
+  );
+  assert.ok(f.shows(entry.ai.why));
+  assert.ok(f.shows("CSCL"));
+  assert.ok(f.shows(l10n.t("radar-profile-methods")));
+  assert.ok(f.shows(l10n.t("radar-feedback-match")));
+  assert.ok(!f.shows(entry.matches[0]));
+  details.open = true;
+  details.listeners.toggle();
+  await f.days()[1].listeners.click();
+  assert.equal(host.querySelector(".radar-issue-profile"), null);
+  assert.ok(f.shows(old.items[0].matches[0]));
+  await f.days()[0].listeners.click();
+  assert.ok(host.querySelector(".radar-issue-profile").open);
+  assert.deepEqual(f.requests, []);
+});
+
+test("Radar can switch similarity feedback, undo a reduction and restore preview availability", async () => {
+  const f = radarFixture();
+  const [run] = f.runs;
+  const [entry] = run.items;
+  const service = f.ui.manager.radar;
+  const overview = service.overview;
+  let hidden = false;
+  service.overview = async () => {
+    const data = await overview();
+    data.settings.mode = "confirm";
+    data.target = { model: "demo" };
+    if (hidden) data.feedback[entry.id] = "less";
+    return data;
+  };
+  service.prepare = async () => ({
+    target: { model: "demo", endpoint: "https://example.test" },
+    requests: 1,
+    token: 1,
+    content: JSON.stringify({ profile: {}, papers: [] }),
+  });
+  await f.ui.renderRadar();
+  await f.button("radar-review").listeners.click();
+  const send = f.button("radar-send");
+  f.ui.suspendRadar();
+  hidden = true;
+  await f.ui.renderRadar();
+  assert.equal(send.disabled, true);
+  assert.equal(f.button("radar-send"), undefined);
+  assert.ok(f.shows(l10n.t("radar-hidden-less")));
+  assert.ok(!f.button("radar-review") || f.button("radar-review").disabled);
+  await f.button("radar-undo").listeners.click();
+  assert.ok(!f.button("radar-review").disabled);
+  const helpful = f.button("radar-helpful");
+  const more = f.button("radar-more-like");
+  await helpful.listeners.click();
+  await more.listeners.click();
+  assert.equal(helpful.getAttribute("aria-pressed"), "false");
+  assert.equal(more.getAttribute("aria-pressed"), "true");
+  await more.listeners.click();
+  assert.equal(more.getAttribute("aria-pressed"), "false");
+  await f.button("radar-less-like").listeners.click();
+  assert.equal(f.button("radar-review").disabled, true);
+  assert.ok(!f.shows(entry.paper.title));
+  await f.button("radar-undo").listeners.click();
+  assert.ok(f.shows(entry.paper.title));
+  assert.deepEqual(
+    f.votes.map((vote) => vote[2]),
+    [null, "useful", "more", null, "less", null],
+  );
+  assert.deepEqual(f.requests, []);
+});
+
 test("late radar data cannot overwrite a newer selection or mark the stale issue read", async () => {
   const f = radarFixture();
   await f.ui.renderRadar();
@@ -566,7 +754,7 @@ test("radar requires explicit approval for the current model before saving autom
   };
   const changes = [];
   service.overview = async () => ({ ...(await overview()), target });
-  service.configure = async (settings, approved) => {
+  service.configureSchedule = async (settings, approved) => {
     changes.push([settings.mode, approved]);
     return settings;
   };
@@ -619,7 +807,7 @@ test("Radar counts all chosen feeds while bulk actions affect only search result
     ],
   });
   let saved;
-  radar.configure = async (settings) => (saved = settings);
+  radar.configureSchedule = async (settings) => (saved = settings);
   await f.ui.renderRadar();
   await f.button("radar-settings").listeners.click();
   const host = f.hosts.get("discovery-insights");
@@ -637,7 +825,7 @@ test("Radar counts all chosen feeds while bulk actions affect only search result
   const search = picker.all().find((el) => el.type === "search");
   search.value = "network";
   search.listeners.input();
-  await f.button("radar-clear").listeners.click();
+  await f.button("radar-clear-matches").listeners.click();
   assert.equal(
     count.textContent,
     l10n.t("discovery-selected-sources", { count: 1 }),
@@ -659,7 +847,7 @@ test("radar is the only insights route, even if the previous generation API rema
   await f.ui.renderRadar();
   assert.ok(f.story());
   assert.ok(f.button("radar-run"));
-  for (const key of ["radar-profile", "radar-settings", "radar-latest"]) {
+  for (const key of ["radar-settings", "radar-latest"]) {
     await f.button(key).listeners.click();
     assert.equal(find(f, "discovery-toolbar-action"), undefined);
     assert.equal(find(f, "insights-composer"), undefined);
@@ -667,6 +855,13 @@ test("radar is the only insights route, even if the previous generation API rema
     const toolbar = f.hosts.get("discovery-toolbar");
     const buttons = toolbar.all().filter((el) => el.tag === "button");
     assert.equal(buttons.length, 4);
+    assert.deepEqual(
+      toolbar
+        .querySelectorAll(".radar-tab")
+        .map((el) => el.getAttribute("data-radar-tab")),
+      ["latest", "settings"],
+    );
+    assert.equal(f.button("radar-open-profile").id, "radar-open-profile");
     assert.equal(
       buttons.at(-1),
       f.button(key === "radar-latest" ? "radar-run" : "radar-save"),
@@ -690,7 +885,7 @@ test("returning from AI settings preserves the Radar form without authorizing a 
     return { ...info, target: { model, endpoint: "https://example.test" } };
   };
   let writes = 0;
-  service.configure = () => writes++;
+  service.configureSchedule = () => writes++;
   await ui.renderRadar();
   await f.button("radar-settings").listeners.click();
   const host = f.hosts.get("discovery-insights");
@@ -807,6 +1002,50 @@ test("a first digest arriving during a settings visit stays unread until selecte
   assert.deepEqual(f.marked, [first.id]);
 });
 
+test("saving or refreshing a profile requires a new preview without reopening the issue", async () => {
+  const f = radarFixture();
+  const { ui } = f;
+  const service = ui.manager.radar;
+  const overview = service.overview;
+  const target = { model: "first", endpoint: "https://example.test" };
+  service.overview = async () => {
+    const info = await overview();
+    info.settings.mode = "confirm";
+    return { ...info, target };
+  };
+  service.prepare = async () => ({
+    target,
+    requests: 1,
+    token: 1,
+    content: JSON.stringify({ profile: {}, papers: [] }),
+  });
+  service.saveProfile = async (options) => options;
+  await ui.renderRadar();
+  for (const action of ["radar-save", "radar-refresh-profile"]) {
+    await f.button("radar-review").listeners.click();
+    const send = f.button("radar-send");
+    assert.ok(send);
+    await f.button("radar-open-profile").listeners.click();
+    if (action === "radar-save") {
+      const core = ui
+        .byId("discovery-profile")
+        .querySelector(".radar-profile-core");
+      core.value = "learning";
+      core.listeners.input();
+    }
+    await f.button(action).listeners.click();
+    await ui.switchView("insights");
+    assert.equal(send.disabled, true);
+    assert.equal(f.button("radar-send"), undefined);
+    assert.ok(f.button("radar-review"));
+    assert.equal(
+      ui.byId("discovery-insights").querySelector(".radar-notice").textContent,
+      l10n.t("radar-profile-refresh-needed"),
+    );
+  }
+  assert.deepEqual(f.marked, [f.runs[0].id]);
+});
+
 test("returning with a different model invalidates a pending preview before the user can send it", async () => {
   const f = radarFixture();
   const { ui } = f;
@@ -880,4 +1119,202 @@ test("unloading while Radar loads prevents late rendering and read receipts", as
   assert.deepEqual(f.marked, []);
   assert.equal(f.hosts.get("discovery-insights").children.length, 0);
   assert.equal(f.hosts.get("discovery-toolbar").children.length, 0);
+});
+
+test("Radar history shows original pick counts and filters unread dates without opening any issues", async () => {
+  const f = radarFixture();
+  f.runs[2].items = [];
+  await f.ui.renderRadar();
+  assert.equal(
+    f.days()[2].querySelector(".radar-count").textContent,
+    l10n.t("radar-no-picks"),
+  );
+  const unread = () => f.button("radar-unread-only");
+  await unread().listeners.click();
+  assert.deepEqual(
+    f.days().map((n) => n.getAttribute("data-day")),
+    f.runs.slice(1).map((r) => r.day),
+  );
+  assert.deepEqual(f.marked, [f.runs[0].id]);
+  await f.days()[0].listeners.click();
+  assert.deepEqual(
+    f.marked,
+    f.runs.slice(0, 2).map((r) => r.id),
+  );
+  assert.equal(f.days().length, 1);
+  await f.days()[0].listeners.click();
+  assert.equal(f.days().length, 0);
+  assert.ok(all(f).some((n) => n.textContent === l10n.t("radar-unread-empty")));
+  await unread().listeners.click();
+  assert.equal(f.days().length, 3);
+  assert.equal(f.days()[2].getAttribute("aria-current"), "date");
+});
+
+test("Radar keeps issue positions and distinguishes scan coverage from today's source metadata", async () => {
+  const f = radarFixture();
+  const service = f.ui.manager.radar;
+  const overview = service.overview;
+  service.overview = async () => ({ ...(await overview()), issues: 1 });
+  Object.assign(f.runs[0], {
+    feedCount: 59,
+    failed: [21, 72],
+    total: 274,
+    eligible: 260,
+    digest: { methods: "Methods" },
+  });
+  Object.assign(f.runs[1], { items: [], total: 0, eligible: 0 });
+  Object.assign(f.runs[2], { items: [], total: 30, eligible: 0 });
+  await f.ui.renderRadar();
+  const reader = () =>
+    f.hosts.get("discovery-insights").querySelector(".radar-reader");
+  const hasText = (text) =>
+    reader()
+      .all()
+      .some((el) => el.textContent === text);
+  assert.deepEqual(
+    reader()
+      .querySelectorAll(".radar-stat-value")
+      .map((n) => n.textContent),
+    ["59", "274", "260", "1"],
+  );
+  assert.equal(reader().querySelectorAll(".radar-jump").length, 2);
+  assert.ok(hasText(l10n.t("radar-failed-sources", { count: 2 })));
+  assert.ok(hasText("Learning feed"));
+  assert.ok(hasText(l10n.t("radar-source-unknown", { id: 72 })));
+  reader().scrollTop = 382;
+  await f.days()[1].listeners.click();
+  assert.ok(hasText(l10n.t("radar-no-new-tip")));
+  assert.ok(!hasText(l10n.t("radar-no-match-tip")));
+  assert.ok(!reader().querySelector(".radar-failures"));
+  assert.ok(hasText(l10n.t("radar-metadata-warning")));
+  await f.days()[2].listeners.click();
+  assert.ok(hasText(l10n.t("radar-no-match-tip")));
+  await f.days()[0].listeners.click();
+  assert.equal(reader().scrollTop, 382);
+  await f.button("radar-open-profile").listeners.click();
+  assert.equal(f.ui.view, "profile");
+  await f.ui.switchView("insights");
+  assert.equal(reader().scrollTop, 382);
+});
+
+test("Filtering an AI preview never changes the candidate set, destination or token for confirmation", async () => {
+  const f = radarFixture();
+  const service = f.ui.manager.radar;
+  const overview = service.overview;
+  const target = { model: "m", endpoint: "https://example.test" };
+  service.overview = async () => {
+    const d = await overview();
+    d.settings.mode = "confirm";
+    return { ...d, target };
+  };
+  const calls = [];
+  service.prepare = async () => ({
+    token: 88,
+    target,
+    requests: 1,
+    content: JSON.stringify({
+      profile: { core: ["systems"] },
+      papers: [
+        {
+          id: 1,
+          title: "New paper",
+          journal: "Education",
+          abstract: "Research methods",
+          references: ["A reference"],
+        },
+        {
+          id: 2,
+          title: "Other paper",
+          journal: "Other",
+          abstract:
+            "Publication date: Available online 24 December 2026 Source: Book Author(s): X. Yao",
+        },
+        { id: 3, title: "Book", journal: "Education", abstract: "" },
+      ],
+    }),
+  });
+  service.confirm = async (id, token) => {
+    calls.push([id, token]);
+    return f.runs[0];
+  };
+  await f.ui.renderRadar();
+  await f.button("radar-review").listeners.click();
+  const preview = f.hosts
+    .get("discovery-insights")
+    .querySelector(".radar-preview");
+  const q = preview.querySelector(".radar-preview-search");
+  const shown = () =>
+    preview.querySelectorAll(".radar-preview-entry").filter((e) => !e.hidden);
+  q.value = "EDUCATION";
+  q.listeners.input();
+  assert.equal(shown().length, 2);
+  q.value = "";
+  q.listeners.input();
+  await f.button("radar-preview-abstract").listeners.click();
+  assert.equal(shown().length, 1);
+  assert.equal(
+    preview.querySelector(".radar-preview-count").textContent,
+    l10n.t("radar-preview-count", { shown: 1, total: 3 }),
+  );
+  await f.button("radar-preview-related").listeners.click();
+  q.value = "other";
+  q.listeners.input();
+  assert.equal(shown().length, 0);
+  assert.deepEqual(calls, []);
+  await f.button("radar-send").listeners.click();
+  assert.deepEqual(calls, [[f.runs[0].id, 88]]);
+});
+
+test("Profile and Radar keep independent drafts and the current reader across visits", async () => {
+  const f = radarFixture();
+  const run = f.runs[0];
+  run.aiStatus = "done";
+  run.items[0].ai = {
+    why: "Motivation",
+    summary: "Concise findings",
+    focus: "A new method",
+  };
+  run.digest = {
+    overview: "This issue covers peer feedback.",
+    methods: "Design",
+    actions: "Read further",
+  };
+  const host = f.hosts.get("discovery-insights");
+  const persist = [];
+  const service = f.ui.manager.radar;
+  service.saveProfile = service.configureSchedule = (...args) =>
+    persist.push(args);
+  await f.ui.renderRadar();
+  const get = (key) => host.querySelector(".radar-" + key);
+  assert.equal(get("lead-toggle").getAttribute("aria-expanded"), "false");
+  await get("lead-toggle").listeners.click();
+  await get("story-toggle").listeners.click();
+  const profile = f.hosts.get("discovery-profile");
+  await f.button("radar-open-profile").listeners.click();
+  const area = profile.querySelector(".radar-profile-core");
+  area.value = "Contextual learning";
+  area.listeners.input();
+  const scroll = profile.querySelector(".radar-options");
+  scroll.scrollTop = 193;
+  await f.ui.switchView("insights");
+  assert.equal(get("lead-toggle").getAttribute("aria-expanded"), "true");
+  assert.equal(get("story-toggle").getAttribute("aria-expanded"), "true");
+  await f.button("radar-settings").listeners.click();
+  assert.equal(f.button("radar-save").disabled, true);
+  const limit = get("field-limit").children[1];
+  limit.value = "3";
+  limit.listeners.input();
+  await f.button("radar-open-profile").listeners.click();
+  assert.equal(
+    profile.querySelector(".radar-profile-core").value,
+    "Contextual learning",
+  );
+  assert.equal(profile.querySelector(".radar-options").scrollTop, 193);
+  assert.equal(f.button("radar-save").disabled, false);
+  await f.ui.switchView("insights");
+  assert.equal(f.ui.radarTab(), "settings");
+  assert.equal(get("field-limit").children[1].value, "3");
+  assert.equal(f.button("radar-save").disabled, false);
+  assert.deepEqual(f.marked, [run.id]);
+  assert.deepEqual(persist, []);
 });

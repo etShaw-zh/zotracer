@@ -98,7 +98,7 @@ test("Tools shows the connector controls without a placeholder Skills page", asy
     'data-view="insights"',
     'data-l10n-id="nav-caption-tools"',
     'data-view="connectors"',
-    'data-l10n-id="nav-caption-account"',
+    'class="account-block"',
   ];
   let previous = -1;
   for (const key of sequence) {
@@ -145,11 +145,18 @@ test("connector status never claims live presence or old pairing and stale loads
   pending[0]([]);
   await first;
   const rows = byId("mcp-clients").children;
-  assert.equal(rows.length, 8);
+  const { agentClients, clientName } = await import(
+    "../src/dashboard/mcp-connectors.mjs"
+  );
+  assert.deepEqual(
+    rows.map((row) => row.children[0].textContent).sort(),
+    [...agentClients, "proxy"].map(clientName).sort(),
+  );
   const state = (name) =>
     rows.find((r) => r.children[0].textContent === name).children[1]
       .textContent;
-  assert.equal(state("Cursor"), "Waiting for a call");
+  for (const name of ["Cursor", "MiniMax Code", "WorkBuddy", "TRAE AI"])
+    assert.equal(state(name), "Waiting for a call");
   assert.equal(state("Gemini CLI"), "Activity received");
   enabled = false;
   ui.manager.getMcpConnectorStatus = async () => [
@@ -182,4 +189,39 @@ test("receipts invalidate the shared snapshot while viewing human or AI activiti
   ui.view = "activity";
   notify();
   assert.equal(changes, 2);
+});
+
+test("connector activity opens only the chosen Agent and the header returns to all AI sources", async () => {
+  const { ui, byId } = await setup({
+    isEnabled: () => true,
+    inspectTracking: async () => [
+      { client: "codex", detected: true, managed: true },
+    ],
+  });
+  ui.manager.getMcpConnectorStatus = async () => [
+    { client: "codex", lastReceived: 100 },
+  ];
+  await ui.refreshConnectors();
+  ui.switchView = (view) => {
+    ui.view = view;
+  };
+  ui.selectedClients.add("cursor");
+  ui.colors.add("#ffd400");
+  ui.period = "month";
+  ui.scope = "personal";
+  const row = byId("mcp-clients").children[0];
+  const view = row.children[3].children.find(
+    (b) => b.textContent === "View activity",
+  );
+  assert.ok(view);
+  view.listeners.click();
+  assert.equal(ui.view, "activity");
+  assert.equal(byId("filter-type").value, "ai");
+  assert.deepEqual([...ui.selectedClients], ["codex"]);
+  assert.equal(ui.colors.size, 0);
+  assert.equal(ui.period, "month");
+  assert.equal(ui.scope, "personal");
+  ui.view = "connectors";
+  byId("mcp-history").listeners.click();
+  assert.equal(ui.selectedClients.size, 0);
 });

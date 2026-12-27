@@ -1,5 +1,6 @@
 /* global Zotero, URL */
 import L10n from "./l10n.mjs";
+import { readFlomoWebhook } from "./settings-flomo.mjs";
 const TELEMETRY_PREFIX = "extensions.zotero.zotracer.telemetry.";
 const DASHBOARD_PREFIX = "extensions.zotero.zotracer.dashboard.";
 const DEFAULT_ENDPOINT =
@@ -243,10 +244,12 @@ function readRecordedFeatures(zotero) {
   }
 }
 
+function isEnabled(zotero) {
+  return readRawPref(zotero, TELEMETRY_PREFIX + "enabled", false) === true;
+}
+
 function recordFeatureUse(zotero, feature) {
-  if (readRawPref(zotero, TELEMETRY_PREFIX + "enabled", false) !== true) {
-    return false;
-  }
+  if (!isEnabled(zotero)) return false;
   const name = String(feature || "");
   if (!FEATURE_SET.has(name)) return false;
   const current = readRecordedFeatures(zotero);
@@ -302,6 +305,8 @@ function clampVersionInt(value) {
 function buildTelemetryPayload({
   ui,
   allTime = ui?.allTimeSummary || null,
+  libraries = Array.isArray(ui?.libraries) ? ui.libraries : [],
+  publications = ui?.publications,
   zotero,
   stats = null,
   historyStatus = null,
@@ -316,7 +321,6 @@ function buildTelemetryPayload({
       : Array.isArray(ui?.activities)
         ? ui.activities
         : [];
-  const libraries = Array.isArray(ui?.libraries) ? ui.libraries : [];
   // Views may load only a recent window; keep telemetry on all-time totals.
 
   const summary = allTime
@@ -363,10 +367,6 @@ function buildTelemetryPayload({
   const aiPref = String(
     readRawPref(zotero, DASHBOARD_PREFIX + "aiConfiguration", "") || "",
   ).trim();
-  const flomoPref = String(
-    readRawPref(zotero, "extensions.zotero.zotracer.flomo.webhook.url", "") ||
-      "",
-  ).trim();
   const autoUpdateEnabled =
     readRawPref(zotero, DASHBOARD_PREFIX + "autoUpdate", false) === true;
 
@@ -407,12 +407,62 @@ function buildTelemetryPayload({
     hasZoteroSync: syncInfo.hasZoteroSync,
     zoteroSyncStorage: syncInfo.zoteroSyncStorage,
     hasAiConfigured: aiPref.length > 2,
-    hasFlomoConfigured: flomoPref.length > 0,
-    hasPublications:
-      Array.isArray(ui?.publications) && ui.publications.length > 0,
+    hasFlomoConfigured: Boolean(readFlomoWebhook(zotero)),
+    hasPublications: Array.isArray(publications) && publications.length > 0,
     autoUpdateEnabled,
     featuresUsed: features,
   };
+}
+
+// Onboarding precedes loadData(). Request the library list without loading
+// article relations or collection memberships, and leave the dashboard untouched.
+async function readSnapshot({
+  ui,
+  zotero,
+  stats,
+  historyStatus,
+  charteroStatus,
+  ...options
+}) {
+  const manager = ui?.manager;
+  const [allTime, counts, history, chartero, collections, publications] =
+    await Promise.all([
+      manager?.getTelemetrySummary?.(),
+      stats ?? manager?.getStatistics?.(),
+      historyStatus ?? manager?.getHistoryBackfillStatus?.(),
+      charteroStatus ?? manager?.getCharteroImportStatus?.(),
+      !ui?.ready && manager?.getDashboardCollections
+        ? manager.getDashboardCollections([])
+        : { libraries: ui?.libraries },
+      !ui?.ready && manager?.getDashboardPublications
+        ? manager.getDashboardPublications()
+        : ui?.publications,
+    ]);
+  const firstRun = ui?.ready === false;
+  if (
+    ((firstRun || manager?.getTelemetrySummary) &&
+      allTime?.activeDays == null) ||
+    ((firstRun || manager?.getStatistics) && counts?.activities == null) ||
+    (firstRun &&
+      (!Array.isArray(collections?.libraries) || !Array.isArray(publications)))
+  ) {
+    throw new Error("Telemetry data unavailable");
+  }
+  return buildTelemetryPayload({
+    ui,
+    zotero,
+    ...options,
+    allTime,
+    stats: counts,
+    historyStatus: history,
+    charteroStatus: chartero,
+    // A loaded dashboard may also retain historical, removed libraries.
+    // Count current libraries just as the first-run preview does.
+    libraries: collections?.libraries?.filter(
+      (library) => library.available !== false,
+    ),
+    publications,
+  });
 }
 
 async function sendTelemetry({ payload, endpoint, zotero }) {
@@ -441,9 +491,7 @@ async function maybeSendWeekly({
   charteroStatus = null,
   now = new Date(),
 } = {}) {
-  if (readRawPref(zotero, TELEMETRY_PREFIX + "enabled", false) !== true) {
-    return { sent: false, reason: "disabled" };
-  }
+  if (!isEnabled(zotero)) return { sent: false, reason: "disabled" };
   try {
     const endpoint = validateEndpoint(resolveEndpoint(zotero));
     if (!endpoint) return { sent: false, reason: "no-endpoint" };
@@ -463,15 +511,16 @@ async function maybeSendWeekly({
       return { sent: false, reason: "already-sent" };
     }
 
-    const payload = buildTelemetryPayload({
+    const payload = await readSnapshot({
       ui,
-      allTime: await ui?.manager?.getTelemetrySummary?.(),
       zotero,
       stats,
       historyStatus,
       charteroStatus,
       now,
     });
+    // The user can opt out while the database reads are pending.
+    if (!isEnabled(zotero)) return { sent: false, reason: "disabled" };
     await sendTelemetry({ payload, endpoint, zotero });
     writeRawPref(zotero, TELEMETRY_PREFIX + "lastSentWeek", week);
     writeRawPref(
@@ -496,11 +545,16 @@ async function maybeSendWeekly({
 function attach(ui, zotero) {
   ui.recordTelemetryFeature = (feature) => recordFeatureUse(zotero, feature);
   ui.telemetry = {
-    isEnabled: () =>
-      readRawPref(zotero, TELEMETRY_PREFIX + "enabled", false) === true,
+    isEnabled: () => isEnabled(zotero),
     setEnabled: (enabled) => {
       const flag = Boolean(enabled);
-      writeRawPref(zotero, TELEMETRY_PREFIX + "enabled", flag);
+      const key = TELEMETRY_PREFIX + "enabled";
+      if (
+        !writeRawPref(zotero, key, flag) ||
+        readRawPref(zotero, key, null) !== flag
+      ) {
+        throw new Error("Unable to save telemetry preference");
+      }
       if (!flag) clearRecordedFeatures(zotero);
       return flag;
     },
@@ -519,17 +573,12 @@ function attach(ui, zotero) {
     },
     previewPayload: (opts = {}) =>
       buildTelemetryPayload({ ui, zotero, ...opts }),
+    previewSnapshot: (opts = {}) => readSnapshot({ ui, zotero, ...opts }),
     sendNow: async (opts = {}) => {
       const endpoint = validateEndpoint(resolveEndpoint(zotero));
       if (!endpoint) throw new Error("Telemetry endpoint is not configured");
       const now = opts.now || new Date();
-      const payload = buildTelemetryPayload({
-        ui,
-        zotero,
-        ...opts,
-        now,
-        allTime: await ui?.manager?.getTelemetrySummary?.(),
-      });
+      const payload = await readSnapshot({ ui, zotero, ...opts, now });
       await sendTelemetry({ payload, endpoint, zotero });
       writeRawPref(zotero, TELEMETRY_PREFIX + "lastSentWeek", isoWeekKey(now));
       writeRawPref(

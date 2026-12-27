@@ -1,5 +1,12 @@
 import l10n from "./l10n.mjs";
+import {
+  createRadarStories,
+  hidesPaper,
+  profileLabels,
+} from "./radar-story.mjs";
+import { previewPapers, scanSummary, sectionBar } from "./radar-reader.mjs";
 import { renderRadarOptions } from "./radar-options.mjs";
+import { attachProfile } from "./profile.mjs";
 
 const tr = (key, args) => l10n.t(key, args);
 const label = (key, args) => tr("radar-" + key, args);
@@ -38,6 +45,7 @@ function dateText(day, full = false) {
 export function attach(ui, zotero, win) {
   const node = (tag, cls, text) => ui.node(tag, cls, text);
   const div = (cls, text) => node("div", cls, text);
+  const number = (value) => ui.number(value);
   const service = () => ui.manager.radar;
   const host = () => ui.byId("discovery-insights");
   const toolbar = () => ui.byId("discovery-toolbar");
@@ -63,7 +71,25 @@ export function attach(ui, zotero, win) {
     hasSources: data && data.sources.length > 0,
     hasModel: data && !!data.target,
   });
+  // Keep only presentation state while the reader is in Radar, never article
+  // text, prepared AI requests, user credentials or a model grant.
+  const readings = new Map();
+  let leadObserver,
+    drafts = {},
+    unreadOnly = false,
+    reading;
+  function rememberPosition() {
+    leadObserver?.disconnect();
+    leadObserver = null;
+    if (reader && reading) reading.scrollTop = reader.scrollTop;
+    reading = null;
+  }
   function reset() {
+    rememberPosition();
+    readings.clear();
+    reading = null;
+    drafts = {};
+    unreadOnly = false;
     sequence++;
     revision++;
     suspended = updateDestination = null;
@@ -90,7 +116,7 @@ export function attach(ui, zotero, win) {
         true,
       );
   }
-  function button(text, action, cls = "radar-link", icon) {
+  function button(text, action, cls = "radar-link", icon, onError = failed) {
     const el = node("button", cls);
     el.type = "button";
     if (icon) el.append(ui.icon(icon));
@@ -100,26 +126,49 @@ export function attach(ui, zotero, win) {
       try {
         await action(el);
       } catch (error) {
-        failed(error);
+        onError(error);
       }
     });
     return el;
   }
+  const openProfile = () => ui.switchView("profile");
+  attachProfile(ui, {
+    node,
+    div,
+    button,
+    service,
+    active: () => !disposed && ui.view === "profile",
+    changed() {
+      // A fresh profile invalidates the content prepared for AI confirmation.
+      if (suspended?.send) suspended.profileChanged = true;
+      if (active() && reader?.querySelector(".radar-preview")) {
+        drawIssue();
+        message(label("profile-refresh-needed"));
+      }
+    },
+  });
   function buildToolbar(actions) {
     const tools = div("radar-tools");
     const tabs = div("radar-tabs");
-    for (const key of ["latest", "profile", "settings"]) {
+    for (const key of ["latest", "settings"]) {
       const tab = button(
         label(key),
         () => navigate(key),
         "radar-tab",
-        { latest: "calendar", profile: "insights", settings: "settings" }[key],
+        key === "latest" ? "calendar" : "settings",
       );
       tab.setAttribute("aria-pressed", String(panel === key));
       tab.setAttribute("data-radar-tab", key);
       tabs.append(tab);
     }
-    tools.append(tabs);
+    const profileLink = button(
+      label("open-profile"),
+      openProfile,
+      "radar-link",
+      "profile",
+    );
+    profileLink.id = "radar-open-profile";
+    tools.append(tabs, profileLink);
     if (actions) tools.append(actions);
     if (
       panel === "latest" &&
@@ -141,6 +190,7 @@ export function attach(ui, zotero, win) {
     ui.updatePageTour?.();
   }
   function shell(actions) {
+    rememberPosition();
     list = reader = null;
     buildToolbar(actions);
     const container = node("section", "discovery-content-shell radar-shell");
@@ -191,13 +241,12 @@ export function attach(ui, zotero, win) {
       );
     }
   }
-  async function navigate(key, refreshProfile = false) {
+  async function navigate(key) {
     if (busy) return;
+    if (key === panel && key !== "latest") return;
     if (key === "latest" || !data) return open(issue?.id);
     const ticket = ++sequence;
-    const info = await service().overview();
-    const profile =
-      key === "profile" ? await service().profile(refreshProfile) : null;
+    const info = await service().overview({ schedule: true });
     if (!active() || ticket !== sequence) return;
     data = info;
     panel = key;
@@ -212,13 +261,18 @@ export function attach(ui, zotero, win) {
         data,
         panel,
         controls,
-        profile,
-        refreshProfile: () => navigate("profile", true),
+        drafts,
         save: async (settings, approval) => {
-          const value = await service().configure(settings, approval);
-          if (!active() || ticket !== sequence) return;
+          const value = await service().configureSchedule(settings, approval);
+          if (disposed || ticket !== sequence) return;
           data.settings = value;
           message(label("saved"));
+          try {
+            const info = await service().overview();
+            if (!disposed && ticket === sequence) data.nextRun = info.nextRun;
+          } catch (error) {
+            ui.debug?.("radar schedule", error);
+          }
         },
       },
       container,
@@ -317,9 +371,22 @@ export function attach(ui, zotero, win) {
     const scroll = list.scrollTop;
     const left = list.scrollLeft;
     const focused = win.document?.activeElement?.getAttribute?.("data-day");
-    list.replaceChildren();
+    const hadFilterFocus = win.document?.activeElement?.id === "radar-unread";
+    const unread = button(
+      label("unread-only"),
+      () => {
+        unreadOnly = !unreadOnly;
+        list.scrollTop = list.scrollLeft = 0;
+        drawDates(!unreadOnly);
+      },
+      "radar-unread",
+    );
+    unread.id = "radar-unread";
+    unread.setAttribute("aria-pressed", String(unreadOnly));
+    list.replaceChildren(unread);
     let year, current;
     for (const row of data.history) {
+      if (unreadOnly && !row.unread) continue;
       if (year !== row.day.slice(0, 4)) {
         year = row.day.slice(0, 4);
         list.append(node("h3", "radar-year", year));
@@ -330,10 +397,21 @@ export function attach(ui, zotero, win) {
         "radar-day" + (row.unread ? " is-unread" : ""),
       );
       const read = label(row.unread ? "unread-state" : "read-state");
-      day.setAttribute("aria-label", dateText(row.day, true) + " · " + read);
+      const picks = row.count
+        ? tr("report-change-articles", { count: number(row.count) })
+        : label("no-picks");
+      const accessibleCount = row.count
+        ? tr(row.count === 1 ? "count-articles-one" : "count-articles-other", {
+            count: number(row.count),
+          })
+        : picks;
+      day.setAttribute(
+        "aria-label",
+        [dateText(row.day, true), accessibleCount, read].join(" · "),
+      );
       day.setAttribute("data-day", row.day);
       day.title = read;
-      day.append(node("i", "radar-dot"));
+      day.append(node("span", "radar-count", picks), node("i", "radar-dot"));
       if (issue?.id === row.id) {
         day.setAttribute("aria-current", "date");
         current = day;
@@ -341,6 +419,15 @@ export function attach(ui, zotero, win) {
       list.append(day);
       if (focused === row.day) day.focus?.({ preventScroll: true });
     }
+    if (
+      hadFilterFocus ||
+      (unreadOnly &&
+        focused &&
+        !data.history.some((row) => row.day === focused && row.unread))
+    )
+      unread.focus?.({ preventScroll: true });
+    if (unreadOnly && !year && !more)
+      list.append(node("p", "radar-unread-empty", label("unread-empty")));
     if (more)
       list.append(
         button(
@@ -402,12 +489,27 @@ export function attach(ui, zotero, win) {
     /* Refreshed on the next visit. */
   }
 
+  function reviewIds(run) {
+    return run.candidateIds ?? (run.shortlist ?? run.items).map((e) => e.id);
+  }
   function canReview(run) {
-    return (run.candidateIds || run.shortlist.map((e) => e.id)).some(
-      (id) => data.feedback[id] !== "dismiss",
-    );
+    return reviewIds(run).some((id) => !hidesPaper(data.feedback[id]));
+  }
+  function profileFields(profile) {
+    const fields = node("dl", "radar-profile-fields");
+    for (const [field, key] of Object.entries(profileLabels)) {
+      const values = profile?.[field];
+      if (!Array.isArray(values) || !values.length) continue;
+      fields.append(
+        node("dt", "", label(key)),
+        node("dd", "", values.join(field === "representatives" ? "\n" : " · ")),
+      );
+    }
+    return fields;
   }
   function drawIssue() {
+    rememberPosition();
+    reader.onscroll = null;
     reader.replaceChildren();
     buildToolbar();
     reader.scrollTop = 0;
@@ -422,17 +524,19 @@ export function attach(ui, zotero, win) {
       return;
     }
     const run = issue;
+    const revisionKey = [run.createdAt, run.aiStatus].join("/");
+    if (readings.get(run.id)?.revisionKey !== revisionKey)
+      readings.set(run.id, { revisionKey, scrollTop: 0 });
+    const state = (reading = readings.get(run.id));
     const page = div("radar-page");
     const heading = node("header", "radar-heading");
     const masthead = div("radar-row");
     const stamp = div("radar-stamp");
     const date = node("time", "radar-date", dateText(run.day, true));
     date.setAttribute("datetime", run.day);
-    stamp.append(
-      ui.icon("insights"),
-      node("h2", "", label("daily-title")),
-      date,
-    );
+    const title = node("h2", "radar-daily-title", label("daily-title"));
+    title.append(date);
+    stamp.append(ui.icon("insights"), title);
     const time = new Date(run.createdAt).toLocaleTimeString(l10n.locale(), {
       hour: "2-digit",
       minute: "2-digit",
@@ -441,22 +545,7 @@ export function attach(ui, zotero, win) {
       stamp,
       node("span", "radar-time", label("scan-time") + " " + time),
     );
-    const overview = div("radar-row radar-overview");
-    const stats = div("radar-stats");
-    stats.append(
-      node("strong", "", label("overview")),
-      node(
-        "span",
-        "",
-        label("counts", {
-          feeds: run.feedCount,
-          total: run.total,
-          eligible: run.eligible ?? run.total,
-          count: run.items.length,
-        }),
-      ),
-    );
-    overview.append(stats);
+    const overview = div("radar-mode-summary");
     if (run.aiStatus === "done")
       overview.append(
         node("span", "radar-mode", label("guide") + " · " + run.model),
@@ -470,20 +559,56 @@ export function attach(ui, zotero, win) {
           "settings",
         ),
       );
-    else if (data.settings.mode !== "local" && canReview(run)) {
-      overview.append(
-        button(
-          label("review"),
-          () => showPreview(run),
-          "radar-link radar-review",
-          "sparkles",
-        ),
+    else if (data.settings.mode !== "local" && reviewIds(run).length) {
+      const review = button(
+        label("review"),
+        () => showPreview(run),
+        "radar-link radar-review",
+        "sparkles",
       );
+      review.disabled = !canReview(run);
+      overview.append(review);
     }
-    heading.append(masthead, overview);
-    if (run.digest?.overview)
-      heading.append(node("p", "radar-synthesis", run.digest.overview));
-    else if (run.aiStatus !== "done" && run.items.length) {
+    masthead.append(overview);
+    heading.append(
+      masthead,
+      ...scanSummary({ run, data, node, div, label, number, state }),
+    );
+    // Always use the saved issue, never today's settings, for a past profile.
+    const fields = profileFields(run.profile);
+    if (fields.children.length) {
+      const snapshot = node("details", "radar-issue-profile");
+      snapshot.open = !!state.showProfile;
+      snapshot.addEventListener("toggle", () => {
+        state.showProfile = snapshot.open;
+      });
+      snapshot.append(node("summary", "", label("issue-profile")), fields);
+      heading.append(snapshot);
+    }
+    if (run.digest?.overview) {
+      const lead = node("p", "radar-synthesis", run.digest.overview);
+      const summary = div("radar-lead");
+      lead.id = "radar-lead-text";
+      const toggle = button(
+        "",
+        () => {
+          state.fullLead = !state.fullLead;
+          updateLead();
+        },
+        "radar-link radar-lead-toggle",
+      );
+      toggle.setAttribute("aria-controls", lead.id);
+      function updateLead() {
+        lead.setAttribute("data-compact", String(!state.fullLead));
+        toggle.setAttribute("aria-expanded", String(!!state.fullLead));
+        toggle.textContent = label(
+          state.fullLead ? "collapse-story" : "expand-story",
+        );
+      }
+      updateLead();
+      summary.append(lead, toggle);
+      heading.append(summary);
+    } else if (run.aiStatus !== "done" && run.items.length) {
       const mode =
         data.settings.mode !== "local" && !data.target
           ? tr("ai-not-configured")
@@ -496,8 +621,6 @@ export function attach(ui, zotero, win) {
         ),
       );
     }
-    if (run.failed.length || data.issues)
-      heading.append(node("p", "radar-warning", label("partial")));
     if (run.aiStatus === "failed")
       heading.append(node("p", "radar-warning", label("ai-failed")));
     if (data.approvalNeeded)
@@ -509,19 +632,52 @@ export function attach(ui, zotero, win) {
         run.aiStatus !== "done" &&
         data.settings.mode !== "local" &&
         canReview(run);
-      page.append(
-        pending
-          ? empty("ready", "ready-tip", label("profile"), () =>
-              navigate("profile"),
-            )
-          : empty(
-              run.total ? "no-match" : "no-new",
-              "no-match-tip",
-              label("profile"),
-              () => navigate("profile"),
-            ),
-      );
+      if (pending)
+        page.append(
+          empty("ready", "ready-tip", label("open-profile"), openProfile),
+        );
+      else if (!run.total)
+        page.append(
+          empty("no-new", "no-new-tip", label("settings"), () =>
+            navigate("settings"),
+          ),
+        );
+      else if (!run.eligible)
+        page.append(
+          empty("no-match", "no-match-tip", label("open-profile"), openProfile),
+        );
+      else
+        page.append(
+          empty("no-picks", "no-picks-tip", label("open-profile"), openProfile),
+        );
     }
+    const { renderStory, controls } = createRadarStories({
+      ui,
+      service,
+      node,
+      div,
+      button,
+      label,
+      reader,
+      data,
+      state,
+      current: () => active() && issue === run && panel === "latest",
+      canReview,
+      briefLine,
+      zotero,
+      message,
+    });
+    const navigation = sectionBar({
+      node,
+      div,
+      button,
+      label,
+      controls,
+      reader,
+    });
+    if (run.digest?.overview && run.items.length)
+      navigation.link(title, "overview");
+    page.append(navigation.bar);
     let index = 0;
     for (const tier of ["priority", "watch", "explore"]) {
       const entries = run.items.filter((entry) => entry.tier === tier);
@@ -530,6 +686,7 @@ export function attach(ui, zotero, win) {
       const title = node("h3", "radar-section-title", label(tier));
       title.append(node("span", "", entries.length));
       section.append(title);
+      navigation.link(title, tier, entries.length);
       // Fold secondary picks into topic groups in order of first appearance.
       const groups = new Map();
       for (const entry of entries) {
@@ -553,10 +710,9 @@ export function attach(ui, zotero, win) {
     for (const field of ["methods", "actions"]) {
       if (!run.digest?.[field]) continue;
       const section = node("section", "radar-section");
-      section.append(
-        node("h3", "radar-section-title", label(field)),
-        node("p", "radar-synthesis", run.digest[field]),
-      );
+      const heading = node("h3", "radar-section-title", label(field));
+      navigation.link(heading, field);
+      section.append(heading, node("p", "radar-synthesis", run.digest[field]));
       page.append(section);
     }
     const footer = div("radar-footer");
@@ -569,6 +725,7 @@ export function attach(ui, zotero, win) {
             label("delete-confirm"),
             async () => {
               await service().remove(run.id);
+              readings.delete(run.id);
               if (active() && issue === run) await open();
             },
             "radar-link is-danger",
@@ -580,121 +737,22 @@ export function attach(ui, zotero, win) {
     footer.append(remove);
     page.append(footer);
     reader.append(page);
-  }
-  function external(text, url, cls) {
-    const a = node("a", cls, text);
-    a.setAttribute("href", url);
-    a.setAttribute("rel", "noopener noreferrer");
-    a.title = label("read");
-    const launch = async (event) => {
-      event.preventDefault();
-      if (event.button > 1) return;
-      try {
-        await zotero.launchURL(url);
-      } catch {
-        message(label("open-failed"), true);
-      }
-    };
-    a.addEventListener("click", launch);
-    a.addEventListener("auxclick", launch);
-    return a;
-  }
-  function renderStory(section, run, entry, index) {
-    const { paper, ai, id, references, matches } = entry;
-    const feedback = data.feedback[id];
-    const react = async (value, el) => {
-      el.disabled = true;
-      try {
-        await service().feedback(run.id, id, value);
-        if (!active() || issue !== run) return;
-        data.feedback[id] = value;
-        const preview = reader.querySelector?.(".radar-review");
-        if (preview) preview.disabled = !canReview(run);
-        renderStory(section, run, entry, index);
-        section
-          .querySelector?.(".radar-feedback button")
-          ?.focus({ preventScroll: true });
-      } finally {
-        el.disabled = false;
-      }
-    };
-    section.replaceChildren();
-    if (feedback === "dismiss") {
-      const hidden = div("radar-feedback");
-      hidden.append(
-        node("span", "", label("hidden")),
-        button(label("undo"), (el) => react(null, el)),
-      );
-      section.append(hidden);
-      return;
+    const lead = heading.querySelector(".radar-lead");
+    if (lead) {
+      const text = lead.querySelector(".radar-synthesis");
+      const toggle = lead.querySelector(".radar-lead-toggle");
+      if (win.ResizeObserver) {
+        const layout = () => {
+          toggle.hidden =
+            !state.fullLead && text.scrollHeight <= text.clientHeight + 1;
+        };
+        layout();
+        leadObserver = new win.ResizeObserver(layout);
+        leadObserver.observe(text);
+      } else toggle.hidden = false;
     }
-    const url = service().url(paper.url, paper.doi);
-    const title = node(entry.topic ? "h5" : "h4", "radar-paper");
-    title.append(
-      node("span", "radar-index", String(index + 1).padStart(2, "0")),
-      url
-        ? external(paper.title, url, "radar-title-link")
-        : node("span", "", paper.title),
-    );
-    const byline = node("p", "radar-byline");
-    const authors =
-      paper.authors.slice(0, 5).join(l10n.locale() === "zh-CN" ? "、" : ", ") +
-      (paper.authors.length > 5 ? " …" : "");
-    const journal = paper.journal || paper.sources[0];
-    if (journal) byline.append(node("span", "radar-journal", journal));
-    if (paper.date) byline.append(node("span", "", paper.date));
-    if (authors) byline.append(node("span", "radar-authors", authors));
-    byline.title = [paper.sources.join(" · "), paper.authors.join(", ")]
-      .filter(Boolean)
-      .join(" · ");
-    section.append(title, byline);
-    const brief = div("radar-brief");
-    if (
-      run.aiStatus !== "done" ? matches.length || !references.length : ai?.why
-    ) {
-      const why = briefLine(
-        "why",
-        ai?.why || (!matches.length ? label("cold") : ""),
-      );
-      if (matches.length && !ai?.why)
-        why.append(node("span", "radar-keywords", matches.join(" · ")));
-      brief.append(why);
-    }
-    if (ai && entry.topic) brief.append(node("p", "", ai.summary));
-    else if (ai) {
-      brief.append(
-        briefLine("summary", ai.summary),
-        briefLine("focus", ai.focus),
-      );
-    } else if (paper.abstract && run.aiStatus !== "done") {
-      brief.append(abstractLine(paper.abstract));
-    } else brief.append(node("p", "radar-hint", label("no-abstract")));
-    section.append(brief);
-    const row = div("radar-actions");
-    if (!url) row.append(node("span", "radar-hint", label("no-link")));
-    if (ai && paper.abstract) {
-      const details = node("details", "radar-abstract");
-      details.append(
-        node("summary", "", label("abstract")),
-        node("p", "", paper.abstract),
-      );
-      row.append(details);
-    }
-    if (references.length) row.append(related(references));
-    const feedbackRow = div("radar-feedback");
-    const useful = button(
-      label("helpful"),
-      (el) => react(feedback === "useful" ? null : "useful", el),
-      "radar-link",
-      feedback === "useful" ? "check" : null,
-    );
-    useful.setAttribute("aria-pressed", String(feedback === "useful"));
-    feedbackRow.append(
-      useful,
-      button(label("dismiss"), (el) => react("dismiss", el)),
-    );
-    row.append(feedbackRow);
-    section.append(row);
+    reader.scrollTop = state.scrollTop;
+    navigation.mount();
   }
   function briefLine(key, text) {
     const line = node("p", "radar-line");
@@ -703,77 +761,6 @@ export function attach(ui, zotero, win) {
     return line;
   }
 
-  // A literal excerpt keeps local reports readable without guessing findings.
-  function abstractLine(text) {
-    const limit = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/u.test(text)
-      ? 100
-      : 220;
-    const chars = Array.from(text);
-    if (chars.length <= limit + 20) return briefLine("abstract", text);
-    // Prefer a complete sentence. Do not split a word when the feed is in
-    // a language that uses spaces.
-    const head = chars.slice(0, limit).join("");
-    const sentence = head.match(/^.*(?:[。！？]|[.!?](?=\s))/su)?.[0];
-    const cut =
-      sentence && sentence.length >= head.length / 2
-        ? sentence
-        : head.replace(/\s+[\p{Script=Latin}\p{N}-]+$/u, "").trimEnd();
-    const details = node("details", "radar-excerpt");
-    const summary = node("summary", "radar-line");
-    const teaser = node("span", "radar-teaser");
-    teaser.append(
-      node("span", "", cut === sentence ? cut : cut + "…"),
-      node("span", "radar-expand", label("expand")),
-    );
-    summary.append(
-      node("strong", "", label("abstract")),
-      teaser,
-      node("span", "radar-collapse", label("collapse")),
-    );
-    details.append(summary, node("p", "", text));
-    return details;
-  }
-
-  function related(references) {
-    const links = node("details", "radar-related");
-    links.append(
-      node("summary", "", label("related") + " · " + references.length),
-    );
-    for (const ref of references) {
-      const go = button(
-        ref.title,
-        async () => {
-          try {
-            const item = await zotero.Items.getByLibraryAndKeyAsync(
-              ref.libraryId,
-              ref.key,
-            );
-            if (!item || item.deleted) throw new Error();
-            await ui.openArticle({ articleId: item.id });
-          } catch {
-            message(label("open-failed"), true);
-          }
-        },
-        "radar-link",
-        "book",
-      );
-      go.title = label("item");
-      links.append(
-        go,
-        node(
-          "p",
-          "radar-hint",
-          ref.relation ||
-            label("visits", {
-              days: ref.days,
-              marks: ref.comments + ref.highlights,
-              notes: ref.notes,
-            }),
-        ),
-      );
-    }
-    return links;
-  }
   async function showPreview(run, ready) {
     if (busy) return;
     const ticket = ++sequence;
@@ -838,42 +825,37 @@ export function attach(ui, zotero, win) {
       ),
     );
     const profile = div("radar-preview-profile");
-    profile.append(node("h3", "", label("profile")));
-    for (const [field, values] of Object.entries({
-      ...body.profile,
-      pinned: body.pinned,
-      muted: body.muted,
-    })) {
-      if (!values?.length) continue;
-      const key =
-        field === "representatives" || field === "methods"
-          ? "profile-" + field
-          : field;
-      profile.append(
-        briefLine(key, values.join(field === "representatives" ? "\n" : " · ")),
-      );
-    }
+    profile.append(
+      node("h3", "", label("profile")),
+      profileFields({
+        ...body.profile,
+        pinned: body.pinned,
+        muted: body.muted,
+      }),
+    );
     box.append(profile);
-    for (const paper of body.papers) {
-      const details = node("details", "radar-preview-entry");
-      const title = node("summary", "", paper.id + ". " + paper.title);
-      if (paper.journal)
-        title.append(node("span", "radar-hint", " · " + paper.journal));
-      details.append(
-        title,
-        node("p", "", paper.abstract || label("no-abstract")),
-      );
-      if (paper.references?.length)
-        details.append(briefLine("related", paper.references.join("\n")));
-      box.append(details);
-    }
+    rememberPosition();
+    reader.onscroll = null;
+    previewPapers({
+      box,
+      controls,
+      papers: body.papers,
+      button,
+      node,
+      div,
+      briefLine,
+      label,
+      tr,
+      reader,
+      number,
+    });
     reader.replaceChildren(box);
     buildToolbar();
     reader.scrollTop = 0;
   }
   // The hidden Radar panel owns the draft. Keep its inputs and selection alive
-  // during a visit to Settings, without saving or replaying any user actions.
-  ui.suspendRadar = () => {
+  // across dashboard navigation, without saving or replaying any user actions.
+  ui.suspendRadar = (destination = "settings") => {
     if (!data || busy) return reset();
     // Retire polls that would otherwise open the newest issue on our return.
     visit++;
@@ -884,13 +866,14 @@ export function attach(ui, zotero, win) {
     if (send) send.disabled = true;
     suspended = {
       send,
+      destination,
       options: host().querySelector(".radar-options")?.scrollTop,
       article: reader?.scrollTop,
       dates: list?.scrollTop,
       dateOffset: list?.scrollLeft,
     };
   };
-  ui.hasSuspendedRadar = () => !!suspended;
+  ui.hasSuspendedRadar = () => suspended?.destination === "settings";
   async function resume() {
     const saved = suspended;
     suspended = null;
@@ -902,6 +885,7 @@ export function attach(ui, zotero, win) {
         target,
         approvalNeeded,
         busy: scanning,
+        feedback,
         history,
       } = await service().overview();
       if (!current()) return;
@@ -913,9 +897,21 @@ export function attach(ui, zotero, win) {
       data.approvalNeeded = approvalNeeded;
       if (panel === "latest") {
         data.busy = scanning;
-        if (reader && changed) {
+        // Feedback can change a paper's visibility and the input for a staged
+        // digest, even when the configured model hasn't changed.
+        const feedbackChanged =
+          feedback &&
+          (Object.keys(feedback).length !== Object.keys(data.feedback).length ||
+            Object.keys(feedback).some(
+              (id) => feedback[id] !== data.feedback[id],
+            ));
+        if (feedback) data.feedback = feedback;
+        const refresh = changed || saved?.profileChanged || feedbackChanged;
+        if (reader && refresh) {
           drawIssue();
-          if (saved?.send)
+          if (saved?.profileChanged || (saved?.send && feedbackChanged))
+            message(label("profile-refresh-needed"));
+          else if (saved?.send)
             message(
               target
                 ? target.model + " · " + label("review")
@@ -925,7 +921,8 @@ export function attach(ui, zotero, win) {
         } else if (saved?.send) saved.send.disabled = false;
         else if (reader) buildToolbar();
         else if (!history.length) render();
-        if (saved && reader) reader.scrollTop = saved.article;
+        if (saved && reader && !(saved.send && refresh))
+          reader.scrollTop = saved.article;
         if (saved && list) {
           list.scrollTop = saved.dates;
           list.scrollLeft = saved.dateOffset;
@@ -941,7 +938,7 @@ export function attach(ui, zotero, win) {
       } else {
         updateDestination?.(changed);
         const options = host().querySelector(".radar-options");
-        if (options) options.scrollTop = saved.options;
+        if (options && saved) options.scrollTop = saved.options;
       }
       ui.updatePageTour?.();
     } catch (error) {
@@ -954,6 +951,7 @@ export function attach(ui, zotero, win) {
     const focus = ui.radarFocus;
     delete ui.radarFocus;
     if (suspended && !focus) return resume();
+    if (!focus && data && panel === "settings") return;
     suspended = updateDestination = null;
     return open(focus);
   };

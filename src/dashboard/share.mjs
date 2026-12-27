@@ -1,4 +1,8 @@
 import { copyTextToClipboard } from "./clipboard.mjs";
+import { buildDailyHeatmap } from "./heatmap.mjs";
+import { agentClients, clientIcon } from "./mcp-connectors.mjs";
+import { agentBreakdown } from "./overview.mjs";
+import { buildShareRhythm, drawShareRhythm } from "./share-rhythm.mjs";
 /* global Zotero, Cc, Ci, IOUtils, Services, ClipboardItem, TextEncoder, Blob, atob */
 import L10n from "./l10n.mjs";
 import { createMilestoneProgress } from "./model.mjs";
@@ -13,63 +17,6 @@ function buildHeatmap(model, rows, endDate = new Date(), weeks = 26) {
   const end = model.localCutoff(endDate);
   const visible = rows.filter((row) => model.dateOf(row.timestamp) <= end);
   return buildDailyHeatmap(model, model.daily(visible), end, weeks);
-}
-
-function buildDailyHeatmap(model, daily, endDate, weeks) {
-  const end = new Date(endDate);
-  end.setHours(0, 0, 0, 0);
-  const start = new Date(end);
-  start.setDate(start.getDate() - (weeks * 7 - 1));
-  start.setDate(start.getDate() - start.getDay());
-
-  const cells = [];
-  const first = model.dayKey(start);
-  const last = model.dayKey(end);
-  const byDay = new Map(
-    daily
-      .filter(({ date }) => date >= first && date <= last)
-      .map((d) => [d.date, d.total]),
-  );
-  const maxCount = Math.max(1, ...byDay.values());
-  let cursor = new Date(start);
-  let col = 0;
-  const months = [];
-  let lastMonth = -1;
-
-  while (cursor <= end || cursor.getDay() !== 0) {
-    if (cursor.getDay() === 0) {
-      const m = cursor.getMonth();
-      if (m !== lastMonth && cursor <= end) {
-        months.push({ col, month: m, date: new Date(cursor) });
-        lastMonth = m;
-      }
-    }
-    const key = model.dayKey(cursor);
-    const future = cursor > end;
-    const count = future ? 0 : byDay.get(key) || 0;
-    const level = future
-      ? -1
-      : count === 0
-        ? 0
-        : Math.min(4, Math.ceil((count / maxCount) * 4));
-    cells.push({
-      col,
-      row: cursor.getDay(),
-      date: key,
-      count,
-      level,
-    });
-    cursor.setDate(cursor.getDate() + 1);
-    if (cursor.getDay() === 0) col++;
-    if (col > weeks + 1) break;
-  }
-
-  return {
-    columns: col,
-    months,
-    cells,
-    maxCount,
-  };
 }
 
 function pickHighlightQuote(model, rows, stats, revisited, tr, formatNumber) {
@@ -124,7 +71,9 @@ function selectShareMilestones(
   return picked;
 }
 
-function buildShareCardData({
+// Derive each scope once per open dialog. Theme, signature and badge edits
+// only change presentation. Resolve a collection name only after opting in.
+function prepareShareCard({
   model,
   allRows = [],
   currentRows = [],
@@ -132,28 +81,48 @@ function buildShareCardData({
   relations = [],
   collections = [],
   publications = [],
-  selectedBadgeIds = [],
+  lifetimeMilestones,
   rangeMode = "all",
   periodLabel = "",
-  displayName = "",
-  includeTopCollection = false,
-  theme = "editorial",
+  range = null,
+  filterLabel = "",
   locale = "en-US",
   tr = (id) => id,
   now = new Date(),
 }) {
+  const current = rangeMode === "current";
   const cutoff = model.localCutoff(now);
   const recorded = (row) => model.dateOf(row.timestamp) <= cutoff;
-  const history = allRows.filter(recorded);
-  const rows = rangeMode === "current" ? currentRows.filter(recorded) : history;
-  const stats = model.summarize(rows, rangeMode === "current" ? actor : "all");
-  const allMilestones = model.sortMilestones(
-    model.milestones(history, { publications, now }),
+  const rows = (
+    current ? model.filterActor(currentRows, actor) : allRows
+  ).filter(recorded);
+  const onlyCalls =
+    rows.length && rows.every((row) => model.category(row) === "ai");
+  const stats = model.summarize(
+    rows,
+    onlyCalls ? "ai" : current ? actor : "all",
   );
-  const showcaseMilestones = selectShareMilestones(
-    allMilestones,
-    selectedBadgeIds,
-    6,
+  // Keep the overview's call order. Unknown calls still count towards
+  // activity and distinct papers, but never take a place in the top three.
+  const ai = stats.ai ? agentBreakdown(rows) : null;
+  const agents = ai?.sources.filter(({ client }) => client !== "unknown") ?? [];
+  const icons = agents
+    .slice(0, 3)
+    .map(({ client }) => client)
+    .filter((id) => agentClients.includes(id));
+  const collaboration = ai
+    ? {
+        calls: stats.ai,
+        articles: ai.articles,
+        agents: agents.length,
+      }
+    : null;
+  const allMilestones = model.sortMilestones(
+    lifetimeMilestones ??
+      model.milestones(current ? allRows.filter(recorded) : rows, {
+        publications,
+        now,
+      }),
   );
   const unlockedCount = allMilestones.filter((m) => m.unlocked).length;
   const tierCounts = [1, 2, 3, 4]
@@ -186,25 +155,34 @@ function buildShareCardData({
     resolvedPeriod = tr("period-caption-custom");
   }
 
-  let topCollection = null;
-  if (includeTopCollection && collections.length && rows.length) {
-    const ranked = model.collectionBreakdown(rows, relations, collections);
-    const best = ranked.find((entry) => entry.collectionId && entry.total > 0);
-    if (best) {
-      topCollection = {
-        name: best.name,
-        total: best.total,
-      };
-    }
-  }
-
-  let heatmapEnd = now;
-  if (lastDate) {
-    const latest = model.dateOf(lastDate);
-    const staleDays = (now.getTime() - latest.getTime()) / 86400000;
-    if (rangeMode === "current" || staleDays > 180) heatmapEnd = latest;
-  }
-  const heatmap = buildDailyHeatmap(model, dailyList, heatmapEnd, 26);
+  const scopeDetail = current
+    ? [
+        actor === "ai" && tr("actor-ai-title"),
+        actor === "human" && tr("actor-human-title"),
+        filterLabel,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const scopeLabel = [
+    current && tr("share-scope-current"),
+    resolvedPeriod,
+    scopeDetail,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const heatmapEnd =
+    current && !range && lastDate ? model.dateOf(lastDate) : now;
+  const heatmap = buildDailyHeatmap(model, dailyList, heatmapEnd);
+  const rhythm = buildShareRhythm({
+    model,
+    rows,
+    daily: dailyList,
+    heatmap,
+    range: current ? range : null,
+    now,
+    locale,
+  });
   // Badges span the workspace. For the quote, count returns in the selection
   // without also sorting those rows and collecting every badge's evidence.
   let revisited = allMilestones.find((m) => m.id === "return")?.metric || 0;
@@ -213,32 +191,66 @@ function buildShareCardData({
     model.milestones(rows, { now, progress });
     revisited = progress.returns.size;
   }
-  const quote = pickHighlightQuote(model, rows, stats, revisited, tr, fmtNum);
+  const quote =
+    collaboration && stats.total === stats.ai
+      ? tr("share-quote-ai")
+      : pickHighlightQuote(model, rows, stats, revisited, tr, fmtNum);
 
-  return {
-    theme: theme === "forest" ? "forest" : "editorial",
-    rangeMode: rangeMode === "current" ? "current" : "all",
-    locale,
-    displayName: String(displayName || "")
-      .trim()
-      .slice(0, 32),
-    periodLabel: resolvedPeriod,
-    firstDate,
-    lastDate,
-    stats,
-    milestones: allMilestones,
-    showcaseMilestones,
-    unlockedCount,
-    tierCounts,
-    heatmap,
-    topCollection,
-    quote,
+  let topCollection;
+  return ({
+    theme,
+    selectedBadgeIds,
+    displayName,
+    includeTopCollection,
+    showAgentIcons,
+  }) => {
+    if (includeTopCollection && topCollection === undefined) {
+      const best =
+        rows.length &&
+        collections.length &&
+        model
+          .collectionBreakdown(rows, relations, collections)
+          .find((entry) => entry.collectionId && entry.total > 0);
+      topCollection = best ? { name: best.name, total: best.total } : null;
+    }
+    return {
+      theme: theme === "forest" ? "forest" : "editorial",
+      rangeMode: current ? "current" : "all",
+      locale,
+      displayName: Array.from(String(displayName || "").trim())
+        .slice(0, 32)
+        .join(""),
+      periodLabel: resolvedPeriod,
+      scopeLabel,
+      scopeDetail,
+      firstDate,
+      lastDate,
+      stats,
+      collaboration,
+      hasAgentIcons: icons.length > 0,
+      agentIcons: showAgentIcons ? icons : [],
+      milestones: allMilestones,
+      showcaseMilestones: selectShareMilestones(
+        allMilestones,
+        selectedBadgeIds,
+      ),
+      unlockedCount,
+      tierCounts,
+      heatmap,
+      rhythm,
+      topCollection: includeTopCollection ? topCollection : null,
+      quote,
+    };
   };
+}
+
+function buildShareCardData(options) {
+  return prepareShareCard(options)(options);
 }
 
 function buildShareText(data, tr) {
   const fmt = (n) => new Intl.NumberFormat(data.locale).format(n);
-  const lines = [];
+  const lines = [data.scopeLabel];
   if (data.stats.total > 0) {
     lines.push(
       tr("share-text-summary", {
@@ -247,6 +259,14 @@ function buildShareText(data, tr) {
         days: fmt(data.stats.activeDays),
       }),
     );
+    if (data.collaboration) {
+      lines.push(
+        tr("share-ai-summary", {
+          calls: fmt(data.collaboration.calls),
+          articles: fmt(data.collaboration.articles),
+        }),
+      );
+    }
     if (data.unlockedCount > 0) {
       lines.push(
         tr("share-text-milestones", {
@@ -554,11 +574,16 @@ function roundRectPath(ctx, x, y, w, h, r) {
 function truncateText(ctx, text, maxWidth) {
   const str = String(text || "");
   if (ctx.measureText(str).width <= maxWidth) return str;
-  let out = str;
-  while (out.length > 1 && ctx.measureText(out + "…").width > maxWidth) {
-    out = out.slice(0, -1);
+  const chars = Array.from(str);
+  let low = 0,
+    high = chars.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const candidate = chars.slice(0, mid).join("") + "…";
+    if (ctx.measureText(candidate).width <= maxWidth) low = mid;
+    else high = mid - 1;
   }
-  return out + "…";
+  return chars.slice(0, low).join("") + "…";
 }
 
 function wrapLines(ctx, text, maxWidth, maxLines = 2) {
@@ -813,406 +838,413 @@ function drawPosterFooter(ctx, opts) {
   ctx.restore();
 }
 
-function renderShareCard(canvas, data, options = {}) {
-  const { badgeImages = new Map(), tr = (id) => id } = options;
-  canvas.width = CARD_WIDTH;
-  canvas.height = CARD_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  const pal = PALETTES[data.theme] || PALETTES.editorial;
-  const sans = fontStack(data.locale, false);
-  const serif = fontStack(data.locale, true);
-  const fmt = (n) => new Intl.NumberFormat(data.locale).format(n);
-  const isZh = String(data.locale || "")
-    .toLowerCase()
-    .startsWith("zh");
-  const pad = 64;
-  const contentW = CARD_WIDTH - pad * 2;
-
-  // 1. Background canvas & subtle atmosphere
-  drawPosterBackdrop(ctx, CARD_WIDTH, CARD_HEIGHT, data.theme, pal);
-
-  // 2. Masthead header
-  let y = 58;
-  drawBrandMark(ctx, pad, y, 52);
-
+function drawShareHeader(ctx, data, { pal, sans, fmt, tr, pad, width, box }) {
+  const right = pad + width;
+  drawBrandMark(ctx, pad, 52, 60);
   ctx.fillStyle = pal.ink;
-  ctx.font = `700 30px ${sans}`;
-  ctx.textBaseline = "top";
-  ctx.fillText("ZoTracer", pad + 68, y + 2);
-
+  ctx.font = "700 34px " + sans;
+  ctx.fillText("ZoTracer", pad + 78, 48);
   ctx.fillStyle = pal.muted;
-  ctx.font = `600 ${isZh ? 14 : 12}px ${sans}`;
-  const mastSub = tr("share-card-kicker");
-  ctx.fillText(isZh ? mastSub : mastSub.toUpperCase(), pad + 69, y + 36);
+  ctx.font = "550 19px " + sans;
+  ctx.fillText(tr("share-card-kicker"), pad + 79, 91, 385);
 
-  // Right: Period pill + optional display name
+  const top = data.displayName ? 42 : 60;
+  ctx.font = "600 22px " + sans;
+  const periodWidth = Math.min(458, ctx.measureText(data.periodLabel).width);
+  box(right - periodWidth - 36, top, periodWidth + 36, 43, 22, pal.accentSoft);
   ctx.textAlign = "right";
-  ctx.font = `600 15px ${sans}`;
-  const pillText = truncateText(ctx, data.periodLabel, 340);
-  const pillW = ctx.measureText(pillText).width + 30;
-  const pillH = 34;
-  const pillX = CARD_WIDTH - pad - pillW;
-  roundRectPath(ctx, pillX, y + 4, pillW, pillH, 17);
-  ctx.fillStyle = pal.accentSoft;
-  ctx.fill();
-  ctx.strokeStyle = pal.accentBorder;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
   ctx.fillStyle = pal.accent;
-  ctx.textBaseline = "middle";
-  ctx.fillText(pillText, CARD_WIDTH - pad - 15, y + 4 + pillH / 2 + 0.5);
-
+  ctx.fillText(data.periodLabel, right - 18, top + 9, 458);
   if (data.displayName) {
-    ctx.textBaseline = "top";
+    ctx.font = "550 21px " + sans;
     ctx.fillStyle = pal.inkSoft;
-    ctx.font = `600 16px ${sans}`;
-    ctx.fillText(
-      truncateText(ctx, data.displayName, 360),
-      CARD_WIDTH - pad,
-      y + 44,
-    );
+    ctx.fillText(truncateText(ctx, data.displayName, 470), right, 96);
   }
   ctx.textAlign = "left";
-  ctx.textBaseline = "top";
+  ctx.fillStyle = pal.divider;
+  ctx.fillRect(pad, 138, width, 2);
 
-  y += 74;
-  ctx.strokeStyle = pal.divider;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(pad, y);
-  ctx.lineTo(CARD_WIDTH - pad, y);
-  ctx.stroke();
-
-  // 3. Hero Monument + Quote + 4-Stat Strip
-  y += 30;
-  ctx.fillStyle = pal.accent;
-  ctx.font = `700 ${isZh ? 15 : 13}px ${sans}`;
-  const heroEyebrow = tr("share-card-hero-label");
-  ctx.fillText(isZh ? heroEyebrow : heroEyebrow.toUpperCase(), pad, y);
-
-  y += 28;
-  ctx.fillStyle = pal.ink;
-  ctx.font = `700 94px ${sans}`;
-  ctx.fillText(fmt(data.stats.total), pad, y - 6);
-
-  const numWidth = ctx.measureText(fmt(data.stats.total)).width;
-  const unitX = Math.min(pad + numWidth + 24, CARD_WIDTH - pad - 310);
-  ctx.fillStyle = pal.inkSoft;
-  ctx.font = `500 22px ${sans}`;
-  ctx.fillText(
-    tr("share-card-hero-sub", {
-      articles: fmt(data.stats.articles),
-      days: fmt(data.stats.activeDays),
-    }),
-    unitX,
-    y + 22,
+  const label = tr(
+    data.rangeMode === "current"
+      ? "share-card-hero-current"
+      : "share-card-hero-label",
   );
-
-  // Optional top collection pill aligned under subtitle
-  if (data.topCollection) {
-    const colText = truncateText(
-      ctx,
-      tr("share-card-top-collection", {
-        name: data.topCollection.name,
-        count: fmt(data.topCollection.total),
-      }),
-      CARD_WIDTH - pad - unitX,
-    );
-    ctx.font = `600 14px ${sans}`;
-    const colW = ctx.measureText(colText).width + 22;
-    roundRectPath(ctx, unitX, y + 56, colW, 28, 14);
-    ctx.fillStyle = pal.card;
-    ctx.fill();
-    ctx.strokeStyle = pal.cardBorder;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = pal.muted;
-    ctx.textBaseline = "middle";
-    ctx.fillText(colText, unitX + 11, y + 70);
-    ctx.textBaseline = "top";
-  }
-
-  // Editorial quote hook
-  y += 106;
-  ctx.save();
-  ctx.font = `${isZh ? "500" : "italic 400"} 21px ${serif}`;
-  const quoteLines = wrapLines(ctx, data.quote, contentW - 24, 2);
-  const barHeight = Math.max(24, quoteLines.length * 29 - 4);
   ctx.fillStyle = pal.accent;
-  roundRectPath(ctx, pad, y + 1, 4, barHeight, 2);
-  ctx.fill();
-  ctx.fillStyle = pal.inkSoft;
-  quoteLines.forEach((line, idx) => {
-    ctx.fillText(line, pad + 18, y + idx * 29);
-  });
-  ctx.restore();
+  ctx.font = "650 24px " + sans;
+  ctx.fillText(label, pad, 172, 375);
+  ctx.fillStyle = pal.ink;
+  ctx.font = "700 96px " + sans;
+  ctx.fillText(fmt(data.stats.total), pad - 3, 208, 380);
 
-  // 4-Stat compact cards
-  y += quoteLines.length > 1 ? 74 : 46;
-  const statGap = 16;
-  const statW = (contentW - statGap * 3) / 4;
-  const statH = 90;
-  const statItems = [
+  // Reserve room for the count before shortening a private collection name.
+  const quoteX = pad + 427;
+  const quoteWidth = right - quoteX;
+  const collection = data.topCollection;
+  const serif = fontStack(data.locale, true);
+  const cjk = /^(zh|ja|ko)/i.test(data.locale);
+  const size = collection && data.scopeDetail ? 22 : 26;
+  ctx.font = (cjk ? "500 " : "italic 400 ") + size + "px " + serif;
+  // Keep the number and its unit together when the two clauses fit.
+  const clauses = data.quote.split(/(?<=，)/u);
+  const lines =
+    cjk &&
+    clauses.length === 2 &&
+    clauses.every((line) => ctx.measureText(line).width <= quoteWidth)
+      ? clauses
+      : wrapLines(ctx, data.quote, quoteWidth, size === 22 ? 2 : 3);
+  const lineHeight = size + 6;
+  const totalH =
+    (data.scopeDetail ? 31 : 0) +
+    lines.length * lineHeight +
+    (collection ? 44 : 0);
+  let y = 236 - totalH / 2;
+  box(quoteX - 23, y, 5, totalH - 4, 3, pal.accent);
+  ctx.fillStyle = pal.inkSoft;
+  if (data.scopeDetail) {
+    ctx.save();
+    ctx.fillStyle = pal.accent;
+    ctx.font = "600 20px " + sans;
+    ctx.fillText(data.scopeDetail, quoteX, y, quoteWidth);
+    ctx.restore();
+    y += 31;
+  }
+  for (const line of lines) {
+    ctx.fillText(line, quoteX, y, quoteWidth);
+    y += lineHeight;
+  }
+  if (collection) {
+    ctx.font = "550 19px " + sans;
+    const count = fmt(collection.total);
+    const labelWith = (name) =>
+      tr("share-card-top-collection", { name, count });
+    const name = truncateText(
+      ctx,
+      collection.name,
+      quoteWidth - 28 - ctx.measureText(labelWith("")).width,
+    );
+    const text = labelWith(name);
+    box(
+      quoteX,
+      y + 5,
+      Math.min(quoteWidth, ctx.measureText(text).width + 26),
+      36,
+      18,
+    );
+    ctx.fillStyle = pal.inkSoft;
+    ctx.fillText(text, quoteX + 13, y + 11, quoteWidth - 26);
+  }
+}
+
+function shareCategoryLabel(category, tr) {
+  const id = category.labelId || "category-" + category.id;
+  return tr(
+    id === "mcp-notes" || id === "mcp-annotations" ? "share-" + id : id,
+  );
+}
+
+function drawShareStats(ctx, data, { pal, sans, fmt, tr, pad, width, box }) {
+  const { stats } = data;
+  const metrics = [
     {
       label: tr("share-stat-articles"),
-      value: fmt(data.stats.articles),
-      color: "#12b981",
+      count: stats.articles,
+      color: pal.accent,
     },
-    {
-      label: tr("share-stat-days"),
-      value: fmt(data.stats.activeDays),
-      color: "#078866",
-    },
-    {
-      label: tr("share-stat-annotations"),
-      value: fmt(data.stats.annotations),
-      color: "#4385ee",
-    },
-    {
-      label: tr("share-stat-notes"),
-      value: fmt(data.stats.notes),
-      color: "#8874dc",
-    },
+    { label: tr("share-stat-days"), count: stats.activeDays, color: "#45ac94" },
   ];
-  statItems.forEach((item, idx) => {
-    const sx = pad + idx * (statW + statGap);
-    roundRectPath(ctx, sx, y, statW, statH, 16);
-    ctx.fillStyle = pal.card;
-    ctx.fill();
-    ctx.strokeStyle = pal.cardBorder;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(sx + 20, y + 25, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = item.color;
-    ctx.fill();
-
-    ctx.fillStyle = pal.muted;
-    ctx.font = `600 14px ${sans}`;
-    ctx.fillText(item.label, sx + 32, y + 17);
-
-    ctx.fillStyle = pal.ink;
-    ctx.font = `700 32px ${sans}`;
-    ctx.fillText(item.value, sx + 20, y + 45);
-  });
-
-  // 4. Activity Heatmap + Category Composition Card
-  y += statH + 22;
-  const innerPad = 28;
-  const cols = Math.max(26, data.heatmap.columns || 26);
-  const gridW = contentW - innerPad * 2;
-  const cellGap = 6;
-  const cellSize = Math.min(
-    26,
-    Math.floor((gridW - cellGap * (cols - 1)) / cols),
-  );
-  const gridHeight = 7 * cellSize + 6 * cellGap;
-  const heatCardH = 74 + gridHeight + 76;
-  roundRectPath(ctx, pad, y, contentW, heatCardH, 20);
-  ctx.fillStyle = pal.card;
-  ctx.fill();
-  ctx.strokeStyle = pal.cardBorder;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  ctx.fillStyle = pal.ink;
-  ctx.font = `700 18px ${sans}`;
-  ctx.fillText(tr("heatmap-title"), pad + innerPad, y + 22);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = pal.muted;
-  ctx.font = `600 13px ${sans}`;
-  const weeksLabel = tr("heatmap-weeks");
-  ctx.fillText(
-    isZh ? weeksLabel : weeksLabel.toUpperCase(),
-    pad + contentW - innerPad,
-    y + 25,
-  );
-  ctx.textAlign = "left";
-
-  // Month labels & 26-week grid
-  const actualGridW = cols * cellSize + (cols - 1) * cellGap;
-  const gridX = pad + innerPad + Math.floor((gridW - actualGridW) / 2);
-  const monthY = y + 52;
-  const gridY = y + 74;
-
-  ctx.fillStyle = pal.faint;
-  ctx.font = `500 12px ${sans}`;
-  let lastLabelX = -999;
-  for (const m of data.heatmap.months) {
-    const mx = gridX + m.col * (cellSize + cellGap);
-    if (mx - lastLabelX < 44) continue;
-    const monthName = m.date.toLocaleDateString(data.locale, {
-      month: "short",
+  // AI actions describe access to research material, not manual edits.
+  const callsOnly = stats.categories.some((c) => c.labelId);
+  const additional = callsOnly
+    ? stats.categories
+        .filter((c) => c.count)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 2)
+    : stats.categories.filter(
+        (c) => c.id === "annotations" || c.id === "notes",
+      );
+  for (const c of additional) {
+    metrics.push({
+      label: c.labelId ? shareCategoryLabel(c, tr) : tr("share-stat-" + c.id),
+      count: c.count,
+      color: c.color,
     });
-    ctx.fillText(monthName, mx, monthY);
-    lastLabelX = mx;
   }
-
-  for (const cell of data.heatmap.cells) {
-    if (cell.level < 0) continue;
-    const cx = gridX + cell.col * (cellSize + cellGap);
-    const cy = gridY + cell.row * (cellSize + cellGap);
-    roundRectPath(ctx, cx, cy, cellSize, cellSize, 4.5);
-    ctx.fillStyle = pal.heat[cell.level] || pal.heat[0];
-    ctx.fill();
-  }
-
-  // Category proportion bar inside heatmap card
-  const barY = gridY + gridHeight + 18;
-  const barH = 10;
-  roundRectPath(ctx, pad + innerPad, barY, gridW, barH, 5);
-  ctx.fillStyle = pal.heat[0];
-  ctx.fill();
-
-  if (data.stats.total > 0) {
-    ctx.save();
-    roundRectPath(ctx, pad + innerPad, barY, gridW, barH, 5);
-    ctx.clip();
-    let bx = pad + innerPad;
-    for (const cat of data.stats.categories) {
-      if (!cat.count) continue;
-      const segW = Math.max(4, (cat.count / data.stats.total) * gridW);
-      ctx.fillStyle = cat.color;
-      ctx.fillRect(bx, barY, segW + 1, barH);
-      bx += segW;
-    }
-    ctx.restore();
-  }
-
-  // Category legend row
-  const legendY = barY + 21;
-  const legendStep = gridW / Math.max(1, data.stats.categories.length);
-  data.stats.categories.forEach((cat, idx) => {
-    const lx = pad + innerPad + idx * legendStep;
-    ctx.beginPath();
-    ctx.arc(lx + 5, legendY + 8, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = cat.color;
-    ctx.fill();
-
-    ctx.fillStyle = pal.muted;
-    ctx.font = `500 13px ${sans}`;
-    const pct = Math.round(cat.percent);
-    const label = truncateText(
-      ctx,
-      `${tr(cat.labelId || "category-" + cat.id)} ${pct}%`,
-      legendStep - 22,
-    );
-    ctx.fillText(label, lx + 15, legendY + 1);
+  const gap = 14;
+  const slot = (width + gap) / metrics.length;
+  metrics.forEach(({ label, count, color }, i) => {
+    const x = pad + slot * i;
+    box(x, 333, slot - gap, 118, 20);
+    box(x + 20, 357, 10, 10, 5, color);
+    ctx.font = "550 21px " + sans;
+    ctx.fillStyle = pal.inkSoft;
+    ctx.fillText(label, x + 40, 350, slot - gap - 54);
+    ctx.font = "700 42px " + sans;
+    ctx.fillStyle = pal.ink;
+    ctx.fillText(fmt(count), x + 19, 384, slot - gap - 36);
   });
+}
 
-  // 5. Milestones Showcase Card (3x2 minted medallion gallery)
-  y += heatCardH + 22;
-  const badgeCardH = 342;
-  roundRectPath(ctx, pad, y, contentW, badgeCardH, 20);
-  ctx.fillStyle = pal.card;
-  ctx.fill();
-  ctx.strokeStyle = pal.cardBorder;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
+function drawCollaboration(
+  ctx,
+  data,
+  { pal, sans, fmt, tr, pad, width, box, agentImages },
+) {
+  const { calls, articles, agents } = data.collaboration;
+  const countLabel = (key, n) =>
+    tr(key + (n === 1 ? "-one" : "-other"), { count: fmt(n) });
+  const labels = [
+    countLabel("activity-call-count", calls),
+    countLabel("count-articles", articles),
+  ];
+  if (agents) labels.push(countLabel("share-agent-count", agents));
+  box(pad, 471, width, 88, 20, pal.accentSoft, pal.accentBorder);
+  ctx.save();
+  ctx.fillStyle = pal.accent;
+  for (const [cx, cy, r] of [
+    [pad + 45, 517, 20],
+    [pad + 64, 501, 8],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    for (const [a, b] of [
+      [r, 0],
+      [0, r],
+      [-r, 0],
+      [0, -r],
+    ])
+      ctx.quadraticCurveTo(cx, cy, cx + a, cy + b);
+    ctx.fill();
+  }
+  ctx.textBaseline = "middle";
+  ctx.font = "700 27px " + sans;
+  const title = tr("share-collaboration");
+  const titleWidth = Math.min(ctx.measureText(title).width, 260);
+  ctx.fillText(title, pad + 85, 515, 260);
+  const start = pad + 120 + titleWidth;
+  const logos = (data.agentIcons ?? [])
+    .map((id) => agentImages.get(id))
+    .filter(Boolean);
+  // Reserve room in the last column only for images that actually loaded.
+  const diameter = 46;
+  const stride = diameter + 6;
+  const logoWidth = logos.length ? logos.length * stride + 6 : 0;
+  const step = (width - start + pad - logoWidth) / labels.length;
+  ctx.textAlign = "center";
+  ctx.font = "600 25px " + sans;
+  labels.forEach((label, i) => {
+    const x = start + step * i;
+    ctx.fillStyle = pal.accentBorder;
+    ctx.fillRect(x, 497, 2, 36);
+    let center = x + step / 2;
+    if (logoWidth && i === labels.length - 1) {
+      const textWidth = Math.min(ctx.measureText(label).width, step - 28);
+      const left = center - textWidth / 2;
+      logos.forEach((image, index) => {
+        const cx = Math.round(left + index * stride + diameter / 2);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(cx, 515, diameter / 2, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.drawImage(image, cx - 17, 498, 34, 34);
+      });
+      center += logoWidth;
+    }
+    ctx.fillStyle = pal.ink;
+    ctx.fillText(label, center, 515, step - 28);
+  });
+  ctx.restore();
+}
 
+function drawShareMix(ctx, data, { pal, sans, tr }, x, y, width) {
+  const { total, categories } = data.stats;
+  const visible = categories.filter((c) => c.count > 0);
+  if (!total || !visible.length) return;
+  ctx.save();
+  roundRectPath(ctx, x, y, width, 15, 8);
+  ctx.clip();
+  let seen = 0;
+  for (const category of visible) {
+    const start = x + (width * seen) / total;
+    seen += category.count;
+    ctx.fillStyle = category.color;
+    ctx.fillRect(start, y, x + (width * seen) / total - start + 0.5, 15);
+  }
+  ctx.restore();
+
+  const percent = new Intl.NumberFormat(data.locale, {
+    style: "percent",
+    maximumFractionDigits: 1,
+  });
+  const columns =
+    visible.length <= 3 ? visible.length : Math.ceil(visible.length / 2);
+  const step = (width + 30) / columns;
+  ctx.save();
+  ctx.textBaseline = "middle";
+  visible.forEach((cat, i) => {
+    const left = x + (i % columns) * step,
+      top = y + (visible.length <= 3 ? 64 : 45) + Math.floor(i / columns) * 36;
+    const right = left + step - 30;
+    const share =
+      cat.percent < 0.05
+        ? "<" + percent.format(0.001)
+        : percent.format(cat.percent / 100);
+    ctx.fillStyle = cat.color;
+    ctx.beginPath();
+    ctx.arc(left + 6, top, 6, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = pal.ink;
+    ctx.textAlign = "right";
+    ctx.font = "650 21px " + sans;
+    ctx.fillText(share, right, top);
+    const labelWidth = right - left - 34 - ctx.measureText(share).width;
+    ctx.fillStyle = pal.inkSoft;
+    ctx.textAlign = "left";
+    ctx.font = "500 20px " + sans;
+    ctx.fillText(shareCategoryLabel(cat, tr), left + 23, top, labelWidth);
+  });
+  ctx.restore();
+}
+
+function drawShareBadges(
+  ctx,
+  data,
+  { pal, sans, tr, fmt, pad, width, box, badgeImages },
+  y,
+) {
+  const height = 1418 - y;
+  box(pad, y, width, height, 26);
+  const left = pad + 26;
   ctx.fillStyle = pal.ink;
-  ctx.font = `700 18px ${sans}`;
-  ctx.fillText(tr("nav-milestones"), pad + innerPad, y + 22);
-
-  // Right milestone summary
-  ctx.textAlign = "right";
-  const tierSummary = data.tierCounts
-    .map((t) =>
+  ctx.font = "700 25px " + sans;
+  ctx.fillText(tr("share-lifetime-milestones"), left, y + 24, 378);
+  const summary = [
+    tr("share-milestones-unlocked", {
+      unlocked: data.unlockedCount,
+      total: data.milestones.length,
+    }),
+    ...data.tierCounts.map((t) =>
       tr("share-tier-count", {
         count: t.count,
         tier: tr("milestone-tier-" + t.name.toLowerCase()),
       }),
-    )
-    .join(" · ");
-  const unlockedLabel = tr("share-milestones-unlocked", {
-    unlocked: data.unlockedCount,
-    total: data.milestones.length,
-  });
+    ),
+  ].join("  ·  ");
   ctx.fillStyle = pal.accent;
-  ctx.font = `700 14px ${sans}`;
-  ctx.fillText(
-    tierSummary ? `${unlockedLabel}  ·  ${tierSummary}` : unlockedLabel,
-    pad + contentW - innerPad,
-    y + 24,
-  );
+  ctx.font = "600 20px " + sans;
+  ctx.textAlign = "right";
+  ctx.fillText(summary, pad + width - 26, y + 27, 510);
   ctx.textAlign = "left";
 
-  // 3 columns x 2 rows medallions
-  const badgeCols = 3;
-  const slotW = (contentW - innerPad * 2) / badgeCols;
-  const rowTops = [y + 64, y + 202];
-  const medalR = 42;
-
-  (data.showcaseMilestones || data.milestones).slice(0, 6).forEach((m, idx) => {
-    const colIdx = idx % badgeCols;
-    const rowIdx = Math.floor(idx / badgeCols);
-    const sx = pad + innerPad + colIdx * slotW;
-    const sy = rowTops[rowIdx];
-
-    const medalCx = sx + medalR + 4;
-    const medalCy = sy + medalR + 10;
+  const slot = (width - 36) / 3;
+  const gap = (height - 82) / 2;
+  const radius = 54;
+  data.showcaseMilestones.forEach((m, index) => {
+    const x = left + (index % 3) * slot;
+    const center = y + 65 + gap * (Math.floor(index / 3) + 0.5);
     drawMedallionCanvas(
       ctx,
-      medalCx,
-      medalCy,
-      medalR,
+      x + radius,
+      center,
+      radius,
       m,
-      badgeImages.get(m.id) || null,
+      badgeImages.get(m.id),
     );
-
-    const textX = sx + medalR * 2 + 20;
-    const textMaxW = slotW - (medalR * 2 + 28);
-
-    // Badge title
+    const textX = x + 2 * radius + 16,
+      max = slot - 2 * radius - 32;
     ctx.fillStyle = m.unlocked ? pal.ink : pal.muted;
-    ctx.font = `700 16px ${sans}`;
+    ctx.font = "700 22px " + sans;
+    ctx.fillText(tr("milestone-" + m.id + "-title"), textX, center - 50, max);
+    const tier = tr("milestone-tier-" + m.tierName.toLowerCase());
+    ctx.font = "650 17px " + sans;
+    const pill = Math.min(max, ctx.measureText(tier).width + 22);
+    box(textX, center - 14, pill, 30, 10, pal.tierBg[m.tier]);
+    ctx.fillStyle = pal.tierInk[m.tier];
+    ctx.fillText(tier, textX + 11, center - 10, pill - 22);
+    ctx.font = "500 18px " + sans;
+    ctx.fillStyle = pal.inkSoft;
     ctx.fillText(
-      truncateText(ctx, tr("milestone-" + m.id + "-title"), textMaxW),
+      fmt(m.metric) + " " + tr("milestone-" + m.id + "-unit"),
       textX,
-      sy + 12,
-    );
-
-    // Tier pill
-    const tierLabel = tr("milestone-tier-" + String(m.tierName).toLowerCase());
-    ctx.font = `700 11px ${sans}`;
-    const badgeText = isZh ? tierLabel : tierLabel.toUpperCase();
-    const tW = ctx.measureText(badgeText).width + 16;
-    roundRectPath(ctx, textX, sy + 40, tW, 22, 11);
-    ctx.fillStyle = pal.tierBg[m.tier] || pal.tierBg[0];
-    ctx.fill();
-    ctx.fillStyle = pal.tierInk[m.tier] || pal.tierInk[0];
-    ctx.textBaseline = "middle";
-    ctx.fillText(badgeText, textX + 8, sy + 51.5);
-    ctx.textBaseline = "top";
-
-    // Metric value + unit
-    ctx.fillStyle = pal.muted;
-    ctx.font = `500 13px ${sans}`;
-    ctx.fillText(
-      truncateText(
-        ctx,
-        `${fmt(m.metric)} ${tr("milestone-" + m.id + "-unit")}`,
-        textMaxW,
-      ),
-      textX,
-      sy + 72,
+      center + 28,
+      max,
     );
   });
+}
 
-  // 6. Link-free research keepsake footer
-  drawPosterFooter(ctx, {
-    width: CARD_WIDTH,
-    y: y + badgeCardH + 26,
-    pad,
+function renderShareCard(
+  canvas,
+  data,
+  { badgeImages = new Map(), agentImages = new Map(), tr = (id) => id } = {},
+) {
+  canvas.width = CARD_WIDTH;
+  canvas.height = CARD_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  const pal = PALETTES[data.theme] || PALETTES.editorial;
+  const sans = fontStack(data.locale);
+  const pad = 64,
+    width = CARD_WIDTH - 2 * pad;
+  const number = new Intl.NumberFormat(data.locale);
+  function box(
+    x,
+    y,
+    w,
+    h,
+    r,
+    fill = pal.card,
+    border = fill === pal.card ? pal.cardBorder : null,
+  ) {
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (border) {
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  const style = {
     pal,
     sans,
-    data,
+    fmt: (n) => number.format(n),
+    tr,
+    pad,
+    width,
+    box,
+    badgeImages,
+    agentImages,
+  };
+  drawPosterBackdrop(ctx, CARD_WIDTH, CARD_HEIGHT, data.theme, pal);
+  ctx.textBaseline = "top";
+  drawShareHeader(ctx, data, style);
+  drawShareStats(ctx, data, style);
+  if (data.collaboration) drawCollaboration(ctx, data, style);
+
+  const top = data.collaboration ? 580 : 473;
+  const height = (data.collaboration ? 424 : 476) - (data.stats.total ? 0 : 90);
+  box(pad, top, width, height, 26);
+  const chartHeight = height - (data.stats.total ? 169 : 52);
+  drawShareRhythm(ctx, data.rhythm, {
+    x: pad + 26,
+    y: top + 24,
+    width: width - 52,
+    height: chartHeight,
+    pal,
+    sans,
+    locale: data.locale,
     tr,
   });
+  drawShareMix(ctx, data, style, pad + 26, top + chartHeight + 47, width - 52);
+  drawShareBadges(ctx, data, style, top + height + 22);
 
+  ctx.fillStyle = pal.divider;
+  ctx.fillRect(pad, 1441, width, 2);
+  ctx.font = "500 23px " + fontStack(data.locale, true);
+  ctx.fillStyle = pal.inkSoft;
+  ctx.fillText(tr("share-footer-reflection"), pad, 1466, 516);
+  ctx.textAlign = "right";
+  ctx.font = "500 19px " + sans;
+  ctx.fillStyle = pal.muted;
+  ctx.fillText(tr("share-footer-local"), pad + width, 1470, 410);
   return canvas;
 }
 
@@ -2506,22 +2538,19 @@ function attach(ui, zotero, win) {
   const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
   const make = (tag, cls, text) => ui.node(tag, cls, text);
   const badgeCache = new Map();
+  const agentCache = new Map();
   let modal = null;
   let restoreFocus = null;
+  let openRequest = 0;
 
-  async function ensureBadgeImages(milestones) {
-    await Promise.all(
-      milestones.map(async (m) => {
-        if (badgeCache.has(m.id)) return;
-        const url = ui.badgeArtUrl ? ui.badgeArtUrl(m) : m.art;
-        const img = await loadImage(url, win);
-        if (img) badgeCache.set(m.id, img);
-      }),
-    );
-    return badgeCache;
+  async function ensureImage(cache, id, url) {
+    if (cache.has(id)) return;
+    const img = await loadImage(url, win);
+    if (img) cache.set(id, img);
   }
 
   function closeShareDialog() {
+    openRequest++;
     if (!modal) return;
     modal.remove();
     modal = null;
@@ -2543,7 +2572,9 @@ function attach(ui, zotero, win) {
     getMilestonesForImages,
   }) {
     // The all-time scope and milestone badges need the full timeline.
+    const request = ++openRequest;
     await ui.ensureAllActivities?.();
+    if (request !== openRequest) return;
     closeShareDialog();
     restoreFocus = doc.activeElement;
 
@@ -2568,11 +2599,12 @@ function attach(ui, zotero, win) {
       selection: showDashboardControls ? ui.currentShareSelection() : null,
       displayName: String(readPref(zotero, "shareName", "") || ""),
       includeTopCollection: false,
+      showAgentIcons: false,
       includeFocusDetails: false,
       selectedBadgeIds: showDashboardControls ? readSavedBadges() : [],
     };
 
-    modal = make("div", "dialog-backdrop share-backdrop");
+    const backdrop = make("div", "dialog-backdrop share-backdrop");
     const panel = make("section", "dashboard-dialog share-dialog");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
@@ -2581,21 +2613,41 @@ function attach(ui, zotero, win) {
 
     const header = make("div", "dialog-heading share-dialog-heading");
     const titleGroup = make("div", "share-title-group");
-    titleGroup.append(
-      make("h2", "", tr(titleId)),
-      make("p", "share-modal-subtitle", tr(subtitleId)),
+    const subtitle = make(
+      "p",
+      "share-modal-subtitle",
+      showDashboardControls ? "" : tr(subtitleId),
     );
+    subtitle.id = "share-summary";
+    panel.setAttribute("aria-describedby", subtitle.id);
+    titleGroup.append(make("h2", "", tr(titleId)), subtitle);
+    const zoomBtn = make("button", "share-zoom");
+    zoomBtn.type = "button";
+    const zoomLabel = make("span", "", tr("share-preview-zoom"));
+    zoomBtn.append(ui.icon("search"), zoomLabel);
     const closeBtn = make("button", "dialog-close", "×");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", tr("dialog-close"));
     closeBtn.addEventListener("click", closeShareDialog);
-    header.append(titleGroup, closeBtn);
+    header.append(titleGroup, zoomBtn);
+    if (ui.dialogGuide) {
+      const chapter = showDashboardControls
+        ? "share"
+        : showReportControls
+          ? "reports"
+          : "milestones";
+      header.append(ui.dialogGuide(chapter));
+    }
+    header.append(closeBtn);
 
     const layout = make("div", "share-layout");
 
     // Left: live preview
     const previewPane = make("div", "share-preview-pane");
-    const previewFrame = make("div", previewFrameClass);
+    const previewFrame = make("button", previewFrameClass);
+    previewFrame.type = "button";
+    previewFrame.setAttribute("aria-label", tr("share-preview-zoom"));
+    previewFrame.setAttribute("aria-describedby", subtitle.id);
     const canvas = make("canvas", "share-canvas");
     canvas.width = cardWidth;
     canvas.height = cardHeight;
@@ -2605,15 +2657,48 @@ function attach(ui, zotero, win) {
 
     // Right: controls & actions
     const controls = make("div", "share-controls");
+    const options = make("div", "share-options");
+    let zoomOrigin = null;
+    function setZoom(origin) {
+      const zoomed = Boolean(origin);
+      const previous = zoomOrigin;
+      zoomOrigin = origin;
+      panel.classList.toggle("share-expanded", zoomed);
+      controls.hidden = actions.hidden = zoomed;
+      zoomLabel.textContent = tr(
+        zoomed ? "share-preview-fit" : "share-preview-zoom",
+      );
+      previewFrame.setAttribute("aria-label", zoomLabel.textContent);
+      previewPane.scrollTop = 0;
+      previewPane.tabIndex = zoomed ? 0 : -1;
+      if (zoomed) previewPane.focus();
+      else previous.focus();
+    }
+    for (const trigger of [zoomBtn, previewFrame]) {
+      trigger.addEventListener("click", () =>
+        setZoom(zoomOrigin ? null : trigger),
+      );
+    }
 
     const fieldGroup = (labelId, content) => {
       const group = make("div", "share-field");
-      group.append(make("div", "share-field-label", tr(labelId)), content);
+      const label = make(
+        content.id ? "label" : "div",
+        "share-field-label",
+        tr(labelId),
+      );
+      if (content.id) {
+        label.htmlFor = content.id;
+      } else {
+        content.setAttribute("role", "group");
+        content.setAttribute("aria-label", tr(labelId));
+      }
+      group.append(label, content);
       return group;
     };
 
     // Style selector
-    const styleToggle = make("div", "segmented share-segmented");
+    const styleToggle = make("div", "share-segmented");
     const styleButtons = [
       ["editorial", "share-style-editorial"],
       ["forest", "share-style-forest"],
@@ -2633,12 +2718,28 @@ function attach(ui, zotero, win) {
     const scopeButtons = [];
     let scopeToggle = null;
     let privacyRow = null;
+    let agentRow = null;
+    let collectionName = null;
     let badgeSection = null;
+    let badgeStrip = null;
     let badgeChips = [];
     let badgeStatusEl = null;
     let badgeResetBtn = null;
+    const shareCheckbox = (id, property) => {
+      const row = make("label", "share-checkbox");
+      const input = make("input", "");
+      input.type = "checkbox";
+      input.id = id;
+      input.checked = state[property];
+      input.addEventListener("change", () => {
+        state[property] = input.checked;
+        redraw();
+      });
+      row.append(input, make("span", "", tr(id)));
+      return row;
+    };
     if (showDashboardControls) {
-      scopeToggle = make("div", "segmented share-segmented");
+      scopeToggle = make("div", "share-segmented");
       [
         ["all", "share-scope-all"],
         ["current", "share-scope-current"],
@@ -2676,8 +2777,29 @@ function attach(ui, zotero, win) {
       badgeHeader.append(
         make("div", "share-field-label", tr("share-badges-label")),
       );
-      const badgeMeta = make("div", "share-badge-meta");
-      badgeStatusEl = make("span", "");
+      badgeStatusEl = make("span", "share-badge-meta");
+      badgeStatusEl.setAttribute("aria-live", "polite");
+      const badgeEdit = make(
+        "button",
+        "share-badge-edit",
+        tr("share-badges-edit"),
+      );
+      badgeEdit.type = "button";
+      const badgeEditor = make("div", "share-badge-editor");
+      badgeEditor.id = "share-badge-editor";
+      badgeEditor.hidden = true;
+      badgeEdit.setAttribute("aria-controls", badgeEditor.id);
+      badgeEdit.setAttribute("aria-expanded", "false");
+      badgeEdit.addEventListener("click", () => {
+        badgeEditor.hidden = !badgeEditor.hidden;
+        badgeEdit.setAttribute("aria-expanded", String(!badgeEditor.hidden));
+        badgeEdit.textContent = tr(
+          badgeEditor.hidden ? "share-badges-edit" : "share-badges-done",
+        );
+        if (!badgeEditor.hidden)
+          badgeEditor.scrollIntoView?.({ block: "nearest" });
+      });
+      badgeStrip = make("div", "share-badge-strip");
       badgeResetBtn = make(
         "button",
         "share-badge-reset",
@@ -2689,9 +2811,9 @@ function attach(ui, zotero, win) {
         writePref(zotero, "shareBadges", "[]");
         syncControls();
         redraw();
+        badgeEdit.focus();
       });
-      badgeMeta.append(badgeStatusEl, badgeResetBtn);
-      badgeHeader.append(badgeMeta);
+      badgeHeader.append(badgeStatusEl, badgeEdit);
 
       const badgePicker = make("div", "share-badge-picker");
       badgeChips = availableBadges.map((m) => {
@@ -2699,8 +2821,10 @@ function attach(ui, zotero, win) {
         chip.type = "button";
         chip.dataset.badgeId = m.id;
         chip.dataset.tier = String(m.tier || 0);
+        const marker = make("span", "share-badge-dot");
+        marker.setAttribute("aria-hidden", "true");
         chip.append(
-          make("span", "share-badge-dot"),
+          marker,
           make("span", "", tr("milestone-" + m.id + "-title")),
         );
         chip.addEventListener("click", () => {
@@ -2723,41 +2847,26 @@ function attach(ui, zotero, win) {
           redraw();
         });
         badgePicker.append(chip);
-        return chip;
+        return { chip, marker };
       });
 
-      badgeSection.append(
-        badgeHeader,
-        badgePicker,
-        make("p", "share-badge-hint", tr("share-badges-hint")),
-      );
+      const hint = make("div", "share-badge-hint");
+      hint.append(make("span", "", tr("share-badges-hint")), badgeResetBtn);
+      badgeEditor.append(badgePicker, hint);
+      badgeSection.append(badgeHeader, badgeStrip, badgeEditor);
 
-      privacyRow = make("label", "share-checkbox");
-      const collectionCheck = make("input", "");
-      collectionCheck.type = "checkbox";
-      collectionCheck.id = "share-include-collection";
-      collectionCheck.checked = state.includeTopCollection;
-      collectionCheck.addEventListener("change", () => {
-        state.includeTopCollection = collectionCheck.checked;
-        redraw();
-      });
-      privacyRow.append(
-        collectionCheck,
-        make("span", "", tr("share-include-collection")),
+      agentRow = shareCheckbox("share-show-agent-icons", "showAgentIcons");
+      privacyRow = shareCheckbox(
+        "share-include-collection",
+        "includeTopCollection",
       );
+      collectionName = make("p", "share-collection-name");
+      collectionName.hidden = true;
+      collectionName.setAttribute("aria-live", "polite");
     } else if (showReportControls) {
-      privacyRow = make("label", "share-checkbox");
-      const focusCheck = make("input", "");
-      focusCheck.type = "checkbox";
-      focusCheck.id = "share-report-include-focus";
-      focusCheck.checked = state.includeFocusDetails;
-      focusCheck.addEventListener("change", () => {
-        state.includeFocusDetails = focusCheck.checked;
-        redraw();
-      });
-      privacyRow.append(
-        focusCheck,
-        make("span", "", tr("share-report-include-focus")),
+      privacyRow = shareCheckbox(
+        "share-report-include-focus",
+        "includeFocusDetails",
       );
     }
 
@@ -2780,12 +2889,14 @@ function attach(ui, zotero, win) {
     const saveBtn = make("button", "share-btn share-btn-primary");
     saveBtn.type = "button";
     saveBtn.id = "share-save-png";
-    saveBtn.append(ui.icon("download"), make("span", "", tr("share-save-png")));
+    const saveLabel = make("span", "", tr("share-loading-images"));
+    saveBtn.append(ui.icon("download"), saveLabel);
 
     const secondaryRow = make("div", "share-actions-secondary");
     const copyImgBtn = make("button", "share-btn share-btn-secondary");
     copyImgBtn.type = "button";
     copyImgBtn.id = "share-copy-image";
+    saveBtn.disabled = copyImgBtn.disabled = true;
     copyImgBtn.append(
       ui.icon("copy"),
       make("span", "", tr("share-copy-image")),
@@ -2805,21 +2916,26 @@ function attach(ui, zotero, win) {
     const feedback = make("p", "share-feedback");
     feedback.setAttribute("role", "status");
     feedback.setAttribute("aria-live", "polite");
+    actions.append(feedback);
 
     controls.append(fieldGroup("share-style-label", styleToggle));
     if (scopeToggle) {
       controls.append(fieldGroup("share-scope-label", scopeToggle));
     }
-    controls.append(fieldGroup("share-name-label", nameInput));
     if (badgeSection) controls.append(badgeSection);
-    if (privacyRow) controls.append(privacyRow);
-    controls.append(actions, feedback);
+    const identity = fieldGroup("share-name-label", nameInput);
+    if (agentRow) identity.append(agentRow);
+    if (privacyRow) identity.append(privacyRow);
+    if (collectionName) identity.append(collectionName);
+    controls.append(identity);
 
-    layout.append(previewPane, controls);
+    options.append(previewPane, controls);
+    layout.append(options, actions);
     panel.append(header, layout);
-    modal.append(panel);
+    backdrop.append(panel);
 
     let latestData = null;
+    let shownBadges = "";
 
     function setFeedback(text, kind = "") {
       feedback.textContent = text;
@@ -2838,21 +2954,15 @@ function attach(ui, zotero, win) {
         btn.setAttribute("aria-pressed", String(selected));
       });
       if (badgeChips.length) {
-        const chosen = new Set(state.selectedBadgeIds);
         const full = state.selectedBadgeIds.length >= 6;
-        badgeChips.forEach((chip) => {
-          const selected = chosen.has(chip.dataset.badgeId);
+        badgeChips.forEach(({ chip, marker }) => {
+          const index = state.selectedBadgeIds.indexOf(chip.dataset.badgeId);
+          const selected = index >= 0;
+          marker.textContent = selected ? String(index + 1) : "";
           chip.classList.toggle("selected", selected);
           chip.setAttribute("aria-pressed", String(selected));
           chip.disabled = !selected && full;
         });
-        if (badgeStatusEl) {
-          badgeStatusEl.textContent = state.selectedBadgeIds.length
-            ? tr("share-badges-count", {
-                count: state.selectedBadgeIds.length,
-              })
-            : tr("share-badges-auto");
-        }
         if (badgeResetBtn) {
           badgeResetBtn.hidden = state.selectedBadgeIds.length === 0;
         }
@@ -2861,6 +2971,43 @@ function attach(ui, zotero, win) {
 
     function redraw() {
       latestData = renderPoster(canvas, state);
+      if (!showDashboardControls) return;
+      agentRow.hidden = !latestData.hasAgentIcons;
+      const { scopeLabel, locale, stats, topCollection, showcaseMilestones } =
+        latestData;
+      subtitle.textContent = tr("share-preview-summary", {
+        scope: scopeLabel,
+        count: new Intl.NumberFormat(locale).format(stats.total),
+      });
+      collectionName.hidden = !state.includeTopCollection;
+      collectionName.textContent = state.includeTopCollection
+        ? topCollection?.name || tr("share-collection-empty")
+        : "";
+      const picked = state.selectedBadgeIds.length;
+      const key = picked + ":" + showcaseMilestones.map((m) => m.id).join(",");
+      if (shownBadges === key) return;
+      shownBadges = key;
+      badgeStatusEl.textContent = picked
+        ? tr("share-badges-mix", {
+            picked,
+            auto: showcaseMilestones.length - picked,
+          })
+        : tr("share-badges-auto");
+      badgeStrip.replaceChildren(
+        ...showcaseMilestones.map((m, i) => {
+          const item = make("span", "share-badge-slot");
+          item.dataset.badgeId = m.id;
+          item.title = tr("milestone-" + m.id + "-title");
+          item.setAttribute("role", "img");
+          item.setAttribute("aria-label", item.title);
+          item.append(
+            ui.createMedallion?.(m) || ui.icon("award"),
+            make("span", "share-badge-name", item.title),
+          );
+          if (i < picked) item.append(make("span", "share-badge-index", i + 1));
+          return item;
+        }),
+      );
     }
 
     saveBtn.addEventListener("click", async () => {
@@ -2923,20 +3070,21 @@ function attach(ui, zotero, win) {
       }
     });
 
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) closeShareDialog();
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeShareDialog();
     });
-    modal.addEventListener("keydown", (e) => {
+    backdrop.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeShareDialog();
+        if (zoomOrigin) setZoom(null);
+        else closeShareDialog();
         return;
       }
       if (e.key !== "Tab") return;
       const focusable = [
         ...panel.querySelectorAll('button,input,[tabindex="0"],a[href],select'),
-      ].filter((el) => !el.disabled && !el.hidden);
+      ].filter((el) => !el.disabled && !el.closest("[hidden]"));
       if (!focusable.length) return;
       if (
         e.shiftKey &&
@@ -2950,18 +3098,33 @@ function attach(ui, zotero, win) {
       }
     });
 
-    doc.querySelector(".app-shell")?.setAttribute("inert", "");
-    doc.documentElement.append(modal);
     syncControls();
     redraw();
+    modal = backdrop;
+    doc.querySelector(".app-shell")?.setAttribute("inert", "");
+    doc.documentElement.append(backdrop);
     panel.focus();
 
-    await ensureBadgeImages(getMilestonesForImages());
-    if (modal) redraw();
+    // Load the small set of packaged logos once, alongside badge artwork.
+    // Switching scope or hiding logos can then redraw synchronously before export.
+    const artwork = getMilestonesForImages().map((m) =>
+      ensureImage(badgeCache, m.id, ui.badgeArtUrl ? ui.badgeArtUrl(m) : m.art),
+    );
+    if (showDashboardControls) {
+      for (const id of agentClients)
+        artwork.push(ensureImage(agentCache, id, clientIcon(id)));
+    }
+    await Promise.all(artwork);
+    if (modal !== backdrop) return;
+    redraw();
+    saveLabel.textContent = tr("share-save-png");
+    saveBtn.disabled = copyImgBtn.disabled = false;
   }
 
   async function openShareDialog() {
     ui.recordTelemetryFeature?.("share");
+    const scopes = new Map();
+    const now = new Date();
     return openShareModal({
       titleId: "share-modal-title",
       subtitleId: "share-modal-subtitle",
@@ -2971,28 +3134,34 @@ function attach(ui, zotero, win) {
       showDashboardControls: true,
       getFilename: (stamp) => `zotracer-card-${stamp}.png`,
       renderPoster: (canvas, state) => {
-        const allRows = ui.workspaceRows
-          ? ui.workspaceRows("all")
-          : ui.activities || [];
-        const data = buildShareCardData({
-          model: ui.model,
-          allRows,
-          currentRows: state.selection.rows,
-          actor: state.selection.actor,
-          relations: ui.relations || [],
-          collections: ui.collections || [],
-          publications: ui.publications || [],
-          selectedBadgeIds: state.selectedBadgeIds,
-          rangeMode: state.rangeMode,
-          periodLabel: state.selection.periodLabel,
-          displayName: state.displayName,
-          includeTopCollection: state.includeTopCollection,
-          theme: state.theme,
-          locale: L10n ? L10n.locale() : "en-US",
-          tr,
-        });
+        if (!scopes.has(state.rangeMode)) {
+          scopes.set(
+            state.rangeMode,
+            prepareShareCard({
+              model: ui.model,
+              allRows: ui.workspaceRows
+                ? ui.workspaceRows("all")
+                : ui.activities || [],
+              currentRows: state.selection.rows,
+              actor: state.selection.actor,
+              range: state.selection.range,
+              filterLabel: state.selection.filterLabel,
+              periodLabel: state.selection.periodLabel,
+              relations: ui.relations,
+              collections: ui.collections,
+              publications: ui.publications,
+              lifetimeMilestones: ui.getMilestones?.(),
+              rangeMode: state.rangeMode,
+              locale: L10n.locale(),
+              tr,
+              now,
+            }),
+          );
+        }
+        const data = scopes.get(state.rangeMode)(state);
         renderShareCard(canvas, data, {
           badgeImages: badgeCache,
+          agentImages: agentCache,
           tr,
         });
         return data;

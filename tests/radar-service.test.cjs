@@ -139,6 +139,7 @@ async function fixture(t) {
     excluded: "",
     requests: [],
     usage: [],
+    feeds: 0,
     scans: 0,
     cursors: [],
     reply: JSON.stringify({
@@ -198,14 +199,15 @@ async function fixture(t) {
     },
     __imports: {
       "./subscriptions": {
-        readSubscriptionSources: async () => ({
-          sources: [{ libraryId: 7, name: "Feed" }],
-          issues: [],
-        }),
+        readSubscriptionSources: async () => {
+          state.feeds++;
+          return { sources: [{ libraryId: 7, name: "Feed" }], issues: [] };
+        },
       },
       "./collectionScope": {
         excludedItemKeys: async () => state.excluded,
-        filterMembers: (library) => library,
+        filterMembers: (library, excluded) =>
+          library.filter((p) => !excluded.includes(":key:" + p.key + '"')),
       },
       "./radarSources": {
         scanRadarSources: async (sources, cursors) => {
@@ -439,6 +441,109 @@ test("A fresh install waits for first use, defaults to a daily preview and never
   assert.equal(state.requests.length, 1);
 });
 
+test("A standalone profile works without subscriptions or a model and cannot opt in to a schedule", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  state.target = null;
+  repo.context = () =>
+    assert.fail("a profile does not need issue histories or feed cursors");
+  const initial = await service.profileOverview();
+  assert.equal(initial.profile.updatedAt, state.now);
+  assert.equal(initial.settings.profileCache.profile.updatedAt, state.now);
+  const draft = {
+    ...initial.settings,
+    days: 14,
+    pinned: [" networks ", "networks"],
+    muted: ["astronomy"],
+    profileEdits: { core: [" learning "], methods: [], other: "PRIVATE" },
+    enabledAt: state.now,
+    mode: "auto",
+    approvedEndpoint: target.endpoint,
+    approvalVersion: 2,
+    feedIds: [7],
+    time: "16:00",
+  };
+  const saved = await service.saveProfile(draft);
+  assert.equal(saved.enabledAt, 0);
+  assert.equal(saved.time, radarDefaults.time);
+  assert.equal(saved.feedIds, null);
+  assert.equal(saved.mode, "confirm");
+  assert.equal(saved.approvedEndpoint, "");
+  assert.equal(saved.approvalVersion, 0);
+  assert.deepEqual(Array.from(saved.pinned), ["networks"]);
+  assert.equal(saved.muted[0], "astronomy");
+  assert.equal(saved.profileEdits.core[0], "learning");
+  assert.equal(saved.profileEdits.methods.length, 0);
+  assert.doesNotMatch(JSON.stringify(saved), /PRIVATE/);
+  await assert.rejects(service.saveProfile({ ...draft, days: 91 }), /settings/);
+  state.now += 86400000;
+  await service.tick();
+  const updated = await service.profileOverview();
+  assert.equal(updated.profile.updatedAt, state.now);
+  assert.equal(updated.settings.days, 14);
+  assert.equal(updated.settings.enabledAt, 0);
+  assert.equal(updated.settings.profileEdits.core[0], "learning");
+  assert.equal(state.scans, 2);
+  assert.equal(state.feeds, 0);
+  assert.equal(state.requests.length, 0);
+});
+
+test("Independent profile and schedule drafts preserve each other's latest saved fields and approval", async (t) => {
+  const { service, state } = await fixture(t);
+  const old = (await service.profileOverview()).settings;
+  const auto = await service.configureSchedule(
+    {
+      ...old,
+      mode: "auto",
+      frequency: "weekdays",
+      time: "18:30",
+      feedIds: [7],
+    },
+    target,
+  );
+  state.now += 10000;
+  state.target.model = "changed";
+  const edited = await service.saveProfile({
+    ...old,
+    days: 7,
+    pinned: ["classroom"],
+    profileEdits: { core: ["education"] },
+  });
+  assert.equal(edited.enabledAt, auto.enabledAt);
+  assert.equal(edited.mode, "auto");
+  assert.equal(edited.time, "18:30");
+  assert.equal(edited.frequency, "weekdays");
+  assert.equal(edited.feedIds[0], 7);
+  assert.equal(edited.approvedModel, target.model);
+  assert.equal((await service.overview()).approvalNeeded, true);
+  const scheduled = await service.configureSchedule({
+    ...auto,
+    mode: "local",
+    limit: 1,
+  });
+  assert.equal(scheduled.limit, 1);
+  assert.equal(scheduled.days, 7);
+  assert.equal(scheduled.pinned[0], "classroom");
+  assert.equal(scheduled.profileEdits.core[0], "education");
+  assert.equal(state.requests.length, 0);
+});
+
+test("Saving a research profile invalidates an open AI preview until the new fields are reviewed", async (t) => {
+  const { service, state } = await fixture(t);
+  const { id, preview } = await service.refresh(true);
+  await service.saveProfile({
+    days: 30,
+    pinned: [],
+    muted: [],
+    profileEdits: { methods: ["network analysis"] },
+  });
+  await assert.rejects(service.confirm(id, preview.token), /approval/);
+  const next = await service.prepare(id);
+  assert.deepEqual(JSON.parse(next.content).profile.methods, [
+    "network analysis",
+  ]);
+  assert.equal(state.requests.length, 0);
+});
+
 test("Profile suggestions refresh weekly and on demand while edits, including explicit empty lists, take priority", async (t) => {
   const { service, state } = await fixture(t);
   const initial = await service.profile();
@@ -580,10 +685,275 @@ test("The automatic profile drops deleted representative titles before sending a
       highlights: 7,
     },
   ];
+  repo.profileActivity = async () =>
+    (await repo.signals()).map((s) => ({
+      ...s,
+      activeDays: ["2026-01-05"],
+      readingDays: ["2026-01-05"],
+      agentDays: [],
+      agentDetailDays: [],
+      agentReads: 0,
+      agentDetails: 0,
+    }));
   const profile = await service.profile();
   assert.equal(profile.representatives[0], "Old network observation");
+  assert.equal(
+    (await repo.settings()).profileCache.profile.representatives[0],
+    "Old network observation",
+  );
   state.library = [];
   const run = await service.refresh(true);
   assert.doesNotMatch(run.preview.content, /Old network observation/);
   assert.equal(run.profile.representatives.length, 0);
+  assert.equal((await service.profileOverview()).evidence.summary.papers, 0);
+});
+
+test("Radar displays the next regular local slot without enabling or running a scan", () => {
+  const { nextRadarRun } = loadTS("src/modules/radarService.ts");
+  const enabled = { ...daily, enabledAt: +monday - 60000 };
+  assert.equal(nextRadarRun(daily, monday), null);
+  assert.equal(nextRadarRun({ ...enabled, frequency: "manual" }, monday), null);
+  assert.equal(nextRadarRun(enabled, new Date(+monday - 1000)), +monday);
+  assert.equal(nextRadarRun(enabled, monday), +new Date(2026, 0, 6, 8, 30));
+  assert.equal(
+    nextRadarRun(
+      { ...enabled, frequency: "weekdays" },
+      new Date(2026, 0, 9, 8, 31),
+    ),
+    +new Date(2026, 0, 12, 8, 30),
+  );
+});
+
+test("Agent-supported interests reach the same local ranking and AI profile without disclosing activities", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  await service.configure({ ...daily, mode: "confirm" });
+  const local = {
+    ...paper(55),
+    libraryId: 1,
+    title: "Computer-supported collaborative learning in classrooms",
+  };
+  state.library = [local];
+  state.papers = [{ ...paper(1), title: "CSCL in different contexts" }];
+  const run = await service.refresh(true);
+  const before = run.preview.content;
+  const oldCache = JSON.stringify((await repo.settings()).profileCache);
+  const ranking = JSON.stringify(run.shortlist);
+  repo.profileActivity = async () => [
+    {
+      key: local.key,
+      libraryId: 1,
+      days: 0,
+      opens: 0,
+      lastAt: 0,
+      notes: 0,
+      comments: 0,
+      highlights: 0,
+      activeDays: [],
+      readingDays: [],
+      agentDays: ["2026-01-02", "2026-01-04"],
+      agentReads: 5,
+      agentDetails: 0,
+      agentDetailDays: [],
+    },
+  ];
+  const beforeScan = await service.profileOverview();
+  assert.equal(beforeScan.evidence.summary.agents, 0);
+  const next = await service.refresh(true);
+  const localView = await service.profileOverview();
+  assert.equal(localView.evidence.summary.agents, 5);
+  assert.equal(localView.refreshed, false);
+  assert.ok(localView.profile.emerging.includes("CSCL"));
+  assert.notEqual(
+    JSON.stringify((await repo.settings()).profileCache),
+    oldCache,
+  );
+  assert.notEqual(JSON.stringify(next.shortlist), ranking);
+  assert.equal(next.shortlist[0].tier, "watch");
+  assert.equal(next.shortlist[0].reasons[0].kind, "emerging");
+  assert.notEqual(next.preview.content, before);
+  assert.deepEqual(JSON.parse(next.preview.content).profile.emerging, ["CSCL"]);
+  assert.deepEqual(JSON.parse(next.preview.content).profile.representatives, [
+    local.title,
+  ]);
+  assert.doesNotMatch(
+    next.preview.content,
+    /agentReads|evidence|agentDays|agents|ranking|reasons|2026-01-02/,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(await service.get(next.id)),
+    /agentReads|evidence|agentDays|"ranking"/,
+  );
+  assert.equal((await service.prepare(run.id)).content, next.preview.content);
+  assert.equal(state.requests.length, 0);
+});
+test("an excluded item cannot return through its marked-useful feed copy", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  const seen = { ...paper(42), title: "AI" };
+  state.library = [{ ...seen, libraryId: 1 }];
+  repo.profileFeedback = async () => [{ paper: seen, at: state.now }];
+  assert.equal((await service.profileOverview()).evidence.summary.papers, 1);
+  state.excluded = '["library:1:key:KEY42"]';
+  const hidden = await service.profileOverview();
+  assert.equal(hidden.evidence.summary.papers, 0);
+  assert.equal(hidden.profile.recent.length, 0);
+});
+
+test("a useful vote for an excluded RSS copy cannot influence suggestions, matches or AI after a scope change", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  await service.configure({ ...daily, pinned: [], mode: "confirm" });
+  const original = {
+    ...paper(77),
+    title: "Adolescent friendship in virtual classrooms",
+  };
+  state.papers = [original];
+  const first = await service.refresh();
+  await service.feedback(first.id, first.items[0].id, "more");
+  const liked = await service.profileOverview();
+  assert.equal(liked.evidence.summary.feedback, 1);
+  state.now += 86400000;
+  state.library = [{ ...original, itemId: 541, libraryId: 1, key: "SAVED" }];
+  state.excluded = '["library:1:key:SAVED"]';
+  state.papers = [
+    { ...paper(88), title: "Adolescent friendship across cultures" },
+  ];
+  const run = await service.refresh(true);
+  const settings = await repo.settings();
+  const view = await service.profileOverview();
+  assert.equal(view.evidence.summary.papers, 0);
+  assert.equal(run.items[0].tier, "explore");
+  assert.equal(run.items[0].reasons.length, 0);
+  assert.doesNotMatch(
+    JSON.stringify([
+      settings.profileCache,
+      JSON.parse(run.preview.content).profile,
+    ]),
+    /adolescent|virtual/i,
+  );
+  assert.equal(state.requests.length, 0);
+});
+
+test("less hides only the original, downranks related work, and invalidates an open preview even on same-day rescans", async (t) => {
+  const { service, state } = await fixture(t);
+  await service.configure({
+    ...daily,
+    pinned: [],
+    mode: "confirm",
+    profileEdits: { core: ["同伴互评", "teaching interaction"] },
+  });
+  state.papers = [
+    { ...paper(1), title: "Peer assessment in classrooms" },
+    { ...paper(2), title: "同伴互评与学习动机" },
+    { ...paper(3), title: "Teaching interaction in primary schools" },
+  ];
+  const first = await service.refresh(true);
+  const original = first.items.find((e) => e.paper.itemId === 1);
+  await service.feedback(first.id, original.id, "less");
+  await assert.rejects(
+    service.confirm(first.id, first.preview.token),
+    /approval/,
+  );
+  const { papers } = JSON.parse((await service.prepare(first.id)).content);
+  assert.equal(papers.length, 2);
+  assert.ok(papers.every((p) => p.title !== original.paper.title));
+  const view = await service.profileOverview();
+  assert.equal(view.evidence.summary.feedback, 0);
+  const next = await service.refresh(true);
+  assert.equal(next.items[0].paper.itemId, 3);
+  assert.equal(next.items[1].tier, "watch");
+  assert.doesNotMatch(
+    next.preview.content,
+    /"(reduced|ranking|feedback|_radarSimilar)":/,
+  );
+  assert.equal(state.requests.length, 0);
+});
+
+test("reopening a pending issue does not resurrect an arrival picked on a later day", async (t) => {
+  const { service, state } = await fixture(t);
+  state.papers = [
+    { ...paper(1), title: "Networks on Monday" },
+    { ...paper(2), title: "Networks on Tuesday" },
+  ];
+  await service.configure({ ...daily, mode: "confirm", limit: 1 });
+  const first = await service.refresh();
+  assert.equal(first.items.length, 1);
+  assert.equal(first.candidateIds.length, 2);
+  state.now += 86400000;
+  const next = await service.refresh();
+  assert.equal(next.items.length, 1);
+  const preview = await service.prepare(first.id);
+  assert.deepEqual(
+    JSON.parse(preview.content).papers.map((p) => p.title),
+    [first.items[0].paper.title],
+  );
+  assert.equal(state.requests.length, 0);
+});
+
+test("an edited list keeps the original draft but an excluded title never enters ranking or AI", async (t) => {
+  const { service, state, repo } = await fixture(t);
+  state.library = [
+    { ...paper(44), libraryId: 1, title: "Learning analytics for teachers" },
+  ];
+  state.excluded = '["library:1:key:KEY44"]';
+  state.papers = [
+    { ...paper(1), title: "Learning analytics in the classroom" },
+  ];
+  const representatives = ["Learning analytics for teachers", "Personal title"];
+  await service.configure({
+    ...daily,
+    pinned: [],
+    mode: "confirm",
+    profileEdits: { representatives },
+  });
+  const result = await service.refresh(true);
+  assert.deepEqual(JSON.parse(result.preview.content).profile.representatives, [
+    "Personal title",
+  ]);
+  assert.equal(result.items.length, 0);
+  assert.deepEqual(
+    Array.from((await repo.settings()).profileEdits.representatives),
+    representatives,
+  );
+  assert.equal(state.requests.length, 0);
+});
+
+test("a bilingual pinned match in an abstract survives the screening boundary from end to end", async (t) => {
+  const { service, state } = await fixture(t);
+  await service.configure({ ...daily, mode: "confirm", pinned: ["SAOM"] });
+  state.papers = Array.from({ length: 31 }, (_, i) => paper(i + 1));
+  const picked = state.papers[27];
+  picked.title = "Classroom friendships";
+  picked.abstract =
+    "A longitudinal study using stochastic actor-oriented models to measure change.";
+  const run = await service.refresh(true);
+  assert.equal(run.items[0].paper.itemId, picked.itemId);
+  const preview = JSON.parse(run.preview.content);
+  const reviewed = [];
+  state.reply = ({ body }) => {
+    const message = body.messages[1].content;
+    assert.doesNotMatch(
+      message,
+      /reduced|ranking|reasons|agentReads|agentActions|agentDays/,
+    );
+    const { papers } = JSON.parse(message);
+    reviewed.push(papers);
+    if (!("abstract" in papers[0])) return '{"scores":[]}';
+    return JSON.stringify({
+      priority: [
+        { id: papers[0].id, summary: "Study", why: "Method", focus: "Design" },
+      ],
+      watch: [],
+    });
+  };
+  const report = await service.confirm(run.id, run.preview.token);
+  assert.deepEqual(
+    reviewed.map((p) => p.length),
+    [31, 1],
+  );
+  assert.deepEqual(
+    reviewed[1][0],
+    preview.papers.find((p) => p.title === picked.title),
+  );
+  assert.equal(report.items[0].reasons[0].kind, "pinned");
+  assert.equal(report.items[0].paper.itemId, picked.itemId);
+  assert.equal(report.items[0].ranking, undefined);
 });

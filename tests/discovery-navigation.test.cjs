@@ -32,6 +32,7 @@ test("dashboard pages keep help in the header and metrics next to their content"
     "connectors-toolbar",
     "mcp-refresh",
     "settings-toolbar",
+    "profile-toolbar",
     "discovery-toolbar",
   ])
     before(id, "workspace-scroll");
@@ -42,11 +43,17 @@ test("dashboard pages keep help in the header and metrics next to their content"
   assert.match(markup, /id="dashboard-version"\s+hidden="hidden"/);
 });
 
-test("Literature Radar is the only Discovery destination", () => {
+test("Discovery presents a standalone research profile immediately before Literature Radar", () => {
   const s = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   const at = (x) => s.indexOf(x);
   assert.ok(at('data-view="rankings"') < at("nav-caption-discovery"));
-  assert.ok(at("nav-caption-discovery") < at('data-view="insights"'));
+  assert.ok(at("nav-caption-discovery") < at('data-view="profile"'));
+  assert.ok(at('data-view="profile"') < at('data-view="insights"'));
+  assert.match(
+    s,
+    /id="view-profile"[^>]+data-l10n-aria-label="view-profile-title"/,
+  );
+  assert.match(s, /id="profile-open-radar"[^>]*data-go="insights"/);
   assert.ok(at('data-view="insights"') < at("nav-caption-tools"));
   assert.match(s, /id="view-insights"/);
   assert.doesNotMatch(s, /rediscover|wander/i);
@@ -75,6 +82,9 @@ test("retired links leave the dashboard in place and Radar links still select an
   await ui.init();
   assert.equal(ui.view, "overview");
   assert.equal(ui.rediscoverFocus, undefined);
+  context.ZoTracerDashboardView({ view: "profile" });
+  assert.equal(ui.view, "profile");
+  assert.equal(ui.isDiscoveryView(), true);
   context.ZoTracerDashboardView({
     view: "insights",
     radarRun: "daily-2026-12-01",

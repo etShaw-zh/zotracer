@@ -67,9 +67,20 @@ const proxy = {
   },
   response: { jsonrpc: "2.0", id: 0, result: output },
 };
+const trae = {
+  ...call,
+  workspace_roots: ["/private/project"],
+  llm_tool_name: "private tool alias",
+};
 const samples = {
   codex: call,
   "claude-code": call,
+  "minimax-code": {
+    ...call,
+    tool_response: { ...output, details: { mcp: output } },
+  },
+  workbuddy: { ...call, tool_response: output.content },
+  trae,
   cursor: { ...cursor, tool_use_id: call.tool_use_id },
   antigravity,
   "grok-build": grok,
@@ -78,7 +89,7 @@ const samples = {
   proxy,
 };
 
-test("all seven clients and a JSON-RPC proxy produce signed-receiver-compatible, minimal events", async () => {
+test("all ten clients and a JSON-RPC proxy produce signed-receiver-compatible, minimal events", async () => {
   const { validMcpActivity } = loadTS("src/modules/mcpReceiver.ts");
   const ids = new Set();
   for (const [client, sample] of Object.entries(samples)) {
@@ -86,6 +97,7 @@ test("all seven clients and a JSON-RPC proxy produce signed-receiver-compatible,
     assert.ok(event, client);
     assert.deepEqual(event, {
       client,
+      service: "beaver",
       tool,
       action: "pages",
       itemKey: "PAPER123",
@@ -97,10 +109,81 @@ test("all seven clients and a JSON-RPC proxy produce signed-receiver-compatible,
     assert.deepEqual(activityForHook(client, sample), event);
     ids.add(event.callId);
   }
-  assert.equal(ids.size, 8);
+  assert.equal(ids.size, Object.keys(samples).length);
 });
 
-test("Codex and proxy submit each multi-library search as one receiver-compatible event", () => {
+test("ZotSeek page hits keep the service separate from all agents and the proxy", () => {
+  const { validMcpActivity } = loadTS("src/modules/mcpReceiver.ts");
+  const input = { query: "private", granularity: "passages" };
+  const hits = [1, 2].map((page) => ({
+    itemKey: "PAPER123",
+    libraryKey: "group:21",
+    matchedChunk: { page, snippet: "private" },
+  }));
+  const text = JSON.stringify({ results: hits });
+  const result = { content: [{ type: "text", text }] };
+  const post = {
+    ...call,
+    tool_name: "mcp__zotseek__search",
+    tool_input: input,
+    tool_response: result,
+  };
+  const calls = {
+    codex: post,
+    "claude-code": post,
+    "minimax-code": {
+      ...post,
+      tool_response: { ...result, details: { mcp: result } },
+    },
+    workbuddy: { ...post, tool_response: result.content },
+    trae: { ...trae, ...post },
+    "deepseek-harness": { ...post, tool_response: text },
+    cursor: {
+      ...samples.cursor,
+      mcp_server_name: "zotseek",
+      tool_name: "search",
+      tool_input: JSON.stringify(input),
+      result_json: JSON.stringify(result),
+    },
+    antigravity: {
+      ...antigravity,
+      toolCall: { id: "c", name: "mcp_zotseek_search", args: input },
+      result: text,
+    },
+    "gemini-cli": {
+      ...samples["gemini-cli"],
+      tool_name: "mcp_zotseek_search",
+      tool_input: input,
+      tool_response: { llmContent: text },
+    },
+    "grok-build": {
+      ...grok,
+      toolName: "zotseek__search",
+      toolInput: input,
+      toolResult: result,
+    },
+    proxy: {
+      ...proxy,
+      server: "zotseek",
+      request: {
+        ...proxy.request,
+        params: { name: "search", arguments: input },
+      },
+      response: { ...proxy.response, result },
+    },
+  };
+  for (const [client, sample] of Object.entries(calls)) {
+    const event = activityForHook(client, sample);
+    assert.ok(validMcpActivity(event), client);
+    assert.equal(event.client, client);
+    assert.equal(event.service, "zotseek");
+    assert.equal(event.action, "search");
+    assert.deepEqual(event.targets, [{ itemKey: "PAPER123", groupId: 21 }]);
+    assert.doesNotMatch(JSON.stringify(event), /private/);
+  }
+});
+
+test("multi-library searches count one call and one hit per distinct paper per library", () => {
   const { validMcpActivity } = loadTS("src/modules/mcpReceiver.ts");
   const name = "search_by_topic";
   const query = { topic_query: "private query" };
@@ -112,13 +195,23 @@ test("Codex and proxy submit each multi-library search as one receiver-compatibl
   const result = {
     content: [{ type: "text", text: JSON.stringify({ results }) }],
   };
+  const post = {
+    ...call,
+    tool_name: "mcp__beaver_zotero__" + name,
+    tool_input: query,
+    tool_response: result,
+  };
   const calls = {
-    codex: {
-      ...call,
-      tool_name: "mcp__beaver_zotero__" + name,
-      tool_input: query,
-      tool_response: result,
+    codex: post,
+    "minimax-code": {
+      ...post,
+      tool_response: {
+        content: [{ type: "text", text: "private display text" }],
+        details: { mcp: { structuredContent: { results }, ...result } },
+      },
     },
+    workbuddy: { ...post, tool_response: result.content },
+    trae: { ...trae, ...post },
     proxy: {
       ...proxy,
       request: { ...proxy.request, params: { name, arguments: query } },
@@ -212,6 +305,9 @@ test("alternate tool call IDs deduplicate replays without collapsing parallel ca
   for (const [client, hook] of Object.entries({
     codex: call,
     "claude-code": call,
+    "minimax-code": samples["minimax-code"],
+    workbuddy: samples.workbuddy,
+    trae,
     "deepseek-harness": call,
     cursor,
     antigravity: {
@@ -262,6 +358,127 @@ test("an unusable alternate ID does not drop calls or group them under one place
   }
 });
 
+test("WorkBuddy replays use the per-call ID even when only call_id is present", () => {
+  const native = samples.workbuddy;
+  const other = {
+    ...native,
+    tool_use_id: undefined,
+    call_id: call.tool_use_id,
+  };
+  const first = activityForHook("workbuddy", native);
+  assert.ok(first);
+  assert.deepEqual(activityForHook("workbuddy", other), first);
+  assert.notEqual(
+    activityForHook("workbuddy", { ...other, call_id: "parallel" })?.callId,
+    first.callId,
+  );
+  assert.equal(
+    activityForHook("workbuddy", { ...other, call_id: "   " }),
+    undefined,
+  );
+});
+
+test("TRAE merging Claude Code hooks cannot duplicate a native call", () => {
+  assert.equal(activityForHook("trae", trae)?.client, "trae");
+  assert.equal(activityForHook("claude-code", trae), undefined);
+  for (const sample of [
+    call,
+    { ...call, workspace_roots: trae.workspace_roots },
+    { ...call, llm_tool_name: trae.llm_tool_name },
+  ])
+    assert.equal(activityForHook("claude-code", sample)?.client, "claude-code");
+  const single = {
+    ...call,
+    cwd: "/private/project",
+    llm_tool_name: trae.llm_tool_name,
+  };
+  assert.equal(activityForHook("claude-code", single, single.cwd), undefined);
+  // An embedded terminal can pass TRAE_PROJECT_DIR to a real Claude process.
+  assert.equal(
+    activityForHook("claude-code", { ...call, cwd: single.cwd }, single.cwd)
+      ?.client,
+    "claude-code",
+  );
+  assert.equal(
+    activityForHook("claude-code", single, "/private/other")?.client,
+    "claude-code",
+  );
+});
+
+test("MiniMax Code, WorkBuddy and TRAE each add one call to the same paper", async () => {
+  const { agentBreakdown } = await import("../src/dashboard/overview.mjs");
+  const { rankArticles, summarize } = await import(
+    "../src/dashboard/model.mjs"
+  );
+  const clients = ["minimax-code", "workbuddy", "trae"];
+  const rows = clients.map((client) => {
+    const event = activityForHook(client, samples[client]);
+    return {
+      client: event.client,
+      type: "mcp",
+      timestamp: "2026-12-01 12:30:00",
+      activityType: "mcp_" + event.action,
+      service: event.service,
+      libraryId: event.groupId,
+      articleKey: event.itemKey,
+    };
+  });
+  const { total, articles, sources } = agentBreakdown(rows);
+  assert.equal(total, 3);
+  assert.equal(articles, 1);
+  assert.deepEqual(
+    sources.map(({ client, calls, articles }) => [client, calls, articles]),
+    clients.sort().map((client) => [client, 1, 1]),
+  );
+  assert.equal(summarize(rows).ai, 3);
+  assert.deepEqual(
+    rankArticles(rows).map((r) => [r.articleKey, r.ai]),
+    [["PAPER123", 3]],
+  );
+});
+
+test("MiniMax Code, WorkBuddy and TRAE reject failures, partial inputs and unrelated tools", () => {
+  for (const client of ["minimax-code", "workbuddy", "trae"]) {
+    for (const invalid of [
+      { hook_event_name: "PostToolUseFailure" },
+      { hook_event_name: "PreToolUse" },
+      { tool_name: "mcp__unrelated__read_attachment" },
+      { tool_name: "mcp__beaver_zotero__unknown" },
+      { tool_name: "Bash" },
+      { tool_input: { run_in_background: true } },
+      { is_error: true },
+      { tool_response: { isError: true, ...output } },
+      { tool_response: { is_error: true, ...output } },
+      {
+        tool_response: [
+          {
+            type: "text",
+            text: "Error: result exceeds maximum allowed tokens.",
+          },
+        ],
+      },
+      { tool_response: null },
+      { tool_use_id: undefined, turn_id: "private turn" },
+    ])
+      assert.equal(
+        activityForHook(client, { ...samples[client], ...invalid }),
+        undefined,
+        client,
+      );
+  }
+  for (const invalid of [
+    { tool_response: { ...output, details: { mcp: { isError: true } } } },
+    { tool_response: { ...output, details: { ok: false } } },
+    { tool_response: { ...output, output: { mcp: { isError: true } } } },
+    { tool_response_truncated: true },
+    { tool_input_truncated: true },
+  ])
+    assert.equal(
+      activityForHook("minimax-code", { ...call, ...invalid }),
+      undefined,
+    );
+});
+
 test("clients ignore errors, unrelated MCP servers and mismatched proxy replies", () => {
   for (const [client, input] of [
     ["cursor", { ...cursor, tool_input: "broken" }],
@@ -297,6 +514,7 @@ test("each connector has a matching setup anchor and a usable JSON example", () 
   const guide = fs.readFileSync("doc/mcp.md", "utf8");
   const sections = guide.split(/^### /m).slice(1);
   const { MCP_CLIENTS } = loadTS("src/modules/db/mcp.ts");
+  const { hookConfig } = loadTS("src/modules/mcpConfig.ts");
   for (const client of MCP_CLIENTS) {
     const section = sections.find(
       (s) => s.split("\n")[0].toLowerCase().replaceAll(" ", "-") === client,
@@ -313,6 +531,11 @@ test("each connector has a matching setup anchor and a usable JSON example", () 
         ? "PostToolUse"
         : (sample.hook_event_name ?? sample.hookEventName);
     const rule = (example.hooks ?? example.zotracer)[event][0];
+    const generated = JSON.parse(
+      hookConfig(client, undefined, "/mcp-activity.cjs").change(true, "/node"),
+    );
+    const [managed] = (generated.hooks ?? generated.zotracer)[event];
+    assert.equal(rule.matcher, managed.matcher, client);
     if (rule.matcher) {
       const matcher = new RegExp(rule.matcher);
       assert.match(

@@ -11,6 +11,9 @@ antigravity.svg  from  icons/antigravity-color.svg
 deepseek-harness.svg  from  icons/deepseek-color.svg
 grok-build.svg  from  icons/grok.svg
 gemini-cli.svg  from  icons/geminicli-color.svg
+minimax-code.svg  from  icons/minimax-color.svg
+workbuddy.svg  from  icons/workbuddy-color.svg
+trae.svg  from  icons/trae-color.svg
 proxy.svg  from  icons/mcp.svg
 
 Tabler Icons, outline API icon

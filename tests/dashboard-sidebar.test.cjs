@@ -230,3 +230,145 @@ test("the sidebar follows the inbox and opening a personal report clears only th
   dispose();
   assert.equal(removed, 7);
 });
+
+function sidebarFixture(collapsed) {
+  const { EventEmitter } = require("node:events");
+  const element = (label) =>
+    Object.assign(new EventEmitter(), {
+      addEventListener: EventEmitter.prototype.on,
+      dataset: {},
+      style: {},
+      title: label,
+      "aria-label": label,
+      setAttribute(key, value) {
+        this[key] = value;
+      },
+      getAttribute(key) {
+        return this[key];
+      },
+      removeAttribute(key) {
+        delete this[key];
+      },
+      getBoundingClientRect: () => ({ right: 64, top: 40, height: 36 }),
+    });
+  const win = element(),
+    app = element(),
+    rail = element();
+  const toggle = element(),
+    connector = element("连接器 Beta"),
+    github = element(),
+    reports = element("Milestones");
+  const buttons = [toggle, connector, github, reports];
+  const nodes = {
+    "dashboard-app": app,
+    "sidebar-toggle": toggle,
+    "github-link": github,
+    "nav-milestones": reports,
+    "nav-new-recap": element(),
+  };
+  app.querySelector = () => rail;
+  app.append = (node) => {
+    nodes[node.id] = node;
+  };
+  rail.querySelectorAll = () => buttons;
+  win.document = {
+    querySelectorAll: () => [],
+    l10n: { ready: Promise.resolve() },
+  };
+  const ui = {
+    bind() {
+      // A language override repaints localized attributes after Fluent is ready.
+      win.document.l10n.ready.then(() => {
+        toggle.setAttribute("aria-label", "Collapse sidebar");
+        connector.title = connector["aria-label"];
+      });
+    },
+    number: String,
+    text() {},
+    node: () => element(),
+    byId: (id) => nodes[id],
+    manager: { unreadReportIds: async () => ["report:year:2025"] },
+  };
+  const saved = [];
+  const Prefs = {
+    get: (key) =>
+      key.endsWith("sidebarCollapsed")
+        ? collapsed
+        : { count: 29, fetchedAt: Date.now() },
+    set: (key, value) => saved.push([key, value]),
+  };
+  sidebar.attach(ui, { Prefs }, win);
+  ui.bind();
+  return {
+    ui,
+    win,
+    app,
+    rail,
+    toggle,
+    connector,
+    github,
+    reports,
+    hint: nodes["sidebar-hint"],
+    saved,
+  };
+}
+
+test("collapsed sidebar shows localized hints immediately and dismisses them on navigation or focus changes", async () => {
+  const { win, app, rail, connector, toggle, hint } = sidebarFixture(true);
+  await win.document.l10n.ready;
+  assert.ok(hint?.hidden);
+  assert.equal(hint["aria-hidden"], "true");
+  assert.equal(connector.title, undefined);
+  connector.emit("mouseenter");
+  assert.equal(hint.hidden, false);
+  assert.equal(hint.textContent, "连接器 Beta");
+  assert.equal(hint.style.left, "72px");
+  assert.equal(hint.style.top, "58px");
+  connector.emit("mouseleave");
+  assert.equal(hint.hidden, true);
+  for (const dismiss of [
+    () => win.emit("keydown", { key: "Escape" }),
+    () => rail.emit("scroll"),
+    () => rail.emit("click"),
+    () => win.emit("resize"),
+    () => win.emit("blur"),
+    () => toggle.emit("blur"),
+  ]) {
+    toggle.emit("focus");
+    assert.equal(hint.hidden, false);
+    assert.equal(hint.textContent, toggle["aria-label"]);
+    assert.match(hint.textContent, /expand/i);
+    dismiss();
+    assert.equal(hint.hidden, true);
+  }
+  app.inert = true;
+  connector.emit("mouseenter");
+  assert.equal(hint.hidden, true);
+});
+
+test("live report and GitHub labels replace native titles only while collapsed", async () => {
+  const { ui, toggle, connector, github, reports, hint, saved } =
+    sidebarFixture(false);
+  connector.emit("mouseenter");
+  assert.ok(hint?.hidden);
+  assert.equal(connector.title, "连接器 Beta");
+  toggle.emit("click");
+  await ui.refreshReportIndicator();
+  assert.match(reports["aria-label"], /new research report/i);
+  assert.match(github["aria-label"], /29/);
+  for (const button of [reports, github]) {
+    assert.equal(button.title, undefined);
+    button.emit("focus");
+    assert.equal(hint.textContent, button["aria-label"]);
+  }
+  toggle.emit("click");
+  assert.equal(hint.hidden, true);
+  for (const button of [connector, reports, github, toggle]) {
+    assert.equal(button.title, button["aria-label"]);
+  }
+  const key = "extensions.zotero.zotracer.dashboard.sidebarCollapsed";
+  assert.deepEqual(saved, [
+    [key, true],
+    [key, false],
+  ]);
+});

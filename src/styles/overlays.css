@@ -1,42 +1,4 @@
 /* Interaction overlays live outside the scrolling workspace. */
-.sidebar-utilities {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 18px;
-}
-#theme-toggle {
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  font-size: 23px;
-}
-.github-pill {
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  padding: 9px 20px;
-  font-weight: 600;
-}
-.account-link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 11px 14px;
-  text-align: left;
-  border-radius: 10px;
-  margin-top: 8px;
-}
-.account-link > span:last-child {
-  margin-left: auto;
-}
-.account-link:hover,
-.github-pill:hover,
-#theme-toggle:hover {
-  background: var(--soft);
-}
 .dashboard-tooltip,
 .theme-menu {
   position: fixed;
@@ -50,6 +12,7 @@
   max-width: min(360px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .dashboard-tooltip:not(.pinned) {
   pointer-events: none;
@@ -113,6 +76,7 @@
   width: min(920px, 100%);
   max-height: calc(100vh - 64px);
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--line);
   border-radius: 22px;
   padding: 28px;
@@ -138,31 +102,6 @@
 }
 .dialog-close:hover {
   background: var(--soft);
-}
-.expanded-trend {
-  height: 320px;
-  min-height: 240px;
-  margin-top: 28px;
-  overflow-x: auto;
-  align-items: flex-end;
-}
-.expanded-trend .trend-bar {
-  min-width: 5px;
-  flex: 1;
-}
-.trend-bar {
-  padding: 0;
-  min-width: 2px;
-  flex: 1;
-  transition: filter 0.15s;
-  display: flex;
-  flex-direction: column-reverse;
-}
-.trend-bar:hover,
-.trend-bar:focus-visible {
-  filter: brightness(0.8);
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
 }
 .sort-heading {
   width: 100%;
@@ -191,7 +130,6 @@
 }
 .daily-card .table-scroll {
   max-height: 390px;
-  overflow: auto;
 }
 .data-table thead {
   position: sticky;
@@ -270,11 +208,6 @@
   filter: grayscale(1);
   opacity: 0.75;
 }
-.coin-instruction {
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-}
 .milestone-detail-description,
 .milestone-detail-progress {
   display: block;
@@ -291,9 +224,6 @@
   height: 8px;
   margin: 18px auto;
   accent-color: var(--green);
-}
-.dashboard-dialog:has(.coin-stage) .tooltip-action {
-  margin: 20px auto 0;
 }
 :root {
   --surface: #fff;
@@ -660,9 +590,6 @@
   --tone-ffffff: #1b2420;
 }
 
-.account-caption {
-  margin-top: 30px;
-}
 .ranking-table {
   min-width: 850px;
 }
@@ -692,7 +619,6 @@
 
 .ranking-card .table-scroll {
   max-height: 65vh;
-  overflow: auto;
 }
 .badge-coin:focus-visible {
   outline: 2px solid var(--green);
@@ -707,19 +633,6 @@
   background: radial-gradient(circle at 30% 25%, #e2e8e2, #b9c5ba);
   color: #68766b;
 }
-.account-link {
-  white-space: nowrap;
-}
-@media (max-width: 1100px) {
-  .account-link > span:last-child {
-    display: none;
-  }
-  .account-link {
-    padding: 11px 8px;
-    gap: 8px;
-  }
-}
-
 .dashboard-dialog .segmented {
   display: inline-flex;
   background: var(--soft);
@@ -737,9 +650,6 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 4px #0001;
-}
-.expanded-trend .trend-bar {
-  max-width: none;
 }
 
 /* One-time update notice: a quiet banner plus an optional detail dialog. */
@@ -817,6 +727,7 @@
   max-height: min(58vh, 450px);
   margin-top: 12px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .whats-new-version {
   padding: 8px 0;

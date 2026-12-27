@@ -235,6 +235,148 @@ test("validateEndpoint, feature tracking, and weekly cadence respect strict opt-
   assert.equal(zotero.httpCalls.length, 1);
 });
 
+test("onboarding previews the same all-time snapshot as a loaded dashboard without sending or changing settings", async () => {
+  const zotero = makeZoteroMock();
+  const libraries = [
+    { type: "user" },
+    { type: "feed" },
+    { type: "group", name: "Private group" },
+  ];
+  const publications = [{ title: "Private publication" }];
+  const now = new Date("2026-11-21T12:00:00Z");
+  const ui = {
+    ready: false,
+    model,
+    activities: [],
+    libraries: [],
+    publications: [],
+    manager: {
+      getStatistics: async () => ({
+        activities: 512,
+        articles: 74,
+        contents: 8,
+        schemaVersion: 4,
+      }),
+      getHistoryBackfillStatus: async () => ({ ruleVersion: 4 }),
+      getCharteroImportStatus: async () => ({ imported: 3 }),
+      getTelemetrySummary: async () => ({
+        activeDays: 45,
+        articles: 74,
+        total: 512,
+        first: "2026-01-13 12:00:00",
+      }),
+      getDashboardCollections: async (relations) => {
+        assert.deepEqual(relations, []);
+        return { libraries };
+      },
+      getDashboardPublications: async () => publications,
+    },
+  };
+  telemetry.attach(ui, zotero);
+  const preview = await ui.telemetry.previewSnapshot({ now });
+  assert.equal(preview.activeDaysBucket, "30-90");
+  assert.equal(preview.spanMonthsBucket, "6-24");
+  assert.equal(preview.libraryCountBucket, "2-5");
+  assert.equal(preview.hasRssFeeds, true);
+  assert.equal(preview.hasGroupLibraries, true);
+  assert.equal(preview.hasPublications, true);
+  assert.equal(preview.hasCharteroImport, true);
+  assert.equal(preview.historyRuleVersion, 4);
+  assert.doesNotMatch(JSON.stringify(preview), /Private/);
+  assert.equal(zotero.prefs.size, 0);
+  assert.equal(zotero.httpCalls.length, 0);
+  assert.deepEqual(ui.libraries, []);
+  assert.deepEqual(ui.publications, []);
+  const removed = { type: "group", available: false };
+  Object.assign(ui, {
+    ready: true,
+    libraries: [...libraries, removed, removed, removed],
+    publications,
+  });
+  ui.manager.getDashboardCollections = ui.manager.getDashboardPublications =
+    () => {
+      throw new Error("Should reuse the loaded dashboard metadata");
+    };
+  assert.equal(ui.telemetry.setEnabled(true), true);
+  const sent = await ui.telemetry.maybeSendWeekly({ now });
+  assert.deepEqual(sent.payload, preview);
+  assert.deepEqual(JSON.parse(zotero.httpCalls[0].opts.body), preview);
+});
+
+test("an unavailable first-run data source never becomes a misleading empty snapshot", async () => {
+  const zotero = makeZoteroMock();
+  const ui = {
+    model,
+    ready: false,
+    manager: {
+      getStatistics: async () => ({ activities: 0, articles: 0 }),
+      getTelemetrySummary: async () => ({ activeDays: 0, first: null }),
+      getDashboardCollections: async () => ({ libraries: [{ type: "user" }] }),
+      getDashboardPublications: async () => [],
+    },
+  };
+  telemetry.attach(ui, zotero);
+  const empty = await ui.telemetry.previewSnapshot();
+  assert.equal(empty.activeDaysBucket, "0");
+  assert.equal(empty.hasPublications, false);
+  for (const name of Object.keys(ui.manager)) {
+    const read = ui.manager[name];
+    ui.manager[name] = async () => {
+      throw new Error("Unavailable");
+    };
+    await assert.rejects(ui.telemetry.previewSnapshot());
+    ui.manager[name] = async () => null;
+    await assert.rejects(ui.telemetry.previewSnapshot());
+    ui.manager[name] = read;
+  }
+  assert.equal(zotero.prefs.size, 0);
+  assert.equal(zotero.httpCalls.length, 0);
+});
+
+test("failed opt-in or opt-out raises an error and never clears feature data on a failed write", () => {
+  const key = "extensions.zotero.zotracer.telemetry.enabled";
+  const features = "extensions.zotero.zotracer.telemetry.features";
+  const zotero = makeZoteroMock({ [key]: true, [features]: '["overview"]' });
+  const ui = {};
+  telemetry.attach(ui, zotero);
+  const set = zotero.Prefs.set;
+  zotero.Prefs.set = (k, v) => {
+    if (k !== key) set(k, v);
+  };
+  assert.throws(() => ui.telemetry.setEnabled(false));
+  assert.equal(ui.telemetry.isEnabled(), true);
+  assert.deepEqual(telemetry.readRecordedFeatures(zotero), ["overview"]);
+  zotero.Prefs.set = set;
+  assert.equal(ui.telemetry.setEnabled(false), false);
+  assert.deepEqual(telemetry.readRecordedFeatures(zotero), []);
+  zotero.Prefs.set = () => {
+    throw new Error("Unable to write");
+  };
+  assert.throws(() => ui.telemetry.setEnabled(true));
+  assert.equal(ui.telemetry.isEnabled(), false);
+  assert.equal(zotero.httpCalls.length, 0);
+});
+
+test("opting out while the weekly summary loads cancels the pending send", async () => {
+  const zotero = makeZoteroMock({
+    "extensions.zotero.zotracer.telemetry.enabled": true,
+  });
+  const pending = Promise.withResolvers();
+  const ui = { model, manager: { getTelemetrySummary: () => pending.promise } };
+  telemetry.attach(ui, zotero);
+  const sending = ui.telemetry.maybeSendWeekly();
+  ui.telemetry.setEnabled(false);
+  pending.resolve({
+    activeDays: 1,
+    total: 1,
+    articles: 1,
+    first: "2026-09-05 10:00:00",
+  });
+  assert.deepEqual(await sending, { sent: false, reason: "disabled" });
+  assert.equal(zotero.httpCalls.length, 0);
+  assert.equal(ui.telemetry.getLastSentAt(), 0);
+});
+
 test("settings UI defaults telemetry off, displays JSON preview, and wires manual snapshot send", async () => {
   const zotero = makeZoteroMock();
   const nodes = new Map();
@@ -331,7 +473,6 @@ test("settings UI defaults telemetry off, displays JSON preview, and wires manua
 
   const toggle = ui.byId("settings-telemetry-enabled");
   const sendBtn = ui.byId("settings-telemetry-send");
-  const preview = ui.byId("settings-telemetry-preview");
   const endpointInput = ui.byId("settings-telemetry-endpoint");
   assert.ok(toggle);
   assert.equal(toggle.checked, false);
@@ -341,11 +482,26 @@ test("settings UI defaults telemetry off, displays JSON preview, and wires manua
     "https://zotracer-telemetry.zotracer.workers.dev/v1/telemetry",
   );
   assert.equal(endpointInput.value, telemetry.DEFAULT_ENDPOINT);
+  await new Promise((resolve) => setImmediate(resolve));
+  const preview = ui.byId("settings-telemetry-preview");
+  const details = ui.byId("settings-telemetry-details");
+  assert.equal(preview.textContent, "");
+  details.open = true;
+  await details.listeners.toggle();
   assert.ok(preview.textContent.includes('"schema": 1'));
+  ui.manager.getTelemetrySummary = async () => {
+    throw new Error("private");
+  };
+  await details.listeners.toggle();
+  assert.ok(preview.textContent);
+  assert.doesNotMatch(preview.textContent, /schema|private/);
+  delete ui.manager.getTelemetrySummary;
+  assert.equal(zotero.httpCalls.length, 0);
 
   // Enabling telemetry without overriding uses the built-in default endpoint
-  toggle.checked = true;
-  toggle.listeners.change();
+  const currentToggle = ui.byId("settings-telemetry-enabled");
+  currentToggle.checked = true;
+  currentToggle.listeners.change();
   const defaultSendBtn = ui.byId("settings-telemetry-send");
   assert.equal(defaultSendBtn.disabled, false);
   await defaultSendBtn.listeners.click();
@@ -353,10 +509,24 @@ test("settings UI defaults telemetry off, displays JSON preview, and wires manua
   assert.equal(zotero.httpCalls.length, 1);
   assert.equal(zotero.httpCalls[0].url, telemetry.DEFAULT_ENDPOINT);
 
+  // Editing an invalid URL is a local validation error, never a send failure.
+  const invalid = ui.byId("settings-telemetry-endpoint");
+  invalid.value = "http://example.com/insecure";
+  invalid.listeners.change();
+  assert.equal(
+    ui.byId("settings-telemetry-endpoint").value,
+    telemetry.DEFAULT_ENDPOINT,
+  );
+  const feedback = () =>
+    ui.byId("settings-telemetry-endpoint-feedback").textContent;
+  assert.ok(feedback());
+  assert.equal(zotero.httpCalls.length, 1);
+
   // Overriding the endpoint with a local loopback URL routes requests there
   const endpointInput2 = ui.byId("settings-telemetry-endpoint");
   endpointInput2.value = "http://127.0.0.1:8787/v1/telemetry";
   endpointInput2.listeners.change();
+  assert.equal(feedback(), "");
 
   const sendBtn2 = ui.byId("settings-telemetry-send");
   assert.equal(sendBtn2.disabled, false);

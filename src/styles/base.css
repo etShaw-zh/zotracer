@@ -27,6 +27,10 @@ body {
 [hidden] {
   display: none !important;
 }
+/* Multiline editors scroll natively. Keep their wrapping width constant. */
+textarea {
+  scrollbar-gutter: stable;
+}
 button,
 input,
 select {
@@ -77,88 +81,8 @@ button {
 }
 .app-shell {
   display: grid;
-  grid-template-columns: 212px minmax(0, 1fr);
   height: 100vh;
   padding: 12px 12px 12px 0;
-}
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  padding: 24px 14px 12px;
-  height: 100%;
-  min-height: 0;
-}
-.brand {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  padding: 0 12px 39px;
-}
-.brand-mark {
-  width: 37px;
-  height: 37px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-weight: 750;
-  font-size: 24px;
-  color: var(--tone-ffffff, #fff);
-  background: #078866;
-  box-shadow: 0 3px 8px #07886616;
-}
-.brand strong {
-  font-size: 19px;
-  letter-spacing: -0.6px;
-}
-.brand div > span {
-  display: block;
-  font-size: 7px;
-  letter-spacing: 1.35px;
-  color: var(--tone-929994, #929994);
-  margin-top: 4px;
-}
-.nav-caption {
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  color: var(--tone-929993, #929993);
-  padding: 0 15px;
-  margin-bottom: 12px;
-}
-.nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.nav-button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 10px;
-  text-align: left;
-  font-size: 13px;
-  color: var(--tone-737c76, #737c76);
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.nav-button svg {
-  width: 18px;
-  height: 18px;
-}
-.nav-button.selected {
-  background: var(--tone-eaf2ed, #eaf2ed);
-  color: var(--tone-163c2c, #163c2c);
-  font-weight: 600;
-}
-.nav-button:hover:not(.selected) {
-  background: var(--tone-f6f8f6, #f6f8f6);
-  color: var(--tone-253c30, #253c30);
-}
-.sidebar-bottom {
-  margin-top: auto;
-  padding-top: 30px;
 }
 .status-dot {
   display: inline-block;
@@ -211,7 +135,6 @@ button {
 .workspace {
   min-width: 0;
   height: calc(100vh - 24px);
-  overflow: auto;
   padding: 30px 30px 16px;
   border: 1px solid var(--line);
   border-radius: 24px;
@@ -487,6 +410,7 @@ select {
   grid-template-columns: 300px minmax(0, 1fr);
   grid-template-areas:
     "summary breakdown"
+    "summary agents"
     "map trend";
   gap: 22px;
 }

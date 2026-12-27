@@ -1,4 +1,4 @@
-import { radarTitleAlias } from "../radarEngine";
+import { radarTitleAlias } from "../radarIdentity";
 import {
   effectiveOrderedReadingRows,
   READING_SESSION_GAP_MS,
@@ -9,6 +9,7 @@ import {
 import { collectionClause } from "../collectionScope";
 import {
   radarDefaults,
+  type ProfileActivity,
   type RadarCursors,
   type RadarFeedback,
   type RadarPaper,
@@ -16,10 +17,44 @@ import {
   type RadarSettings,
   type RadarSignal,
   type RadarSummary,
+  type RadarVote,
 } from "../radarTypes";
 import { timestampText } from "./model";
 import { NotificationRepository } from "./notifications";
 import type { Connection } from "./types";
+
+function activityStart(now: number) {
+  const first = new Date(now);
+  first.setHours(0, 0, 0, 0);
+  first.setDate(first.getDate() - 364);
+  return +first;
+}
+
+type HumanActivity = {
+  days: Set<string>;
+  opens: Set<string>;
+  notes: Set<number>;
+  annotations: Set<number>;
+  comments: Set<number>;
+  lastAt: number;
+};
+
+function signal(
+  libraryId: number,
+  key: string,
+  g?: HumanActivity,
+): RadarSignal {
+  return {
+    libraryId,
+    key,
+    lastAt: g?.lastAt ?? 0,
+    days: g?.days.size ?? 0,
+    notes: g?.notes.size ?? 0,
+    comments: g?.comments.size ?? 0,
+    highlights: g ? g.annotations.size - g.comments.size : 0,
+    opens: g?.opens.size ?? 0,
+  };
+}
 
 // Only persist known choices. Credentials belong to the local AI key vault.
 function preferences(input: Partial<RadarSettings>): RadarSettings {
@@ -49,6 +84,36 @@ function delivery(run: RadarRun) {
   };
 }
 
+// The original table accepts only useful/dismiss. Keep those semantics for
+// older clients and store the opt-in to influence similar titles locally.
+function feedbackPayload(value: RadarFeedback, paper: RadarPaper) {
+  if (value === "useful") return JSON.stringify(paper);
+  if (value === "more")
+    return JSON.stringify({ ...paper, _radarSimilar: true });
+  const titleAlias = radarTitleAlias(paper);
+  if (value === "dismiss")
+    return titleAlias ? JSON.stringify({ titleAlias }) : null;
+  const { libraryId, key, itemId, title, authors, journal, doi, date } = paper;
+  return JSON.stringify({
+    _radarSimilar: true,
+    titleAlias: titleAlias || undefined,
+    libraryId,
+    key,
+    itemId,
+    title,
+    authors,
+    journal,
+    doi,
+    date,
+  });
+}
+
+function positivePapers(votes: RadarVote[]) {
+  return votes
+    .filter((vote) => vote.value !== "less")
+    .map((vote) => vote.paper);
+}
+
 /** All operations here are local. The service does feed/model work outside
  * the serialized plugin database queue. */
 export class RadarRepository {
@@ -68,6 +133,22 @@ export class RadarRepository {
     );
   }
 
+  // A catch-up job can finish after a newer dated issue. Only the settings
+  // panel needs this information, without the profile or candidate snapshots.
+  async lastScan(): Promise<{
+    lastRun: number | null;
+    failedSources: number[];
+  }> {
+    const [row] = await this.db.queryAsync(
+      `SELECT created_at,json_extract(snapshot_json,'$.failed') failed
+       FROM radar_runs ORDER BY created_at DESC,id DESC LIMIT 1`,
+    );
+    return {
+      lastRun: row?.created_at ?? null,
+      failedSources: JSON.parse(row?.failed ?? "[]"),
+    };
+  }
+
   // Keep the scheduled slot independent of editable preferences and removable
   // history. Deleting an issue must never trigger another automatic request.
   async lastScheduled(): Promise<string> {
@@ -80,19 +161,17 @@ export class RadarRepository {
   /** Aggregate engagement by article in local calendar time. Reading days
    * use session starts, including sessions that cross local midnight. Revisions count once per subject, with a comment
    * taking precedence over a plain highlight. No note or comment text leaves SQL. */
-  async signals(
+  private async humanActivity(
     libraryId: number,
     excluded: string,
     now: number,
-  ): Promise<RadarSignal[]> {
+  ) {
     if (!Number.isSafeInteger(libraryId) || libraryId <= 0)
       throw new Error("Invalid radar library");
-    const first = new Date(now);
-    first.setHours(0, 0, 0, 0);
-    first.setDate(first.getDate() - 364);
+    const first = activityStart(now);
     const params: unknown[] = [
       libraryId,
-      timestampText(+first - READING_SESSION_GAP_MS),
+      timestampText(first - READING_SESSION_GAP_MS),
       timestampText(now),
     ];
     const blocked = collectionClause(excluded, params);
@@ -136,18 +215,8 @@ export class RadarRepository {
       comment: number;
       reading: number;
     };
-    const groups = new Map<
-      string,
-      {
-        days: Set<string>;
-        opens: Set<string>;
-        notes: Set<number>;
-        annotations: Set<number>;
-        comments: Set<number>;
-        lastAt: number;
-      }
-    >();
-    const lower = timestampText(+first);
+    const groups = new Map<string, HumanActivity>();
+    const lower = timestampText(first);
     for (const row of effectiveOrderedReadingRows(
       unpackSessions<Observation>(rows),
     )) {
@@ -173,28 +242,136 @@ export class RadarRepository {
       }
       groups.set(row.key, group);
     }
+    return groups;
+  }
+
+  async signals(
+    libraryId: number,
+    excluded: string,
+    now: number,
+  ): Promise<RadarSignal[]> {
+    const groups = await this.humanActivity(libraryId, excluded, now);
     return [...groups]
-      .map(([key, g]) => ({
-        libraryId,
-        key,
-        lastAt: g.lastAt,
-        days: g.days.size,
-        notes: g.notes.size,
-        comments: g.comments.size,
-        highlights: g.annotations.size - g.comments.size,
-        opens: g.opens.size,
-      }))
+      .map(([key, g]) => signal(libraryId, key, g))
       .sort((a, b) => b.lastAt - a.lastAt || a.key.localeCompare(b.key));
+  }
+
+  /** Local profile input. Per paper and day, count PDF access, annotations,
+   * notes and metadata at most once each, across tools and clients. Ignore
+   * bulk calls (>10 distinct papers) before filtering out other libraries.
+   * A resolved MCP key can predate the first human snapshot. The profile
+   * builder intersects these keys with the current personal library. */
+  async profileActivity(
+    libraryId: number,
+    excluded: string,
+    now: number,
+  ): Promise<ProfileActivity[]> {
+    const groups = await this.humanActivity(libraryId, excluded, now);
+    const rows = await this.db.queryAsync(
+      `SELECT COALESCE(l.item_key,m.item_key) AS article, substr(m.timestamp,1,10) AS day,
+        GROUP_CONCAT(DISTINCT CASE WHEN m.action='pages' THEN 'fulltext'
+          WHEN m.action<>'metadata' THEN m.action END) AS reads,
+        MAX(m.action='metadata') AS details
+       FROM mcp_activities m
+       LEFT JOIN mcp_activity_articles l ON l.activity_id=m.id
+       LEFT JOIN items p ON p.library_id=COALESCE(l.library_id,m.library_id)
+         AND p.zotero_key=COALESCE(l.item_key,m.item_key)
+       WHERE m.occurred_at BETWEEN ? AND ?
+         AND m.action IN ('fulltext','pages','annotations','notes','metadata')
+         AND (m.client<>'local-api' OR m.agent IS NOT NULL)
+         AND COALESCE(m.result_count,1)>0
+         AND NOT EXISTS (SELECT 1 FROM mcp_activity_articles batch
+           WHERE batch.activity_id=m.id LIMIT 1 OFFSET 10)
+         AND COALESCE(l.library_id,m.library_id)=?
+         AND COALESCE(l.item_key,m.item_key,'')<>''
+         AND p.trashed_at IS NULL AND p.deleted_at IS NULL
+         AND (p.id IS NULL OR (p.item_type<>'feedItem' AND EXISTS
+           (SELECT 1 FROM articles WHERE item_id=p.id)))
+         AND ? || COALESCE(l.item_key,m.item_key)
+           NOT IN (SELECT value FROM json_each(?))
+       GROUP BY article,day ORDER BY day`,
+      [
+        activityStart(now),
+        now,
+        libraryId,
+        "library:" + libraryId + ":key:",
+        excluded || "[]",
+      ],
+    );
+    const byKey = new Map<string, ProfileActivity>();
+    function add(key: string) {
+      const g = groups.get(key);
+      const entry: ProfileActivity = {
+        ...signal(libraryId, key, g),
+        activeDays: g ? [...g.days] : [],
+        readingDays: g ? [...g.opens] : [],
+        agentDays: [],
+        agentReads: 0,
+        agentDetailDays: [],
+        agentDetails: 0,
+      };
+      byKey.set(key, entry);
+      return entry;
+    }
+    for (const key of groups.keys()) add(key);
+    for (const { article, day, reads, details } of rows) {
+      const entry = byKey.get(article) ?? add(article);
+      if (reads) {
+        entry.agentDays.push(day);
+        const actions = String(reads).split(",").sort();
+        (entry.agentActions ??= []).push(
+          ...actions.map((kind) => day + ":" + kind),
+        );
+        entry.agentReads += actions.length;
+      }
+      if (details) {
+        entry.agentDetailDays.push(day);
+        entry.agentDetails++;
+      }
+    }
+    return [...byKey.values()];
   }
 
   async feedbackMap(): Promise<Record<string, RadarFeedback>> {
     const rows = await this.db.queryAsync(
-      "SELECT entry_id,value FROM radar_feedback",
+      `SELECT entry_id, CASE WHEN json_extract(paper_json,'$._radarSimilar')=1
+         THEN CASE value WHEN 'useful' THEN 'more' ELSE 'less' END
+         ELSE value END AS value FROM radar_feedback`,
     );
     return Object.fromEntries(rows.map((row) => [row.entry_id, row.value]));
   }
 
-  async context() {
+  async profileFeedback(): Promise<RadarVote[]> {
+    const rows = await this.db.queryAsync(
+      `SELECT value,paper_json,updated_at FROM radar_feedback
+         WHERE value='useful' OR json_extract(paper_json,'$._radarSimilar')=1
+         ORDER BY updated_at DESC,entry_id LIMIT 200`,
+    );
+    return rows.map(({ value, paper_json, updated_at: at }) => {
+      const { _radarSimilar, titleAlias, ...paper } = JSON.parse(paper_json);
+      if (value === "dismiss")
+        return {
+          value: "less",
+          at,
+          paper: {
+            ...paper,
+            addedAt: 0,
+            url: "",
+            abstract: "",
+            tags: [],
+            collections: [],
+            sources: [],
+          },
+        };
+      return _radarSimilar ? { paper, at, value: "more" } : { paper, at };
+    });
+  }
+
+  async usefulPapers() {
+    return positivePapers(await this.profileFeedback());
+  }
+
+  async context(revisit = "") {
     const sources = await this.db.queryAsync(
       "SELECT library_id,scanned_at FROM radar_sources",
     );
@@ -202,10 +379,16 @@ export class RadarRepository {
       sources.map((row) => [row.library_id, row.scanned_at]),
     );
     const feedback = await this.feedbackMap();
+    // Allow revisiting this issue, never a pick from another day. Its own
+    // positive votes may stay visible. Both types of dismissal still win.
     const seen = await this.db.queryAsync(
-      `SELECT entry_id FROM radar_recommendations UNION SELECT entry_id FROM radar_feedback
+      `SELECT entry_id FROM radar_recommendations WHERE run_id<>?
+        UNION SELECT f.entry_id FROM radar_feedback f
+          WHERE f.value='dismiss' OR NOT EXISTS (
+            SELECT 1 FROM radar_recommendations r WHERE r.run_id=? AND r.entry_id=f.entry_id)
         UNION SELECT json_extract(paper_json,'$.titleAlias') FROM radar_feedback
           WHERE value='dismiss' AND json_type(paper_json,'$.titleAlias')='text'`,
+      [revisit, revisit],
     );
     const identities = new Set<string>(seen.map((row) => row.entry_id));
     // Earlier versions stored just the DOI. Recover a fallback from retained
@@ -216,9 +399,10 @@ export class RadarRepository {
         json_extract(item.value,'$.paper.authors[0]') AS author,
         json_extract(item.value,'$.paper.date') AS date
       FROM radar_runs r, json_each(r.snapshot_json,'$.items') item
-      WHERE EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'doi:*')
+      WHERE r.id<>? AND EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'doi:*')
         AND NOT EXISTS (SELECT 1 FROM radar_recommendations rec WHERE rec.run_id=r.id AND rec.entry_id GLOB 'fallback:*')
         AND json_extract(item.value,'$.id') GLOB 'doi:*'`,
+      [revisit],
     );
     for (const row of legacy) {
       const alias = radarTitleAlias({
@@ -229,14 +413,13 @@ export class RadarRepository {
       });
       if (alias) identities.add(alias);
     }
-    const useful = await this.db.queryAsync(
-      "SELECT paper_json FROM radar_feedback WHERE value='useful' ORDER BY updated_at DESC LIMIT 200",
-    );
+    const votes = await this.profileFeedback();
     return {
       cursors,
       seen: [...identities],
       feedback,
-      useful: useful.map((row): RadarPaper => JSON.parse(row.paper_json)),
+      votes,
+      useful: positivePapers(votes),
       lastScheduled: await this.lastScheduled(),
     };
   }
@@ -385,7 +568,12 @@ export class RadarRepository {
     });
   }
 
-  async feedback(runId: string, id: string, value: RadarFeedback | null) {
+  async feedback(
+    runId: string,
+    id: string,
+    value: RadarFeedback | null,
+    now = Date.now(),
+  ) {
     return this.db.executeTransaction(async () => {
       const run = await this.get(runId);
       const entry =
@@ -393,7 +581,11 @@ export class RadarRepository {
         run?.shortlist.find((item) => item.id === id);
       if (
         !entry ||
-        (value !== null && value !== "dismiss" && value !== "useful")
+        (value !== null &&
+          value !== "dismiss" &&
+          value !== "useful" &&
+          value !== "more" &&
+          value !== "less")
       )
         throw new Error("Invalid radar feedback");
       if (value === null) {
@@ -403,19 +595,14 @@ export class RadarRepository {
         );
         return;
       }
-      const titleAlias = radarTitleAlias(entry.paper);
       await this.db.queryAsync(
         `INSERT INTO radar_feedback (entry_id,value,paper_json,updated_at) VALUES (?,?,?,?)
           ON CONFLICT(entry_id) DO UPDATE SET value=excluded.value,paper_json=excluded.paper_json,updated_at=excluded.updated_at`,
         [
           id,
-          value,
-          value === "useful"
-            ? JSON.stringify(entry.paper)
-            : titleAlias
-              ? JSON.stringify({ titleAlias })
-              : null,
-          Date.now(),
+          value === "useful" || value === "more" ? "useful" : "dismiss",
+          feedbackPayload(value, entry.paper),
+          now,
         ],
       );
     });

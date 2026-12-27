@@ -1,22 +1,3 @@
-/* Left rail is navigation only; source management belongs in the main view. */
-.nav-list {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  padding-bottom: 10px;
-}
-.discovery-caption {
-  margin-top: 22px;
-  padding-inline: 12px;
-}
-#dashboard-app[data-sidebar="collapsed"] .discovery-caption {
-  display: none;
-}
-#dashboard-app[data-sidebar="collapsed"] [data-view="insights"],
-#dashboard-app[data-sidebar="collapsed"] [data-view="connectors"] {
-  margin-top: 10px;
-}
 .filter-panel .workspace-scope {
   grid-column: 1 / -1;
   display: flex;
@@ -157,7 +138,6 @@
 }
 #tag-filters.expanded {
   max-height: 200px;
-  overflow: auto;
   padding: 2px 4px 4px 2px;
 }
 #tag-filters .filter-chip {
@@ -205,42 +185,6 @@
   margin-top: 0;
 }
 
-/* Compact branding with the tagline beneath both the mark and name. */
-.sidebar-header .brand {
-  display: grid;
-  grid-template-columns: 26px max-content;
-  column-gap: 7px;
-  row-gap: 7px;
-  align-items: center;
-}
-.sidebar-header .brand-mark {
-  width: 26px;
-  height: 26px;
-  font-size: 18px;
-  border-radius: 8px;
-}
-.sidebar-header .brand strong {
-  font-size: 18px;
-  white-space: nowrap;
-}
-.sidebar-header .brand-tagline {
-  grid-column: 1 / -1;
-  font-size: 6.5px;
-  letter-spacing: 0.35px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.sidebar-header {
-  align-items: flex-start;
-}
-#dashboard-app[data-sidebar="collapsed"] .brand {
-  grid-template-columns: 26px;
-}
-#dashboard-app[data-sidebar="collapsed"] .brand-name,
-#dashboard-app[data-sidebar="collapsed"] .brand-tagline {
-  display: none;
-}
-
 /* Reserve the same vertical space for calendar navigation and custom dates. */
 .period-navigation,
 .custom-dates {
@@ -264,41 +208,30 @@
   min-width: 0;
 }
 
-.milestone-suggestion {
-  text-align: center;
-  color: var(--muted);
-  font-size: 11px;
-  margin: 0;
-}
-.milestone-suggestion a {
-  color: inherit;
-  text-underline-offset: 3px;
-}
-.milestone-suggestion a:hover {
-  color: var(--green);
-}
-
-/* Keep statistics compact so article titles get the remaining table width. */
+/* The article-count column only appears on the author and journal tabs.
+   Size the numeric headers and let the name take the remaining space. */
 .ranking-table {
   table-layout: fixed;
-  min-width: 740px;
+  min-width: 820px;
 }
 .ranking-table th,
 .ranking-table td {
-  padding: 16px 6px;
+  padding: 12px 6px;
+  font-variant-numeric: tabular-nums;
 }
 .ranking-table th {
-  font-size: 9px;
-  letter-spacing: 0.1px;
+  font-size: 11px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
   white-space: normal;
 }
 .ranking-table td {
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
 .ranking-table th:first-child,
 .ranking-table td:first-child {
-  width: 36px;
+  width: 48px;
 }
 .ranking-table th:nth-child(2),
 .ranking-table td:nth-child(2) {
@@ -306,17 +239,17 @@
   max-width: none;
   min-width: 0;
 }
-.ranking-table th:nth-child(n + 3):nth-child(-n + 6),
-.ranking-table td:nth-child(n + 3):nth-child(-n + 6) {
-  width: 62px;
+.ranking-table th:nth-child(n + 3) {
+  width: 68px;
 }
-.ranking-table th:nth-child(7),
-.ranking-table td:nth-child(7) {
-  width: 88px;
+.ranking-table:lang(en) th[data-l10n-id="ranking-col-activities"] {
+  width: 80px;
 }
-.ranking-table th:nth-child(8),
-.ranking-table td:nth-child(8) {
-  width: 56px;
+.ranking-table:lang(en) th[data-l10n-id="ranking-col-annotations"] {
+  width: 100px;
+}
+.ranking-table th:nth-last-child(2) {
+  width: 98px;
 }
 .rank-name {
   gap: 8px;
@@ -334,33 +267,25 @@
   overflow-wrap: anywhere;
 }
 .rank-share {
-  width: 36px;
-}
-
-.ranking-table th:first-child,
-.ranking-table td:first-child {
-  width: 44px;
-}
-.ranking-table th:nth-child(n + 3):nth-child(-n + 6),
-.ranking-table td:nth-child(n + 3):nth-child(-n + 6) {
-  width: 60px;
-}
-.ranking-table th:nth-child(5),
-.ranking-table td:nth-child(5) {
-  width: 76px;
+  width: 42px;
 }
 .ranking-table .sort-heading {
-  gap: 2px;
+  gap: 3px;
   justify-content: flex-end;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ranking-table .sort-heading::after {
-  font-size: 9px;
-}
-.ranking-table th:first-child .sort-heading {
-  justify-content: center;
+  font-size: 10px;
 }
 .ranking-table th:nth-child(2) .sort-heading {
   justify-content: flex-start;
+}
+.ranking-table
+  th:is([aria-sort="ascending"], [aria-sort="descending"])
+  .sort-heading {
+  color: var(--green);
+  font-weight: 650;
 }
 
 /* Inline time controls replace the standalone search and date row. */
@@ -498,69 +423,4 @@
   .toolbar-actions .button {
     padding-inline: 8px;
   }
-}
-
-.milestone-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  margin: 28px auto 20px;
-  padding: 18px 16px 0;
-  max-width: 580px;
-  border-top: 1px solid var(--line);
-  text-align: center;
-}
-.milestone-footer p {
-  margin: 0;
-  line-height: 1.7;
-}
-.milestone-footer .milestone-suggestion {
-  font-size: 10px;
-}
-
-.sidebar-header .brand-mark {
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-  object-fit: contain;
-}
-
-/* In the icon rail, the brand mark is also the expand hit area. */
-#dashboard-app[data-sidebar="collapsed"] .sidebar-header {
-  position: relative;
-  align-items: center;
-  height: 36px;
-  min-height: 36px;
-  gap: 0;
-}
-#dashboard-app[data-sidebar="collapsed"] .brand {
-  padding: 5px;
-  width: 36px;
-  height: 36px;
-}
-#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  z-index: 1;
-}
-#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle svg {
-  opacity: 0;
-  transition: opacity 120ms ease;
-  width: 18px;
-  height: 18px;
-}
-#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:hover,
-#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:focus-visible {
-  background: var(--soft);
-  color: var(--green);
-}
-#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:hover svg,
-#dashboard-app[data-sidebar="collapsed"] .sidebar-toggle:focus-visible svg {
-  opacity: 1;
 }

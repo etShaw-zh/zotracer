@@ -45,6 +45,29 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   assert.ok(!xhtml.includes('data-view="reports"'));
 });
 
+test("sidebar keeps three named groups and a localized label for sharing", () => {
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const sidebar = xhtml.slice(
+    xhtml.indexOf("<html:aside"),
+    xhtml.indexOf("</html:aside>"),
+  );
+  assert.deepEqual(
+    [...sidebar.matchAll(/data-l10n-id="nav-caption-([\w-]+)"/g)].map(
+      (match) => match[1],
+    ),
+    ["workspace", "discovery", "tools"],
+  );
+  assert.doesNotMatch(sidebar, /sidebar-tagline/);
+  assert.match(
+    sidebar,
+    /id="share-dashboard"[^>]*data-l10n-aria-label="share-button-aria"[^]*?data-l10n-id="sidebar-share"/,
+  );
+  for (const locale of LOCALES) {
+    assert.ok(messages(locale).get("sidebar-share")?.trim(), locale);
+  }
+  assert.equal(messages("zh-CN").get("sidebar-share"), "分享");
+});
+
 test("the Activity section uses the same localized names on the rail and on each page", () => {
   const keys = ["nav-caption-workspace", "nav-overview", "nav-activity"];
   for (const locale of LOCALES) {

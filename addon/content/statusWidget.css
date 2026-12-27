@@ -1,6 +1,7 @@
-/* Title-bar activity pill, left of the sync button. Two stacked slots:
-   a number above its metric name, primary on the left. */
+/* Keep the activity totals compact enough to sit beside Zotero's sync icon. */
 #zotracer-status-widget {
+  --zr-accent: #087858;
+  --zr-mark: #39866d;
   flex: none;
   margin-inline-start: 2px;
 }
@@ -16,229 +17,71 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 22px;
+  height: 26px;
   padding: 0 8px;
   border-radius: 6px;
-  color: inherit;
   font: menu;
   cursor: pointer;
 }
-
 .zotracer-status-button:hover {
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: color-mix(in srgb, currentColor 9%, transparent);
 }
-
+.zotracer-status-button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--zr-accent) 12%, transparent);
+}
+.zotracer-status-button[aria-expanded="true"]:hover {
+  background: color-mix(in srgb, var(--zr-accent) 18%, transparent);
+}
 .zotracer-status-button:focus-visible {
-  outline: 2px solid var(--focus-border-color, #078866);
+  outline: 2px solid var(--focus-border-color, var(--zr-accent));
   outline-offset: 1px;
 }
-
-/* A muted green outline keeps the brand present without a saturated plate. */
 .zotracer-status-mark {
   position: relative;
-  width: 16px;
-  height: 16px;
-  flex: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  color: #5f9b87;
+  color: var(--zr-mark);
 }
-
 .zotracer-status-mark .zotracer-brand-icon {
   display: block;
   width: 16px;
   height: 16px;
-  opacity: 0.95;
-  transition:
-    color 0.15s ease,
-    opacity 0.15s ease;
+  flex: none;
 }
-
-.zotracer-status-button:hover .zotracer-status-mark .zotracer-brand-icon,
-.zotracer-status-button:focus-visible
-  .zotracer-status-mark
-  .zotracer-brand-icon {
-  color: #4c947c;
-  opacity: 1;
+.zotracer-status-button:is(:hover, :focus-visible, [aria-expanded="true"])
+  .zotracer-status-mark {
+  color: var(--zr-accent);
 }
-
 .zotracer-status-slot {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  line-height: 1.05;
+  line-height: 1;
   white-space: nowrap;
 }
-
 .zotracer-status-value {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
 .zotracer-status-label {
   margin-top: 1px;
   font-size: 10px;
   letter-spacing: 0.02em;
-  opacity: 0.62;
+  opacity: 0.8;
 }
-
 .zotracer-status-divider {
   width: 1px;
   align-self: stretch;
-  margin: 3px 0;
-  background: color-mix(in srgb, currentColor 22%, transparent);
+  margin: 4px 0;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+.zotracer-status-button:is([data-error="true"], [data-preparing="true"])
+  .zotracer-status-value {
+  opacity: 0.6;
 }
 
-.zotracer-status-button[data-error="true"] .zotracer-status-value {
-  opacity: 0.5;
-}
-
-/* A running recovery shows an ellipsis instead of zeroes. */
-.zotracer-status-button[data-preparing="true"] .zotracer-status-value {
-  opacity: 0.55;
-}
-
-/* Both the divider and the secondary slot can be switched off. */
-#zotracer-status-widget [data-hidden="true"] {
-  display: none !important;
-}
-
-#zotracer-status-panel {
-  --panel-padding: 0px;
-  --arrowpanel-padding: 0px;
-  --panel-background: #fff;
-  --arrowpanel-background: #fff;
-
-  --zr-ink: #1d2321;
-  --zr-body: #627166;
-  --zr-muted: #838b87;
-  --zr-faint: #9aa39b;
-  --zr-hair: #edf0ed;
-  --zr-soft: #f6f8f6;
-  --zr-chip: #f3f6f3;
-  --zr-green: #078866;
-  --zr-green-hover: #087655;
-  --zr-reading: #12b981;
-  --zr-annotations: #4385ee;
-  --zr-notes: #8874dc;
-  --zr-library: #d9a349;
-}
-
-@media (prefers-color-scheme: dark) {
-  #zotracer-status-panel {
-    --panel-background: #1b2420;
-    --arrowpanel-background: #1b2420;
-    --zr-ink: #e5eee8;
-    --zr-body: #c9d6cd;
-    --zr-muted: #a5b5ab;
-    --zr-faint: #8fa196;
-    --zr-hair: #2c3b33;
-    --zr-soft: #24342b;
-    --zr-chip: #24342b;
-  }
-}
-
-.zotracer-panel {
-  box-sizing: border-box;
-  width: 360px;
-  max-width: calc(100vw - 32px);
-  max-height: 78vh;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
-  color: var(--zr-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-  font-size: 13px;
-}
-
-.zotracer-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-}
-.zotracer-panel-kicker {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-}
-.zotracer-panel-settings {
-  height: 30px;
-}
-.zotracer-updates-mark-all:focus-visible {
-  outline: 2px solid var(--zr-green);
-  outline-offset: 2px;
-}
-.zotracer-panel-footer {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--zr-hair);
-}
-
-.zotracer-panel-open,
-.zotracer-panel-settings {
-  box-sizing: border-box;
-  height: 34px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--zr-green);
-  color: #fff;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 550;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-
-.zotracer-panel-open {
-  flex: 1;
-  min-width: 0;
-}
-
-.zotracer-panel-settings {
-  width: 34px;
-  flex: none;
-  background: var(--zr-soft);
-  color: var(--zr-body);
-}
-
-.zotracer-panel-open:hover {
-  background: var(--zr-green-hover);
-}
-
-.zotracer-panel-settings:hover {
-  background: var(--zr-chip);
-  color: var(--zr-ink);
-}
-
-.zotracer-panel-open:focus-visible,
-.zotracer-panel-settings:focus-visible {
-  outline: 2px solid var(--zr-green);
-  outline-offset: 2px;
-}
-
-.zotracer-panel-icon {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-
-#zotracer-status-panel [data-hidden="true"] {
-  display: none !important;
-}
-
-/* Unread research updates: a dot on the pill and a short inbox at the top of
-   the panel. The dot is decorative; the accessible label carries the count. */
+/* One unread item overlays the logo. A count needs its own space. */
 .zotracer-status-dot {
   position: absolute;
   top: -3px;
@@ -247,26 +90,21 @@
   height: 6px;
   border-radius: 50%;
   border: 1px solid var(--toolbar-bgcolor, #fff);
-  background: #e5484d;
+  background: #d43b44;
   box-sizing: content-box;
-  z-index: 1;
 }
-
-/* One unread is a quiet dot; multiple unread show a small count badge. */
-.zotracer-status-mark:has(.zotracer-status-dot[data-count="true"]) {
-  margin-inline-end: 10px;
-}
-
 .zotracer-status-dot[data-count="true"] {
+  position: relative;
   top: -5px;
-  inset-inline-start: 15px;
+  inset-inline-start: 0;
+  margin-inline: -2px -4px;
   width: auto;
-  min-width: 12px;
-  height: 12px;
+  min-width: 13px;
+  height: 13px;
   padding: 0 2px;
   border-radius: 8px;
   box-sizing: border-box;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #fff;
@@ -276,184 +114,699 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The expanded sidebar shares Zotero's item or reader detail region. */
+#zotracer-status-panel {
+  --panel-background: #fff;
+  --zr-ink: #1d2321;
+  --zr-body: #425049;
+  --zr-muted: #596962;
+  --zr-hair: #e5eae7;
+  --zr-soft: #f4f7f5;
+  --zr-green: #067554;
+  --zr-blue: #3264b7;
+  --zr-gold: #8b5e08;
+  --zr-violet: #6f55b0;
+  --zr-tint: color-mix(in srgb, var(--zr-green) 9%, transparent);
+  --zr-hover: color-mix(in srgb, var(--zr-green) 15%, transparent);
+  color-scheme: light dark;
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 340px;
+  min-width: min(280px, 42vw);
+  max-width: min(480px, 45vw);
+  min-height: 0;
+  overflow: visible;
+  border-inline-start: 1px solid var(--zr-hair);
+  background: var(--panel-background);
+  color: var(--zr-ink);
+  text-align: start;
+}
+
 @media (prefers-color-scheme: dark) {
+  #zotracer-status-widget {
+    --zr-accent: #67d8af;
+    --zr-mark: #72c9a9;
+  }
   .zotracer-status-dot {
-    border-color: #1c1b22;
+    border-color: #232425;
+  }
+  #zotracer-status-panel {
+    --panel-background: #242626;
+    --zr-ink: #eaeeec;
+    --zr-body: #cbd2ce;
+    --zr-muted: #a7b0ac;
+    --zr-hair: #393e3c;
+    --zr-soft: #303433;
+    --zr-green: #61d1a6;
+    --zr-blue: #8eb5fa;
+    --zr-gold: #eaba64;
+    --zr-violet: #bba8f7;
   }
 }
 
-.zotracer-panel-updates {
-  flex: 0 1 auto;
+#zotracer-status-widget [data-hidden="true"],
+#zotracer-status-panel[data-hidden="true"],
+#zotracer-status-panel [data-hidden="true"] {
+  display: none !important;
+}
+.zotracer-panel {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   min-height: 0;
-  gap: 6px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.zotracer-panel :where(button) {
+  all: unset;
+  box-sizing: border-box;
+  min-width: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.zotracer-panel button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+#zotracer-status-panel
+  :is(button, summary, select, [role="separator"]):focus-visible {
+  outline: 2px solid var(--zr-green);
+  outline-offset: -2px;
+}
+.zotracer-sidebar-resize {
+  position: absolute;
+  inset-inline-start: -4px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 2;
+}
+.zotracer-sidebar-resize:hover {
+  background: var(--zr-hover);
 }
 
-.zotracer-updates-mark-all {
-  all: unset;
+/* Tabs and footer are stationary. Only their list scrolls. */
+.zotracer-sidebar-tabs {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 46px;
+  padding-inline: 16px 10px;
+  border-bottom: 1px solid var(--zr-hair);
+}
+.zotracer-sidebar-tabs [role="tablist"] {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  gap: 14px;
+  margin-inline-end: 6px;
+}
+.zotracer-sidebar-tabs [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 1px 8px;
+  font-weight: 550;
+  color: var(--zr-muted);
+  border-bottom: 2px solid transparent;
+  text-align: center;
+}
+.zotracer-sidebar-tabs [role="tab"]:hover {
+  color: var(--zr-ink);
+}
+.zotracer-sidebar-tabs [role="tab"][aria-selected="true"] {
   color: var(--zr-green);
-  font-size: 11px;
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+.zotracer-sidebar-tabs :is(.zotracer-panel-settings, .zotracer-sidebar-close) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--zr-body);
+  font-size: 19px;
+  line-height: 1;
+}
+.zotracer-sidebar-tabs
+  :is(.zotracer-panel-settings, .zotracer-sidebar-close):hover {
+  background: var(--zr-soft);
+  color: var(--zr-ink);
+}
+.zotracer-panel-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.zotracer-panel-footer {
+  flex: none;
+  display: flex;
+  padding: 12px 16px;
+  border-top: 1px solid var(--zr-hair);
+}
+.zotracer-panel-footer .zotracer-panel-open {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--zr-tint);
+  color: var(--zr-green);
+  font-weight: 600;
+  text-align: center;
+}
+.zotracer-panel-open:hover {
+  background: var(--zr-hover);
+}
+.zotracer-navigation,
+.zotracer-panel-updates {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.zotracer-nav-list,
+.zotracer-updates-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+}
+
+/* Annotation navigation */
+.zotracer-nav-toolbar,
+.zotracer-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 10px 16px;
+  flex: none;
+  font-size: 12px;
+}
+.zotracer-nav-scope {
+  appearance: auto;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 6px;
+  color: var(--zr-body);
+  border: 1px solid var(--zr-hair);
+  border-radius: 6px;
+  background-color: var(--panel-background);
   cursor: pointer;
 }
+.zotracer-nav-scope:hover {
+  background-color: var(--zr-soft);
+}
+.zotracer-nav-count {
+  font-size: 11px;
+  color: var(--zr-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.zotracer-nav-count:empty {
+  display: none;
+}
+.zotracer-nav-list[data-empty="true"] {
+  display: flex;
+  flex-direction: column;
+}
+.zotracer-nav-empty {
+  margin: auto;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 22px calc(28px + 9vh);
+  text-align: center;
+  color: var(--zr-muted);
+  overflow-wrap: anywhere;
+}
+.zotracer-nav-empty-icon {
+  box-sizing: content-box;
+  padding: 12px;
+  border-radius: 16px;
+  color: var(--zr-green);
+  background: var(--zr-tint);
+}
+.zotracer-nav-empty-title {
+  margin-top: 15px;
+  color: var(--zr-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.zotracer-nav-empty-hint {
+  margin: 6px 0;
+  max-width: 22em;
+  line-height: 1.65;
+  font-size: 12px;
+}
+.zotracer-nav-empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 6px;
+  color: var(--zr-green);
+}
+.zotracer-nav-empty-action:hover {
+  background: var(--zr-tint);
+}
+.zotracer-nav-group {
+  border-top: 1px solid var(--zr-hair);
+}
+.zotracer-nav-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.zotracer-nav-group-title:hover {
+  background: var(--zr-soft);
+}
+.zotracer-nav-chevron {
+  flex: none;
+  color: var(--zr-muted);
+}
+.zotracer-nav-group[open] > .zotracer-nav-group-title .zotracer-nav-chevron,
+.zotracer-nav-expand[aria-expanded="true"] .zotracer-nav-chevron {
+  transform: rotate(90deg);
+}
+.zotracer-nav-document {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.zotracer-nav-active {
+  max-width: 30%;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--zr-tint);
+  color: var(--zr-green);
+  font-size: 11px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.zotracer-nav-annotation {
+  position: relative;
+  display: flex;
+  align-items: start;
+  margin: 0 8px 4px;
+  border-radius: 7px;
+}
+.zotracer-nav-annotation::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 12px;
+  width: 3px;
+  height: 13px;
+  background: var(--annotation-color);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.zotracer-nav-annotation:hover {
+  background: var(--zr-soft);
+}
+.zotracer-nav-annotation[data-selected="true"] {
+  background: var(--zr-tint);
+}
+.zotracer-nav-jump {
+  display: block;
+  width: 100%;
+  padding-block: 10px;
+  padding-inline: 20px 34px;
+  border-radius: inherit;
+  color: var(--zr-ink);
+  text-align: start;
+}
+.zotracer-nav-rowtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zotracer-nav-shorttitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.zotracer-nav-page {
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--zr-muted);
+}
+.zotracer-nav-excerpt {
+  display: block;
+  color: var(--zr-muted);
+  font-size: 12px;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zotracer-nav-comment-icon {
+  color: var(--zr-blue);
+  margin-inline-end: 4px;
+  vertical-align: -2px;
+}
+.zotracer-nav-expand {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inset-inline-end: 4px;
+  top: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+.zotracer-nav-expand:hover {
+  background: var(--zr-tint);
+}
+.zotracer-nav-expand:hover .zotracer-nav-chevron {
+  color: var(--zr-green);
+}
+.zotracer-nav-preview {
+  margin: 4px 18px 16px 28px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--zr-hair);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.zotracer-nav-preview small {
+  display: block;
+  color: var(--zr-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.zotracer-nav-preview [data-kind="comment"] {
+  color: var(--zr-blue);
+}
+.zotracer-nav-preview [data-kind="ai"] {
+  color: var(--zr-violet);
+}
+.zotracer-nav-preview p {
+  white-space: pre-wrap;
+  margin: 3px 0 10px;
+}
+.zotracer-nav-message {
+  font-size: 12px;
+  color: var(--zr-muted);
+  margin: 0;
+  padding: 8px 16px 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.zotracer-nav-message:empty {
+  display: none;
+}
+.zotracer-nav-group .zotracer-nav-message {
+  padding-inline-start: 37px;
+}
+.zotracer-nav-actions {
+  flex: none;
+  padding: 6px 12px;
+}
+.zotracer-panel-generate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--zr-green);
+  font-size: 12px;
+  font-weight: 550;
+}
+.zotracer-panel-generate svg {
+  flex: none;
+}
+.zotracer-panel-generate:enabled:hover {
+  background: var(--zr-tint);
+}
+.zotracer-panel-generate:disabled {
+  color: var(--zr-muted);
+}
+#zotracer-title-generation-result {
+  padding: 4px 6px;
+}
 
-.zotracer-updates-mark-all:hover {
-  color: var(--zr-green-hover);
+/* Research updates */
+.zotracer-updates-filter,
+.zotracer-updates-more,
+.zotracer-updates-retry,
+.zotracer-updates-mark-all {
+  color: var(--zr-green);
+  font-size: 12px;
+  padding-block: 5px;
+  border-radius: 5px;
+}
+.zotracer-updates-filter {
+  padding-inline: 9px;
+  color: var(--zr-body);
+  border: 1px solid var(--zr-hair);
+}
+.zotracer-updates-filter:hover {
+  background: var(--zr-soft);
+}
+.zotracer-updates-filter[aria-pressed="true"] {
+  color: var(--zr-green);
+  background: var(--zr-tint);
+  border-color: currentColor;
+}
+.zotracer-updates-filter[aria-pressed="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 4px;
+  margin-inline-end: 6px;
+  vertical-align: 0.2em;
+  border-bottom: 1.5px solid;
+  border-inline-start: 1.5px solid;
+  transform: rotate(-45deg);
+}
+.zotracer-updates-mark-all:enabled:hover,
+.zotracer-updates-retry:enabled:hover {
   text-decoration: underline;
 }
-
+.zotracer-updates-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 6px 16px;
+  font-size: 12px;
+  color: var(--zr-muted);
+  overflow-wrap: anywhere;
+}
+.zotracer-updates-error:empty {
+  display: none;
+}
 .zotracer-updates-list {
   display: flex;
-  max-height: 385px;
-  flex: 0 1 auto;
-  min-height: 0;
   flex-direction: column;
   gap: 2px;
-  overflow-y: auto;
+  padding: 0 8px 10px;
 }
-
 .zotracer-updates-list > * {
   flex-shrink: 0;
 }
+.zotracer-update-day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--zr-muted);
+}
+.zotracer-update-day::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--zr-hair);
+}
 .zotracer-update {
-  all: unset;
-  box-sizing: border-box;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 10px 8px;
+  gap: 10px;
+  padding: 9px 8px;
   border-radius: 8px;
-  cursor: pointer;
+  text-align: start;
 }
-
 .zotracer-update:hover {
   background: var(--zr-soft);
 }
-
-.zotracer-update:focus-visible {
-  outline: 2px solid var(--zr-green);
-  outline-offset: -2px;
+.zotracer-update[data-unread="true"] {
+  background: var(--zr-tint);
 }
-
-/* A review row with its dismiss action beside it. The action stays out of the
-   way until the row is hovered or the button itself is focused. */
-.zotracer-update-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 2px;
+.zotracer-update[data-unread="true"]:hover {
+  background: var(--zr-hover);
 }
-
-.zotracer-update-row .zotracer-update {
-  flex: 1;
-  min-width: 0;
-}
-
-.zotracer-update-dismiss {
-  all: unset;
-  box-sizing: border-box;
+.zotracer-update-dot {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 6px;
+  height: 6px;
   margin-top: 6px;
-  border-radius: 6px;
-  color: var(--zr-faint);
-  font-size: 14px;
-  line-height: 22px;
-  text-align: center;
-  cursor: pointer;
-  opacity: 0;
+  border-radius: 50%;
+  background: var(--zr-green);
 }
-
-.zotracer-update-row:hover .zotracer-update-dismiss,
-.zotracer-update-dismiss:focus-visible {
-  opacity: 1;
-}
-
-.zotracer-update-dismiss:hover {
-  background: var(--zr-chip);
-  color: var(--zr-ink);
-}
-
-.zotracer-update-dismiss:focus-visible {
-  outline: 2px solid var(--zr-green);
-  outline-offset: -2px;
-}
-
-.zotracer-update-dismiss[disabled] {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .zotracer-update-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  margin-top: 1px;
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: var(--zr-chip);
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  border-radius: 7px;
   color: var(--zr-green);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
-
+.zotracer-update-kind svg {
+  width: 16px;
+  height: 16px;
+}
+.zotracer-update[data-kind="badge"] .zotracer-update-kind {
+  color: var(--zr-gold);
+}
+.zotracer-update[data-kind="report"] .zotracer-update-kind {
+  color: var(--zr-violet);
+}
+.zotracer-update[data-kind="rediscover"] .zotracer-update-kind {
+  color: var(--zr-blue);
+}
+.zotracer-update[data-kind="system"] .zotracer-update-kind {
+  color: var(--zr-muted);
+}
 .zotracer-update-content {
   display: flex;
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
-
-.zotracer-update-title {
+.zotracer-update-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.zotracer-update-title,
+.zotracer-update-time {
   overflow: hidden;
-  color: var(--zr-ink);
-  font-size: 13px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
+.zotracer-update-title {
+  flex: 1;
+  color: var(--zr-ink);
+  font-weight: 550;
+}
 .zotracer-update[data-unread="true"] .zotracer-update-title {
   font-weight: 650;
 }
-
-.zotracer-update-summary,
 .zotracer-update-time {
-  overflow: hidden;
-  color: var(--zr-muted);
+  flex: 0 0 auto;
+  max-width: 45%;
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.zotracer-updates-empty {
-  text-align: center;
-  color: var(--zr-body);
-  padding: 24px 0;
-  font-size: 13px;
-}
-
-.zotracer-update[data-unread="true"] {
-  background: color-mix(in srgb, var(--zr-green) 7%, transparent);
-}
-
-.zotracer-update[data-kind="badge"] .zotracer-update-kind {
-  color: #b07a16;
-  background: color-mix(in srgb, #d9a349 16%, transparent);
-}
-.zotracer-update[data-kind="report"] .zotracer-update-kind {
-  color: var(--zr-green);
-  background: color-mix(in srgb, var(--zr-green) 14%, transparent);
-}
-.zotracer-update[data-kind="rediscover"] .zotracer-update-kind {
-  color: #3f73d8;
-  background: color-mix(in srgb, #4385ee 14%, transparent);
-}
-.zotracer-update[data-kind="system"] .zotracer-update-kind {
+  font-variant-numeric: tabular-nums;
   color: var(--zr-muted);
-  background: var(--zr-chip);
+}
+.zotracer-update-summary {
+  color: var(--zr-muted);
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.zotracer-update-number {
+  color: var(--zr-green);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.zotracer-updates-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--zr-muted);
+}
+.zotracer-updates-more {
+  display: block;
+  text-align: center;
+  padding: 8px;
+}
+.zotracer-updates-more:enabled:hover {
+  background: var(--zr-tint);
+}
+
+/* Keep the dismiss control separate from the clickable rediscovery item. */
+.zotracer-update-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+.zotracer-update-row .zotracer-update {
+  flex: 1;
+}
+.zotracer-update-dismiss {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 6px;
+  border-radius: 6px;
+  color: var(--zr-muted);
+  font-size: 16px;
+  text-align: center;
+  opacity: 0;
+}
+.zotracer-update-row:hover .zotracer-update-dismiss,
+.zotracer-update-dismiss:focus-visible {
+  opacity: 1;
+}
+.zotracer-update-dismiss:hover {
+  background: var(--zr-soft);
+  color: var(--zr-ink);
 }
 
 /* First-run guidance anchored to the activity pill. */
@@ -522,275 +875,6 @@
   outline-offset: 2px;
 }
 
-/* Embedded navigation occupies layout space and remains open during reading. */
-#zotracer-status-panel {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  align-self: stretch;
-  width: 340px;
-  min-width: min(280px, 42vw);
-  max-width: min(480px, 45vw);
-  min-height: 0;
-  overflow: visible;
-  border-inline-start: 1px solid var(--zr-hair);
-  background: var(--panel-background);
-  color: var(--zr-ink);
-  text-align: start;
-}
-#zotracer-status-panel[data-hidden="true"] {
-  display: none !important;
-}
-#zotracer-status-panel .zotracer-panel {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  min-height: 0;
-  padding: 0;
-  gap: 0;
-}
-.zotracer-sidebar-tabs {
-  display: flex;
-  align-items: center;
-  flex: none;
-  padding: 0 16px;
-  gap: 18px;
-  min-height: 48px;
-  border-bottom: 1px solid var(--zr-hair);
-}
-.zotracer-sidebar-tabs button {
-  font: inherit;
-  background: none;
-  color: var(--zr-muted);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 14px 0;
-  cursor: pointer;
-}
-.zotracer-sidebar-tabs button[aria-selected="true"] {
-  color: var(--zr-green);
-  border-bottom-color: var(--zr-green);
-  font-weight: 600;
-}
-.zotracer-sidebar-tabs .zotracer-sidebar-close {
-  margin-inline-start: auto;
-  font-size: 20px;
-  padding: 6px;
-}
-#zotracer-status-panel button:focus-visible,
-#zotracer-status-panel summary:focus-visible {
-  outline: 2px solid var(--zr-green);
-  outline-offset: -2px;
-}
-.zotracer-sidebar-resize {
-  position: absolute;
-  inset-inline-start: -4px;
-  top: 0;
-  bottom: 0;
-  width: 7px;
-  cursor: col-resize;
-  z-index: 2;
-}
-.zotracer-sidebar-resize:hover {
-  background: color-mix(in srgb, var(--zr-green) 15%, transparent);
-}
-.zotracer-navigation {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.zotracer-nav-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  font-size: 11px;
-  color: var(--zr-muted);
-  flex: none;
-}
-.zotracer-nav-scope {
-  font: inherit;
-  min-width: 0;
-  color: var(--zr-body);
-  border: 0;
-  background: transparent;
-  max-width: 75%;
-}
-.zotracer-nav-list {
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
-}
-.zotracer-nav-count {
-  font-size: 10px;
-  white-space: nowrap;
-  color: var(--zr-muted);
-  font-weight: 400;
-}
-.zotracer-nav-group {
-  border-bottom: 1px solid var(--zr-hair);
-}
-.zotracer-nav-group-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  cursor: pointer;
-  font-size: 12px;
-  list-style: none;
-}
-.zotracer-nav-group-title::before {
-  content: "›";
-  color: var(--zr-muted);
-}
-.zotracer-nav-group[open] > .zotracer-nav-group-title::before {
-  transform: rotate(90deg);
-}
-.zotracer-nav-document {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.zotracer-nav-annotation {
-  position: relative;
-  display: flex;
-  align-items: start;
-  margin: 0 8px 4px;
-  border-radius: 6px;
-}
-.zotracer-nav-annotation::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 6px;
-  top: 15px;
-  width: 3px;
-  height: 12px;
-  background: var(--annotation-color);
-  border-radius: 2px;
-}
-.zotracer-nav-annotation[data-selected="true"] {
-  background: var(--zr-chip);
-}
-.zotracer-nav-jump {
-  display: block;
-  text-align: start;
-  width: 100%;
-  min-width: 0;
-  min-height: 62px;
-  padding: 10px 34px 10px 18px;
-  background: none;
-  color: inherit;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.zotracer-nav-jump:hover {
-  background: var(--zr-soft);
-}
-.zotracer-nav-rowtitle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-}
-.zotracer-nav-shorttitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.zotracer-nav-page {
-  font-size: 10px;
-  color: var(--zr-muted);
-  white-space: nowrap;
-}
-.zotracer-nav-excerpt {
-  display: block;
-  font-size: 11px;
-  color: var(--zr-muted);
-  margin-top: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.zotracer-nav-expand {
-  position: absolute;
-  inset-inline-end: 6px;
-  top: 8px;
-  width: 24px;
-  height: 26px;
-  border: 0;
-  background: none;
-  color: var(--zr-muted);
-  cursor: pointer;
-}
-.zotracer-nav-preview {
-  margin: 4px 18px 16px 26px;
-  padding-inline-start: 12px;
-  border-inline-start: 2px solid var(--zr-hair);
-  font-size: 12px;
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-}
-.zotracer-nav-preview small {
-  display: block;
-  color: var(--zr-muted);
-  font-size: 10px;
-}
-.zotracer-nav-preview p {
-  white-space: pre-wrap;
-  margin: 4px 0 12px;
-}
-.zotracer-nav-message {
-  font-size: 12px;
-  color: var(--zr-muted);
-  padding: 12px 18px;
-  line-height: 1.8;
-}
-.zotracer-nav-message:empty {
-  display: none;
-}
-#zotracer-status-panel .zotracer-panel-updates {
-  padding: 16px;
-  flex: 1;
-  overflow: hidden;
-}
-#zotracer-status-panel .zotracer-updates-list {
-  max-height: none;
-  flex: 1;
-  overflow: auto;
-}
-#zotracer-status-panel .zotracer-panel-footer {
-  margin-top: auto;
-  padding: 12px 16px;
-}
-
-#zotracer-status-panel .zotracer-panel-open {
-  flex: 0 1 auto;
-  margin-inline-start: auto;
-  background: transparent;
-  color: var(--zr-body);
-  height: 24px;
-  font-weight: 400;
-}
-#zotracer-status-panel .zotracer-panel-open:hover {
-  color: var(--zr-green);
-  background: var(--zr-soft);
-}
-#zotracer-status-panel .zotracer-panel-open .zotracer-panel-icon {
-  width: 12px;
-  height: 12px;
-}
-
 /* Cover the native detail region while keeping its state and contents intact. */
 [data-zotracer-shared="true"] {
   position: relative !important;
@@ -815,29 +899,4 @@
 }
 [data-zotracer-replaced="true"] {
   display: none !important;
-}
-
-.zotracer-panel-generate {
-  align-self: center;
-  padding: 4px 0;
-  max-width: 48%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  color: var(--zr-green);
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-  text-align: start;
-}
-.zotracer-panel-generate:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-#zotracer-title-generation-result {
-  flex: none;
-  font-size: 11px;
-  padding-block: 6px;
 }

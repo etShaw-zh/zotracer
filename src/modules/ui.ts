@@ -30,6 +30,11 @@ import { UPDATES_REVISION_PREF } from "./database";
 
 import { COLLECTION_PREF } from "./collectionScope";
 const LANGUAGE_PREF = "extensions.zotero.zotracer.dashboard.language";
+// Zotero keeps chrome stylesheets cached across same-version development reloads.
+const statusStyleReload =
+  typeof __env__ !== "undefined" && __env__ === "development"
+    ? `&reload=${Date.now()}`
+    : "";
 const ENABLED_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_ENABLED_PREF}`;
 const PRIMARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_PRIMARY_PREF}`;
 const SECONDARY_PREF = `${config.prefsPrefix}.${STATUS_WIDGET_SECONDARY_PREF}`;
@@ -49,6 +54,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Don't show again",
     "reading-history-label": "Reading History",
     "reading-history-tooltip": "Open ZoTracer reading history",
+    "status-widget-hint-open": "Open navigation",
+    "status-widget-hint-dismiss": "Got it",
+    "status-widget-hint-never": "Don't show again",
     "status-widget-label": "ZoTracer records summary",
     "status-widget-preparing": "Preparing your records…",
     "status-widget-metric-today": "Today",
@@ -97,7 +105,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-library-only": "{ $period } · Library curation recorded",
     "updates-intro-title": "Research updates",
     "updates-intro-summary":
-      "Badges, reports and reviews will appear here. Open Settings → Status bar to choose what you receive.",
+      "Find badges, reports and reading reviews here. Choose which alerts and messages you receive in Settings → Status & alerts.",
     "updates-why-comment": "You wrote a comment here.",
     "updates-why-annotations": "{ $count } highlights across { $days } days.",
     "updates-why-notes": "{ $count } notes across { $days } days.",
@@ -127,6 +135,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "不再显示",
     "reading-history-label": "阅读历史",
     "reading-history-tooltip": "打开 ZoTracer 阅读历史",
+    "status-widget-hint-open": "打开导航",
+    "status-widget-hint-dismiss": "知道了",
+    "status-widget-hint-never": "不再显示",
     "status-widget-label": "ZoTracer 记录小结",
     "status-widget-preparing": "正在整理你的记录…",
     "status-widget-metric-today": "今日",
@@ -158,7 +169,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-empty-title": "暂无研究动态",
     "updates-mark-all": "全部已读",
     "updates-unread": "{ $count } 条未读动态",
-    "updates-settings": "设置",
+    "updates-settings": "偏好设置",
     "updates-dismiss": "不感兴趣",
     "updates-kind-badge": "徽章",
     "updates-kind-report": "报告",
@@ -174,7 +185,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-library-only": "{ $period } · 本期有文库整理记录",
     "updates-intro-title": "研究动态",
     "updates-intro-summary":
-      "徽章、报告和研究回顾会显示在这里。可在“设置 → 状态栏”中选择接收哪些内容。",
+      "在这里查看徽章、报告和文献回顾。前往「偏好设置 → 状态栏与提醒」选择要接收的提醒和消息。",
     "updates-why-comment": "你在这里写过评论。",
     "updates-why-annotations": "{ $count } 处标记，分布在 { $days } 天里。",
     "updates-why-notes": "{ $count } 条笔记，分布在 { $days } 天里。",
@@ -204,6 +215,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Nicht mehr anzeigen",
     "reading-history-label": "Lesehistorie",
     "reading-history-tooltip": "ZoTracer-Lesehistorie öffnen",
+    "status-widget-hint-open": "Navigation öffnen",
+    "status-widget-hint-dismiss": "Verstanden",
+    "status-widget-hint-never": "Nicht mehr anzeigen",
     "status-widget-label": "ZoTracer-Forschungsaktivität",
     "status-widget-preparing": "Bibliotheksverlauf wird vorbereitet…",
     "status-widget-metric-today": "Heute",
@@ -265,7 +279,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Jahresrückblick",
     "updates-intro-title": "Forschungs-Updates",
     "updates-intro-summary":
-      "Abzeichen, Berichte und Rückblicke erscheinen hier. Unter Einstellungen → Statusleiste legst du fest, was du erhältst.",
+      "Hier findest du Abzeichen, Berichte und Rückblicke. Unter „Einstellungen → Status und Hinweise“ wählst du aus, welche Hinweise und Nachrichten du erhältst.",
     "updates-dismiss": "Nicht interessiert",
     "updates-why-comment": "Du hast hier einen Kommentar geschrieben.",
     "updates-why-annotations": "{ $count } Markierungen an { $days } Tagen.",
@@ -283,6 +297,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "No mostrar de nuevo",
     "reading-history-label": "Historial de lectura",
     "reading-history-tooltip": "Abrir el historial de lectura de ZoTracer",
+    "status-widget-hint-open": "Abrir navegación",
+    "status-widget-hint-dismiss": "Entendido",
+    "status-widget-hint-never": "No volver a mostrar",
     "status-widget-label": "Actividad de investigación de ZoTracer",
     "status-widget-preparing": "Preparando el historial de la biblioteca…",
     "status-widget-metric-today": "Hoy",
@@ -344,7 +361,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Revisión anual",
     "updates-intro-title": "Novedades de investigación",
     "updates-intro-summary":
-      "Aquí aparecerán insignias, informes y revisiones. Abre Ajustes → Barra de estado para elegir qué recibir.",
+      "Aquí encontrarás insignias, informes y revisiones de tus lecturas. Elige qué avisos y mensajes recibir en «Ajustes → Estado y avisos».",
     "updates-dismiss": "No me interesa",
     "updates-why-comment": "Escribiste un comentario aquí.",
     "updates-why-annotations": "{ $count } subrayados en { $days } días.",
@@ -363,6 +380,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Ne plus afficher",
     "reading-history-label": "Historique de lecture",
     "reading-history-tooltip": "Ouvrir l’historique de lecture ZoTracer",
+    "status-widget-hint-open": "Ouvrir la navigation",
+    "status-widget-hint-dismiss": "Compris",
+    "status-widget-hint-never": "Ne plus afficher",
     "status-widget-label": "Activité de recherche ZoTracer",
     "status-widget-preparing":
       "Préparation de l’historique de la bibliothèque…",
@@ -425,7 +445,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Bilan annuel",
     "updates-intro-title": "Nouveautés de recherche",
     "updates-intro-summary":
-      "Les badges, bilans et relectures apparaîtront ici. Ouvrez Paramètres → Barre d'état pour choisir ce que vous recevez.",
+      "Retrouvez ici vos badges, bilans et rappels de lecture. Choisissez les alertes et messages à recevoir dans « Paramètres → État et alertes ».",
     "updates-dismiss": "Pas intéressé",
     "updates-why-comment": "Vous avez écrit un commentaire ici.",
     "updates-why-annotations": "{ $count } annotations sur { $days } jours.",
@@ -443,6 +463,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "今後表示しない",
     "reading-history-label": "読書履歴",
     "reading-history-tooltip": "ZoTracer の読書履歴を開く",
+    "status-widget-hint-open": "ナビゲーションを開く",
+    "status-widget-hint-dismiss": "わかりました",
+    "status-widget-hint-never": "今後表示しない",
     "status-widget-label": "ZoTracer の研究アクティビティ",
     "status-widget-preparing": "ライブラリの履歴を準備しています…",
     "status-widget-metric-today": "今日",
@@ -505,7 +528,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "年間レビュー",
     "updates-intro-title": "研究の更新",
     "updates-intro-summary":
-      "バッジ、レポート、振り返りがここに表示されます。設定 → ステータスバーで受け取る内容を選べます。",
+      "ここでバッジ、レポート、読書の振り返りを確認できます。「設定 → ステータスと通知」で受け取る通知やメッセージを選べます。",
     "updates-dismiss": "興味がない",
     "updates-why-comment": "ここにコメントを書いています。",
     "updates-why-annotations":
@@ -524,6 +547,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "다시 표시하지 않음",
     "reading-history-label": "읽기 기록",
     "reading-history-tooltip": "ZoTracer 읽기 기록 열기",
+    "status-widget-hint-open": "탐색 열기",
+    "status-widget-hint-dismiss": "확인",
+    "status-widget-hint-never": "다시 표시하지 않음",
     "status-widget-label": "ZoTracer 연구 활동",
     "status-widget-preparing": "라이브러리 기록을 준비하는 중…",
     "status-widget-metric-today": "오늘",
@@ -585,7 +611,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "연간 리뷰",
     "updates-intro-title": "연구 업데이트",
     "updates-intro-summary":
-      "배지, 보고서, 되돌아보기가 여기에 표시됩니다. 설정 → 상태 표시줄에서 받을 항목을 선택하세요.",
+      "여기에서 배지, 보고서, 읽기 활동 회고를 확인할 수 있습니다. ‘설정 → 상태 표시줄 및 알림’에서 받을 알림과 메시지를 선택하세요.",
     "updates-dismiss": "관심 없음",
     "updates-why-comment": "여기에 댓글을 남겼습니다.",
     "updates-why-annotations":
@@ -604,6 +630,9 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "reading-history-hint-never": "Não mostrar novamente",
     "reading-history-label": "Histórico de leitura",
     "reading-history-tooltip": "Abrir o histórico de leitura do ZoTracer",
+    "status-widget-hint-open": "Abrir navegação",
+    "status-widget-hint-dismiss": "Entendi",
+    "status-widget-hint-never": "Não mostrar novamente",
     "status-widget-label": "Atividade de pesquisa do ZoTracer",
     "status-widget-preparing": "Preparando o histórico da biblioteca…",
     "status-widget-metric-today": "Hoje",
@@ -665,7 +694,7 @@ const LANGUAGE_OVERRIDES: Record<string, Record<string, string>> = {
     "updates-report-annual": "Revisão anual",
     "updates-intro-title": "Novidades de pesquisa",
     "updates-intro-summary":
-      "Selos, relatórios e revisões aparecerão aqui. Abra Configurações → Barra de status para escolher o que receber.",
+      "Veja aqui seus selos, relatórios e revisões de leitura. Escolha quais alertas e mensagens receber em “Configurações → Status e alertas”.",
     "updates-dismiss": "Não tenho interesse",
     "updates-why-comment": "Você escreveu um comentário aqui.",
     "updates-why-annotations": "{ $count } destaques em { $days } dias.",
@@ -854,7 +883,7 @@ function updateFromRecord(
         title = localizedString("updates-intro-title", "Research updates");
         summary = localizedString(
           "updates-intro-summary",
-          "Badges, reports and reviews will appear here. Open Settings → Status bar to choose what you receive.",
+          "Find badges, reports and reading reviews here. Choose which alerts and messages you receive in Settings → Status & alerts.",
         );
       } else {
         title = label(
@@ -864,20 +893,35 @@ function updateFromRecord(
         summary = label("summary", "");
       }
   }
-  let time: string;
-  try {
-    time = new Date(row.createdAt).toLocaleDateString(locale, {
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    time = "";
-  }
+  const date = new Date(row.createdAt);
+  const valid = Number.isFinite(date.getTime());
+  const day = valid
+    ? date.toLocaleDateString(locale, {
+        year:
+          date.getFullYear() !== new Date().getFullYear()
+            ? "numeric"
+            : undefined,
+        month: "short",
+        day: "numeric",
+        weekday: "short",
+      })
+    : "";
+  const time = valid
+    ? date.toLocaleTimeString(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
   return {
     id: row.id,
     kind: row.kind,
     title,
     summary,
+    day,
+    recommendationCount:
+      row.kind === "radar"
+        ? compactNumber(Number(payload.count) || 0, locale)
+        : undefined,
     time,
     unread: row.readAt === null,
     reportKind,
@@ -915,6 +959,7 @@ type StatusDatabase = {
   getCharteroImportStatus?: () => Promise<RecoveryStatus | null>;
   listNotifications: (options?: {
     limit?: number;
+    offset?: number;
     unreadOnly?: boolean;
   }) => Promise<NotificationRecord[]>;
   countUnreadNotifications: () => Promise<number>;
@@ -1296,6 +1341,8 @@ export class UIManager {
           },
         },
         navigation: {
+          pendingTitleCount: () =>
+            ResearchNavigation.getInstance().pendingTitleCount(),
           generateTitles: (onProgress) =>
             ResearchNavigation.getInstance().generateNow(win, onProgress),
           getDocuments: () => ResearchNavigation.getInstance().documents(win),
@@ -1335,13 +1382,42 @@ export class UIManager {
         open: () => {
           void this.openActivityLogWindow(win);
         },
-        getUpdates: async () => {
+        getUpdates: async ({ unreadOnly = false, limit = 25 } = {}) => {
+          if (limit === 0)
+            return {
+              items: [],
+              unread: await database.countUnreadNotifications(),
+            };
+          // Apply the filter before paging. One extra row tells us whether
+          // there is another page without counting the entire inbox again.
+          const readWindow = async () => {
+            const records = await database.listNotifications({
+              limit: Math.min(50, limit + 1),
+              unreadOnly,
+            });
+            if (records.length < 50) return records;
+            while (records.length <= limit) {
+              const size = Math.min(50, limit + 1 - records.length);
+              const page = await database.listNotifications({
+                limit: size,
+                offset: records.length,
+                unreadOnly,
+              });
+              records.push(...page);
+              if (page.length < size) break;
+            }
+            return records;
+          };
           const [items, unread] = await Promise.all([
-            database.listNotifications({ limit: 50 }),
+            readWindow(),
             database.countUnreadNotifications(),
           ]);
+          const locale = widgetLocale();
           return {
-            items: items.map((item) => updateFromRecord(item, widgetLocale())),
+            items: items
+              .slice(0, limit)
+              .map((item) => updateFromRecord(item, locale)),
+            hasMore: items.length > limit,
             unread,
           };
         },
@@ -1451,7 +1527,7 @@ export class UIManager {
             offReceipt?.();
           };
         },
-        styleURL: `chrome://${config.addonRef}/content/statusWidget.css?v=${encodeURIComponent(version)}`,
+        styleURL: `chrome://${config.addonRef}/content/statusWidget.css?v=${encodeURIComponent(version)}${statusStyleReload}`,
         strings: {
           label: localizedString(
             "status-widget-label",
@@ -1536,7 +1612,7 @@ export class UIManager {
         strings: {
           title: copy.label,
           description: copy.hint,
-          open: copy.label,
+          open: localizedString("status-widget-hint-open", copy.label),
           dismiss: localizedString("status-widget-hint-dismiss", "Got it"),
           never: localizedString(
             "status-widget-hint-never",

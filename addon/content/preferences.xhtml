@@ -1,74 +1,128 @@
 <linkset>
   <html:link rel="localization" href="__addonRef__-preferences.ftl" />
 </linkset>
-<groupbox
+<vbox
+  id="zotracer-preferences"
+  class="main-section"
   onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', { window });"
 >
-  <hbox align="center" pack="start">
-    <html:img
-      src="chrome://__addonRef__/content/icons/zotracer-mark.svg"
-      alt=""
-      width="36"
-      height="36"
-      style="margin: 12px 12px 12px 0"
-    />
-    <html:span style="font-size: 20px; font-weight: 600">ZoTracer</html:span>
-  </hbox>
-  <html:p
-    data-l10n-id="pref-description"
-    style="margin: 0 0 24px; opacity: 0.7"
+  <html:img
+    class="zt-pref-mark"
+    src="chrome://__addonRef__/content/icons/zotracer-mark.svg"
+    alt=""
+    width="42"
+    height="42"
   />
-  <vbox
-    style="
-      padding: 16px;
-      border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-      border-radius: 10px;
-    "
+  <html:span class="zt-pref-name" data-l10n-id="pref-title" />
+  <html:span class="zt-pref-version" title="__buildTime__"
+    >v__buildVersion__</html:span
   >
-    <html:h3 data-l10n-id="pref-flomo-title" style="margin: 0 0 12px" />
-    <hbox align="center">
-      <html:label
-        for="zotero-prefpane-__addonRef__-flomo-webhook"
-        data-l10n-id="pref-flomo-webhook"
-        >Flomo Webhook URL:</html:label
-      >
-      <html:input
-        type="text"
-        id="zotero-prefpane-__addonRef__-flomo-webhook"
-        preference="extensions.zotero.__addonRef__.flomo.webhook.url"
-        style="flex: 1; min-width: 180px; max-width: 440px"
-      ></html:input>
-    </hbox>
-    <html:p style="margin: 5px 0">
-      <html:a
-        href="#"
-        onclick="Zotero.launchURL('https://flomoapp.com/mine?source=incoming_webhook'); return false;"
-      >
-        <html:span data-l10n-id="pref-flomo-help" />
-      </html:a>
-    </html:p>
-  </vbox>
-
-  <vbox style="margin: 10px 0">
-    <html:a
-      href="#"
-      onclick="Zotero.launchURL('https://github.com/etShaw-zh/zotracer'); return false;"
+  <html:span class="zt-pref-description" data-l10n-id="pref-description" />
+  <html:button
+    type="button"
+    class="zt-pref-open"
+    data-zotracer-action="dashboard"
+  >
+    <html:span data-l10n-id="pref-open-dashboard" />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
     >
-      <html:label data-l10n-id="pref-repository"></html:label>
-    </html:a>
-  </vbox>
-  <vbox style="margin: 10px 0">
-    <html:a
-      href="#"
-      onclick="Zotero.launchURL('https://xiaojianjun.cn'); return false;"
-    >
-      <html:label data-l10n-id="pref-author-url"></html:label>
-    </html:a>
-  </vbox>
-  <vbox>
-    <html:label
-      data-l10n-id="pref-help"
-      data-l10n-args='{"time": "__buildTime__","name": "__addonName__","version":"__buildVersion__"}'
-    ></html:label>
-  </vbox>
-</groupbox>
+      <path d="M5 12h14m-6-6 6 6-6 6" />
+    </svg>
+  </html:button>
+  <html:h2 id="zotracer-pref-heading" data-l10n-id="pref-settings" />
+  <html:div
+    class="zt-pref-list"
+    role="group"
+    aria-labelledby="zotracer-pref-heading"
+  >
+    <html:button type="button" data-zotracer-tab="personal">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path d="M3 7h9m4 0h5M3 17h4m4 0h10M14 4v6M9 14v6" />
+      </svg>
+      <html:span
+        ><html:strong data-l10n-id="pref-personal" /><html:small
+          data-l10n-id="pref-personal-detail"
+      /></html:span>
+    </html:button>
+    <html:button type="button" data-zotracer-tab="status">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <rect x="3" y="4" width="18" height="13" rx="2" />
+        <path d="M8 21h8m-4-4v4M6 8h6" />
+      </svg>
+      <html:span
+        ><html:strong data-l10n-id="pref-status" /><html:small
+          data-l10n-id="pref-status-detail"
+      /></html:span>
+    </html:button>
+    <html:button type="button" data-zotracer-tab="app">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <ellipse cx="12" cy="6" rx="8" ry="3" />
+        <path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0" />
+      </svg>
+      <html:span
+        ><html:strong data-l10n-id="pref-app" /><html:small
+          data-l10n-id="pref-app-detail"
+      /></html:span>
+    </html:button>
+    <html:button type="button" data-zotracer-tab="ai">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path d="m10 5 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6ZM19 3v6m-3-3h6" />
+      </svg>
+      <html:span
+        ><html:strong data-l10n-id="pref-ai" /><html:small
+          data-l10n-id="pref-ai-detail"
+      /></html:span>
+    </html:button>
+    <html:button type="button" data-zotracer-tab="developer">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path
+          d="M21 6.5a6 6 0 0 1-7.7 7.7L6.8 21a2.7 2.7 0 0 1-3.8-3.8l6.8-6.5A6 6 0 0 1 17.5 3L14 6.5 17.5 10 21 6.5Z"
+        />
+      </svg>
+      <html:span
+        ><html:strong data-l10n-id="pref-developer" /><html:small
+          data-l10n-id="pref-developer-detail"
+      /></html:span>
+    </html:button>
+  </html:div>
+  <html:footer>
+    <html:button
+      type="button"
+      data-zotracer-action="guide"
+      data-l10n-id="pref-guide"
+    />
+    <html:button
+      type="button"
+      data-zotracer-action="repository"
+      data-l10n-id="pref-repository"
+    />
+    <html:button
+      type="button"
+      data-zotracer-action="author"
+      data-l10n-id="pref-author-url"
+    />
+  </html:footer>
+</vbox>

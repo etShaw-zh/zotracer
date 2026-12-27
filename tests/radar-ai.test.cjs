@@ -133,6 +133,150 @@ test("Large days screen every title once, including low-ranked late arrivals, th
   assert.equal(result.items[0].references[0].key, "private-key-425-2");
 });
 
+function localMatch(entry, kind, score, topic, reduced = false) {
+  entry.tier = "priority";
+  entry.reasons = [{ kind, label: "private-reason" }];
+  entry.ranking = { score, topic, pinned: kind === "pinned", reduced };
+}
+
+test("An abstract-only pin survives the screening threshold and stays inside the approved projection", async () => {
+  for (const n of [30, 31]) {
+    const data = input(n);
+    data.pinned = ["SAOM"];
+    const hit = data.candidates.at(-1);
+    hit.paper.abstract = "We use SAOM to model peer influence.";
+    localMatch(hit, "pinned", 100, "private-topic");
+    const approved = JSON.parse(radarPreview(data));
+    const before = JSON.stringify(data);
+    let calls = 0;
+    const result = await runRadarAI(data, async ([, user]) => {
+      calls++;
+      assert.doesNotMatch(user.content, /private|ranking|reasons/);
+      const { papers } = JSON.parse(user.content);
+      if (!("abstract" in papers[0])) return '{"scores":[]}';
+      assert.deepEqual(
+        papers.find((p) => p.id === n),
+        approved.papers[n - 1],
+      );
+      assert.equal(papers.length, n === 30 ? 30 : 1);
+      return JSON.stringify({ priority: [{ ...priority, id: n }], watch: [] });
+    });
+    assert.equal(calls, radarRequestCount(data));
+    assert.equal(result.items[0].id, hit.id);
+    assert.deepEqual(result.items[0].reasons, hit.reasons);
+    assert.equal("ranking" in result.items[0], false);
+    assert.equal(JSON.stringify(data), before);
+  }
+});
+
+test("Hybrid screening scales local and exploratory slots, combining duplicate hits and preserving cross-topic picks", async () => {
+  for (const depth of [20, 30, 40]) {
+    const data = input(70);
+    data.aiLimit = depth;
+    const local = Math.round((depth * 7) / 30);
+    const explore = Math.round(depth / 10);
+    const model = depth - local - explore;
+    for (let i = 0; i < 70; i++) {
+      const entry = data.candidates[i];
+      if (i < 45) {
+        localMatch(entry, "recent", 6, "private-dominant");
+        entry.tier = "watch";
+      } else if (i < 50) {
+        localMatch(entry, "emerging", 8, "private-new-" + i);
+        entry.tier = "watch";
+      } else {
+        localMatch(entry, "core", i, "private-core");
+      }
+    }
+    localMatch(data.candidates[50], "pinned", 10, "private-pin");
+    const seen = [];
+    await runRadarAI(data, async ([, user]) => {
+      assert.doesNotMatch(user.content, /private|ranking|reasons/);
+      const { papers } = JSON.parse(user.content);
+      if (!("abstract" in papers[0])) {
+        return JSON.stringify({
+          scores: [
+            { id: 51, score: 100 },
+            ...papers.slice(0, 50).map(({ id }) => ({ id, score: 100 - id })),
+          ],
+        });
+      }
+      seen.push(...papers.map((p) => p.id));
+      return '{"priority":[],"watch":[]}';
+    });
+    assert.equal(new Set(seen).size, depth);
+    assert.equal(seen.length, depth);
+    assert.ok(seen.includes(51));
+    assert.ok(seen.includes(70));
+    assert.equal(seen.filter((id) => id > 50).length, local);
+    assert.equal(seen.filter((id) => id > 45 && id <= 50).length, explore);
+    assert.equal(seen.filter((id) => id <= 45).length, model);
+  }
+});
+
+test("Missing abstracts and weak or downweighted matches make way for strong model choices outside local interests", async () => {
+  const data = input(64);
+  for (const e of data.candidates.slice(0, 31)) e.paper.abstract = "";
+  localMatch(data.candidates[31], "core", 90, "private-reduced", true);
+  let reviewed = [];
+  await runRadarAI(data, async ([, user]) => {
+    const { papers } = JSON.parse(user.content);
+    if (!("abstract" in papers[0])) {
+      return JSON.stringify({
+        scores: papers.map(({ id }) => ({
+          id,
+          score: id <= 32 ? 100 : id > 62 ? 20 : 80,
+        })),
+      });
+    }
+    reviewed = papers.map((p) => p.id);
+    return '{"priority":[],"watch":[]}';
+  });
+  assert.deepEqual(
+    reviewed,
+    Array.from({ length: 30 }, (_, i) => i + 33),
+  );
+});
+
+test("Reduced themes drop to watch without sending local ranks or losing reference bindings", async () => {
+  const data = input();
+  const original = radarPreview(data);
+  const [first, second] = data.candidates;
+  localMatch(first, "recent", 20, "private-reduced", true);
+  localMatch(second, "pinned", 100, "private-pin", true);
+  const { items } = await runRadarAI(data, async ([, user]) => {
+    assert.equal(user.content, original);
+    return JSON.stringify({
+      priority: [priority, { ...priority, id: 2 }],
+      watch: [],
+    });
+  });
+  const reduced = items.find((e) => e.id === first.id);
+  assert.equal(reduced.tier, "watch");
+  assert.equal(reduced.ai.summary, priority.summary);
+  assert.equal(reduced.references[0].key, first.references[1].key);
+  assert.deepEqual(reduced.reasons, first.reasons);
+  assert.equal(items.find((e) => e.id === second.id).tier, "priority");
+  assert.ok(items.every((item) => !("ranking" in item)));
+});
+
+test("Local demotion respects a full watch list and hides synthesis that may rely on an omitted priority", async () => {
+  const data = input(11);
+  localMatch(data.candidates[0], "recent", 5, "private-reduced", true);
+  data.candidates[1].reasons = [{ kind: "methods", label: "private-method" }];
+  const result = await runRadarAI(data, async ([, user]) => {
+    assert.doesNotMatch(user.content, /private|ranking|reasons/);
+    return JSON.stringify({
+      ...reply,
+      watch: Array.from({ length: 10 }, (_, i) => ({ ...watch, id: i + 2 })),
+    });
+  });
+  assert.equal(result.items.length, 10);
+  assert.ok(result.items.every((item) => item.tier === "watch"));
+  assert.deepEqual(result.items[0].reasons, data.candidates[1].reasons);
+  assert.ok(Object.values(result.digest).every((value) => !value));
+});
+
 test("A valid empty day is final, including when screening finds nothing to review", async () => {
   assert.equal(radarRequestCount(input(0)), 0);
   await runRadarAI(input(0), assert.fail);

@@ -627,6 +627,44 @@ test("agent hints survive Zotero replacing the headers and cannot impersonate a 
   );
 });
 
+test("MiniMax, WorkBuddy and TRAE use canonical agent IDs on the local API", async () => {
+  const { receiver, request, events } = setup();
+  await receiver.setLocalEnabled(true);
+  for (const id of [
+    "minimax-code",
+    "MiniMax Code",
+    "WorkBd",
+    "WorkBuddy",
+    "trae",
+    "TRAE-CN",
+    "TRAE AI",
+    "trae-unrelated",
+  ]) {
+    request(base + "items/top", { headers: { "x-zotracer-agent": id } });
+  }
+  request(base + "items/top", { headers: { "user-agent": "WorkBd/1.0" } });
+  request(base + "items/top", {
+    headers: { "user-agent": "TRAE/2.0", "x-zotracer-agent": "workbd" },
+  });
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.agent),
+    [
+      "minimax-code",
+      "minimax-code",
+      "workbuddy",
+      "workbuddy",
+      "trae",
+      "trae",
+      "trae",
+      undefined,
+      "workbuddy",
+      "workbuddy",
+    ],
+  );
+  assert.ok(events.every((e) => e.client === "local-api" && !e.service));
+});
+
 test("explicit import sources work without a session prefix and marked MCP requests stay out", async () => {
   const { receiver, request, events } = setup();
   await receiver.setLocalEnabled(true);
@@ -645,13 +683,86 @@ test("explicit import sources work without a session prefix and marked MCP reque
   submit({ "x-zotracer-skip": " 1 " });
   submit({ "user-agent": "Mozilla/5.0" });
   submit({ origin: "https://example.org" });
-  for (const agent of ["MCP-Zotero/2", "Zotero_MCP/2", "Beaver-Zotero/1"]) {
+  for (const agent of [
+    "MCP-Zotero/2",
+    "Zotero_MCP/2",
+    "Beaver-Zotero/1",
+    "ZotSeek/1",
+    "kujenga-zotero/1",
+    "cookjohn-zotero/1",
+  ]) {
     request(base + "items", { headers: { ...headers, "user-agent": agent } });
   }
   await tick();
   assert.deepEqual(
     events.map((e) => [e.tool, e.agent]),
     [["import_items", "claude-code"]],
+  );
+});
+
+const managedKujenga = {
+  "user-agent": "Pyzotero/1.18.0",
+  "x-zotracer-mcp": "kujenga",
+  "x-zotracer-skip": "1",
+};
+const pairedCodex = "extensions.zotero.zotracer.mcp.connected.codex";
+
+test("managed kujenga reads do not suppress concurrent independent Python requests, even with the legacy exclusion", async () => {
+  const { receiver, request, events, prefs } = setup();
+  prefs.set("extensions.zotero.zotracer.localAPI.skipPyzotero", true);
+  await receiver.setLocalEnabled(true);
+  await receiver.setEnabled(true);
+  prefs.set(pairedCodex, "1");
+  const python = { "user-agent": managedKujenga["user-agent"] };
+  const response = Promise.resolve([200, { "Total-Results": "3" }]);
+  for (const headers of [
+    managedKujenga,
+    python,
+    { ...python, "x-zotracer-agent": "codex" },
+    { ...python, "x-zotracer-mcp": "other" },
+    { ...python, "x-zotracer-mcp": "kujenga" },
+    { "user-agent": "Python-urllib/3.14" },
+    { ...managedKujenga, "x-zotracer-agent": "codex" },
+  ])
+    request(base + "items", { headers, response });
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.agent),
+    [undefined, "codex", undefined, undefined, undefined],
+  );
+  assert.ok(
+    events.every((e) => e.client === "local-api" && e.resultCount === 2),
+  );
+  assert.doesNotMatch(JSON.stringify(events), /kujenga|pyzotero|x-zotracer/i);
+});
+
+test("only managed kujenga GETs fall back to the local API if MCP is paused or Codex disconnects", async () => {
+  const { receiver, request, events, prefs } = setup();
+  await receiver.setLocalEnabled(true);
+  await receiver.setEnabled(true);
+  const emit = () => {
+    request(base + "items", { headers: managedKujenga });
+    request(base + "items", { headers: { "x-zotracer-skip": "1" } });
+    request(base + "items", {
+      headers: { ...managedKujenga, "x-zotracer-mcp": "unknown" },
+    });
+    request(base + "items", { headers: managedKujenga, method: "DELETE" });
+  };
+  prefs.set(pairedCodex, "1");
+  emit();
+  await tick();
+  assert.equal(events.length, 0);
+  prefs.set(pairedCodex, "0");
+  emit();
+  await tick();
+  assert.equal(events.length, 1);
+  prefs.set(pairedCodex, "2");
+  await receiver.setEnabled(false);
+  emit();
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.tool),
+    ["list_items", "list_items"],
   );
 });
 
@@ -712,8 +823,7 @@ def main(args):
       [
         "-B",
         "scripts/zotero_skill.py",
-        "--agent",
-        agent,
+        ...(agent ? ["--agent", agent] : []),
         helper,
         "search",
         "two words",
@@ -721,7 +831,14 @@ def main(args):
       ],
       {
         encoding: "utf8",
-        env: { ...process.env, ZOTERO_LOCAL_BASE_URL: base },
+        env: {
+          ...process.env,
+          ZOTERO_LOCAL_BASE_URL: base,
+          CODEX_SHELL: undefined,
+          CODEX_THREAD_ID: undefined,
+          DSH_SHELL: "1",
+          DSH_SESSION_ID: "private-dsh",
+        },
       },
     );
   const run = launch("codex");
@@ -733,7 +850,108 @@ def main(args):
     { "Zotero-API-Version": "3", "X-ZoTracer-Agent": "codex" },
     { "X-Zotero-Connector-API-Version": "3", "X-ZoTracer-Agent": "codex" },
   ]);
+  const automatic = launch();
+  assert.equal(automatic.status, 0, automatic.stderr);
+  assert.deepEqual(JSON.parse(automatic.stdout), [
+    ["search", "two words", "--json"],
+    { "Zotero-API-Version": "3", "X-ZoTracer-Agent": "deepseek-harness" },
+    {
+      "X-Zotero-Connector-API-Version": "3",
+      "X-ZoTracer-Agent": "deepseek-harness",
+    },
+  ]);
+  for (const id of ["minimax-code", "workbuddy", "workbd", "trae"]) {
+    const result = launch(id);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      JSON.parse(result.stdout)[1]["X-ZoTracer-Agent"],
+      id === "workbd" ? "workbuddy" : id,
+    );
+  }
   assert.notEqual(launch("proxy").status, 0);
-  assert.notEqual(launch("codex", "https://example.org").status, 0);
+  for (const url of [
+    "https://example.org",
+    "http://user@127.0.0.1:23124",
+    "http://127.0.0.1:23124/other",
+  ]) {
+    assert.notEqual(launch("codex", url).status, 0);
+  }
   assert.equal(fs.readFileSync(helper, "utf8"), source);
+});
+
+test("automatic local API attribution needs one unambiguous agent shell and sends no session IDs", async (t) => {
+  const { spawnSync } = require("node:child_process");
+  // Exercise the direct CLI without querying or incrementing a real library.
+  const script = `
+import io, json, os, sys
+from unittest.mock import patch
+from scripts import zotero_skill as launcher
+endpoint="/api/users/0/items?limit=3"
+codex={"CODEX_SHELL":"1","CODEX_THREAD_ID":"private-codex"}
+deepseek={"DSH_SHELL":"1","DSH_SESSION_ID":"private-dsh"}
+cases=[codex, deepseek, {}, {**codex,**deepseek}, {"CODEX_SHELL":"1"},
+       {"DSH_SESSION_ID":"private-dsh"}, {"DSH_SHELL":"0","DSH_SESSION_ID":"private-dsh"}]
+results=[]
+with patch("http.client.HTTPConnection") as factory:
+    connection=factory.return_value
+    response=connection.getresponse.return_value
+    response.status=200
+    response.read.return_value=b"[]"
+    for env in cases:
+        env["ZOTERO_LOCAL_BASE_URL"]="http://127.0.0.1:23124"
+        with patch.dict(os.environ,env,clear=True), patch.object(sys,"argv",["launcher","--get",endpoint]), patch.object(sys,"stdout",io.TextIOWrapper(io.BytesIO())):
+            launcher.main()
+            factory.assert_called_once_with("127.0.0.1",23124,timeout=30)
+            connection.request.assert_called_once()
+            args,kwargs=connection.request.call_args
+            assert args==("GET",endpoint)
+            results.append(kwargs["headers"])
+            connection.close.assert_called_once()
+            factory.reset_mock()
+    with patch.dict(os.environ,deepseek,clear=True):
+        assert launcher.agent_headers("codex")=={"X-ZoTracer-Agent":"codex"}
+    for path in ["http://example.org/api/items","//example.org/api/", "/connector/import", "/api/../other", "/api/%2e%2e/external", "/api/x\\r\\nBad: 1"]:
+        try: launcher.local_get(path)
+        except ValueError: pass
+        else: raise AssertionError(path)
+    factory.assert_not_called()
+    response.status=302
+    with patch.dict(os.environ,{"ZOTERO_LOCAL_BASE_URL":"http://127.0.0.1:23124"},clear=True):
+        try: launcher.local_get(endpoint)
+        except ValueError: pass
+        else: raise AssertionError("redirect must fail")
+    connection.request.assert_called_once()
+    connection.close.assert_called_once()
+print(json.dumps(results))
+`;
+  const run = spawnSync("python3", ["-B", "-c", script], { encoding: "utf8" });
+  if (run.error?.code === "ENOENT")
+    return t.skip("Python 3 is required for the optional Skill launcher");
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(run.stdout, /private-|SESSION|THREAD/);
+  const requests = JSON.parse(run.stdout);
+  const { receiver, request, events } = setup();
+  await receiver.setLocalEnabled(true);
+  for (const headers of requests) {
+    assert.equal(headers["Zotero-API-Version"], "3");
+    request(base + "items", {
+      headers: Object.fromEntries(
+        Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
+      ),
+    });
+  }
+  await tick();
+  assert.deepEqual(
+    events.map((e) => e.agent),
+    [
+      "codex",
+      "deepseek-harness",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ],
+  );
+  assert.ok(events.every((e) => e.client === "local-api"));
 });

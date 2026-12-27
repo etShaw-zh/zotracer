@@ -120,13 +120,13 @@
   --album-pad: clamp(22px, 3.6cqw, 48px);
   border-radius: 17px;
   overflow: hidden;
-  margin-bottom: clamp(14px, 2cqw, 30px);
+  margin-bottom: 16px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .rc-cover {
   --halo: #2a6255;
-  padding: 14px var(--album-pad) clamp(22px, 2.6cqw, 34px);
+  padding: 12px var(--album-pad) clamp(18px, 1.8cqw, 24px);
   background:
     radial-gradient(ellipse 66% 145% at 9% 75%, var(--halo), transparent 91%),
     #071816;
@@ -168,8 +168,9 @@
 }
 .rc-cover-head {
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: clamp(12px, 1.5cqw, 22px);
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-bottom: 8px;
 }
 .rc-cover-head h2 {
   font-family: inherit;
@@ -178,37 +179,36 @@
   letter-spacing: 0.055em;
 }
 .rc-years {
-  padding: 3px;
+  max-width: 100%;
+  min-width: 0;
   gap: 2px;
+  padding: 3px;
   overflow-x: auto;
   scrollbar-width: thin;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--soft);
-}
-#milestone-years {
-  min-width: 0;
-  max-width: 75%;
+  border: 1px solid var(--rc-line);
+  background: #04191352;
 }
 .rc-years:empty {
   display: none;
 }
-.rc-year {
+.rc-skin .rc-year {
+  flex: none;
   font-size: 12px;
   font-weight: 500;
   border-radius: 7px;
-  padding: 5px 12px;
-  min-height: 30px;
-  color: var(--ink);
+  padding: 3px 12px;
+  min-height: 25px;
+  color: var(--rc-muted);
   font-variant-numeric: tabular-nums;
 }
-.rc-year:hover,
-.rc-year[aria-pressed="true"] {
-  color: var(--green);
+.rc-skin .rc-year:hover {
+  color: var(--rc-paper);
+  background: #fff9ec14;
 }
-.rc-year[aria-pressed="true"] {
-  background: var(--surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+.rc-skin .rc-year[aria-pressed="true"] {
+  background: var(--rc-paper);
+  color: #143c31;
 }
 .rc-feature {
   gap: clamp(20px, 3cqw, 44px);
@@ -216,7 +216,7 @@
 .rc-skin .rc-crest {
   position: relative;
   flex: none;
-  width: clamp(100px, 12.4cqw, 148px);
+  width: clamp(98px, 10.4cqw, 130px);
   padding: 0;
   border-radius: 50%;
 }
@@ -300,7 +300,7 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   display: flex;
   gap: 12px;
   align-items: center;
-  min-height: 48px;
+  min-height: 42px;
   list-style: none;
   cursor: pointer;
   font-size: 14px;
@@ -458,10 +458,10 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   justify-content: space-between;
   gap: 14px;
   border-radius: 15px;
-  padding: 23px 30px;
+  padding: 14px 24px;
 }
 .rc-strip .rc-title {
-  font-size: 28px;
+  font-size: 24px;
   margin: 0;
 }
 .rc-month {
@@ -469,29 +469,53 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   grid-template-columns: 41% 53%;
   align-items: center;
   gap: 6%;
-  padding: clamp(24px, 3.6vw, 53px) 5%;
+  padding: clamp(18px, 2vw, 30px) 4%;
   border-radius: 17px;
   container-type: inline-size;
 }
+.rc-month .rc-sheet {
+  padding: clamp(18px, 2.3cqw, 30px) clamp(21px, 3.2cqw, 38px);
+}
+.rc-month .rc-sheet h3 {
+  font-size: clamp(17px, 2cqw, 23px);
+  line-height: 1.35;
+  margin: 10px 0 12px;
+  -webkit-line-clamp: 2;
+}
+.rc-month .rc-sheet .rc-quote {
+  font-size: clamp(15px, 1.6cqw, 19px);
+  line-height: 1.6;
+  -webkit-line-clamp: 3;
+}
+.rc-month .rc-sheet .rc-comment {
+  margin-top: 12px;
+  padding-top: 10px;
+  font-size: clamp(13px, 1.35cqw, 16px);
+  line-height: 1.6;
+  -webkit-line-clamp: 3;
+}
+.rc-month .rc-leaf-nav {
+  margin-top: 16px;
+}
 .rc-month .rc-title {
-  font-size: clamp(24px, 3.65cqw, 44px);
+  font-size: clamp(24px, 3.1cqw, 36px);
   margin-bottom: 10px;
 }
 .rc-month .rc-lead {
-  font-size: clamp(15px, 1.8cqw, 21px);
+  font-size: clamp(14px, 1.5cqw, 18px);
 }
 .rc-calendar {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   max-width: 364px;
-  margin-top: 20px;
+  margin-top: 12px;
 }
 .rc-calendar :is(span, small) {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  min-height: 26px;
+  min-height: 22px;
   font: 12px var(--rc-mono);
   color: var(--rc-muted);
 }
@@ -640,6 +664,7 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   inset: 0;
   z-index: 1100;
   overflow: auto;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   padding: 0 clamp(32px, 5.6vw, 112px);
@@ -1581,5 +1606,18 @@ button.rc-crest:is(:hover, :focus-visible) .rc-medal {
   .rc-crest canvas,
   .rc-edition img {
     transition: none !important;
+  }
+}
+
+@media (max-width: 835px) {
+  .rc-month {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .rc-month .rc-calendar {
+    max-width: none;
+  }
+  .rc-strip {
+    flex-wrap: wrap;
   }
 }

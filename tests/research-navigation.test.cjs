@@ -2,6 +2,212 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTS, Connection } = require("./helpers/sqlite.cjs");
 const modules = () => loadTS("src/modules/db/annotation-titles.ts");
+test("the manual title count includes legacy comment backfills without loading quotes or triggering work", async () => {
+  const db = new Connection();
+  const { AnnotationTitles } = modules();
+  const repo = new AnnotationTitles(db);
+  await repo.initialize();
+  const sample = {
+    libraryId: 1,
+    attachmentKey: "ATT",
+    text: "Private quote",
+    comment: "",
+    language: "en",
+    fingerprint: "first",
+  };
+  const legacy = [
+    { comment: "!!!" },
+    { comment: " 待补充 " },
+    { comment: " \tPrivate quote " },
+    { comment: "RCT" },
+    { comment: "偏差" },
+    { text: " \n\u3000" },
+    { comment: " ok " },
+  ];
+  for (const [i, row] of legacy.entries())
+    await repo.observe({ ...sample, ...row, key: String(i) });
+  await db.queryAsync("UPDATE annotation_titles SET title='Saved'");
+  await repo.observe({ ...sample, key: "new" });
+  await repo.observe({ ...sample, key: "done" });
+  await repo.save({ ...sample, key: "done" }, "Stored", "AI");
+  assert.equal((await repo.allPending()).length, 4);
+  const query = db.queryAsync.bind(db);
+  db.queryAsync = async (sql, params) => {
+    assert.match(sql, /^SELECT /);
+    const rows = await query(sql, params);
+    assert.doesNotMatch(JSON.stringify(rows), /Private quote|source_json/);
+    return rows;
+  };
+  const { ResearchNavigation } = loadTS("src/modules/researchNavigation.ts", {
+    __imports: {
+      "./database": {
+        DatabaseManager: {
+          getInstance: () => ({
+            countPendingAnnotationTitles: () => repo.pendingCount(),
+          }),
+        },
+      },
+    },
+  });
+  assert.equal(await ResearchNavigation.getInstance().pendingTitleCount(), 4);
+});
+
+test("recent navigation finds visible attachments behind bursts of metadata without returning feeds, exclusions or duplicates", async () => {
+  const db = new Connection();
+  const { initializeDatabase } = loadTS("src/modules/db/migration.ts");
+  const { ActivityRepository } = loadTS("src/modules/db/repository.ts");
+  await initializeDatabase(db);
+  const repo = new ActivityRepository(db);
+  let timestamp = 1700000000000;
+  const visit = async (id, libraryID = 1, deleted = false) => {
+    const article = {
+      libraryID,
+      key: "P" + id,
+      localID: 100 + id,
+      itemType: "journalArticle",
+      article: {},
+    };
+    const subject = {
+      libraryID,
+      key: "F" + id,
+      localID: id,
+      itemType: "attachment",
+      deleted,
+    };
+    await repo.record({
+      article,
+      subject,
+      event: "select",
+      sourceID: "tab",
+      sourceType: "tab",
+      timestamp: ++timestamp,
+    });
+  };
+  await visit(1);
+  await visit(2);
+  await visit(1);
+  await visit(3, 2);
+  await visit(4);
+  await visit(5, 1, true);
+  for (let i = 0; i < 60; i++)
+    await repo.record({
+      event: "select",
+      sourceID: "other",
+      sourceType: "tab",
+      timestamp: ++timestamp,
+    });
+  const items = await repo.recentNavigationItems('["library:1:key:P4"]', [2]);
+  assert.deepEqual(
+    Array.from(items, (row) => row.key),
+    ["F1", "F2"],
+  );
+});
+
+test("recent fallback skips unavailable and unsupported attachments and stops after five valid documents", async () => {
+  const entries = Array.from({ length: 12 }, (_, i) => ({
+    id: i + 1,
+    libraryId: 1,
+    key: "F" + (i + 1),
+  }));
+  const db = {
+    recentNavigationItems: async () => ({
+      rows: entries,
+      excluded: new Set(),
+      feeds: [],
+    }),
+  };
+  const items = {
+    getIDFromLibraryAndKey: (_, key) => Number(key.slice(1)),
+    getAsync: async (id) => {
+      if (id === 1) throw Error("Missing library");
+      if (id === 2) return false;
+      return {
+        id,
+        key: "F" + id,
+        libraryID: 1,
+        deleted: id === 3,
+        isAttachment: () => true,
+        attachmentReaderType: id === 4 ? false : "pdf",
+        getAnnotations: () => [],
+        loadAllData: async () => {
+          assert.ok(id >= 5 && id <= 9);
+        },
+        getField: () => "Paper " + id,
+      };
+    },
+  };
+  const { ResearchNavigation } = loadTS("src/modules/researchNavigation.ts", {
+    Zotero: { Items: items },
+    __imports: { "./database": { DatabaseManager: { getInstance: () => db } } },
+  });
+  const docs = await ResearchNavigation.getInstance().documents({});
+  assert.deepEqual(
+    Array.from(docs, (d) => d.id),
+    [5, 6, 7, 8, 9],
+  );
+  assert.ok(docs.every((d) => d.recent && !d.current));
+});
+
+test("fallback uses current article membership and cached titles without observing closed papers", async () => {
+  const db = {
+    recentNavigationItems: async () => ({
+      rows: [
+        { id: 71, libraryId: 1, key: "MOVED" },
+        { id: 72, libraryId: 1, key: "PAPER" },
+        { id: 73, libraryId: null, key: "legacy-id-73" },
+      ],
+      excluded: new Set(["library:1:key:EXCLUDED"]),
+      feeds: [2],
+    }),
+    cachedNavigationTitles: async (rows) => {
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].key, "ANN");
+      assert.ok(!("text" in rows[0]));
+      return [{ key: "ANN", fingerprint: "f", title: "Stored" }];
+    },
+  };
+  const pdf = {
+    id: 3,
+    libraryID: 1,
+    key: "FILE",
+    parentID: 2,
+    parentKey: "PAPER",
+    isAttachment: () => true,
+    attachmentReaderType: "pdf",
+    loadAllData: async () => {},
+    getAnnotations: () => [
+      { key: "ANN", libraryID: 1, annotationText: "My quote" },
+    ],
+  };
+  const items = {
+    1: { ...pdf, id: 1, key: "MOVED", parentKey: "EXCLUDED" },
+    2: {
+      id: 2,
+      key: "PAPER",
+      libraryID: 1,
+      isAttachment: () => false,
+      getField: () => "Paper",
+      getBestAttachment: async () => pdf,
+    },
+    73: { ...pdf, id: 73, key: "FEED", libraryID: 2 },
+  };
+  const { ResearchNavigation } = loadTS("src/modules/researchNavigation.ts", {
+    Zotero: {
+      Items: {
+        getIDFromLibraryAndKey: (_, key) => (key === "MOVED" ? 1 : 2),
+        getAsync: async (id) => items[id],
+      },
+      Prefs: { get: () => null },
+      Utilities: { Internal: { md5: () => "f" } },
+    },
+    __imports: { "./database": { DatabaseManager: { getInstance: () => db } } },
+  });
+  const docs = await ResearchNavigation.getInstance().documents({});
+  assert.equal(docs.length, 1);
+  assert.equal(docs[0].id, 3);
+  assert.equal(docs[0].annotations[0].title, "Stored");
+});
+
 test("titles persist, identical observations do not enqueue again and stale responses cannot overwrite edits", async () => {
   const db = new Connection();
   const { AnnotationTitles } = modules();

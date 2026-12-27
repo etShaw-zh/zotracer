@@ -1,3 +1,4 @@
+import type { CurlAttribution } from "./curlAttribution";
 import { isMcpAgent, type McpActivityInput } from "./db/mcp";
 
 // Match Zotero's route templates, never arbitrary request URLs.
@@ -43,11 +44,13 @@ type Activity = Omit<McpActivityInput, "client" | "callId" | "articles"> & {
 // installed clients and the listening port do not identify the caller.
 function localAgent(request: Request) {
   const explicit = request.headers["x-zotracer-agent"]?.trim().toLowerCase();
-  if (explicit !== undefined)
-    return isMcpAgent(explicit) ? explicit : undefined;
-  const product = request.headers["user-agent"]
-    ?.split(/[/\s]/, 1)[0]
-    .toLowerCase();
+  const product =
+    explicit ??
+    request.headers["user-agent"]?.split(/[/\s]/, 1)[0].toLowerCase();
+  if (product === "workbd") return "workbuddy";
+  if (product === "trae-cn" || product === "trae-ai" || product === "trae ai")
+    return "trae";
+  if (product === "minimax code") return "minimax-code";
   if (isMcpAgent(product)) return product;
 }
 
@@ -81,13 +84,24 @@ function jsonResult(result: Result) {
   }
 }
 
-function describe(tool: string, request: Request, source: Activity["agent"]) {
+function describe(
+  tool: string,
+  request: Request,
+  source: Activity["agent"],
+  kujengaActive: () => boolean,
+) {
   const { method, headers, pathParams, searchParams } = request;
   const agent = headers["user-agent"] || "";
+  if (headers["x-zotracer-skip"]?.trim() === "1") {
+    // The managed launcher may outlive its Codex hook. Resume counting its
+    // reads on disconnect, without changing the behavior of other Skip users.
+    const managedRead =
+      method === "GET" && headers["x-zotracer-mcp"]?.trim() === "kujenga";
+    if (!managedRead || kujengaActive()) return;
+  }
   if (
     "origin" in headers ||
-    headers["x-zotracer-skip"]?.trim() === "1" ||
-    /^Mozilla\/|\b(?:zotero[-_ ]?mcp|mcp[-_ ]zotero|beaver(?:[-_ ]?zotero)?)\b/i.test(
+    /^Mozilla\/|\b(?:zotero[-_ ]?mcp|mcp[-_ ]zotero|beaver(?:[-_ ]?zotero)?|zotseek|(?:54yyyu|cookjohn|kujenga)[-_]zotero)\b/i.test(
       agent,
     )
   )
@@ -211,7 +225,11 @@ function activity(
 
 /** Wrap only one-argument Zotero endpoints. Keep their constructors, return
  * values, promise rejections and access checks intact. No extra HTTP server. */
-export function observeLocalApi(record: (event: Activity) => void) {
+export function observeLocalApi(
+  record: (event: Activity) => void,
+  curl?: CurlAttribution,
+  kujengaActive: () => boolean = () => false,
+) {
   const routes = Zotero.Server?.Endpoints;
   if (!routes) return;
   const restore: (() => void)[] = [];
@@ -258,6 +276,7 @@ export function observeLocalApi(record: (event: Activity) => void) {
 
         init(request: Request) {
           let info;
+          let lookup: Promise<Activity["agent"]> | undefined;
           let agent: Activity["agent"];
           try {
             // Zotero replaces the input header map during init().
@@ -266,13 +285,24 @@ export function observeLocalApi(record: (event: Activity) => void) {
               Zotero.Prefs.get("httpServer.localAPI.enabled") === true
             ) {
               agent = localAgent(request);
-              info = describe(tool!, request, agent);
+              info = describe(tool!, request, agent, kujengaActive);
+              if (info && !agent) lookup = curl?.lookup(request.headers);
             }
           } catch {
             // An unfamiliar request shape must not affect Zotero.
           }
           if (info && itemLists.has(info.tool)) pages.set(request, null);
-          const response = super.init(request);
+          const result = super.init(request);
+          // Run the endpoint immediately. Only opted-in bare curl calls may
+          // briefly hold the response while the OS still knows the socket.
+          const response = lookup
+            ? Promise.all([result, lookup.catch(() => undefined)]).then(
+                ([value, source]) => {
+                  agent = source;
+                  return value;
+                },
+              )
+            : result;
           if (info) {
             const description = info;
             void Promise.resolve(response)

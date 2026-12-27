@@ -33,6 +33,7 @@
   gap: 5px;
   max-height: 390px;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 2px;
 }
 .collection-row {

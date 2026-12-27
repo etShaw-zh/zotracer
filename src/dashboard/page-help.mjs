@@ -9,8 +9,11 @@ const chapters = new Map([
   ["rankings", "rankings"],
   ["milestones", "milestones"],
   ["reports", "reports"],
+  ["profile", "radar-profile"],
   ["insights", "radar"],
   ["connectors", "connectors"],
+  ["feedback", "feedback"],
+  ["share", "share"],
   ["settings", "settings"],
 ]);
 const radar = new Map([
@@ -34,14 +37,14 @@ export function guideURL(view, tab, locale = l10n.locale()) {
 }
 
 export function attach(ui, zotero, win) {
-  async function openGuide() {
+  async function openGuide(view) {
     const tab =
-      ui.view === "insights"
+      view === "insights"
         ? ui.radarTab?.()
-        : ui.view === "settings"
+        : view === "settings"
           ? ui.currentSettingsTab?.()
           : null;
-    const url = guideURL(ui.view, tab);
+    const url = guideURL(view, tab);
     try {
       if ((await zotero.launchURL(url)) !== false) return;
     } catch {
@@ -56,10 +59,24 @@ export function attach(ui, zotero, win) {
     if (!win.closed) win.prompt(l10n.t("feedback-email-failed"), url);
   }
 
+  // The page header is inert while a dialog is open.
+  ui.dialogGuide = (view) => {
+    const label = l10n.t("page-manual-button");
+    const button = ui.node("button", "page-help-button");
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.append(ui.icon("book"));
+    button.addEventListener("click", () => openGuide(view));
+    return button;
+  };
+
   const bind = ui.bind;
   ui.bind = function () {
     bind.call(this);
-    this.byId("page-manual-button")?.addEventListener("click", openGuide);
+    this.byId("page-manual-button")?.addEventListener("click", () =>
+      openGuide(ui.view),
+    );
   };
 }
 

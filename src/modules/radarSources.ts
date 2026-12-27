@@ -1,5 +1,5 @@
 import { isPluginDataContainer } from "./pluginData";
-import { doiValue } from "./radarEngine";
+import { doiValue } from "./radarIdentity";
 import type { RadarCursors, RadarPaper, RadarScan } from "./radarTypes";
 import type { SubscriptionSources } from "./subscriptions";
 

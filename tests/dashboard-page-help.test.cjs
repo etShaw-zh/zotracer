@@ -10,10 +10,13 @@ const routes = [
   ["rankings", null, "rankings"],
   ["milestones", null, "milestones"],
   ["reports", null, "reports"],
+  ["profile", null, "radar-profile"],
   ["insights", "latest", "radar"],
   ["insights", "profile", "radar-profile"],
   ["insights", "settings", "radar-settings"],
   ["connectors", null, "connectors"],
+  ["feedback", null, "feedback"],
+  ["share", null, "share"],
   ["settings", "personal", "settings-general"],
   ["settings", "status", "settings-status"],
   ["settings", "app", "settings-data"],
@@ -78,10 +81,10 @@ test("the guide follows the current subpage when clicked and leaves the draft un
   const urls = [];
   const { ui, click } = dashboard((url) => urls.push(url));
   assert.deepEqual(urls, []);
-  ui.view = "insights";
-  ui.panel = "profile";
+  ui.view = "profile";
   ui.draft = "PRIVATE";
   await click();
+  ui.view = "insights";
   ui.panel = "settings";
   await click();
   ui.view = "settings";
@@ -129,4 +132,29 @@ test("the link is selectable when neither launch nor clipboard is available", as
   });
   await click();
   assert.deepEqual(prompts, [base + ".html#activity"]);
+});
+
+test("dialog help opens its own chapter and never includes a draft or the underlying page", async (t) => {
+  t.mock.method(l10n, "locale", () => "zh-CN");
+  const urls = [];
+  const { ui } = dashboard((url) => urls.push(url));
+  ui.node = () => ({
+    append() {},
+    setAttribute(k, v) {
+      this[k] = v;
+    },
+    addEventListener(k, handler) {
+      this[k] = handler;
+    },
+  });
+  ui.icon = (name) => name;
+  ui.draft = "PRIVATE";
+  for (const view of ["share", "milestones", "reports", "feedback"]) {
+    const button = ui.dialogGuide(view);
+    assert.ok(button["aria-label"]);
+    await button.click();
+    assert.equal(urls.at(-1), base + "-zh.html#" + view);
+  }
+  assert.equal(ui.draft, "PRIVATE");
+  assert.equal(ui.view, "activity");
 });

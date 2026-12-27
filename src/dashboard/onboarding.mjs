@@ -1,79 +1,46 @@
-/* global Zotero */
 import L10n from "./l10n.mjs";
-const tr = (id, args) => (L10n ? L10n.t(id, args) : id);
-const prefix = "extensions.zotero.zotracer.dashboard.";
-const STATUS_PREFIX = "extensions.zotero.zotracer.statusWidget.";
-const COMPLETED_KEY = "onboardingCompleted";
-const POLL_MS = 600;
-const LANGUAGES = [
-  ["auto", "settings-language-auto"],
-  ["en-US", "settings-language-en"],
-  ["zh-CN", "settings-language-zh"],
-  ["ja-JP", "settings-language-ja"],
-  ["de-DE", "settings-language-de"],
-  ["es-ES", "settings-language-es"],
-  ["ko-KR", "settings-language-ko"],
-  ["fr-FR", "settings-language-fr"],
-  ["pt-BR", "settings-language-pt"],
-];
-const STEPS = [
-  "onboarding-step-data",
-  "onboarding-step-settings",
-  "onboarding-step-telemetry",
-];
+import { LANGUAGES, STATUS_METRICS } from "./settings-options.mjs";
+import { prepareHistory } from "./onboarding-data.mjs";
 
-function readPref(zotero, key, fallback) {
-  try {
-    const value = zotero.Prefs.get(prefix + key, true);
-    return value === undefined || value === null ? fallback : value;
-  } catch {
-    return fallback;
-  }
-}
-function writePref(zotero, key, value) {
-  try {
-    zotero.Prefs.set(prefix + key, value, true);
-    return true;
-  } catch {
-    return false;
-  }
-}
-// The title-bar summary lives outside the dashboard, so its preference sits
-// on the addon branch rather than the dashboard one.
-function readStatusPref(zotero, key, fallback) {
-  try {
-    const value = zotero.Prefs.get(STATUS_PREFIX + key, true);
-    return value === undefined || value === null ? fallback : value;
-  } catch {
-    return fallback;
-  }
-}
-function writeStatusPref(zotero, key, value) {
-  try {
-    zotero.Prefs.set(STATUS_PREFIX + key, value, true);
-    return true;
-  } catch {
-    return false;
-  }
-}
+const prefix = "extensions.zotero.zotracer.dashboard.";
+const statusPrefix = "extensions.zotero.zotracer.statusWidget.";
+const completed = prefix + "onboardingCompleted";
+const tr = L10n.t;
+const steps = [
+  ["onboarding-step-data", "onboarding-title", "onboarding-subtitle"],
+  [
+    "onboarding-step-settings",
+    "onboarding-settings-title",
+    "onboarding-settings-subtitle",
+  ],
+  [
+    "onboarding-step-telemetry",
+    "onboarding-privacy-title",
+    "onboarding-telemetry-subtitle",
+  ],
+];
 
 function attach(ui, zotero, win) {
-  const compact = (value) =>
-    ui.compact ? ui.compact(value) : ui.number(value);
   const doc = win.document;
   const make = (tag, cls, text) => ui.node(tag, cls, text);
+  const manager = () =>
+    (ui.manager ||= zotero.ZoTracer.DatabaseManager.getInstance());
   let overlay = null;
-  let timer = null;
+  let recovery;
   let disposed = false;
-  let step = 0;
-  let dataDone = false;
-  let anyFailed = false;
-  let autoAdvanced = false;
-
-  function clearTimer() {
-    if (timer !== null) {
-      win.clearTimeout(timer);
-      timer = null;
+  function read(key, fallback) {
+    try {
+      return zotero.Prefs.get(key, true) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function save(key, value) {
+    try {
+      zotero.Prefs.set(key, value, true);
+      return zotero.Prefs.get(key, true) === value;
+    } catch {
+      return false;
     }
   }
   function setInert(on) {
@@ -83,551 +50,502 @@ function attach(ui, zotero, win) {
     else app.removeAttribute("inert");
   }
   function close() {
-    clearTimer();
-    if (overlay) overlay.remove();
+    recovery?.stop();
+    overlay?.remove();
     overlay = null;
     ui.onboardingActive = false;
     setInert(false);
   }
 
-  async function open(resume = () => ui.loadData()) {
+  async function open(resume) {
     if (overlay || disposed) return;
+    const review = !resume;
+    const previousFocus = doc.activeElement;
     ui.onboardingActive = true;
-    step = 0;
-    dataDone = false;
-    anyFailed = false;
-    autoAdvanced = false;
+    let step = 0;
+    let pending = true;
+    let failed = false;
+    let leaving = false;
+    const translations = [];
+    function label(tag, cls, key) {
+      const item = make(tag, cls, tr(key));
+      translations.push([item, key]);
+      return item;
+    }
+    function button(id, key, cls = "button") {
+      const item = label("button", cls, key);
+      item.type = "button";
+      item.id = "onboarding-" + id;
+      return item;
+    }
+    function icon(element, name) {
+      if (ui.icon) element.append(ui.icon(name));
+    }
     const backdrop = make("div", "dialog-backdrop onboarding-backdrop");
     const panel = make("section", "dashboard-dialog onboarding-dialog");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
     panel.setAttribute("aria-labelledby", "onboarding-title");
-
+    panel.setAttribute("aria-describedby", "onboarding-subtitle");
+    panel.tabIndex = -1;
     const header = make("header", "onboarding-header");
-    const title = make("h2", "", tr("onboarding-title"));
+    const mark = make("img", "onboarding-mark");
+    mark.src = "chrome://zotracer/content/icons/zotracer-mark.svg";
+    mark.alt = "";
+    const heading = make("div", "");
+    const title = make("h2", "");
     title.id = "onboarding-title";
-    header.append(
-      title,
-      make("p", "onboarding-subtitle", tr("onboarding-subtitle")),
-    );
-    panel.append(header);
-
+    const subtitle = make("p", "onboarding-subtitle");
+    subtitle.id = "onboarding-subtitle";
+    heading.append(title, subtitle);
+    header.append(mark, heading);
     const stepper = make("ol", "onboarding-steps");
-    const stepItems = STEPS.map((labelId, index) => {
+    const panels = [];
+    const stepItems = steps.map(([key], index) => {
       const item = make("li", "onboarding-step-item");
       item.id = "onboarding-step-" + (index + 1);
-      const dot = make("span", "onboarding-step-dot", String(index + 1));
-      const label = make("span", "onboarding-step-label", tr(labelId));
-      item.append(dot, label);
+      const dot = make("span", "onboarding-step-dot");
+      item.append(dot, label("span", "onboarding-step-label", key));
       stepper.append(item);
+      const body = make("div", "onboarding-panel");
+      body.id = "onboarding-panel-" + (index + 1);
+      body.setAttribute("role", "group");
+      body.setAttribute("aria-labelledby", item.id);
+      body.setAttribute("aria-describedby", subtitle.id);
+      body.tabIndex = -1;
+      panels.push(body);
       return { item, dot };
     });
-    panel.append(stepper);
+    const content = make("div", "onboarding-content");
+    content.append(...panels);
+    const [data, settings, privacy] = panels;
+    const feedback = label("p", "onboarding-error", "settings-save-failed");
+    feedback.id = "onboarding-error";
+    feedback.setAttribute("role", "alert");
+    feedback.hidden = true;
+    const actions = make("div", "onboarding-actions");
+    const back = button("back", "onboarding-back");
+    const next = button("next", "onboarding-next", "button primary");
+    const finish = button("finish", "onboarding-finish", "button primary");
+    const footnote = make("p", "onboarding-footnote");
+    footnote.id = "onboarding-footnote";
+    actions.append(back, footnote, next, finish);
+    panel.append(header, stepper, content, feedback, actions);
 
-    // Step 1: prepare the data.
-    const dataPanel = make("div", "onboarding-panel");
-    dataPanel.id = "onboarding-panel-1";
-    dataPanel.tabIndex = -1;
-    function jobRow(parent, labelId, id) {
+    // History is already being collected by plugin startup. Only failed jobs
+    // need a separate retry. There is no need to wait to choose preferences.
+    function jobRow(key, chartero) {
       const row = make("div", "onboarding-job");
-      row.id = id;
+      row.id = "onboarding-" + key;
       const head = make("div", "onboarding-job-head");
-      const label = make("span", "onboarding-job-label", tr(labelId));
+      const name = label(
+        "span",
+        "onboarding-job-label",
+        "onboarding-data-" + key,
+      );
+      name.id = row.id + "-label";
       const status = make("span", "onboarding-job-status");
-      status.id = id + "-status";
+      status.id = row.id + "-status";
       status.setAttribute("role", "status");
-      head.append(label, status);
+      head.append(name, status);
       const bar = make("progress", "onboarding-progress");
-      bar.id = id + "-progress";
-      bar.max = 1;
-      bar.value = 0;
+      bar.id = row.id + "-progress";
+      bar.setAttribute("aria-labelledby", name.id);
       row.append(head, bar);
-      parent.append(row);
-      return { row, bar, status };
+      data.append(row);
+      return {
+        row,
+        bar,
+        status,
+        chartero,
+        start: (db) =>
+          chartero ? db.startCharteroImport() : db.startHistoryBackfill(),
+        read: (db) =>
+          chartero
+            ? db.getCharteroImportStatus()
+            : db.getHistoryBackfillStatus(),
+      };
     }
-    const historyRow = jobRow(
-      dataPanel,
-      "onboarding-data-history",
-      "onboarding-history",
-    );
-    const charteroRow = jobRow(
-      dataPanel,
-      "onboarding-data-chartero",
-      "onboarding-chartero",
-    );
-    const jobActions = make("div", "onboarding-job-actions");
-    const retry = make("button", "button", tr("onboarding-data-retry"));
-    retry.type = "button";
-    retry.id = "onboarding-retry";
+    const jobs = [jobRow("history", false), jobRow("chartero", true)];
+    const retry = button("retry", "onboarding-data-retry");
     retry.hidden = true;
-    const proceed = make("button", "button", tr("onboarding-data-continue"));
-    proceed.type = "button";
-    proceed.id = "onboarding-continue";
-    proceed.hidden = true;
-    jobActions.append(retry, proceed);
-    jobActions.hidden = true;
-    dataPanel.append(jobActions);
+    const note = make("div", "onboarding-note");
+    note.append(
+      label("p", "onboarding-row-note", "onboarding-data-description"),
+      retry,
+    );
+    data.append(note);
+    function updateActions() {
+      retry.hidden = !failed;
+      if (step > 0) {
+        const { item, dot } = stepItems[0];
+        const state = failed ? "failed" : pending ? "pending" : "done";
+        item.setAttribute("data-state", state);
+        dot.textContent = failed ? "!" : pending ? "…" : "✓";
+      }
+      const key =
+        step !== 0 || !pending
+          ? "next"
+          : failed
+            ? "data-later"
+            : "data-continue";
+      next.textContent = tr("onboarding-" + key);
+      if (step === 0) footnote.textContent = "";
+      else if (step === 2)
+        footnote.textContent = tr("onboarding-tour-hint", {
+          tour: tr("page-tour-button"),
+        });
+      else
+        footnote.textContent = tr("onboarding-finish-note", {
+          settings: tr("nav-settings"),
+        });
+    }
+    recovery = prepareHistory({
+      ui,
+      manager,
+      win,
+      jobs,
+      review,
+      update: (state) => {
+        const finished = pending && state.done;
+        pending = !state.done;
+        failed = state.failed;
+        updateActions();
+        if (finished && step === 1 && status.checked) void updatePreview();
+        if (finished && step === 2 && details.open) void refreshSnapshot();
+      },
+    });
+    retry.addEventListener("click", async () => {
+      if (retry.disabled || !failed) return;
+      retry.disabled = true;
+      await recovery.run(true);
+      retry.disabled = false;
+      if (overlay === backdrop && step === 0 && !failed) next.focus();
+    });
 
-    // Step 2: the few settings worth deciding up front.
-    const settingsPanel = make("div", "onboarding-panel");
-    settingsPanel.id = "onboarding-panel-2";
-    settingsPanel.tabIndex = -1;
-    function switchRow(parent, labelId, checked, onChange, id) {
-      const row = make("div", "onboarding-row");
-      const label = make("label", "onboarding-row-label", tr(labelId));
-      label.htmlFor = id;
+    function row(parent, id, key, description) {
+      const element = make("div", "onboarding-row");
+      const caption = make("div", "onboarding-caption");
+      const name = label(id ? "label" : "span", "onboarding-row-label", key);
+      if (id) name.htmlFor = id;
+      caption.append(name);
+      if (description)
+        caption.append(label("p", "onboarding-row-note", description));
+      element.append(caption);
+      parent.append(element);
+      return { element, name, caption };
+    }
+    function toggle(parent, id, key, description, active, change) {
+      const { element } = row(parent, id, key, description);
       const input = make("input", "onboarding-switch");
       input.type = "checkbox";
       input.id = id;
       input.setAttribute("role", "switch");
-      input.checked = !!checked;
-      input.addEventListener("change", () => onChange(input.checked));
-      row.append(label, input);
-      parent.append(row);
+      input.checked = active;
+      input.addEventListener("change", () => {
+        const ok = change(input.checked);
+        if (!ok) input.checked = !input.checked;
+        feedback.hidden = ok;
+      });
+      element.append(input);
       return input;
     }
-    switchRow(
-      settingsPanel,
-      "onboarding-settings-updates",
-      readPref(zotero, "autoUpdate", false) === true,
-      (checked) => writePref(zotero, "autoUpdate", checked),
-      "onboarding-auto-update",
-    );
-    const themeRow = make("div", "onboarding-row");
-    themeRow.append(
-      make("span", "onboarding-row-label", tr("onboarding-settings-theme")),
-    );
-    const themeGroup = make("div", "segmented");
-    const themeButtons = [];
-    const currentTheme = ui.getTheme ? ui.getTheme() : "system";
-    for (const choice of ["light", "dark", "system"]) {
-      const button = make("button", "", tr("theme-" + choice));
-      button.type = "button";
-      button.dataset.themeChoice = choice;
-      const selected = currentTheme === choice;
-      button.className = selected ? "selected" : "";
-      button.setAttribute("aria-pressed", String(selected));
-      button.addEventListener("click", () => {
-        if (ui.setTheme) ui.setTheme(choice);
-        for (const other of themeButtons) {
-          const active = other === button;
-          other.className = active ? "selected" : "";
-          other.setAttribute("aria-pressed", String(active));
-        }
-      });
-      themeButtons.push(button);
-      themeGroup.append(button);
-    }
-    themeRow.append(themeGroup);
-    settingsPanel.append(themeRow);
-
-    switchRow(
-      settingsPanel,
-      "onboarding-settings-status-bar",
-      readStatusPref(zotero, "enabled", true) !== false,
-      (checked) => writeStatusPref(zotero, "enabled", checked),
-      "onboarding-status-bar",
-    );
-
-    const languageRow = make("div", "onboarding-row");
-    languageRow.append(
-      make("span", "onboarding-row-label", tr("onboarding-settings-language")),
-    );
     const language = make("select", "settings-select");
     language.id = "onboarding-language";
-    for (const [value, labelId] of LANGUAGES) {
-      const option = make("option", "", tr(labelId));
-      option.value = value;
-      language.append(option);
+    for (const [value, key] of LANGUAGES) {
+      const item = label("option", "", key);
+      item.value = value;
+      language.append(item);
     }
-    language.value = readPref(zotero, "language", "auto");
-    languageRow.append(language);
-    settingsPanel.append(languageRow);
-    const languageNote = make(
-      "p",
-      "onboarding-row-note",
-      tr("onboarding-settings-language-note"),
+    const initialLanguage = read(prefix + "language", "auto");
+    language.value = initialLanguage;
+    row(settings, language.id, "onboarding-settings-language").element.append(
+      language,
     );
-    languageNote.hidden = true;
-    const reload = make(
-      "button",
-      "button",
-      tr("onboarding-settings-language-reload"),
-    );
-    reload.type = "button";
-    reload.hidden = true;
-    reload.addEventListener("click", () => win.location.reload());
     language.addEventListener("change", () => {
-      writePref(zotero, "language", language.value);
-      languageNote.hidden = false;
-      reload.hidden = false;
-    });
-    settingsPanel.append(languageNote, reload);
-
-    // Step 3: anonymous usage statistics, off unless the user opts in.
-    const telemetryPanel = make("div", "onboarding-panel");
-    telemetryPanel.id = "onboarding-panel-3";
-    telemetryPanel.tabIndex = -1;
-    telemetryPanel.append(
-      make("p", "onboarding-row-note", tr("onboarding-telemetry-description")),
-    );
-    const telemetryReason = make(
-      "p",
-      "onboarding-row-note onboarding-telemetry-reason",
-    );
-    telemetryReason.append(tr("onboarding-telemetry-reason") + " ");
-    const telemetryIssue = make(
-      "a",
-      "onboarding-inline-link",
-      tr("onboarding-telemetry-issue"),
-    );
-    telemetryIssue.href = "#";
-    telemetryIssue.addEventListener("click", (event) => {
-      event.preventDefault();
-      try {
-        zotero.launchURL("https://github.com/etShaw-zh/zotracer/issues/49");
-      } catch {
-        /* Opening the issue is optional. */
-      }
-    });
-    telemetryReason.append(telemetryIssue);
-    telemetryPanel.append(telemetryReason);
-    const telemetryEnabled =
-      ui.telemetry && ui.telemetry.isEnabled
-        ? ui.telemetry.isEnabled() === true
-        : false;
-    const telemetryToggle = switchRow(
-      telemetryPanel,
-      "onboarding-telemetry-enable",
-      telemetryEnabled,
-      () => {},
-      "onboarding-telemetry",
-    );
-    const details = make("details", "onboarding-preview");
-    details.append(make("summary", "", tr("onboarding-telemetry-preview")));
-    const preview = make("pre", "");
-    preview.id = "onboarding-telemetry-preview";
-    details.append(preview);
-    telemetryPanel.append(details);
-
-    let previewRequestId = 0;
-    async function refreshTelemetryPreview() {
-      if (!ui.telemetry || !ui.telemetry.previewPayload) {
-        preview.textContent = JSON.stringify({}, null, 2);
+      const ok = save(prefix + "language", language.value);
+      feedback.hidden = ok;
+      if (!ok) {
+        language.value = read(prefix + "language", initialLanguage);
         return;
       }
-      const requestId = ++previewRequestId;
-      let stats = null;
-      let historyStatus = null;
-      let charteroStatus = null;
-      try {
-        const manager = await getManager();
-        [stats, historyStatus, charteroStatus] = await Promise.all([
-          manager.getStatistics
-            ? manager.getStatistics().catch(() => null)
-            : null,
-          manager.getHistoryBackfillStatus
-            ? manager.getHistoryBackfillStatus().catch(() => null)
-            : null,
-          manager.getCharteroImportStatus
-            ? manager.getCharteroImportStatus().catch(() => null)
-            : null,
-        ]);
-      } catch {
-        /* Fall back to basic payload if storage stats are unavailable. */
-      }
-      if (requestId !== previewRequestId || disposed || !overlay) return;
-      try {
-        const payload = ui.telemetry.previewPayload({
-          stats,
-          historyStatus,
-          charteroStatus,
-        });
-        preview.textContent = JSON.stringify(payload || {}, null, 2);
-      } catch {
-        preview.textContent = tr("onboarding-telemetry-preview-failed");
-      }
-    }
-    details.addEventListener("toggle", () => {
-      if (details.open) void refreshTelemetryPreview();
+      // Keep the same step, controls and jobs when the language changes.
+      for (const [element, key] of translations) element.textContent = tr(key);
+      panel.setAttribute("lang", L10n.locale());
+      recovery.paint();
+      setStep(step, false);
     });
 
-    const panels = [dataPanel, settingsPanel, telemetryPanel];
-    panel.append(...panels);
+    const theme = row(settings, null, "onboarding-settings-theme");
+    theme.name.id = "onboarding-theme-label";
+    const group = make("div", "onboarding-themes");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-labelledby", theme.name.id);
+    const themeButtons = ["light", "dark", "system"].map((choice, index) => {
+      const item = make("button", "");
+      item.type = "button";
+      item.dataset.themeChoice = choice;
+      icon(item, ["sun", "moon", "monitor"][index]);
+      item.append(label("span", "", "theme-" + choice));
+      item.addEventListener("click", () => {
+        const ok =
+          ui.setTheme?.(choice) !== false && ui.getTheme?.() === choice;
+        feedback.hidden = ok;
+        selectTheme(ui.getTheme?.() || "system");
+      });
+      group.append(item);
+      return item;
+    });
+    function selectTheme(value) {
+      for (const item of themeButtons) {
+        const active = item.dataset.themeChoice === value;
+        item.className = active ? "selected" : "";
+        item.setAttribute("aria-pressed", String(active));
+      }
+    }
+    selectTheme(ui.getTheme?.() || "system");
+    theme.element.append(group);
 
-    const actions = make("div", "onboarding-actions");
-    const back = make("button", "button", tr("onboarding-back"));
-    back.type = "button";
-    back.id = "onboarding-back";
-    const nextButton = make("button", "button primary", tr("onboarding-next"));
-    nextButton.type = "button";
-    nextButton.id = "onboarding-next";
-    const finish = make("button", "button primary", tr("onboarding-finish"));
-    finish.type = "button";
-    finish.id = "onboarding-finish";
-    finish.disabled = true;
-    actions.append(
-      back,
-      make("span", "onboarding-actions-spacer"),
-      nextButton,
-      finish,
+    const sample = make("div", "onboarding-preview-row");
+    const preview = make("output", "status-preview");
+    preview.id = "onboarding-status-preview";
+    icon(preview, "book");
+    const slots = [];
+    for (const [key, fallback] of [
+      ["primary", "today"],
+      ["secondary", "streak"],
+    ]) {
+      const metric = read(statusPrefix + key, fallback);
+      const caption = STATUS_METRICS.find(([id]) => id === metric)?.[1];
+      if (!caption) continue;
+      const slot = make("span", "settings-metric");
+      const value = make("strong", "", "…");
+      slot.append(value, label("span", "", caption));
+      preview.append(slot);
+      slots.push({ metric, value });
+    }
+    sample.append(label("span", "", "settings-preview"), preview);
+    const status = toggle(
+      settings,
+      "onboarding-status-bar",
+      "onboarding-settings-status-bar",
+      "onboarding-status-note",
+      read(statusPrefix + "enabled", true) !== false,
+      (checked) => {
+        if (!save(statusPrefix + "enabled", checked)) return false;
+        sample.hidden = !checked;
+        if (checked) void updatePreview();
+        return true;
+      },
     );
-    const footnote = make(
+    sample.hidden = !status.checked;
+    settings.append(sample);
+    async function updatePreview() {
+      let summary;
+      try {
+        summary = await manager().getActivitySummary?.();
+      } catch {
+        /* Keep unavailable counts distinct from zero. */
+      }
+      if (overlay !== backdrop) return;
+      for (const { metric, value } of slots) {
+        const n = summary?.[metric];
+        value.textContent = Number.isFinite(n)
+          ? (ui.compact?.(n) ?? ui.number(n))
+          : "—";
+      }
+    }
+    toggle(
+      settings,
+      "onboarding-auto-update",
+      "onboarding-settings-updates",
+      "settings-update-auto-description",
+      read(prefix + "autoUpdate", false) === true,
+      (checked) => save(prefix + "autoUpdate", checked),
+    );
+
+    const enabled = () => ui.telemetry?.isEnabled?.() === true;
+    const optIn = toggle(
+      privacy,
+      "onboarding-telemetry",
+      "settings-telemetry-enable",
+      null,
+      enabled(),
+      () => true,
+    );
+    const details = make("details", "onboarding-preview");
+    details.id = "onboarding-details";
+    const summary = label("summary", "", "onboarding-telemetry-preview");
+    const explanation = label(
       "p",
-      "onboarding-footnote",
-      tr("onboarding-finish-note"),
+      "onboarding-row-note",
+      "settings-telemetry-description",
     );
-    panel.append(actions, footnote);
+    const reason = make("p", "onboarding-row-note");
+    const issue = label(
+      "a",
+      "onboarding-inline-link",
+      "onboarding-telemetry-issue",
+    );
+    issue.href = "#";
+    issue.addEventListener("click", (event) => {
+      event.preventDefault();
+      zotero.launchURL("https://github.com/etShaw-zh/zotracer/issues/49");
+    });
+    reason.append(label("span", "", "onboarding-telemetry-reason"), " ", issue);
+    const destination = make("p", "onboarding-row-note");
+    const address = make("code", "");
+    address.id = "onboarding-endpoint";
+    destination.append(
+      label("span", "", "settings-telemetry-endpoint-label"),
+      " ",
+      address,
+    );
+    const snapshot = make("pre", "");
+    snapshot.id = "onboarding-telemetry-preview";
+    details.append(summary, explanation, reason, destination, snapshot);
+    privacy.append(details);
+    let previewRequest = 0;
+    async function refreshSnapshot() {
+      const id = ++previewRequest;
+      if (!details.open) return;
+      snapshot.textContent = tr("settings-stats-loading");
+      try {
+        address.textContent = ui.telemetry.getEndpoint();
+        const payload = await ui.telemetry.previewSnapshot();
+        if (!payload) throw new Error("Missing snapshot");
+        if (id === previewRequest && overlay === backdrop)
+          snapshot.textContent = JSON.stringify(payload, null, 2);
+      } catch {
+        if (id === previewRequest && overlay === backdrop)
+          snapshot.textContent = tr("onboarding-telemetry-preview-failed");
+      }
+    }
+    details.addEventListener("toggle", refreshSnapshot);
 
+    const features = make("div", "onboarding-features");
+    for (const [name, glyph, copy] of [
+      ["nav-profile", "profile", "onboarding-profile"],
+      ["nav-insights", "insights", "onboarding-radar"],
+      ["nav-connectors", "plug", "onboarding-connectors"],
+    ]) {
+      const item = make("div", "onboarding-feature");
+      icon(item, glyph);
+      item.append(label("strong", "", name), label("span", "", copy));
+      features.append(item);
+    }
+    privacy.append(features);
+
+    function setStep(index, focus) {
+      step = Math.max(0, Math.min(2, index));
+      title.textContent = tr(steps[step][1]);
+      subtitle.textContent = tr(steps[step][2]);
+      panels.forEach((item, i) => {
+        item.hidden = i !== step;
+      });
+      stepItems.forEach(({ item, dot }, i) => {
+        const state = i < step ? "done" : i === step ? "current" : "todo";
+        item.setAttribute("data-state", state);
+        if (i === step) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+        dot.textContent = state === "done" ? "✓" : String(i + 1);
+      });
+      back.hidden = step === 0;
+      next.hidden = step === 2;
+      finish.hidden = step !== 2;
+      feedback.hidden = true;
+      updateActions();
+      if (step === 1 && status.checked) void updatePreview();
+      if (step === 2 && details.open) void refreshSnapshot();
+      content.scrollTop = 0;
+      if (focus) panels[step].focus();
+    }
+
+    function applyLanguage() {
+      if (initialLanguage === language.value) return;
+      L10n.applyAttributes(doc);
+      L10n.applyMarkup(doc, { force: true });
+      doc.title = tr("window-title");
+      for (const item of doc.querySelectorAll?.("[data-view]") || []) {
+        const badge = item.querySelector(".nav-beta")?.textContent;
+        item.title = [tr("nav-" + item.dataset.view), badge]
+          .filter(Boolean)
+          .join(" ");
+        item.setAttribute("aria-label", item.title);
+      }
+    }
+    const runningJobs = () => jobs.some((job) => job.promise && !job.settled);
+    const watchJobs = () =>
+      ui.watchBackgroundRecovery?.(jobs.map((job) => job.promise));
+    function dismiss() {
+      close();
+      applyLanguage();
+      if (runningJobs()) void watchJobs();
+      if (ui.view === "settings") ui.renderSettings?.();
+      (ui.byId("settings-onboarding-reopen") || previousFocus)?.focus?.();
+    }
+    async function enter() {
+      if (leaving || step !== 2 || overlay !== backdrop) return;
+      try {
+        if (optIn.checked !== enabled()) {
+          ui.telemetry.setEnabled(optIn.checked);
+          if (enabled() !== optIn.checked)
+            throw new Error("Statistics preference not saved");
+        }
+        if (!review && !save(completed, true))
+          throw new Error("Setup not saved");
+      } catch {
+        optIn.checked = enabled();
+        feedback.hidden = false;
+        return;
+      }
+      leaving = true;
+      const running = runningJobs();
+      const incomplete =
+        failed ||
+        jobs.some((job) => job.error || job.result?.status === "failed");
+      close();
+      applyLanguage();
+      try {
+        if (review) {
+          await ui.loadData();
+          if (ui.view === "settings") ui.renderSettings?.();
+          ui.byId("settings-onboarding-reopen")?.focus?.();
+        } else await resume();
+        if (disposed) return;
+        if (running) void watchJobs();
+        else if (incomplete)
+          ui.notice?.(
+            tr("onboarding-incomplete-notice", {
+              settings: tr("nav-settings") + " → " + tr("settings-tab-app"),
+            }),
+            "error",
+          );
+      } catch (error) {
+        ui.debug?.("onboarding", error?.message);
+      }
+    }
+    if (review) {
+      const exit = button("close", "common-close", "text-button");
+      exit.addEventListener("click", dismiss);
+      header.append(exit);
+      panel.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          dismiss();
+        }
+      });
+    }
+    back.addEventListener("click", () => setStep(step - 1, true));
+    next.addEventListener("click", () => setStep(step + 1, true));
+    finish.addEventListener("click", () => void enter());
     backdrop.append(panel);
     doc.documentElement.append(backdrop);
     overlay = backdrop;
     setInert(true);
-
-    function setStep(next, focus) {
-      step = Math.max(0, Math.min(panels.length - 1, next));
-      panels.forEach((item, index) => {
-        item.hidden = index !== step;
-      });
-      stepItems.forEach(({ item, dot }, index) => {
-        const state =
-          index < step ? "done" : index === step ? "current" : "todo";
-        item.setAttribute("data-state", state);
-        if (index === step) item.setAttribute("aria-current", "step");
-        else item.removeAttribute("aria-current");
-        dot.textContent = state === "done" ? "✓" : String(index + 1);
-      });
-      back.hidden = step === 0;
-      nextButton.hidden = step === panels.length - 1;
-      finish.hidden = step !== panels.length - 1;
-      nextButton.disabled = step === 0 && !dataDone;
-      footnote.hidden = step === 0;
-      if (step === panels.length - 1) void refreshTelemetryPreview();
-      if (focus && panels[step].focus) panels[step].focus();
-    }
-
-    const jobs = [
-      {
-        row: historyRow,
-        start: (manager) => manager.startHistoryBackfill(),
-        status: (manager) => manager.getHistoryBackfillStatus(),
-        settled: false,
-        error: null,
-        done: false,
-        failed: false,
-      },
-      {
-        row: charteroRow,
-        start: (manager) => manager.startCharteroImport(),
-        status: (manager) => manager.getCharteroImportStatus(),
-        settled: false,
-        error: null,
-        done: false,
-        failed: false,
-      },
-    ];
-
-    function progressOf(state) {
-      const imported = Number(state && state.imported) || 0;
-      const skipped = Number(state && state.skipped) || 0;
-      const processed =
-        state && state.processed !== undefined && state.processed !== null
-          ? Number(state.processed) || 0
-          : imported + skipped;
-      return {
-        status: (state && state.status) || "idle",
-        total: Number(state && state.total) || 0,
-        imported: imported,
-        processed: processed,
-      };
-    }
-
-    function renderJob(job, state) {
-      const progress = progressOf(state);
-      job.failed = progress.status === "failed" || !!job.error;
-      job.done =
-        !job.failed &&
-        (progress.status === "complete" || (job.settled && !state));
-      job.row.row.setAttribute(
-        "data-state",
-        job.failed ? "failed" : job.done ? "done" : "running",
-      );
-      job.row.bar.max = Math.max(1, progress.total);
-      job.row.bar.value = job.done
-        ? job.row.bar.max
-        : Math.min(progress.processed, job.row.bar.max);
-      if (job.failed)
-        job.row.status.textContent = tr("onboarding-data-failed", {
-          error: String(
-            (job.error && job.error.message) || (state && state.error) || "",
-          ),
-        });
-      else if (job.done)
-        job.row.status.textContent =
-          progress.total > 0
-            ? tr("onboarding-data-complete", {
-                imported: compact(progress.imported),
-              })
-            : tr("onboarding-data-nothing");
-      else if (progress.status === "running" || progress.total > 0)
-        job.row.status.textContent = tr("onboarding-data-progress", {
-          processed: compact(progress.processed),
-          total: compact(progress.total),
-          imported: compact(progress.imported),
-        });
-      else job.row.status.textContent = tr("onboarding-data-waiting");
-    }
-
-    function startJobs(manager) {
-      for (const job of jobs) {
-        job.error = null;
-        job.settled = false;
-        job.done = false;
-        job.failed = false;
-        try {
-          Promise.resolve(job.start(manager)).then(
-            () => {
-              job.settled = true;
-            },
-            (error) => {
-              job.settled = true;
-              job.error = error;
-            },
-          );
-        } catch (error) {
-          job.settled = true;
-          job.error = error;
-        }
-      }
-    }
-
-    async function tick() {
-      clearTimer();
-      if (disposed || !overlay) return;
-      let manager = null;
-      try {
-        manager = await getManager();
-      } catch (error) {
-        for (const job of jobs) {
-          job.error = error;
-          job.settled = true;
-        }
-      }
-      let allDone = true;
-      anyFailed = false;
-      for (const job of jobs) {
-        let state = null;
-        if (manager) {
-          try {
-            state = await job.status(manager);
-          } catch (error) {
-            job.error = error;
-            state = null;
-          }
-        }
-        renderJob(job, state);
-        if (job.failed) anyFailed = true;
-        if (!job.done) allDone = false;
-      }
-      retry.hidden = !anyFailed;
-      proceed.hidden = !anyFailed;
-      jobActions.hidden = !anyFailed;
-      dataDone = allDone && !anyFailed;
-      finish.disabled = !dataDone;
-      nextButton.disabled = step === 0 && !dataDone;
-      if (dataDone && step === 0 && !autoAdvanced) {
-        autoAdvanced = true;
-        setStep(1, false);
-      }
-      if (!dataDone && !disposed && overlay)
-        timer = win.setTimeout(() => {
-          void tick();
-        }, POLL_MS);
-    }
-
-    async function enter(incomplete) {
-      if (!incomplete && ui.telemetry && ui.telemetry.setEnabled)
-        ui.telemetry.setEnabled(telemetryToggle.checked === true);
-      writePref(zotero, COMPLETED_KEY, true);
-      close();
-      try {
-        await resume();
-        if (incomplete && ui.notice)
-          ui.notice(tr("onboarding-incomplete-notice"), "error");
-      } catch (error) {
-        if (ui.debug) ui.debug("onboarding", error && error.message);
-      }
-    }
-
-    back.addEventListener("click", () => setStep(step - 1, true));
-    nextButton.addEventListener("click", () => {
-      if (step === 0 && !dataDone) return;
-      setStep(step + 1, true);
-    });
-    finish.addEventListener("click", () => {
-      if (!dataDone) return;
-      void enter(false);
-    });
-    proceed.addEventListener("click", () => {
-      if (!anyFailed) return;
-      void enter(true);
-    });
-    retry.addEventListener("click", () => {
-      if (retry.disabled) return;
-      retry.disabled = true;
-      void (async () => {
-        try {
-          const manager = await getManager();
-          startJobs(manager);
-        } catch (error) {
-          for (const job of jobs) {
-            job.error = error;
-            job.settled = true;
-          }
-        }
-        await tick();
-        retry.disabled = false;
-      })();
-    });
-
     setStep(0, false);
-    if (panel.focus) panel.focus();
-
-    try {
-      const manager = await getManager();
-      startJobs(manager);
-    } catch (error) {
-      for (const job of jobs) {
-        job.error = error;
-        job.settled = true;
-      }
-    }
-    await tick();
-  }
-
-  async function waitReady() {
-    await Promise.all([
-      zotero.initializationPromise,
-      zotero.unlockPromise,
-      zotero.uiReadyPromise,
-    ]);
-  }
-
-  async function getManager() {
-    if (!ui.manager) ui.manager = zotero.ZoTracer.DatabaseManager.getInstance();
-    return ui.manager;
-  }
-
-  // The guide runs once. After that it only returns when the library data
-  // is not ready again, so a finished setup never interrupts the dashboard.
-  async function shouldOpen() {
-    if (readPref(zotero, COMPLETED_KEY, false) !== true) return true;
-    const manager = await getManager();
-    const states = await Promise.all([
-      manager.getHistoryBackfillStatus(),
-      manager.getCharteroImportStatus(),
-    ]);
-    return states.some((state) => !state || state.status !== "complete");
+    panel.focus();
+    await recovery.run();
   }
 
   const init = ui.init;
@@ -635,45 +553,33 @@ function attach(ui, zotero, win) {
     ui.init = async function (...args) {
       ui.installDashboardRoute?.();
       setInert(true);
-      let show;
       try {
-        await waitReady();
-        show = await shouldOpen();
+        await Promise.all([
+          zotero.initializationPromise,
+          zotero.unlockPromise,
+          zotero.uiReadyPromise,
+        ]);
+        if (disposed) return;
+        if (read(completed, false) !== true) {
+          ui.onboardingActive = true;
+          if (typeof ui.bind === "function" && !ui.bound) ui.bind();
+          return await open(() => init.apply(this, args));
+        }
       } catch (error) {
-        if (ui.debug) ui.debug("onboarding", error && error.message);
-        show = false;
-      }
-      if (show) {
-        ui.onboardingActive = true;
-        if (typeof ui.bind === "function" && !ui.bound) ui.bind();
-        // Resume the original startup (including its notification link).
-        // Reopening from Settings simply reloads the current dashboard.
-        const gate = open(() => init.apply(this, args));
-        if (gate && gate.catch)
-          gate.catch((error) => {
-            if (ui.debug) ui.debug("onboarding", error && error.message);
-            close();
-            void init.apply(this, args);
-          });
-        return gate;
+        ui.debug?.("onboarding", error?.message);
+        close();
       }
       setInert(false);
       return init.apply(this, args);
     };
   }
-
-  if (win.addEventListener)
-    win.addEventListener("unload", () => {
-      disposed = true;
-      clearTimer();
-    });
-
+  win.addEventListener?.("unload", () => {
+    disposed = true;
+    recovery?.stop();
+  });
   const handle = { open, close };
-  // Settings reopens the guide in place, without closing the dashboard.
   ui.onboardingGate = handle;
   return handle;
 }
-
-const api = { attach };
 export { attach };
-export default api;
+export default { attach };

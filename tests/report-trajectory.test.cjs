@@ -64,7 +64,7 @@ test("the year-by-year view switches metrics in place, retaining gaps and showin
     );
   }
   const buttons = findTag(history(), "button");
-  assert.equal(buttons.length, 5);
+  assert.equal(buttons.length, 7);
   assert.equal(buttons[0]["aria-pressed"], "true");
   const body = findTag(history(), "tbody")[0];
   const totals = () =>
@@ -79,7 +79,16 @@ test("the year-by-year view switches metrics in place, retaining gaps and showin
     ["2023", "3", "(+2)"],
   ]);
   assert.equal(body.children.at(-1)["aria-current"], "true");
+  const widths = () =>
+    body.children.map((row) => row.children[1].firstChild.style.width);
+  buttons[6].click();
+  assert.deepEqual(widths(), ["50%", "0%", "100%"]);
+  assert.equal(buttons[6]["aria-pressed"], "true");
   buttons[1].click();
+  assert.deepEqual(widths(), ["100%", "0%", "0%"]);
+  buttons[5].click();
+  assert.deepEqual(widths(), ["100%", "100%", "100%"]);
+
   assert.equal(buttons[0]["aria-pressed"], "false");
   assert.equal(buttons[1]["aria-pressed"], "true");
   assert.deepEqual(totals().at(-1), ["2023", "1", "(+0)"]);

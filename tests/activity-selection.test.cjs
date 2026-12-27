@@ -170,6 +170,29 @@ test("a failed activity reload stays actionable until a retry succeeds and never
   assert.equal(banner.hidden, true);
 });
 
+test("the profile has its own toolbar, route and loader and never opens an issue", async () => {
+  const { ui, byId } = setup("zh-CN");
+  await ui.loadData();
+  const calls = [];
+  ui.renderProfile = () => calls.push("profile");
+  ui.renderRadar = () => calls.push("radar");
+  ui.suspendRadar = () => calls.push("pause");
+  ui.switchView("profile");
+  assert.deepEqual(calls, ["profile"]);
+  assert.equal(byId("page-title").textContent, "研究画像");
+  assert.equal(byId("view-profile").hidden, false);
+  assert.equal(byId("view-insights").hidden, true);
+  assert.equal(byId("profile-toolbar").hidden, false);
+  assert.equal(byId("discovery-toolbar").hidden, true);
+  assert.equal(byId("period-navigation").hidden, true);
+  ui.switchView("insights");
+  assert.equal(byId("view-profile").hidden, true);
+  assert.equal(byId("profile-toolbar").hidden, true);
+  assert.equal(byId("discovery-toolbar").hidden, false);
+  ui.switchView("profile");
+  assert.deepEqual(calls, ["profile", "radar", "pause", "profile"]);
+});
+
 test("a late timeline refresh does not reopen Radar over an active draft", async () => {
   const { ui } = setup();
   await ui.loadData();
@@ -230,6 +253,10 @@ test("rankings share the displayed month without changing the filtered Records c
   const selection = ui.currentShareSelection();
   assert.equal(selection.valid, true);
   assert.match(selection.periodLabel, /Nov/);
+  assert.equal(selection.range.period, "month");
+  assert.equal(+selection.range.start, +ui.rankingRange.start);
+  assert.equal(+selection.range.end, +ui.rankingRange.end);
+  assert.ok(!selection.filterLabel?.includes("Notes"));
   assert.deepEqual(
     Array.from(selection.rows, (r) => r.id),
     [2],
@@ -250,8 +277,8 @@ test("custom ranges stay independent and a ranking drilldown carries its own dat
   ui.setPeriod("custom");
   assert.equal(ui.currentShareSelection().valid, false);
   assert.equal(ui.hourFocus, 9);
-  assert.equal(byId("ranking-total-count").textContent, "—");
-  assert.equal(byId("ranking-top3-percent").textContent, "—");
+  assert.equal(byId("ranking-count-articles").textContent, "—");
+  assert.equal(byId("ranking-summary").hidden, true);
   ui.switchView("activity");
   assert.equal(ui.currentShareSelection().rows.length, 2);
   ui.switchView("rankings");
@@ -259,12 +286,39 @@ test("custom ranges stay independent and a ranking drilldown carries its own dat
   byId("date-to").value = "2026-11-30";
   ui.render();
   assert.equal(ui.currentShareSelection().rows.length, 1);
-  assert.equal(byId("ranking-total-count").textContent, "1");
+  assert.equal(byId("ranking-count-articles").textContent, "1");
   ui.focusArticles(["1:2"], "Paper B");
   assert.equal(ui.view, "activity");
   assert.equal(ui.filtered[0].id, 2);
   assert.equal(ui.hourFocus, null);
   assert.equal(byId("date-from").value, "2026-11-01");
+});
+
+test("author choices span periods, exclude RSS metadata and refresh after a link is saved", () => {
+  const { ui, byId, zotero } = setup();
+  ui.ranking = "authors";
+  let saved;
+  zotero.Prefs.get = (key) =>
+    key.endsWith(".rankingIdentities") ? saved : "en-US";
+  ui.relations = [
+    { libraryId: 1, articleId: 3, authors: [{ name: "张明" }] },
+    { libraryId: 1, articleId: 2, authors: [{ name: "Ming Zhang" }] },
+    { libraryId: 3, articleId: 7, authors: [{ name: "RSS Author" }] },
+  ];
+  let catalog;
+  ui.openRankingDialog = (kind, rank, index) => {
+    catalog = index.authors();
+  };
+  ui.switchView("rankings");
+  const wrapper = () =>
+    byId("ranking-rows").children[0].children[1].children[0];
+  assert.equal(wrapper().children[2].textContent, "Link author names");
+  wrapper().children[2].listeners.click();
+  assert.deepEqual([...catalog.keys()], ["name:张明", "name:ming zhang"]);
+  saved = JSON.stringify({ authors: [["name:ming zhang", "name:张明"]] });
+  ui.renderRankings();
+  assert.equal(wrapper().children[1].children[0].textContent, "Ming Zhang");
+  assert.equal(wrapper().children[2].textContent, "Manage links");
 });
 
 test("unresolved journal rows remain visible without increasing the journal total", () => {
@@ -280,19 +334,37 @@ test("unresolved journal rows remain visible without increasing the journal tota
     },
   }));
   ui.switchView("rankings");
-  assert.equal(byId("ranking-total-count").textContent, "2");
-  assert.equal(
-    byId("ranking-dimension-counts").children.at(-1).children.at(-1)
-      .textContent,
-    "2",
-  );
+  assert.equal(byId("ranking-count-journals").textContent, "2");
   const rows = byId("ranking-rows").children;
   assert.equal(rows.length, 3);
   const titles = rows.map(
     (row) => row.children[1].children[0].children[1].children[0].textContent,
   );
-  assert.equal(titles.filter((title) => title === "Journal A").length, 2);
-  assert.ok(titles.includes("Journal A (journal unconfirmed)"));
+  assert.deepEqual(titles, ["Journal A", "Journal A", "Journal A"]);
+  const actions = rows
+    .map((row) => row.children[1].children[0].children[2])
+    .filter(Boolean);
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].textContent, "Confirm journal");
+  let opened;
+  ui.openRankingDialog = (kind, rank) => {
+    opened = [kind, rank];
+  };
+  actions[0].listeners.click();
+  assert.equal(opened[0], "journals");
+  assert.equal(opened[1].unresolved, true);
+  const tools = byId("ranking-journal-tools");
+  assert.equal(tools.hidden, false);
+  const [pending, rules] = tools.children;
+  assert.equal(pending.textContent, "Pending · Titles 1 · Papers 1");
+  pending.listeners.click();
+  assert.equal(opened[1].mode, "batch");
+  assert.deepEqual([...opened[1].articleIDs], ["1:5"]);
+  rules.listeners.click();
+  assert.equal(opened[1].mode, "rules");
+  ui.ranking = "authors";
+  ui.renderRankings();
+  assert.equal(tools.hidden, true);
 });
 
 test("tag and type counts follow dates, library, focus and other facets", () => {
@@ -314,6 +386,50 @@ test("tag and type counts follow dates, library, focus and other facets", () => 
   ui.render();
   assert.equal(allTypes(), "1");
   assert.equal(ui.tagCounts.get("AI"), 1);
+});
+
+test("overview heatmap aligns weekdays, exposes exact bands and has one tab stop", () => {
+  const { ui, byId } = setup();
+  ui.render();
+  const grid = byId("activity-grid").children;
+  const cells = grid.filter((el) => el.className === "heatmap-cell");
+  assert.equal(cells.length, 182);
+  assert.equal(cells[0].dataset.day, "2026-06-22");
+  assert.equal(cells[0].style.gridRow, 3);
+  assert.equal(cells.at(-1).dataset.day, "2026-12-20");
+  assert.equal(cells.at(-1).style.gridRow, 2);
+  assert.equal(cells.at(-1).dataset.level, "2");
+  assert.ok(grid.some((el) => el.textContent === "Mon"));
+  assert.deepEqual(
+    byId("activity-legend").children.map((el) => el.textContent),
+    ["0", "1", "2–4", "5–19", "20+"],
+  );
+  const tabStops = () => cells.filter((cell) => cell.tabIndex === 0);
+  let focused = cells.at(-1);
+  assert.deepEqual(tabStops(), [focused]);
+  for (const cell of cells) {
+    cell.focus = () => {
+      focused = cell;
+      cell.listeners.focus?.();
+    };
+  }
+  const press = (key) => {
+    focused.listeners.keydown({ key, preventDefault() {} });
+    assert.deepEqual(tabStops(), [focused]);
+    return cells.indexOf(focused);
+  };
+  assert.equal(press("ArrowRight"), 181);
+  assert.equal(press("ArrowLeft"), 174);
+  assert.equal(press("ArrowUp"), 173);
+  assert.equal(press("ArrowDown"), 174);
+  assert.equal(press("Home"), 0);
+  assert.equal(press("ArrowUp"), 0);
+  assert.equal(press("End"), 181);
+  assert.equal(press("ArrowLeft"), 174);
+  focused.listeners.click();
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.customDateFrom, "2026-12-13");
+  assert.equal(ui.customDateTo, "2026-12-13");
 });
 
 test("future events stay out of the heatmap and badges until their timestamp", () => {
@@ -403,11 +519,223 @@ test("invalid custom dates remove stale counts, charts and the share selection",
   assert.equal(ui.currentShareSelection().valid, false);
   assert.equal(ui.filtered.length, 0);
   ui.setScope("personal");
-  assert.equal(byId("stat-week").textContent, "2");
+  assert.equal(byId("stat-total").textContent, "—");
+  assert.equal(byId("stat-articles").textContent, "—");
   assert.match(byId("activity-grid").children.at(-1).title, /2 activities/);
   ui.setPeriod("today");
   assert.equal(headline(byId), "2 records across 2 articles");
   assert.equal(ui.currentShareSelection().valid, true);
+});
+
+test("daily AI counts open that day's calls in the selected group, separately from the date", () => {
+  const { ui, byId } = setup("zh-CN");
+  const call = {
+    type: "mcp",
+    actor: "ai",
+    client: "codex",
+    activityType: "mcp_search",
+    libraryId: 2,
+    articleId: 4,
+    timestamp: "2026-12-20 10:00:00",
+  };
+  ui.activities.push(
+    { ...call, id: -1 },
+    { ...call, id: -2, client: "cursor", activityType: "mcp_fulltext" },
+    { ...call, id: -3, libraryId: 1 },
+    { ...call, id: -4, timestamp: "2026-12-19 10:00:00" },
+  );
+  ui.selectedClients.add("claude-code");
+  byId("filter-type").value = "mcp_write";
+  ui.setScope("collaborative", "2");
+  const today = () => byId("daily-rows").children[0].children;
+  assert.deepEqual(
+    today().map((cell) => cell.children[0].textContent),
+    ["2026-12-20", "3", "1", "0", "0", "1", "2"],
+  );
+  const ai = today()[6].children[0];
+  assert.equal(ai.tag, "button");
+  assert.match(ai.attributes["aria-label"], /AI 科研/);
+  assert.match(ai.attributes["aria-label"], /2026-12-20/);
+  ai.listeners.click({ stopPropagation() {} });
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.scope, "collaborative");
+  assert.equal(ui.groupId, "2");
+  assert.equal(byId("date-from").value, "2026-12-20");
+  assert.equal(byId("date-to").value, "2026-12-20");
+  assert.equal(byId("filter-type").value, "ai");
+  assert.equal(ui.selectedClients.size, 0);
+  assert.deepEqual(
+    Array.from(ui.filtered, (row) => [row.client, row.activityType]),
+    [
+      ["codex", "mcp_search"],
+      ["cursor", "mcp_fulltext"],
+    ],
+  );
+  assert.equal(byId("client-filters").childElementCount, 2);
+  ui.switchView("overview");
+  today()[0].children[0].listeners.click();
+  assert.equal(ui.activeType(), "all");
+  assert.equal(ui.filtered.length, 3);
+});
+
+test("ranking headers align across tabs and keep the first visible result at rank one", async () => {
+  const { ui, byId } = setup("zh-CN");
+  const html = require("node:fs").readFileSync(
+    "addon/content/activityLog.xhtml",
+    "utf8",
+  );
+  const panel = html.slice(
+    html.indexOf('class="data-table ranking-table"'),
+    html.indexOf('id="ranking-rows"'),
+  );
+  const headings = [
+    ...panel.matchAll(/<html:th (?:data-l10n-id|id)="([^"]+)"/g),
+  ].map(([, id]) => {
+    const th = ui.node("th");
+    if (id !== "ranking-title") th.dataset.l10nId = id;
+    th.querySelector = () => th.children[0];
+    return th;
+  });
+  const rows = byId("ranking-rows");
+  const scroll = { scrollTop: 500 };
+  rows.closest = (selector) =>
+    selector === "table" ? { querySelectorAll: () => headings } : scroll;
+  require("./helpers/sqlite.cjs")
+    .loadTS("src/dashboard/interactions.mjs", {
+      __imports: {
+        "./overview.mjs": await import("../src/dashboard/overview.mjs"),
+      },
+      document: { documentElement: { dataset: {} } },
+      window: {},
+    })
+    .install(ui);
+  const records = [
+    ["open_file", 1],
+    ["add_item", 1, "attachment"],
+    ["modify_item", 1],
+    ["add_note", 2],
+    ["mcp_search", 3],
+    ["mcp_fulltext", 3],
+  ];
+  ui.rankingRows = records.map(([activityType, articleId, itemType], id) => ({
+    id,
+    activityType,
+    articleId,
+    itemType,
+    libraryId: 1,
+    timestamp: "2026-12-18 09:00:00",
+  }));
+  ui.relations = [1, 2, 3].map((articleId) => ({
+    articleId,
+    libraryId: 1,
+    authors: [{ id: 1, name: "Author" }],
+  }));
+  ui.renderRankings();
+  const first = () => rows.children[0].children;
+  assert.equal(headings.length, 10);
+  assert.equal(headings[0].children.length, 0);
+  assert.equal(headings[2].hidden, true);
+  assert.equal(first().length, 9);
+  assert.match(first()[2].title, /阅读 1.*附件 1.*文库整理 1/);
+  const click = (key) =>
+    headings
+      .find((h) => h.dataset.l10nId === "ranking-col-" + key)
+      .children[0].listeners.click();
+  click("notes");
+  assert.equal(first()[0].children[0].textContent, 1);
+  assert.equal(first()[5].textContent, "1");
+  assert.equal(scroll.scrollTop, 0);
+  click("ai");
+  assert.equal(first()[6].textContent, "2");
+  click("reading");
+  assert.equal(first()[3].textContent, "1");
+  ui.ranking = "authors";
+  ui.renderRankings();
+  assert.equal(headings[2].hidden, false);
+  assert.equal(first()[2].textContent, "3");
+  assert.equal(first().length, 10);
+  assert.equal(byId("ranking-summary").hidden, true);
+  click("articles");
+  ui.ranking = "articles";
+  ui.renderRankings();
+  assert.equal(headings[2].hidden, true);
+  assert.equal(headings[3].attributes["aria-sort"], "descending");
+});
+
+test("daily headers sort reading sessions and AI calls and the empty row spans all columns", async () => {
+  const { ui, byId } = setup();
+  const html = require("node:fs").readFileSync(
+    "addon/content/activityLog.xhtml",
+    "utf8",
+  );
+  const panel = html.slice(
+    html.indexOf('id="daily-breakdown-panel"'),
+    html.indexOf('id="daily-rows"'),
+  );
+  const keys = [...panel.matchAll(/<html:th data-l10n-id="([^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(keys, [
+    "table-date",
+    "table-activities",
+    "table-articles",
+    "category-reading",
+    "table-annotations",
+    "table-notes",
+    "category-ai",
+  ]);
+  const headings = keys.map((l10nId) => {
+    const th = ui.node("th");
+    th.dataset.l10nId = l10nId;
+    th.querySelector = () => th.children[0];
+    return th;
+  });
+  const rows = byId("daily-rows");
+  rows.closest = () => ({ querySelectorAll: () => headings });
+  require("./helpers/sqlite.cjs")
+    .loadTS("src/dashboard/interactions.mjs", {
+      __imports: {
+        "./overview.mjs": await import("../src/dashboard/overview.mjs"),
+      },
+      document: { documentElement: { dataset: {} } },
+      window: {},
+    })
+    .install(ui);
+  ui.filtered = [
+    {
+      id: 1,
+      type: "file",
+      event: "open",
+      activityType: "open_file",
+      articleId: 1,
+      timestamp: "2026-12-18 09:00:00",
+    },
+    {
+      id: 2,
+      type: "file",
+      event: "pageChange",
+      activityType: "pageChange_file",
+      articleId: 1,
+      timestamp: "2026-12-18 09:02:00",
+    },
+    { id: -1, activityType: "mcp_search", timestamp: "2026-12-19 09:02:00" },
+  ];
+  ui.renderDaily();
+  const first = (index) => rows.children[0].children[index].children[0];
+  assert.equal(first(0).textContent, "2026-12-19");
+  headings[3].children[0].listeners.click();
+  assert.equal(first(0).textContent, "2026-12-18");
+  assert.equal(first(3).textContent, "1");
+  assert.equal(first(6).tag, "span");
+  headings[6].children[0].listeners.click();
+  assert.equal(first(0).textContent, "2026-12-19");
+  assert.equal(headings[6].attributes["aria-sort"], "descending");
+  headings[6].children[0].listeners.click();
+  assert.equal(first(0).textContent, "2026-12-18");
+  assert.equal(headings[6].attributes["aria-sort"], "ascending");
+  ui.filtered = [];
+  ui.renderDaily();
+  assert.equal(rows.children[0].children[0].colSpan, keys.length);
 });
 
 test("group actions distinguish an attachment from the parent paper", () => {
@@ -429,6 +757,101 @@ test("group actions distinguish an attachment from the parent paper", () => {
   assert.deepEqual(
     badges.map((b) => b.dataset.category),
     ["library", "attachments"],
+  );
+});
+
+test("AI cards summarize each caller once and keep tools in the drill-down", async () => {
+  const { ui } = setup();
+  const rows = ["codex", "local-api", "cursor"].map((client, i) => ({
+    id: -1 - i,
+    actor: "ai",
+    client,
+    agent: client === "local-api" ? "codex" : undefined,
+    event: "metadata",
+    activityType: "mcp_metadata",
+    tool: "get_item_details",
+    articleId: 101,
+    articleTitle: "The paper",
+    timestamp: "2026-12-20 09:0" + i + ":15",
+  }));
+  const entry = ui.renderActivityGroup(ui.model.groupActivities(rows)[0]);
+  const content = entry.children[1];
+  const text = (node) =>
+    [node.textContent, ...node.children.map(text)].filter(Boolean).join(" ");
+  assert.match(text(content), /Codex · 2 calls.*Cursor · 1 call/);
+  assert.match(text(content), /Paper details ×3/);
+  assert.match(text(content), /The paper/);
+  assert.doesNotMatch(text(content), /get_item_details/);
+  assert.equal(text(content).match(/Codex/g).length, 1);
+  assert.match(text(entry), /9:00.*9:02/);
+  const details = content.children.at(-1);
+  ui.fullRows = async (rows) => rows;
+  details.open = true;
+  await details.listeners.toggle();
+  assert.match(text(details), /9:00:15.*Codex · get_item_details/);
+  assert.match(text(details), /Cursor · get_item_details/);
+});
+
+test("AI searches distinguish all results from filtered links, including empty searches", () => {
+  const { ui } = setup();
+  const search = {
+    id: -1,
+    actor: "ai",
+    client: "codex",
+    activityType: "mcp_search",
+    event: "search",
+    tool: "search_by_metadata",
+    timestamp: "2026-12-20 10:00:00",
+  };
+  for (const resultCount of [0, 17]) {
+    const linkedArticles = resultCount
+      ? [
+          { articleId: 1, articleTitle: "First" },
+          { articleId: 2, articleTitle: "Second" },
+        ]
+      : [];
+    const [group] = ui.model.groupActivities([
+      { ...search, resultCount, linkedArticles },
+    ]);
+    const content = ui.renderActivityGroup(group).children[1];
+    const labels = content.children[0].children.map((n) => n.textContent);
+    assert.ok(labels.includes("Search"));
+    assert.ok(labels.includes("Results · " + resultCount));
+    assert.ok(!content.children.some((n) => n.className === "article-link"));
+    const details = content.children.at(-1);
+    assert.equal(details.tag, "details");
+    if (resultCount)
+      assert.match(details.children[0].textContent, /Linked articles · 2/);
+  }
+});
+
+test("single plain activities skip redundant details while long notes stay expandable", async () => {
+  const { ui } = setup();
+  const row = {
+    id: 1,
+    activityType: "open_file",
+    articleId: 10,
+    timestamp: "2026-12-20 09:00:00",
+  };
+  const detailsFor = (r) =>
+    ui
+      .renderActivityGroup(ui.model.groupActivities([r])[0])
+      .children[1].children.find((n) => n.tag === "details");
+  assert.equal(detailsFor(row), undefined);
+  const note = {
+    ...row,
+    activityType: "add_note",
+    itemType: "note",
+    noteText: "a".repeat(280),
+  };
+  const details = detailsFor(note);
+  const fullText = note.noteText + " after the preview";
+  ui.fullRows = async () => [{ ...note, noteText: fullText }];
+  details.open = true;
+  await details.listeners.toggle();
+  assert.equal(
+    details.children[1].children[0].children.at(-1).textContent,
+    fullText,
   );
 });
 
@@ -552,6 +975,73 @@ test("one timeline drives the AI research category, actions, scope, rankings and
   assert.deepEqual(requests, ["all"]);
 });
 
+test("Collections includes direct and batch AI hits without requiring saved article snapshots", async () => {
+  const { ui, byId } = setup();
+  const saved = { libraryId: 1, articleId: 10, articleKey: "SAVED001" };
+  const direct = { libraryId: 2, articleId: 11, articleKey: "PAPER001" };
+  const hit = { libraryId: 1, articleId: 12, articleKey: "PAPER001" };
+  const snapshots = Object.freeze([{ ...saved, tags: ["Research"] }]);
+  const call = {
+    actor: "ai",
+    type: "mcp",
+    timestamp: "2026-12-20 10:00:00",
+    activityType: "mcp_metadata",
+  };
+  ui.manager.getDashboardRelations = async () => snapshots;
+  ui.manager.getDashboardActivitiesPage = async () => [
+    { ...call, id: -1, ...direct },
+    { ...call, id: -2, ...direct },
+    { ...call, id: -3, linkedArticles: [hit, saved, hit] },
+    { ...call, id: -4, articleId: null, libraryId: 1, articleKey: "MISSING1" },
+  ];
+  const loaded = [];
+  const { readDashboardCollections } = require("./helpers/sqlite.cjs").loadTS(
+    "src/modules/dashboardCollections.ts",
+    {
+      Zotero: {
+        Libraries: { getName: (id) => "Library " + id },
+        Collections: { getByLibrary: (id) => [{ id, name: "Folder " + id }] },
+        Items: {
+          getAsync: async (ids) => {
+            loaded.push(...ids);
+            return [saved, direct, hit]
+              .filter((r) => ids.includes(r.articleId))
+              .map((r) => ({
+                id: r.articleId,
+                libraryID: r.libraryId,
+                key: r.articleKey,
+                getCollections: () => [r.libraryId],
+              }));
+          },
+          loadDataTypes: async () => {},
+        },
+      },
+    },
+  );
+  ui.manager.getDashboardCollections = readDashboardCollections;
+  await ui.loadData({ allTime: true });
+  assert.deepEqual(
+    loaded.sort((a, b) => a - b),
+    [10, 11, 12],
+  );
+  assert.equal(ui.relations.length, 3);
+  assert.equal(ui.relations[0].tags[0], "Research");
+  assert.equal(snapshots.length, 1);
+  const folders = byId("collection-chart").children;
+  assert.equal(folders.length, 2);
+  assert.match(
+    folders[0].children[0].attributes["aria-label"],
+    /Folder 2.*2 records.*1 article/,
+  );
+  assert.match(
+    folders[1].children[0].attributes["aria-label"],
+    /Folder 1.*1 record.*2 articles/,
+  );
+  folders[1].children[0].listeners.click();
+  assert.equal(ui.filtered.length, 1);
+  assert.equal(ui.filtered[0].linkedArticles.length, 2);
+});
+
 test("AI rankings and linked detail pages count one search and navigate every hit", async () => {
   const { ui, byId, zotero } = setup();
   const linkedArticles = Array.from({ length: 101 }, (_, index) => ({
@@ -610,12 +1100,13 @@ test("AI rankings and linked detail pages count one search and navigate every hi
   await list.children[22].children[0].listeners.click();
   assert.deepEqual(selected, [100, 122]);
   ui.switchView("rankings");
-  assert.equal(byId("ranking-top3-percent").textContent, "50%");
+  assert.match(byId("ranking-coverage").textContent, /50%/);
   const ranking = byId("ranking-rows").children;
   const next = ranking.at(-1);
   next.remove = () => ranking.pop();
   next.children[0].children[0].listeners.click();
   assert.equal(ranking.length, 101);
+  assert.equal(ranking.at(-1).children[0].children[0].textContent, 101);
   const title = ranking.at(-1).children[1].children[0].children[1].children[0];
   title.listeners.click();
   assert.equal(ui.view, "activity");
@@ -775,6 +1266,23 @@ test("CSV uses the same selected rows and distinguishes AI and human sources", a
   await ui.exportCSV();
   assert.equal(csv.split("\r\n").length, 2);
   assert.doesNotMatch(csv, /"Human"/);
+  Object.assign(ui.activities.at(-1), {
+    client: "codex",
+    service: "cookjohn",
+    tool: "search_library",
+  });
+  ui.render();
+  await ui.exportCSV();
+  assert.match(csv, /"Activity source","MCP service"/);
+  assert.match(csv, /"AI · Codex","Zotero MCP · cookjohn"/);
+  assert.match(
+    ui.originLabel(ui.activities.at(-1)),
+    /Codex · Zotero MCP · cookjohn · search_library/,
+  );
+  assert.equal(
+    ui.model.filterActivities(ui.filtered, { search: "cookjohn" }).length,
+    1,
+  );
 });
 
 test("Records lets people combine annotation colors without losing the other color counts", () => {
@@ -831,12 +1339,16 @@ test("Records shows the top five sources and counts each source independently of
       });
   }
   ui.switchView("activity");
+  assert.equal(byId("client-filter-field").hidden, true);
+  ui.setActivityType("ai");
+  assert.equal(byId("client-filter-field").hidden, false);
   const top = byId("client-filters"),
     more = byId("client-more-dropdown");
   assert.equal(top.children.length, 5);
   assert.equal(top.children[0].children[0].tag, "img");
   assert.match(top.children[0].children[0].attributes.src, /codex\.svg$/);
   assert.match(top.children[1].attributes["aria-label"], /Claude Code.*6/);
+  assert.equal(top.children[1].children[1].textContent, "Claude Code");
   assert.deepEqual(
     top.children.map((c) => c.children.at(-1).textContent),
     ["7", "6", "5", "4", "3"],
@@ -871,13 +1383,14 @@ test("Records shows the top five sources and counts each source independently of
   ui.setScope("collaborative", "2");
   assert.equal(ui.filtered.length, 0);
   assert.equal(top.children.length, 3);
-  assert.equal(top.children[1].children[1].textContent, "0");
+  assert.equal(top.children[1].children.at(-1).textContent, "0");
   assert.equal(top.children[1].attributes["aria-pressed"], "true");
   top.children[1].listeners.click();
   assert.equal(top.children.length, 2);
   ui.setScope("all");
   ui.clearFocusFilters();
   assert.equal(ui.filtered.length, 31);
+  ui.setActivityType("ai");
   ui.setScope("collaborative", "2");
   assert.equal(top.children.length, 1);
   assert.equal(byId("client-more-toggle").hidden, true);
@@ -921,6 +1434,9 @@ test("Records filters by agent across transports, including unattributed histori
     { ...search, id: -4, agent: "cursor" },
   );
   ui.switchView("activity");
+  assert.equal(byId("client-filter-field").hidden, true);
+  ui.setActivityType("ai");
+  assert.equal(byId("client-filter-field").hidden, false);
   const top = byId("client-filters");
   assert.equal(top.children.length, 3);
   assert.match(top.children[0].children[0].attributes.src, /codex\.svg$/);
@@ -938,6 +1454,12 @@ test("Records filters by agent across transports, including unattributed histori
   );
   ui.setActivityType("mcp_search");
   assert.equal(ui.filtered.length, 2);
+  assert.equal(byId("client-all").attributes["aria-pressed"], "false");
+  assert.equal(byId("client-all-count").textContent, "4");
+  assert.equal(
+    byId("activity-type-filters").children[0].children.at(-1).textContent,
+    "7",
+  );
   assert.match(byId("focus-label").textContent, /Codex/);
   top.children[0].listeners.click();
   top.children[2].listeners.click();
@@ -945,6 +1467,10 @@ test("Records filters by agent across transports, including unattributed histori
     Array.from(ui.filtered, (r) => r.id),
     [-3],
   );
+  ui.setActivityType("all");
+  assert.equal(ui.selectedClients.size, 0);
+  assert.equal(byId("client-filter-field").hidden, true);
+  assert.equal(ui.filtered.length, 7);
   ui.clearFocusFilters();
   assert.equal(ui.filtered.length, 7);
 });
@@ -1112,4 +1638,351 @@ test("overview category hints receive the same totals as the visible controls", 
   );
   ui.setScope("collaborative", "2");
   assert.equal(headline(byId), "1 record across 1 article");
+});
+
+test("overview metrics and comparisons follow the selected library, period and coverage", () => {
+  const { ui, byId } = setup();
+  ui.render();
+  const values = (prefix) =>
+    ["total", "articles", "days", "average"].map(
+      (id) => byId(prefix + "-" + id).textContent,
+    );
+  assert.deepEqual(values("stat"), ["3", "3", "1", "3"]);
+  assert.deepEqual(values("delta"), ["+2", "+2", "0", "+2"]);
+  ui.setScope("personal");
+  assert.deepEqual(values("stat"), ["2", "2", "1", "2"]);
+  assert.deepEqual(values("delta"), ["+1", "+1", "0", "+1"]);
+  ui.setPeriod("today");
+  assert.equal(byId("delta-average").textContent, "—");
+  assert.deepEqual(values("stat"), ["2", "2", "1", "2"]);
+  ui.period = "month";
+  ui.periodAnchor = new Date(2025, 6, 1);
+  assert.equal(ui.activityWindowStart(), +new Date(2025, 5, 1));
+  ui.period = "all";
+  ui.render();
+  assert.deepEqual(values("stat"), ["4", "4", "3", "1.3"]);
+  assert.deepEqual(values("delta"), ["", "", "", ""]);
+  assert.equal(byId("stat-comparison").textContent, "");
+});
+
+test("drilling into a multi-category trend only lists those records, and clearing restores other categories", () => {
+  const { ui, byId } = setup();
+  ui.activities.push({
+    id: 8,
+    libraryId: 1,
+    articleId: 4,
+    activityType: "add_item",
+    itemType: "attachment",
+    timestamp: "2026-12-20 09:23:45",
+  });
+  ui.render();
+  ui.trendDetail = new Set(["attachments", "library", "annotations"]);
+  ui.focusRange("2026-12-20", "2026-12-20");
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [4, 3],
+  );
+  assert.match(byId("focus-label").textContent, /Reading.*Notes.*AI research/);
+  ui.clearFocusFilters();
+  assert.equal(ui.filtered.length, 4);
+  assert.equal(ui.trendDetail, null);
+});
+
+test("Agent activity follows Overview filters and opens the matching calls with a fresh source filter", () => {
+  const { ui, byId } = setup("zh-CN");
+  const call = {
+    type: "mcp",
+    activityType: "mcp_search",
+    libraryId: 1,
+    client: "local-api",
+    timestamp: "2026-12-20 10:00:00",
+  };
+  ui.activities.push(
+    { ...call, id: -1, client: "codex", articleId: 10 },
+    {
+      ...call,
+      id: -2,
+      agent: "codex",
+      articleId: 10,
+      activityType: "mcp_notes",
+    },
+    { ...call, id: -3 },
+    { ...call, id: -4, libraryId: 2, client: "cursor" },
+    { ...call, id: -5, timestamp: "2026-12-18 10:00:00" },
+  );
+  ui.switchView("activity");
+  ui.setPeriod("today");
+  ui.setScope("personal");
+  ui.setActivityType("mcp_search");
+  ui.selectedClients.add("unknown");
+  ui.switchView("overview");
+  const chart = byId("agent-chart");
+  const sources = () =>
+    chart.children.at(-1).children.filter((el) => el.tag === "button");
+  assert.equal(byId("agent-summary").textContent, "1 篇文献");
+  assert.equal(byId("agent-details").hidden, false);
+  assert.equal(sources().length, 2);
+  assert.match(sources()[0].attributes["aria-label"], /Codex.*66\.7%/);
+  assert.match(sources()[1].attributes["aria-label"], /未识别的 Agent.*33\.3%/);
+  assert.match(sources()[1].title, /本地 API · 1/);
+  assert.match(sources()[1].title, /X-ZoTracer-Agent/);
+  assert.doesNotMatch(sources()[0].title, /X-ZoTracer-Agent/);
+  ui.page = 4;
+  sources()[0].listeners.click();
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.page, 0);
+  assert.equal(ui.scope, "personal");
+  assert.equal(ui.period, "today");
+  assert.equal(byId("filter-type").value, "ai");
+  assert.deepEqual([...ui.selectedClients], ["codex"]);
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [-1, -2],
+  );
+  ui.switchView("overview");
+  sources()[1].listeners.click();
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [-3],
+  );
+  ui.switchView("overview");
+  ui.openActivityDetails("ai");
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [-1, -2, -3],
+  );
+  ui.switchView("overview");
+  ui.setActivityType("notes");
+  assert.equal(byId("agent-details").hidden, true);
+  assert.equal(byId("agent-summary").textContent, "");
+  assert.equal(chart.children.length, 1);
+  assert.match(chart.children[0].textContent, /暂无/);
+  ui.setActivityType("all");
+  ui.clearInvalidRange();
+  assert.equal(chart.children.length, 0);
+  assert.equal(byId("agent-summary").textContent, "");
+  assert.equal(byId("agent-details").hidden, true);
+});
+
+test("activity views hide generic subtitles and only show a collection path below the root", async () => {
+  const { ui, byId } = setup("zh-CN");
+  await ui.loadData();
+  ui.switchView("overview");
+  const subtitle = byId("page-subtitle");
+  assert.equal(subtitle.hidden, true);
+  const crumbs = byId("collection-breadcrumbs");
+  assert.equal(crumbs.hidden, true);
+  ui.collections = [{ libraryId: 1, id: 17, name: "学习分析" }];
+  ui.collectionParent = "1:17";
+  ui.renderCollections();
+  assert.equal(crumbs.hidden, false);
+  assert.equal(crumbs.children.at(-1).textContent, "学习分析");
+  crumbs.children[0].listeners.click();
+  assert.equal(crumbs.hidden, true);
+  ui.switchView("activity");
+  assert.equal(subtitle.hidden, true);
+  ui.switchView("rankings");
+  assert.equal(subtitle.hidden, true);
+  ui.switchView("milestones");
+  assert.equal(subtitle.hidden, true);
+  ui.switchView("connectors");
+  assert.equal(subtitle.hidden, true);
+  ui.switchView("settings");
+  assert.equal(subtitle.hidden, true);
+});
+
+test("lifetime badge evidence opens in Activity with a removable filter and refreshes from full history", () => {
+  const { ui, byId } = setup("zh-CN");
+  ui.view = "milestones";
+  ui.period = "today";
+  ui.scope = "personal";
+  ui.tags.add("none");
+  ui.selectedClients.add("codex");
+  ui.hourFocus = 11;
+  ui.focusedArticles = new Set(["missing"]);
+  const badge = ui.getMilestones().find((m) => m.id === "ink");
+  assert.equal(badge.metric, 3);
+  ui.openMilestoneEvidence(badge);
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.period, "all");
+  assert.equal(ui.scope, "all");
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [4, 3, 2, 1],
+  );
+  assert.match(byId("focus-label").textContent, /落笔成思/);
+  ui.activities = [...ui.activities, { ...ui.activities[0], id: 80 }];
+  ui.render();
+  assert.equal(ui.filtered.length, 5);
+  ui.clearFocusFilters();
+  assert.equal(byId("focus-filter").hidden, true);
+  assert.equal(ui.filtered.length, 6);
+});
+
+test("My Publications opens the user library virtual row without changing its visibility", async () => {
+  const { ui, zotero, byId } = setup("zh-CN");
+  const actions = [];
+  zotero.Libraries = { userLibraryID: 7 };
+  const win = {
+    Zotero_Tabs: {
+      selectLibraryTab() {
+        actions.push("library");
+      },
+    },
+    focus() {
+      actions.push("focus");
+    },
+  };
+  zotero.getMainWindow = () => win;
+  zotero.getActiveZoteroPane = () => ({
+    collectionsView: {
+      async selectByID(key) {
+        actions.push(key);
+        return true;
+      },
+    },
+  });
+  assert.equal(await ui.openMilestonePublications(), true);
+  assert.deepEqual(actions, ["library", "P7", "focus"]);
+  zotero.getActiveZoteroPane = () => ({
+    collectionsView: {
+      async selectByID() {
+        return false;
+      },
+    },
+  });
+  assert.equal(await ui.openMilestonePublications(), false);
+  assert.match(byId("dashboard-status").textContent, /我的出版物/);
+});
+
+test("report drill-down keeps the period, selected categories, group and human activity scope", () => {
+  const { ui, byId } = setup("zh-CN");
+  ui.view = "reports";
+  ui.tags.add("stale");
+  ui.hourFocus = 5;
+  ui.milestoneFocus = "ink";
+  const extra = (id, properties) => ({
+    ...ui.activities[3],
+    id,
+    ...properties,
+  });
+  ui.activities.push(
+    extra(31, { activityType: "open_file" }),
+    extra(32, { type: "mcp", actor: "ai", activityType: "ai_read" }),
+    extra(33, { libraryId: 8 }),
+  );
+  ui.libraries.push({ id: 8, type: "group" });
+  const report = {
+    kind: "month",
+    scope: "collaborative",
+    groupId: 2,
+    range: { start: new Date(2026, 11, 1) },
+    coverage: { rangeStartKey: "2026-12-01", rangeEndKey: "2026-12-20" },
+  };
+  ui.openReportActivities(report, {
+    start: "2026-12-20",
+    end: "2026-12-20",
+    categories: ["reading"],
+  });
+  assert.equal(ui.view, "activity");
+  assert.equal(ui.groupId, 2);
+  assert.equal(ui.customDateFrom, "2026-12-20");
+  assert.equal(ui.customDateTo, "2026-12-20");
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [31],
+  );
+  assert.equal(byId("return-to-report").hidden, false);
+  assert.match(byId("focus-label").textContent, /阅读/);
+  ui.clearFocusFilters();
+  assert.equal(byId("return-to-report").hidden, true);
+  assert.equal(ui.filtered.length, 3);
+});
+
+test("report rankings keep exactly the human research records contributing to the clicked row", () => {
+  const { ui, byId } = setup("zh-CN");
+  const row = ui.activities[2];
+  ui.activities.push(
+    { ...row, id: 41, activityType: "add_item", itemType: "attachment" },
+    {
+      ...row,
+      id: 42,
+      activityType: "add_note",
+      attribution: "shared-unattributed",
+    },
+    { ...row, id: 43, type: "mcp", actor: "ai" },
+  );
+  const report = {
+    kind: "year",
+    scope: "personal",
+    groupId: null,
+    range: { start: new Date(2026, 0, 1) },
+    coverage: { rangeStartKey: "2026-01-01", rangeEndKey: "2026-12-20" },
+  };
+  ui.view = "reports";
+  ui.openReportActivities(report, {
+    dimension: "authors",
+    entry: { title: "Ada", articleIDs: [ui.model.articleKey(row)] },
+  });
+  assert.equal(ui.scope, "personal");
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [3],
+  );
+  assert.match(byId("focus-label").textContent, /Ada/);
+  ui.view = "reports";
+  ui.openReportActivities(report, { dimension: "tags", entry: { name: "AI" } });
+  assert.deepEqual(
+    Array.from(ui.filtered, (r) => r.id),
+    [5, 3, 2],
+  );
+  ui.resetDashboard();
+  assert.equal(ui.reportFocus, null);
+});
+
+test("MiniMax Code, WorkBuddy and TRAE AI stay distinct in the Agent chart and client filters", () => {
+  const { ui, byId } = setup();
+  const clients = new Map([
+    ["minimax-code", "MiniMax Code"],
+    ["workbuddy", "WorkBuddy"],
+    ["trae", "TRAE AI"],
+  ]);
+  let id = 0;
+  for (const client of clients.keys()) {
+    const call = {
+      type: "mcp",
+      activityType: "mcp_search",
+      timestamp: "2026-12-20 10:00:00",
+      libraryId: 1,
+    };
+    ui.activities.push(
+      { ...call, id: --id, client },
+      { ...call, id: --id, client: "local-api", agent: client },
+    );
+  }
+  const colors = new Set();
+  for (const [client, name] of clients) {
+    ui.switchView("overview");
+    const row = byId("agent-chart")
+      .children.at(-1)
+      .children.find((el) => el.dataset.client === client);
+    assert.ok(row.attributes["aria-label"].includes(name));
+    assert.ok(
+      row.children[0].children[0].attributes.src.endsWith(
+        "/" + client + ".svg",
+      ),
+    );
+    const color = row.style["--agent-color"];
+    assert.notEqual(color, "#98a69f");
+    colors.add(color);
+    row.listeners.click();
+    assert.deepEqual([...ui.selectedClients], [client]);
+    assert.equal(ui.filtered.length, 2);
+    assert.ok(ui.filtered.every((r) => ui.model.activityClient(r) === client));
+    const selected = byId("client-filters").children.find(
+      (el) => el.attributes["aria-pressed"] === "true",
+    );
+    assert.equal(selected.children[1].textContent, name);
+  }
+  assert.equal(colors.size, 3);
 });

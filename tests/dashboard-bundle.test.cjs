@@ -11,7 +11,11 @@ test("the dashboard window loads one bundle instead of the sources", async () =>
   const { DASHBOARD_MODULES } = await loadBuilder();
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
   assert.match(xhtml, /content\/dashboard\.bundle\.js\?v=__buildVersion__/);
-  assert.match(xhtml, /content\/dashboard\.css\?v=__buildVersion__/);
+  // Gecko can keep the previous chrome stylesheet across same-version reloads.
+  assert.match(
+    xhtml,
+    /content\/dashboard\.css\?v=__buildVersion__-__buildTime__/,
+  );
   const files = fs
     .readdirSync("addon/content")
     .filter(

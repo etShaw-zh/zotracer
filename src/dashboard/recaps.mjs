@@ -128,6 +128,7 @@ export function createRecaps(ui, win, zotero) {
     cancelVideo = null,
     pending = null,
     lastPeriod = null,
+    resumeScene = null,
     details = false;
   function stop() {
     cancelVideo?.();
@@ -135,10 +136,14 @@ export function createRecaps(ui, win, zotero) {
     monthSound?.dispose();
     monthSound = null;
   }
-  ui.resetRecap = () => {
+  ui.resetRecap = ({ keepPosition = false } = {}) => {
     stop();
+    // Visiting the records should not discard the chart or chapter to resume.
+    if (keepPosition) return;
+    ui.reportRhythmState = null;
     pending = null;
     lastPeriod = null;
+    resumeScene = null;
     returnToYear = null;
     details = false;
   };
@@ -320,7 +325,7 @@ export function createRecaps(ui, win, zotero) {
     const cover = div(
       "rc-skin rc-cover",
       engraving,
-      div("rc-cover-head", node("h2", "", tr("recap-gallery"))),
+      div("rc-cover-head", node("h2", "", tr("recap-gallery")), switches),
       content,
     );
     function renderYear(year) {
@@ -427,7 +432,6 @@ export function createRecaps(ui, win, zotero) {
       renderYear(null);
       showCondition(coverSelection.id || medalOrder[0]);
     }
-    ui.byId("milestone-years")?.replaceChildren(switches);
     root.replaceChildren(div("rc-album", cover, gallery));
   };
 
@@ -924,6 +928,7 @@ export function createRecaps(ui, win, zotero) {
     }
     const detailsButton = btn(tr("recap-detail"), () => {
       details = true;
+      resumeScene = { year: y, scene: pages[index], index: focus };
       close();
       ui.byId("rc-reopen")?.focus();
     });
@@ -1576,6 +1581,10 @@ export function createRecaps(ui, win, zotero) {
     raf = win.requestAnimationFrame(tick);
   }
   return {
+    openVideo,
+    viewDetails() {
+      details = true;
+    },
     reset() {
       ui.resetRecap();
     },
@@ -1605,14 +1614,6 @@ export function createRecaps(ui, win, zotero) {
         monthSound = music.sound;
         nav.append(music.button);
       }
-      if (nav && active)
-        nav.append(
-          btn(
-            tr("recap-video") + "  ↗",
-            () => openVideo(report),
-            "action-button",
-          ),
-        );
       if (!active) {
         host.append(node("p", "report-banner", tr("recap-empty")));
         return;
@@ -1623,7 +1624,10 @@ export function createRecaps(ui, win, zotero) {
           tr("recap-open") + "  →",
           () => {
             details = false;
-            showYear(report);
+            showYear(
+              report,
+              resumeScene?.year === yearOf(report.range) ? resumeScene : {},
+            );
           },
           "rc-primary",
         );
@@ -1635,8 +1639,6 @@ export function createRecaps(ui, win, zotero) {
           showYear(report, pending || {});
       }
       pending = null;
-      if (report.story.hasBackfill)
-        host.append(node("p", "report-banner", tr("recap-history")));
     },
   };
 }
