@@ -65,6 +65,8 @@ ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行
 
 ### MCP 接入
 
+**让 Agent 帮你配置**　打开[客户端列表](#client-configuration)，选择你正在使用的 Agent，展开该客户端的配置指令，复制中文代码块并发给它。首次验证只做一次只读检索。已验证成功后，可跳过下面的接入步骤。
+
 请在运行 Zotero 的电脑上安装 Node.js，并使用下方列出的客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过下表中的服务查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
 
 **支持的 MCP 服务** 显示各服务可识别的历史调用次数和最近上报时间。点 **追踪范围** 查看操作类型。暂无上报可能是还没使用，也可能是旧记录缺少服务标识。这里不检测第三方服务是否在线。
@@ -174,6 +176,8 @@ Independent Pyzotero scripts still count per successful request. Use `X-ZoTracer
 
 ### MCP setup
 
+**Ask your agent to set up tracking.** Choose your agent in the [client list](#client-configuration). Expand its setup prompt and copy the English block into that client. The prompt checks one read-only search. Once you verify the activity, you can skip the connection steps below.
+
 Use one of the clients below or the [proxy adapter](#proxy) on the same computer as Zotero. First check that your client can already search through a supported service. Recording is off by default.
 
 **Supported MCP services** shows cumulative identified calls and the most recent report for each service. Expand **Tracked actions** for coverage. These figures describe recorded history. A service can be running without a report, and older calls may lack service labels.
@@ -208,9 +212,9 @@ To disconnect a managed client, choose **More actions → Disconnect** in its ro
 
 ## Client configuration
 
-本节示例仅供手动配置使用。自动接入会在 Zotero 配置目录的 `zotracer-mcp` 子目录保存脚本和各客户端独立的令牌文件。请勿分享、同步或上传这些文件。检测到客户端仅表示找到了本机安装或配置痕迹，卸载后留下的配置也有可能被识别。
+每个客户端都有中英文配置指令。展开后任选一段发给对应的 Agent。下方 JSON 和 YAML 示例仅供手动接入使用。自动接入会在 Zotero 配置目录的 `zotracer-mcp` 子目录保存脚本和各客户端独立的令牌文件。请勿分享、同步或上传这些文件。检测到客户端仅表示找到了本机安装或配置痕迹，卸载后留下的配置也有可能被识别。
 
-The following examples are for manual setup. ZoTracer puts the managed script and one credential file per client under `zotracer-mcp` in the Zotero profile. Keep this directory private. A detected client can be an installation or a configuration left behind after uninstalling.
+Each client has a prompt in English and Chinese. Expand the prompt and send one block to that client. The JSON and YAML examples are for manual setup only. ZoTracer puts the managed script and one credential file per client under `zotracer-mcp` in the Zotero profile. Keep this directory private. A detected client can be an installation or a configuration left behind after uninstalling.
 
 [Codex](#codex) · [Claude Code](#claude-code) · [Cursor](#cursor) · [Antigravity](#antigravity) · [DeepSeek Harness](#deepseek-harness) · [Grok Build](#grok-build) · [Gemini CLI](#gemini-cli) · [MiniMax Code](#minimax-code) · [WorkBuddy](#workbuddy) · [TRAE AI](#trae) · [通用 MCP 代理 / Proxy](#proxy)
 
@@ -219,6 +223,29 @@ The following examples are for manual setup. ZoTracer puts the managed script an
 Merge the snippet with the existing settings. Use an absolute script path and, if necessary, an absolute path to Node. Use one reporting path per call to avoid duplicates. The script accepts only the server aliases above and the library tools listed in [the adapter](../scripts/mcp-activity.cjs).
 
 ### Codex
+
+<details>
+<summary>复制给 Codex 的配置指令 · Copy the Codex setup prompt</summary>
+
+```text zh
+请帮我把 Codex 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查 $CODEX_HOME/hooks.json（默认 ~/.codex/hooks.json）的 PostToolUse。提醒我在设置或 /hooks 中核对 ZoTracer 脚本路径并亲自信任。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#codex
+```
+
+```text en
+Set up ZoTracer tracking for Codex’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check PostToolUse in $CODEX_HOME/hooks.json (default ~/.codex/hooks.json). Ask me to review the ZoTracer script path and approve it in Settings or /hooks.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#codex
+```
+
+</details>
 
 一键接入后，Codex 的 **PostToolUse** 列表会显示 **ZoTracer · 记录 Zotero 文献操作**。如果旧版只显示「钩子 2」等编号，请在 **工具 → 连接器 → Codex** 点击 **更新名称**。这只会补充显示文字。若 Codex 提示重新审核，请核对钩子后再信任。手动配置的用户可在自己的命令对象中加入下例的 `statusMessage`，无需重复添加钩子。
 
@@ -249,6 +276,29 @@ For an older managed hook with a generic numbered label, choose **Tools → MCP 
 
 ### Claude Code
 
+<details>
+<summary>复制给 Claude Code 的配置指令 · Copy the Claude Code setup prompt</summary>
+
+```text zh
+请帮我把 Claude Code 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查 $CLAUDE_CONFIG_DIR/settings.json（默认 ~/.claude/settings.json）的 hooks.PostToolUse。保留已有规则，排查项目配置是否重复上报。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#claude-code
+```
+
+```text en
+Set up ZoTracer tracking for Claude Code’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check hooks.PostToolUse in $CLAUDE_CONFIG_DIR/settings.json (default ~/.claude/settings.json). Preserve existing rules and check for duplicate reporting from project hooks.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#claude-code
+```
+
+</details>
+
 将 [Claude Code 钩子](https://code.claude.com/docs/en/hooks#match-mcp-tools)加入 `~/.claude/settings.json`。Append to the existing `hooks.PostToolUse` array when present.
 
 ```json
@@ -273,6 +323,29 @@ For an older managed hook with a generic numbered label, choose **Tools → MCP 
 
 ### Cursor
 
+<details>
+<summary>复制给 Cursor 的配置指令 · Copy the Cursor setup prompt</summary>
+
+```text zh
+请帮我把 Cursor 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查 ~/.cursor/hooks.json 的 version 是否为 1，并确认 hooks.afterMCPExecution 只调用一次 ZoTracer，客户端标识为 cursor。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#cursor
+```
+
+```text en
+Set up ZoTracer tracking for Cursor’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check that ~/.cursor/hooks.json uses version 1 and hooks.afterMCPExecution runs ZoTracer once with the cursor client ID.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#cursor
+```
+
+</details>
+
 在 `~/.cursor/hooks.json` 添加 [afterMCPExecution](https://cursor.com/docs/hooks#afterMCPExecution)。脚本会在本机筛选 MCP 调用。The hook runs for MCP calls and filters them locally.
 
 ```json
@@ -289,6 +362,29 @@ For an older managed hook with a generic numbered label, choose **Tools → MCP 
 ```
 
 ### Antigravity
+
+<details>
+<summary>复制给 Antigravity 的配置指令 · Copy the Antigravity setup prompt</summary>
+
+```text zh
+请帮我把 Antigravity 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查 ~/.gemini/config/hooks.json 顶层的 zotracer.PostToolUse，确认可匹配直接调用和 call_mcp_tool，且回调含 result。别改 Gemini CLI 的配置。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#antigravity
+```
+
+```text en
+Set up ZoTracer tracking for Antigravity’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check the top-level zotracer.PostToolUse in ~/.gemini/config/hooks.json. Verify direct MCP calls and call_mcp_tool both match and the hook receives result. Leave Gemini CLI settings alone.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#antigravity
+```
+
+</details>
 
 在 `~/.gemini/config/hooks.json` 顶层添加 [钩子组](https://antigravity.google/docs/hooks/)。请使用提供 `result` 的版本。The top-level group handles both [direct MCP tools and deferred calls](https://antigravity.google/docs/mcp/) through `call_mcp_tool`. The hook must include the tool result.
 
@@ -312,6 +408,35 @@ For an older managed hook with a generic numbered label, choose **Tools → MCP 
 ```
 
 ### DeepSeek Harness
+
+<details>
+<summary>复制给 DeepSeek Harness 的配置指令 · Copy the DeepSeek Harness setup prompt</summary>
+
+```text zh
+请帮我把 DeepSeek Harness 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+核对当前运行时与实际使用的配置（桌面版选 desktop）。检查 @deepseek-ai/dsh-hooks-claude-code 和 @deepseek-ai/dsh-hook-protocol 的兼容性，升级前征得我同意，保留兼容性检查。
+检查 $DSH_HOME/cordis.patch.yml（默认 ~/.dsh/cordis.patch.yml）中的 zotracer-mcp 是否指向当前实例的 deepseek-hooks.json。保留其他桥接，重开后确认 PostToolUse 已加载。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#deepseek-harness
+```
+
+```text en
+Set up ZoTracer tracking for DeepSeek Harness’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Identify the active runtime and profile (desktop for the desktop app). Check compatibility of @deepseek-ai/dsh-hooks-claude-code and @deepseek-ai/dsh-hook-protocol. Ask before updating either. Keep compatibility checks enabled.
+In $DSH_HOME/cordis.patch.yml (default ~/.dsh/cordis.patch.yml), verify that zotracer-mcp points to this profile’s deepseek-hooks.json. Preserve other bridges and check PostToolUse after reopening.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#deepseek-harness
+```
+
+</details>
+
+如果升级 Harness 后能查到文献却没有新记录，请检查当前配置中的桥接插件和协议包是否都兼容运行时。桌面版要核对 `desktop` 配置。版本不兼容时，连接器可能显示「等待调用」，但 Harness 已停用钩子。更新兼容组件后，完全退出并重开 Harness，再检索一次。
+
+If searches still work after a Harness update but tracking stops, check the bridge and protocol packages against the active runtime. Check the `desktop` profile for the desktop app. Harness can disable an incompatible hook while ZoTracer still shows **Waiting for a call**. After updating the affected components, quit and reopen Harness and try one search.
 
 自动接入会在 [Harness 主目录补丁](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/reference/README.md) `$DSH_HOME/cordis.patch.yml`（默认为 `~/.dsh/cordis.patch.yml`）中添加一个独立的 `insert` 条目，适用于使用该主目录的所有配置。Automatic setup inserts the bridge in the Harness home patch shared by all profiles.
 
@@ -346,6 +471,29 @@ Add the experimental bridge to the profile’s plugin list. Point it to a separa
 
 ### Grok Build
 
+<details>
+<summary>复制给 Grok Build 的配置指令 · Copy the Grok Build setup prompt</summary>
+
+```text zh
+请帮我把 Grok Build 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查终端版 ~/.grok/hooks/zotracer.json 的 PostToolUse 是否按 server__tool 匹配。若是网页版，请说明需要终端版。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#grok-build
+```
+
+```text en
+Set up ZoTracer tracking for Grok Build’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check PostToolUse in the terminal app’s ~/.grok/hooks/zotracer.json. Match server__tool names. If this is web chat, tell me I need the terminal app.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#grok-build
+```
+
+</details>
+
 在 Grok Build 终端版的 `~/.grok/hooks/zotracer.json` 中配置 [PostToolUse](https://docs.grok.com/build/features/hooks)。此配置适用于使用 [server\_\_tool 名称](https://docs.grok.com/build/features/mcp-servers)的终端版，不覆盖 Grok 网页聊天。Use this configuration with Grok Build’s terminal UI.
 
 ```json
@@ -368,6 +516,29 @@ Add the experimental bridge to the profile’s plugin list. Point it to a separa
 ```
 
 ### Gemini CLI
+
+<details>
+<summary>复制给 Gemini CLI 的配置指令 · Copy the Gemini CLI setup prompt</summary>
+
+```text zh
+请帮我把 Gemini CLI 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查 ~/.gemini/settings.json 的 hooks.AfterTool，确认 zotracer 规则使用毫秒超时（3000）。别改 Antigravity 的 hooks.json。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#gemini-cli
+```
+
+```text en
+Set up ZoTracer tracking for Gemini CLI’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check hooks.AfterTool in ~/.gemini/settings.json. Verify the zotracer rule uses a 3000 ms timeout. Leave Antigravity’s hooks.json alone.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#gemini-cli
+```
+
+</details>
 
 在 `~/.gemini/settings.json` 添加 [AfterTool](https://geminicli.com/docs/hooks/reference/)。超时单位为毫秒。The timeout is in milliseconds.
 
@@ -392,6 +563,29 @@ Add the experimental bridge to the profile’s plugin list. Point it to a separa
 ```
 
 ### MiniMax Code
+
+<details>
+<summary>复制给 MiniMax Code 的配置指令 · Copy the MiniMax Code setup prompt</summary>
+
+```text zh
+请帮我把 MiniMax Code 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查 $MINIMAX_DATA_DIR/hooks.json（默认 ~/.minimax/hooks.json）的 JSON 格式和 PostToolUse。分别核对全局及 ZoTracer 命令的 enabled。若未启用，先让我审核受影响的命令。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#minimax-code
+```
+
+```text en
+Set up ZoTracer tracking for MiniMax Code’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check strict JSON and PostToolUse in $MINIMAX_DATA_DIR/hooks.json (default ~/.minimax/hooks.json). Check enabled globally and on the ZoTracer command. Let me review affected commands before enabling hooks.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#minimax-code
+```
+
+</details>
 
 将 [MiniMax Code 命令钩子](https://github.com/MiniMax-AI/minimax-code/blob/main/docs/hooks.md)加入 `~/.minimax/hooks.json`。自定义数据目录时使用 `$MINIMAX_DATA_DIR/hooks.json`。下例适用于新建文件。已有配置的顶层 `enabled` 若为 `false` 或缺失，请先审核全部命令，再决定是否设为 `true`。若 ZoTracer 命令本身设了 `enabled: false`，也需要单独审核并启用。
 
@@ -419,6 +613,29 @@ Add the command hook to `~/.minimax/hooks.json` or `$MINIMAX_DATA_DIR/hooks.json
 
 ### WorkBuddy
 
+<details>
+<summary>复制给 WorkBuddy 的配置指令 · Copy the WorkBuddy setup prompt</summary>
+
+```text zh
+请帮我把 WorkBuddy 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+检查桌面版 $WORKBUDDY_CONFIG_DIR/settings.json（默认 ~/.workbuddy/settings.json）的 hooks.PostToolUse。WorkBd 是同一客户端的简称，只保留一条 ZoTracer 上报路径。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#workbuddy
+```
+
+```text en
+Set up ZoTracer tracking for WorkBuddy’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Check hooks.PostToolUse in the desktop app’s $WORKBUDDY_CONFIG_DIR/settings.json (default ~/.workbuddy/settings.json). WorkBd is an alias. Use a single ZoTracer reporting path.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#workbuddy
+```
+
+</details>
+
 WorkBuddy 桌面版使用 `~/.workbuddy/settings.json`，自定义配置目录时使用 `$WORKBUDDY_CONFIG_DIR/settings.json`。将下例中的规则追加到已有的 `hooks.PostToolUse` 数组。WorkBd 是同一客户端的简称，只需接入一次。[腾讯的 Hook 参考](https://cloud.tencent.com/document/product/1831/137030)介绍了 MCP 工具名称的匹配方式。
 
 For WorkBuddy desktop, add this rule to `hooks.PostToolUse` in `~/.workbuddy/settings.json` or `$WORKBUDDY_CONFIG_DIR/settings.json`. WorkBd is an alias for WorkBuddy. Configure the hook only once.
@@ -443,6 +660,29 @@ For WorkBuddy desktop, add this rule to `hooks.PostToolUse` in `~/.workbuddy/set
 ```
 
 ### TRAE
+
+<details>
+<summary>复制给 TRAE AI 的配置指令 · Copy the TRAE AI setup prompt</summary>
+
+```text zh
+请帮我把 TRAE AI 的 Zotero MCP 活动接入 ZoTracer。先检查 Node.js 和可用的 Zotero MCP 服务，缺少时告诉我如何补齐。
+核对目标 Zotero 配置目录和「工具 → 连接器」的监听端口，优先一键接入或修复。需要我操作时告诉我点哪里。
+修改前备份，保留其他钩子和检索设置，避免重复上报，不索取或显示令牌。
+确认当前 IDE 版本，国内版查 ~/.trae-cn/hooks.json，国际版查 ~/.trae/hooks.json。只配置所用版本的 PostToolUse，使用 trae 标识，检查导入的 Claude 钩子是否重复上报。
+授权并重开后，从本客户端只做一次 MCP 只读检索（Beaver 用 list_items），不要追加详情查询。在「查看活动」核对时间、来源和新增 1 条记录。无法核实时请标明待验证。
+配置参考 https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#trae
+```
+
+```text en
+Set up ZoTracer tracking for TRAE AI’s Zotero MCP calls. Check Node.js and an available Zotero MCP service first. Tell me if either is missing.
+Check the target Zotero profile and the port in Tools → MCP. Use Connect or Repair if needed. Tell me where to click if you need my help.
+Back up before editing. Keep other hooks and search settings. Avoid duplicate reporting. Never request or display tokens.
+Identify the active IDE. Check ~/.trae-cn/hooks.json for TRAE CN or ~/.trae/hooks.json for the international edition. Configure PostToolUse only for that IDE using the trae ID. Check for duplicate reports from imported Claude hooks.
+After approval and reopening, run one read-only MCP search from this client (list_items for Beaver). Skip follow-up lookups. In View activity verify the time, source and exactly one new entry. Say if verification is pending.
+Setup guide https://github.com/etShaw-zh/zotracer/blob/main/doc/mcp.md#trae
+```
+
+</details>
 
 TRAE AI 的 [国内版 IDE](https://docs.trae.cn/ide_hook-configuration-reference) 使用 `~/.trae-cn/hooks.json`，[国际版 IDE](https://docs.trae.ai/ide/hook-configuration-reference) 使用 `~/.trae/hooks.json`。一键接入优先沿用已配置的版本。首次接入时若两个版本都已安装，默认选国内版。请使用下方的 `trae` 命令记录 TRAE 调用。即使已在 TRAE 中导入 Claude Code 钩子，也需要单独接入 TRAE。
 

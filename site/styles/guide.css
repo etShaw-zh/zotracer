@@ -104,6 +104,71 @@
   border-left: 3px solid var(--emerald);
   background: var(--glow-emerald);
 }
+#agent-prompts {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.prompt-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.prompt-controls select,
+.prompt-controls button {
+  min-height: 40px;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font: inherit;
+}
+.prompt-controls select {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  color: inherit;
+}
+.prompt-controls button {
+  margin-left: auto;
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+.prompt-controls button:hover {
+  background: var(--cta-hover);
+}
+#agent-prompt {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  resize: vertical;
+  font: 14px/1.7 var(--font-sans);
+  color: var(--ink);
+  background: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+#agent-copy-status:not(:empty) {
+  display: block;
+  margin-top: 8px;
+  color: var(--emerald);
+  font-size: 14px;
+}
+@media (max-width: 540px) {
+  .prompt-controls select {
+    flex: 1;
+  }
+  .prompt-controls button {
+    width: 100%;
+  }
+}
 @media (max-width: 800px) {
   .guide-layout {
     display: block;

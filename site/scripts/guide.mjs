@@ -1,5 +1,24 @@
 import { Marked } from "marked";
 
+// GitHub renders these as ordinary copyable blocks under each client heading.
+// Keep the website and the links in the plugin on the same instructions.
+export function agentPrompts(source, lang) {
+  const prompts = [];
+  let name;
+  for (const token of new Marked().lexer(source)) {
+    if (token.type === "heading")
+      name = token.depth === 3 ? token.text : undefined;
+    if (token.type !== "code" || token.lang !== "text " + lang) continue;
+    if (!name || !token.text.trim()) throw new Error("Invalid agent prompt");
+    const id = name.toLowerCase().replaceAll(" ", "-");
+    if (prompts.some((prompt) => prompt.id === id))
+      throw new Error("Duplicate agent prompt: " + id);
+    prompts.push({ id, name, text: token.text });
+  }
+  if (!prompts.length) throw new Error("Missing agent prompts: " + lang);
+  return prompts;
+}
+
 // Each guide heading follows <!-- guide:stable-id #old-fragment -->.
 // Keep the optional legacy fragment even when the visible title changes.
 export function renderGuideBody(source) {

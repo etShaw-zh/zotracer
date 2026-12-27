@@ -12,7 +12,7 @@ import {
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { renderGuideBody } from "../site/scripts/guide.mjs";
+import { agentPrompts, renderGuideBody } from "../site/scripts/guide.mjs";
 import sharp from "sharp";
 import model from "../src/dashboard/model.mjs";
 import l10n from "../src/dashboard/l10n.mjs";
@@ -182,6 +182,10 @@ const html = loadTemplate(indexTemplatePath)
   .replace("{{SAMPLE_MEDAL_NAME}}", `{{t:recap-name-${winner}}}`)
   .replace("{{SAMPLE_MEDAL_RULE}}", `{{t:recap-rule-${winner}}}`);
 const guideTemplate = loadTemplate(join(siteSrcDir, "guide.html"));
+const promptTemplate = loadTemplate(
+  join(siteSrcDir, "partials", "agent-prompts.html"),
+);
+const mcpGuide = readFileSync(join(rootDir, "doc", "mcp.md"), "utf8");
 
 const DICTS = { en, zh };
 
@@ -279,11 +283,20 @@ function renderGuide(page) {
   const { body, nav } = renderGuideBody(
     readFileSync(join(rootDir, "doc", page.guideSource), "utf8"),
   );
+  const options = agentPrompts(mcpGuide, page.lang)
+    .map(
+      ({ id, name, text }) =>
+        `<option value="${escapeHtml(id)}" data-prompt="${escapeHtml(text)}">${escapeHtml(name)}</option>`,
+    )
+    .join("\n");
+  const prompts = promptTemplate.replace("{{AGENT_OPTIONS}}", () => options);
   const template = guideTemplate
     .replaceAll("{{HOME}}", page.file)
     .replaceAll("{{OTHER_GUIDE}}", other.guide)
     .replace("{{GUIDE_NAV}}", () => nav)
-    .replace("{{GUIDE_BODY}}", () => body);
+    .replace("{{GUIDE_BODY}}", () =>
+      body.replace("<!-- agent-prompts -->", () => prompts),
+    );
   return renderPage(
     { ...page, file: page.guide, path: "/" + page.guide },
     template,

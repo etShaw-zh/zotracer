@@ -191,13 +191,29 @@ ZoTracer 根据近一年的个人文库活动，在本机按需生成建议，�
 - **Zotero Skill 和本地 API**　在 Zotero 设置中允许本地 API 访问，再开启 **本地 API 活动追踪**。展开 **配置说明** 可复制地址。成功查询文献后，核对 **最近本地调用**。其他应用成功查询文献也可能计入 AI 科研。ZoTracer 不保存这些请求的搜索词和文献内容。
 - **MCP**　先确认客户端已能通过下方支持的服务检索文献。接收已开启时点 **一键接入**，否则点 **开启并接入**。按提示授权。使用 Codex 时，在设置或 `/hooks` 中审核并信任 ZoTracer 钩子。检索一次后核对 **最近 MCP 上报**。时间只表示上次收到活动的时刻。
 
-使用 [MiniMax Code](mcp.md#minimax-code) 时，请审核并启用全局钩子和 ZoTracer 命令。[WorkBuddy 桌面版](mcp.md#workbuddy)（简称 WorkBd）只需接入一次。[TRAE AI](mcp.md#trae) 国内版和国际版共用一个入口，优先沿用已接入的 IDE，否则优先选择检测到的国内版。
+<!-- guide:agent-setup -->
+
+### 让 Agent 帮你接入
+
+打开要记录活动的 Zotero，选择你实际使用的客户端，把对应的指令复制到它的对话框。Agent 会检查现有的 Zotero MCP 服务并协助配置追踪。需要信任钩子时，请亲自核对命令。不要把令牌或密钥粘贴到对话里。
+
+<!-- agent-prompts -->
+
+[查看全部客户端的指令和手动配置示例](mcp.md#client-configuration)。在 GitHub 上，点客户端名称，展开配置指令，复制中文代码块即可。
+
+**如何确认成功**　指令已包含一次只读检索。收到结果后，点客户端旁的 **查看活动**，核对时间和来源。一次检索即使返回多篇文献，也应只新增 1 条检索记录。若仍显示 **等待调用**，请检查是否连到了另一个 Zotero 实例、钩子是否已获授权。升级 [DeepSeek Harness](mcp.md#deepseek-harness) 后还需检查桥接插件和协议包的兼容性。
+
+使用 [MiniMax Code](mcp.md#minimax-code) 时，请先审核全局钩子和 ZoTracer 命令，再决定是否启用。[WorkBuddy 桌面版](mcp.md#workbuddy)（简称 WorkBd）只需接入一次。[TRAE AI](mcp.md#trae) 国内版和国际版共用一个入口，优先沿用已接入的 IDE，否则优先选择检测到的国内版。
+
+<!-- guide:mcp-tracking -->
+
+### 核对追踪范围和来源
 
 **支持的 MCP 服务**　支持 Beaver、ZotSeek 和 54yyyu、cookjohn、kujenga 的 Zotero MCP。这里显示能识别服务的累计调用及最近上报时间。点击 **追踪范围** 查看各服务支持的操作。旧版已接入的客户端如显示 **更新规则**，点按后重新打开客户端并按提示授权。
 
 **kujenga 去重**　若 Codex 通过 kujenga 查询本机个人文库，同时开启了 MCP 和本地 API 追踪，请在服务列表下方点击 **复制 Codex 配置**，按[接入说明](mcp.md#kujenga-与-codex)替换原服务配置并重启 Codex。每次工具调用计一次，独立 Python 脚本仍按请求记录。
 
-**核对 Agent 来源**　点击 **AI 科研** 查看各来源的调用，或在客户端旁点 **查看活动** 查看该 Agent 在当前时段和文库中的 MCP 和本地 API 记录。选择 **更多操作 → 断开连接** 会保留历史记录。
+点击 **AI 科研** 查看各来源的调用。**查看活动** 沿用当前时段和文库筛选，同时显示该 Agent 的 MCP 和本地 API 记录。选择 **更多操作 → 断开连接** 会保留历史记录。
 
 直连本地 API 时，可用请求头声明实际调用方，例如 Codex 用 `X-ZoTracer-Agent: codex`。在支持此功能的 macOS 版 Zotero 11 上，开启本地追踪后还可勾选 **自动识别 curl 来源（实验性）**，此项默认关闭。ZoTracer 核对本机程序名，必要时检查 curl 是否连接终端，不读取命令行参数。无法确认来源时仍显示 **未识别的 Agent**。
 

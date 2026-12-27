@@ -28,6 +28,7 @@ for (const [name, legacy] of Object.entries(aliases)) {
     assert.doesNotMatch(source, /^#{2,3} .*<!--/m);
     const { renderGuideBody } = require("../site/scripts/guide.mjs");
     const { body, nav } = renderGuideBody(source);
+    assert.equal(body.split("<!-- agent-prompts -->").length, 2);
     const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length);
     const { shots } = require("../site/content/media.json");
@@ -49,6 +50,7 @@ for (const [name, legacy] of Object.entries(aliases)) {
       "share",
       "feedback",
       "connectors",
+      "agent-setup",
       "skills",
       "radar",
       "radar-profile",
@@ -100,6 +102,39 @@ test("language switching and dashboard links share the same chapter IDs", () => 
         view + "/" + tab,
       );
     }
+  }
+});
+
+test("each managed client has a separate ready-to-copy prompt in both guides", () => {
+  const { loadTS } = require("./helpers/sqlite.cjs");
+  const { MCP_CLIENTS } = loadTS("src/modules/db/mcp.ts");
+  const { agentPrompts } = require("../site/scripts/guide.mjs");
+  const source = readFileSync("doc/mcp.md", "utf8");
+  const clients = Array.from(MCP_CLIENTS).filter((id) => id !== "proxy");
+  for (const lang of ["zh", "en"]) {
+    const prompts = agentPrompts(source, lang);
+    assert.deepEqual(
+      prompts.map(({ id }) => id),
+      clients,
+    );
+    for (const { id, name, text } of prompts) {
+      assert.ok(text.includes(name), id);
+      assert.match(text, /ZoTracer/);
+      assert.match(text, /list_items/);
+      assert.ok(text.endsWith("doc/mcp.md#" + id), id);
+      assert.match(text, lang === "zh" ? /查看活动/ : /View activity/);
+      assert.match(text, lang === "zh" ? /令牌/ : /token/i);
+      assert.doesNotMatch(text, /23119|23124|\/Users\/|\/absolute\/path/);
+      const section = source.split("### " + name + "\n")[1].split("\n### ")[0];
+      assert.ok(
+        section.includes(text),
+        id + " must use the same prompt as GitHub",
+      );
+    }
+    const deepseek = prompts.find(({ id }) => id === "deepseek-harness").text;
+    assert.match(deepseek, /@deepseek-ai\/dsh-hooks-claude-code/);
+    assert.match(deepseek, /@deepseek-ai\/dsh-hook-protocol/);
+    assert.doesNotMatch(deepseek, /\d+\.\d+\.\d+-rc/);
   }
 });
 

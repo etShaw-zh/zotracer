@@ -59,6 +59,43 @@
       window.addEventListener("hashchange", syncChapter);
       window.addEventListener("pageshow", syncChapter);
       syncChapter();
+
+      const client = document.getElementById("agent-client");
+      const promptText = document.getElementById("agent-prompt");
+      const copyStatus = document.getElementById("agent-copy-status");
+      const requested = new URL(location.href).searchParams.get("agent");
+      function showPrompt() {
+        promptText.value = client.selectedOptions[0].dataset.prompt;
+        promptText.scrollTop = 0;
+        copyStatus.textContent = "";
+        language.search = new URLSearchParams({ agent: client.value });
+      }
+      if (
+        Array.from(client.options).some((option) => option.value === requested)
+      )
+        client.value = requested;
+      client.addEventListener("change", () => {
+        showPrompt();
+        language.hash = "agent-setup";
+      });
+      window.addEventListener("pageshow", showPrompt);
+      showPrompt();
+      document.getElementById("agent-prompts").hidden = false;
+      document
+        .getElementById("agent-copy")
+        .addEventListener("click", async () => {
+          const text = promptText.value;
+          try {
+            await navigator.clipboard.writeText(text);
+            if (text === promptText.value)
+              copyStatus.textContent = "{{t:guidePromptCopied}}";
+          } catch {
+            if (text !== promptText.value) return;
+            promptText.focus();
+            promptText.select();
+            copyStatus.textContent = "{{t:guidePromptSelected}}";
+          }
+        });
     </script>
   </body>
 </html>

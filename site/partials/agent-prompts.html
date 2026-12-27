@@ -1,0 +1,16 @@
+<div id="agent-prompts" hidden>
+  <div class="prompt-controls">
+    <label for="agent-client">{{t:guideClient}}</label>
+    <select id="agent-client">
+      {{AGENT_OPTIONS}}
+    </select>
+    <button type="button" id="agent-copy">{{t:guideCopyPrompt}}</button>
+  </div>
+  <textarea
+    id="agent-prompt"
+    aria-label="{{t:guidePrompt}}"
+    readonly
+    rows="9"
+  ></textarea>
+  <span id="agent-copy-status" role="status"></span>
+</div>

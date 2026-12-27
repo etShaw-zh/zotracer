@@ -191,7 +191,23 @@ Open **Tools → MCP** to reach **Connectors** (Beta). Check the Zotero service,
 - For **Zotero Skill and the local API**, allow local API access in Zotero, then enable **Local API tracking**. Expand **Setup details** to copy the address. Check **Last local call** after a successful item query. Queries from other apps may also count as AI research. ZoTracer does not store search terms or document contents from these requests.
 - For **MCP**, first check that your client can search via a supported service. Select **Connect**, or **Enable and connect** if the receiver is off. Follow any authorization prompts. In Codex, review and trust the ZoTracer hook in Settings or `/hooks`. Run a search and check **Last MCP report**. The timestamp shows the last receipt time, even if the client has since gone offline.
 
+<!-- guide:agent-setup -->
+
+### Ask your agent to set up tracking
+
+Open the Zotero instance you want to track. Choose your client and paste its prompt into that client's chat. The agent will check your existing Zotero MCP service and help configure tracking. Review hook commands yourself before approving them. Keep tokens and API keys out of chat.
+
+<!-- agent-prompts -->
+
+[All client prompts and manual examples](mcp.md#client-configuration). On GitHub, select your client, expand the setup prompt and copy the English block.
+
+**Verify the connection.** The prompt includes one read-only search. When it returns, choose **View activity** beside the client. Check the time and source. One search should add one entry even if it returns several papers. If you still see **Waiting for a call**, check the Zotero instance and hook permissions. After a [DeepSeek Harness](mcp.md#deepseek-harness) update, also check compatibility of the bridge and protocol packages.
+
 In [MiniMax Code](mcp.md#minimax-code), review the global hooks and the ZoTracer command before enabling them. [WorkBuddy desktop](mcp.md#workbuddy) and its alias WorkBd share one connection. [TRAE AI](mcp.md#trae) has one entry for both IDE editions. ZoTracer keeps an existing connection or prefers TRAE CN when detected.
+
+<!-- guide:mcp-tracking -->
+
+### Check tracked actions and sources
 
 **Supported MCP services** covers Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga. The panel shows cumulative identified calls and the last report per service. Expand **Tracked actions** to review coverage. If a client shows **Update rules**, use it and reopen the client to approve the updated hook if prompted.
 
