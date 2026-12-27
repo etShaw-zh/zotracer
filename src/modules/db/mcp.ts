@@ -170,7 +170,7 @@ function filterCalls(options: McpScope) {
 export function mcpDashboardQuery(options: McpScope) {
   const { where, params, to } = filterCalls(options);
   return {
-    sql: `SELECT json_object('id',-m.id,'timestamp',m.timestamp,'source_type','mcp',
+    sql: `SELECT json_object('id',-m.id,'timestamp',m.timestamp,'occurred_at',m.occurred_at,'source_type','mcp',
       'source_event',m.action,'client',m.client,'agent',m.agent,'service',m.service,'tool',m.tool,'result_count',m.result_count,
       'library_id',m.library_id,'article_key',m.item_key,'article_local_id',p.local_item_id,
       'article_title',p.title,'collection_ids',p.collection_ids,'item_type',p.item_type,
@@ -178,7 +178,7 @@ export function mcpDashboardQuery(options: McpScope) {
         FROM item_tags it JOIN tags t ON t.id=it.tag_id WHERE it.item_id=p.id)),
       'first_opened_at',(SELECT MIN(occurred_at) FROM activities WHERE article_id=p.id AND ${READER_OPEN}
         AND occurred_at>m.occurred_at AND occurred_at<=?)
-    ) AS packed,m.timestamp AS sort_time,-m.id AS sort_id
+    ) AS packed,m.timestamp AS sort_time,NULL AS sort_id,m.occurred_at AS sort_call_time,m.id AS sort_call_id
     ${MCP_JOIN} ${where}`,
     params: [to, ...params],
   };
@@ -379,7 +379,7 @@ export class McpRepository {
     const rows = await this.db.queryAsync(
       `SELECT -m.id AS id,m.timestamp,m.action,m.client,m.agent,m.service,m.tool,m.result_count,
         m.library_id,m.item_key,p.id AS article_id,p.item_type
-       ${MCP_JOIN} ${where} ORDER BY m.timestamp,-m.id`,
+       ${MCP_JOIN} ${where} ORDER BY m.timestamp,m.occurred_at,m.id`,
       params,
     );
     const results = rows.map((r) => ({

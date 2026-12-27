@@ -356,6 +356,44 @@ function openPaper(manager, timestamp, libraryID = 1, event = "open") {
   });
 }
 
+test("same-second MCP calls keep their receipt order through paging, session collapse and research history", async (t) => {
+  const { manager, tick } = await setup(t);
+  const model = (await import("../src/dashboard/model.mjs")).default;
+  await openPaper(manager, at);
+  await manager.recordMcpActivity(search);
+  tick(300);
+  await manager.recordMcpActivity(fulltext);
+  await manager.recordMcpActivity({ ...fulltext, client: "cursor" });
+  // A later insert can have an earlier receipt time, e.g. after a clock adjustment.
+  tick(-100);
+  await manager.recordMcpActivity({ ...search, client: "cursor" });
+  tick(200);
+  const ids = (rows) => Array.from(rows, (row) => row.id);
+  assert.deepEqual(ids(await manager.getMcpActivities()), [3, 2, 4, 1]);
+  for (const actor of ["ai", "all"]) {
+    const expected = actor === "ai" ? [-3, -2, -4, -1] : [1, -3, -2, -4, -1];
+    const rows = await manager.getDashboardActivitiesPage({ actor });
+    assert.deepEqual(ids(rows), expected);
+    assert.deepEqual(
+      ids(
+        await manager.getDashboardActivitiesPage({
+          actor,
+          offset: 1,
+          limit: 2,
+        }),
+      ),
+      expected.slice(1, 3),
+    );
+    const effective = model.effectiveRows(rows);
+    assert.deepEqual(ids(effective).reverse(), expected);
+    assert.deepEqual(ids(model.filterActivities(effective)), expected);
+    assert.deepEqual(
+      ids(await manager.getResearchMetrics({ actor })).reverse(),
+      expected,
+    );
+  }
+});
+
 test("dashboard actors share pagination, stable IDs, details, tags and the first later open", async (t) => {
   const { manager, tick } = await setup(t);
   await openPaper(manager, at - 1000);

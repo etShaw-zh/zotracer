@@ -88,9 +88,10 @@ export async function readMetricRows(
   });
   if (!human.length) return ai;
   if (!ai.length) return human;
-  return [...human, ...ai].sort(
-    (a, b) =>
-      a.timestamp.localeCompare(b.timestamp) || Number(a.id) - Number(b.id),
+  // Both streams are already ordered within each second. A stable merge
+  // preserves MCP millisecond order and puts human rows first when reversed.
+  return [...ai, ...human].sort((a, b) =>
+    a.timestamp.localeCompare(b.timestamp),
   );
 }
 

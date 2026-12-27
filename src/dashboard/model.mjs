@@ -232,6 +232,18 @@ function tagNames(row) {
     ),
   ];
 }
+function activityOrder(a, b) {
+  const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
+  if (Number.isFinite(delta) && delta !== 0) return delta;
+  // Negative dashboard IDs identify MCP calls. Match SQL receipt order
+  // within the displayed second. Older snapshots without a receipt time
+  // retain their existing relative order.
+  if (a.id < 0 && b.id < 0 && (a.occurredAt != null || b.occurredAt != null))
+    return (
+      (a.occurredAt ?? -Infinity) - (b.occurredAt ?? -Infinity) || b.id - a.id
+    );
+  return Number(a.id || 0) - Number(b.id || 0);
+}
 function filterActivities(rows, options = {}) {
   const {
     start,
@@ -287,9 +299,7 @@ function filterActivities(rows, options = {}) {
         )
       );
     });
-  return filtered.sort(
-    (a, b) => dateOf(b.timestamp) - dateOf(a.timestamp) || b.id - a.id,
-  );
+  return filtered.sort((a, b) => activityOrder(b, a));
 }
 function countRankActivity(group, row) {
   group.count++;
@@ -336,11 +346,7 @@ function rankArticles(rows) {
   );
 }
 function effectiveRows(rows) {
-  const sorted = [...(rows || [])].sort((a, b) => {
-    const delta = dateOf(a.timestamp) - dateOf(b.timestamp);
-    if (Number.isFinite(delta) && delta !== 0) return delta;
-    return Number(a.id || 0) - Number(b.id || 0);
-  });
+  const sorted = [...(rows || [])].sort(activityOrder);
   return collapseReadingSessions(
     sorted,
     (value) => +dateOf(value),

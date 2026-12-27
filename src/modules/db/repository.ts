@@ -422,7 +422,7 @@ export class ActivityRepository extends EntityStore {
       f.zotero_key attachment_key,f.local_item_id attachment_local_id,atitle.title ai_title,json_extract(atitle.source_json,'$.aiComment') ai_comment,c.body content_body,cc.body comment_body`;
     const sortKeys =
       options.actor === "all"
-        ? ",a.timestamp AS sort_time,a.id AS sort_id"
+        ? ",a.timestamp AS sort_time,a.id AS sort_id,NULL AS sort_call_time,NULL AS sort_call_id"
         : "";
     let sql = `SELECT ${projection}${sortKeys}
       FROM activities a LEFT JOIN items s ON s.id=a.subject_item_id LEFT JOIN items p ON p.id=a.article_id
@@ -448,7 +448,10 @@ export class ActivityRepository extends EntityStore {
         params.length = 0;
       } else sql += " UNION ALL " + mcp.sql;
       params.push(...mcp.params);
-      sql += " ORDER BY sort_time DESC,sort_id DESC";
+      // Keep human rows first within a second. Negative dashboard IDs are
+      // identities only, so sort MCP receipts by milliseconds and original ID.
+      sql +=
+        " ORDER BY sort_time DESC,sort_id DESC,sort_call_time DESC,sort_call_id DESC";
     } else sql += " ORDER BY a.timestamp DESC,a.id DESC";
     if (limit !== undefined || offset) {
       sql += " LIMIT ? OFFSET ?";
@@ -472,6 +475,7 @@ export class ActivityRepository extends EntityStore {
         ...(ai
           ? {
               action: r.source_event,
+              occurredAt: r.occurred_at,
               itemKey: r.article_key,
               client: r.client,
               ...mcpSourceFields(r),
