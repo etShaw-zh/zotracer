@@ -77,14 +77,14 @@ export function setupGuide(
   return zh
     ? [
         `请将 ${name} 接入当前 Zotero 的 ZoTracer MCP。本机配对目录为 ${target}。`,
-        "只配置 MCP。技能由我在「工具 → 技能」管理，不要安装或改动。保留其他 MCP、钩子、工作区规则和工具偏好。核对第三方追踪与查询的实例和端口，报告差异，不自行切换或添加钩子。",
+        "只配置 MCP。技能由我在「工具 → 学术技能」管理，不要安装或改动。保留其他 MCP、钩子、工作区规则和工具偏好。核对第三方追踪与查询的实例和端口，报告差异，不自行切换或添加钩子。",
         `先备份客户端个人配置，用本机程序从 ${fragment} 只合并 zotracer。同名服务地址不同先问我。若不支持 HTTP 请求头，先检查 Python 3，经我同意后改用 ${alt}。只选一种传输。`,
         "不输出配置原文，凭据不得进入命令参数、日志、聊天或项目，不上传、不提交、不粘贴。目标不清时先给脱敏草稿并问我。",
         verificationSteps(true),
       ].join("\n")
     : [
         `Connect ${name} to this Zotero profile's ZoTracer MCP using the local pairing folder ${target}.`,
-        "Configure MCP only. I manage skills under Tools → Skill. Do not install or change skills. Keep other servers, hooks, workspace rules and tool preferences. Compare third-party tracking and query profiles and ports. Report mismatches without switching or adding hooks.",
+        "Configure MCP only. I manage skills under Tools → Academic Skills. Do not install or change skills. Keep other servers, hooks, workspace rules and tool preferences. Compare third-party tracking and query profiles and ports. Report mismatches without switching or adding hooks.",
         `Back up my personal settings and use local code to merge only zotracer from ${fragment}. Ask before replacing a different endpoint. If HTTP headers are unsupported, check Python 3 and get my approval before using ${alt}. Choose one transport.`,
         "Never print raw settings or put credentials in command arguments, logs, chat or projects. Never upload, commit or paste them. If the target is unclear, show a redacted draft and ask.",
         verificationSteps(false),

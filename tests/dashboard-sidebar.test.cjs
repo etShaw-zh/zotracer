@@ -255,7 +255,7 @@ function sidebarFixture(collapsed) {
     app = element(),
     rail = element();
   const toggle = element(),
-    connector = element("连接器 Beta"),
+    connector = element("连接器"),
     github = element(),
     reports = element("Milestones");
   const buttons = [toggle, connector, github, reports];
@@ -321,7 +321,7 @@ test("collapsed sidebar shows localized hints immediately and dismisses them on 
   assert.equal(connector.title, undefined);
   connector.emit("mouseenter");
   assert.equal(hint.hidden, false);
-  assert.equal(hint.textContent, "连接器 Beta");
+  assert.equal(hint.textContent, "连接器");
   assert.equal(hint.style.left, "72px");
   assert.equal(hint.style.top, "58px");
   connector.emit("mouseleave");
@@ -351,7 +351,7 @@ test("live report and GitHub labels replace native titles only while collapsed",
     sidebarFixture(false);
   connector.emit("mouseenter");
   assert.ok(hint?.hidden);
-  assert.equal(connector.title, "连接器 Beta");
+  assert.equal(connector.title, "连接器");
   toggle.emit("click");
   await ui.refreshReportIndicator();
   assert.match(reports["aria-label"], /new research report/i);

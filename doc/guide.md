@@ -38,7 +38,7 @@ In **Updates**, browse by date or choose **Unread only** and **Load more**. Sele
 
 ## Activity Overview
 
-In **Activity → Activity Overview**, choose dates on the left and **All**, **Personal** or **Group** on the right. Choose **Group** to select a group library. The overview combines ordinary Zotero activity, MCP calls and recorded local API requests.
+In **Activity → Activity Overview**, choose dates on the left and **All**, **Personal** or **Group** on the right. Choose **Group** to select a group library. The overview counts ordinary Zotero activity and research calls recorded through MCP or the local API. Open **Activity Details** to review auxiliary calls.
 
 Three highlights in one paper count as three activities involving one paper. **Per active day** divides total activity by the number of days with records. The figures beside the totals show the change from the previous period. For a period still in progress, ZoTracer compares the same portion of the previous period.
 
@@ -55,9 +55,9 @@ The treemap sizes each rectangle by its share of activity. Labels that do not fi
 
 In **Activity → Activity Details**, choose a period and library. Select **Annotations**, then expand **Colors** or **Tags**. Multiple colors match any selected color. Adding a tag narrows those results to records with that tag. Expand a record and select the annotation to find the passage in Zotero. The **Refresh** icon at the far right keeps your filters. The **Reset** icon beside it restores the default period, filters and sort order.
 
-The page controls count records and groups. Page size is measured in groups. Consecutive AI calls without a linked paper or note share a group when the source, service, library, action type and tool match. Calls must fall on the same day with at most 30 minutes between them. For example, eight consecutive Top Focus lookups appear as one group and still count as eight calls. Expand **Details** to see the time and tool name for each call.
+The page controls show record and group counts, including the number of auxiliary records when present. Page size is measured in groups. Consecutive AI calls without a linked paper or note share a group when the source, service, library, action type and tool match. Calls must fall on the same day with at most 30 minutes between them. For example, eight consecutive Top Focus lookups appear as one group and still count as eight calls. Expand **Details** to see the time and tool name for each call.
 
-- **Auxiliary** shows collection lists, bibliography exports and research history lookups. They appear in details and CSV exports and stay out of statistics, rankings, research profiles and shared cards.
+- When auxiliary records are present, select **All calls** to see both research and auxiliary calls. **Auxiliary** shows only actions such as listing collections, exporting bibliographies and reviewing research history. These appear in details and CSV exports and stay out of statistics, rankings, research profiles and shared cards.
 - **AI research** shows seven actions, including search and full-text retrieval. Select **All sources** to clear the agent filter and keep your action selection. Select **All** in the activity types to clear both filters.
 - **AI sources** groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Select **More** for the remaining sources. You can select several agents.
 - Expand **Linked articles** and select a title to locate the paper in Zotero. CSV exports use your filters. When sharing a research card, choose **Current selection** to use the same filters.
@@ -101,7 +101,7 @@ A day with an AI call counts as an active day. When a call identifies a paper, i
 
 ## Research profile
 
-Open **Discovery → Research profile** to review your core topics, recent focus, emerging topics, research methods and representative papers. You can use this page without RSS feeds or an AI model.
+Open **Explore → Research profile** to review your core topics, recent focus, emerging topics, research methods and representative papers. You can use this page without RSS feeds or an AI model.
 
 ZoTracer generates suggestions on your device as needed, using the past year of activity in your personal library. It skips group libraries and excluded collections. Suggestions are cached for up to 7 days. Select **Refresh suggestions** to update them sooner.
 
@@ -123,10 +123,10 @@ Select **Go to Literature Radar** to see your digests. Use **Edit research profi
 
 ## Literature Radar
 
-Literature Radar screens papers from your Zotero feeds. You can match papers against your profile locally or use AI recommendations.
+Open **Explore → Literature Radar** to screen papers from your Zotero feeds. You can match papers against your profile locally or use AI recommendations.
 
 1. Add or refresh RSS feeds in Zotero. The first scan covers items added to your feeds in the past seven days.
-2. Open **Discovery → Research profile** and check your topics. Save any changes, then select **Go to Literature Radar**.
+2. Open **Explore → Research profile** and check your topics. Save any changes, then select **Go to Literature Radar**.
 3. Choose how to screen papers.
    - For AI recommendations, open **Settings → AI**, choose a provider, enter an API key if required and select a model. To use AI only for Radar, turn off **Automatic annotation titles** before choosing **Save configuration**. Under **Literature Radar → Schedule**, choose **AI with confirmation per issue**.
    - For local screening, choose **Literature Radar → Schedule → Local only**.
@@ -187,9 +187,26 @@ Open **Share & export** in report details. Exports cover the full report period 
 
 ## Connectors
 
-**3.0 development preview** — Open **Tools → MCP** to reach **Connectors** (Beta). The **ZoTracer MCP** and **Third-party MCP tracking** cards each start with one agent selected. Clicking a logo only changes the selection. Below the logos, check the agent’s name, status, last call or report time, setup buttons and **⋯** menu.
+Open **Tools → MCP** to reach **Connectors**. Enable **ZoTracer MCP** to give an agent access to your personal library. If your agent already uses another service, you can enable **Third-party MCP tracking** or **Zotero local API** tracking. Each MCP card starts with one agent selected. Clicking a logo only changes the selection.
 
-- **ZoTracer MCP** — Enable the service at the top of the card. Set permissions and **Track built-in calls** there. Select an agent, choose **Pair and copy setup prompt** and send it the prompt. The service records built-in calls directly.
+<!-- guide:builtin-mcp -->
+
+### Connect to ZoTracer MCP
+
+1. Enable the service at the top of the **ZoTracer MCP** card. Turn on **Track built-in calls** if you want the service to log calls directly. Built-in calls need no third-party tracking.
+2. Select your agent.
+   - **Codex or WorkBuddy** — Choose **Preview setup**. Review the Zotero port and proposed changes to your personal settings before applying them. For a custom configuration directory, choose **⋯ → Copy manual setup prompt**.
+   - **Other agents** — Choose **Pair and copy setup prompt** and send the prompt to that agent. For an existing pairing, choose **Copy setup prompt**. Keep pairing files and tokens out of chat.
+3. Reopen the client, approve access when prompted and check that its tool list includes `zotracer`. Paired Codex and WorkBuddy clients offer **⋯ → Copy verification prompt**. To test a search, authorize one read-only query separately. With tracking on, check **Activity Details → AI research** for the result.
+
+**Permissions** — Paired agents can read visible papers, PDF text, annotations and notes in your personal library. **Read profile, activity and radar** and **Add papers and notes** are off by default. Set each permission separately for all paired agents. Each write still requires confirmation in Zotero.
+
+**Undo setup or revoke access** — For Codex and WorkBuddy, **⋯ → Undo setup** restores the settings from before the latest setup for that client in this Zotero session and revokes any pairing that setup created. Reopen the client afterward. To invalidate just an agent’s credential, choose **⋯ → Revoke access**.
+
+<!-- guide:external-tracking -->
+
+### Track third-party MCP and local API calls
+
 - **Third-party MCP tracking** — Check that your agent can already search through a supported MCP service. Select the agent, choose **Connect** or **Enable and connect**, and follow the authorization prompts. In Codex, review and trust the ZoTracer hook in Settings or `/hooks`. Run a search and check the last report time.
 - **Zotero local API** — Allow local API access in Zotero, then expand **Zotero local API** below the cards and enable **Local API tracking**. Expand **Setup details** to copy the address. Check **Last local call** after a successful item query. Queries from other apps may also count as AI research. ZoTracer does not store search terms or document contents from these requests.
 
@@ -219,7 +236,7 @@ Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementati
 
 **kujenga deduplication**　When Codex uses kujenga with both local API and third-party MCP tracking enabled, expand **Manual setup and advanced settings** and choose **Copy Codex configuration**. Follow the [setup guide](mcp.md#kujenga-with-codex) to replace the existing service entry and restart Codex. With kujenga tracking on, each tool call counts once. Standalone Python scripts still count per request.
 
-Select **All calls** to review research and auxiliary calls across sources. Choose **View activity** beside a client for that agent’s MCP and local API calls in the selected period and libraries. **More actions → Disconnect** keeps previous records.
+Service totals include research and auxiliary calls across all libraries. Select **All calls** to review calls within the current period and filters, or **View activity** to see just the selected agent’s MCP and local API calls. **More actions → Disconnect** keeps previous records.
 
 Direct local API clients can identify themselves with a request header. For example, Codex can send `X-ZoTracer-Agent: codex`. On supported versions of Zotero 11 for macOS, you can enable local tracking and select **Identify curl sources (experimental)**. This option is off by default. ZoTracer checks local program names and, when needed, whether curl is attached to a terminal. It skips command-line arguments. Unclear sources remain under **Unknown agent**.
 
@@ -227,16 +244,17 @@ For manual setup or a proxy, expand **Manual setup and advanced settings** and f
 
 <!-- guide:skills -->
 
-### Skills
+## Academic Skills
 
-**3.0 development preview** — Open **Tools → Skill** and find the **Research Notes** card. **Refresh** checks for new skills and versions without installing them. **Component updates** opens the update settings.
+Open **Tools → Academic Skills** and find the built-in **Research Notes** card. **Refresh** scans for agents again and fetches the skill catalog from GitHub without installing anything. **Component updates** opens the update settings.
 
 - Click an agent’s logo to install a missing copy. For managed copies, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
 - **Install on all**, **Update on all** and **Remove from all** apply only to eligible agents on that skill card.
 - Choose **Bulk actions** and select agent logos across cards. Each card’s checkbox selects all eligible agents on that card. Use the top bar to **Select all** or apply actions. Choose **Done** to exit.
 - For verified manual installations, including older versions, choose **Manage with ZoTracer** first. This keeps the installed version. Choose **Update** separately to upgrade it. Local edits are preserved.
 - Choose **Retry failed items** or **Retry download** after a failure. **Install local version** is available only if a new installation fails during download or verification and a local package is available.
-- Installing a skill does not connect to Zotero automatically. Choose **Configure connectors** if needed. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers. ZoTracer records calls via MCP or the local API. Coverage depends on the tool used.
+
+**Try Research Notes** — Installing a skill does not connect to Zotero automatically. Choose **Configure connectors** if needed. To review reading history through ZoTracer MCP, enable **Read profile, activity and radar** first. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers. With built-in tracking on, the history lookup appears under **Activity Details → Auxiliary**.
 
 **Existing Zotero Skill** — In the connector’s **Setup details**, select **Copy variable** and set `ZOTERO_LOCAL_BASE_URL` to the address of the Zotero instance you are using. Check it again after switching instances or ports.
 
@@ -251,6 +269,8 @@ Open **Settings** in the dashboard sidebar, or go to **Zotero Settings → ZoTra
 ### General
 
 Appearance changes take effect immediately. After changing the language, select **Reload dashboard**. Under **Version updates**, review the installed version and last check time or select **Check for updates**.
+
+Under **Version updates → Component updates**, choose **Manual**, **Check daily** or **Update automatically** separately for ZoTracer MCP and each skill. Automatic updates and updates from Settings sync every unmodified copy managed by ZoTracer. To update only some agents, set the skill to **Manual**, go to **Tools → Academic Skills → Bulk actions**, select the agents and choose **Update**.
 
 Under **Statistics scope**, expand **Excluded collections**, select collections and click **Apply**. The dashboard and status bar exclude activity for items in these collections and their subcollections. **Selected only** lists just the collections you checked directly. Before applying changes, use **Restore selection** to undo your edits. Clear an exclusion and click **Apply** to include past activity again.
 

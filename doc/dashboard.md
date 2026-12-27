@@ -109,9 +109,11 @@ Names, hierarchy and article memberships are read from Zotero on opening/refresh
 
 The collection-tree entry uses isolated instance hooks verified against installed Zotero 10.0.9 source. Hooks, listeners and styles are removed on window/plugin unload; late initialization is cancellable. React-facing hooks explicitly retain the collection-tree receiver. Native ordering recognizes the entry as a leading virtual row while its custom identity and non-selectable action prevent it from supplying Recently Read search results.
 
-## Workspace and Discovery
+<a id="workspace-and-discovery"></a>
 
-The sidebar contains ACTIVITY (Activity Overview, Activity Details, Top Focus, **Milestones**), DISCOVERY ([Research profile](#research-profile), [Literature Radar](#literature-radar)), TOOLS ([MCP](mcp.md)), and ACCOUNT (Settings, Open Zotero), with share and GitHub star controls at the bottom of the rail. In the collapsed rail, hover or focus the brand icon to reveal the expand chevron. The expanded header chevron switches between an expanded sidebar and a compact icon rail. The choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`. Settings provides appearance (Light/Dark/System), interface language (Follow Zotero / English / 简体中文), automatic update checks, debug logging, and local SQLite database statistics plus export/import.
+## Activity, Explore and Tools
+
+The sidebar contains ACTIVITY (Activity Overview, Activity Details, Top Focus, **Milestones**), EXPLORE ([Research profile](#research-profile), [Literature Radar](#literature-radar)), TOOLS ([MCP](mcp.md), [Academic Skills](guide.md#academic-skills)), and account actions (Settings, Feedback, Open Zotero), with share and GitHub star controls at the bottom of the rail. In the collapsed rail, hover or focus the brand icon to reveal the expand chevron. The expanded header chevron switches between an expanded sidebar and a compact icon rail. The choice persists in `extensions.zotero.zotracer.dashboard.sidebarCollapsed`. Settings provides appearance (Light/Dark/System), interface language (Follow Zotero / English / 简体中文), automatic update checks, debug logging, and local SQLite database statistics plus export/import.
 
 **Connectors** detects ten local clients and offers per-client setup, repair and removal. These include [MiniMax Code](mcp.md#minimax-code), [WorkBuddy desktop](mcp.md#workbuddy) and [TRAE AI](mcp.md#trae). WorkBd shares the WorkBuddy entry. For TRAE, managed setup selects one IDE edition and keeps its existing connection when possible.
 
@@ -121,7 +123,7 @@ The page title stays above the controls as the content scrolls. The toolbar wrap
 
 **User guide** opens the corresponding section in the Chinese or English handbook. Other locales indicate the English fallback. If the browser fails to open, users can copy the link. Keep the fragment identifiers in `page-help.mjs` and both guides in sync. The site builder also preserves older heading links. See [the English guide](guide.md) and [the Chinese guide](guide-zhCN.md).
 
-**Page tour** is available in Activity Overview, Activity Details, Top Focus, Milestones, Reports, Research Profile, Literature Radar, Connectors and Preferences. Each tour highlights controls in the current view. Advancing can reveal an offscreen section. Only the user can activate a control. Esc or Exit returns focus to the trigger. Changing the view or a Radar or Preferences tab ends the tour. Share and feedback dialogs have their own guide links. Keep these steps in `page-tour.mjs` separate from first-run data preparation in `onboarding.mjs`.
+**Page tour** is available in Activity Overview, Activity Details, Top Focus, Milestones, Reports, Research Profile, Literature Radar, Connectors, Academic Skills and Preferences. Each tour highlights controls in the current view. Advancing can reveal an offscreen section. Only the user can activate a control. Esc or Exit returns focus to the trigger. Changing the view or a Radar or Preferences tab ends the tour. Share and feedback dialogs have their own guide links. Keep these steps in `page-tour.mjs` separate from first-run data preparation in `onboarding.mjs`.
 
 In **Activity Overview**, the summary card shows rolling metrics, the selected activity count, the distinct paper count and a treemap. Each category with activity gets a rectangle sized in proportion to its count. Labels show the category name, exact count and percentage. When a label does not fit, it appears below the treemap in the matching color. An empty selection shows zero totals and an empty state.
 
@@ -167,7 +169,7 @@ Application settings includes a Chartero history card with progress, status and 
 
 ### Research profile
 
-Open **Discovery → Research profile** to review core topics, recent focus, emerging topics, research methods and representative papers. This page works without an RSS subscription or an AI model.
+Open **Explore → Research profile** to review core topics, recent focus, emerging topics, research methods and representative papers. This page works without an RSS subscription or an AI model.
 
 ZoTracer generates suggestions locally on demand and caches them for up to 7 days. Choose **Refresh suggestions** to update them sooner. The profile uses the past year of personal library activity and excludes group libraries and excluded collections. Core topics reflect sustained interest across months. Recent focus reflects recent engagement. Emerging topics are new or gaining attention quickly. ZoTracer identifies methods in titles and selects representative papers based on engagement and topic coverage.
 
@@ -181,7 +183,7 @@ Use **Go to Literature Radar** and **Edit research profile** to switch between p
 
 ### Literature Radar
 
-Open **Discovery → Literature Radar** and choose **Daily reports** to read or generate a digest, or **Schedule** to manage feeds, screening and timing. **Edit research profile** opens the separate [Research profile](#research-profile) page. For AI recommendations, configure a model in [AI settings](#ai-settings) and choose **Generate digest**. By default, you can review the data before sending it to your model. You can also use **Local only** without a model.
+Open **Explore → Literature Radar** and choose **Daily reports** to read or generate a digest, or **Schedule** to manage feeds, screening and timing. **Edit research profile** opens the separate [Research profile](#research-profile) page. For AI recommendations, configure a model in [AI settings](#ai-settings) and choose **Generate digest**. By default, you can review the data before sending it to your model. You can also use **Local only** without a model.
 
 Open **Daily reports** to see each date, recommendation count and unread status. **Unread only** hides a date as soon as you open its issue. The issue stays open. Use **Load more** to check older dates. When there are several sections, the chapter bar lets you jump to **Key papers**, **Worth watching**, **Explore**, **Methods and data** or **Research suggestions**. **Worth watching** groups papers by topic.
 

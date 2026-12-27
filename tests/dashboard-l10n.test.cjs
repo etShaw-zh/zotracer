@@ -38,9 +38,7 @@ test("Chinese dashboard navigation uses short labels and keeps reports under mil
   assert.ok(labels.length >= 9);
   assert.equal(zh.get("nav-milestones"), "里程碑");
   assert.deepEqual(
-    labels.filter(
-      (label) => label !== "技能" && !/^[\u4e00-\u9fff]{3,4}$/.test(label),
-    ),
+    labels.filter((label) => !/^[\u4e00-\u9fff]{3,4}$/.test(label)),
     [],
   );
   assert.ok(xhtml.includes('id="nav-new-recap"'));
@@ -92,31 +90,34 @@ test("the Activity section uses the same localized names on the rail and on each
   }
 });
 
-test("Tools navigation uses short Chinese labels or MCP and Skill", () => {
+test("Explore and Academic Skills use the current navigation labels", () => {
+  assert.equal(l10n.zh["nav-caption-discovery"], "探索");
+  assert.equal(l10n.fallback["nav-caption-discovery"], "EXPLORE");
+  assert.equal(l10n.zh["nav-skills"], "学术技能");
+  assert.equal(l10n.fallback["nav-skills"], "Academic Skills");
   for (const locale of LOCALES) {
     const table = messages(locale);
-    assert.deepEqual(
-      [table.get("nav-connectors"), table.get("nav-skills")],
-      locale === "zh-CN" ? ["连接器", "技能"] : ["MCP", "Skill"],
+    assert.equal(
+      table.get("nav-skills"),
+      table.get("view-skills-title"),
+      locale,
+    );
+    assert.equal(
+      table.get("nav-connectors"),
+      locale === "zh-CN" ? "连接器" : "MCP",
       locale,
     );
   }
 });
 
-test("only the connector navigation has a Beta badge and page titles stay short", () => {
+test("Connectors has no Beta badge or Beta label in the sidebar or page title", () => {
   const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
-  const buttons = [
-    ...xhtml.matchAll(
-      /<html:button\b[^>]*data-view="([^"]+)"[^>]*>([\s\S]*?)<\/html:button\s*>/g,
-    ),
-  ];
-  assert.deepEqual(
-    buttons
-      .filter(([, , text]) => text.includes('class="nav-beta"'))
-      .map(([, view]) => view),
-    ["connectors"],
-  );
-  assert.match(xhtml, /class="nav-beta"[^>]*>Beta<\/html:span>/);
+  const connector = xhtml.match(
+    /<html:button\b[^>]*data-view="connectors"[^>]*>[\s\S]*?<\/html:button\s*>/,
+  )[0];
+  assert.match(connector, /aria-label="MCP"/);
+  assert.match(connector, /title="MCP"/);
+  assert.doesNotMatch(connector, /beta|β/i);
   assert.equal(l10n.zh["view-connectors-title"], "连接器");
   assert.equal(l10n.fallback["view-connectors-title"], "Connectors");
   for (const table of Object.values(l10n.tables)) {

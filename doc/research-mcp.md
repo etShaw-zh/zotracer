@@ -37,7 +37,7 @@
 
 Codex 和 WorkBuddy 使用自定义目录或其他不支持的格式时，选 **⋯ → 复制手动接入指令**。其他客户端选 **配对并复制指令**，已配对时选 **复制配置指令**。每个客户端单独配对，只将含本机配对目录的指令发给对应客户端。先备份个人配置，在本机用程序只合并 `zotracer`。同名服务地址不同时先确认。请勿显示原始配置，或把凭据放进命令参数、日志、聊天或共享项目。
 
-优先使用 HTTP。若客户端无法设置请求头，先检查 Python 3，确认后可改用随包提供的 stdio 桥接。只用一种传输，内置服务无需额外钩子。按上面的步骤在客户端验证。技能由你在 **工具 → 技能** 单独管理。
+优先使用 HTTP。若客户端无法设置请求头，先检查 Python 3，确认后可改用随包提供的 stdio 桥接。只用一种传输，内置服务无需额外钩子。按上面的步骤在客户端验证。技能由你在 **工具 → 学术技能** 单独管理。
 
 ### 调整权限和撤销配对
 
@@ -50,7 +50,7 @@ Codex 和 WorkBuddy 使用自定义目录或其他不支持的格式时，选 **
 
 ### 为选定的 Agent 安装、更新或移除技能
 
-打开 **研究面板 → 工具 → 技能**。当前只内置 **文献随记**。点 **刷新** 可重新检测 Agent 并从 GitHub 获取技能目录，不会下载或安装技能。
+打开 **研究面板 → 工具 → 学术技能**。当前只内置 **文献随记**。点 **刷新** 可重新检测 Agent 并从 GitHub 获取技能目录，不会下载或安装技能。
 
 - **单个 Agent**　在技能卡片上单击 Agent 图标即可安装。已由 ZoTracer 管理时，单击会提示确认移除，即使有新版也是如此。右键点击图标可单独 **更新** 或 **查看安装目录**。
 - **整张卡片**　**一键安装** 补齐缺少的副本，**一键更新** 升级可更新的副本，**一键移除** 只移除未经修改的受管副本。操作仅限这张卡片的技能。
@@ -72,11 +72,11 @@ ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括�
 
 ### 管理技能和 MCP 的组件更新
 
-在 **偏好设置 → 常规 → 版本更新** 展开 **组件更新**，或在 **技能** 页点 **组件更新** 直达。可分别为 ZoTracer MCP、文献随记和已下载的其他技能选择更新方式。
+在 **偏好设置 → 常规 → 版本更新** 展开 **组件更新**，或在 **学术技能** 页点 **组件更新** 直达。可分别为 ZoTracer MCP、文献随记和已下载的其他技能选择更新方式。
 
 启用内置服务后，默认 **每天检查** 并提示新版。选择 **自动更新** 会立即检查并安装兼容的新版，之后每天检查。选择 **手动** 可停止该组件的后台检查。需要手动升级时，在 **组件更新** 中点 **检查更新**，再点目标组件的 **立即更新**。
 
-从设置更新技能或自动更新时，ZoTracer 会同步所有已纳入管理且未经修改的副本。若只想更新部分 Agent，请在 **工具 → 技能 → 批量管理** 中选中对应图标并点 **更新**。若希望其他客户端保持原版本，请将该技能设为 **手动**。只有随插件提供的组件可 **恢复内置版**，恢复后该组件切回手动模式。
+从设置更新技能或自动更新时，ZoTracer 会同步所有已纳入管理且未经修改的副本。若只想更新部分 Agent，请在 **工具 → 学术技能 → 批量管理** 中选中对应图标并点 **更新**。若希望其他客户端保持原版本，请将该技能设为 **手动**。只有随插件提供的组件可 **恢复内置版**，恢复后该组件切回手动模式。
 
 检查更新从项目的 GitHub 获取版本清单，不发送文库数据、对话或配对凭据。MCP 可更新工具定义、说明、提示和受限配置，执行代码仍随 ZoTracer 升级。网络或校验失败会保留当前可用版本。第三方 MCP 不受影响。更新后可在 Agent 中刷新工具或重开会话。[组件维护与发布](research-component-updates.md)
 
@@ -137,7 +137,7 @@ ZoTracer creates a missing file. Before editing an existing file, it saves a pri
 
 For Codex or WorkBuddy with a custom directory or unsupported format, choose **⋯ → Copy manual setup prompt**. For other clients, choose **Pair and copy setup prompt** or, if already paired, **Copy setup prompt**. Pair each client separately. The prompt contains a local pairing directory, so send it only to the matching client. Back up personal settings and merge only `zotracer` using local code. Confirm any change of endpoint. Keep raw settings out of tool output and credentials out of command arguments, logs, chats and shared projects.
 
-Prefer HTTP. If the client cannot set request headers, check Python 3 and confirm before switching to the bundled stdio adapter. Configure one transport. Built-in tracking needs no extra hook. Verify the client using the steps above. Manage skills separately under **Tools → Skill**.
+Prefer HTTP. If the client cannot set request headers, check Python 3 and confirm before switching to the bundled stdio adapter. Configure one transport. Built-in tracking needs no extra hook. Verify the client using the steps above. Manage skills separately under **Tools → Academic Skills**.
 
 ### Permissions and revocation
 
@@ -150,7 +150,7 @@ Set permissions and call logging at the top of the **ZoTracer MCP** card. Paired
 
 ### Install, update or remove skills for selected agents
 
-Open **Tools → Skill** in the dashboard. **Research Notes** is the only bundled skill. **Refresh** detects agents again and fetches the catalog from GitHub without downloading or installing skills.
+Open **Tools → Academic Skills** in the dashboard. **Research Notes** is the only bundled skill. **Refresh** detects agents again and fetches the catalog from GitHub without downloading or installing skills.
 
 - **One agent** — Click an agent’s logo on a skill card to install a missing copy. For a managed copy, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
 - **One card** — **Install on all** adds missing copies. **Update on all** upgrades eligible copies. **Remove from all** removes only unmodified copies managed by ZoTracer. Each action applies only to that card’s skill.
@@ -172,11 +172,11 @@ Give a title fragment or DOI to revisit a paper. If you say “Keep this questio
 
 ### Manage skill and MCP component updates
 
-Go to **Settings → General → Version updates** and expand **Component updates**, or choose **Component updates** on the **Skill** page. Set a separate update mode for ZoTracer MCP, Research Notes and each additional skill you have downloaded.
+Go to **Settings → General → Version updates** and expand **Component updates**, or choose **Component updates** on the **Academic Skills** page. Set a separate update mode for ZoTracer MCP, Research Notes and each additional skill you have downloaded.
 
 With the built-in service enabled, **Check daily** shows available updates here by default. **Update automatically** checks and installs compatible updates immediately and then daily. **Manual** disables background checks for that component. Choose **Check for updates** and then **Update now** to install a specific update.
 
-Automatic updates and updates from Settings sync all unmodified copies managed by ZoTracer. To update just a few agents, select their logos under **Tools → Skill → Bulk actions** and choose **Update**. Set the skill to **Manual** to keep other agents on their current versions. **Restore built-in version** is available for bundled components only and switches that component to manual mode.
+Automatic updates and updates from Settings sync all unmodified copies managed by ZoTracer. To update just a few agents, select their logos under **Tools → Academic Skills → Bulk actions** and choose **Update**. Set the skill to **Manual** to keep other agents on their current versions. **Restore built-in version** is available for bundled components only and switches that component to manual mode.
 
 Checks request the project’s GitHub manifest without sending library data, conversations or pairing credentials. MCP updates cover tool definitions, descriptions, instructions and limited settings. Executable code ships with ZoTracer. A failed download or validation keeps the working version. Third-party MCP services are unaffected. Refresh the client’s tools or start a new session after updating.
 

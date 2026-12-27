@@ -457,10 +457,7 @@ const ZoTracerActivityLog = {
     const milestoneSummary = this.byId("milestone-summary");
     if (milestoneSummary) milestoneSummary.hidden = this.view !== "milestones";
     globalThis.document.querySelectorAll("[data-view]").forEach((el) => {
-      const badge = el.querySelector?.(".nav-beta")?.textContent;
-      const label = [msg("nav-" + el.dataset.view), badge]
-        .filter(Boolean)
-        .join(" ");
+      const label = msg("nav-" + el.dataset.view);
       el.setAttribute("aria-label", label);
       el.title = label;
     });

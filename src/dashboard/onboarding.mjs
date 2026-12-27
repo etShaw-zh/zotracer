@@ -406,10 +406,7 @@ function attach(ui, zotero, win) {
       L10n.applyMarkup(doc, { force: true });
       doc.title = tr("window-title");
       for (const item of doc.querySelectorAll?.("[data-view]") || []) {
-        const badge = item.querySelector(".nav-beta")?.textContent;
-        item.title = [tr("nav-" + item.dataset.view), badge]
-          .filter(Boolean)
-          .join(" ");
+        item.title = tr("nav-" + item.dataset.view);
         item.setAttribute("aria-label", item.title);
       }
     }

@@ -397,11 +397,14 @@ test("pairing guides preserve tool preferences and separate third-party tracking
   assert.match(zh, /工作区/);
   assert.match(zh, /第三方.*端口/);
   assert.match(zh, /草稿/);
-  assert.match(zh, /只配置 MCP.*工具 → 技能.*不要安装或改动/);
+  assert.match(zh, /只配置 MCP.*工具 → 学术技能.*不要安装或改动/);
   assert.match(en, /workspace/);
   assert.match(en, /third-party.*port/i);
   assert.match(en, /draft/);
-  assert.match(en, /Configure MCP only.*Tools → Skill.*Do not install/);
+  assert.match(
+    en,
+    /Configure MCP only.*Tools → Academic Skills.*Do not install/,
+  );
   assert.equal(events.length, 0);
 });
 

@@ -69,6 +69,24 @@ for (const [name, legacy] of Object.entries(aliases)) {
     );
     assert.doesNotMatch(body, /href="mcp.md|<!-- guide:/);
     assert.match(nav, /href="#activity"/);
+    const { zh, fallback } = require("../src/dashboard/l10n.mjs").default;
+    const labels = name === "guide-zhCN.md" ? zh : fallback;
+    assert.ok(nav.includes(`href="#skills">${labels["nav-skills"]}</a>`));
+    for (const [group, page] of [
+      ["discovery", "profile"],
+      ["discovery", "insights"],
+      ["tools", "connectors"],
+      ["tools", "skills"],
+    ]) {
+      const path =
+        labels["nav-caption-" + group] + " → " + labels["nav-" + page];
+      assert.ok(body.toLowerCase().includes(path.toLowerCase()), path);
+    }
+    const connectors = body.slice(
+      body.indexOf('<h2 id="connectors"'),
+      body.indexOf('<h2 id="skills"'),
+    );
+    assert.doesNotMatch(connectors, /\bbeta\b/i);
     for (const [, id] of nav.matchAll(/href="#([^"]+)"/g))
       assert.ok(ids.includes(id));
   });
