@@ -28,7 +28,7 @@ ZoTracer is an open-source Zotero plugin that automatically records your reading
 ## Compare two papers with ZoTracer 3.0
 
 1. **Connect your library.** In the dashboard, open **Tools → MCP**, enable **ZoTracer MCP** and pair your AI assistant. It can now search your personal library and read PDF text, annotations and notes. To find papers by when you last read them, also enable **Read profile, activity and radar**.
-2. **Install a skill.** Open **Tools → Academic Skills** and install **Research Notes** for the same assistant. The skill helps it distinguish what the papers say from your annotations and its own inferences. You can also install or update skills across multiple assistants at once.
+2. **Install a skill.** Open **Tools → Skills** and install **Research Notes** for the same assistant. The skill helps it distinguish what the papers say from your annotations and its own inferences. You can also install or update skills across multiple assistants at once.
 
 You can try this prompt with write access turned off.
 

@@ -72,8 +72,12 @@ for (const [name, legacy] of Object.entries(aliases)) {
     assert.match(nav, /href="#activity"/);
     const { zh, fallback } = require("../src/dashboard/l10n.mjs").default;
     const labels = name === "guide-zhCN.md" ? zh : fallback;
-    assert.ok(nav.includes(`href="#skills">${labels["nav-skills"]}</a>`));
+    assert.ok(
+      nav.includes(`href="#skills">${labels["view-skills-title"]}</a>`),
+    );
     for (const [group, page] of [
+      ["workspace", "overview"],
+      ["workspace", "activity"],
       ["discovery", "profile"],
       ["discovery", "insights"],
       ["tools", "connectors"],

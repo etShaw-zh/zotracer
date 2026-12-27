@@ -116,7 +116,7 @@ ZoTracer 通过 MCP 或本地 API 记录实际调用。可记录的操作包括�
 3. The preview shows when ZoTracer checked the local settings for third-party query and tracking ports. **Routed at call time** means a proxy selects the instance for each query. If you see **Unknown** or a different instance, check the actual connection in the client. The preview does not probe third-party services or switch tracking to another instance.
 4. Reopen the client and approve access when prompted. After pairing Codex or WorkBuddy, choose **Copy verification prompt** next to **Preview setup** and send the prompt to that client. It contains no credentials or paths.
 5. Check the client’s native tool list (`tools/list`) for tools from `zotracer`. A direct scripted request cannot verify that the client loaded the tools. If the connection fails, open the client’s MCP settings. Confirm that `zotracer` is enabled and that the client trusts it or has authorized access, then verify again. Return to the connector page and choose **Refresh** to review the status.
-6. To test a search, confirm the intended instance and authorize one read-only query separately. Skip this step if already verified. With **Track built-in calls** enabled, check **Last activity recorded** and **Activity Details → AI research**.
+6. To test a search, confirm the intended instance and authorize one read-only query separately. Skip this step if already verified. With **Track built-in calls** enabled, check **Last activity recorded** and **Details → AI research**.
 
 > I approve one native ZoTracer MCP call to `search_papers` with `{"limit":1}`. Give me the title of my most recently added paper. No retries, follow-up lookups or writes.
 
@@ -139,7 +139,7 @@ ZoTracer creates a missing file. Before editing an existing file, it saves a pri
 
 For Codex or WorkBuddy with a custom directory or unsupported format, choose **⋯ → Copy manual setup prompt**. For other clients, choose **Pair and copy setup prompt** or, if already paired, **Copy setup prompt**. Pair each client separately. The prompt contains a local pairing directory, so send it only to the matching client. Back up personal settings and merge only `zotracer` using local code. Confirm any change of endpoint. Keep raw settings out of tool output and credentials out of command arguments, logs, chats and shared projects.
 
-Prefer HTTP. If the client cannot set request headers, check Python 3 and confirm before switching to the bundled stdio adapter. Configure one transport. Built-in tracking needs no extra hook. Verify the client using the steps above. Manage skills separately under **Tools → Academic Skills**.
+Prefer HTTP. If the client cannot set request headers, check Python 3 and confirm before switching to the bundled stdio adapter. Configure one transport. Built-in tracking needs no extra hook. Verify the client using the steps above. Manage skills separately under **Tools → Skills**.
 
 ### Permissions and revocation
 
@@ -152,7 +152,7 @@ Set permissions and call logging at the top of the **ZoTracer MCP** card. Paired
 
 ### Install, update or remove skills for selected agents
 
-Open **Tools → Academic Skills** in the dashboard. **Research Notes** is the only bundled skill. **Refresh** detects agents again and fetches the catalog from GitHub without downloading or installing skills.
+Open **Tools → Skills** in the dashboard. **Research Notes** is the only bundled skill. **Refresh** detects agents again and fetches the catalog from GitHub without downloading or installing skills.
 
 - **One agent** — Click an agent’s logo on a skill card to install a missing copy. For a managed copy, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
 - **One card** — **Install on all** adds missing copies. **Update on all** upgrades eligible copies. **Remove from all** removes only unmodified copies managed by ZoTracer. Each action applies only to that card’s skill.
@@ -178,7 +178,7 @@ Go to **Settings → General → Version updates** and expand **Component update
 
 With the built-in service enabled, **Check daily** shows available updates here by default. **Update automatically** checks and installs compatible updates immediately and then daily. **Manual** disables background checks for that component. Choose **Check for updates** and then **Update now** to install a specific update.
 
-Automatic updates and updates from Settings sync all unmodified copies managed by ZoTracer. To update just a few agents, select their logos under **Tools → Academic Skills → Bulk actions** and choose **Update**. Set the skill to **Manual** to keep other agents on their current versions. **Restore built-in version** is available for bundled components only and switches that component to manual mode.
+Automatic updates and updates from Settings sync all unmodified copies managed by ZoTracer. To update just a few agents, select their logos under **Tools → Skills → Bulk actions** and choose **Update**. Set the skill to **Manual** to keep other agents on their current versions. **Restore built-in version** is available for bundled components only and switches that component to manual mode.
 
 Checks request the project’s GitHub manifest without sending library data, conversations or pairing credentials. MCP updates cover tool definitions, descriptions, instructions and limited settings. Executable code ships with ZoTracer. A failed download or validation keeps the working version. Third-party MCP services are unaffected. Refresh the client’s tools or start a new session after updating.
 
@@ -204,7 +204,7 @@ If you see **Tracking points to another instance**, check which Zotero instance 
 
 Expand **Zotero local API** or **Manual setup and advanced settings** below as needed. With both local API and third-party tracking enabled, Codex users can configure the launcher under **kujenga deduplication** in advanced settings.
 
-The built-in service counts calls directly. Skip extra reporting hooks. A search counts once regardless of result count. A follow-up lookup counts separately. The seven history, profile and Radar tools appear under **Activity Details → Auxiliary** without affecting research statistics or recommendations. Listing tools, cancelled saves and duplicate saves that add nothing create no records. Turning off **Track built-in calls** leaves the service available.
+The built-in service counts calls directly. Skip extra reporting hooks. A search counts once regardless of result count. A follow-up lookup counts separately. The seven history, profile and Radar tools appear under **Details → Auxiliary** without affecting research statistics or recommendations. Listing tools, cancelled saves and duplicate saves that add nothing create no records. Turning off **Track built-in calls** leaves the service available.
 
 ## Tools
 

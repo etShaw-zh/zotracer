@@ -38,7 +38,7 @@ In **Updates**, browse by date or choose **Unread only** and **Load more**. Sele
 
 ## Activity Overview
 
-In **Activity → Activity Overview**, choose dates on the left and **All**, **Personal** or **Group** on the right. Choose **Group** to select a group library. The overview counts ordinary Zotero activity and research calls recorded through MCP or the local API. Open **Activity Details** to review auxiliary calls.
+In **Activity → Overview**, choose dates on the left and **All**, **Personal** or **Group** on the right. Choose **Group** to select a group library. The overview counts ordinary Zotero activity and research calls recorded through MCP or the local API. Open **Activity Details** to review auxiliary calls.
 
 Three highlights in one paper count as three activities involving one paper. **Per active day** divides total activity by the number of days with records. The figures beside the totals show the change from the previous period. For a period still in progress, ZoTracer compares the same portion of the previous period.
 
@@ -53,7 +53,7 @@ The treemap sizes each rectangle by its share of activity. Labels that do not fi
 
 ## Activity Details
 
-In **Activity → Activity Details**, choose a period and library. Select **Annotations**, then expand **Colors** or **Tags**. Multiple colors match any selected color. Adding a tag narrows those results to records with that tag. Expand a record and select the annotation to find the passage in Zotero. The **Refresh** icon at the far right keeps your filters. The **Reset** icon beside it restores the default period, filters and sort order.
+In **Activity → Details**, choose a period and library. Select **Annotations**, then expand **Colors** or **Tags**. Multiple colors match any selected color. Adding a tag narrows those results to records with that tag. Expand a record and select the annotation to find the passage in Zotero. The **Refresh** icon at the far right keeps your filters. The **Reset** icon beside it restores the default period, filters and sort order.
 
 The page controls show record and group counts, including the number of auxiliary records when present. Page size is measured in groups. Consecutive AI calls without a linked paper or note share a group when the source, service, library, action type and tool match. Calls must fall on the same day with at most 30 minutes between them. For example, eight consecutive Top Focus lookups appear as one group and still count as eight calls. Expand **Details** to see the time and tool name for each call.
 
@@ -199,7 +199,7 @@ Open **Tools → MCP** to reach **Connectors**. Enable **ZoTracer MCP** to give 
    - **Other agents** — Choose **Pair and copy setup prompt** and send the prompt to that agent. For an existing pairing, choose **Copy setup prompt**. Keep pairing files and tokens out of chat.
 3. Reopen the client and approve access when prompted. If you paired Codex or WorkBuddy, choose **Copy verification prompt** next to **Preview setup** and send the prompt to that client.
 4. Check the client’s tool list for tools from `zotracer`. If the connection fails, open the client’s MCP settings. Confirm that `zotracer` is enabled and that the client trusts it or has authorized access, then verify again.
-5. To test a search, authorize one read-only query separately. With tracking on, check **Activity Details → AI research** for the result.
+5. To test a search, authorize one read-only query separately. With tracking on, check **Details → AI research** for the result.
 
 **Permissions** — Paired agents can read visible papers, PDF text, annotations and notes in your personal library. **Read profile, activity and radar** and **Add papers and notes** are off by default. Set each permission separately for all paired agents. Each write still requires confirmation in Zotero.
 
@@ -248,7 +248,7 @@ For manual setup or a proxy, expand **Manual setup and advanced settings** and f
 
 ## Academic Skills
 
-Open **Tools → Academic Skills** and find the built-in **Research Notes** card. **Refresh** scans for agents again and fetches the skill catalog from GitHub without installing anything. **Component updates** opens the update settings.
+Open **Tools → Skills** and find the built-in **Research Notes** card. **Refresh** scans for agents again and fetches the skill catalog from GitHub without installing anything. **Component updates** opens the update settings.
 
 - Click an agent’s logo to install a missing copy. For managed copies, clicking asks you to confirm removal, even when an update is available. Right-click the logo to **Update** just that copy or **Show installation folder**.
 - **Install on all**, **Update on all** and **Remove from all** apply only to eligible agents on that skill card.
@@ -256,7 +256,7 @@ Open **Tools → Academic Skills** and find the built-in **Research Notes** card
 - For verified manual installations, including older versions, choose **Manage with ZoTracer** first. This keeps the installed version. Choose **Update** separately to upgrade it. Local edits are preserved.
 - Choose **Retry failed items** or **Retry download** after a failure. **Install local version** is available only if a new installation fails during download or verification and a local package is available.
 
-**Try Research Notes** — Installing a skill does not connect to Zotero automatically. Choose **Configure connectors** if needed. To review reading history through ZoTracer MCP, enable **Read profile, activity and radar** first. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers. With built-in tracking on, the history lookup appears under **Activity Details → Auxiliary**.
+**Try Research Notes** — Installing a skill does not connect to Zotero automatically. Choose **Configure connectors** if needed. To review reading history through ZoTracer MCP, enable **Read profile, activity and radar** first. On the **Research Notes** card, choose **Copy sample prompt** and send it to your agent for a read-only review of recent papers. With built-in tracking on, the history lookup appears under **Details → Auxiliary**.
 
 **Existing Zotero Skill** — In the connector’s **Setup details**, select **Copy variable** and set `ZOTERO_LOCAL_BASE_URL` to the address of the Zotero instance you are using. Check it again after switching instances or ports.
 
@@ -272,7 +272,7 @@ Open **Settings** in the dashboard sidebar, or go to **Zotero Settings → ZoTra
 
 Appearance changes take effect immediately. After changing the language, select **Reload dashboard**. Under **Version updates**, review the installed version and last check time or select **Check for updates**.
 
-Under **Version updates → Component updates**, choose **Manual**, **Check daily** or **Update automatically** separately for ZoTracer MCP and each skill. Automatic updates and updates from Settings sync every unmodified copy managed by ZoTracer. To update only some agents, set the skill to **Manual**, go to **Tools → Academic Skills → Bulk actions**, select the agents and choose **Update**.
+Under **Version updates → Component updates**, choose **Manual**, **Check daily** or **Update automatically** separately for ZoTracer MCP and each skill. Automatic updates and updates from Settings sync every unmodified copy managed by ZoTracer. To update only some agents, set the skill to **Manual**, go to **Tools → Skills → Bulk actions**, select the agents and choose **Update**.
 
 Under **Statistics scope**, expand **Excluded collections**, select collections and click **Apply**. The dashboard and status bar exclude activity for items in these collections and their subcollections. **Selected only** lists just the collections you checked directly. Before applying changes, use **Restore selection** to undo your edits. Clear an exclusion and click **Apply** to include past activity again.
 

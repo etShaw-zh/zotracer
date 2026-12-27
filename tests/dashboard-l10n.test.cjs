@@ -68,21 +68,35 @@ test("sidebar keeps three named groups and a localized label for sharing", () =>
   assert.equal(messages("zh-CN").get("sidebar-share"), "分享");
 });
 
-test("the Activity section uses the same localized names on the rail and on each page", () => {
+test("English sidebar markup matches the localized labels before Fluent loads", () => {
+  const en = messages("en-US");
+  const xhtml = fs.readFileSync("addon/content/activityLog.xhtml", "utf8");
+  const labels = new Map(
+    [
+      ...xhtml.matchAll(
+        /class="nav-label"\s+data-l10n-id="([^"]+)"\s*>([^<]+)</g,
+      ),
+    ].map(([, key, text]) => [key, text.trim()]),
+  );
+  for (const key of ["nav-overview", "nav-activity", "nav-skills"])
+    assert.equal(labels.get(key), en.get(key), key);
+});
+
+test("the Activity section keeps full page titles with shorter English navigation", () => {
   const keys = ["nav-caption-workspace", "nav-overview", "nav-activity"];
   for (const locale of LOCALES) {
     const table = messages(locale);
     const labels = keys.map((key) => table.get(key));
     if (locale === "zh-CN")
       assert.deepEqual(labels, ["活动", "活动概览", "活动明细"]);
-    if (locale === "en-US")
-      assert.deepEqual(labels, [
-        "ACTIVITY",
-        "Activity Overview",
-        "Activity Details",
-      ]);
-    assert.equal(table.get("view-overview-title"), labels[1]);
-    assert.equal(table.get("view-activity-title"), labels[2]);
+    if (locale === "en-US") {
+      assert.deepEqual(labels, ["ACTIVITY", "Overview", "Details"]);
+      assert.equal(table.get("view-overview-title"), "Activity Overview");
+      assert.equal(table.get("view-activity-title"), "Activity Details");
+    } else {
+      assert.equal(table.get("view-overview-title"), labels[1]);
+      assert.equal(table.get("view-activity-title"), labels[2]);
+    }
     assert.ok(table.get("page-manual-button"));
     assert.ok(table.get("page-tour-button"));
     if (!["en-US", "zh-CN"].includes(locale))
@@ -94,12 +108,13 @@ test("Explore and Academic Skills use the current navigation labels", () => {
   assert.equal(l10n.zh["nav-caption-discovery"], "探索");
   assert.equal(l10n.fallback["nav-caption-discovery"], "EXPLORE");
   assert.equal(l10n.zh["nav-skills"], "学术技能");
-  assert.equal(l10n.fallback["nav-skills"], "Academic Skills");
+  assert.equal(l10n.fallback["nav-skills"], "Skills");
+  assert.equal(l10n.fallback["view-skills-title"], "Academic Skills");
   for (const locale of LOCALES) {
     const table = messages(locale);
     assert.equal(
       table.get("nav-skills"),
-      table.get("view-skills-title"),
+      locale === "en-US" ? "Skills" : table.get("view-skills-title"),
       locale,
     );
     assert.equal(

@@ -163,7 +163,7 @@ python3 /path/to/zotero.py status --json
 python3 scripts/zotero_skill.py --agent codex /path/to/zotero.py search "learning" --json
 ```
 
-Check **Last local call** after the search. Open **Activity Details → AI research** to see the calling agent. Each successful request counts once. A paginated export or a search followed by several item lookups can produce multiple calls. The count reflects the returned page when available. Supported requests include item lists, searches, metadata, children, full text, attachment URL lookups, collection, tag and group lists, item creation, edits, deletions and Skill imports via the Connector. For batch writes, ZoTracer counts only successful changes and skips batches with none. Status checks, failed requests, version sync and direct SQLite reads do not count.
+Check **Last local call** after the search. Open **Details → AI research** to see the calling agent. Each successful request counts once. A paginated export or a search followed by several item lookups can produce multiple calls. The count reflects the returned page when available. Supported requests include item lists, searches, metadata, children, full text, attachment URL lookups, collection, tag and group lists, item creation, edits, deletions and Skill imports via the Connector. For batch writes, ZoTracer counts only successful changes and skips batches with none. Status checks, failed requests, version sync and direct SQLite reads do not count.
 
 The [launcher](../scripts/zotero_skill.py) calls the installed Skill with the header `X-ZoTracer-Agent: codex` and leaves the installed plugin intact. Use the ID of the calling agent. Supported IDs are `codex`, `claude-code`, `cursor`, `antigravity`, `deepseek-harness`, `grok-build`, `gemini-cli`, `minimax-code`, `workbuddy` and `trae`. The header value `workbd` also counts toward WorkBuddy. Custom local clients may send the same header. This is a display label and has no effect on signed MCP receipts. A generic Python user agent, the port, or an installed client cannot identify the caller.
 
@@ -182,7 +182,7 @@ Omit `--agent` to let the launcher detect Codex or DeepSeek Harness from the cur
 
 #### Automatic curl attribution on macOS (experimental)
 
-In Zotero 11, open **Tools → MCP**, turn on **Local API tracking**, then select **Identify curl sources (experimental)**. This setting is off by default. Have the agent run curl directly with the port shown in Connectors. No launcher or custom header is required. Check **Activity Details → AI research** for the search.
+In Zotero 11, open **Tools → MCP**, turn on **Local API tracking**, then select **Identify curl sources (experimental)**. This setting is off by default. Have the agent run curl directly with the port shown in Connectors. No launcher or custom header is required. Check **Details → AI research** for the search.
 
 ```sh
 curl 'http://127.0.0.1:23124/api/users/0/items/top?limit=1'
@@ -251,7 +251,7 @@ The **AI sources** filter groups calls by agent. For example, Codex calls throug
 
 A search or batch counts as one AI call. Each distinct paper identified in the returned page or successful batch contributes once to **Top Focus**. A paper, its PDF and its annotations all count toward the same paper. For example, a search returning five papers followed by a lookup of one of them gives two calls. That paper receives two hits and the other four receive one each.
 
-Expand **Linked articles** under **Activity Details → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
+Expand **Linked articles** under **Details → AI research** to see the papers in result order. Click a title to locate the paper in Zotero. A library filter keeps the matching papers within a single call. Historical calls that stored only a count retain that count. For manual MCP setups, update the [hook script](../scripts/mcp-activity.cjs) to report article identifiers. Managed hooks update automatically.
 
 **Retries and batches**　Repeated deliveries of a call ID from the same agent and session count once. Parallel calls with different IDs count separately even with identical arguments. Without a stable ID, a replay may count twice. Deleting an item or annotation counts as a write without crediting a paper with the same key in another library.
 

@@ -401,10 +401,7 @@ test("pairing guides preserve tool preferences and separate third-party tracking
   assert.match(en, /workspace/);
   assert.match(en, /third-party.*port/i);
   assert.match(en, /draft/);
-  assert.match(
-    en,
-    /Configure MCP only.*Tools → Academic Skills.*Do not install/,
-  );
+  assert.match(en, /Configure MCP only.*Tools → Skills.*Do not install/);
   assert.equal(events.length, 0);
 });
 
