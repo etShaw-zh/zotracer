@@ -213,7 +213,7 @@ export const features = {
         "list-search-results",
         "GET searches/:searchKey/items",
       ),
-      unrecorded("list_trash", "trash", "GET items/trash, items/trash/top"),
+      auxiliary("list_trash", "trash", "GET items/trash, items/trash/top"),
     ],
     read: [
       research("get_item", "get-item-details", "GET items/:itemKey"),
@@ -227,12 +227,12 @@ export const features = {
         "get-item-fulltext",
         "GET items/:itemKey/fulltext",
       ),
-      research(
+      auxiliary(
         "get_file_url",
         "get-file-url",
         "GET items/:itemKey/file/view/url",
       ),
-      unrecorded("list_item_tags", "item-tags", "GET items/tags, …/items/tags"),
+      auxiliary("list_item_tags", "item-tags", "GET items/tags, …/items/tags"),
       unrecorded(
         "files",
         "files",
@@ -246,35 +246,42 @@ export const features = {
       research("import_items", "import-items", "POST /connector/import"),
     ],
     organize: [
-      research(
+      auxiliary(
         "list_collections",
         "list-collections",
         "GET collections, collections/top",
       ),
-      research("list_groups", "list-groups", "GET groups"),
-      research("list_tags", "list-tags", "GET tags"),
-      unrecorded("get_group", "group", "GET groups/:groupID"),
-      unrecorded(
+      auxiliary("list_groups", "list-groups", "GET groups"),
+      auxiliary("list_tags", "list-tags", "GET tags"),
+      auxiliary("get_group", "group", "GET groups/:groupID"),
+      auxiliary(
         "get_collection",
         "get-collection-details",
         "GET collections/:collectionKey",
       ),
-      unrecorded(
+      auxiliary(
         "list_subcollections",
         "get-subcollections",
         "GET collections/:collectionKey/collections",
       ),
-      unrecorded(
+      auxiliary(
         "manage_collections",
         "manage-collections",
         "POST, DELETE collections · PUT, PATCH, DELETE collections/:collectionKey",
       ),
-      unrecorded(
+      auxiliary(
         "manage_searches",
         "manage-searches",
         "GET, POST, DELETE searches · GET, PUT, PATCH, DELETE searches/:searchKey",
       ),
-      unrecorded("manage_tags", "manage-tags", "GET tags/:tag · DELETE tags"),
+      auxiliary("manage_tags", "manage-tags", "GET tags/:tag · DELETE tags"),
+    ],
+    cite: [
+      auxiliary(
+        "export_bibliography",
+        "export-bibliography",
+        "GET items?format=bib, items/:itemKey?format=bib",
+      ),
     ],
     system: [
       unrecorded("version", "version", "GET /api/"),

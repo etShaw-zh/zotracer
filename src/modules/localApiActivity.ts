@@ -1,24 +1,88 @@
 import type { CurlAttribution } from "./curlAttribution";
 import { isMcpAgent, type McpActivityInput } from "./db/mcp";
 
-// Match Zotero's route templates, never arbitrary request URLs.
-const reads = new Map<string, string>([
-  ["items", "list_items"],
-  ["items/top", "list_items"],
-  ["publications/items", "list_publications"],
-  ["publications/items/top", "list_publications"],
-  ["collections/:collectionKey/items", "list_collection_items"],
-  ["collections/:collectionKey/items/top", "list_collection_items"],
-  ["searches/:searchKey/items", "list_search_results"],
-  ["items/:itemKey", "get_item"],
-  ["items/:itemKey/children", "get_children"],
-  ["items/:itemKey/fulltext", "get_fulltext"],
-  ["items/:itemKey/file/view/url", "get_file_url"],
-  ["collections", "list_collections"],
-  ["collections/top", "list_collections"],
-  ["groups", "list_groups"],
-  ["tags", "list_tags"],
+// Match Zotero's registered templates and their supported methods. Several
+// read-only subroutes share the same endpoint class as writable collections.
+type Route = Readonly<Record<string, string>>;
+const apiRoutes = new Map<string, Route>([
+  ["items", { GET: "list_items", POST: "write_items", DELETE: "delete_items" }],
+  ["items/top", { GET: "list_items" }],
+  ["publications/items", { GET: "list_publications" }],
+  ["publications/items/top", { GET: "list_publications" }],
+  ["collections/:collectionKey/items", { GET: "list_collection_items" }],
+  ["collections/:collectionKey/items/top", { GET: "list_collection_items" }],
+  ["searches/:searchKey/items", { GET: "list_search_results" }],
+  [
+    "items/:itemKey",
+    {
+      GET: "get_item",
+      PUT: "update_item",
+      PATCH: "update_item",
+      DELETE: "delete_items",
+    },
+  ],
+  ["items/:itemKey/children", { GET: "get_children" }],
+  ["items/:itemKey/fulltext", { GET: "get_fulltext" }],
+  ["items/:itemKey/file/view/url", { GET: "get_file_url" }],
+  ["items/trash", { GET: "list_trash" }],
+  ["items/trash/top", { GET: "list_trash" }],
+  ["items/tags", { GET: "list_item_tags" }],
+  ["items/top/tags", { GET: "list_item_tags" }],
+  ["items/trash/tags", { GET: "list_item_tags" }],
+  ["items/trash/top/tags", { GET: "list_item_tags" }],
+  ["publications/items/tags", { GET: "list_item_tags" }],
+  ["collections/:collectionKey/items/tags", { GET: "list_item_tags" }],
+  ["collections/:collectionKey/items/top/tags", { GET: "list_item_tags" }],
+  [
+    "collections",
+    {
+      GET: "list_collections",
+      POST: "manage_collections",
+      DELETE: "manage_collections",
+    },
+  ],
+  ["collections/top", { GET: "list_collections" }],
+  [
+    "collections/:collectionKey",
+    {
+      GET: "get_collection",
+      PUT: "manage_collections",
+      PATCH: "manage_collections",
+      DELETE: "manage_collections",
+    },
+  ],
+  ["collections/:collectionKey/collections", { GET: "list_subcollections" }],
+  ["groups", { GET: "list_groups" }],
+  ["groups/:groupID", { GET: "get_group" }],
+  [
+    "searches",
+    {
+      GET: "manage_searches",
+      POST: "manage_searches",
+      DELETE: "manage_searches",
+    },
+  ],
+  [
+    "searches/:searchKey",
+    {
+      GET: "manage_searches",
+      PUT: "manage_searches",
+      PATCH: "manage_searches",
+      DELETE: "manage_searches",
+    },
+  ],
+  ["tags", { GET: "list_tags", DELETE: "manage_tags" }],
+  ["tags/:tag", { GET: "manage_tags" }],
 ]);
+
+function routeFor(path: string): Route | undefined {
+  if (path === "/connector/import") return { POST: "import_items" };
+  if (path === "/api/groups/:groupID") return apiRoutes.get("groups/:groupID");
+  const suffix = /^\/api\/(?:users\/:userID|groups\/:groupID)\/(.+)$/.exec(
+    path,
+  )?.[1];
+  return suffix ? apiRoutes.get(suffix) : undefined;
+}
 
 type Request = {
   method: string;
@@ -83,6 +147,34 @@ const itemLists = new Set([
   "list_search_results",
 ]);
 
+// A bibliography-only request is an export. An ordinary JSON page may also
+// include a citation or bibliography alongside the requested item metadata.
+const exportsOnly = new Set([
+  "bib",
+  "bibtex",
+  "biblatex",
+  "bookmarks",
+  "coins",
+  "csljson",
+  "csv",
+  "mods",
+  "refer",
+  "rdf_bibliontology",
+  "rdf_dc",
+  "rdf_zotero",
+  "ris",
+  "tei",
+  "wikipedia",
+]);
+function isExport(params: URLSearchParams) {
+  const format = params.get("format");
+  if (format && format !== "json") return exportsOnly.has(format);
+  return params
+    .get("include")
+    ?.split(",")
+    .every((name) => exportsOnly.has(name));
+}
+
 function resultKeys(items: unknown[]) {
   const keys = new Set<string>();
   for (const entry of items) {
@@ -106,14 +198,35 @@ function jsonResult(result: Result) {
   }
 }
 
+function successfulWrite(value: unknown) {
+  // Older APIs can return bare keys or successful records without keys.
+  if (typeof value === "string") return /^[A-Z0-9]{8}$/.test(value);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    Object.keys(row).length > 0 &&
+    !row.error &&
+    !row.failed &&
+    !row.isError &&
+    row.success !== false &&
+    row.ok !== false &&
+    !(
+      typeof row.status === "string" &&
+      /^(?:error|failed|cancelled|unchanged|skipped)$/i.test(row.status)
+    )
+  );
+}
+
 function describe(
-  tool: string,
+  route: Route,
   request: Request,
   headers: Request["headers"],
   source: Activity["agent"],
   kujengaActive: () => boolean,
 ) {
   const { method, pathParams, searchParams } = request;
+  if (!Object.hasOwn(route, method)) return;
+  const tool = route[method];
   const agent = headers["user-agent"] || "";
   if (headers["x-zotracer-skip"]?.trim() === "1") {
     // The managed launcher may outlive its Codex hook. Resume counting its
@@ -143,30 +256,31 @@ function describe(
       return;
     return { action: "write" as const, tool };
   }
-  if (tool === "list_items" && method === "POST")
-    return { action: "write" as const, tool: "write_items" };
-  if (method === "DELETE" && (tool === "get_item" || tool === "list_items"))
-    // A deleted item may no longer resolve to a parent.
-    return { action: "write" as const, tool: "delete_items" };
-  if (tool === "get_item" && (method === "PUT" || method === "PATCH"))
+  if (tool === "write_items" || tool === "delete_items")
+    return { action: "write" as const, tool };
+  if (tool === "update_item")
     return {
       action: "write" as const,
-      tool: "update_item",
+      tool,
       itemKey: pathParams.itemKey,
     };
+  if (method !== "GET")
+    return { action: "auxiliary" as const, tool, batch: method === "POST" };
+  const list = itemLists.has(tool);
   const format = searchParams.get("format");
   const filteredKeys =
-    itemLists.has(tool) &&
-    ["q", "itemKey", "tag"].some((key) => searchParams.has(key));
+    list && ["q", "itemKey", "tag"].some((key) => searchParams.has(key));
   if (
-    method !== "GET" ||
     searchParams.has("since") ||
     format === "versions" ||
     (format === "keys" && !filteredKeys)
   )
     return;
 
-  if (tool.startsWith("list_")) {
+  const metadata = tool === "get_item" || tool === "get_children";
+  if ((list || metadata) && isExport(searchParams))
+    return { action: "auxiliary" as const, tool: "export_bibliography" };
+  if (list) {
     const start = Math.max(0, parseInt(searchParams.get("start") || "") || 0);
     const limit = Math.max(
       0,
@@ -180,6 +294,8 @@ function describe(
       keysOnly: format === "keys",
     };
   }
+  if (!metadata && tool !== "get_fulltext")
+    return { action: "auxiliary" as const, tool };
   const itemKey = pathParams.itemKey;
   if (!itemKey || !/^[A-Z0-9]{8}$/.test(itemKey)) return;
   return {
@@ -207,15 +323,18 @@ function activity(
         : (libraryID ?? null),
   };
   if (info.itemKey) event.itemKey = info.itemKey;
-  if (tool === "write_items") {
+  if (tool === "write_items" || (action === "auxiliary" && info.batch)) {
     // Even an entirely failed write can return HTTP 200. Use only the
     // successful entries, never the requested IDs or the failures.
     const data = jsonResult(result);
     const updated = data?.successful ?? data?.success;
     if (!updated || typeof updated !== "object") return;
-    const successes = Object.values(updated);
+    const successes = Object.values(updated).filter(successfulWrite);
+    if (!successes.length) return;
+    // Collection and saved search keys must never be resolved as item keys.
+    if (action === "auxiliary")
+      return resultKeys(successes).length ? event : undefined;
     event.resultCount = successes.length;
-    if (!event.resultCount) return;
     event.itemKeys = resultKeys(successes);
   }
   if (info.action === "search" && headers && typeof headers === "object") {
@@ -268,14 +387,8 @@ export function observeLocalApi(
   };
   try {
     for (const [path, original] of Object.entries(routes)) {
-      const suffix = /^\/api\/(?:users\/:userID|groups\/:groupID)\/(.+)$/.exec(
-        path,
-      )?.[1];
-      const tool =
-        path === "/connector/import"
-          ? "import_items"
-          : suffix && reads.get(suffix);
-      if (!tool || original.prototype?.init?.length !== 1) continue;
+      const route = routeFor(path);
+      if (!route || original.prototype?.init?.length !== 1) continue;
       class Observed extends (original as Endpoint) {
         // Zotero calls this with the sorted, sliced page before turning it
         // into JSON, BibTeX, etc. Capture just the keys. Never re-run a search.
@@ -310,7 +423,7 @@ export function observeLocalApi(
               const headers = localHeaders(request.headers);
               if (headers) {
                 agent = localAgent(headers);
-                info = describe(tool!, request, headers, agent, kujengaActive);
+                info = describe(route!, request, headers, agent, kujengaActive);
                 if (info && !agent && !("x-zotracer-agent" in headers))
                   lookup = curl?.lookup(request.headers);
               }
@@ -354,7 +467,7 @@ export function observeLocalApi(
         }
       }
       routes[path] = Observed;
-      if (tool === "list_items") observesItems = true;
+      if (route.GET === "list_items") observesItems = true;
       restore.push(() => {
         if (routes[path] === Observed) routes[path] = original;
       });

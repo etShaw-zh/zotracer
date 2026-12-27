@@ -6,6 +6,28 @@ const { loadTS, Connection, hash } = require("./helpers/sqlite.cjs");
 const base = "/api/users/:userID/";
 const group = "/api/groups/:groupID/";
 const tick = () => new Promise(setImmediate);
+const auxiliaryReads = [
+  ["items/trash", "list_trash"],
+  ["items/trash/top", "list_trash"],
+  ["items/tags", "list_item_tags"],
+  ["items/top/tags", "list_item_tags"],
+  ["items/trash/tags", "list_item_tags"],
+  ["items/trash/top/tags", "list_item_tags"],
+  ["collections/:collectionKey/items/tags", "list_item_tags"],
+  ["collections/:collectionKey/items/top/tags", "list_item_tags"],
+  ["publications/items/tags", "list_item_tags"],
+  ["items/:itemKey/file/view/url", "get_file_url"],
+  ["collections", "list_collections"],
+  ["collections/top", "list_collections"],
+  ["groups", "list_groups"],
+  ["groups/:groupID", "get_group"],
+  ["collections/:collectionKey", "get_collection"],
+  ["collections/:collectionKey/collections", "list_subcollections"],
+  ["searches", "manage_searches"],
+  ["searches/:searchKey", "manage_searches"],
+  ["tags", "list_tags"],
+  ["tags/:tag", "manage_tags"],
+];
 
 function setup(record) {
   const prefs = new Map([["httpServer.localAPI.enabled", true]]);
@@ -28,12 +50,11 @@ function setup(record) {
       "items/:itemKey",
       "items/:itemKey/children",
       "items/:itemKey/fulltext",
-      "items/:itemKey/file/view/url",
+      "items/:itemKey/file",
+      "items/:itemKey/file/view",
       "collections/:collectionKey/items/top",
       "searches/:searchKey/items",
-      "tags",
-      "collections",
-      "groups",
+      ...auxiliaryReads.map(([path]) => path),
       "fulltext",
       "settings",
     ])
@@ -41,6 +62,7 @@ function setup(record) {
   for (const path of [
     "/api/",
     "/api/schema",
+    "/api/groups/:groupID",
     "/connector/ping",
     "/connector/import",
     "/beaver/mcp",
@@ -142,6 +164,8 @@ test("local API observation is an independent opt-in with reversible endpoint ow
     "/beaver/mcp",
     base + "settings",
     base + "fulltext",
+    base + "items/:itemKey/file",
+    base + "items/:itemKey/file/view",
   ])
     assert.equal(endpoints[path], Original);
   const replacement = class extends installed {};
@@ -238,17 +262,126 @@ test("observes item metadata and full text against the parent without recording 
   await tick();
   assert.equal(events.length, 5);
   assert.deepEqual(events.map((e) => e.action).sort(), [
+    "auxiliary",
     "fulltext",
-    "metadata",
     "metadata",
     "metadata",
     "write",
   ]);
   for (const event of events.filter((e) => e.action !== "write")) {
-    assert.equal(event.itemKey, "PAPER123");
+    assert.equal(
+      event.itemKey,
+      event.tool === "get_file_url" ? undefined : "PAPER123",
+    );
     assert.equal(event.libraryId, 6);
   }
   assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+});
+
+test("navigation and file URLs are auxiliary with library scope, without touching returned articles", async () => {
+  const { receiver, events, request, Zotero } = setup();
+  let lookups = 0;
+  Zotero.Items.getByLibraryAndKeyAsync = () => {
+    lookups++;
+  };
+  await receiver.setLocalEnabled(true);
+  const options = {
+    pathParams: { groupID: "123", itemKey: "PAPER001", tag: "PRIVATE" },
+    headers: { "X-ZoTracer-Agent": "codex" },
+    response: [
+      200,
+      { "Total-Results": 1 },
+      JSON.stringify([{ key: "PAPER001", name: "PRIVATE" }]),
+    ],
+  };
+  for (const [path] of auxiliaryReads) request(base + path, options);
+  request("/api/groups/:groupID", options);
+  await tick();
+  assert.equal(lookups, 0);
+  assert.equal(events.length, auxiliaryReads.length + 1);
+  assert.deepEqual(
+    events.map((event) => event.tool),
+    [...auxiliaryReads.map(([, tool]) => tool), "get_group"],
+  );
+  for (const e of events)
+    assert.deepEqual(e, {
+      agent: "codex",
+      action: "auxiliary",
+      tool: e.tool,
+      client: "local-api",
+      callId: e.callId,
+      libraryId: e.tool === "list_groups" ? null : 6,
+    });
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE|PAPER001/);
+});
+
+test("only successful collection, tag and saved search operations count as auxiliary", async () => {
+  const { receiver, events, request } = setup();
+  await receiver.setLocalEnabled(true);
+  for (const [path, key] of [
+    ["collections", "collection"],
+    ["searches", "search"],
+  ]) {
+    request(group + path, {
+      method: "POST",
+      response: [
+        200,
+        {},
+        JSON.stringify({
+          successful: { 0: { key: "PAPER001", title: "PRIVATE" } },
+          failed: { 1: "PRIVATE" },
+        }),
+      ],
+    });
+    request(group + path, {
+      method: "POST",
+      response: [200, {}, { success: { 0: "PAPER002" } }],
+    });
+    request(group + path, { method: "DELETE", response: 204 });
+    for (const method of ["PUT", "PATCH", "DELETE"])
+      request(group + path + "/:" + key + "Key", { method, response: 204 });
+    for (const response of [
+      [200, {}, { successful: {}, failed: { 0: "PRIVATE" } }],
+      [200, {}, { successful: { 0: null, 1: { error: "PRIVATE" } } }],
+      [200, {}, { unchanged: { 0: "PAPER001" } }],
+      [200, {}, "malformed"],
+      [403],
+    ])
+      request(group + path, { method: "POST", response });
+  }
+  request(group + "tags", { method: "DELETE", response: 204 });
+  request(group + "collections/top", {
+    method: "POST",
+    response: [200, {}, { successful: { 0: "PAPER001" } }],
+  });
+  request(group + "tags/:tag", { method: "DELETE", response: 204 });
+  request(group + "tags", { method: "POST", response: 204 });
+  request(group + "items/:itemKey/fulltext", { method: "PUT", response: 204 });
+  for (const q of ["since=0", "format=versions", "format=keys"])
+    request(group + "collections", {
+      searchParams: new global.URLSearchParams(q),
+    });
+  request(group + "tags", { headers: { "X-ZoTracer-Skip": "1" } });
+  request(group + "collections", { headers: { "user-agent": "Beaver/1.0" } });
+  request(group + "searches", { response: 401 });
+  await tick();
+  assert.deepEqual(
+    events.map((event) => event.tool),
+    [
+      ...Array(6).fill("manage_collections"),
+      ...Array(6).fill("manage_searches"),
+      "manage_tags",
+    ],
+  );
+  assert.ok(
+    events.every(
+      (event) => event.action === "auxiliary" && event.libraryId === 6,
+    ),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /PRIVATE|PAPER00|itemKey|articles|resultCount/,
+  );
 });
 
 test("disabling cancels in-flight requests and database failures cannot break Zotero responses", async () => {
@@ -434,7 +567,7 @@ test("one local search links every distinct returned parent in page order, even 
   assert.equal(events[2].articles, undefined);
 });
 
-test("Zotero's paged response formatter supplies actual keys for non-JSON exports, without extra API calls", async () => {
+test("Zotero's paged bibliography formatter preserves the response and records an auxiliary export without article links", async () => {
   const { receiver, events, items, Original, endpoints } = setup();
   const page = [{ key: "PAPER001" }, { key: "PAPER002" }];
   for (const { key } of page)
@@ -450,7 +583,11 @@ test("Zotero's paged response formatter supplies actual keys for non-JSON export
     async makeDataObjectResponse(req, items, headers) {
       assert.equal(items, page);
       formatted++;
-      return [200, headers, "PRIVATE BIBTEX"];
+      return [
+        200,
+        headers,
+        req.searchParams.get("format") === "bibtex" ? "PRIVATE BIBTEX" : "[]",
+      ];
     }
   }
   endpoints[base + "items"] = Export;
@@ -465,11 +602,75 @@ test("Zotero's paged response formatter supplies actual keys for non-JSON export
   await tick();
   assert.equal(formatted, 1);
   assert.equal(events.length, 1);
+  assert.equal(events[0].tool, "export_bibliography");
+  assert.equal(events[0].action, "auxiliary");
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /PRIVATE|PAPER|articles|resultCount/,
+  );
+  await new endpoints[base + "items"]().init({
+    method: "GET",
+    headers: {},
+    pathParams: {},
+    searchParams: new global.URLSearchParams("limit=2"),
+  });
+  await tick();
+  assert.equal(formatted, 2);
+  assert.equal(events.length, 2);
+  assert.equal(events[1].action, "search");
   assert.deepEqual(
-    Array.from(events[0].articles, (a) => a.itemKey),
+    Array.from(events[1].articles, (a) => a.itemKey),
     ["PAPER001", "PAPER002"],
   );
-  assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+});
+
+test("explicit exports stay separate from JSON searches, citation lookup and filtered keys", async () => {
+  const { receiver, request, events, items } = setup();
+  await receiver.setLocalEnabled(true);
+  const pathParams = { itemKey: "PAPER001" };
+  items.set("5:PAPER001", {
+    key: "PAPER001",
+    libraryID: 5,
+    isRegularItem: () => true,
+  });
+  for (const query of [
+    "format=bib",
+    "format=ris",
+    "format=bibtex",
+    "include=bib",
+    "format=json&include=csv,biblatex",
+  ]) {
+    const searchParams = new global.URLSearchParams(query);
+    request(base + "items", { searchParams });
+    request(base + "items/:itemKey", { pathParams, searchParams });
+  }
+  request(base + "items", {
+    searchParams: new global.URLSearchParams("format=json&include=data,bib"),
+  });
+  request(base + "items/:itemKey", {
+    pathParams,
+    searchParams: new global.URLSearchParams("include=citation"),
+  });
+  request(base + "items", {
+    searchParams: new global.URLSearchParams("format=keys&q=test&include=bib"),
+  });
+  await tick();
+  assert.equal(events.length, 13);
+  assert.equal(
+    events.filter(
+      (e) =>
+        e.action === "auxiliary" &&
+        e.tool === "export_bibliography" &&
+        !e.itemKey,
+    ).length,
+    10,
+  );
+  assert.equal(events.filter((e) => e.action === "search").length, 2);
+  assert.equal(
+    events.filter((e) => e.action === "metadata" && e.itemKey === "PAPER001")
+      .length,
+    1,
+  );
 });
 
 test("batch writes link successful entries only and preserve ordinary call totals", async () => {
@@ -500,6 +701,56 @@ test("batch writes link successful entries only and preserve ordinary call total
     ["PAPER002", "PAPER001"],
   );
   assert.doesNotMatch(JSON.stringify(events), /PAPER003|PRIVATE/);
+});
+
+test("malformed or failed rows in local batch success maps never count or resolve as papers", async () => {
+  const { receiver, events, request, items } = setup();
+  await receiver.setLocalEnabled(true);
+  for (const key of ["FAILED01", "PAPER001"])
+    items.set("5:" + key, { libraryID: 5, key, isRegularItem: () => true });
+  const invalid = {
+    0: null,
+    1: { error: "PRIVATE" },
+    2: {},
+    3: [],
+    4: false,
+    5: "",
+    6: { key: "FAILED01", error: "PRIVATE" },
+    7: { key: "FAILED01", failed: true },
+    8: { key: "FAILED01", success: false },
+    9: { key: "FAILED01", status: "failed" },
+    10: { key: "FAILED01", ok: false },
+  };
+  for (const route of ["items", "collections", "searches"])
+    for (const field of ["successful", "success"])
+      request(base + route, {
+        method: "POST",
+        response: [200, {}, { [field]: invalid }],
+      });
+  await tick();
+  assert.deepEqual(events, []);
+  request(base + "items", {
+    method: "POST",
+    response: [
+      200,
+      {},
+      JSON.stringify({
+        successful: {
+          ...invalid,
+          11: { title: "PRIVATE" },
+          12: { key: "PAPER001" },
+        },
+      }),
+    ],
+  });
+  await tick();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].resultCount, 2);
+  assert.deepEqual(
+    Array.from(events[0].articles, (a) => a.itemKey),
+    ["PAPER001"],
+  );
+  assert.doesNotMatch(JSON.stringify(events), /FAILED01|PRIVATE/);
 });
 
 test("the Skill can link unambiguous Connector imports and filtered key-only searches", async () => {

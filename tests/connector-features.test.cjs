@@ -24,7 +24,7 @@ test("connector catalogs distinguish research, auxiliary and unrecorded tools", 
     cookjohn: [20, 11, 1],
     kujenga: [3, 0, 0],
     zotseek: [2, 0, 1],
-    local: [15, 0, 14],
+    local: [11, 13, 6],
   };
   assert.deepEqual(Object.keys(features).sort(), Object.keys(totals).sort());
   for (const [id, groups] of Object.entries(features)) {
