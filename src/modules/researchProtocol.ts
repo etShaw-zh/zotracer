@@ -14,6 +14,7 @@ type Operations = {
   version?: string;
   available: ResearchTool[];
   call(tool: ResearchTool, args: ObjectMap): Promise<unknown>;
+  onToolsSuccess?(method: "tools/list" | "tools/call"): void;
   skill(): Promise<SkillBundle>;
 };
 
@@ -110,13 +111,13 @@ export async function dispatchResearch(
   const version = params._meta?.[namespace + "protocolVersion"];
   const headerVersion = headers["mcp-protocol-version"];
   const modern =
-    !!version ||
+    version !== undefined ||
     headerVersion === modernVersion ||
     method === "server/discover";
   const supportedVersions = [modernVersion, ...legacyVersions];
   if (
-    (version && version !== modernVersion) ||
-    (headerVersion && !supportedVersions.includes(headerVersion))
+    (version !== undefined && version !== modernVersion) ||
+    (headerVersion !== undefined && !supportedVersions.includes(headerVersion))
   )
     return fail(-32001, "Unsupported protocol version", 400, {
       supported: supportedVersions,
@@ -143,8 +144,8 @@ export async function dispatchResearch(
     resources: {},
     extensions: modern ? { [namespace + "skills"]: {} } : undefined,
   };
-  const ok = (result: object) =>
-    response(200, {
+  const ok = (result: ObjectMap) => {
+    const reply = response(200, {
       jsonrpc: "2.0",
       id,
       result: modern
@@ -155,6 +156,23 @@ export async function dispatchResearch(
           }
         : result,
     });
+    // A tool error can also be a valid HTTP 200 JSON-RPC response.
+    if (
+      method === "tools/list" ||
+      (method === "tools/call" && !result.isError)
+    ) {
+      try {
+        ops.onToolsSuccess?.(method);
+      } catch {
+        // A diagnostic must never change the outcome of a completed operation.
+      }
+    }
+    return reply;
+  };
+  // The modern discovery and resource schemas require an explicit cache
+  // policy. Permissions and installed definitions can change between calls.
+  const okWithCachePolicy = (result: object) =>
+    ok(modern ? { ...result, ttlMs: 0, cacheScope: "private" } : result);
   switch (method) {
     case "initialize":
       if (modern || typeof params.protocolVersion !== "string")
@@ -168,11 +186,15 @@ export async function dispatchResearch(
         instructions,
       });
     case "server/discover":
-      return ok({ capabilities, supportedVersions, instructions });
+      return okWithCachePolicy({
+        capabilities,
+        supportedVersions,
+        instructions,
+      });
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({
+      return okWithCachePolicy({
         tools: ops.available.map(
           ({ name, description, inputSchema, permission }) => ({
             name,
@@ -223,14 +245,14 @@ export async function dispatchResearch(
       }
     }
     case "resources/templates/list":
-      return ok({ resourceTemplates: [] });
+      return okWithCachePolicy({ resourceTemplates: [] });
     case "resources/list":
     case "resources/read":
     case "skills/list":
     case "skills/get": {
       const { frontmatter, files } = await ops.skill();
       if (method === "resources/list") {
-        return ok({
+        return okWithCachePolicy({
           resources: [
             { uri: files[0].uri, mimeType: files[0].mimeType, ...frontmatter },
           ],
@@ -240,7 +262,7 @@ export async function dispatchResearch(
         const file = files.find((f) => f.uri === params.uri);
         if (!file) return fail(-32002, "Unknown resource");
         const { uri, mimeType, text } = file;
-        return ok({ contents: [{ uri, mimeType, text }] });
+        return okWithCachePolicy({ contents: [{ uri, mimeType, text }] });
       }
       if (!modern) return fail(-32601, "Method not found");
       const skill = {

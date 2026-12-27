@@ -40,6 +40,122 @@ const modern = (id, method, params = {}) =>
     },
   });
 
+const operations = (calls) => ({
+  version: "3.0.0-test",
+  available: contextTools,
+  call: async (tool, args) => {
+    calls.push({ name: tool.name, args });
+    return { items: [{ title: "教学与学习" }] };
+  },
+  skill: async () => ({
+    frontmatter: { name: "zotracer-research", description: "Research" },
+    files: [file],
+  }),
+});
+
+async function dispatch(data) {
+  const headers = data.params._meta
+    ? { "mcp-protocol-version": version, "mcp-method": data.method }
+    : {};
+  if (data.method === "tools/call") headers["mcp-name"] = data.params.name;
+  if (data.method === "resources/read") headers["mcp-name"] = data.params.uri;
+  const [status, responseHeaders, body] = await dispatchResearch(
+    { method: "POST", headers, data },
+    operations([]),
+  );
+  assert.equal(status, 200);
+  assert.equal(responseHeaders["Cache-Control"], "no-store");
+  return JSON.parse(body);
+}
+
+function assertPrivateResult(result) {
+  assert.equal(result.resultType, "complete");
+  assert.equal(result.ttlMs, 0);
+  assert.equal(result.cacheScope, "private");
+  assert.equal(result._meta[prefix + "serverInfo"].name, "zotracer");
+}
+
+function assertNoCacheFields(result) {
+  assert.ok(!Object.hasOwn(result, "ttlMs"));
+  assert.ok(!Object.hasOwn(result, "cacheScope"));
+}
+
+for (const method of [
+  "server/discover",
+  "tools/list",
+  "resources/list",
+  "resources/templates/list",
+  "resources/read",
+]) {
+  test(`${method} returns private zero-TTL results only for modern MCP`, async () => {
+    const params = method === "resources/read" ? { uri: file.uri } : {};
+    const { result } = await dispatch(modern(1, method, params));
+    assertPrivateResult(result);
+    if (method !== "server/discover") {
+      const legacy = await dispatch(rpc(2, method, params));
+      assertNoCacheFields(legacy.result);
+    }
+  });
+}
+
+test("cache fields stay off other methods and failed resource reads", async () => {
+  for (const data of [
+    rpc(1, "initialize", { protocolVersion: "2025-11-25" }),
+    modern(2, "ping"),
+    modern(3, "tools/call", { name: "get_top_focus", arguments: { limit: 2 } }),
+    modern(4, "skills/list"),
+    modern(5, "skills/get", { uri: file.uri }),
+  ]) {
+    const { result } = await dispatch(data);
+    assertNoCacheFields(result);
+  }
+  const failed = await dispatch(
+    modern(6, "resources/read", { uri: "missing" }),
+  );
+  assert.equal(failed.error.code, -32002);
+  assertNoCacheFields(failed.error);
+  assert.ok(!Object.hasOwn(failed, "result"));
+});
+
+test("malformed explicit protocol versions cannot silently downgrade a tool call to legacy MCP", async () => {
+  const calls = [];
+  for (const value of [null, "", false, 0]) {
+    const data = rpc(1, "tools/call", {
+      name: "get_top_focus",
+      _meta: { [prefix + "protocolVersion"]: value },
+    });
+    const [status] = await dispatchResearch(
+      { method: "POST", headers: {}, data },
+      operations(calls),
+    );
+    assert.equal(status, 400);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("a diagnostic failure cannot turn a successful call or tool list into an error", async () => {
+  const calls = [];
+  const ops = {
+    ...operations(calls),
+    onToolsSuccess() {
+      throw Error("PRIVATE");
+    },
+  };
+  for (const data of [
+    rpc(1, "tools/call", { name: "get_top_focus" }),
+    rpc(2, "tools/list"),
+  ]) {
+    const [status, , body] = await dispatchResearch(
+      { method: "POST", headers: {}, data },
+      ops,
+    );
+    assert.equal(status, 200);
+    assert.ok(JSON.parse(body).result);
+    assert.doesNotMatch(body, /PRIVATE|isError/);
+  }
+  assert.equal(calls.length, 1);
+});
+
 async function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "zt-stdio-"));
   t.after(() => fs.rmSync(root, { force: true, recursive: true }));
@@ -70,18 +186,7 @@ async function fixture(t) {
     }
     const response = await dispatchResearch(
       { method, headers, data },
-      {
-        version: "3.0.0-test",
-        available: contextTools,
-        call: async (tool, args) => {
-          calls.push({ name: tool.name, args });
-          return { items: [{ title: "教学与学习" }] };
-        },
-        skill: async () => ({
-          frontmatter: { name: "zotracer-research", description: "Research" },
-          files: [file],
-        }),
-      },
+      operations(calls),
     );
     if (typeof response === "number") res.writeHead(response).end();
     else res.writeHead(response[0], response[1]).end(response[2]);
@@ -139,6 +244,7 @@ test("Python stdio bridge runs legacy and modern RPC through ZoTracer dispatch o
     rpc(1, "tools/list"),
     rpc("first", "tools/call", params),
     modern(2, "server/discover"),
+    modern("catalog", "tools/list"),
     modern(3, "tools/call", params),
     modern(4, "skills/list"),
     modern(5, "resources/read", { uri: file.uri }),
@@ -153,7 +259,7 @@ test("Python stdio bridge runs legacy and modern RPC through ZoTracer dispatch o
   }
   assert.deepEqual(
     output.map((r) => r.id),
-    [0, 1, "first", 2, 3, 4, 5, 6],
+    [0, 1, "first", 2, "catalog", 3, 4, 5, 6],
   );
   assert.deepEqual(
     f.requests.map((r) => r.rpc),
@@ -164,8 +270,17 @@ test("Python stdio bridge runs legacy and modern RPC through ZoTracer dispatch o
       (r) => r.authenticated && r.method === "POST" && r.path === route,
     ),
   );
-  const [init, list, legacy, discover, call, skills, resource, invalid] =
-    output;
+  const [
+    init,
+    list,
+    legacy,
+    discover,
+    catalog,
+    call,
+    skills,
+    resource,
+    invalid,
+  ] = output;
   assert.equal(init.result.protocolVersion, "2025-11-25");
   assert.equal(init.result.serverInfo.name, "zotracer");
   assert.deepEqual(
@@ -184,7 +299,11 @@ test("Python stdio bridge runs legacy and modern RPC through ZoTracer dispatch o
     JSON.parse(call.result.content[0].text),
     legacy.result.structuredContent,
   );
-  assert.equal(discover.result.resultType, "complete");
+  assertPrivateResult(discover.result);
+  assertPrivateResult(catalog.result);
+  assertPrivateResult(resource.result);
+  assert.deepEqual(catalog.result.tools, list.result.tools);
+  assertNoCacheFields(list.result);
   assert.ok(discover.result.capabilities.extensions[prefix + "skills"]);
   assert.equal(skills.result.skills[0].uri, file.uri);
   assert.equal(resource.result.contents[0].text, file.text);
@@ -194,8 +313,8 @@ test("Python stdio bridge runs legacy and modern RPC through ZoTracer dispatch o
       .slice(4)
       .every((r) => r.version === version && r.methodHeader === r.rpc),
   );
-  assert.equal(f.requests[5].name, params.name);
-  assert.equal(f.requests[7].name, file.uri);
+  assert.equal(f.requests[6].name, params.name);
+  assert.equal(f.requests[8].name, file.uri);
 });
 
 test("Python stdio bridge rejects misdirected pairings and never follows redirects or prints credentials", async (t) => {
