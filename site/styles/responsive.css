@@ -1,3 +1,10 @@
+@media (max-width: 1160px) {
+  .main-nav {
+    gap: 14px;
+    margin-right: 0;
+    font-size: 13px;
+  }
+}
 @media (max-width: 1080px) {
   .main-nav {
     display: none;
@@ -8,6 +15,23 @@
   }
 }
 @media (max-width: 960px) {
+  .version-stages {
+    grid-template-columns: 1fr;
+    margin-left: 6px;
+  }
+  .version-stages li {
+    padding: 0 0 28px 24px;
+    border-left: 2px solid var(--hairline-strong);
+    border-top: 0;
+  }
+  .version-stages li:last-child {
+    padding-bottom: 0;
+    border-left-style: dashed;
+  }
+  .version-stages li::before {
+    top: 12px;
+    left: -7px;
+  }
   .feature-layout,
   .privacy-section .container {
     grid-template-columns: 1fr;
@@ -153,10 +177,6 @@
 @media (max-width: 560px) {
   .github-pill {
     display: none;
-  }
-
-  .header-controls {
-    white-space: nowrap;
   }
 }
 

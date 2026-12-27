@@ -50,6 +50,7 @@ for (const [name, legacy] of Object.entries(aliases)) {
       "share",
       "feedback",
       "connectors",
+      "builtin-mcp",
       "agent-setup",
       "skills",
       "radar",

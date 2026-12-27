@@ -25,6 +25,99 @@
   color: var(--muted);
 }
 
+.versions {
+  border-top: 1px solid var(--hairline);
+}
+.versions-heading,
+.version-guides,
+.version-stages h3 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.versions-heading {
+  justify-content: space-between;
+}
+.versions a {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--hairline-strong);
+}
+.versions a:hover {
+  text-decoration-color: currentColor;
+}
+.version-stages {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.version-stages li {
+  position: relative;
+  padding: 20px clamp(24px, 4vw, 60px) 0 0;
+  border-top: 2px solid var(--hairline-strong);
+  color: var(--muted);
+}
+.version-stages li:first-child {
+  border-color: var(--emerald);
+}
+.version-stages li:last-child {
+  padding-right: 0;
+  border-top-style: dashed;
+}
+.version-stages li::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--emerald);
+  background: var(--bg);
+}
+.version-stages li:last-child::before {
+  border-color: var(--muted);
+}
+.version-stages [aria-current] {
+  color: var(--ink);
+}
+.version-stages [aria-current]::before {
+  background: var(--emerald);
+  box-shadow: 0 0 0 6px var(--glow-emerald);
+}
+.version-stages h3 {
+  margin: 0;
+  column-gap: 8px;
+  font-size: 22px;
+  color: var(--ink);
+}
+.version-stages h3 span {
+  font: 600 16px var(--font-mono);
+  color: var(--muted);
+}
+.version-stages small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.version-stages [aria-current] small,
+.version-guides {
+  color: color-mix(in srgb, var(--emerald) 75%, var(--ink));
+}
+.version-stages p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  text-wrap: pretty;
+}
+.version-guides {
+  margin-top: 16px;
+}
+
 .feature-layout,
 .privacy-section .container {
   display: grid;

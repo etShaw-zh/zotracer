@@ -22,6 +22,27 @@
   text-align: center;
   position: relative;
 }
+.hero-release {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.hero-release strong {
+  background: var(--glow-emerald);
+  color: color-mix(in srgb, var(--emerald) 75%, var(--ink));
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.hero-release:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .hero-title {
   display: flex;
   justify-content: center;
@@ -37,18 +58,12 @@ html:lang(en) .hero-title {
   font-size: clamp(32px, 5vw, 56px);
 }
 .hero-desc {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
   text-wrap: balance;
   color: var(--ink);
   color: color-mix(in srgb, var(--ink) 53%, var(--muted));
   margin: 0;
   line-height: 1.6;
   font-size: clamp(15px, 1.6vw, 18px);
-}
-.hero-desc:lang(en) {
-  column-gap: 0.25em;
 }
 .hero-actions {
   display: flex;
@@ -626,7 +641,7 @@ html[data-theme="light"] .hero-card {
     gap: 6px;
   }
   .hero-desc {
-    max-width: 22em;
+    max-width: min(100%, 22em);
   }
   .hero-actions {
     gap: 8px 16px;
@@ -635,6 +650,10 @@ html[data-theme="light"] .hero-card {
   .hero-meta {
     --link-gap: 8px;
     font-size: 12px;
+  }
+  .hero-release {
+    font-size: 13px;
+    column-gap: 6px;
   }
 }
 @media (max-width: 540px) {
@@ -658,6 +677,9 @@ html[data-theme="light"] .hero-card {
   }
 }
 @media (max-width: 359px) {
+  html:lang(en) .hero-title {
+    font-size: 28px;
+  }
   .promo-duration:lang(en) {
     display: none;
   }

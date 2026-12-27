@@ -6,6 +6,10 @@ English | [简体中文](README-zhCN.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Zotero 7–11](https://img.shields.io/badge/Zotero-7%E2%80%9311-green)](https://www.zotero.org)
 
+Track your research in Zotero, understand your evolving interests, discover relevant literature, and collaborate with AI assistants.
+
+ZoTracer is an open-source Zotero plugin that automatically records your reading, annotations and notes. **Version 3.0** adds a [built-in MCP server](doc/guide.md#connect-to-zotracer-mcp) and [Academic Skills](doc/guide.md#academic-skills) so your AI assistant can draw on your papers and annotations to compare methods and draft notes.
+
 <p align="center">
   <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4" title="Play the 28-second demo with sound">
     <picture>
@@ -17,11 +21,18 @@ English | [简体中文](README-zhCN.md)
   28-second demo · <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape-en.mp4">Landscape</a> · <a href="https://zotracer.xiaojianjun.cn/media/promo-portrait-en.mp4">Portrait</a>
 </p>
 
-ZoTracer is an open-source Zotero plugin that tracks your reading, annotations and notes. Find a passage you highlighted, pick your next paper from your RSS feeds or look back on a year of research.
-
 **[Download ZoTracer](https://github.com/etShaw-zh/zotracer/releases)** · [Installation](#install-and-get-started) · [Website](https://zotracer.xiaojianjun.cn/) · [User guide](doc/guide.md)
 
 > The guide and screenshots cover the development version and use sample data. The latest release may have different features and menus.
+
+## Compare two papers with ZoTracer 3.0
+
+1. **Connect your library.** In the dashboard, open **Tools → MCP**, enable **ZoTracer MCP** and pair your AI assistant. It can now search your personal library and read PDF text, annotations and notes. To find papers by when you last read them, also enable **Read profile, activity and radar**.
+2. **Install a skill.** Open **Tools → Academic Skills** and install **Research Notes** for the same assistant. The skill helps it distinguish what the papers say from your annotations and its own inferences. You can also install or update skills across multiple assistants at once.
+
+You can try this prompt with write access turned off.
+
+> How did the last two studies I read differ in their sampling and research methods? Use my annotations to draft a comparison note. Cite both papers and show me the draft here first.
 
 ## Features at a glance
 
@@ -86,7 +97,8 @@ Select a screenshot to enlarge it or a feature name to see how it works.
 
 ZoTracer stores your reading history in the Zotero data folder on your device.
 
-- **Agent tracking** is optional. Local API tracking can also count successful item queries from other apps. ZoTracer keeps search terms and document contents out of these activity records.
+- **ZoTracer MCP** is off by default. Installing a skill does not connect your assistant to Zotero. Once paired, your assistant receives the results of its queries. **Read profile, activity and radar** and **Add papers and notes** are separate permissions. Both are off by default and apply to all paired assistants. You still approve each write in Zotero.
+- **Agent tracking** has separate controls. Local API tracking can also count successful item queries from other apps. ZoTracer keeps search terms and document contents out of these local API records.
 - **Literature Radar** asks for confirmation per issue by default. The model receives your profile, including representative titles and pinned and excluded terms, plus candidate titles and journals. For shortlisted papers it also receives abstract excerpts and related library titles. Radar keeps notes, annotations and PDFs local. Each issue can involve several paid requests. You can authorize automatic sending for scheduled and on-demand scans in **Schedule**.
 - **Annotation titles** run separately. Once you configure a model, ZoTracer sends highlights and comments automatically and may include nearby highlights on the same page. Disable automatic generation in **Settings → AI**.
 

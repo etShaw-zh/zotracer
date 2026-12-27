@@ -6,6 +6,10 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Zotero 7–11](https://img.shields.io/badge/Zotero-7%E2%80%9311-green)](https://www.zotero.org)
 
+在 Zotero 中记录研究轨迹，洞察研究兴趣，发现相关文献，并与 AI 助手协同开展研究。
+
+ZoTracer 是一款开源 Zotero 插件，自动记录你的阅读、批注和笔记。**3.0 新增[内置 MCP 服务](doc/guide-zhCN.md#接入-zotracer-mcp)和[学术技能](doc/guide-zhCN.md#学术技能)**，让 AI 助手结合你读过的论文和批注，帮你比较研究方法、起草笔记。
+
 <p align="center">
   <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape.mp4" title="播放有声演示（28 秒）">
     <picture>
@@ -17,11 +21,18 @@
   28 秒演示 · <a href="https://zotracer.xiaojianjun.cn/media/promo-landscape.mp4">横屏</a> · <a href="https://zotracer.xiaojianjun.cn/media/promo-portrait.mp4">竖屏</a>
 </p>
 
-ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。你可以找回曾经划过的段落，从 RSS 订阅里挑选下一篇要读的论文，也可以回顾一整年的研究进展。
-
 **[下载插件](https://github.com/etShaw-zh/zotracer/releases)** · [安装说明](#安装与使用) · [官网](https://zotracer.xiaojianjun.cn/zh.html) · [使用指南](doc/guide-zhCN.md)
 
 > 使用指南和截图以当前开发版为准，截图使用示例数据。正式版的部分功能和入口可能有所不同。
+
+## 用 ZoTracer 3.0 比较两篇论文
+
+1. **连接文库**　在研究面板的 **工具 → 连接器** 中开启 **ZoTracer MCP**，与 AI 助手配对。助手就能检索个人文库，查阅 PDF 文本、批注和笔记。要按最近阅读的顺序找论文，还需开启 **读取研究画像、活动和文献雷达**。
+2. **安装学术技能**　在 **工具 → 学术技能** 中为同一个助手安装 **文献随记**。它会引导助手区分论文原文、你的批注和自己的推断。你也可以为多个助手批量安装或更新技能。
+
+把下面的请求发给助手即可试用，无需开启写入权限。
+
+> 我最近读的两篇论文在样本选择和研究方法上有什么差异？请结合我的批注，起草一条对照笔记，分别标明出处。先在对话里给我看草稿。
 
 ## 功能一览
 
@@ -86,7 +97,8 @@ ZoTracer 是一款开源 Zotero 插件，自动记录阅读、批注和笔记。
 
 ZoTracer 将阅读记录保存在本机的 Zotero 数据目录中。
 
-- **Agent 追踪** 可按需开启。启用本地 API 追踪后，其他应用成功查询文献也可能计入 AI 科研。这些调用记录不保存搜索词和文献内容。
+- **ZoTracer MCP** 默认关闭。安装技能不会自动连接 Zotero。配对后，助手会收到查询结果。「读取研究画像、活动和文献雷达」和「新增文献和笔记」两项权限默认关闭，分别设置，对所有已配对的助手生效。每次写入还需你在 Zotero 中确认。
+- **Agent 追踪** 可单独设置。启用本地 API 追踪后，其他应用成功查询文献也可能计入 AI 科研。ZoTracer 不在这些本地 API 调用记录中保存搜索词和文献内容。
 - **文献雷达** 默认逐期确认。模型会收到研究画像（含代表性文献题名、关注词和排除词）、候选文献的题名和期刊，以及入围文献的摘要节选和文库中相关文献的题名。雷达不会发送笔记、批注或 PDF。每期可能多次调用模型并产生费用。如需在定时和手动生成时自动发送，请在「推荐设置」里核对模型并授权「AI 自动推荐」。
 - **批注短标题** 单独运行。配置模型后，ZoTracer 默认自动发送划线原文和评论，有时还会附上同页相邻的划线。可在 **偏好设置 → AI** 中关闭自动生成。
 

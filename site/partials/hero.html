@@ -1,6 +1,10 @@
 <section class="hero">
   <canvas id="hero-particles" class="hero-canvas" aria-hidden="true"></canvas>
   <div class="container hero-content">
+    <a class="hero-release" href="#versions">
+      <strong>{{t:heroNew}}</strong>
+      <span>{{t:heroFeatures}} <span aria-hidden="true">↓</span></span>
+    </a>
     <h1 class="hero-title">
       <span class="hero-title__top" data-i18n="heroLine1">{{t:heroLine1}}</span>
       <span class="hero-title__accent" data-i18n="heroLine2"
@@ -8,10 +12,7 @@
       >
     </h1>
 
-    <p class="hero-desc">
-      <span>{{t:heroDesc}}</span>
-      <span>{{t:heroDescAction}}</span>
-    </p>
+    <p class="hero-desc">{{t:heroDesc}}</p>
     <div class="hero-actions">
       <a
         class="pill-cta pill-cta--lg"
