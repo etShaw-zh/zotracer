@@ -5,7 +5,7 @@ const sharp = require("sharp");
 
 for (const [readme, imageSuffix, videoSuffix] of [
   ["README.md", "", "-en"],
-  ["README-zhCN.md", "-zhCN", ""],
+  ["README_zh.md", "-zhCN", ""],
 ]) {
   test(
     readme + " offers both demo formats and a reduced-motion cover",
