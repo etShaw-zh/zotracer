@@ -5,35 +5,29 @@ export const RELEASE_NOTES = {
   "2.5.0": {
     "zh-CN": {
       items: [
+        note("Agent 活动", "按客户端统计调用，改进 MCP 来源识别和去重。"),
         note("连接器", "新增 MiniMax Code、WorkBuddy 和 TRAE AI。"),
-        note(
-          "MCP 追踪",
-          "新增 ZotSeek、cookjohn 和 kujenga，改进来源识别和去重。",
-        ),
-        note("Agent 活动", "概览按客户端统计调用，分享卡可展示前三名的图标。"),
-        note("研究画像", "独立成页，可查看画像依据并调整文献雷达推荐。"),
-        note("高频关注", "翻页可提高关注分，支持关联作者署名和批量核对期刊。"),
+        note("研究画像", "独立成页，可查看画像依据并调整雷达推荐。"),
+        note("高频关注", "持续翻页可提高关注分，活动次数不变。"),
+        note("隐私", "移除匿名使用统计。"),
       ],
     },
     "en-US": {
       items: [
-        note("Connectors", "Connect MiniMax Code, WorkBuddy and TRAE AI."),
-        note(
-          "MCP tracking",
-          "Identify and deduplicate calls from ZotSeek, cookjohn and kujenga.",
-        ),
         note(
           "Agent activity",
-          "Compare calls by client and add the top three logos to share cards.",
+          "View calls by client with more accurate MCP counts.",
         ),
+        note("Connectors", "Added MiniMax Code, WorkBuddy and TRAE AI."),
         note(
           "Research profile",
-          "See what shapes your profile and tune Radar picks on a new page.",
+          "Review your profile and tune Radar picks on a dedicated page.",
         ),
         note(
           "Top Focus",
-          "Page turns boost focus scores. Link author names and review journals.",
+          "Page turns boost focus scores without adding activities.",
         ),
+        note("Privacy", "Removed anonymous usage statistics."),
       ],
     },
   },
