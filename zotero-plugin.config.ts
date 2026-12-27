@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { defineConfig } from "zotero-plugin-scaffold";
 import pkg from "./package.json";
 import { buildDashboardBundle } from "./scripts/build-dashboard.mjs";
+import { formatReleaseNotes } from "./scripts/release-notes.mjs";
 
 export default defineConfig({
   source: ["src", "addon"],
@@ -21,6 +22,10 @@ export default defineConfig({
   // reload works without it; opt back in with ZOTRACER_DEVTOOLS=1.
   server: {
     devtools: process.env.ZOTRACER_DEVTOOLS === "1",
+  },
+
+  release: {
+    changelog: ({ version }) => formatReleaseNotes(version),
   },
 
   build: {

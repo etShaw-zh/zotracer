@@ -96,6 +96,21 @@ test("release notes fall back to English and retain the telemetry link", () => {
   );
 });
 
+test("GitHub lists each dashboard update on one line in both languages", () => {
+  const { formatReleaseNotes } = require("../scripts/release-notes.mjs");
+  const markdown = formatReleaseNotes(pkg.version);
+  const lines = markdown.split("\n").filter((line) => line.startsWith("- "));
+  const items = ["zh-CN", "en-US"].flatMap(
+    (locale) => RELEASE_NOTES[pkg.version][locale].items,
+  );
+  assert.equal(lines.length, items.length);
+  items.forEach(({ title, text }, index) => {
+    assert.ok(lines[index].includes(title));
+    assert.ok(lines[index].includes(text));
+  });
+  assert.throws(() => formatReleaseNotes("9.9.9"), /9\.9\.9/);
+});
+
 test("the current release appears first in both languages", () => {
   const versions = releaseNotesVersions();
   assert.equal(
