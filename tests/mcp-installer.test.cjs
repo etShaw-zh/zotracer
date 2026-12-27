@@ -96,6 +96,7 @@ function setup(win = false) {
     root,
     profile: api.dirname(root),
     join,
+    parent: api.dirname,
     win,
     mac: false,
     env: (key) => vars[key] ?? { PATH: api.dirname(node) }[key] ?? "",
@@ -712,6 +713,25 @@ test("Cordis preserves existing patch rows and comments, then removes only its o
   await assert.rejects(r.connect("deepseek-harness"));
 });
 
+test("managed tracking never creates a token inside a Git project but still permits revocation", async () => {
+  for (const win of [true, false]) {
+    const { r, at, files, root, disk, secrets } = setup(win);
+    disk.set(at(".codex"), "folder");
+    const marker = files.join(files.profile, ".git");
+    disk.set(marker, "worktree");
+    const before = new Map(disk);
+    await assert.rejects(r.connect("codex"));
+    assert.deepEqual(disk, before);
+    assert.equal(secrets.size, 0);
+    disk.delete(marker);
+    await r.connect("codex");
+    disk.set(marker, "worktree");
+    await r.disconnect("codex");
+    assert.equal(secrets.has("codex"), false);
+    assert.equal(disk.has(files.join(root, "codex.token")), false);
+  }
+});
+
 test("Zotero I/O stages private files and refuses linked or concurrently changed settings", async () => {
   const disk = new Map(),
     linked = new Set();
@@ -753,6 +773,10 @@ test("Zotero I/O stages private files and refuses linked or concurrently changed
       pathToFile: (p) => ({
         exists: () => disk.has(p),
         isSymlink: () => linked.has(p),
+        get parent() {
+          const parent = path.posix.dirname(p);
+          return parent === p ? null : Zotero.File.pathToFile(parent);
+        },
       }),
       getContentsFromURLAsync: async (uri) => {
         assert.equal(uri, "chrome://zotracer/content/mcp-activity.cjs");
@@ -780,6 +804,15 @@ test("Zotero I/O stages private files and refuses linked or concurrently changed
   const files = localConnectorFiles();
   const file = files.join(files.root, "codex.token");
   assert.equal(await files.script(), "bundled");
+  // A dangling link may have exists() === false. Neither the target nor an
+  // ancestor is safe for a secret even when the leaf does not exist yet.
+  for (const link of [file, files.root, "/profile"]) {
+    linked.add(link);
+    assert.throws(() => files.checkPath(file), /Linked/);
+    await assert.rejects(files.write(file, "private", undefined), /Linked/);
+    assert.equal(disk.size, 0);
+    linked.clear();
+  }
   await files.write(file, "one", undefined);
   await files.write(file, "two", "one");
   await assert.rejects(files.write(file, "three", "one"));

@@ -28,6 +28,7 @@ import {
   packagedAssets,
   route,
   setupGuide,
+  verificationGuide,
   stageSetup,
   type Assets,
 } from "./researchSetup";
@@ -38,7 +39,6 @@ const key = (client: McpAgent) => "research/" + client;
 const get = (name: string) => Zotero.Prefs.get(pref + name, true);
 const set = (name: string, value: string | boolean) =>
   Zotero.Prefs.set(pref + name, value, true);
-const paired = (client: McpAgent) => get("paired." + client) === true;
 const tools = [...libraryTools, ...contextTools];
 function chinese() {
   const locale = Zotero.Prefs.get(
@@ -51,6 +51,11 @@ function chinese() {
       : Zotero.locale,
   );
 }
+type ConnectionDiagnostics = {
+  authenticatedAt?: number;
+  listedAt?: number;
+  calledAt?: number;
+};
 type Dependencies = {
   vault: Pick<AIStorage, "getMcpToken" | "saveMcpToken">;
   files: () => ConnectorFiles;
@@ -90,6 +95,10 @@ export class ResearchServer {
   private stopped = false;
   private revision = 0;
   private generations = new Map<McpAgent, number>();
+  private revoked = new Set<McpAgent>();
+  private paired = (client: McpAgent) =>
+    !this.revoked.has(client) && get("paired." + client) === true;
+  private diagnostics: Partial<Record<McpAgent, ConnectionDiagnostics>> = {};
   private busy = false;
   private running = 0;
   private writing = false;
@@ -114,7 +123,7 @@ export class ResearchServer {
       files: this.deps.files,
       builtinSkill: async () => (await this.builtin()).skill,
       active: () => this.active(),
-      clients: () => MCP_CLIENTS.filter(isMcpAgent).filter(paired),
+      clients: () => MCP_CLIENTS.filter(isMcpAgent).filter(this.paired),
       pairing: () => this.busy || this.skills.synchronizing,
       onSkillChanged: (id, bundle) => this.skills.synchronize(id, bundle),
     });
@@ -180,14 +189,17 @@ export class ResearchServer {
   stop() {
     this.updates.stop();
     this.unregister();
+    this.diagnostics = {};
     this.stopped = true;
   }
   status() {
-    const clients = MCP_CLIENTS.filter(isMcpAgent).filter(paired);
+    const clients = MCP_CLIENTS.filter(isMcpAgent).filter(this.paired);
     const last: Record<string, number> = {};
+    const diagnostics: typeof this.diagnostics = {};
     for (const id of clients) {
       const time = Number(get("last." + id));
       if (time > 0) last[id] = time;
+      if (this.diagnostics[id]) diagnostics[id] = { ...this.diagnostics[id] };
     }
     return {
       enabled: this.active(),
@@ -198,6 +210,7 @@ export class ResearchServer {
       write: get("write") === true,
       paired: clients,
       last,
+      diagnostics,
       skillVersion: this.updates.getState().skill.version,
       mcpVersion: this.updates.getState().mcp.version,
     };
@@ -247,6 +260,71 @@ export class ResearchServer {
           this.updates.getState().skills.some((skill) => skill.id === id)),
     );
   }
+  // Both setup paths span asynchronous file and credential operations. Keep
+  // the grant unpublished until the prepared files and stored token agree.
+  private async beginPairing(client: McpAgent, port: number) {
+    const revision = this.revision;
+    const existing = this.paired(client);
+    const vault = this.deps.vault;
+    const id = key(client);
+    const check = () => {
+      if (
+        !this.active() ||
+        listeningPort() !== port ||
+        this.revision !== revision ||
+        this.paired(client) !== existing
+      )
+        throw new Error("Connection changed");
+    };
+    const token = existing ? await vault.getMcpToken(id) : randomToken();
+    if (!/^[a-f0-9]{32}$/.test(token)) throw new Error("Invalid pairing");
+    check();
+    const verify = async () => {
+      if ((await vault.getMcpToken(id)) !== token)
+        throw new Error("Pairing changed");
+      check();
+    };
+    const commit = async (verifyInstalled: () => Promise<void>) => {
+      check();
+      let publishing = false;
+      try {
+        if (!existing) await vault.saveMcpToken(token, id);
+        await verify();
+        await verifyInstalled();
+        check();
+        if (existing) return;
+        set("last." + client, "0");
+        publishing = true;
+        set("paired." + client, true);
+        this.revoked.delete(client);
+      } catch (error) {
+        if (existing) throw error;
+        if (publishing) {
+          this.revoked.add(client);
+          try {
+            set("paired." + client, false);
+          } catch {
+            // Still invalidate the credential if preferences are unavailable.
+          }
+        }
+        // Do not discard a replacement credential written by another setup.
+        if ((await vault.getMcpToken(id).catch(() => "")) === token)
+          await vault.saveMcpToken("", id).catch(() => {});
+        throw error;
+      }
+    };
+    return { existing, token, check, verify, commit };
+  }
+  verification(client: string) {
+    if (
+      !this.active() ||
+      !listeningPort() ||
+      !isMcpAgent(client) ||
+      !this.paired(client)
+    )
+      throw new Error("Unavailable");
+    return verificationGuide(chinese());
+  }
   pair(client: string) {
     return this.stage(client, true);
   }
@@ -254,42 +332,39 @@ export class ResearchServer {
     return this.stage(client, false);
   }
   private async stage(client: string, create: boolean) {
+    const port = listeningPort();
     if (
       !this.active() ||
       this.busy ||
       this.updates.synchronizing ||
-      !listeningPort() ||
+      !port ||
       !isMcpAgent(client)
     )
       throw new Error("Unavailable");
     this.busy = true;
-    const vault = this.deps.vault;
     try {
-      const existing = paired(client);
-      if (!existing && !create) throw new Error("Not paired");
+      if (!this.paired(client) && !create) throw new Error("Not paired");
+      const { token, check, commit } = await this.beginPairing(client, port);
       const files = this.deps.files();
       const assets = await this.assets();
-      const token = existing
-        ? await vault.getMcpToken(key(client))
-        : randomToken();
-      if (!/^[a-f0-9]{32}$/.test(token))
-        throw new Error("Revoke and pair again");
-      if (!existing) await vault.saveMcpToken(token, key(client));
+      const guide = setupGuide(files, client, chinese());
+      const { restore, verifyInstalled } = await stageSetup(
+        files,
+        client,
+        token,
+        "http://127.0.0.1:" + port + route,
+        assets,
+        check,
+      );
       try {
-        await stageSetup(files, client, token, this.status().url, assets);
-        if (!this.active()) throw new Error("Stopped");
-        if (!existing) {
-          set("last." + client, "0");
-          set("paired." + client, true);
-        }
-        return setupGuide(files, client, chinese());
+        await commit(verifyInstalled);
+        return guide;
       } catch (error) {
-        if (!existing) {
-          await vault.saveMcpToken("", key(client)).catch(() => {});
-          await clearSecrets(files, client).catch(() => {});
-        }
+        await restore();
         throw error;
       }
+    } catch {
+      throw new Error("Could not prepare pairing files");
     } finally {
       this.busy = false;
     }
@@ -304,18 +379,30 @@ export class ResearchServer {
       throw new Error("Unavailable");
     this.busy = true;
     try {
-      set("paired." + client, false);
-      this.generations.set(client, (this.generations.get(client) ?? 0) + 1);
-      set("last." + client, "0");
-      const results = await Promise.allSettled([
-        this.deps.vault.saveMcpToken("", key(client)),
-        clearSecrets(this.deps.files(), client),
-      ]);
-      if (results.some((r) => r.status === "rejected"))
-        throw new Error("Pairing revoked. Check local files.");
+      await this.clearPairing(client);
     } finally {
       this.busy = false;
     }
+  }
+
+  private async clearPairing(client: McpAgent) {
+    // Block access immediately, even if a preference or the vault is locked.
+    this.revoked.add(client);
+    delete this.diagnostics[client];
+    this.generations.set(client, (this.generations.get(client) ?? 0) + 1);
+    const cleanup = [
+      () => set("paired." + client, false),
+      () => set("last." + client, "0"),
+      () => this.deps.vault.saveMcpToken("", key(client)),
+      () => clearSecrets(this.deps.files(), client),
+    ];
+    const results = await Promise.allSettled(
+      cleanup.map(async (action) => action()),
+    );
+    if (results[0].status === "rejected")
+      throw new Error("Access blocked. Could not persist revocation.");
+    if (results.some((r) => r.status === "rejected"))
+      throw new Error("Pairing revoked. Check local files.");
   }
 
   private async receive(
@@ -336,7 +423,7 @@ export class ResearchServer {
     const auth = /^Bearer zt3\.([a-z0-9-]+)\.([a-f0-9]{32})$/i.exec(
       headers.authorization ?? "",
     );
-    if (!auth || !isMcpAgent(auth[1]) || !paired(auth[1])) return 401;
+    if (!auth || !isMcpAgent(auth[1]) || !this.paired(auth[1])) return 401;
     const client = auth[1];
     const revision = this.revision;
     const generation = this.generations.get(client);
@@ -344,9 +431,10 @@ export class ResearchServer {
       if (
         !this.active() ||
         this.endpoint !== endpoint ||
+        listeningPort() !== port ||
         this.revision !== revision ||
         this.generations.get(client) !== generation ||
-        !paired(client)
+        !this.paired(client)
       )
         throw new ResearchError("Access changed. Check ZoTracer permissions.");
     };
@@ -357,6 +445,11 @@ export class ResearchServer {
         return 401;
       await this.updates.ready;
       check();
+      // Retain only in-memory timestamps. Revocation detaches this object so
+      // a delayed response cannot update a later pairing of the same client.
+      const diagnostics: ConnectionDiagnostics = (this.diagnostics[client] ??=
+        {});
+      diagnostics.authenticatedAt = Date.now();
       const definitions = this.updates.definitions;
       const permissions = this.status();
       const available = tools.filter(
@@ -365,6 +458,10 @@ export class ResearchServer {
       return await dispatchResearch(req, {
         definitions,
         available: applyDefinitions(definitions, available),
+        onToolsSuccess(method) {
+          if (method === "tools/list") diagnostics.listedAt = Date.now();
+          else diagnostics.calledAt = Date.now();
+        },
         skill: async () => {
           const { skill } = await this.assets();
           check();
@@ -378,7 +475,13 @@ export class ResearchServer {
             );
           if (write) this.writing = true;
           try {
-            return await this.run(client, tool, args, check);
+            return await this.run(client, tool, args, () => {
+              check();
+              if (tool.permission !== "read" && get(tool.permission) !== true)
+                throw new ResearchError(
+                  "Access changed. Check ZoTracer permissions.",
+                );
+            });
           } finally {
             if (write) this.writing = false;
           }
@@ -398,6 +501,7 @@ export class ResearchServer {
     checkAccess: () => void,
   ) {
     checkAccess();
+    const tracking = get("tracking") !== false;
     if (
       tool.permission === "write" &&
       !this.deps.approve(client, tool.name, args)
@@ -405,6 +509,7 @@ export class ResearchServer {
       throw new ResearchError(
         "Save cancelled. Keep the draft without retrying.",
       );
+    checkAccess();
     const libraryID = Zotero.Libraries.userLibraryID;
     const generation = this.generations.get(client);
     const exclusions = Zotero.Prefs.get(COLLECTION_PREF, true);
@@ -444,7 +549,8 @@ export class ResearchServer {
       tool.permission !== "context" &&
       this.active() &&
       this.generations.get(client) === generation &&
-      paired(client) &&
+      this.paired(client) &&
+      tracking &&
       get("tracking") !== false
     ) {
       const keys = [...new Set(result.itemKeys ?? [])];
@@ -475,7 +581,7 @@ export class ResearchServer {
         if (
           this.active() &&
           this.generations.get(client) === generation &&
-          paired(client)
+          this.paired(client)
         )
           set("last." + client, String(Date.now()));
       } catch {

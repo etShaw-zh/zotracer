@@ -1,7 +1,7 @@
 import type { AIStorage } from "./aiStorage";
 import { MCP_CLIENTS } from "./db/mcp";
 import { hookConfig, deepSeekPatch, type Client } from "./mcpConfig";
-import type { ConnectorFiles } from "./mcpFiles";
+import { checkPrivateDirectory, type ConnectorFiles } from "./mcpFiles";
 import { mcpPort, validPort } from "./mcpPort";
 
 const clients = MCP_CLIENTS.filter((id): id is Client => id !== "proxy");
@@ -575,6 +575,7 @@ export class McpConnectors {
     if (!client) throw new Error("Unknown connector");
     if (switchProfile && !connect) throw new Error("Invalid profile switch");
     const f = this.files;
+    if (connect) await checkPrivateDirectory(f, f.root);
     const locations = paths(f);
     const node = await locations.node();
     let plan, configs;

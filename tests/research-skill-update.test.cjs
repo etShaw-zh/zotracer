@@ -181,6 +181,7 @@ function fixture(customHome = "") {
   const { syncSkillCopies } = moduleFor(links);
   const files = {
     join: path.join,
+    parent: path.dirname,
     home: "/home/user",
     profile: "/dev profile",
     env: (key) => (key === "CODEX_HOME" ? customHome : ""),

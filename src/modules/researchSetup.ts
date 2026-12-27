@@ -1,5 +1,5 @@
 import skillMetadata from "../../components/skill.json";
-import type { ConnectorFiles } from "./mcpFiles";
+import { checkPrivateDirectory, type ConnectorFiles } from "./mcpFiles";
 import type { McpAgent } from "./db/mcp";
 
 export const skillVersion = skillMetadata.version;
@@ -30,8 +30,8 @@ export async function packagedAssets(): Promise<Assets> {
   return { skill: JSON.parse(skill), bridge };
 }
 
-// A profile-scoped staging area. Only the user's agent (or the user) merges
-// the fragments into the actual client. Nothing secret enters the clipboard.
+// Manual setup uses a profile-scoped staging area. The native installer
+// does not need a staging folder or a copy of the skill.
 const clients: Record<McpAgent, string> = {
   codex: "Codex",
   "claude-code": "Claude Code",
@@ -91,19 +91,15 @@ export function setupGuide(
       ].join("\n");
 }
 
-export async function stageSetup(
-  files: ConnectorFiles,
-  client: McpAgent,
-  token: string,
-  url: string,
-  assets: Assets,
-) {
-  const root = directory(files, client);
-  const authorization = "Bearer zt3." + client + "." + token;
+export function pairingAuthorization(client: McpAgent, token: string) {
+  return "Bearer zt3." + client + "." + token;
+}
+
+const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
+const section = "[mcp_servers.zotracer]\n";
+function credentialFiles(client: McpAgent, token: string, url: string) {
+  const authorization = pairingAuthorization(client, token);
   const headers = { Authorization: authorization };
-  const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
-  const command = files.win ? "python" : "python3";
-  const args = ["-IB", files.join(root, "zotracer-stdio.py")];
   const http =
     client === "gemini-cli"
       ? { httpUrl: url, headers }
@@ -112,12 +108,9 @@ export async function stageSetup(
         : { type: "http", url, headers };
   const contents: Record<string, string> = {
     "connection.json": json({ url, headers }),
-    "zotracer-stdio.py": assets.bridge,
     "http.json": json({ mcpServers: { zotracer: http } }),
-    "stdio.json": json({ mcpServers: { zotracer: { command, args } } }),
   };
   if (client === "codex") {
-    const section = "[mcp_servers.zotracer]\n";
     contents["http.toml"] =
       section +
       "url = " +
@@ -125,6 +118,29 @@ export async function stageSetup(
       "\nhttp_headers = { Authorization = " +
       JSON.stringify(authorization) +
       " }\n";
+  }
+  return contents;
+}
+
+export async function stageSetup(
+  files: ConnectorFiles,
+  client: McpAgent,
+  token: string,
+  url: string,
+  assets: Assets,
+  check: () => void = () => {},
+) {
+  const root = directory(files, client);
+  await checkPrivateDirectory(files, root);
+  check();
+  const command = files.win ? "python" : "python3";
+  const args = ["-IB", files.join(root, "zotracer-stdio.py")];
+  const contents: Record<string, string> = {
+    ...credentialFiles(client, token, url),
+    "zotracer-stdio.py": assets.bridge,
+    "stdio.json": json({ mcpServers: { zotracer: { command, args } } }),
+  };
+  if (client === "codex") {
     contents["stdio.toml"] =
       section +
       "command = " +
@@ -147,34 +163,67 @@ export async function stageSetup(
     text: file.text,
   }));
   const copies = await Promise.all(resources.map((f) => files.read(f.path)));
+  const prepared = await Promise.all(
+    Object.entries(contents).map(async ([name, value]) => {
+      const path = files.join(root, name);
+      return { path, value, before: await files.read(path) };
+    }),
+  );
+  const verifyInstalled = async () => {
+    await checkPrivateDirectory(files, root);
+    for (const { path, value } of prepared)
+      if ((await files.read(path)) !== value)
+        throw new Error("Pairing files changed");
+  };
   const rollback: Array<() => Promise<void>> = [];
+  const restore = async () => {
+    // Undo only writes from this attempt, and only while their values match.
+    for (const undo of rollback.reverse()) await undo().catch(() => {});
+  };
   try {
-    for (const [name, value] of Object.entries(contents)) {
-      const path = files.join(root, ...name.split("/"));
-      const before = await files.read(path);
+    for (const { path, value, before } of prepared) {
       if (before === value) continue;
+      check();
       await files.write(path, value, before);
       rollback.push(() => files.write(path, before, value));
     }
     if (copies.every((value) => value === undefined)) {
       for (const { path, text } of resources) {
+        check();
         await files.write(path, text, undefined);
         rollback.push(() => files.write(path, undefined, text));
       }
     }
+    check();
+    return { restore, verifyInstalled };
   } catch (error) {
-    for (const undo of rollback.reverse()) await undo().catch(() => {});
+    await restore();
     throw error;
   }
 }
 
 export async function clearSecrets(files: ConnectorFiles, client: McpAgent) {
+  const root = directory(files, client);
+  await checkPrivateDirectory(files, root);
   let failed = false;
   for (const name of ["connection.json", "http.json", "http.toml"]) {
-    const path = files.join(directory(files, client), name);
+    const path = files.join(root, name);
     try {
       const prev = await files.read(path);
-      if (prev !== undefined) await files.write(path, undefined, prev);
+      if (!prev?.includes(pairingAuthorization(client, ""))) continue;
+      // Reconstruct our exact template. A credential in an edited document
+      // is not permission to delete the rest of the user's file.
+      const token = /Bearer zt3\.[a-z0-9-]+\.([a-f0-9]{32})/.exec(prev)?.[1];
+      const host = /http:\/\/127\.0\.0\.1:\d{1,5}/.exec(prev)?.[0];
+      if (
+        !token ||
+        !host ||
+        credentialFiles(client, token, host + route)[name] !== prev
+      ) {
+        failed = true;
+        continue;
+      }
+      await files.write(path, undefined, prev);
     } catch {
       failed = true;
     }

@@ -31,7 +31,10 @@ function fixture() {
     events = [];
   const files = {
     profile: "/dev profile",
+    root: "/dev profile/zotracer-mcp",
     join: path.posix.join,
+    parent: path.posix.dirname,
+    exists: async (p) => disk.has(p),
     read: async (p) => disk.get(p),
     write: async (p, v, prev) => {
       assert.equal(disk.get(p), prev);
@@ -94,12 +97,14 @@ function fixture() {
       }),
     },
   };
-  const server = new ResearchServer(db, tracker, "test", {
-    vault,
-    files: () => files,
-    assets: () => bundle,
-    approve: () => false,
-  });
+  const createServer = () =>
+    new ResearchServer(db, tracker, "test", {
+      vault,
+      files: () => files,
+      assets: () => bundle,
+      approve: () => false,
+    });
+  const server = createServer();
   const content = (id, file) =>
     disk.get("/dev profile/zotracer-research/" + id + "/" + file);
   const auth = (id) =>
@@ -121,10 +126,12 @@ function fixture() {
     rpc("tools/call", { name, arguments: args });
   return {
     server,
+    createServer,
     Zotero,
     tracker,
     events,
     secrets,
+    disk,
     files,
     auth,
     content,
@@ -198,6 +205,86 @@ test("all 10 agents get separate private bundles, safe setup text and revocable 
   assert.equal(endpoints[route], undefined);
 });
 
+test("a failed manual setup restores prior files without deleting concurrent edits or reporting their contents", async () => {
+  const { server, files, disk, secrets } = fixture();
+  await server.setEnabled(true);
+  const dir = "/dev profile/zotracer-research/codex/";
+  disk.set(dir + "connection.json", "original");
+  disk.set(dir + "http.toml", "unrelated");
+  const write = files.write;
+  files.write = async (p, value, before) => {
+    if (p.endsWith("/http.json") && value !== undefined) {
+      disk.set(p, "new edit");
+      throw Error("PRIVATE");
+    }
+    await write(p, value, before);
+  };
+  await assert.rejects(server.pair("codex"), (error) => !/PRIVATE/.test(error));
+  assert.deepEqual(
+    disk,
+    new Map([
+      [dir + "connection.json", "original"],
+      [dir + "http.toml", "unrelated"],
+      [dir + "http.json", "new edit"],
+    ]),
+  );
+  assert.ok(!secrets.get("research/codex"));
+  assert.equal(server.status().paired.length, 0);
+});
+
+test("a changed listener rolls back fresh and refreshed pairing files without changing the prior grant", async () => {
+  for (const existing of [false, true]) {
+    const { server, files, disk, secrets, Zotero } = fixture();
+    await server.setEnabled(true);
+    if (existing) await server.pair("codex");
+    const initial = new Map(disk);
+    const credential = secrets.get("research/codex");
+    Zotero.Server.port = 23119;
+    const write = files.write;
+    files.write = async (...args) => {
+      await write(...args);
+      if (args[0].endsWith("http.toml")) Zotero.Server.port = 23456;
+    };
+    await assert.rejects(
+      existing ? server.instructions("codex") : server.pair("codex"),
+    );
+    assert.equal(disk.size, initial.size);
+    for (const [p, value] of initial) assert.ok(disk.get(p) === value);
+    assert.ok((secrets.get("research/codex") || "") === (credential || ""));
+    assert.equal(server.status().paired.includes("codex"), existing);
+  }
+});
+
+test("manual pairing refuses project folders while revocation still denies access", async () => {
+  const { server, disk, rpc } = fixture();
+  await server.setEnabled(true);
+  const git = "/dev profile/zotracer-research/codex/.git";
+  disk.set(git, "repository");
+  await assert.rejects(server.pair("codex"));
+  assert.deepEqual([...disk.keys()], [git]);
+  disk.delete(git);
+  await server.pair("codex");
+  disk.set(git, "repository");
+  await assert.rejects(server.revoke("codex"), /revoked/);
+  assert.equal((await rpc("ping")).status, 401);
+});
+
+test("revocation invalidates access without deleting edited or unrelated staging files", async () => {
+  const { server, disk, content, message, endpoints } = fixture();
+  await server.setEnabled(true);
+  await server.pair("codex");
+  const ping = message("ping");
+  const dir = "/dev profile/zotracer-research/codex/";
+  const edited = content("codex", "http.toml") + "# PRIVATE\n";
+  disk.set(dir + "http.toml", edited);
+  disk.set(dir + "http.json", "unrelated");
+  await assert.rejects(server.revoke("codex"), /revoked/);
+  assert.ok(content("codex", "http.toml") === edited);
+  assert.equal(content("codex", "http.json"), "unrelated");
+  assert.equal(content("codex", "connection.json"), undefined);
+  assert.equal(await new endpoints[route]().init(ping), 401);
+});
+
 test("pairing guides preserve tool preferences and separate third-party tracking from built-in checks", async () => {
   const { server, Zotero, events } = fixture();
   await server.setEnabled(true);
@@ -258,6 +345,131 @@ test("setup guides forbid exposing credentials and require a native, separately 
     );
   }
   assert.equal(events.length, 0);
+});
+
+test("modern discovery follows live grants without recording checks or allowing revoked tools", async () => {
+  const { server, auth, rpc, events } = fixture();
+  await server.setEnabled(true);
+  await server.pair("codex");
+  await server.pair("deepseek-harness");
+  const version = "2026-07-28";
+  const call = (method, params = {}) =>
+    rpc(
+      method,
+      {
+        ...params,
+        _meta: { "io.modelcontextprotocol/protocolVersion": version },
+      },
+      {
+        authorization: auth("deepseek-harness"),
+        "mcp-protocol-version": version,
+        "mcp-method": method,
+        "mcp-name": params.name,
+      },
+    );
+  for (const allowed of [false, true, false]) {
+    await server.setPermission("context", allowed);
+    await server.setPermission("write", allowed);
+    const { result } = await call("tools/list");
+    assert.equal(result.cacheScope, "private");
+    assert.equal(result.ttlMs, 0);
+    assert.equal(result.tools.length, allowed ? 19 : 7);
+    for (const name of ["save_note", "get_research_profile"])
+      assert.equal(
+        result.tools.some((tool) => tool.name === name),
+        allowed,
+      );
+  }
+  const stale = await call("tools/call", {
+    name: "save_note",
+    arguments: { title: "Test", content: "Do not save" },
+  });
+  assert.equal(stale.error.code, -32602);
+  const { diagnostics } = server.status();
+  assert.ok(diagnostics["deepseek-harness"].listedAt > 0);
+  assert.equal(diagnostics["deepseek-harness"].calledAt, undefined);
+  assert.equal(diagnostics.codex, undefined);
+  assert.equal(events.length, 0);
+});
+
+test("connection diagnostics distinguish authentication, listing and successful calls without activity tracking", async () => {
+  const { server, rpc, call, events, auth } = fixture();
+  await server.setEnabled(true);
+  await server.setPermission("tracking", false);
+  await server.pair("codex");
+  await server.pair("cursor");
+  const status = () => server.status().diagnostics;
+  assert.deepEqual(Object.keys(status()), []);
+  const wrong = auth("cursor").replace("cursor", "codex");
+  assert.equal(
+    (await rpc("tools/list", {}, { authorization: wrong })).status,
+    401,
+  );
+  assert.equal((await rpc("ping", {}, { origin: "null" })).status, 403);
+  assert.deepEqual(Object.keys(status()), []);
+
+  // A valid credential alone does not prove protocol negotiation succeeded.
+  const invalid = await rpc(
+    "tools/list",
+    {},
+    { "mcp-protocol-version": "bogus" },
+  );
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(Object.keys(status().codex), ["authenticatedAt"]);
+  assert.ok(status().codex.authenticatedAt > 0);
+  assert.equal((await rpc("tools/list")).result.tools.length, 7);
+  assert.ok(status().codex.listedAt > 0);
+  await server.setPermission("write", true);
+  const cancelled = await call("save_note", {
+    title: "Draft",
+    content: "PRIVATE",
+  });
+  assert.equal(cancelled.result.isError, true);
+  assert.equal(status().codex.calledAt, undefined);
+
+  await call("search_papers", { limit: 1 });
+  await server.setPermission("context", true);
+  const profile = await rpc(
+    "tools/call",
+    { name: "get_research_profile" },
+    {
+      authorization: auth("cursor"),
+    },
+  );
+  assert.equal(profile.result.structuredContent.core[0], "Topic");
+  const snapshot = status();
+  assert.ok(snapshot.codex.calledAt > 0);
+  assert.ok(snapshot.cursor.calledAt > 0);
+  assert.equal(snapshot.cursor.listedAt, undefined);
+  assert.deepEqual(Object.keys(snapshot.codex).sort(), [
+    "authenticatedAt",
+    "calledAt",
+    "listedAt",
+  ]);
+  assert.ok(Object.values(snapshot.codex).every(Number.isSafeInteger));
+  snapshot.codex.calledAt = 0;
+  assert.ok(status().codex.calledAt > 0);
+  assert.equal(events.length, 0);
+  assert.deepEqual(Object.keys(server.status().last), []);
+  await server.revoke("codex");
+  await server.pair("codex");
+  assert.equal(status().codex, undefined);
+  assert.ok(status().cursor.calledAt > 0);
+});
+
+test("only the last recorded activity survives a server restart", async () => {
+  const { server, createServer, call } = fixture();
+  await server.setEnabled(true);
+  await server.pair("codex");
+  await call("search_papers");
+  const recordedAt = server.status().last.codex;
+  assert.ok(recordedAt > 0);
+  assert.ok(server.status().diagnostics.codex.calledAt > 0);
+  server.stop();
+  const restarted = createServer();
+  assert.equal(restarted.status().last.codex, recordedAt);
+  assert.deepEqual(Object.keys(restarted.status().diagnostics), []);
+  restarted.stop();
 });
 
 test("read-only native search records one attributed call without hook or self-tracking", async () => {
@@ -367,6 +579,7 @@ test("reject untrusted and stale requests, redact backend errors and enforce sch
   };
   const failed = await call("search_papers");
   assert.equal(failed.result.isError, true);
+  assert.equal(server.status().diagnostics.codex.calledAt, undefined);
   assert.doesNotMatch(JSON.stringify(failed), /PRIVATE/);
   Zotero.DB.queryAsync = async () => {
     await server.revoke("codex");
@@ -471,6 +684,53 @@ test("revocation during a delayed history write prevents returning the paper", a
   }
 });
 
+test("a revoked grant or changed listener during a read withholds results and success diagnostics", async () => {
+  for (const change of ["permission", "port"]) {
+    const { server, Zotero, call } = fixture();
+    await server.setEnabled(true);
+    await server.pair("codex");
+    await server.setPermission("context", true);
+    server.db.radar.readProfileSnapshot = async () => {
+      if (change === "port") Zotero.Server.port = 23119;
+      else
+        Zotero.Prefs.set("extensions.zotero.zotracer.research.context", false);
+      return { profile: { core: ["PRIVATE"] }, cached: true };
+    };
+    const reply = await call("get_research_profile");
+    assert.equal(reply.result.isError, true);
+    assert.doesNotMatch(JSON.stringify(reply), /PRIVATE/);
+    assert.equal(server.status().diagnostics.codex.calledAt, undefined);
+  }
+});
+
+test("enabling tracking during an already committed save preserves its receipt without retrospective recording", async () => {
+  const { server, Zotero, call, events } = fixture();
+  await server.setEnabled(true);
+  await server.pair("codex");
+  await server.setPermission("write", true);
+  await server.setPermission("tracking", false);
+  server.deps.approve = () => true;
+  Zotero.DB.queryAsync = async (sql) => {
+    assert.match(sql, /^SELECT /);
+    return [];
+  };
+  Zotero.Item = class {
+    setNote() {}
+    getNoteTitle() {
+      return "Draft";
+    }
+    async saveTx() {
+      this.id = 2;
+      this.key = "NOTE0002";
+      await server.setPermission("tracking", true);
+    }
+  };
+  const reply = await call("save_note", { title: "Draft", content: "Note" });
+  assert.equal(reply.result.structuredContent.created, true);
+  assert.equal(events.length, 0);
+  assert.equal(server.status().last.codex, undefined);
+});
+
 test("an unavailable activity log preserves search results and successful save receipts", async () => {
   const { server, tracker, call, Zotero } = fixture();
   await server.setEnabled(true);
@@ -509,6 +769,7 @@ test("an unavailable activity log preserves search results and successful save r
   assert.doesNotMatch(JSON.stringify(receipt), /private history/);
   assert.equal(saved, 1);
   assert.equal(server.status().last.codex, undefined);
+  assert.ok(server.status().diagnostics.codex.calledAt > 0);
 });
 
 test("a client revocation does not cancel another client's in-flight request or update a new pairing", async () => {
@@ -531,6 +792,30 @@ test("a client revocation does not cancel another client's in-flight request or 
   };
   assert.equal((await call("search_papers")).result.isError, true);
   assert.equal(server.status().last.codex, undefined);
+  assert.equal(server.status().diagnostics.codex, undefined);
+});
+
+test("revocation still blocks access and runs each cleanup when preference storage fails", async () => {
+  const { server, secrets, content, Zotero, message, endpoints } = fixture();
+  await server.setEnabled(true);
+  await server.pair("codex");
+  const ping = message("ping");
+  const set = Zotero.Prefs.set;
+  Zotero.Prefs.set = () => {
+    throw Error("PRIVATE");
+  };
+  await assert.rejects(
+    server.revoke("codex"),
+    (error) => !/PRIVATE/.test(error),
+  );
+  assert.equal(server.status().paired.length, 0);
+  assert.equal(await new endpoints[route]().init(ping), 401);
+  assert.ok(!secrets.get("research/codex"));
+  assert.equal(content("codex", "connection.json"), undefined);
+  Zotero.Prefs.set = set;
+  await server.pair("codex");
+  assert.equal(await new endpoints[route]().init(ping), 401);
+  assert.equal((await new endpoints[route]().init(message("ping")))[0], 200);
 });
 
 test("revocation denies access and attempts all secret files even on cleanup failure", async () => {
@@ -667,7 +952,8 @@ test("a skill install and revert refresh the existing client's resource and pair
   const token = auth("codex");
   const read = async () =>
     (await rpc("resources/read", { uri: file.uri })).result.contents[0].text;
-  const before = server.status();
+  const { diagnostics: initial, ...before } = server.status();
+  assert.deepEqual(Object.keys(initial), []);
   assert.equal(await read(), original);
   await server.updates.install("skill");
   assert.equal(server.updates.getState().skill.status, "installed");
@@ -679,6 +965,8 @@ test("a skill install and revert refresh the existing client's resource and pair
   assert.equal(await read(), original);
   assert.equal(content("codex", "zotracer-research/SKILL.md"), original);
   assert.equal(auth("codex"), token);
-  assert.deepEqual(server.status(), before);
+  const { diagnostics, ...after } = server.status();
+  assert.deepEqual(Object.keys(diagnostics.codex), ["authenticatedAt"]);
+  assert.deepEqual(after, before);
   assert.equal(events.length, 0);
 });

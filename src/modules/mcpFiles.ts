@@ -1,5 +1,6 @@
 // Keep platform I/O behind an injectable boundary. Detection only probes known
 // paths. Configuration writes are conditional on the exact snapshot we read.
+export const MAX_CONFIG_BYTES = 4 * 1024 * 1024;
 export interface ConnectorFiles {
   home: string;
   root: string;
@@ -8,7 +9,9 @@ export interface ConnectorFiles {
   mac: boolean;
   env(name: string): string;
   join(...parts: string[]): string;
+  parent(path: string): string | null;
   exists(path: string): Promise<boolean>;
+  checkPath?(path: string): void;
   childNames?(path: string): Promise<string[]>;
   removeEmptyDirectory?(path: string): Promise<void>;
   executable?(path: string): Promise<boolean>;
@@ -20,6 +23,21 @@ export interface ConnectorFiles {
   ): Promise<void>;
   script(name?: "mcp-activity.cjs" | "kujenga-mcp.py"): Promise<string>;
   nodeVersions?(): Promise<string[]>;
+}
+
+// A profile or client folder can be nested inside a checkout. A worktree
+// marker may be either a file or a directory. Never read its contents.
+export async function checkPrivateDirectory(f: ConnectorFiles, dir: string) {
+  f.checkPath?.(dir);
+  let current = dir;
+  for (;;) {
+    if (await f.exists(f.join(current, ".git")))
+      throw new Error("Project directory");
+    const parent = f.parent(current);
+    if (!parent || parent === current) break;
+    current = parent;
+  }
+  f.checkPath?.(dir);
 }
 
 export function localConnectorFiles(): ConnectorFiles {
@@ -38,17 +56,25 @@ export function localConnectorFiles(): ConnectorFiles {
   const profile = directory("ProfD");
   const root = paths.join(profile, "zotracer-mcp");
   const exists = (path: string) => io.exists(path);
-  const check = (path: string) => {
-    // Avoid replacing symlinked dotfiles, e.g. settings managed by a dotfile tool.
-    const file = Zotero.File.pathToFile(path);
-    if (file.exists() && file.isSymlink())
-      throw new Error("Linked configuration");
-  };
+  function checkPath(path: string) {
+    for (let file = Zotero.File.pathToFile(path); file; file = file.parent) {
+      // A dangling symlink reports exists() === false. On a genuinely
+      // absent path isSymlink() may instead throw.
+      let linked;
+      try {
+        linked = file.isSymlink();
+      } catch (error) {
+        if (file.exists()) throw error;
+        continue;
+      }
+      if (linked) throw new Error("Linked configuration");
+    }
+  }
   async function read(path: string) {
     if (!(await exists(path))) return undefined;
-    check(path);
+    checkPath(path);
     const info = await io.stat(path);
-    if (info.type !== "regular" || (info.size ?? 0) > 4 * 1024 * 1024)
+    if (info.type !== "regular" || (info.size ?? 0) > MAX_CONFIG_BYTES)
       throw new Error("Unsupported configuration");
     return io.readUTF8(path);
   }
@@ -60,9 +86,11 @@ export function localConnectorFiles(): ConnectorFiles {
     mac: !!Zotero.isMac,
     env: (key) => environment.get(key) || "",
     join: (...parts) => paths.join(...parts),
+    parent: (path) => paths.parent(path),
     exists,
+    checkPath,
     async childNames(path) {
-      check(path);
+      checkPath(path);
       if (!(await exists(path))) return [];
       return (await io.getChildren(path)).map((child) => paths.filename(child));
     },
@@ -92,9 +120,10 @@ export function localConnectorFiles(): ConnectorFiles {
     async write(path, value, expected) {
       const parent = paths.parent(path);
       if (!parent) throw new Error("Missing parent directory");
-      check(parent);
+      checkPath(path);
       if ((await read(path)) !== expected)
         throw new Error("Configuration changed");
+      checkPath(path);
       if (value === undefined) {
         if (expected !== undefined) await io.remove(path);
         return;
@@ -104,7 +133,7 @@ export function localConnectorFiles(): ConnectorFiles {
         ignoreExisting: true,
         permissions: 0o700,
       });
-      check(parent);
+      checkPath(parent);
       if (parent === root && !Zotero.isWin)
         await io.setPermissions(root, 0o700);
       // The file is private before the first byte is written, including for
@@ -115,11 +144,15 @@ export function localConnectorFiles(): ConnectorFiles {
         0o600,
       );
       try {
+        checkPath(temp);
         await io.writeUTF8(temp, value, { mode: "overwrite" });
         if ((await read(path)) !== expected)
           throw new Error("Configuration changed");
+        checkPath(temp);
+        checkPath(path);
         await io.move(temp, path, { noOverwrite: expected === undefined });
       } finally {
+        checkPath(temp);
         await io.remove(temp, { ignoreAbsent: true }).catch(() => {});
       }
     },
