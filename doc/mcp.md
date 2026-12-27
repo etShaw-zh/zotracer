@@ -65,6 +65,8 @@ ZoTracer 只对符合记录条件且未声明来源的标准 `curl` 请求进行
 
 ### MCP 接入
 
+本节介绍 **第三方 MCP 追踪**。要使用内置 **ZoTracer MCP**，请查看[首次接入](research-mcp.md#首次接入)。Codex 和 WorkBuddy 可直接在插件中 **预览接入**，确认后由插件在本机合并个人配置。内置服务自行记录调用，无需添加追踪钩子。
+
 **让 Agent 帮你配置**　打开[客户端列表](#client-configuration)，选择你正在使用的 Agent，展开该客户端的配置指令，复制中文代码块并发给它。首次验证只做一次只读检索。已验证成功后，可跳过下面的接入步骤。
 
 请在运行 Zotero 的电脑上安装 Node.js，并使用下方列出的客户端之一，或通过[通用代理接口](#proxy)上报。此功能默认关闭。先确认客户端已经能通过下表中的服务查询文献。ZoTracer 只接收接入后的调用，无需向它提供模型密钥或 Zotero Web API 密钥。
@@ -188,6 +190,8 @@ The stock Skill uses a `codex-` session prefix for imports even when another age
 Independent Pyzotero scripts still count per successful request. Use `X-ZoTracer-Agent` to label their source. Pausing MCP receiving or disconnecting Codex in ZoTracer restores per-request local API tracking for the launcher. An untrusted or failing hook can still lose a report while paired. Check the connector before relying on the counts.
 
 ### MCP setup
+
+This section covers **Third-party MCP tracking**. For the built-in **ZoTracer MCP**, see [Pair and verify](research-mcp.md#pair-and-verify). Codex and WorkBuddy users can choose **Preview setup** and confirm a local update to personal settings. The built-in service tracks calls directly and needs no reporting hook.
 
 **Ask your agent to set up tracking.** Choose your agent in the [client list](#client-configuration). Expand its setup prompt and copy the English block into that client. The prompt checks one read-only search. Once you verify the activity, you can skip the connection steps below.
 

@@ -1,3 +1,8 @@
+import {
+  personalPlan,
+  supportsConfiguration,
+  type ConfigurationPreview,
+} from "./researchConfig";
 import { ResearchUpdates } from "./researchUpdates";
 import { primarySkill } from "./researchUpdateFeed";
 import { openSkillFolder } from "./skillFolder";
@@ -99,6 +104,10 @@ export class ResearchServer {
   private paired = (client: McpAgent) =>
     !this.revoked.has(client) && get("paired." + client) === true;
   private diagnostics: Partial<Record<McpAgent, ConnectionDiagnostics>> = {};
+  private undo = new Map<
+    McpAgent,
+    { restore: () => Promise<void>; created: boolean }
+  >();
   private busy = false;
   private running = 0;
   private writing = false;
@@ -189,6 +198,7 @@ export class ResearchServer {
   stop() {
     this.updates.stop();
     this.unregister();
+    this.undo.clear();
     this.diagnostics = {};
     this.stopped = true;
   }
@@ -211,6 +221,8 @@ export class ResearchServer {
       paired: clients,
       last,
       diagnostics,
+      configurable: MCP_CLIENTS.filter(supportsConfiguration),
+      undoable: clients.filter((client) => this.undo.has(client)),
       skillVersion: this.updates.getState().skill.version,
       mcpVersion: this.updates.getState().mcp.version,
     };
@@ -315,6 +327,71 @@ export class ResearchServer {
     };
     return { existing, token, check, verify, commit };
   }
+
+  // A native preview keeps configuration and credentials in this process.
+  // Neither the manual pairing package nor a skill copy is needed here.
+  async configure(
+    client: string,
+    confirm: (preview: ConfigurationPreview) => boolean,
+  ) {
+    const port = listeningPort();
+    if (
+      !this.active() ||
+      !port ||
+      this.busy ||
+      this.updates.synchronizing ||
+      !supportsConfiguration(client)
+    )
+      throw new Error("Unavailable");
+    this.busy = true;
+    try {
+      const { existing, token, check, verify, commit } =
+        await this.beginPairing(client, port);
+      const plan = await personalPlan(this.deps.files(), client, port, token);
+      check();
+      if (confirm(plan.preview) !== true) return "cancelled";
+      check();
+      if (existing) await verify();
+      let restore;
+      try {
+        restore = await plan.apply(check);
+        await commit(plan.verifyInstalled);
+        if (!restore) return "current";
+        this.undo.set(client, { restore, created: !existing });
+        return "applied";
+      } catch (error) {
+        if (restore) await plan.rollback().catch(() => {});
+        throw error;
+      }
+    } catch {
+      // Parsing and filesystem exceptions can contain configuration text.
+      throw new Error("Could not configure client");
+    } finally {
+      this.busy = false;
+    }
+  }
+  async undoConfiguration(client: string) {
+    if (
+      !supportsConfiguration(client) ||
+      this.stopped ||
+      this.busy ||
+      this.updates.synchronizing ||
+      !this.paired(client)
+    )
+      throw new Error("Unavailable");
+    const previous = this.undo.get(client);
+    if (!previous) throw new Error("No backup");
+    this.busy = true;
+    try {
+      await previous.restore();
+      this.undo.delete(client);
+      if (previous.created) await this.clearPairing(client);
+    } catch {
+      throw new Error("Could not undo setup");
+    } finally {
+      this.busy = false;
+    }
+  }
   verification(client: string) {
     if (
       !this.active() ||
@@ -388,6 +465,7 @@ export class ResearchServer {
   private async clearPairing(client: McpAgent) {
     // Block access immediately, even if a preference or the vault is locked.
     this.revoked.add(client);
+    this.undo.delete(client);
     delete this.diagnostics[client];
     this.generations.set(client, (this.generations.get(client) ?? 0) + 1);
     const cleanup = [

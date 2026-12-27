@@ -305,6 +305,21 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+#research-feedback:not(:empty) {
+  margin-top: 8px;
+  color: var(--green);
+}
+.mcp-connection-stages {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 4px 14px;
+  color: var(--connector-text);
+  font-size: 11px;
+}
+.mcp-connection-stages small {
+  flex-basis: 100%;
+}
 #research-error:not(:empty) {
   margin-top: 8px;
   color: var(--connector-warning);

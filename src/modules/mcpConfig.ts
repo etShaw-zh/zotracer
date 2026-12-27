@@ -48,7 +48,7 @@ function validate(node: JsonNode) {
   node.children?.forEach(validate);
 }
 
-function settings(source: string) {
+export function settings(source: string) {
   const errors: ParseError[] = [];
   const tree = parseTree(source, errors, { allowTrailingComma: true });
   if (!tree || tree.type !== "object" || errors.length)
@@ -57,10 +57,11 @@ function settings(source: string) {
   return getNodeValue(tree);
 }
 
-// Remove just the array member and one adjacent comma. The generic edit
+// Remove just the array or object member and one adjacent comma. The generic edit
 // helper also removes surrounding comments and can leave a trailing brace.
-function removeRule(source: string, path: (string | number)[]) {
-  const item = findNodeAtLocation(parseTree(source)!, path)!;
+export function removeMember(source: string, path: (string | number)[]) {
+  const node = findNodeAtLocation(parseTree(source)!, path)!;
+  const item = node.parent?.type === "property" ? node.parent : node;
   const edits = [{ offset: item.offset, length: item.length, content: "" }];
   const scan = createScanner(source, true);
   scan.setPosition(item.offset + item.length);
@@ -286,7 +287,7 @@ export function hookConfig(
     const item = connect ? ruleFor(client, command, name) : undefined;
     if (doc[group]?.[event] === undefined)
       next = edit(next, [group, event], [item]);
-    else if (!connect) next = removeRule(next, [group, event, current.i]);
+    else if (!connect) next = removeMember(next, [group, event, current.i]);
     else next = edit(next, [group, event, current?.i ?? -1], item);
     const result = settings(next);
     if (!connect && !result[group][event].length && !/\/\*|\/\//.test(next)) {
@@ -313,8 +314,17 @@ export function hookConfig(
 }
 
 // Compare parsed values independently of key order and indentation.
-function same(a: any, b: any): boolean {
-  if (a === b) return true;
+export function same(a: any, b: any): boolean {
+  if (Object.is(a, b)) return true;
+  // TOML dates have no enumerable fields.
+  if (
+    Object.prototype.toString.call(a) === "[object Date]" ||
+    Object.prototype.toString.call(b) === "[object Date]"
+  )
+    return (
+      Object.prototype.toString.call(a) === Object.prototype.toString.call(b) &&
+      a.toISOString() === b.toISOString()
+    );
   return !!(
     a &&
     b &&

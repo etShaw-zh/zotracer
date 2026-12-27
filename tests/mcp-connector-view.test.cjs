@@ -491,6 +491,20 @@ test("the selected agent pairs on request, copies without re-pairing and can rev
   ]);
 });
 
+test("an incomplete revocation points to the saved pairing and local files without exposing errors", async () => {
+  const { state, refresh, Research, field, menu } = await researchFixture();
+  state.paired.push("codex");
+  await refresh();
+  Research.revoke = async () => {
+    state.paired = [];
+    throw Error("PRIVATE");
+  };
+  await menu("Revoke access").click();
+  assert.equal(menu("Revoke access"), undefined);
+  assert.match(field("error").textContent, /pairing.*local files/i);
+  assert.doesNotMatch(field("error").textContent, /PRIVATE/);
+});
+
 test("paired agents sort by built-in calls independently of missing devices, old hooks and third-party receipts", async () => {
   const {
     field,
@@ -1904,6 +1918,111 @@ test("a stale managed hook needs explicit confirmation to move third-party repor
   delete receiver.switchProfile;
   await refresh();
   assert.equal(action().textContent, "Setup");
+});
+
+test("native setup previews conflicts without installing hooks or copying secrets, offers separate verification and guarded undo", async (t) => {
+  const { Research, state, primary, refresh, menu, copies, changes, field } =
+    await researchFixture();
+  const win = global.window;
+  t.after(() => {
+    global.window = win;
+  });
+  const dialogs = [];
+  let allow = false;
+  global.window = {
+    confirm: (message) => {
+      dialogs.push(message);
+      return allow;
+    },
+  };
+  state.configurable = ["codex", "workbuddy"];
+  state.undoable = [];
+  Research.configure = async (client, confirm) => {
+    if (
+      !confirm({
+        client,
+        port: 23124,
+        previousPort: 23119,
+        previousTransport: "http",
+        conflict: true,
+        fields: ["url", "http_headers"],
+        queryPorts: [23124],
+        hookPort: 23119,
+        dynamic: true,
+        checkedAt: Date.now(),
+        raw: "PRIVATE",
+      })
+    )
+      return "cancelled";
+    changes.push(["configure", client]);
+    state.paired.push(client);
+    state.undoable.push(client);
+    return "applied";
+  };
+  Research.verification = () => "Verification only";
+  Research.undoConfiguration = async (client) => {
+    changes.push(["undo", client]);
+    state.paired = [];
+    state.undoable = [];
+  };
+  await refresh();
+  assert.equal(primary().textContent, "Preview setup");
+  assert.equal(primary("WorkBuddy").textContent, "Preview setup");
+  assert.equal(primary("Cursor").textContent, "Pair and copy setup prompt");
+  assert.ok(menu("Copy manual setup prompt"));
+  await primary().click();
+  assert.deepEqual(changes, []);
+  assert.deepEqual(copies, []);
+  assert.match(dialogs[0], /23124/);
+  assert.match(dialogs[0], /23119/);
+  assert.match(dialogs[0], /Replace.*zotracer/);
+  assert.match(dialogs[0], /Routed at call time/);
+  assert.match(dialogs[0], /Different ports/);
+  assert.match(dialogs[0], /http_headers/);
+  assert.doesNotMatch(dialogs[0], /PRIVATE/);
+  allow = true;
+  await primary().click();
+  assert.deepEqual(changes, [["configure", "codex"]]);
+  assert.deepEqual(copies, []);
+  assert.match(field("feedback").textContent, /Reopen/);
+  await menu("Copy verification prompt").click();
+  assert.deepEqual(copies, ["Verification only"]);
+  allow = false;
+  await menu("Undo setup").click();
+  assert.equal(changes.length, 1);
+  allow = true;
+  await menu("Undo setup").click();
+  assert.match(dialogs.at(-1), /revoked/);
+  assert.deepEqual(changes.at(-1), ["undo", "codex"]);
+  assert.equal(menu("Undo setup"), undefined);
+  Research.configure = async () => {
+    throw Error("PRIVATE");
+  };
+  await primary().click();
+  assert.match(field("error").textContent, /Setup stopped/);
+  assert.doesNotMatch(field("error").textContent, /PRIVATE/);
+});
+
+test("built-in milestones do not imply an activity was recorded or a client loaded the list", async () => {
+  const { state, refresh, row } = await researchFixture();
+  state.paired.push("codex");
+  state.tracking = false;
+  state.diagnostics = {
+    codex: { authenticatedAt: 123456, listedAt: 123457, calledAt: 123458 },
+  };
+  await refresh();
+  const stages = row()
+    .children[4].children.map((node) => node.textContent)
+    .join(" ");
+  assert.match(
+    stages,
+    /Authenticated.*Tool list returned.*Tool call succeeded/,
+  );
+  assert.match(stages, /Check tool availability in the client/);
+  assert.equal(row().children[2].textContent, "No recorded activity");
+  state.last.codex = 123459;
+  await refresh();
+  assert.equal(row().children[2].attrs["data-label"], "Last activity recorded");
 });
 
 test("a recent WorkBuddy skip remains distinct from both recovery and last delivery failure", async () => {

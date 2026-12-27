@@ -11,11 +11,33 @@
 ### 首次接入
 
 1. 保持目标 Zotero 实例运行。打开 **研究面板 → 工具 → 连接器**，在 **ZoTracer MCP** 卡片顶部开启服务。两张卡片各自默认选中一个 Agent，点击图标只切换选择。
-2. 在 **ZoTracer MCP** 卡片选择 Agent，核对图标下方的客户端名称和配对状态。点 **配对并复制指令**，已配对时点 **复制配置指令**。每个客户端单独配对。只将指令发给对应客户端，按提示加载配置并授权。勿分享凭据或配置文件。
-3. 优先使用 HTTP。若客户端无法设置请求头，可改用随包提供的 Python 3 标准输入输出桥接。两种方式选一种。配对指令只配置 MCP，不安装或修改技能。可以单独使用 MCP，也可以稍后在 **工具 → 技能** 安装文献随记。
-4. 保留默认的 **记录内置调用**，让 Agent 完成一次只读验证。若配置时已经验证，无需重复查询。对照所选 Agent 的 **最近调用** 和 **活动明细 → AI 科研** 的新增记录。
+2. 选择 **Codex** 或 **WorkBuddy**，点 **预览接入**。核对目标端口和拟修改字段，在本机确认后，插件才会通过 HTTP 配置 `zotracer`。若同名服务指向其他地址或使用 stdio，请确认是否切换。已禁用的服务保留禁用状态。其他 MCP、钩子、工作区规则和技能保持原样。其他客户端或不支持的配置可用下方的手动接入方式。
+3. 预览中的第三方查询端口和追踪端口来自本机配置，核对时间随预览显示。**调用时动态选择** 表示代理需在发起查询时决定实例。显示 **未知** 或指向其他实例时，请在查询客户端核对实际连接。预览不会探测第三方服务或切换追踪目标。
+4. 重新打开客户端，按提示授权。可从 **⋯ → 复制验证指令** 取得不含凭据和路径的指令，发给对应客户端。先在客户端自己的工具目录（`tools/list`）确认能看到 `zotracer`。脚本直连无法验证客户端是否加载。回到连接器点 **刷新**，核对下面的状态。
+5. 如需验证实际检索，确认目标实例后另行授权一次。已验证过就跳过。开启 **记录内置调用** 时，可在 **最近入账** 和 **活动明细 → AI 科研** 核对记录。
 
-> 请只调用一次 ZoTracer MCP 的 `search_papers`，参数用 `{"limit":1}`。告诉我最近添加的文献题名，不继续查询详情，不写入文库。
+> 我同意仅通过客户端原生 ZoTracer MCP 调用一次 `search_papers`，参数用 `{"limit":1}`。告诉我最近添加的文献题名，不重试、不补查、不写入文库。
+
+**怎样看状态**　**已配对** 表示该客户端有专用凭据。**认证成功**、**已返回工具目录** 和 **工具调用成功** 分别表示本次运行中服务端观察到的步骤，仅保存在内存中。工具目录返回后，仍需在客户端确认工具可用。**最近入账** 显示实际记入活动的时间。列工具、回顾研究记录和关闭记录期间的调用不会更新时间。
+
+#### 个人配置、备份与撤回
+
+预览接入仅支持本机默认个人目录。目录须已存在，路径不能重定向。插件只配置 HTTP。写入个人配置、备份或手动配对文件前，插件会检查路径及其上级目录。遇到符号链接或 Git 工作区标记（`.git`）时停止接入。
+
+| 客户端    | 个人配置                | 支持的格式                                                                                                                                             |
+| --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Codex     | `~/.codex/config.toml`  | TOML。修改现有服务时需使用显式 `[mcp_servers.zotracer]` 段和单行赋值                                                                                   |
+| WorkBuddy | `~/.workbuddy/mcp.json` | JSON 或带注释的 JSONC，参见 [WorkBuddy 接入文档](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide) |
+
+没有原文件时，插件创建个人配置。修改已有文件时，先在当前 Zotero 配置目录的 `zotracer-research/backups` 下保存私有备份。**备份可能包含其他服务的凭据**，请勿分享、上传或提交到项目。
+
+**⋯ → 撤回接入** 仅可撤回本次运行中该客户端最近一次成功应用的更改。当前配置和已有备份须与当时的快照一致。撤回会恢复原文件，或移除本次新建的文件，并撤销本次新建的配对。撤回后请重开客户端。**撤销配对** 会使凭据失效，恢复备份无法重新激活它。
+
+#### 手动接入
+
+Codex 和 WorkBuddy 使用自定义目录或其他不支持的格式时，选 **⋯ → 复制手动接入指令**。其他客户端选 **配对并复制指令**，已配对时选 **复制配置指令**。每个客户端单独配对，只将含本机配对目录的指令发给对应客户端。先备份个人配置，在本机用程序只合并 `zotracer`。同名服务地址不同时先确认。请勿显示原始配置，或把凭据放进命令参数、日志、聊天或共享项目。
+
+优先使用 HTTP。若客户端无法设置请求头，先检查 Python 3，确认后可改用随包提供的 stdio 桥接。只用一种传输，内置服务无需额外钩子。按上面的步骤在客户端验证。技能由你在 **工具 → 技能** 单独管理。
 
 ### 调整权限和撤销配对
 
@@ -23,6 +45,8 @@
 
 - **读取研究画像、活动和文献雷达** 与 **新增文献和笔记** 默认关闭，分别授权，对所有已配对的 Agent 生效。更改后可让客户端刷新工具列表。写入还需在 Zotero 中逐次确认。若结果不明，先核对文库再决定是否重试。
 - 关闭服务可暂停访问并保留配对。选中 Agent，点 **⋯ → 撤销配对** 可使其凭据失效，服务关闭时也可操作。撤销配对会保留已安装的技能。若要清理客户端中的 MCP 配置，请在该客户端移除。
+- 撤销时，插件只自动删除与原始模板一致的手动配对凭据文件。若提示撤销或清理未完成，请检查本机配对目录中保留的文件，并在重启 Zotero 后复核配对状态。请勿分享文件内容。
+- 若凭据曾出现在会话或日志中，请单独撤销受影响的 Agent，再重新配对并更新客户端个人配置。仍处于配对状态时，预览接入或复制手动指令会沿用现有凭据。第三方追踪使用独立凭据，无需一起切换。
 
 ### 为选定的 Agent 安装、更新或移除技能
 
@@ -85,11 +109,33 @@ MCP 1.0.2 的 `get_research_activity` 仅返回个人文库可见范围内的活
 ### Pair and verify
 
 1. Keep the intended Zotero instance open. In the dashboard, go to **Tools → MCP** and enable the service at the top of the **ZoTracer MCP** card. Each card starts with one agent selected. Clicking a logo only changes the selection.
-2. Select an agent on the **ZoTracer MCP** card and check its name and pairing status below the logos. Choose **Pair and copy setup prompt** or, for a paired client, **Copy setup prompt**. Pair each client separately. Send only the prompt to that client and finish setup and approval there. Keep credentials and configuration files private.
-3. Use HTTP when available. If the client cannot set request headers, use the bundled Python 3 stdio adapter instead. Configure one transport. The pairing prompt configures MCP only. It leaves skills untouched. You can use MCP on its own or install Research Notes later under **Tools → Skill**.
-4. Leave **Track built-in calls** on for the default read-only check. If setup already ran the check, skip the prompt below. Compare the selected agent’s **Last call** time with the new entry in **Activity Details → AI research**.
+2. Select **Codex** or **WorkBuddy** and choose **Preview setup**. Check the target port and fields to change. Confirm locally to configure `zotracer` over HTTP. If the existing service uses another endpoint or stdio, confirm the switch first. A disabled service stays disabled. Other MCP servers, hooks, workspace rules and skills stay intact. For other clients or unsupported settings, use the manual steps below.
+3. The preview shows when ZoTracer checked the local settings for third-party query and tracking ports. **Routed at call time** means a proxy selects the instance for each query. If you see **Unknown** or a different instance, check the actual connection in the client. The preview does not probe third-party services or switch tracking to another instance.
+4. Reopen the client and approve access when prompted. **⋯ → Copy verification prompt** gives you instructions without paths or credentials to send to that client. Check the client’s native tool list (`tools/list`) for tools from `zotracer`. A direct scripted request cannot verify client discovery. Return to the connector page and choose **Refresh** to review the status.
+5. For an optional search check, confirm the intended instance and separately approve a single call. Skip this step if already verified. With **Track built-in calls** enabled, check **Last activity recorded** and **Activity Details → AI research**.
 
-> Call ZoTracer MCP’s `search_papers` once with `{"limit":1}`. Give me the title of my most recently added paper. Skip follow-up lookups and writes.
+> I approve one native ZoTracer MCP call to `search_papers` with `{"limit":1}`. Give me the title of my most recently added paper. No retries, follow-up lookups or writes.
+
+**Reading the status**　**Paired** means the agent has a dedicated credential. **Authenticated**, **Tool list returned** and **Tool call succeeded** show the steps observed by the server during this session. These indicators live only in memory. Check the client itself to confirm that it loaded the tools. **Last activity recorded** shows the latest call recorded in activity history. Listing tools, reviewing research history and calling tools while tracking is off leave this time unchanged.
+
+#### Personal settings, backups and undo
+
+Preview setup supports HTTP in the default personal locations below. The client directory must already exist and the path must not be redirected. Before writing personal settings, backups or manual pairing files, ZoTracer checks the path and its parent directories. A symbolic link or Git worktree marker (`.git`) stops setup.
+
+| Client    | Personal settings       | Supported format                                                                                                                                                  |
+| --------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex     | `~/.codex/config.toml`  | TOML. Editing an existing service requires an explicit `[mcp_servers.zotracer]` section with single-line assignments.                                             |
+| WorkBuddy | `~/.workbuddy/mcp.json` | JSON or JSONC with comments. See the [WorkBuddy MCP guide](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide). |
+
+ZoTracer creates a missing file. Before editing an existing file, it saves a private backup under `zotracer-research/backups` in the current Zotero profile. **Backups may contain credentials for other services.** Keep them out of chats, uploads and shared projects.
+
+**⋯ → Undo setup** restores only the most recent successful change for that client during the current session. The settings and any backup must still match the snapshots from setup. Undo restores the previous file or removes a newly created one, and revokes any pairing created by that change. Reopen the client afterward. Restoring a backup cannot reactivate a credential invalidated by **Revoke access**.
+
+#### Manual setup
+
+For Codex or WorkBuddy with a custom directory or unsupported format, choose **⋯ → Copy manual setup prompt**. For other clients, choose **Pair and copy setup prompt** or, if already paired, **Copy setup prompt**. Pair each client separately. The prompt contains a local pairing directory, so send it only to the matching client. Back up personal settings and merge only `zotracer` using local code. Confirm any change of endpoint. Keep raw settings out of tool output and credentials out of command arguments, logs, chats and shared projects.
+
+Prefer HTTP. If the client cannot set request headers, check Python 3 and confirm before switching to the bundled stdio adapter. Configure one transport. Built-in tracking needs no extra hook. Verify the client using the steps above. Manage skills separately under **Tools → Skill**.
 
 ### Permissions and revocation
 
@@ -97,6 +143,8 @@ Set permissions and call logging at the top of the **ZoTracer MCP** card. Paired
 
 - **Read profile, activity and radar** and **Add papers and notes** start off. Both permissions apply to every paired agent. Refresh the client’s tool list after changes. Confirm each write in Zotero. If the result is unclear, check the library before retrying.
 - Turning off the service preserves pairings. Open the client’s **⋯** menu and choose **Revoke access** to invalidate its credential, even while the service is off. Revoking access leaves installed skills in place. Remove any remaining MCP configuration in the client itself.
+- Revocation automatically removes manual credential files only if they still match the original template. If ZoTracer cannot confirm revocation or cleanup, check any files left in the local pairing folder and verify the pairing status again after restarting Zotero. Keep file contents private.
+- If a credential appears in a transcript or log, revoke access for that agent, pair it again and update its personal settings. Preview setup and manual setup prompts reuse existing pairings. Third-party tracking uses a separate credential.
 
 ### Install, update or remove skills for selected agents
 

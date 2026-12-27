@@ -269,6 +269,101 @@ test("manual pairing refuses project folders while revocation still denies acces
   assert.equal((await rpc("ping")).status, 401);
 });
 
+test("a permission or credential change during personal setup rolls back installed settings", async () => {
+  for (const scenario of ["grant", "rotated", "discarded"]) {
+    const { server, files, disk, secrets } = fixture();
+    await server.setEnabled(true);
+    if (scenario === "rotated") await server.pair("codex");
+    const dir = "/mock/.codex";
+    Object.assign(files, { home: "/mock", env: () => "" });
+    disk.set(dir, "directory");
+    const config = dir + "/config.toml";
+    disk.set(config, 'model = "test"\n');
+    const write = files.write;
+    files.write = async (...args) => {
+      await write(...args);
+      if (args[0] !== config || !args[1]?.includes("mcp_servers")) return;
+      if (scenario === "grant") await server.setPermission("write", true);
+      if (scenario === "rotated") secrets.set("research/codex", "b".repeat(32));
+    };
+    if (scenario === "discarded")
+      server.deps.vault.saveMcpToken = async () => {};
+    await assert.rejects(server.configure("codex", () => true));
+    assert.ok(disk.get(config) === 'model = "test"\n');
+    assert.equal(
+      server.status().paired.includes("codex"),
+      scenario === "rotated",
+    );
+    assert.equal(server.status().undoable.length, 0);
+    if (scenario === "rotated")
+      assert.ok(secrets.get("research/codex") === "b".repeat(32));
+    else assert.ok(!secrets.get("research/codex"));
+  }
+});
+
+test("personal setup preserves concurrent edits with the pairing header intact and never publishes an unfinished grant", async () => {
+  for (const scenario of ["fresh", "failed", "existing", "current"]) {
+    const { server, files, disk, secrets, Zotero } = fixture();
+    await server.setEnabled(true);
+    const dir = "/mock/.codex";
+    Object.assign(files, { home: "/mock", env: () => "" });
+    disk.set(dir, "directory");
+    const config = dir + "/config.toml";
+    const vault = server.deps.vault;
+    const setup = () => server.configure("codex", () => true);
+    const existing = scenario === "existing" || scenario === "current";
+    let edit;
+    const concurrent = () => {
+      edit = disk.get(config) + "\n# PRIVATE\n";
+      disk.set(config, edit);
+    };
+    if (existing) {
+      await setup();
+      if (scenario === "existing") Zotero.Server.port = 23119;
+      const get = vault.getMcpToken;
+      let reads = 0;
+      vault.getMcpToken = async (...args) => {
+        if (++reads === 3) concurrent();
+        return get(...args);
+      };
+    } else {
+      const save = vault.saveMcpToken;
+      vault.saveMcpToken = async (...args) => {
+        await save(...args);
+        if (args[0]) {
+          concurrent();
+          if (scenario === "failed") throw Error("PRIVATE");
+        }
+      };
+    }
+    await assert.rejects(setup(), (error) => !/PRIVATE/.test(error));
+    assert.ok(edit?.includes("http_headers") && disk.get(config) === edit);
+    assert.equal(server.status().paired.includes("codex"), existing);
+    assert.equal(Boolean(secrets.get("research/codex")), existing);
+  }
+});
+
+test("a preference failure after storing a new grant rolls back both setup paths", async () => {
+  for (const manual of [false, true]) {
+    const { server, files, disk, secrets, Zotero } = fixture();
+    await server.setEnabled(true);
+    Object.assign(files, { home: "/mock", env: () => "" });
+    disk.set("/mock/.codex", "directory");
+    const set = Zotero.Prefs.set;
+    Zotero.Prefs.set = (k, v) => {
+      set(k, v);
+      if (k.endsWith("paired.codex") && v === true) throw Error("PRIVATE");
+    };
+    await assert.rejects(
+      manual ? server.pair("codex") : server.configure("codex", () => true),
+    );
+    assert.equal(server.status().paired.length, 0);
+    assert.equal(server.status().undoable.length, 0);
+    assert.ok(!secrets.get("research/codex"));
+    assert.deepEqual([...disk.keys()], ["/mock/.codex"]);
+  }
+});
+
 test("revocation invalidates access without deleting edited or unrelated staging files", async () => {
   const { server, disk, content, message, endpoints } = fixture();
   await server.setEnabled(true);

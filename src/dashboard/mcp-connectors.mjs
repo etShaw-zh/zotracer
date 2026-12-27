@@ -269,8 +269,16 @@ export function bindConnectors(ui, zotero) {
   }
 
   function syncAgentButtons() {
-    for (const [client, { prompt, revoke }] of agentButtons) {
-      prompt.disabled = !research.canCopy(client);
+    for (const [
+      client,
+      { prompt, revoke, manual, verify, undo },
+    ] of agentButtons) {
+      prompt.disabled = manual
+        ? !research.canConfigure(client)
+        : !research.canCopy(client);
+      if (manual) manual.disabled = !research.canCopy(client);
+      if (verify) verify.disabled = !research.canCopy(client);
+      if (undo) undo.disabled = !research.canRevoke(client);
       if (revoke) revoke.disabled = !research.canRevoke(client);
     }
   }
@@ -287,6 +295,7 @@ export function bindConnectors(ui, zotero) {
     const row = ui.node("div", "mcp-detail");
     const paired = research.paired(client);
     const time = research.last(client);
+    const diagnostics = research.diagnostics(client);
     const builtin = ui.node(
       "span",
       paired ? "mcp-builtin is-paired" : "mcp-builtin",
@@ -298,25 +307,38 @@ export function bindConnectors(ui, zotero) {
       "mcp-date",
       time
         ? date.short(time)
-        : !paired
-          ? "—"
-          : l10n.t(
-              !research.active(client) || !research.tracking()
-                ? "research-no-calls"
-                : "research-waiting",
-            ),
+        : diagnostics
+          ? l10n.t("research-unrecorded")
+          : !paired
+            ? "—"
+            : l10n.t(
+                !research.active(client) || !research.tracking()
+                  ? "research-no-calls"
+                  : "research-waiting",
+              ),
     );
     last.title = date.full(time);
-    last.setAttribute("data-label", l10n.t("research-last"));
+    last.setAttribute(
+      "data-label",
+      l10n.t(diagnostics ? "research-recorded" : "research-last"),
+    );
 
     const button = (key, handler, style) =>
       clientButton(client, key, handler, style);
+    const native = research.native(client);
     const prompt = button(
-      paired ? "mcp-copy-prompt" : "research-pair",
-      () => research.copy(client, paired),
+      native
+        ? "research-preview"
+        : paired
+          ? "mcp-copy-prompt"
+          : "research-pair",
+      () =>
+        native
+          ? research.configure(client, paired)
+          : research.copy(client, paired),
       "mcp-primary mcp-prompt",
     );
-    prompt.append(ui.icon("copy"));
+    if (!native) prompt.append(ui.icon("copy"));
     prompt.title = !research.enabled()
       ? l10n.t("research-enable-hint")
       : !research.listening()
@@ -326,6 +348,19 @@ export function bindConnectors(ui, zotero) {
     const more = [
       button("mcp-activity", () => history(client), "mcp-activity"),
     ];
+    let manual, verify, undo;
+    if (native) {
+      manual = button("research-manual", () => research.copy(client, paired));
+      more.push(manual);
+      if (paired) {
+        verify = button("research-verify", () => research.verify(client));
+        more.unshift(verify);
+      }
+      if (research.undoable(client)) {
+        undo = button("research-undo", () => research.undo(client));
+        more.push(undo);
+      }
+    }
     const device = devices?.get(client);
     if (
       device?.detected &&
@@ -355,7 +390,7 @@ export function bindConnectors(ui, zotero) {
       );
       more.push(revoke);
     }
-    agentButtons.set(client, { prompt, revoke });
+    agentButtons.set(client, { prompt, revoke, manual, verify, undo });
     const action = ui.node("div", "mcp-actions");
     action.append(
       prompt,
@@ -367,6 +402,25 @@ export function bindConnectors(ui, zotero) {
       last,
       action,
     );
+    if (diagnostics) {
+      const panel = ui.node("div", "mcp-connection-stages");
+      for (const [key, label] of [
+        ["authenticatedAt", "research-authenticated"],
+        ["listedAt", "research-listed"],
+        ["calledAt", "research-called"],
+      ]) {
+        const at = diagnostics[key];
+        const item = ui.node(
+          "span",
+          "",
+          l10n.t(label) + " · " + date.short(at),
+        );
+        item.title = date.full(at);
+        panel.append(item);
+      }
+      panel.append(ui.node("small", "", l10n.t("research-stages")));
+      row.append(panel);
+    }
     return clientEntry(client, row, paired ? "active" : "idle");
   }
 

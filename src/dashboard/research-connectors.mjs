@@ -1,5 +1,52 @@
 import l10n from "./l10n.mjs";
 
+// Only fields produced by the local installer are displayed. No raw URLs,
+// config fragments, commands or pairing folders belong in this dialog.
+function previewMessage(name, preview) {
+  const unknown = l10n.t("research-unknown");
+  const { port, hookPort, queryPorts, previousPort, previousTransport } =
+    preview;
+  const query = [...queryPorts];
+  if (preview.dynamic) query.push(l10n.t("research-dynamic"));
+  if (preview.unknown) query.push(unknown);
+  const mismatch =
+    preview.otherProfile ||
+    (hookPort && hookPort !== port) ||
+    queryPorts.some((p) => p !== port);
+  const previous =
+    previousTransport === "stdio"
+      ? "stdio"
+      : previousPort
+        ? "HTTP · 127.0.0.1:" + previousPort
+        : "HTTP · " + unknown;
+  return [
+    name + " · ZoTracer MCP",
+    l10n.t("research-target", { port: String(port) }),
+    preview.fields.length
+      ? l10n.t("research-fields", { fields: preview.fields.join(", ") })
+      : l10n.t("research-current"),
+    preview.disabled && l10n.t("research-disabled"),
+    "",
+    l10n.t("research-checked", {
+      time: new Date(preview.checkedAt).toLocaleTimeString(l10n.locale()),
+    }),
+    l10n.t("research-ports", {
+      query: query.join(", ") || unknown,
+      hook: preview.otherProfile
+        ? l10n.t("mcp-other-profile")
+        : String(hookPort || unknown),
+    }),
+    mismatch && l10n.t("research-mismatch"),
+    "",
+    preview.fields.length > 0 && l10n.t("research-scope"),
+    preview.fields.length > 0 && l10n.t("research-apply", { client: name }),
+    preview.conflict && l10n.t("research-conflict", { previous }),
+  ]
+    .filter((line) => typeof line === "string")
+    .join("\n")
+    .trim();
+}
+
 // Built-in access and third-party reporting use independent credentials and
 // switches. Reading status must never create a pairing or install a client.
 export function bindResearch(
@@ -33,6 +80,18 @@ export function bindResearch(
     typeof service[paired(client) ? "instructions" : "pair"] === "function";
   const canRevoke = (client) =>
     !busy && paired(client) && typeof service.revoke === "function";
+
+  const native = (client) =>
+    !!state?.configurable?.includes(client) &&
+    typeof service.configure === "function";
+  const canConfigure = (client) =>
+    native(client) && !busy && enabled() && listening();
+  const undoable = (client) =>
+    paired(client) && state.undoable?.includes(client);
+  const diagnostics = (client) =>
+    paired(client) && state.diagnostics
+      ? (state.diagnostics[client] ?? {})
+      : undefined;
 
   function sync() {
     const previous = state;
@@ -72,13 +131,13 @@ export function bindResearch(
     );
   }
 
-  // An instruction is always token-free. It tells this client's agent where to
-  // find the package. Never fall back silently to a different setup on error.
-  async function run(action, updateRows = true) {
+  // Never fall back silently to a different setup on error.
+  async function run(action, updateRows = true, errorKey = "research-error") {
     if (busy || !state || ui.view !== "connectors") return;
     busy = true;
     let failed = false;
     text("error", "");
+    text("feedback", "");
     try {
       sync();
       syncRows?.();
@@ -89,7 +148,7 @@ export function bindResearch(
     } finally {
       busy = false;
       sync();
-      if (failed) text("error", l10n.t("research-error"));
+      if (failed) text("error", l10n.t(errorKey));
       if (ui.view === "connectors") {
         syncRows?.();
         if (updateRows || failed || !state) await refresh(false);
@@ -107,13 +166,74 @@ export function bindResearch(
       );
     }, !wasPaired);
   }
+  function configure(client, wasPaired) {
+    if (!canConfigure(client)) return;
+    return run(
+      async () => {
+        if (!enabled() || !listening() || paired(client) !== wasPaired)
+          throw new Error("Pairing changed");
+        clearPrompt();
+        const name = clientName(client);
+        const result = await service.configure(
+          client,
+          (preview) =>
+            ui.view === "connectors" &&
+            globalThis.window.confirm(previewMessage(name, preview)),
+        );
+        if (result !== "cancelled" && ui.view === "connectors")
+          text(
+            "feedback",
+            l10n.t(
+              result === "current" ? "research-current" : "research-applied",
+              { client: name },
+            ),
+          );
+      },
+      true,
+      "research-config-error",
+    );
+  }
+  function verify(client) {
+    if (!canCopy(client) || !paired(client)) return;
+    return run(
+      () =>
+        copyPrompt(client, clientName(client), () =>
+          service.verification(client),
+        ),
+      false,
+    );
+  }
+  function undo(client) {
+    if (busy || !undoable(client)) return;
+    return run(
+      async () => {
+        const name = clientName(client);
+        if (
+          !undoable(client) ||
+          !globalThis.window.confirm(
+            l10n.t("research-undo-confirm", { client: name }),
+          )
+        )
+          return;
+        clearPrompt();
+        await service.undoConfiguration(client);
+        text("feedback", l10n.t("research-undone", { client: name }));
+      },
+      true,
+      "research-undo-error",
+    );
+  }
   function revoke(client) {
     if (!canRevoke(client)) return;
-    return run(() => {
-      if (!paired(client)) return;
-      clearPrompt();
-      return service.revoke(client);
-    });
+    return run(
+      () => {
+        if (!paired(client)) return;
+        clearPrompt();
+        return service.revoke(client);
+      },
+      true,
+      "research-revoke-error",
+    );
   }
   for (const key of settings) {
     const control = field(key);
@@ -126,6 +246,13 @@ export function bindResearch(
   }
   return {
     sync,
+    native,
+    canConfigure,
+    configure,
+    verify,
+    undoable,
+    undo,
+    diagnostics,
     paired,
     pairingLabel,
     active,
