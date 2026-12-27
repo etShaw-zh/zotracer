@@ -277,6 +277,56 @@ test("a disabled service still validates the receipt and pairing before skipping
   assert.deepEqual(events, []);
 });
 
+test("signed Beaver annotation batches with explicit zero additions never count as writes", async () => {
+  const env = setup();
+  const token = await env.enable();
+  let lookups = 0,
+    notifications = 0;
+  env.receiver.onReceipt(() => notifications++);
+  env.Zotero.Items.getByLibraryAndKeyAsync = async () => {
+    lookups++;
+    return { libraryID: 5, key: "PAPER001", isRegularItem: () => true };
+  };
+  const send = (data, key = token) => env.endpoint().init(request(data, key));
+  for (const tool of [
+    "create_highlight_annotations",
+    "create_note_annotations",
+  ]) {
+    const batch = {
+      ...search,
+      tool,
+      action: "write",
+      itemKey: "PAPER001",
+      resultCount: 0,
+    };
+    assert.equal(await send(batch, "invalid"), 403);
+    assert.equal(await send(batch), 204);
+    assert.equal(await send({ ...batch, service: "beaver" }), 204);
+  }
+  assert.equal(lookups, 0);
+  assert.equal(notifications, 0);
+  assert.deepEqual(env.events, []);
+  const legacy = {
+    ...search,
+    service: "beaver",
+    action: "write",
+    tool: "create_note_annotations",
+  };
+  delete legacy.resultCount;
+  assert.equal(await send(legacy), 204);
+  assert.equal(
+    await send({
+      ...search,
+      service: "beaver",
+      tool: "list_items",
+      resultCount: 0,
+    }),
+    204,
+  );
+  assert.equal(env.events.length, 2);
+  assert.equal(notifications, 2);
+});
+
 test("turning off a service while resolving a paper prevents a later write and notification", async () => {
   const env = setup();
   const token = await env.enable();
@@ -532,14 +582,138 @@ test("signed deletes count trashed and missing targets but still validate explic
   ]);
 });
 
-test("delete retries count once and never credit surviving same-key papers", async (t) => {
+async function memoryRepository(t) {
   const { Connection } = require("./helpers/sqlite.cjs");
   const { initializeDatabase } = loadTS("src/modules/db/migration.ts");
   const { McpRepository } = loadTS("src/modules/db/mcp.ts");
   const db = new Connection();
   t.after(() => db.closeDatabase());
   await initializeDatabase(db);
-  const repo = new McpRepository(db);
+  return new McpRepository(db);
+}
+
+// Simulate Zotero's HTTP parser without opening a socket on the user's port.
+function mockPdfDeliveries(t, env) {
+  const { EventEmitter } = require("node:events");
+  env.items.set("5:PDF12345", { libraryID: 5, parentID: 17 });
+  env.items.set(17, {
+    libraryID: 5,
+    key: "PAPER123",
+    isRegularItem: () => true,
+  });
+  const attempts = [];
+  t.mock.method(
+    require("node:http"),
+    "request",
+    ({ method, path, headers }) => {
+      const req = new EventEmitter();
+      req.end = (body) => {
+        const response = new env.endpoints[path]().init({
+          method,
+          data: JSON.parse(body),
+          headers: Object.fromEntries(
+            Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
+          ),
+        });
+        attempts.push({ req, response, body, headers });
+      };
+      return req;
+    },
+  );
+  return attempts;
+}
+
+test("six client envelopes preserve one highlight per call through replay and parent resolution", async (t) => {
+  const { runHook } = require("../scripts/mcp-activity.cjs");
+  const { Readable } = require("node:stream");
+  const repo = await memoryRepository(t);
+  const env = setup((event) => repo.record(event, Date.now()));
+  const token = await env.enable();
+  const attempts = mockPdfDeliveries(t, env);
+  let recorded = 0;
+  env.receiver.onReceipt(() => recorded++);
+
+  const tool = "create_highlight_annotations";
+  const args = { attachment_id: "u-PDF12345", items: [{ text: "PRIVATE" }] };
+  const text = JSON.stringify({
+    attachment_id: args.attachment_id,
+    total_created: 1,
+    total_failed: 0,
+    created: [{ annotation_id: "u-SECRET11", zotero_key: "SECRET11" }],
+  });
+  const content = [{ type: "text", text }];
+  const result = { isError: false, content };
+  const hook = {
+    hook_event_name: "PostToolUse",
+    session_id: "shared-session",
+    tool_use_id: "shared-call",
+    tool_name: "mcp__beaver-zotero__" + tool,
+    tool_input: args,
+    tool_response: result,
+  };
+  // Deliberately reuse the same IDs across clients. A retransmission is
+  // local to one client, even when another client saw the same payload.
+  const cases = {
+    codex: hook,
+    workbuddy: { ...hook, tool_response: content },
+    "deepseek-harness": {
+      ...hook,
+      tool_response: { ...result, value: { content } },
+    },
+    "minimax-code": {
+      ...hook,
+      tool_name: "mcp__beaver_zotero__" + tool,
+      tool_response: { details: { mcp: result } },
+    },
+    cursor: {
+      hook_event_name: "afterMCPExecution",
+      conversation_id: hook.session_id,
+      tool_call_id: hook.tool_use_id,
+      mcp_server_name: "beaver-zotero",
+      tool_name: tool,
+      tool_input: JSON.stringify(args),
+      result_json: text,
+    },
+    antigravity: {
+      hookEventName: "PostToolUse",
+      conversationId: hook.session_id,
+      toolCall: {
+        id: hook.tool_use_id,
+        name: "call_mcp_tool",
+        args: { ServerName: "beaver-zotero", ToolName: tool, Arguments: args },
+      },
+      result: text,
+    },
+  };
+  for (const [client, payload] of Object.entries(cases)) {
+    const input = Buffer.from(JSON.stringify(payload));
+    for (let i = 0; i < 2; i++) {
+      await runHook(client, Readable.from([input]), {
+        ZOTRACER_MCP_TOKEN: token,
+      });
+      const attempt = attempts.shift();
+      assert.ok(attempt, client);
+      assert.doesNotMatch(attempt.body, /PRIVATE|SECRET|shared-/);
+      assert.equal(await attempt.response, 204, client);
+      attempt.req.emit("response", { statusCode: 204, resume() {} });
+    }
+  }
+  const rows = await repo.metrics({});
+  assert.equal(recorded, 6);
+  assert.deepEqual(
+    Array.from(rows, (row) => row.client).sort(),
+    Object.keys(cases).sort(),
+  );
+  for (const row of rows) {
+    assert.equal(row.articleKey, "PAPER123");
+    assert.equal(row.resultCount, 1);
+    assert.equal(row.service, "beaver");
+    assert.equal(row.tool, tool);
+  }
+});
+
+test("delete retries count once and never credit surviving same-key papers", async (t) => {
+  const repo = await memoryRepository(t);
   const env = setup((event) => repo.record(event, Date.now()));
   const token = await env.enable();
   // A deletion in the personal library leaves one matching key in a group.
@@ -593,7 +767,6 @@ test("a standalone PDF is a tool call without a bibliographic paper", async () =
 
 test("PostToolUse through a signed request and SQLite to the later-open metric", async (t) => {
   const { runHook } = require("../scripts/mcp-activity.cjs");
-  const http = require("node:http");
   const { Readable } = require("node:stream");
   const { Connection, hash } = require("./helpers/sqlite.cjs");
   const model = (await import("../src/dashboard/model.mjs")).default;
@@ -614,26 +787,7 @@ test("PostToolUse through a signed request and SQLite to the later-open metric",
   t.after(() => manager.cleanup());
   const env = setup((data) => manager.recordMcpActivity(data));
   const token = await env.enable();
-  env.items.set("5:PDF12345", { libraryID: 5, parentID: 17 });
-  env.items.set(17, {
-    libraryID: 5,
-    key: "PAPER123",
-    isRegularItem: () => true,
-  });
-  // Simulate Zotero's HTTP parser without opening a socket on the user's port.
-  let response;
-  t.mock.method(http, "request", ({ method, path, headers }) => ({
-    on() {},
-    end(body) {
-      response = new env.endpoints[path]().init({
-        method,
-        data: JSON.parse(body),
-        headers: Object.fromEntries(
-          Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
-        ),
-      });
-    },
-  }));
+  const attempts = mockPdfDeliveries(t, env);
   const hook = {
     hook_event_name: "PostToolUse",
     session_id: "s",
@@ -645,11 +799,10 @@ test("PostToolUse through a signed request and SQLite to the later-open metric",
   env.receiver.onReceipt(() => receipts++);
   for (const field of ["tool_use_id", "tool_use_id", "tool_call_id"]) {
     const input = Buffer.from(JSON.stringify({ ...hook, [field]: "tool-1" }));
-    response = undefined;
     await runHook("codex", Readable.from([input]), {
       ZOTRACER_MCP_TOKEN: token,
     });
-    assert.equal(await response, 204);
+    assert.equal(await attempts.shift().response, 204);
   }
   assert.equal(receipts, 1);
   assert.equal((await manager.getDashboardSummary()).total, 0);
@@ -691,6 +844,40 @@ test("PostToolUse through a signed request and SQLite to the later-open metric",
     1,
   );
   assert.equal((await manager.getDashboardSummary()).reading, 1);
+
+  // Replaying a delivered receipt must not inflate the batch size or the
+  // paper's attention score. Only the compact receipt may cross the hook.
+  for (const count of [13, 13, 12]) {
+    const input = Buffer.from(
+      JSON.stringify({
+        ...hook,
+        tool_use_id: "batch-" + count,
+        tool_name: "mcp__beaver_zotero__create_highlight_annotations",
+        tool_response: {
+          structuredContent: {
+            created: Array.from({ length: count }, (_, i) => ({
+              annotation_id: "u-TEST" + count + String(i).padStart(2, "0"),
+              text: "PRIVATE",
+            })),
+            total_created: count,
+            total_failed: 0,
+          },
+        },
+      }),
+    );
+    await runHook("codex", Readable.from([input]), {
+      ZOTRACER_MCP_TOKEN: token,
+    });
+    assert.equal(await attempts.shift().response, 204);
+  }
+  assert.equal(receipts, 3);
+  const updated = await manager.getDashboardActivitiesPage({ actor: "ai" });
+  const writes = updated.filter((row) => row.event === "write");
+  assert.deepEqual(Array.from(writes, (r) => r.resultCount).sort(), [12, 13]);
+  assert.ok(writes.every((r) => r.articleKey === "PAPER123"));
+  assert.doesNotMatch(JSON.stringify(updated), /PRIVATE|u-TEST/);
+  assert.equal(model.summarize(updated).ai, 3);
+  assert.equal(model.rankArticles(updated)[0].count, 3);
 });
 
 test("signed result refs deduplicate across child items and preserve distinct libraries", async () => {

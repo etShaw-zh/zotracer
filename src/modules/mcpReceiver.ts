@@ -734,6 +734,14 @@ export class McpReceiver {
       };
       const initial = skip();
       if (initial) return initial;
+      // An older hook can still send a completed Beaver batch with no
+      // annotations created. Missing counts remain valid legacy receipts.
+      if (
+        data.resultCount === 0 &&
+        (data.tool === "create_highlight_annotations" ||
+          data.tool === "create_note_annotations")
+      )
+        return 204;
       // A delete receipt arrives after the item is gone or in the trash.
       // A surviving key may belong to another library. Keep explicit scope only.
       const call =

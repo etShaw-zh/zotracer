@@ -358,6 +358,26 @@ test("an unusable alternate ID does not drop calls or group them under one place
   }
 });
 
+test("empty native IDs fall back to the stable per-call ID", () => {
+  for (const [client, make] of [
+    [
+      "antigravity",
+      (id) => ({ ...antigravity, toolCall: { ...antigravity.toolCall, id } }),
+    ],
+    ["grok-build", (id) => ({ ...grok, toolUseId: id })],
+  ]) {
+    const canonical = activityForHook(client, samples[client]);
+    for (const id of ["", "   ", 0]) {
+      const event = make(id);
+      assert.deepEqual(
+        activityForHook(client, { ...event, tool_call_id: call.tool_use_id }),
+        canonical,
+      );
+      assert.equal(activityForHook(client, event), undefined);
+    }
+  }
+});
+
 test("WorkBuddy replays use the per-call ID even when only call_id is present", () => {
   const native = samples.workbuddy;
   const other = {
@@ -376,6 +396,262 @@ test("WorkBuddy replays use the per-call ID even when only call_id is present", 
     activityForHook("workbuddy", { ...other, call_id: "   " }),
     undefined,
   );
+});
+
+test("WorkBuddy rejects stripped Beaver input errors and incomplete calls, preserving empty searches", () => {
+  const query = {
+    ...samples.workbuddy,
+    tool_name: "mcp__beaver-zotero__search_by_metadata",
+    tool_input: { collections_filter: ["PRIVATE"], limit: 1 },
+  };
+  const message =
+    "At least one search field must be provided: author_query, title_query, or publication_query.";
+  const blocks = [{ type: "text", text: message }];
+  const report = (tool_response, fields = {}) =>
+    activityForHook("workbuddy", { ...query, tool_response, ...fields });
+  for (const response of [message, blocks, { content: blocks }]) {
+    assert.equal(report(response), undefined);
+  }
+  assert.equal(report(output, { status: "incomplete" }), undefined);
+  assert.equal(report({ status: "incomplete", ...output }), undefined);
+  for (const value of [
+    { structuredContent: { status: "incomplete" } },
+    [{ type: "text", text: '{"status":"incomplete"}' }],
+    [{ status: "incomplete", type: "text", text: "incomplete result" }],
+  ])
+    assert.equal(report(value), undefined);
+  const empty = report([{ type: "text", text: '{"results":[]}' }]);
+  assert.equal(empty?.resultCount, 0);
+  assert.equal(
+    report({ structuredContent: { results: [] }, content: blocks })
+      ?.resultCount,
+    0,
+  );
+  const valid = report({
+    structuredContent: { results: [{ item_id: "u-PAPER123", title: message }] },
+  });
+  assert.equal(valid?.resultCount, 1);
+  assert.doesNotMatch(JSON.stringify(valid), /PRIVATE|author_query/);
+});
+
+test("Beaver partial receipts survive direct and wrapped client results", () => {
+  const { validMcpActivity } = loadTS("src/modules/mcpReceiver.ts");
+  const receipt = {
+    attachment_id: args.attachment_id,
+    total_created: 1,
+    total_failed: 2,
+    created: [{ annotation_id: "g21-SECRET11" }],
+  };
+  const text = JSON.stringify(receipt);
+  for (const [client, tool_response] of [
+    ["minimax-code", receipt],
+    [
+      "minimax-code",
+      {
+        content: [{ type: "text", text }],
+        details: { mcp: { structuredContent: receipt } },
+      },
+    ],
+    ["workbuddy", [{ type: "text", text }]],
+    ["deepseek-harness", text],
+  ]) {
+    const result = activityForHook(client, {
+      ...call,
+      tool_name: "mcp__beaver_zotero__create_note_annotations",
+      tool_response,
+    });
+    assert.equal(result?.resultCount, 1, client);
+    assert.ok(validMcpActivity(result));
+    assert.doesNotMatch(JSON.stringify(result), /SECRET/);
+  }
+});
+
+test("an empty MCP envelope cannot hide an explicit Beaver batch receipt", () => {
+  const none = { total_created: 0, total_failed: 1, created: [] };
+  const some = {
+    total_created: 1,
+    total_failed: 1,
+    created: [{ annotation_id: "g21-SECRET11" }],
+  };
+  const empty = { content: [] };
+  for (const [client, wrap] of [
+    ["workbuddy", (receipt) => [receipt]],
+    ["workbuddy", (receipt) => ({ content: [receipt] })],
+    ["workbuddy", (receipt) => ({ ...receipt, structuredContent: {} })],
+    ["minimax-code", (receipt) => ({ details: { ...receipt, mcp: empty } })],
+    ["minimax-code", (receipt) => ({ output: { ...receipt, mcp: empty } })],
+    ["minimax-code", (receipt) => ({ ...receipt, details: { mcp: empty } })],
+  ]) {
+    const report = (receipt) =>
+      activityForHook(client, {
+        ...call,
+        tool_name: "mcp__beaver_zotero__create_note_annotations",
+        tool_response: wrap(receipt),
+      });
+    assert.equal(report(none), undefined, client);
+    assert.equal(report({ total_failed: 1 }), undefined, client);
+    assert.equal(report(some)?.resultCount, 1, client);
+  }
+});
+
+test("serialized MCP results keep Beaver receipts, errors and search pages across six clients", () => {
+  const report = (client, tool, result) => {
+    const text = JSON.stringify(result);
+    const input = tool === "list_items" ? {} : args;
+    const common = {
+      ...call,
+      tool_name: "mcp__beaver_zotero__" + tool,
+      tool_input: input,
+      tool_response: text,
+    };
+    if (client === "cursor")
+      return activityForHook(client, {
+        ...samples.cursor,
+        tool_name: tool,
+        tool_input: JSON.stringify(input),
+        result_json: JSON.stringify(text),
+      });
+    if (client === "antigravity")
+      return activityForHook(client, {
+        ...antigravity,
+        toolCall: {
+          id: call.tool_use_id,
+          name: "mcp_beaver_zotero_" + tool,
+          args: input,
+        },
+        result: text,
+      });
+    if (client === "minimax-code")
+      common.tool_response = { details: { mcp: text } };
+    return activityForHook(client, common);
+  };
+  const tool = "create_highlight_annotations";
+  const block = (value) => ({ type: "text", text: JSON.stringify(value) });
+  const batch = { total_created: 2, total_failed: 1 };
+  for (const client of [
+    "codex",
+    "workbuddy",
+    "deepseek-harness",
+    "minimax-code",
+    "cursor",
+    "antigravity",
+  ]) {
+    for (const value of [
+      { structuredContent: batch },
+      { content: [block(batch)] },
+      [block(batch)],
+    ]) {
+      const found = report(client, tool, value);
+      assert.equal(found?.resultCount, 2, client);
+      assert.equal(found.itemKey, "PAPER123");
+    }
+    for (const value of [
+      { structuredContent: { total_created: 0 } },
+      { content: [block({ created: [] })] },
+      { content: [block({ isError: true })] },
+      [block({ total_failed: 1 })],
+    ])
+      assert.equal(report(client, tool, value), undefined, client);
+    const page = { items: [{ item_id: "u-PAPER001", title: "PRIVATE" }] };
+    const search = report(client, "list_items", {
+      structuredContent: page,
+      content: [block(page)],
+    });
+    assert.equal(search?.resultCount, 1, client);
+    assert.deepEqual(search.targets, [{ itemKey: "PAPER001", personal: true }]);
+    assert.doesNotMatch(JSON.stringify(search), /PRIVATE/);
+    // A document's own fields are not additional MCP envelopes.
+    for (const body of [
+      { data: batch },
+      { text: JSON.stringify(batch) },
+      { content: [{ type: "paragraph", text: JSON.stringify(batch) }] },
+    ]) {
+      const legacy = report(client, tool, body);
+      assert.equal(legacy?.action, "write", client);
+      assert.equal(legacy.resultCount, undefined);
+    }
+  }
+});
+
+test("native client mirrors cannot hide conflicting or failed Beaver results", () => {
+  const some = { content: [{ type: "text", text: '{"total_created":1}' }] };
+  const none = { structuredContent: { total_created: 0 } };
+  const empty = { content: [] };
+  const failed = { isError: true, content: [] };
+  for (const [client, wrap] of [
+    [
+      "minimax-code",
+      (left, right) => ({ details: { mcp: left }, output: { mcp: right } }),
+    ],
+    ["minimax-code", (left, right) => ({ ...right, details: { mcp: left } })],
+    [
+      "deepseek-harness",
+      (left, right) => ({ ...left, isError: false, value: right }),
+    ],
+  ]) {
+    const report = (left, right) =>
+      activityForHook(client, {
+        ...call,
+        tool_name: "mcp__beaver_zotero__create_note_annotations",
+        tool_response: wrap(left, right),
+      });
+    assert.equal(report(some, none), undefined, client);
+    assert.equal(report(some, failed), undefined, client);
+    assert.equal(report(empty, some)?.resultCount, 1, client);
+    assert.equal(report(some, some)?.resultCount, 1, client);
+  }
+});
+
+test("WorkBuddy does not infer attachment reads from oversized placeholders or writes from validation errors", () => {
+  const text =
+    "Error: result (300,547 characters) exceeds maximum allowed tokens. Output saved to /PRIVATE/tool-results/file.txt";
+  for (const tool_response of [
+    text,
+    [{ type: "text", text }],
+    { isError: false, content: [{ type: "text", text }] },
+  ]) {
+    assert.equal(
+      activityForHook("workbuddy", {
+        ...call,
+        status: "completed",
+        tool_response,
+      }),
+      undefined,
+    );
+  }
+  assert.equal(
+    activityForHook("workbuddy", {
+      ...call,
+      tool_name: "mcp__beaver-zotero__create_highlight_annotations",
+      tool_response: [
+        {
+          type: "text",
+          text: 'Parameter validation failed for tool "create_highlight_annotations": /items/0/color: invalid value',
+        },
+      ],
+    }),
+    undefined,
+  );
+});
+
+test("WorkBuddy validation messages also reject a later content block", () => {
+  for (const [tool, message] of [
+    [
+      "create_note_annotations",
+      "Parameter validation failed for tool create_note_annotations",
+    ],
+    ["search_by_metadata", "At least one search field must be provided."],
+  ]) {
+    const result = activityForHook("workbuddy", {
+      ...call,
+      tool_name: "mcp__beaver-zotero__" + tool,
+      tool_response: [
+        { type: "text", text: "Request details" },
+        { type: "text", text: message },
+      ],
+    });
+    assert.equal(result, undefined);
+  }
 });
 
 test("TRAE merging Claude Code hooks cannot duplicate a native call", () => {

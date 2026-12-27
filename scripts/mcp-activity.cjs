@@ -7,6 +7,9 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const MAX_INPUT_BYTES = 8 * 1024 * 1024;
+const missingSearchField =
+  /^At least one search field must be provided(?:[.:]|$)/i;
+const invalidParameters = /^Parameter validation failed for tool\b/i;
 
 const SERVICE_TOOLS = Object.freeze({
   beaver: Object.freeze({
@@ -226,26 +229,84 @@ function target(service, tool, args, documents) {
   if (groupId) return { itemKey: key, groupId };
 }
 
+function annotationBatch(tool) {
+  return (
+    tool === "create_note_annotations" ||
+    tool === "create_highlight_annotations"
+  );
+}
+
 function failed(value, tool) {
-  // Beaver reports successful annotations in created, outside the usual
-  // result lists. They belong to one write against the input attachment.
-  const partialWrite =
-    (tool === "create_note_annotations" ||
-      tool === "create_highlight_annotations") &&
-    Number.isSafeInteger(value?.total_created) &&
-    value.total_created > 0 &&
-    Array.isArray(value.created) &&
-    value.created.length > 0;
   return (
     value?.isError ||
     value?.is_error ||
     value?.error ||
     value?.success === false ||
     value?.ok === false ||
-    (value?.total_failed > 0 && !partialWrite && !pageRows(value)?.length) ||
+    // Beaver reports successful annotations separately in created. Check
+    // the entire receipt below before classifying a batch as a failure.
+    (value?.total_failed > 0 &&
+      !annotationBatch(tool) &&
+      !pageRows(value)?.length) ||
     (value?.items?.length === 0 && value?.not_found?.length > 0) ||
     ["error", "failed", "cancelled", "async_launched"].includes(value?.status)
   );
+}
+
+// Beaver can mirror one receipt in structuredContent and text. Only trust
+// matching top-level counts or created records. Never send annotation IDs.
+function annotationResult(documents, scope) {
+  let count, keys;
+  let failures = false;
+  for (const doc of documents) {
+    const { created, total_created: total } = doc;
+    if (doc.failed === true) return;
+    if (doc.total_failed > 0 || doc.failed?.length) failures = true;
+    if (created === undefined && total === undefined) continue;
+    if (doc.attachment_id !== undefined && scope) {
+      const ref = beaverRef(doc.attachment_id);
+      if (
+        !ref ||
+        ref.itemKey !== scope.itemKey ||
+        ref.groupId !== scope.groupId
+      )
+        return;
+    }
+    if (created !== undefined && !Array.isArray(created)) return;
+    const n = total === undefined ? created.length : total;
+    if (
+      !Number.isSafeInteger(n) ||
+      n <= 0 ||
+      (count !== undefined && n !== count)
+    )
+      return;
+    if (created) {
+      if (created.length !== n) return;
+      const current = new Set();
+      for (const row of created) {
+        if (unavailable(row) || row.failed === true) return;
+        let key = row.zotero_key;
+        if (row.annotation_id !== undefined) {
+          const ref = beaverRef(row.annotation_id);
+          if (
+            !ref ||
+            (scope && ref.groupId !== scope.groupId) ||
+            (key !== undefined && key !== ref.itemKey)
+          )
+            return;
+          key = ref.itemKey;
+        }
+        if (!validKey(key) || (keys && !keys.has(key))) return;
+        current.add(key);
+      }
+      if (current.size !== n) return;
+      keys = current;
+    }
+    count = n;
+  }
+  if (count !== undefined) return { resultCount: count };
+  // Older clients can send a successful call without any count.
+  if (!failures) return {};
 }
 
 // Read only top-level hit lists. Attachments, related references, citations
@@ -583,6 +644,19 @@ function linkedResults(service, tool, action, args, documents, text, scope) {
 // Check explicit per-row outcomes or counts across all batches. Missing
 // item keys alone say nothing about whether a write actually happened.
 function verifiedResult(service, tool, action, args, scope, documents, text) {
+  if (service === "beaver" && annotationBatch(tool))
+    return annotationResult(documents, scope);
+  if (service === "beaver" && tool === "get_item_details") {
+    // Check explicit per-item failures before the single-target shortcut.
+    // Older replies may omit the rows entirely.
+    const rows = documents.flatMap((doc) => {
+      if (Array.isArray(doc)) return doc;
+      if (Array.isArray(doc.items)) return doc.items;
+      if (Array.isArray(doc.results)) return doc.results;
+      return hasItemIdentifier(doc) ? [doc] : [];
+    });
+    if (rows.length && rows.every(unavailable)) return;
+  }
   if (tool === "zotero_set_item_collections" && text) {
     const asked = new Set(batchInput(tool, args));
     const keys = [
@@ -657,36 +731,120 @@ function verifiedResult(service, tool, action, args, scope, documents, text) {
   return linkedResults(service, tool, action, args, documents, text, scope);
 }
 
+function mcpEnvelope(value) {
+  return (
+    (Array.isArray(value?.content) &&
+      value.content.every((block) =>
+        ["text", "image", "audio", "resource", "resource_link"].includes(
+          block?.type,
+        ),
+      )) ||
+    (value?.structuredContent && typeof value.structuredContent === "object")
+  );
+}
+
+// Unwrap a serialized MCP result only at a client boundary. A paper or
+// note can itself contain JSON, including fields named "text" or "value".
+function clientResult(raw, client) {
+  if (typeof raw !== "string" || !/^\s*(?:\{|\[)/.test(raw)) return raw;
+  const value = decode(raw);
+  if (
+    mcpEnvelope(value) ||
+    value?.error ||
+    (client === "minimax-code" &&
+      (value?.details?.mcp || value?.output?.mcp)) ||
+    (Array.isArray(value) &&
+      value.length &&
+      value.every((row) => row?.type === "text"))
+  )
+    return value;
+  return raw;
+}
+
+function clientResults(raw, client) {
+  const value = clientResult(raw, client);
+  const results = [];
+  if (client === "minimax-code") {
+    for (const nested of [value?.details?.mcp, value?.output?.mcp]) {
+      if (nested != null) results.push(clientResult(nested, client));
+    }
+  } else if (
+    client === "deepseek-harness" &&
+    mcpEnvelope(value) &&
+    mcpEnvelope(value.value)
+  )
+    results.push(value.value);
+  results.push(value);
+  return results;
+}
+
 // Codex passes CallToolResult. Claude Code may pass its content blocks, or
 // text directly. Some Zotero tools return a text error as a successful result.
-function inspectResult(response, tool) {
+function inspectResult(response, tool, client) {
+  let result;
+  for (const value of clientResults(response, client)) {
+    const receipt = inspectEnvelope(value, tool, client);
+    if (!receipt) return;
+    if (!result) result = receipt;
+    else if (annotationBatch(tool)) {
+      // Agreement across wrappers is checked by annotationResult.
+      for (const doc of receipt.documents) result.documents.push(doc);
+    } else if (
+      !result.text &&
+      !result.documents.some(pageRows) &&
+      receipt.documents.some(pageRows)
+    )
+      result = receipt;
+  }
+  return result;
+}
+
+function inspectEnvelope(response, tool, client) {
+  const documents = [],
+    texts = [];
+  const batch = annotationBatch(tool);
+  function accept(value) {
+    if (
+      failed(value, tool) ||
+      (client === "workbuddy" && value?.status === "incomplete")
+    )
+      return false;
+    // Counts (including an explicit zero) may be on a wrapper or on the
+    // payload. Check every reported receipt together in annotationResult.
+    if (batch && value && typeof value === "object" && !Array.isArray(value))
+      documents.push(value);
+    return true;
+  }
+  if (client === "minimax-code") {
+    if (!accept(response?.details) || !accept(response?.output)) return;
+  }
   if (
     !response ||
     !["object", "string"].includes(typeof response) ||
-    failed(response, tool) ||
-    failed(response.structuredContent, tool)
+    !accept(response) ||
+    !accept(response.structuredContent)
   )
     return;
-  const documents = [],
-    texts = [];
   // Some clients already unwrapped the JSON array. In that case per-row
   // errors belong to individual items, not to MCP content blocks.
-  if (Array.isArray(response) && response.some(hasItemIdentifier))
+  if (!batch && Array.isArray(response) && response.some(hasItemIdentifier))
     return { documents: [response], text: "" };
   const primary = Array.isArray(response)
     ? null
     : (response.structuredContent ?? response);
-  if (primary && typeof primary === "object") documents.push(primary);
+  if (!batch && primary && typeof primary === "object") documents.push(primary);
   // Structured results can also appear as one or more serialized content
   // blocks. Prefer the structured page, otherwise collect every block.
   const hasPage =
     pageRows(primary) || hasItemIdentifier(primary) || primary?.data != null;
   const content = response.content ?? response;
   for (const block of Array.isArray(content) ? content : [content]) {
-    if (failed(block, tool)) return;
+    if (block !== response && !accept(block)) return;
     const text = typeof block === "string" ? block : block?.text;
     if (typeof text !== "string") continue;
     const value = text.trim();
+    // WorkBuddy can forward the validation message without isError.
+    if (client === "workbuddy" && invalidParameters.test(value)) return;
     if (tool === "zotero_set_item_collections" && /^Failed\b/.test(value)) {
       texts.push(value);
       continue;
@@ -704,8 +862,8 @@ function inspectResult(response, tool) {
     if (value.startsWith("{") || value.startsWith("[")) {
       try {
         const parsed = JSON.parse(value);
-        if (failed(parsed, tool)) return;
-        if (!hasPage) documents.push(parsed);
+        if (!accept(parsed)) return;
+        if (!batch && !hasPage) documents.push(parsed);
         continue;
       } catch {
         // A Markdown result can also start with a bracket.
@@ -713,6 +871,12 @@ function inspectResult(response, tool) {
     }
     texts.push(value);
   }
+  if (
+    tool === "search_by_metadata" &&
+    texts.some((value) => missingSearchField.test(value)) &&
+    !documents.some(pageRows)
+  )
+    return;
   return { documents, text: texts.join("\n") };
 }
 
@@ -739,7 +903,7 @@ function googleTool(name) {
 }
 
 function normalize(client, hook, traeProjectDir) {
-  if (!hook || failed(hook)) return;
+  if (!hook) return;
   // TRAE can execute imported Claude hooks alongside its native hooks.
   // Match two TRAE signals. A Claude subprocess can inherit the directory.
   if (
@@ -751,11 +915,12 @@ function normalize(client, hook, traeProjectDir) {
   )
     return;
   // Never substitute a turn ID, timestamp or arguments shared by parallel calls.
+  const usableId = (id) => typeof id === "string" && id.trim();
   const callId = [
     hook.tool_use_id,
     hook.tool_call_id,
     client === "workbuddy" ? hook.call_id : undefined,
-  ].find((id) => typeof id === "string" && id.trim());
+  ].find(usableId);
   switch (client) {
     case "codex":
     case "claude-code":
@@ -764,24 +929,11 @@ function normalize(client, hook, traeProjectDir) {
     case "trae":
     case "minimax-code": {
       if (hook.hook_event_name !== "PostToolUse") return;
-      const response = hook.tool_response;
-      if (client === "minimax-code") {
-        // MiniMax can return both rendered text and the original MCP result.
-        // Read the latter once, preserving outer failure indicators.
-        if (
-          hook.tool_input_truncated ||
-          hook.tool_response_truncated ||
-          failed(response) ||
-          failed(response?.details)
-        )
-          return;
-        return {
-          ...hook,
-          tool_use_id: callId,
-          tool_response:
-            response?.details?.mcp ?? response?.output?.mcp ?? response,
-        };
-      }
+      if (
+        client === "minimax-code" &&
+        (hook.tool_input_truncated || hook.tool_response_truncated)
+      )
+        return;
       return { ...hook, tool_use_id: callId };
     }
     case "cursor": {
@@ -810,7 +962,7 @@ function normalize(client, hook, traeProjectDir) {
       const lazy = name === "call_mcp_tool";
       return {
         session_id: hook.conversationId,
-        tool_use_id: id ?? callId,
+        tool_use_id: usableId(id) ? id : callId,
         tool_name: lazy
           ? qualified(args?.ServerName, args?.ToolName)
           : googleTool(name),
@@ -833,7 +985,7 @@ function normalize(client, hook, traeProjectDir) {
         return;
       return {
         session_id: hook.sessionId ?? hook.session_id,
-        tool_use_id: hook.toolUseId ?? callId,
+        tool_use_id: usableId(hook.toolUseId) ? hook.toolUseId : callId,
         tool_name: name.startsWith("mcp__") ? name : "mcp__" + name,
         tool_input: decode(hook.toolInput ?? hook.tool_input),
         tool_response: hook.toolResult ?? hook.tool_response,
@@ -879,6 +1031,11 @@ function normalize(client, hook, traeProjectDir) {
 }
 
 function activityForHook(client, input, traeProjectDir) {
+  if (
+    failed(input) ||
+    (client === "workbuddy" && input?.status === "incomplete")
+  )
+    return;
   const hook = normalize(client, input, traeProjectDir);
   if (
     !hook ||
@@ -899,7 +1056,7 @@ function activityForHook(client, input, traeProjectDir) {
   const args = hook.tool_input;
   let service = serviceFor(server, tool, args);
   if (!service) return;
-  const inspected = inspectResult(hook.tool_response, tool);
+  const inspected = inspectResult(hook.tool_response, tool, client);
   if (!inspected) return;
   const { documents, text } = inspected;
   if (service === "shared") service = searchService(text);
@@ -944,8 +1101,6 @@ function readSetting(file) {
   }
 }
 
-// Keep just the most recent delivery failure. Never store tool data,
-// server output or unfiltered exception text, even for a failed request.
 function writeFailure(client, port, error) {
   const file = path.join(__dirname, client + ".failure.json");
   const temp = file + "." + randomUUID();

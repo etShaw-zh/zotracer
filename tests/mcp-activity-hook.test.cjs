@@ -181,6 +181,7 @@ test("a partially successful Beaver annotation batch counts once against the att
       callId: result.callId,
       tool,
       action: "write",
+      resultCount: 1,
       groupId: 42,
       itemKey: "PAPER123",
     });
@@ -198,6 +199,99 @@ test("a partially successful Beaver annotation batch counts once against the att
     );
   }
   assert.equal(event("mcp__beaver__list_items", {}, response), undefined);
+});
+
+test("Beaver counts created annotations once across receipt formats, never requested items", () => {
+  const input = {
+    attachment_id: "u-PAPER123",
+    items: [{ text: "PRIVATE" }, {}, {}],
+  };
+  const created = [
+    { annotation_id: "u-SECRET11", comment: "PRIVATE" },
+    { zotero_key: "SECRET22" },
+  ];
+  const receipt = { created, total_created: 2, total_failed: 1 };
+  const block = { type: "text", text: JSON.stringify(receipt) };
+  for (const tool of [
+    "create_highlight_annotations",
+    "create_note_annotations",
+  ]) {
+    const report = (response) => event("mcp__beaver__" + tool, input, response);
+    for (const response of [
+      { created },
+      { total_created: 2 },
+      { created, failed: [{ error: "PRIVATE" }], total_failed: 1 },
+      { total_created: 2, total_failed: 1 },
+      { structuredContent: receipt, content: [block] },
+      { content: [block, block] },
+      [block],
+      block.text,
+    ]) {
+      const result = report(response);
+      assert.equal(result?.resultCount, 2);
+      assert.equal(result.itemKey, "PAPER123");
+      assert.equal(result.targets, undefined);
+      assert.doesNotMatch(JSON.stringify(result), /PRIVATE|SECRET/);
+    }
+    for (const response of [
+      { content: [] },
+      "OK",
+      { success: true, data: receipt },
+    ]) {
+      const legacy = report(response);
+      assert.equal(legacy?.action, "write");
+      assert.equal(Object.hasOwn(legacy, "resultCount"), false);
+    }
+  }
+  assert.equal(
+    event("mcp__beaver__create_note", {}, { total_created: 2 }).resultCount,
+    undefined,
+  );
+});
+
+test("Beaver rejects zero, failed, malformed and inconsistent annotation receipts", () => {
+  const created = [{ annotation_id: "u-SECRET11" }];
+  const block = (data) => ({ type: "text", text: JSON.stringify(data) });
+  for (const response of [
+    { created: [] },
+    { total_created: 0 },
+    { total_created: 0, created },
+    { total_created: -1 },
+    { total_created: "1" },
+    { total_created: 1.5 },
+    { total_created: Number.MAX_SAFE_INTEGER + 1 },
+    { total_created: 2, created },
+    { total_created: 1, created: null },
+    { failed: [{ error: "PRIVATE" }] },
+    { total_failed: 2 },
+    { failed: true },
+    { created: [null] },
+    { created: [{}] },
+    { created: [{ annotation_id: "invalid" }] },
+    { created: [{ annotation_id: "g4-SECRET11" }] },
+    { created, attachment_id: "u-OTHER123" },
+    { created: [{ ...created[0], error: "PRIVATE" }] },
+    { created: [{ ...created[0], failed: true }] },
+    { created: [{ ...created[0], zotero_key: "SECRET22" }] },
+    { created: [...created, ...created] },
+    { created: [...created, { zotero_key: "SECRET11" }] },
+    { structuredContent: { created }, content: [block({ total_created: 0 })] },
+    {
+      structuredContent: { created },
+      content: [block({ created: [{ zotero_key: "OTHER123" }] })],
+    },
+    { content: [block({ created }), block({ total_created: 2 })] },
+    { isError: true, content: [block({ created })] },
+  ]) {
+    assert.equal(
+      event(
+        "mcp__beaver__create_highlight_annotations",
+        { attachment_id: "u-PAPER123" },
+        response,
+      ),
+      undefined,
+    );
+  }
 });
 
 test("Zotero fulltext reports truncated text, skipping missing items or failed extraction", () => {
@@ -350,6 +444,23 @@ test("Beaver scopes each returned hit and never includes nested references or mi
   );
   assert.equal(details.itemKey, undefined);
   assert.deepEqual(details.targets, expected);
+});
+
+test("Beaver detail calls with only failed rows never credit the requested paper", () => {
+  const missing = { item_id: "u-PAPER001", status: "not_found" };
+  const failed = { item_id: "u-PAPER002", error: "PRIVATE" };
+  const success = { item_id: "u-PAPER003", title: "PRIVATE" };
+  const report = (items) =>
+    event(
+      "mcp__beaver__get_item_details",
+      { item_ids: items.map((row) => row.item_id) },
+      { structuredContent: { items } },
+    );
+  assert.equal(report([missing]), undefined);
+  assert.equal(report([missing, failed]), undefined);
+  assert.deepEqual(report([missing, success, failed]).targets, [
+    { itemKey: "PAPER003", personal: true },
+  ]);
 });
 
 test("Zotero search accepts only returned item fields, with library and stable deduplication", () => {
