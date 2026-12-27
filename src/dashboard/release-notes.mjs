@@ -6,6 +6,41 @@ const syncIssue = {
 };
 
 export const RELEASE_NOTES = {
+  "2.5.0": {
+    "zh-CN": {
+      items: [
+        note("连接器", "新增 MiniMax Code、WorkBuddy 和 TRAE AI。"),
+        note(
+          "MCP 追踪",
+          "新增 ZotSeek、cookjohn 和 kujenga，改进来源识别和去重。",
+        ),
+        note("Agent 活动", "概览按客户端统计调用，分享卡可展示前三名的图标。"),
+        note("研究画像", "独立成页，可查看画像依据并调整文献雷达推荐。"),
+        note("高频关注", "可关联同一作者的不同署名，批量核对同名期刊。"),
+      ],
+    },
+    "en-US": {
+      items: [
+        note("Connectors", "Connect MiniMax Code, WorkBuddy and TRAE AI."),
+        note(
+          "MCP tracking",
+          "Identify and deduplicate calls from ZotSeek, cookjohn and kujenga.",
+        ),
+        note(
+          "Agent activity",
+          "Compare calls by client and add the top three logos to share cards.",
+        ),
+        note(
+          "Research profile",
+          "See what shapes your profile and tune Radar picks on a new page.",
+        ),
+        note(
+          "Top Focus",
+          "Link author name variants and review matching journal titles in bulk.",
+        ),
+      ],
+    },
+  },
   "2.4.0": {
     "zh-CN": {
       items: [
