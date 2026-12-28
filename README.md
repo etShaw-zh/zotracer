@@ -27,10 +27,12 @@ ZoTracer is an open-source Zotero plugin that automatically records your reading
 
 ## Compare two papers with ZoTracer 3.0
 
-1. **Connect your library.** In the dashboard, open **Tools → MCP**, enable **ZoTracer MCP** and pair your AI assistant. It can now search your personal library and read PDF text, annotations and notes. To find papers by when you last read them, also enable **Read profile, activity and radar**.
-2. **Install a skill.** Open **Tools → Skills** and install **Research Notes** for the same assistant. The skill helps it distinguish what the papers say from your annotations and its own inferences. You can also install or update skills across multiple assistants at once.
+1. In the dashboard, open **Tools → MCP**, enable **ZoTracer MCP** and pair your assistant. It can search your personal library and read PDF text, annotations and notes.
+2. Under **Tools → Skills**, you can install **Research Notes** to help that assistant distinguish what the papers say from your annotations and its own inferences.
 
-You can try this prompt with write access turned off.
+New to ZoTracer or want to keep your reading history private? Replace “the last two studies I read” with two titles from your library before sending the prompt.
+
+To find the last two papers you read, enable **Read profile, activity and radar**. This applies to all paired assistants. Neither option requires write access.
 
 > How did the last two studies I read differ in their sampling and research methods? Use my annotations to draft a comparison note. Cite both papers and show me the draft here first.
 
@@ -81,10 +83,10 @@ Select a screenshot to enlarge it or a feature name to see how it works.
   </tr>
 </table>
 
-- **Find a highlight.** Open **ZoTracer → Navigation** in the upper-right corner of Zotero. Click a title to jump to the passage, or search **Activity Details** by date, tag or color.
-- **Review agent activity.** Enable [MCP or local API tracking](doc/guide.md#connectors) to see calls by client in Activity Overview. Select a client to inspect its calls and linked papers.
-- **Pick a paper.** Literature Radar uses your research profile to turn Zotero RSS feeds into a daily digest. Get AI explanations and links to related papers in your library, or screen locally.
-- **Look back.** Open **Milestones** for monthly and annual recaps and medals. See your most active hour, papers you revisited from earlier years and the one you kept returning to longest. [Try the interactive year in review](https://zotracer.xiaojianjun.cn/#year-in-review)
+- **Find a highlight.** Open **ZoTracer → Navigation** at the top right and click a title to jump to the passage. If you can’t recall the paper, filter **Activity Details** by date, tag or color.
+- **Review agent activity.** Enable [MCP or local API tracking](doc/guide.md#connectors). In Activity Overview, select an assistant to see its calls and related papers.
+- **Pick a paper.** Literature Radar matches papers from Zotero RSS feeds to your profile. Get a daily digest locally or let AI explain its picks and link to related work in your library.
+- **Look back.** Open **Milestones** for monthly and annual recaps and medals. See your most active hour, which papers you reread from past years and which one stayed with you longest. [Try the year in review](https://zotracer.xiaojianjun.cn/#year-in-review)
 - **Share a recap.** Save a monthly or annual report as a PNG card or vertical MP4. Choose music separately for playback and export. To include agent activity, use the dashboard’s [research card](doc/guide.md#share-a-research-card).
 
 ## Install and get started

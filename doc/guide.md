@@ -53,33 +53,51 @@ The treemap sizes each rectangle by its share of activity. Labels that do not fi
 
 ## Activity Details
 
-In **Activity → Details**, choose a period and library. Select **Annotations**, then expand **Colors** or **Tags**. Multiple colors match any selected color. Adding a tag narrows those results to records with that tag. Expand a record and select the annotation to find the passage in Zotero. The **Refresh** icon at the far right keeps your filters. The **Reset** icon beside it restores the default period, filters and sort order.
+Remember the highlight color but not the paper? Open **Activity → Details**, choose a period and library, then select **Annotations**. Filter by **Colors** or **Tags**. Expand a record and select the annotation to jump to the passage in Zotero.
 
-The page controls show record and group counts, including the number of auxiliary records when present. Page size is measured in groups. Consecutive AI calls without a linked paper or note share a group when the source, service, library, action type and tool match. Calls must fall on the same day with at most 30 minutes between them. For example, eight consecutive Top Focus lookups appear as one group and still count as eight calls. Expand **Details** to see the time and tool name for each call.
+If you select several colors, any one of them can match. Add a tag to narrow the results to annotations with that tag. **Refresh** on the far right keeps your filters. **Reset** beside it restores the default period, filters and sort order.
 
-- When auxiliary records are present, select **All calls** to see both research and auxiliary calls. **Auxiliary** shows only actions such as listing collections, exporting bibliographies and reviewing research history. These appear in details and CSV exports and stay out of statistics, rankings, research profiles and shared cards.
-- **AI research** shows seven actions, including search and full-text retrieval. Select **All sources** to clear the agent filter and keep your action selection. Select **All** in the activity types to clear both filters.
-- **AI sources** groups calls by agent. For example, Codex calls through MCP and tagged local requests from Codex share one count. Calls without an identifiable agent appear under **Unknown agent**. The first five sources appear in order of call count. Select **More** for the remaining sources. You can select several agents.
-- Expand **Linked articles** and select a title to locate the paper in Zotero. CSV exports use your filters. When sharing a research card, choose **Current selection** to use the same filters.
-- Set up your webhook under **Settings → Data → Send to Flomo**. Review your filters, then choose **More actions → Send to Flomo**. ZoTracer sends matching annotation text, comments and notes across all pages, along with article titles and activity dates.
+**See which papers your assistant found.** Select **AI research** to filter by one of seven actions, including search and full-text retrieval. Expand **Linked articles** and select a title to find it in Zotero.
 
-Returning via the sidebar keeps your agent filters. Selecting a category in Activity Overview opens that category in Activity Details and clears the previous agent and AI action filters.
+- Under **AI sources**, select one or more assistants. The five with the most calls appear first. Select **More** for the rest. Codex calls through MCP and local requests marked as coming from Codex appear together. ZoTracer lists calls it can’t attribute under **Unknown agent**.
+- When available, **Auxiliary** shows actions such as listing collections, exporting bibliographies and reviewing research history. These appear in details and CSV exports. ZoTracer excludes them from statistics, rankings, research profiles and shared cards. Select **All calls** to see both research and auxiliary calls.
+- Select **All sources** to clear just the assistant filter. Select **All** in the activity types to clear both the action and assistant filters. Returning via the sidebar keeps your assistant selection. Opening a category from Activity Overview clears both filters.
+
+If your assistant checks Top Focus eight times in a row, you may see one group. It still counts as eight calls. Expand **Details** to see the time and tool name for each call.
+
+<details>
+<summary>Which calls appear together?</summary>
+
+ZoTracer groups consecutive AI calls without a linked paper or note when the source, service, library, action type and tool match. The calls must fall on the same day, with no more than 30 minutes between one call and the next. Page size is measured in groups. The page controls show record and group counts, including auxiliary records when present.
+
+</details>
+
+**Export or share.** CSV exports use your filters. To use the same filters on a research card, choose **Current selection**.
+
+**Send to Flomo.** Set up your webhook under **Settings → Data → Send to Flomo**. ZoTracer sends matching annotation text, comments and notes from every page, along with paper titles and activity dates. Check your filters before choosing **More actions → Send to Flomo**.
 
 <!-- guide:rankings -->
 
 ## Top Focus
 
-Choose dates on the left and switch between **Articles**, **Authors** and **Journals** on the right. The ranking period is independent of Activity Details. Rankings combine ordinary and AI activity across personal and group libraries, excluding RSS feeds. Select an entry to see the activity behind it for that period.
+To see which papers you read most often this month, choose the month on the left, select **Articles** on the right and sort by **Reads**. Select a paper to see your activity for that period. You can also switch to **Authors** or **Journals**.
 
-Rankings default to **Focus score**, highest first. Each record earns 1 point. Turning a page at least 60 seconds after starting or earning the last bonus adds 0.1 points, up to 0.5 per session. Hover over a score to see the breakdown. Five page turns a minute apart can earn 1.5 points in a single read. Select **Records** to sort by count. Activity shares and top-three coverage always use counts.
+The list starts with the highest **Focus score**. Select **Records**, **Notes** or **AI calls** to change the order and update the ranks. Hover over a score or record count for a breakdown. The bar shows the share of activity covered by the top three entries.
 
-Select a column heading such as **Reads**, **Notes** or **AI calls** to change the order and update the ranks. The bar shows the share of activity for the period covered by the first three entries. Each activity counts once. Hover over a number in **Records** for a breakdown that includes attachment and library activity.
+<details>
+<summary>How do scores and activity counts work?</summary>
 
-Each search or batch counts as one AI call. Each distinct parent paper receives one hit, even if the results also include its attachments.
+If you turn a page every minute for five minutes, you can earn 1.5 points in a single read. Each record earns 1 point. Turning a page at least 60 seconds after you start reading or earn the last bonus adds 0.1 points, up to 0.5 extra points per session.
 
-**Link author names** in the **Authors** ranking. Search by name, alias, initials or ORCID. Check the sample papers, select the names used by the same author, choose a display name and save. A shared activity counts once. Different ORCID iDs and ambiguous names cannot be linked. To undo, open **Manage links**, deselect individual names or choose **Unlink all names**, then save.
+Top Focus has its own date range. It includes ordinary Zotero activity and AI research calls across personal and group libraries, excluding RSS feeds. **Records** includes attachment and library activity. Activity shares and top-three coverage use counts, with each activity counted once.
 
-In **Journals**, open **Pending journals** to review all unresolved titles for the selected period, or choose **Confirm journal** on one row. Papers without a usable ISSN are grouped when their titles, abbreviations and candidate ISSNs match. Expand **Review papers** to deselect exceptions. Conflicting ISSNs on a paper require individual review.
+Each search or batch request counts as one AI call. Each paper in the results receives one hit, even if the results also include its attachments.
+
+</details>
+
+If an author uses several names, select **Link author names** beside their name in **Authors**. Search by name, alias, initials or ORCID. Check the sample papers, select the names used by the same author, choose a display name and save. An activity involving several of those names counts once. Different ORCID iDs and ambiguous names cannot be linked. To undo, open **Manage links**, deselect individual names or choose **Unlink all names**, then save.
+
+If journals share a name, open **Pending journals** in **Journals** to review all unresolved titles for the selected period, or select **Confirm journal** on one row. ZoTracer groups papers without a usable ISSN when the journal title, abbreviation and candidate ISSNs match. Expand **Review papers** to deselect exceptions. Conflicting ISSNs on a paper require individual review.
 
 **Use suggestion** fills in the proposed ISSN based on the abbreviation, primary title or distribution of identified papers in the included libraries. When several groups have suggestions, you can fill undecided groups together. Review your choices and select **Save**. Unconfirmed entries retain their activities and are excluded from the journal count. Counting papers separately gives each its own journal entry.
 
@@ -95,29 +113,34 @@ Choose a year on the **Annual medal** cover and select **Open year in review**. 
 
 **Lifetime badges** use your full history regardless of the year or temporary filters. Select **Closest to next tier** to see which badges are closest to an upgrade. **Recently earned** shows when you reached each current tier. Select a badge to see its thresholds and dates, then choose **View records** to check the activities behind it. Publication badges open Zotero’s **My Publications**.
 
-A day with an AI call counts as an active day. When a call identifies a paper, it can also advance paper and revisit badges. A call alone adds no reading session, annotation or note.
+A day with a recorded AI research call counts as an active day. Auxiliary calls don’t count. When a research call identifies a paper, it can also advance paper and revisit badges. A call alone adds no reading session, annotation or note.
 
 <!-- guide:radar-profile -->
 
 ## Research profile
 
-Open **Explore → Research profile** to review your core topics, recent focus, emerging topics, research methods and representative papers. You can use this page without RSS feeds or an AI model.
+Open **Explore → Research profile** to see which topics you’ve followed for months and which have caught your attention lately. Select a suggested topic, method or paper title to see the papers and activity behind it. You can do this without RSS feeds or an AI model.
 
-ZoTracer generates suggestions on your device as needed, using the past year of activity in your personal library. It skips group libraries and excluded collections. Suggestions are cached for up to 7 days. Select **Refresh suggestions** to update them sooner.
+To help Literature Radar find more papers on a topic, edit your profile.
 
-Core topics reflect sustained interest across months. Recent focus shows where you’ve spent time lately. Emerging topics are new or gaining attention quickly. ZoTracer identifies methods in titles and selects representative papers based on your engagement and the range of topics they cover.
+1. Select **Edit** to change a suggestion. Use **Add** or **×** to add or remove entries. For several changes, select **Bulk edit** and enter one item per line. You can edit a custom tag or title with no supporting evidence by clicking it directly.
+2. Under **Preferences**, set the time window for recent interests, pin topics or exclude terms.
+3. **Done** closes the editor. Select **Save changes** to apply your edits. Fields you edit keep your changes until you select **Restore automatic updates** and save.
 
-For each paper, the profile uses the highest page turn bonus per day from up to three days with the largest bonuses. A session spanning midnight belongs to the day it began. Page turns do not add reading days.
+Choose **Go to Literature Radar** to view your digests and **Edit research profile** to return. Switching pages keeps your draft. Radar refreshes your profile on each scan and uses your saved edits. Saving a profile does not turn on scheduled scans or authorize sending data to a model.
 
-Select a suggested topic, method or paper title to see the activity counts and papers behind it. Under **How suggestions work**, open **How counts work** for details. For each paper, ZoTracer counts agent reads of full text, annotations and notes once per day for each type of action. Searches do not count. Activity details, counts and local scores stay on your device. Agent reading can suggest interests, with less weight than personal engagement.
+Select **Refresh suggestions** for an immediate update. Select the **Agent reads** count to see how often assistants read full texts, annotations and notes, along with up to five of the papers they accessed most. Activity details, counts and scores stay on your device. If you use AI recommendations, the topics and representative paper titles sent to the model may reflect what your assistants read.
 
-Select the **Agent reads** count to see the breakdown by action and up to five of the most frequently accessed papers. Unattributed local API requests and batches linking more than 10 papers are excluded. Each Radar scan refreshes the profile and applies your saved overrides. With AI recommendations enabled, the topics and representative titles in your profile can reflect agent reading.
+<details>
+<summary>What shapes my research profile?</summary>
 
-Select **Edit** to change a suggestion. Click a custom tag or title with no supporting evidence to edit it directly. Use **Add** or **×** to add or remove entries. **Bulk edit** accepts one entry per line. Select **Done** to close the editor. Under **Preferences**, set the recent activity window, pin topics or exclude terms.
+ZoTracer generates suggestions on your device as needed, using the past year of activity in your personal library. It skips group libraries and excluded collections and keeps suggestions for up to 7 days. You can also find these rules under **How suggestions work → How counts work**.
 
-Select **Save changes** to apply your edits. Manually edited fields stay as you set them until you select **Restore automatic updates** and save. Saving a profile does not turn on scheduled scans or authorize sending data to a model.
+- **Interests.** Core topics reflect sustained interest across months. Recent focus shows where you’ve spent time lately. Emerging topics are new or gaining attention quickly. ZoTracer identifies methods in titles and selects representative papers based on your engagement and the range of topics they cover.
+- **Page turns.** For each paper, ZoTracer takes the highest page-turn bonus each day and uses up to three days with the largest bonuses. A session spanning midnight belongs to the day it began. Page turns do not add reading days.
+- **Agent reads.** For each paper, ZoTracer counts reads of the full text, annotations and notes separately, at most once a day per action. It excludes searches, unattributed local API requests and batches linking more than 10 papers. Topics based only on what assistants read carry less weight.
 
-Select **Go to Literature Radar** to see your digests. Use **Edit research profile** to return. Switching between these pages keeps your draft. Radar applies your saved edits on its next scan.
+</details>
 
 <!-- guide:radar #generate-a-daily-digest -->
 
@@ -127,10 +150,10 @@ Open **Explore → Literature Radar** to screen papers from your Zotero feeds. Y
 
 1. Add or refresh RSS feeds in Zotero. The first scan covers items added to your feeds in the past seven days.
 2. Open **Explore → Research profile** and check your topics. Save any changes, then select **Go to Literature Radar**.
-3. Choose how to screen papers.
-   - For AI recommendations, open **Settings → AI**, choose a provider, enter an API key if required and select a model. To use AI only for Radar, turn off **Automatic annotation titles** before choosing **Save configuration**. Under **Literature Radar → Schedule**, choose **AI with confirmation per issue**.
-   - For local screening, choose **Literature Radar → Schedule → Local only**.
-4. Save any changes, return to **Literature Radar → Daily reports** and select **Generate digest**. Scanning again on the same day updates that issue.
+3. For a first try without an AI model, choose **Literature Radar → Schedule → Local only**.
+4. Save the schedule, return to **Literature Radar → Daily reports** and select **Generate digest**. Scanning again on the same day updates that issue.
+
+To try AI recommendations, open **Settings → AI**, choose a provider and model, and enter an API key if required. **Automatic annotation titles** is on by default and sends highlights and comments to the model. If you only want AI recommendations, turn it off before selecting **Save configuration**. Under **Literature Radar → Schedule**, choose **AI with confirmation per issue**, save and generate a digest.
 
 **Check what you send.** By default, you review each issue before sending it. Search by title or journal, or filter by **Has abstract** and **Related papers in library**. Filters only change the list on screen. **Send and analyze** still sends your profile, titles and journals for all candidates, plus abstract excerpts and related library titles for shortlisted papers.
 
@@ -142,17 +165,24 @@ Open **Profile for this issue** to see the profile used for that digest. New rep
 
 **Helpful** raises the priority of similar work. **More like this** gives it a larger boost. Click the same choice again to clear it. **Not interested** hides only that paper. **Fewer like this** also lowers the priority of similar work. Choose **Undo** to restore a hidden paper. The influence of feedback fades with time. Use excluded terms to block a topic.
 
-For AI recommendations, set **AI shortlist** to 20–40 papers. With the default limit of 30 and more than 30 candidates, Radar reserves up to seven places for strong local matches and three for exploration. The other twenty go to the model’s top choices. Overlap and unused places can be reassigned. The final digest can have fewer recommendations.
-
 **Feeds scanned successfully** shows how many feeds Radar could read for that issue. Expand a failure notice to identify feeds to refresh in Zotero. Each feed resumes from its last successful scan.
 
 <!-- guide:radar-settings -->
 
 ### Schedule
 
-Under **Schedule**, check feed sources, recommendation mode and local time. Clear **All subscriptions** to search and select feeds. During a search, **Select matches** and **Clear matches** affect only matching feeds. For **Automatic AI recommendations**, review the model and data, tick the consent box and select **Save changes**. Save profile and schedule edits separately.
+Under **Schedule**, check feed sources, recommendation mode and local time. Clear **All subscriptions** to search and select feeds. During a search, **Select matches** and **Clear matches** affect only matching feeds. Save profile and schedule edits separately.
+
+To skip confirmation for both scheduled and manual scans, choose **Automatic AI recommendations**. Review the model and the data you’ll send, tick the consent box and select **Save changes**.
 
 Daily scans start at 08:30 local time by default after you generate your first digest or save your Radar settings. Check **Last report** and **Next run (saved schedule)** for timing. Select **Manual only** and save to stop scheduled scans. Zotero combines missed scans at the next launch. Enable alerts to see new scheduled picks in **ZoTracer → Updates**.
+
+<details>
+<summary>How many abstracts will the model analyze?</summary>
+
+Set **AI shortlist** to 20–40 papers. With the default limit of 30 and more than 30 candidates, Radar reserves up to seven places for strong local matches and three for emerging interests or other topics. The other twenty go to the model’s top choices. Radar can reassign unused places or ones taken by duplicates. The final digest can have fewer recommendations.
+
+</details>
 
 <!-- guide:reports #view-and-share-recaps -->
 
@@ -180,65 +210,85 @@ Open **Share & export** in report details. Exports cover the full report period 
 
 1. Select the share icon at the bottom left of the dashboard. The card defaults to **All records**. To share a specific period or agent, set your filters in Activity Details first, then open the card and choose **Current selection**.
 2. Choose a card style. Optionally enter a **Display name** or select **Show most active collection**. Choose **Edit badges** to pick up to six unlocked lifetime badges. ZoTracer fills any remaining slots with your highest tiers. Changing the time scope leaves lifetime badges unchanged.
-3. AI calls in the selected scope count toward total activity. When there are calls, **AI collaboration** shows calls and papers, plus an agent count if any were identified. When icons are available, select **Show agent icons** to display up to three identified clients with the most calls. This option starts off each time you open the card.
+3. The card counts AI research calls in your selection and excludes auxiliary calls. If there are research calls, **AI collaboration** shows how many there were, how many papers they involved and, when known, how many assistants made them. Icons are hidden each time you open the card. If available, choose **Show agent icons** to include up to three identified clients with the most calls.
 4. Select **Zoom in** to check your card, then choose **Save PNG**, **Copy image** or **Copy caption**. Client icons appear only on the image. Captions omit client names.
 
 <!-- guide:connectors -->
 
 ## Connectors
 
-Open **Tools → MCP** to reach **Connectors**. Enable **ZoTracer MCP** to give an agent access to your personal library. If your agent already uses another service, you can enable **Third-party MCP tracking** or **Zotero local API** tracking. Each MCP card starts with one agent selected. Clicking a logo only changes the selection.
+Open **Tools → MCP**. Choose **ZoTracer MCP** to give your assistant access to your personal library. If it already finds papers through another service, use **Third-party MCP tracking** or **Zotero local API** tracking to record those searches. You can select a different assistant on each MCP card. Clicking an icon only changes the selection.
+
+<a name="connect-to-zotracer-mcp"></a>
 
 <!-- guide:builtin-mcp -->
 
-### Connect to ZoTracer MCP
+### Give your AI assistant access to your library
 
-1. Enable the service at the top of the **ZoTracer MCP** card. Turn on **Track built-in calls** if you want the service to log calls directly. Built-in calls need no third-party tracking.
-2. Select your agent.
-   - **Codex or WorkBuddy** — Choose **Preview setup**. Review the Zotero port and proposed changes to your personal settings before applying them. For a custom configuration directory, choose **⋯ → Copy manual setup prompt**.
-   - **Other agents** — Choose **Pair and copy setup prompt** and send the prompt to that agent. For an existing pairing, choose **Copy setup prompt**. Keep pairing files and tokens out of chat.
-3. Reopen the client and approve access when prompted. If you paired Codex or WorkBuddy, choose **Copy verification prompt** next to **Preview setup** and send the prompt to that client.
-4. Check the client’s tool list for tools from `zotracer`. If the connection fails, open the client’s MCP settings. Confirm that `zotracer` is enabled and that the client trusts it or has authorized access, then verify again.
-5. To test a search, authorize one read-only query separately. With tracking on, check **Details → AI research** for the result.
+Once paired, your assistant can search visible papers in your personal library and read PDF text, annotations and notes. That’s all it needs to look up a paper by title.
 
-**Permissions** — Paired agents can read visible papers, PDF text, annotations and notes in your personal library. **Read profile, activity and radar** and **Add papers and notes** are off by default. Set each permission separately for all paired agents. Each write still requires confirmation in Zotero.
+1. Turn on **ZoTracer MCP** at the top of its card. To see these calls in the dashboard, turn on **Track built-in calls**. You can leave third-party tracking off.
+2. Choose your assistant.
+   - **Codex or WorkBuddy.** Choose **Preview setup**. Review the Zotero port and proposed changes to your personal settings before applying them. For a custom configuration directory, choose **⋯ → Copy manual setup prompt**.
+   - **Other assistants.** Choose **Pair and copy setup prompt**, or **Copy setup prompt** if already paired. Send the prompt to that assistant. Keep pairing files and tokens out of chat.
+3. Reopen the client and approve access when prompted. For Codex or WorkBuddy, choose **Copy verification prompt** next to **Preview setup** after pairing. Send it to that assistant.
+4. Look for tools from `zotracer` in the client’s tool list. **If you still can’t connect**, open the client’s MCP settings. Make sure `zotracer` is enabled, approve any trust or access prompts and verify again.
 
-**Undo setup or revoke access** — For Codex and WorkBuddy, **⋯ → Undo setup** restores the settings from before the latest setup for that client in this Zotero session and revokes any pairing that setup created. Reopen the client afterward. To invalidate just an agent’s credential, choose **⋯ → Revoke access**.
+To test the connection, separately authorize one read-only search by title. With tracking on, check **Details → AI research** for that search.
+
+**When do I need extra permissions?** Both settings below are off by default. You can enable them separately. Each applies to all paired assistants.
+
+- To find papers you’ve read recently, enable **Read profile, activity and radar**.
+- To save a draft to Zotero, enable **Add papers and notes**. You still approve each write in Zotero.
+
+**Undo setup or revoke access.** For Codex and WorkBuddy, **⋯ → Undo setup** restores the settings from before the latest setup for that client in this Zotero session and revokes any pairing that setup created. Reopen the client afterward. To invalidate just one assistant’s credential, choose **⋯ → Revoke access**.
+
+<a name="track-third-party-mcp-and-local-api-calls"></a>
 
 <!-- guide:external-tracking -->
 
-### Track third-party MCP and local API calls
+### Track activity from an existing connection
 
-- **Third-party MCP tracking** — Check that your agent can already search through a supported MCP service. Select the agent, choose **Connect** or **Enable and connect**, and follow the authorization prompts. In Codex, review and trust the ZoTracer hook in Settings or `/hooks`. Run a search and check the last report time.
-- **Zotero local API** — Allow local API access in Zotero, then expand **Zotero local API** below the cards and enable **Local API tracking**. Expand **Setup details** to copy the address. Check **Last local call** after a successful item query. Queries from other apps may also count as AI research. ZoTracer does not store search terms or document contents from these requests.
+Choose the option that matches how your assistant searches your library.
+
+- **Third-party MCP tracking.** If your assistant already finds papers through a service such as Beaver, select the assistant, choose **Connect** or **Enable and connect**, and follow the authorization prompts. In Codex, review and trust the ZoTracer hook in Settings or `/hooks`. Run a search and check the last report time.
+- **Zotero local API.** Allow local API access in Zotero, then expand **Zotero local API** below the cards and enable **Local API tracking**. Expand **Setup details** to copy the address. Check **Last local call** after a successful item query. Queries from other apps may also count as AI research. ZoTracer does not store search terms or document contents from these requests.
+
+<a name="ask-your-agent-to-set-up-tracking"></a>
 
 <!-- guide:agent-setup -->
 
-### Ask your agent to set up tracking
+### Ask your assistant to set up third-party MCP tracking
 
-Open the Zotero instance you want to track. On the **Third-party MCP tracking** card, select your client, choose **Copy tracking prompt** and paste it into that client’s chat. The agent will check your existing Zotero MCP service and help configure tracking. Review hook commands yourself before approving them. Keep tokens and API keys out of chat.
+The tracking prompt asks your assistant to check your existing Zotero MCP service, set up tracking and run one read-only search after you approve access and reopen the client. Review hook commands yourself before approving them. Keep tokens and API keys out of chat.
+
+Open the Zotero instance where you want to record activity. Select your client on the **Third-party MCP tracking** card or in the list below. Choose **Copy tracking prompt** and paste it into that client’s chat.
 
 <!-- agent-prompts -->
 
 [All client prompts and manual examples](mcp.md#client-configuration). On GitHub, select your client, expand the setup prompt and copy the English block.
 
-**Verify the connection.** Check that third-party tracking and tracking for the service you use are both on. The prompt includes one read-only search. When it returns, choose **View activity** beside the client. Check the time and source. One search should add one entry even if it returns several papers. If you still see **Waiting for a call**, check the Zotero instance and hook permissions. After a [DeepSeek Harness](mcp.md#deepseek-harness) update, also check compatibility of the bridge and protocol packages.
+**Check the result.** Make sure third-party tracking and tracking for your service are both on. When the search returns, choose **View activity** beside the client and check the time and source. One search should add one entry even if it returns several papers.
+
+If you still see **Waiting for a call**, check that the assistant is connected to the right Zotero instance and that you’ve approved the hook. After a [DeepSeek Harness](mcp.md#deepseek-harness) update, also check compatibility of the bridge and protocol packages.
 
 In [MiniMax Code](mcp.md#minimax-code), review the global hooks and the ZoTracer command before enabling them. [WorkBuddy desktop](mcp.md#workbuddy) and its alias WorkBd share one connection. [TRAE AI](mcp.md#trae) has one entry for both IDE editions. ZoTracer keeps an existing connection or prefers TRAE CN when detected.
 
+<a name="check-tracked-actions-and-sources"></a>
+
 <!-- guide:mcp-tracking -->
 
-### Check tracked actions and sources
+### See which actions ZoTracer records
 
-Connect each agent once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga. Expand the feature count for a service to filter by **Research**, **Auxiliary** or **Not recorded** and see how each tool is counted.
+Select the feature count beside a service. Filter by **Research**, **Auxiliary** or **Not recorded** to see what each tool does and how it counts. Connect each assistant once to track Beaver, ZotSeek and the Zotero MCP implementations by 54yyyu, cookjohn and kujenga.
+
+Service totals include research and auxiliary calls across all libraries. Select **All calls** to review calls within the current period and filters, or **View activity** to see just the selected assistant’s MCP and local API calls. **More actions → Disconnect** keeps previous records.
 
 - **Pause one service** — Turn off the switch beside a service to stop tracking new calls to it from all agents. Past activity stays visible. Agents can still call the service with the same MCP configuration and permissions.
 - **Pause all third-party tracking** — The switch at the top overrides individual switches. Turning it back on restores your choices. The tracking total includes detected, enabled services with tracking turned on. Built-in MCP tracking and independent local API tracking are unaffected.
 - **Older hooks** — If a report omits the service name and a paused service is among the possible sources, ZoTracer skips that report. If a client shows **Update rules**, use it and reopen the client to approve the updated hook if prompted.
 
 **kujenga deduplication**　When Codex uses kujenga with both local API and third-party MCP tracking enabled, expand **Manual setup and advanced settings** and choose **Copy Codex configuration**. Follow the [setup guide](mcp.md#kujenga-with-codex) to replace the existing service entry and restart Codex. With kujenga tracking on, each tool call counts once. Standalone Python scripts still count per request.
-
-Service totals include research and auxiliary calls across all libraries. Select **All calls** to review calls within the current period and filters, or **View activity** to see just the selected agent’s MCP and local API calls. **More actions → Disconnect** keeps previous records.
 
 Direct local API clients can identify themselves with a request header. For example, Codex can send `X-ZoTracer-Agent: codex`. On supported versions of Zotero 11 for macOS, you can enable local tracking and select **Identify curl sources (experimental)**. This option is off by default. ZoTracer checks local program names and, when needed, whether curl is attached to a terminal. It skips command-line arguments. Unclear sources remain under **Unknown agent**.
 
@@ -252,9 +302,9 @@ For manual setup or a proxy, expand **Manual setup and advanced settings** and f
 
 ### Try Research Notes
 
-1. Open **Tools → Skills**. On the **Research Notes** card, click your assistant’s icon to install the skill. A green dot means it’s already installed.
-2. Choose **Copy sample prompt** and send it in your assistant’s chat. The prompt asks for a read-only review of three papers you’ve read recently and one follow-up question. If reading history is unavailable, it asks the assistant to use recently added papers and say so.
-3. If the assistant can’t access your library, choose **Configure connectors**. Installing a skill doesn’t connect the assistant to Zotero.
+1. Open **Tools → Skills** and find **Research Notes**. A green dot on your assistant’s icon means the skill is ready to try. If the icon says **Not installed** when you hover over it, click to install.
+2. Check that this assistant can find papers in your library. If it can’t, choose **Configure connectors**. Installing a skill doesn’t connect the assistant to Zotero.
+3. Choose **Copy sample prompt** and send it to the same assistant. The prompt asks for a read-only review of three papers you’ve read recently and one follow-up question. If reading history is unavailable, it asks the assistant to use recently added papers and say so.
 
 Reading history through ZoTracer MCP requires **Read profile, activity and radar**. This permission applies to all paired assistants. With built-in tracking on, you can check the history lookup under **Details → Auxiliary**.
 
@@ -312,10 +362,14 @@ For missing records, select **Recheck** next to **Library history** to recover t
 
 ### AI
 
-Select a provider, enter an API key if required and choose a model. When you see **Unsaved changes**, review the configuration and what you will share, then select **Save configuration**. If you arrived from Radar, select **Return to Literature Radar** to resume.
+Choose a provider and model. Enter an API key if required. Before saving, check what you’ll share with the model.
 
-- **Literature Radar** asks before sending each issue, including scheduled ones, unless you authorize **Automatic AI recommendations** in **Schedule**. The model receives your profile, candidate titles and journals, shortlisted abstract excerpts and related library titles. Radar keeps notes, annotations and PDFs local. Each issue may involve several paid requests.
-- **Annotation titles** have a separate setting. Once configured, the model automatically receives highlights and comments, sometimes with nearby highlights on the same page. You can turn off **Automatic annotation titles**. **Generate now** uses the saved model to fill in missing titles for annotations in open documents and in the queue.
+- The **Automatic annotation titles** setting is on by default. Once you set up a model, ZoTracer automatically sends it highlights and comments, sometimes with nearby highlights on the same page. **If you only want AI recommendations, turn this setting off first.**
+- **Literature Radar** asks before sending each issue unless you authorize **Automatic AI recommendations** in **Schedule**. This applies to both scheduled and manual scans. The model receives your profile, titles and journals for all candidates, abstract excerpts for shortlisted papers and titles of related papers in your library. Radar keeps notes, annotations and PDFs local. Each issue may involve several paid requests.
+
+When you see **Unsaved changes**, check your settings and select **Save configuration**. If you arrived from Radar, choose **Return to Literature Radar** to resume.
+
+To generate annotation titles manually, choose **Generate now**. ZoTracer uses your saved model to fill in missing titles for annotations in open documents and in the queue.
 
 **Model usage** shows lifetime totals for this device. The success rate includes only completed generation requests. A **≥** before the token count means some requests did not report usage. Hover over the count to see the full known total.
 
